@@ -632,10 +632,23 @@ final class RecipeConsole {
 
     /** The lines of the name strip of {@code item} on {@code glass}: its whole name, on as many lines as the glass needs. */
     static List<String> stripLines(Font font, Item item, Rect glass) {
+        return stripLines(font, new ItemStack(item).getHoverName().getString(), glass);
+    }
+
+    /** The lines of the name strip of an item called {@code name} on {@code glass}. */
+    // lang-fit: catalogue_name
+    static List<String> stripLines(Font font, String name, Rect glass) {
         CatalogueLook look = CatalogueLook.current();
-        String name = new ItemStack(item).getHoverName().getString().toUpperCase(Locale.ROOT);
         int inset = look.nameStripPad() + 1;
-        return TextWrap.lines(text -> termWidth(font, text), name, glass.width() - 2 * look.pad() - 2 * inset);
+        return TextWrap.lines(
+                text -> termWidth(font, text),
+                name.toUpperCase(Locale.ROOT),
+                glass.width() - 2 * look.pad() - 2 * inset);
+    }
+
+    /** How tall the name strip of {@code lines} is, with its inset above and below. */
+    static int stripHeight(Font font, List<String> lines) {
+        return lines.size() * font.lineHeight + 2 * (CatalogueLook.current().nameStripPad() + 1);
     }
 
     /**
@@ -648,7 +661,7 @@ final class RecipeConsole {
         List<String> lines = stripLines(font, hit.item(), glass);
         int inset = look.nameStripPad() + 1;
         int width = lines.stream().mapToInt(line -> termWidth(font, line)).max().orElse(0) + 2 * inset;
-        int height = lines.size() * font.lineHeight + 2 * inset;
+        int height = stripHeight(font, lines);
         int left = glass.x() + look.pad();
         int x = Math.clamp(hit.cell().x(), left, Math.max(left, glass.right() - look.pad() - width));
         int y = hit.cell().y() - look.nameStripGap() - height;

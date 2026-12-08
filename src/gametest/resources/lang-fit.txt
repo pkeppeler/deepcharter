@@ -1,0 +1,23 @@
+# The panels that draw lang lines, and the key families each draws (#1559). LangFitClientTest measures every key a
+# family's globs match with the game's font against the room the screen lays out, at the smallest GUI scale, the
+# default window and the largest GUI scale, and fails naming the key, the panel and the overflow in pixels.
+# tools/tests/test_lang_fit.py keeps each family covering what its screen draws (the chapter files, the Notes, the pages
+# that carry margin notes, the item models, the upgrade tracks), and each panel tied to a `// lang-fit: <panel>` marker
+# in the file that draws it. A chapter's text is no family: it runs on to more sheets (HandbookPageFlowClientTest).
+#
+# <panel>  <glob> <glob> ...
+#   glob   a lang key; `*` is one dot-free segment of it, `**` any run of segments
+# truncate-ok <panel> <key or glob>  <reason>
+#   lines the panel cuts on purpose, with where the player reads them whole. A marker whose lines all fit fails as stale.
+
+contents_row    deepcharter.handbook.chapter.*.*.title
+note_row        deepcharter.handbook.note.*.title
+margin_note     deepcharter.handbook.chapter.*.*.text.*.margin deepcharter.handbook.slip.margin deepcharter.handbook.letter.margin deepcharter.handbook.appendix.margin deepcharter.handbook.appendix.page.*.margin
+quest_step      deepcharter.handbook.directive.*.*
+index_card      deepcharter.handbook.directive.*.*
+step_popup      deepcharter.handbook.directive.*.*
+catalogue_name  item.deepcharter.* block.deepcharter.*
+upgrade_track   deepcharter.upgrade.track.*
+
+# A step box shows two lines and ends in dots: the user's decision on #1413 (2026-11-26), with the click cue of #1480.
+truncate-ok quest_step deepcharter.handbook.directive.*.*  the index card shows the picked step whole (index_card is measured), and the popup when it is done

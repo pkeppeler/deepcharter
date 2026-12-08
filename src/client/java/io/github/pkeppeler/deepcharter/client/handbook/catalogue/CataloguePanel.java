@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import java.util.ArrayList;
@@ -401,6 +402,16 @@ public final class CataloguePanel {
     // test-seam: the client test reads the lines the strip must draw
     public List<String> nameLines(Item item) {
         return RecipeConsole.stripLines(font, item, layoutOrThrow().catalogueGlass());
+    }
+
+    /** How the name strip of an item called {@code name} fits {@code glass}, off its bezel. */
+    // test-seam: the lang-fit gate (#1559) measures every item and block name against the strip
+    public static TextFit nameStripFit(Font font, String name, Rect glass) {
+        List<String> lines = RecipeConsole.stripLines(font, name, glass);
+        int room = glass.height() - 2 * CatalogueLook.current().pad();
+        return new TextFit(
+                RecipeConsole.stripHeight(font, lines) - room,
+                lines.size() + " lines in a strip on a glass " + room + " px deep");
     }
 
     /** The lines the recipe console's title draws, or none while nothing is looked up. */

@@ -51,6 +51,11 @@ final class PaperDraw {
         return lineY;
     }
 
+    /** How far down {@link #wrapped} moves for {@code text} wrapped to {@code width}: what it returns less its y. */
+    static int wrappedHeight(Font font, Component text, int width) {
+        return font.split(ink(text, 0), width).size() * (font.lineHeight + 1);
+    }
+
     /** Draws {@code text} centred on {@code centerX}, enlarged {@code scale} times. Returns the y below it. */
     static int centered(
             GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y, float scale, int color) {

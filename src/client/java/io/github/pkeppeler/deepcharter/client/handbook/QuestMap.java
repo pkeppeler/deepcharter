@@ -129,9 +129,8 @@ final class QuestMap {
     private static @Nullable Layout layoutOrNull(
             int mapWidth, Model model, int lineHeight, int noteLines, boolean beside) {
         QuestMapTuning q = QuestMapTuning.current();
-        int columns =
-                Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
-        int boxWidth = (mapWidth - q.stepGap() * (columns - 1)) / columns;
+        int columns = columns(mapWidth);
+        int boxWidth = boxWidth(mapWidth);
         List<Rect> main = grid(model.main().chapter().directives().size(), columns, boxWidth);
         int bottom = main.getLast().bottom();
         int noteY = 0;
@@ -163,6 +162,24 @@ final class QuestMap {
             height = Math.max(height, noteY + noteLines * (lineHeight + 1));
         }
         return new Layout(columns, boxWidth, main, List.copyOf(bars), noteY, mapWidth, height);
+    }
+
+    /** How many steps a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
+    private static int columns(int mapWidth) {
+        QuestMapTuning q = QuestMapTuning.current();
+        return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
+    }
+
+    /** How wide each step box of a map {@code mapWidth} wide is. */
+    static int boxWidth(int mapWidth) {
+        QuestMapTuning q = QuestMapTuning.current();
+        int columns = columns(mapWidth);
+        return (mapWidth - q.stepGap() * (columns - 1)) / columns;
+    }
+
+    /** How wide a line of step text is in a box {@code boxWidth} wide; a {@code clickable} box leaves the cue room. */
+    static int stepTextWidth(int boxWidth, boolean clickable) {
+        return boxWidth - 2 * QuestMapTuning.current().stepTextInset() - (clickable ? ClickCue.width() : 0);
     }
 
     private static List<Rect> grid(int count, int columns, int boxWidth) {
@@ -203,12 +220,7 @@ final class QuestMap {
         for (int i = 0; i < steps.size(); i++) {
             HandbookChapter.Entry step = steps.get(i);
             String text = full
-                    ? Component.translatable(
-                                    model.main().completed().contains(step.id())
-                                            ? "deepcharter.handbook.chapter.directive.done"
-                                            : "deepcharter.handbook.chapter.directive.open",
-                                    step.text())
-                            .getString()
+                    ? stepText(step.text(), model.main().completed().contains(step.id()))
                     : step.text().getString();
             stepBox(graphics, font, layout.main().get(i), text, ink, clickable, i == hovered);
         }
@@ -285,8 +297,8 @@ final class QuestMap {
         }
         PaperDraw.border(graphics, box.x(), box.y(), box.right(), box.bottom(), Colors.opaque(color));
         int y = box.y() + 2;
-        int textWidth = box.w() - 2 * q.stepTextInset() - (clickable ? ClickCue.width() : 0);
-        for (String line : clip(font, text, textWidth, q.stepMaxLines())) {
+        // lang-fit: quest_step
+        for (String line : clip(font, text, stepTextWidth(box.w(), clickable), q.stepMaxLines())) {
             graphics.text(
                     font,
                     PaperDraw.ink(Component.literal(line), color),
@@ -294,16 +306,41 @@ final class QuestMap {
                     y,
                     Colors.opaque(color),
                     false);
-            y += font.lineHeight + 1;
+            y += linePitch(font);
         }
     }
 
-    /** {@code text} wrapped to {@code width}, in at most {@code maxLines} lines, the last one ending in dots when text was cut. */
-    static List<String> clip(Font font, String text, int width, int maxLines) {
+    /** A step's text on a chart a player can read: the directive after its done or open box. */
+    static String stepText(Component directive, boolean done) {
+        return Component.translatable(
+                        done
+                                ? "deepcharter.handbook.chapter.directive.done"
+                                : "deepcharter.handbook.chapter.directive.open",
+                        directive)
+                .getString();
+    }
+
+    /** How many pixels {@code text} runs past the lines a clickable step box {@code boxWidth} wide shows of it. */
+    static int stepOverflow(Font font, String text, int boxWidth) {
+        int lines = wrap(font, text, stepTextWidth(boxWidth, true)).size();
+        return (lines - QuestMapTuning.current().stepMaxLines()) * linePitch(font);
+    }
+
+    private static int linePitch(Font font) {
+        return font.lineHeight + 1;
+    }
+
+    private static List<String> wrap(Font font, String text, int width) {
         List<String> lines = new ArrayList<>();
         for (FormattedText line : font.getSplitter().splitLines(Component.literal(text), width, Style.EMPTY)) {
             lines.add(line.getString());
         }
+        return lines;
+    }
+
+    /** {@code text} wrapped to {@code width}, in at most {@code maxLines} lines, the last ending in dots when cut. */
+    static List<String> clip(Font font, String text, int width, int maxLines) {
+        List<String> lines = wrap(font, text, width);
         if (lines.size() <= maxLines) {
             return lines;
         }

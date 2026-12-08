@@ -1,0 +1,382 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import com.google.common.base.Splitter;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
+import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+
+/** #1559: every lang key of a family in {@code lang-fit.txt} fits the panel that draws it; the list says how. */
+public class LangFitClientTest implements FabricClientGameTest {
+    private static final String LIST = "/lang-fit.txt";
+    private static final String TRUNCATE_OK = "truncate-ok";
+    private static final Splitter FIELDS = Splitter.on(Pattern.compile("\\s+")).omitEmptyStrings();
+
+    /** A GUI size, named by the window and GUI scale it comes from. */
+    private record Size(String name, int width, int height) {
+        static Size of(int windowWidth, int windowHeight, int scale) {
+            return new Size(
+                    windowWidth + " x " + windowHeight + " at GUI scale " + scale,
+                    Math.ceilDiv(windowWidth, scale),
+                    Math.ceilDiv(windowHeight, scale));
+        }
+    }
+
+    /**
+     * The smallest GUI scale of the default window (the widest GUI a player of it sees), the default window, and the
+     * largest GUI scale, whose 320 x 240 GUI is the narrowest any scale reaches: the automatic scale is the largest
+     * that leaves the GUI at least that big.
+     */
+    private static final List<Size> SIZES = List.of(Size.of(854, 480, 1), Size.of(854, 480, 2), Size.of(1280, 960, 4));
+
+    /** A step of a shipped chapter: the chapter's number and the step's id. */
+    private record Step(int chapter, Identifier id) {}
+
+    /** What a panel needs to measure a line: the font, the size, the handbook laid out at it, and the shipped steps. */
+    private record Room(Font font, Size size, HandbookScreen handbook, Map<String, Step> steps, int lastChapter) {}
+
+    /** A key a panel cannot measure: the data its screen reads has nothing it draws the key for. */
+    private static final class Unmeasurable extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        Unmeasurable(String message) {
+            super(message);
+        }
+    }
+
+    @FunctionalInterface
+    private interface Measure {
+        TextFit of(Room room, String key);
+    }
+
+    /** A panel: how a line is measured in it, and what to do when one does not fit. */
+    private record Panel(Measure measure, String fix) {}
+
+    /** How much of a line a failure quotes. */
+    private static final int QUOTED = 100;
+
+    private static final String SHORTEN =
+            "shorten the line in its fragment under src/lang/en_us/, keeping what it says";
+
+    /** The panels, by the name {@code lang-fit.txt} and the {@code // lang-fit:} marker at each draw site use. */
+    private static final Map<String, Panel> PANELS = panels();
+
+    private static Map<String, Panel> panels() {
+        Map<String, Panel> panels = new LinkedHashMap<>();
+        panels.put(
+                "contents_row",
+                new Panel(
+                        (room, key) -> room.handbook().contentsRowFit(room.lastChapter(), Component.translatable(key)),
+                        SHORTEN));
+        panels.put("note_row", new Panel(LangFitClientTest::noteRow, SHORTEN));
+        panels.put(
+                "margin_note",
+                new Panel((room, key) -> room.handbook().marginFit(Component.translatable(key)), SHORTEN));
+        panels.put(
+                "quest_step",
+                new Panel(
+                        (room, key) -> room.handbook().stepFit(Component.translatable(key)),
+                        "a step box cuts on purpose: name where the player reads the step whole in a " + TRUNCATE_OK
+                                + " line"));
+        panels.put("index_card", new Panel(LangFitClientTest::indexCard, SHORTEN));
+        panels.put(
+                "step_popup",
+                new Panel(
+                        (room, key) -> StepToast.fit(
+                                Component.translatable(key),
+                                room.size().width(),
+                                room.size().height()),
+                        SHORTEN));
+        panels.put("catalogue_name", new Panel(LangFitClientTest::catalogueName, SHORTEN));
+        panels.put("upgrade_track", new Panel(LangFitClientTest::upgradeTrack, SHORTEN));
+        return panels;
+    }
+
+    /** One line of the list: a panel and its key globs. */
+    private record Family(String panel, List<String> globs) {}
+
+    /** A {@code truncate-ok} line: the keys of a panel it cuts on purpose, a key or a glob. */
+    private record Truncates(String panel, String keys, Pattern pattern) {
+        boolean covers(String panel, String key) {
+            return this.panel.equals(panel) && pattern.matcher(key).matches();
+        }
+    }
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        // The world is only here for the chapter registry it syncs: the steps' cards come from it.
+        try (TestSingleplayerContext _ = context.worldBuilder().create()) {
+            ClientWait.until(
+                    context,
+                    "the player and the synced chapters",
+                    client -> client.player != null && client.getConnection() != null);
+            List<String> problems = context.computeOnClient(LangFitClientTest::problems);
+            if (!problems.isEmpty()) {
+                throw new AssertionError(problems.size() + " lang-fit problems (#1559):\n  "
+                        + String.join("\n  ", problems)
+                        + "\nA line the screen cuts on purpose takes `" + TRUNCATE_OK
+                        + " <panel> <key or glob>  <where the player reads it whole>` in src/gametest/resources" + LIST
+                        + ".");
+            }
+        }
+    }
+
+    private static List<String> problems(Minecraft client) {
+        JsonObject lang = lang(client);
+        List<String> problems = new ArrayList<>();
+        List<Family> families = new ArrayList<>();
+        List<Truncates> truncates = new ArrayList<>();
+        for (String line : listLines()) {
+            List<String> fields = FIELDS.splitToList(line);
+            if (fields.getFirst().equals(TRUNCATE_OK)) {
+                if (fields.size() < 4) {
+                    problems.add(LIST + ": `" + line + "` needs a panel, a key or glob and a reason");
+                    continue;
+                }
+                truncates.add(new Truncates(fields.get(1), fields.get(2), globPattern(fields.get(2))));
+            } else {
+                families.add(new Family(fields.getFirst(), fields.subList(1, fields.size())));
+            }
+        }
+        for (Family family : families) {
+            if (!PANELS.containsKey(family.panel())) {
+                problems.add(
+                        LIST + ": " + family.panel() + " is no panel this test measures; it knows " + PANELS.keySet());
+            }
+        }
+        for (String panel : PANELS.keySet()) {
+            if (families.stream().noneMatch(family -> family.panel().equals(panel))) {
+                problems.add(LIST + ": the " + panel + " panel has no line of key families");
+            }
+        }
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        Map<String, Step> steps = new HashMap<>();
+        int lastChapter = 0;
+        for (HandbookPage page : pages) {
+            if (page instanceof HandbookPage.Chapter chapter) {
+                lastChapter = Math.max(lastChapter, chapter.number());
+                for (HandbookChapter.Entry entry : chapter.chapter().directives()) {
+                    if (entry.text().getContents() instanceof TranslatableContents text) {
+                        steps.put(text.getKey(), new Step(chapter.number(), entry.id()));
+                    }
+                }
+            }
+        }
+        List<Room> rooms = new ArrayList<>();
+        for (Size size : SIZES) {
+            HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
+            screen.init(size.width(), size.height());
+            rooms.add(new Room(client.font, size, screen, steps, lastChapter));
+        }
+        Set<Truncates> marking = new HashSet<>();
+        Set<Truncates> cutting = new HashSet<>();
+        Map<String, Set<String>> fixes = new LinkedHashMap<>();
+        for (Family family : families) {
+            Panel panel = PANELS.get(family.panel());
+            if (panel == null) {
+                continue;
+            }
+            for (String key : keys(lang, family, problems)) {
+                Optional<Truncates> marker = truncates.stream()
+                        .filter(truncate -> truncate.covers(family.panel(), key))
+                        .findFirst();
+                marker.ifPresent(marking::add);
+                List<String> over = new ArrayList<>();
+                String worst = "";
+                int most = 0;
+                try {
+                    for (Room room : rooms) {
+                        TextFit fit = panel.measure().of(room, key);
+                        if (fit.over() > 0) {
+                            over.add(fit.over() + " px at " + room.size().name());
+                            if (fit.over() > most) {
+                                most = fit.over();
+                                worst = fit.room();
+                            }
+                        }
+                    }
+                } catch (Unmeasurable e) {
+                    problems.add(key + " in " + family.panel() + ": " + e.getMessage());
+                    continue;
+                }
+                if (over.isEmpty()) {
+                    continue;
+                }
+                marker.ifPresent(cutting::add);
+                if (marker.isEmpty()) {
+                    problems.add(key + " overflows " + family.panel() + " by " + String.join(", ", over) + " (" + worst
+                            + "): \"" + quoted(Component.translatable(key).getString()) + "\"");
+                    fixes.computeIfAbsent(panel.fix(), fix -> new LinkedHashSet<>())
+                            .add(family.panel());
+                }
+            }
+        }
+        for (Truncates truncate : truncates) {
+            String line = TRUNCATE_OK + " " + truncate.panel() + " " + truncate.keys();
+            if (!marking.contains(truncate)) {
+                problems.add(LIST + ": " + line + " names no key of a family of that panel");
+            } else if (!cutting.contains(truncate)) {
+                problems.add(LIST + ": every key of " + line + " fits at every size; remove the stale line");
+            }
+        }
+        fixes.forEach((fix, panels) -> problems.add("To fix " + String.join(", ", panels) + ": " + fix));
+        return problems;
+    }
+
+    /** {@code text}, cut after {@link #QUOTED} characters: enough to find the line. */
+    private static String quoted(String text) {
+        return text.length() <= QUOTED ? text : text.substring(0, QUOTED) + "[...]";
+    }
+
+    /** The lang keys a family's globs match, sorted; a glob that matches none is a problem. */
+    private static List<String> keys(JsonObject lang, Family family, List<String> problems) {
+        List<String> keys = new ArrayList<>();
+        for (String glob : family.globs()) {
+            Pattern pattern = globPattern(glob);
+            List<String> matched = lang.keySet().stream()
+                    .filter(key -> pattern.matcher(key).matches())
+                    .sorted()
+                    .toList();
+            if (matched.isEmpty()) {
+                problems.add(LIST + ": " + family.panel() + " " + glob + " matches no lang key");
+            }
+            keys.addAll(matched);
+        }
+        return keys;
+    }
+
+    /** A glob: {@code *} is one dot-free segment of a key, {@code **} any run of them. */
+    private static Pattern globPattern(String glob) {
+        StringBuilder regex = new StringBuilder();
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            if (c == '*' && i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
+                regex.append(".+");
+                i++;
+            } else if (c == '*') {
+                regex.append("[^.]+");
+            } else {
+                regex.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        return Pattern.compile(regex.toString());
+    }
+
+    /** The Notes row of the Note whose title {@code key} is, with that Note's own label. */
+    private static TextFit noteRow(Room room, String key) {
+        Identifier note = Stream.concat(
+                        IntStream.rangeClosed(1, Notes.MAX_NUMBER).mapToObj(Notes::id),
+                        Arrays.stream(FindKind.values()).map(Notes::setNote))
+                .filter(id -> Notes.titleKey(id).equals(key))
+                .findFirst()
+                .orElseThrow(() -> new Unmeasurable("the title of no Note the handbook knows"));
+        return room.handbook().noteRowFit(note, Component.translatable(key));
+    }
+
+    /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */
+    private static TextFit indexCard(Room room, String key) {
+        Step step = room.steps().get(key);
+        if (step == null) {
+            throw new Unmeasurable("the text of no step of a shipped chapter");
+        }
+        return room.handbook().indexCardFit(step.chapter(), step.id());
+    }
+
+    /** The catalogue's name strip. The catalogue is hidden, not clipped, on a GUI too small for it. */
+    private static TextFit catalogueName(Room room, String key) {
+        CatalogueLayout layout = CatalogueLayout.of(
+                room.size().width(),
+                room.size().height(),
+                CatalogueLook.current(),
+                CrtTuning.current(),
+                room.font().lineHeight,
+                true);
+        if (layout == null) {
+            return TextFit.NOT_DRAWN;
+        }
+        return CataloguePanel.nameStripFit(
+                room.font(), Component.translatable(key).getString(), layout.catalogueGlass());
+    }
+
+    private static final Map<String, ComponentTrack> TRACKS = Arrays.stream(ComponentTrack.values())
+            .collect(Collectors.toMap(track -> "deepcharter.upgrade.track." + track.id(), track -> track));
+
+    /** A row of the upgrade terminal's track list, at its track's highest tier. */
+    private static TextFit upgradeTrack(Room room, String key) {
+        ComponentTrack track = TRACKS.get(key);
+        if (track == null) {
+            throw new Unmeasurable("the name of no upgrade track");
+        }
+        return UpgradeScreen.trackLabelFit(room.font(), track);
+    }
+
+    private static List<String> listLines() {
+        try (InputStream in = Objects.requireNonNull(
+                LangFitClientTest.class.getResourceAsStream(LIST), LIST + " on the gametest classpath")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .map(String::strip)
+                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                    .toList();
+        } catch (IOException e) {
+            throw new AssertionError("cannot read " + LIST, e);
+        }
+    }
+
+    /** The merged lang file the client loaded, as {@code ActionBarFitClientTest} reads it: every key shipped. */
+    private static JsonObject lang(Minecraft client) {
+        Resource resource = client.getResourceManager()
+                .getResource(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lang/en_us.json"))
+                .orElseThrow(() -> new AssertionError("the mod's en_us lang file is not loaded"));
+        try (Reader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException e) {
+            throw new AssertionError("cannot read the mod's en_us lang file", e);
+        }
+    }
+}
