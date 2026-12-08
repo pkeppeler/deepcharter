@@ -118,7 +118,10 @@ public final class SeamPodScene {
             ServerPlayer real = player(server, clientId);
             real.stopRiding();
             mock.player().stopRiding();
+            // arrived-ok: the until below waits for the hold's chunk to tick entities and reach the client, which is
+            // what ClientWait.arrived waits for
             mock.teleportTo(site.one(), hold, 0, 0);
+            // arrived-ok: as the mock's, the until below waits for the hold's chunk
             real.teleportTo(site.one(), hold.x, hold.y, hold.z, Set.of(), 0, 0, true);
             // Held in the air until the pod is there: nothing else would stop a fall through the floor, which is
             // a crossing.
