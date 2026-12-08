@@ -412,7 +412,7 @@
   "deepcharter.spec.item.part_fossil_sensor": "Shows on your scanner what your listener hears, by kind.",
   "deepcharter.spec.item.part_fuel_tank": "A fuel tank part. Bigger tank, longer shift.",
   "deepcharter.spec.item.part_heat_shield": "A heat shield part. Soaks lava damage with slag bricks.",
-  "deepcharter.spec.item.part_hull": "A hull part. More points of hull to lose, and seals that hold the cab dry in deeper water.",
+  "deepcharter.spec.item.part_hull": "A hull part. More hull to lose, and seals for deeper water.",
   "deepcharter.spec.item.part_lights": "A lights part. Because it is dark down there.",
   "deepcharter.spec.item.part_liner": "A liner part. Lines the bore against lava, ring by ring.",
   "deepcharter.spec.item.part_locator": "A wreck locator part. Points to the nearest wreck, and how deep.",
