@@ -136,6 +136,17 @@ public class SplitClientTest implements FabricClientGameTest {
     }
 }
 """,
+    "UnrelatedClientTest.java": """
+public class UnrelatedClientTest implements FabricClientGameTest {
+    void move(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+    }
+
+    void seat(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+    }
+}
+""",
     "ServerGameTest.java": """
 public class ServerGameTest {
     @GameTest
@@ -260,6 +271,41 @@ public class SeatsClientTest implements FabricClientGameTest {
 """,
         6,
         "line 8",
+    ),
+    "a seat through this.helper()": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+        this.board(singleplayer);
+    }
+
+    private void board(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> one.addFreshEntity(pod));
+    }
+}
+""",
+        4,
+        "line 5 (through line 9)",
+    ),
+    "a seat through a recursive helper": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+        retry(singleplayer, 3);
+    }
+
+    private void retry(TestSingleplayerContext singleplayer, int left) {
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+        if (left > 0) {
+            retry(singleplayer, left - 1);
+        }
+    }
+}
+""",
+        4,
+        "line 5 (through line 9)",
     ),
     "a second teleport after the wait": (
         """

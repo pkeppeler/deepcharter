@@ -166,8 +166,7 @@ object GametestScan {
 
 	private enum class SettleKind { CARVE, WAIT, SEAT }
 
-	// One step of a method read in source order (methodSteps), at [at] in the method; [call] when a call of a same-file method brought it in, so
-	// two steps of one call share [at], and [origin] is where the step itself sits.
+	// One step of methodSteps' walk; the steps one same-file call brings in share that call's [at].
 	private class Step<K>(val kind: K, val at: Int, val call: Boolean, val origin: Int)
 
 	// After a far teleport only a one-tick ticket holds the player's new chunk until the player's own, throttled ticket lands; when the short one lapses first,
@@ -178,8 +177,9 @@ object GametestScan {
 	// WAIT between fails. Teleport in one server block, call ClientWait.arrived, then add and seat in a later one. A teleport that leaves no chunk cold
 	// (in place, into chunks the player's tickets already hold, or into forced chunks) carries the marker below, with a reason, on its statement, on the
 	// call that reaches it, or on the comment line above either.
-	// Heuristic: a helper in another class is not followed, only ClientWait.arrived counts as a wait, and the order is the text's, so a loop that adds
-	// before it teleports again is not seen.
+	// Heuristic: a helper in another class is not followed, so a split across classes (TowStage.placePilot in one block, TowStage.pair in a later
+	// one) is the caller's to wait between; only ClientWait.arrived counts as a wait; and the order is the text's, so a loop that adds before it
+	// teleports again is not seen, and two branches of an if read as one after the other.
 	private const val ARRIVED_MARKER = "// arrived-ok:"
 	private val teleportCall = Regex("""(\b\w*[pP]od\s*(?:\(\s*\)|\[\s*\w+\s*])?\s*\.\s*)?\bteleportTo\s*\(""")
 	private val entityArrival = Regex("""\b(?:startRiding|addFreshEntity)\s*\(""")
@@ -612,7 +612,8 @@ object GametestScan {
 	// The steps of each method of [text] in source order (#1346): [own] gives a method's own steps (kind, offset) from its body's range and a test
 	// that an offset belongs to that method and not one nested in it. A call or method reference to a same-file method (unqualified and not
 	// after `new`, or through this. or the class's own name) stands for that method's steps, less those [dropAtCall] rejects for the call at
-	// that offset (a marker on the call). A recursive call is not followed again.
+	// that offset (a marker on the call). A recursive call is not followed again, and a helper's steps are kept per call stack, so a cut made for
+	// one caller's recursion is not handed to another.
 	private fun <K> methodSteps(
 		text: String,
 		simpleName: String,
@@ -640,7 +641,7 @@ object GametestScan {
 			val (receiverStart, receiver) = wordBefore(before - 1)
 			return (receiver == "this" || receiver == simpleName) && (receiverStart < 0 || text[receiverStart] != '.')
 		}
-		val memo = mutableMapOf<String, List<Step<K>>>()
+		val memo = mutableMapOf<Pair<String, Set<String>>, List<Step<K>>>()
 		fun steps(body: Pair<Int, IntRange>, stack: Set<String>): List<Step<K>> {
 			val range = body.second
 			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
@@ -650,7 +651,7 @@ object GametestScan {
 				inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
 			for ((at, name, reference) in calls) {
 				if (!isOwn(at) || name in stack || !sameFileCall(at, name, reference)) continue
-				val inner = memo.getOrPut(name) { byName.getValue(name).flatMap { steps(it, stack + name) } }
+				val inner = memo.getOrPut(name to stack) { byName.getValue(name).flatMap { steps(it, stack + name) } }
 				inner.filter { !dropAtCall(at, it.kind) }.forEach { found.add(Step(it.kind, at, true, it.origin)) }
 			}
 			return found.sortedBy { it.at }
