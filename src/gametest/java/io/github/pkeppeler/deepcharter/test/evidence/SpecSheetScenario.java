@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetOpener;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.colony.ColonyRations;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -35,7 +37,9 @@ import net.minecraft.world.item.Items;
  * button (still {@code sheet-open}), then the first time the player crafts biofuel, taken from three stalk mash in
  * the inventory's grid: no sheet opens, a corner slip names it and the key (still {@code first-craft-slip}), and the
  * key opens it (still {@code sheet-by-key}), then the longest sheet there is, a part's, looked up by hand (still
- * {@code sheet-tiers}). The craft is the server's real crafting path, so the slip is what a player sees, not a fixture.
+ * {@code sheet-tiers}), and the thrown charge's, which rates what it clears and its fuse (#1119, still {@code
+ * sheet-thrown-charge}). The craft is the server's real crafting path, so the slip is what a player sees, not a
+ * fixture.
  */
 public class SpecSheetScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
@@ -140,6 +144,15 @@ public class SpecSheetScenario extends EvidenceScenario {
         ClientWait.until(context, "the drill part's sheet", client -> reopened.sheetItem() == drillPart);
         hold(context);
         screenshot(context, "sheet-tiers");
+
+        // The thrown charge's sheet, with what it clears and its fuse beside the price (#1119).
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ClientWait.until(context, "the drill part's sheet put away", client -> reopened.sheetItem() == null);
+        Item thrownCharge = RepairRegistry.item(Consumable.THROWN_CHARGE);
+        context.runOnClient(client -> SpecSheetOpener.show(thrownCharge));
+        ClientWait.until(context, "the thrown charge's sheet", client -> reopened.sheetItem() == thrownCharge);
+        hold(context);
+        screenshot(context, "sheet-thrown-charge");
     }
 
     private void hold(ClientGameTestContext context) {

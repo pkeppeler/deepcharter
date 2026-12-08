@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItem;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -160,7 +161,14 @@ public final class SpecSheets {
             case AIR_CANISTER -> ratings.add(rating("adds", "seconds", number(SuitTuning.DEFAULT.canisterSeconds())));
             case HAND_DRILL -> drill(HandDrill.HAND_DRILL, ratings);
             case ROCK_DRILL -> drill(HandDrill.ROCK_DRILL, ratings);
-            case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, BOLT_DRIVER, BOLT -> {}
+            case THROWN_CHARGE -> {
+                // Its own blast, not the pod charge's it shares a kind with: the face it lands on, floor or wall.
+                ThrownKitTuning.Charge charge = ThrownKitTuning.DEFAULT.charge();
+                int across = 2 * charge.blastRadius() + 1;
+                ratings.add(rating("clears", "face_deep", across, across, charge.depth()));
+                ratings.add(rating("fuse", "seconds", number(charge.fuseTicks() / 20f)));
+            }
+            case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, BOLT_DRIVER, BOLT -> {}
         }
     }
 
