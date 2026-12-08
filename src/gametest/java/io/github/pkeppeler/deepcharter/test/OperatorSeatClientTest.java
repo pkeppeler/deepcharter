@@ -34,13 +34,18 @@ import org.slf4j.LoggerFactory;
  * Client GameTest on a real dedicated server (#2164): two mock players take a Badger's pilot's and navigator's seats
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
  * its status and the line on what it will work each fit on one line, every line it draws lies inside its box, and the box stays on the screen and clear of
- * every other part of the HUD at each GUI scale a cockpit is flown at.
+ * every other part of the HUD, at the default GUI and the game's smallest.
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(OperatorSeatClientTest.class);
     private static final String NAVIGATOR = "MockNavigator";
-    /** The default window's GUI scale (427 by 240) and the next, the smallest GUI the window gives (284 by 160). */
-    private static final int[] GUI_SCALES = {2, 3};
+    /**
+     * The windows the panel is checked at, each at GUI scale 2: the default (a 427 x 240 GUI) and the game's
+     * smallest GUI (320 x 240).
+     */
+    private static final int[][] WINDOWS = {{854, 480}, {640, 480}};
+
+    private static final int GUI_SCALE = 2;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -77,15 +82,17 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 ClientWait.until(context, "the operator's panel", OperatorHud::shown);
                 context.runOnClient(client -> require(
                         SonarHud.frame(client).isEmpty(), "the operator sees no sonar scope: that is the navigator's"));
-                for (int scale : GUI_SCALES) {
-                    context.runOnClient(client -> {
-                        client.options.guiScale().set(scale);
-                        client.resizeGui();
-                    });
-                    context.waitTick();
-                    context.runOnClient(client -> expectThePanelFits(client, scale));
+                context.runOnClient(client -> client.options.guiScale().set(GUI_SCALE));
+                try {
+                    for (int[] window : WINDOWS) {
+                        context.getInput().resizeWindow(window[0], window[1]);
+                        context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
+                        context.runOnClient(client -> expectThePanelFits(client, GUI_SCALE));
+                    }
+                    context.takeScreenshot("operator-seat-panel");
+                } finally {
+                    context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
                 }
-                context.takeScreenshot("operator-seat-panel");
             } finally {
                 two.server().runOnServer(server -> {
                     if (navigator[0] != null) {

@@ -26,7 +26,7 @@
   "hud.deepcharter.pod.burning": "HULL BURNING",
   "hud.deepcharter.operator.title": "OPERATOR",
   "hud.deepcharter.operator.status": "ARM AND LAUNCHER NOT ISSUED",
-  "hud.deepcharter.operator.about": "Then: charges, flares, decoys and the arm.",
+  "hud.deepcharter.operator.about": "Will fire charges, work an arm.",
   "hud.deepcharter.cockpit.depth": "DEPTH",
   "hud.deepcharter.cockpit.fuel": "FUEL",
   "hud.deepcharter.cockpit.heat": "HEAT",

@@ -159,17 +159,20 @@ public class BadgerChassisScenario extends EvidenceScenario {
                                 .orElseThrow()
                                 .id(),
                         PRICE);
-                BlockPos found = HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar"));
+                return HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar"));
+            });
+            Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
+            standAtConsole(singleplayer, console, wreckAt.add(0, 1, 0));
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 for (Item part : HangarParts.ALL) {
                     player.getInventory().add(new ItemStack(part));
-                    TerminalParts.insert(player, found, part).ifPresent(refusal -> {
+                    TerminalParts.insert(player, console, part).ifPresent(refusal -> {
                         throw new AssertionError("inserting " + part + ": " + refusal);
                     });
                 }
-                return found;
             });
-            Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
-            ClientWait.arrived(context, singleplayer.getServer());
             UUID wreck = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
                 pod.setPos(wreckAt);
@@ -231,6 +234,22 @@ public class BadgerChassisScenario extends EvidenceScenario {
             context.waitTicks(10); // tick-wait: the view turns to the pod
             screenshot(context, "badger-restored-badger-0001");
             frame(context);
+
+            // The console's pod switch steps to the restored pod: BADGER-0001, in the charter's paint.
+            openConsole(context, console);
+            String mole = context.computeOnClient(client -> ClientChecks.visibleWidgets(
+                            ClientSession.screen(client, HangarScreen.class))
+                    .stream()
+                    .map(widget -> widget.getMessage().getString())
+                    .filter(label -> label.contains("1/2"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("the console has no pod switch")));
+            context.clickScreenButton(mole);
+            context.waitTicks(10); // tick-wait: the server's new view reaches the screen
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            screenshot(context, "badger-0001-on-the-console");
+            frame(context);
+            context.setScreen(() -> null);
         }
     }
 
@@ -318,9 +337,12 @@ public class BadgerChassisScenario extends EvidenceScenario {
         context.getInput().setCursorPos(at[0], at[1]);
     }
 
-    /** The founding's welcome transmission, and any other, put away so it stands over no still. */
+    /** The founding's welcome transmission, and any other, and the chat's hints, put away so none stands over a still. */
     private static void dismissTransmission(ClientGameTestContext context) {
-        context.runOnClient(client -> TransmissionOverlay.reset());
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.hud.getChat().clearMessages(false);
+        });
     }
 
     /** Stands the player two blocks in front of the console (west of it), looking at {@code target}. */
