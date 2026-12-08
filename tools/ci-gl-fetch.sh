@@ -10,6 +10,7 @@
 # Usage: tools/ci-gl-fetch.sh <package>...
 # Env: GL_FETCH_DIR (download dir, default $RUNNER_TEMP/gl-fetch), GL_FETCH_ARCHIVES (default /var/cache/apt/archives),
 #      GL_FETCH_ATTEMPTS per file (default 6), GL_FETCH_MIN_RATE (default 512000), GL_FETCH_SLOW_SECONDS (default 3).
+#      GL_FETCH_APT_OPTS (apt-get options, word-split, for the index to read: tools/ci-gl-sources.sh --with-image).
 set -euo pipefail
 
 if [[ $# -eq 0 ]]; then
@@ -79,7 +80,9 @@ fetch() {
 }
 
 # One line per file still to fetch: 'URI' file size SHA256:hex. Reads the local index only: no network, no lock.
-uris=$(apt-get -o Acquire::ForceHash=SHA256 install --print-uris -qq --no-install-recommends "$@")
+# GL_FETCH_APT_OPTS is word-split on purpose: `-o Dir::Etc::SourceParts=...`.
+# shellcheck disable=SC2086
+uris=$(apt-get ${GL_FETCH_APT_OPTS:-} -o Acquire::ForceHash=SHA256 install --print-uris -qq --no-install-recommends "$@")
 while read -r uri file size hash; do
   [[ -n $uri ]] || continue
   uri=${uri#\'}

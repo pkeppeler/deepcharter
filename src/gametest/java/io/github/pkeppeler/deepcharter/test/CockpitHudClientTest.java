@@ -20,11 +20,16 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
@@ -1612,25 +1617,30 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // The longest drop line: the farthest slabs, a three-figure hull and the deepest drop the probe prices.
         int reach = PodBraceTuning.DEFAULT.warnSlabs();
         int deepest = Math.round(VoidBelow.dropCost(PodStats.base(), VoidBelowTuning.DEFAULT.scanBlocks()));
+        // The longest soot line: just short of limp mode, where it loses and burns the most.
+        float soot = FuelTuning.DEFAULT.soot().limpLitres() - 0.01f;
+        // The longest alarm: a fresh kill's whole ring, in seconds as the readout rounds them.
+        int alarmSeconds = Math.ceilDiv(DrifterTuning.DEFAULT.alarm().ticks(), 20);
+        PodLiningTuning lining = PodLiningTuning.DEFAULT;
         List<PodStatusHud.Line> alerts = List.of(
                 line("burning"),
                 line("overloaded"),
                 line("overloaded_falls"),
                 line("loose"),
                 line("stranded"),
-                line("crust_ahead", 7, 20, 24),
-                line("crust_in", 20, 24),
+                line("crust_ahead", reach, 24, 24),
+                line("crust_in", 24, 24),
                 line("brace_waits"),
                 line("brace_dry"),
                 line("brace_dear"),
                 line("seepage", 3),
-                line("seepage_beside", "E S"),
+                line("seepage_beside", "N E S W"),
                 line("seepage_bleeding"),
                 line("lining_dry"),
                 line("hard_landing"),
                 line("glaze_holding", 12),
                 line("glaze_spent"),
-                line("drifter_alarm", 30),
+                line("drifter_alarm", alarmSeconds),
                 line("soot_limp"),
                 line("crust_ahead_drop", reach, 136, 24, deepest),
                 line("crust_in_drop", 136, 24, deepest),
@@ -1638,13 +1648,17 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("coolant_low", "0.5", 3),
                 line("coolant_priming"));
         List<PodStatusHud.Line> notes = List.of(
-                line("slag", 12, 8),
-                line("slag_only", 12),
+                line("slag", lining.brickCapacity(), lining.spoilCapacity()),
+                line("slag_only", lining.brickCapacity()),
                 line("liner", 3),
-                line("lining_lava", 24),
+                line("lining_lava", lining.brickCapacity()),
                 line("brace_working"),
-                line("soot", 11, 44, 44),
-                line("sprint", 100),
+                line(
+                        "soot",
+                        Math.round(soot),
+                        Math.round((1 - EngineSoot.output(soot)) * 100),
+                        Math.round((EngineSoot.burn(soot) - 1) * 100)),
+                line("sprint", PodSprint.boostPercent()),
                 line("coolant", "1.5", 3));
         // The tally as the cockpit draws it: the bay's count over its slots after the cart.
         List<CockpitHud.Row> head = List.of(
@@ -1659,7 +1673,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
         // ring are fitted alone.
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
-        cases.add(rowsOf(head, List.of(line("lining_ring", 24))));
+        cases.add(rowsOf(head, List.of(line("lining_ring", lining.brickCapacity()))));
         cases.add(rowsOf(
                 head,
                 Stream.concat(

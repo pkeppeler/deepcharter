@@ -154,6 +154,7 @@ public class PodChaseClientTest implements FabricClientGameTest {
                 "the player in layer 1, out of the pod",
                 client -> TestLayers.clientIsIn(client, 1)
                         && !(ClientSession.player(client).getVehicle() instanceof PodEntity));
+        ClientWait.arrived(context, two.server());
         context.waitTicks(3);
         require(
                 camera(context) == CameraType.THIRD_PERSON_FRONT,

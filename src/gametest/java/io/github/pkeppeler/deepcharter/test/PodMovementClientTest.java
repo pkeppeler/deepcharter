@@ -89,6 +89,7 @@ public class PodMovementClientTest implements FabricClientGameTest {
             mount(real, realPod);
             // Beside the real pod, not the real rider: a rider sits with its feet below the pod's (#382), so its
             // position is in the ground.
+            // arrived-ok: MOCK_OFFSET_BLOCKS beside the real pod, in chunks the real player's ticket holds
             two.mock().teleportTo(real.level(), realPod.position().add(MOCK_OFFSET_BLOCKS, 0, 0), real.getYRot(), 0f);
             PodEntity mockPod = spawnPod(two.mock().player());
             mount(two.mock().player(), mockPod);
