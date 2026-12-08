@@ -84,11 +84,8 @@ public class BadgerChassisTest {
         try {
             expect(
                     helper,
-                    badger.chassis() == Chassis.BADGER
-                            && badger.chassis().seats() == 3
-                            && badger.chassis().hasOperatorSeat()
-                            && !Chassis.PROSPECTOR.hasOperatorSeat(),
-                    "a Badger has 3 seats with an operator's and a Prospector none, it has %s",
+                    badger.chassis() == Chassis.BADGER && badger.chassis().seats() == PodSeat.OPERATOR.ordinal() + 1,
+                    "a Badger has 3 seats, the third the operator's, it has %s",
                     badger.chassis());
             expect(
                     helper,

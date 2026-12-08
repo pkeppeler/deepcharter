@@ -89,13 +89,6 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     }
 
     /**
-     * True when the chassis has an operator's seat, the third ({@link PodSeat#OPERATOR}): a Badger, not a Prospector.
-     */
-    public boolean hasOperatorSeat() {
-        return seats > PodSeat.OPERATOR.ordinal();
-    }
-
-    /**
      * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only,
      * and the navigator's parts ({@link ComponentTrack#navigators}: the passive listener, #1028, and the fossil sensor,
      * #1878), which need a navigator seat.
