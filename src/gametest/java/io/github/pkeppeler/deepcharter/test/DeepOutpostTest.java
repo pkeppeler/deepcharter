@@ -87,8 +87,7 @@ public class DeepOutpostTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aKitAtTheLayerThreeFloorBuildsAHallThatLeaksUntilItsShellIsRated(GameTestHelper helper) {
         Hall hall = SuitScenes.stageHall(helper, LAYER, 7100, "deep-hall");
-        // The sequence owns the success: the mock reads its chat a tick late, so the leak line is checked on a later
-        // tick.
+        // The sequence owns the success: the mock reads its chat a tick late, so the leak line is checked later.
         SuitScenes.hallSequence(helper, hall)
                 .thenExecute(() -> SuitScenes.withFreshOutposts(hall, () -> built(helper, hall)))
                 .thenExecuteAfter(2, () -> {
