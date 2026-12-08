@@ -56,7 +56,7 @@ public class OutpostNoiseSweepTest {
     public void theSweepGivesAHeardOutpostANoiseAndFeltTakesItAway(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel one = TestLayers.level(helper, 1);
-        BlockPos floor = SettlingRooms.kitFloor(one, X);
+        BlockPos floor = SettlingRooms.kitFloor(one, 1, X);
         MockPlayer builder = MockPlayers.join(helper, "noise-sweep-builder");
         builder.player().setGameMode(GameType.SURVIVAL);
         Charters.found(

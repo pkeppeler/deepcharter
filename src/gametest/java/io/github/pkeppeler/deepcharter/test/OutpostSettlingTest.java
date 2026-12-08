@@ -822,7 +822,7 @@ public class OutpostSettlingTest {
     public void theReportGoesOnceToTheFirstMemberWhoOpensAHallTerminalAndNotToAGuest(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel one = TestLayers.level(helper, 1);
-        BlockPos floor = SettlingRooms.kitFloor(one, 9300);
+        BlockPos floor = SettlingRooms.kitFloor(one, 1, 9300);
         MockPlayer owner = MockPlayers.join(helper, "report-owner");
         MockPlayer guest = MockPlayers.join(helper, "report-guest");
         for (MockPlayer mock : List.of(owner, guest)) {
