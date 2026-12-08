@@ -76,10 +76,15 @@ public final class BadgerWreck {
                 return;
             }
             ChunkPos at = chunk.getPos();
-            level.setBlock(
-                    BadgerShrine.at(at, 2, floor.getAsInt(), 2), NoteBlock.stateOf(RESIGNATION), Block.UPDATE_ALL);
-            level.setBlock(
-                    BadgerShrine.at(at, -3, floor.getAsInt(), 3), NoteBlock.stateOf(LAST_NOTE), Block.UPDATE_ALL);
+            // Into the chunk itself: it is not full yet, so a write through the level would wait on its own load.
+            chunk.setBlockState(
+                    BadgerShrine.at(at, 2, floor.getAsInt(), 2),
+                    NoteBlock.stateOf(RESIGNATION),
+                    Block.UPDATE_SKIP_ON_PLACE);
+            chunk.setBlockState(
+                    BadgerShrine.at(at, -3, floor.getAsInt(), 3),
+                    NoteBlock.stateOf(LAST_NOTE),
+                    Block.UPDATE_SKIP_ON_PLACE);
             // The chunk may be sent at once, before the light round the Notes is worked out.
             LightSync.holdSendUntilLit(level, at);
             pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor.getAsInt(), 0)));

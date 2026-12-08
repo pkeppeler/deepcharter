@@ -348,7 +348,8 @@ public class BadgerChassisTest {
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 0 -> {
-                    if (!loaded[0]) {
+                    // The chunk's entities load after its blocks, so the pod is looked for once they are in.
+                    if (!loaded[0] || !level.areEntitiesLoaded(ChunkPos.pack(site.x(), site.z()))) {
                         return;
                     }
                     firstLoad(helper, level, band, quiet, site);

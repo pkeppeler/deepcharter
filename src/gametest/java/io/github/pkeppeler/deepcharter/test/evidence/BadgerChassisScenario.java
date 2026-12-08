@@ -169,6 +169,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
                 return found;
             });
             Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
+            ClientWait.arrived(context, singleplayer.getServer());
             UUID wreck = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
                 pod.setPos(wreckAt);
