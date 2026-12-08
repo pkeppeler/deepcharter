@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestTicker;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -40,6 +42,10 @@ import org.jspecify.annotations.Nullable;
  * naming the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes
  * later in its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
  *
+ * <p>A write into the structure of another test that is still running fails the writer at the end of that tick, even
+ * if it puts the block back later (#1733): the runner lays a batch's tests side by side, and a block there lands in
+ * that test's scene while it runs, where a survival mock player waiting at its spawn suffocates in it.
+ *
  * <p>Server thread only. {@code AbsoluteWritesTest} covers each exclusion and the hook.
  */
 public final class AbsoluteWrites {
@@ -50,7 +56,64 @@ public final class AbsoluteWrites {
 
     private static @Nullable Watch ticking;
 
+    /**
+     * The structure of each running test, read once: the block entity lookup is not free and every write may ask. An
+     * entry goes when its test finishes, and any done test's with it, so a test that ends without {@code finish} leaves
+     * its entry only until the next one does.
+     */
+    private static final Map<GameTestInfo, AABB> STRUCTURES = new HashMap<>();
+
+    /** The stand-in structures of {@link #standIn}, by the test that set each: checked as a running test's is. */
+    private static final Map<GameTestInfo, AABB> STAND_INS = new HashMap<>();
+
     private AbsoluteWrites() {}
+
+    /** What {@code GameTestTickerMixin} adds to the runner's ticker: the tests it is running, its own collection. */
+    public interface Running {
+        Collection<GameTestInfo> deepcharter$running();
+    }
+
+    /** The tests the runner is ticking now: placed, started and not yet done, the caller's own included. */
+    private static Collection<GameTestInfo> running() {
+        return ((Running) (Object) GameTestTicker.SINGLETON).deepcharter$running();
+    }
+
+    /**
+     * Makes {@code box} of {@code helper}'s level count as another running test's structure until {@code helper}'s test
+     * ends: for this guard's own test, which then needs no real neighbour and writes into no stranger's scene.
+     */
+    public static void standIn(GameTestHelper helper, AABB box) {
+        STAND_INS.put(MockPlayers.testInfo(helper), box);
+    }
+
+    /** The name of another running test of {@code level} whose structure holds {@code pos}, if any. */
+    private static Optional<String> runningStructureAt(GameTestInfo self, ServerLevel level, BlockPos pos) {
+        for (Map.Entry<GameTestInfo, AABB> standIn : STAND_INS.entrySet()) {
+            if (standIn.getKey().getLevel() == level
+                    && standIn.getValue().contains(pos.getX(), pos.getY(), pos.getZ())) {
+                return Optional.of("a stand-in set by " + standIn.getKey().id());
+            }
+        }
+        for (GameTestInfo other : running()) {
+            if (other == self || other.isDone() || other.getLevel() != level) {
+                continue;
+            }
+            AABB bounds = STRUCTURES.get(other);
+            if (bounds == null) {
+                try {
+                    bounds = other.getStructureBounds();
+                } catch (IllegalStateException noTestBlock) {
+                    // Its block entity is gone: the runner fails such a test, and nothing of it stands there.
+                    continue;
+                }
+                STRUCTURES.put(other, bounds);
+            }
+            if (bounds.contains(pos.getX(), pos.getY(), pos.getZ())) {
+                return Optional.of(other.id().toString());
+            }
+        }
+        return Optional.empty();
+    }
 
     /** What {@code GameTestInfoMixin} adds to every test's info: how often {@link #afterTick} has run for it. */
     public interface Hooked {
@@ -99,6 +162,8 @@ public final class AbsoluteWrites {
         private TestSites.@Nullable Claims claims;
         private int unresolvedTick = -1;
         private boolean restore;
+        /** The first write into another running test's structure, as the failure says it. */
+        private @Nullable String intrusion;
 
         Watch(GameTestInfo info, AABB bounds) {
             this.info = info;
@@ -120,7 +185,13 @@ public final class AbsoluteWrites {
         void record(ServerLevel level, BlockPos pos, BlockState state) {
             // Cheapest first, and nothing allocated, for the writes that are never recorded: the structure's, an
             // unshared level's and a claimed column's (a light tower sets its glows there every tick).
-            if (inOwnStructure(level, pos) || !TestSites.isShared(level) || claims().contain(pos)) {
+            if (inOwnStructure(level, pos) || !TestSites.isShared(level)) {
+                return;
+            }
+            if (intrusion == null && !info.isDone()) {
+                intrusion = intrusionAt(level, pos, state);
+            }
+            if (claims().contain(pos)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
@@ -142,6 +213,23 @@ public final class AbsoluteWrites {
             }
             before.put(spot, now);
             written.put(spot, state);
+        }
+
+        /**
+         * The failure for a write of {@code state} at {@code pos} if it lands in another running test's structure and
+         * changes how it looks there, or null. A repair that only relights a terminal there changes nothing.
+         */
+        private @Nullable String intrusionAt(ServerLevel level, BlockPos pos, BlockState state) {
+            Optional<String> other = runningStructureAt(info, level, pos);
+            if (other.isEmpty() || sameLook(level.getBlockState(pos), state)) {
+                return null;
+            }
+            return ("%s set %s at %s, inside the structure of %s, which was running (#1733). The runner lays a batch's"
+                            + " tests side by side, so the block lands in that test's scene, and a survival mock player"
+                            + " waiting at its spawn suffocates in it, even if this test puts it back later. Build inside"
+                            + " this test's own structure (a larger one: @GameTest(structure = ...)), above every"
+                            + " neighbour's, or in a site it claims in TestSiteTable.")
+                    .formatted(info.id(), state, new Spot(level, pos.immutable()), other.get());
         }
 
         private boolean inOwnStructure(ServerLevel level, BlockPos pos) {
@@ -298,6 +386,12 @@ public final class AbsoluteWrites {
         ((Hooked) info).deepcharter$countAfterTick();
         if (info.isDone()) {
             judge(info);
+            return;
+        }
+        Watch watch = WATCHES.get(info);
+        if (watch != null && watch.intrusion != null) {
+            // Failed now, not at the end: the neighbour it wrote into is the one that would otherwise fail first.
+            info.fail(new GameTestAssertException(Component.literal(watch.intrusion), info.getTick()));
         }
     }
 
@@ -321,6 +415,9 @@ public final class AbsoluteWrites {
         if (info.getError() != null) {
             return Optional.empty();
         }
+        if (watch.intrusion != null) {
+            return Optional.of(new GameTestAssertException(Component.literal(watch.intrusion), info.getTick()));
+        }
         return watch.leaks().map(message -> new GameTestAssertException(Component.literal(message), info.getTick()));
     }
 
@@ -331,6 +428,9 @@ public final class AbsoluteWrites {
      * {@code afterTick} follows, is judged here.
      */
     public static void finish(GameTestInfo info) {
+        STRUCTURES.remove(info);
+        STRUCTURES.keySet().removeIf(GameTestInfo::isDone);
+        STAND_INS.remove(info);
         Watch current = ticking;
         if (info.getError() != null) {
             settle(info);

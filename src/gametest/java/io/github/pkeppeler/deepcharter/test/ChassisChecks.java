@@ -262,8 +262,8 @@ final class ChassisChecks {
             site(level, x);
             // The pilot arrives after the room is cut: a survival player waiting inside the rock would suffocate.
             pilot.teleportTo(level, start, 0f, 0f);
-            // Survival only now: a survival player waiting at its join spot for the far chunks can be buried there
-            // and suffocate (#1733), and a dead mock cannot be teleported.
+            // Survival only now: a foreign block at the join spot buries a survival mock, and a dead mock cannot be
+            // teleported (#1733).
             pilot.player().setGameMode(GameType.SURVIVAL);
             pod[0] = spawn(level, start);
             expect(helper, pilot.player().startRiding(pod[0]), "the pilot could not mount the pod");
@@ -332,8 +332,7 @@ final class ChassisChecks {
         FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), () -> {
             // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
             site(level, x);
-            // Survival only now: a survival player waiting at its join spot for the far chunks can be buried there
-            // and suffocate (#1733).
+            // Survival only now: a foreign block at the join spot buries a survival mock (#1733).
             owner.player().setGameMode(GameType.SURVIVAL);
             pod[0] = spawn(level, new Vec3(x + middle, FLOOR, Z + middle));
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod[0], ComponentTrack.LINER, 1);
@@ -393,8 +392,7 @@ final class ChassisChecks {
             // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
             site(level, x);
             build.accept(level);
-            // Survival only now: a survival player waiting at its join spot for the far chunks can be buried there
-            // and suffocate (#1733).
+            // Survival only now: a foreign block at the join spot buries a survival mock (#1733).
             owner.player().setGameMode(GameType.SURVIVAL);
             pod[0] = spawn(level, new Vec3(x + middle, FLOOR, Z + middle));
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod[0], ComponentTrack.SOUNDER, tier);
@@ -457,8 +455,7 @@ final class ChassisChecks {
         FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), () -> {
             // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
             site(level, x);
-            // Survival only now: a survival player waiting at its join spot for the far chunks can be buried there
-            // and suffocate (#1733).
+            // Survival only now: a foreign block at the join spot buries a survival mock (#1733).
             owner.player().setGameMode(GameType.SURVIVAL);
             PodEntity pod = spawn(level, new Vec3(x, FLOOR, Z));
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, 2);
