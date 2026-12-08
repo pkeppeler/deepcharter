@@ -603,8 +603,9 @@ public class SpecSheetsTest {
 
     /**
      * A thrown flare burns for a time from landing and keeps the dark off within a radius; a thrown decoy rings for a
-     * time from landing and pulls within a radius (#2130). Both sheets read their rows from {@link ThrownKitTuning}, and
-     * the default figures are pinned as literals too, so a wrong formula in both the sheet and this test still fails.
+     * time from landing and pulls within a radius (#2130). Both sheets read their rows from {@link ThrownKitTuning},
+     * and the default figures are pinned as literals too, so a wrong formula in both the sheet and this test still
+     * fails.
      */
     @GameTest
     public void aThrownFlaresAndDecoysSheetsReadTheirTimesAndReachFromTheThrownKitTuning(GameTestHelper helper) {
