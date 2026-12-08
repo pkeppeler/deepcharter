@@ -17,6 +17,9 @@ import java.util.List;
  * @param lavaMargin how many blocks beyond the edge of the pod's bore the thermal tier looks for lava on either side of
  *     the slice's plane. The bore is wider than the one-block plane, so the plane alone misses most of the lava a pod
  *     touches (PR 287); the reach is {@link #lavaSpread(Chassis)}
+ * @param cavityTier the lowest scanner tier that senses a cavity under the pod (#1392): the gap the drill would break
+ *     through into within the rows its area reaches below the feet, drawn with the fall's depth, and the {@code VOID
+ *     BELOW} line when the fall lands hard ({@code VoidBelow.sensed})
  * @param gasTier the lowest scanner tier that shows gas pockets; below it they read as the rock they look like
  * @param findGlintTier the lowest scanner tier that glints at a find (#1659): "something's here"; below it a find reads
  *     as its host rock
@@ -27,6 +30,7 @@ public record ScannerTuning(
         List<ScanArea> areas,
         int lavaTier,
         int lavaMargin,
+        int cavityTier,
         int gasTier,
         int findGlintTier,
         int findKindTier,
@@ -43,6 +47,7 @@ public record ScannerTuning(
                     new ScanArea(72, 24, 96)),
             2,
             1,
+            2,
             3,
             2,
             3,
@@ -50,6 +55,9 @@ public record ScannerTuning(
 
     public ScannerTuning {
         areas = List.copyOf(areas);
+        if (cavityTier < 1 || cavityTier > ComponentTrack.SCANNER.maxTier()) {
+            throw new IllegalArgumentException("a scanner tier senses cavities, got " + cavityTier);
+        }
         if (findKindTier < findGlintTier) {
             throw new IllegalArgumentException("a scanner names a find's kind no earlier than it glints at one");
         }
@@ -74,6 +82,10 @@ public record ScannerTuning(
 
     public boolean showsLava(int tier) {
         return tier >= lavaTier;
+    }
+
+    public boolean sensesCavities(int tier) {
+        return tier >= cavityTier;
     }
 
     public boolean showsGas(int tier) {

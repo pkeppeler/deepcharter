@@ -47,6 +47,7 @@
   "hud.deepcharter.pod.brace_working": "BRACING  BURNING ORE FOR HULL",
   "hud.deepcharter.pod.crust_in": "IN THE CRUST  HULL %s, IT TAKES %s",
   "hud.deepcharter.pod.crust_in_drop": "IN THE CRUST  HULL %s, IT TAKES %s + DROP %s",
+  "hud.deepcharter.pod.void_below": "VOID BELOW  %s BLOCKS, %s DOWN  DROP TAKES %s",
   "hud.deepcharter.pod.depth": "Depth %s m",
   "hud.deepcharter.pod.fuel": "Fuel %s%%",
   "hud.deepcharter.pod.glaze_holding": "GLAZE HOLDING  %s BRICKS LEFT",

@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -9,7 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * The void below (#1387): open space under the rock the drill bores, and what a free fall into it would cost. A braced
  * pod crosses the crust with a few hull to spare, and a cave under the crust lands it hard enough to wreck it; the
  * crust warning prices that fall ({@link PodBrace}), and the drill sounds hollow for the last rows before it breaks
- * through into a fall that lands hard. Both read the blocks under the pod's footprint, so the server and the client
+ * through into a fall that lands hard; a thermal scanner senses the cavity further down, anywhere in a layer
+ * ({@link #sensed}, #1392). All read the blocks under the pod's footprint, so the server and the client
  * agree from the blocks each has; an unloaded block or the bottom of the level ends the read as rock.
  */
 public final class VoidBelow {
@@ -54,20 +58,55 @@ public final class VoidBelow {
     }
 
     /**
+     * The first gap under the pod's feet within {@code rows} rows: the row the drill would break through on, counted
+     * from the pod's feet (the row under them being 1), and the fall after it with its price. Empty over rock that
+     * holds for all those rows.
+     */
+    private static Optional<Cavity> firstGap(PodEntity pod, int rows) {
+        int feetY = PodFootprint.of(pod).feetY();
+        for (int row = 1; row <= rows; row++) {
+            int fall = fallAfter(pod, feetY - row);
+            if (fall > 1) {
+                return Optional.of(new Cavity(row, fall, dropCost(PodStats.of(pod), fall)));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Whether the drill sounds hollow: within {@link VoidBelowTuning#hollowRows} rows of the pod's feet, the drill
      * would break through into a fall that lands hard. A fall that lands soft, or a gap under a nearer row, leaves the
      * drill as it is.
      */
     public static boolean hollow(PodEntity pod) {
-        int feetY = PodFootprint.of(pod).feetY();
-        for (int row = 1; row <= VoidBelowTuning.DEFAULT.hollowRows(); row++) {
-            int rowY = feetY - row;
-            int fall = fallAfter(pod, rowY);
-            if (fall > 1) {
-                return dropCost(PodStats.of(pod), fall) > 0f;
-            }
+        return firstGap(pod, VoidBelowTuning.DEFAULT.hollowRows())
+                .filter(Cavity::landsHard)
+                .isPresent();
+    }
+
+    /**
+     * The cavity the pod's scanner senses under it (#1392): on a scanner of {@link ScannerTuning#cavityTier} or
+     * better, the first gap within the rows its area reaches below the feet, when the fall into it lands
+     * hard. Empty with no such scanner, over rock, and over a first gap that lands soft: the pod lands on that floor,
+     * and the scanner reads on from there. Never throws on unreadable pod state.
+     */
+    public static Optional<Cavity> sensed(PodEntity pod) {
+        int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
+        ScannerTuning scanner = ScannerTuning.DEFAULT;
+        if (!scanner.sensesCavities(tier)) {
+            return Optional.empty();
         }
-        return false;
+        return firstGap(pod, scanner.area(tier).down()).filter(Cavity::landsHard);
+    }
+
+    /**
+     * A gap under the pod: the drill breaks through on the row {@code rowsDown} under the feet (1 being the row under
+     * them), and the pod then falls {@code fall} blocks, 2 or more, which costs {@code cost} hull on landing.
+     */
+    public record Cavity(int rowsDown, int fall, float cost) {
+        public boolean landsHard() {
+            return cost > 0f;
+        }
     }
 
     /**

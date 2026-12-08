@@ -55,6 +55,7 @@ import java.util.Map;
  *     reads as texture, not as a mark; {@code 0} turns it off
  * @param locator the wreck locator's panel beside the scanner (#1676)
  * @param finds how the scanner draws a find (#1659)
+ * @param cavity how the scanner draws a cavity under the pod (#1392)
  */
 public record ScannerLook(
         int cellPixels,
@@ -95,7 +96,22 @@ public record ScannerLook(
         int rulerPodMarkColor,
         int rockGrainLevels,
         Locator locator,
-        Finds finds) {
+        Finds finds,
+        Cavity cavity) {
+    /**
+     * How the scanner draws the cavity it senses under the pod (#1392): the open cells the pod would fall through,
+     * under its column, washed and edged, and the fall's depth beside the top of them.
+     *
+     * @param tintColor laid over the open cells of the fall, so the drop reads apart from open space the pod is not over
+     * @param edgeColor a one-pixel line down each side of those cells and across the floor where it shows
+     * @param textColor the {@code VOID <blocks>} label beside the top of the fall
+     */
+    public record Cavity(int tintColor, int edgeColor, int textColor) {
+        static Cavity of(ThemeData d) {
+            return new Cavity(d.color("cavityTintColor"), d.color("cavityEdgeColor"), d.color("cavityTextColor"));
+        }
+    }
+
     /**
      * How the scanner draws a find (#1659). A tier that glints at one draws its host rock with {@code glintTintColor}
      * over it and a {@code glintColor} frame; a tier that names its kind draws it as an ore, framed in
@@ -243,6 +259,7 @@ public record ScannerLook(
                 d.color("rulerPodMarkColor"),
                 d.integer("rockGrainLevels", 0, 32),
                 Locator.of(d),
-                Finds.of(d));
+                Finds.of(d),
+                Cavity.of(d));
     }
 }

@@ -12,6 +12,8 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
+import io.github.pkeppeler.deepcharter.pod.VoidBelow;
+import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -52,6 +54,9 @@ public final class ScannerHud {
 
     /** The ridden pod's scan; null while the player rides no pod or its scanner is not working. */
     private static @Nullable ScanSlice slice;
+
+    /** The cavity the ridden pod's scanner senses under it at the last scan (#1392); null for none. */
+    private static VoidBelow.@Nullable Cavity cavity;
 
     private static int ticksUntilScan;
 
@@ -130,6 +135,7 @@ public final class ScannerHud {
     private static void tick(Minecraft client) {
         if (client.level == null || client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
             slice = null;
+            cavity = null;
             ticksUntilScan = 0;
             return;
         }
@@ -143,6 +149,7 @@ public final class ScannerHud {
                         SurveyMarks.of(client.player),
                         ClientFindSets.reach(client.level))
                 .orElse(null);
+        cavity = slice == null ? null : VoidBelow.sensed(pod).orElse(null);
         ticksUntilScan = TUNING.rescanTicks() - 1;
     }
 
@@ -177,6 +184,11 @@ public final class ScannerHud {
     /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */
     static @Nullable ScanSlice slice() {
         return slice;
+    }
+
+    /** The cavity the map draws under the pod (#1392), from the last scan; empty for none. */
+    public static Optional<VoidBelow.Cavity> cavity() {
+        return Optional.ofNullable(cavity);
     }
 
     /** Whether the ridden pod has a working scanner, so there is a map to show; the cockpit draws its scanner bezel only then. */
@@ -340,6 +352,10 @@ public final class ScannerHud {
             int left,
             int top,
             HudKeepClear.Rect shown) {
+        VoidBelow.Cavity under = cavity;
+        if (under != null) {
+            drawCavity(graphics, client, scanned, under, cell, left, top, shown);
+        }
         ScannerLook.Finds look = ScannerLook.current().finds();
         for (ScanSlice.Mark mark : scanned.marks()) {
             int colour = switch (mark.kind()) {
@@ -374,6 +390,53 @@ public final class ScannerHud {
                     ScannerLook.current().frameColor());
             graphics.text(client.font, line, x, y, look.heardTextColor());
         }
+    }
+
+    /**
+     * The cavity under the pod (#1392): the open cells it would fall through, under its column, washed and edged down
+     * both sides, the floor edged where the area reaches it, and {@code VOID <blocks>} beside the top of the fall, so
+     * the depth reads even where the floor lies below the map. The label keeps inside {@code shown}.
+     */
+    private static void drawCavity(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            ScanSlice scanned,
+            VoidBelow.Cavity under,
+            int cell,
+            int left,
+            int top,
+            HudKeepClear.Rect shown) {
+        ScannerLook.Cavity look = ScannerLook.current().cavity();
+        ScanArea area = scanned.area();
+        // The open rows: under the row the drill breaks through on, down to the row over the floor.
+        int roofUp = -under.rowsDown() - 1;
+        int floorUp = -under.rowsDown() - under.fall();
+        int lowestUp = Math.max(-area.down(), floorUp + 1);
+        if (roofUp < -area.down()) {
+            return;
+        }
+        int x = left + area.halfWidth() * cell;
+        int y0 = top + (area.up() - roofUp) * cell;
+        int y1 = top + (area.up() - lowestUp + 1) * cell;
+        graphics.fill(x, y0, x + cell, y1, look.tintColor());
+        graphics.fill(x - 1, y0, x, y1, look.edgeColor());
+        graphics.fill(x + cell, y0, x + cell + 1, y1, look.edgeColor());
+        // A fall the probe stops reading at has no floor it found to draw.
+        if (floorUp >= -area.down() && under.fall() < VoidBelowTuning.DEFAULT.scanBlocks()) {
+            graphics.fill(x - 1, y1, x + cell + 1, y1 + 1, look.edgeColor());
+        }
+        Component label = Component.translatable("deepcharter.scanner.void", under.fall());
+        int width = client.font.width(label);
+        int textX = Math.clamp(x + cell + 3, shown.x() + 1, shown.right() - width - 1);
+        int textY = Math.clamp(y0, shown.y() + 1, shown.bottom() - client.font.lineHeight);
+        // A backing of the frame's colour, as under the heard line, so the cells behind never blur it.
+        graphics.fill(
+                textX - 1,
+                textY - 1,
+                textX + width + 1,
+                textY + client.font.lineHeight,
+                ScannerLook.current().frameColor());
+        graphics.text(client.font, label, textX, textY, look.textColor());
     }
 
     /** A mark of {@code colour} at the cell ({@code ahead}, {@code up}), kept inside {@code shown}. */

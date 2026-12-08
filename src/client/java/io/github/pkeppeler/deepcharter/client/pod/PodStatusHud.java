@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -242,6 +243,24 @@ public final class PodStatusHud {
         return Component.translatable(key, args.toArray());
     }
 
+    /**
+     * The warning line shown, in the hard-landing colour, while the pod stands over a cavity its scanner senses
+     * ({@link VoidBelow#sensed}, #1392): the blocks it would fall, the rows down to where the drill breaks through, and
+     * the hull the landing takes. Nothing in the air, where the hard-landing line speaks instead, and nothing beside a
+     * crust warning that already prices the drop: one cause, one line.
+     */
+    public static Optional<Component> voidBelowLine(PodEntity pod, List<Component> crust) {
+        boolean priced = crust.stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().endsWith("_drop"));
+        if (!pod.onGround() || priced) {
+            return Optional.empty();
+        }
+        return VoidBelow.sensed(pod)
+                .map(cavity -> Component.translatable(
+                        "hud.deepcharter.pod.void_below", cavity.fall(), cavity.rowsDown(), Math.round(cavity.cost())));
+    }
+
     /** Whether the ridden pod is at rest as the local pilot sees it: on the ground, with no drill, drive or rotor key held. */
     private static boolean resting(LocalPlayer player, PodEntity pod) {
         return pod.onGround() && PodBrace.idle(player.input.keyPresses);
@@ -360,6 +379,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.crust_in", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.crust_ahead_drop", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.crust_in_drop", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.void_below", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_waits", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_dear", Kind.ALERT),
@@ -406,7 +426,9 @@ public final class PodStatusHud {
                 .ifPresent(line -> readout.add(new Line(
                         line, new Line(line, 0).kind() == Kind.ALERT ? look.podBurningColor() : look.podLinerColor())));
         sounderLines(pod).forEach(line -> readout.add(new Line(line, look.podSounderColor())));
-        crustLines(pod, resting(player, pod)).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        List<Component> crust = crustLines(pod, resting(player, pod));
+        crust.forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));
         hardLandingLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
