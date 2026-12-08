@@ -646,6 +646,11 @@ final class RecipeConsole {
                 glass.width() - 2 * look.pad() - 2 * inset);
     }
 
+    /** How tall the name strip of {@code lines} is, with its inset above and below. */
+    static int stripHeight(Font font, List<String> lines) {
+        return lines.size() * font.lineHeight + 2 * (CatalogueLook.current().nameStripPad() + 1);
+    }
+
     /**
      * The name of the hovered item in a strip of its own, where the game's purple tooltip would clash with the console. Over the cell, or
      * under it when there is no room above, and kept inside {@code glass}, off its bezel. A name wider than the glass goes on a second
@@ -656,7 +661,7 @@ final class RecipeConsole {
         List<String> lines = stripLines(font, hit.item(), glass);
         int inset = look.nameStripPad() + 1;
         int width = lines.stream().mapToInt(line -> termWidth(font, line)).max().orElse(0) + 2 * inset;
-        int height = lines.size() * font.lineHeight + 2 * inset;
+        int height = stripHeight(font, lines);
         int left = glass.x() + look.pad();
         int x = Math.clamp(hit.cell().x(), left, Math.max(left, glass.right() - look.pad() - width));
         int y = hit.cell().y() - look.nameStripGap() - height;

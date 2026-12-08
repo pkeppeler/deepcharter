@@ -220,12 +220,7 @@ final class QuestMap {
         for (int i = 0; i < steps.size(); i++) {
             HandbookChapter.Entry step = steps.get(i);
             String text = full
-                    ? Component.translatable(
-                                    model.main().completed().contains(step.id())
-                                            ? "deepcharter.handbook.chapter.directive.done"
-                                            : "deepcharter.handbook.chapter.directive.open",
-                                    step.text())
-                            .getString()
+                    ? stepText(step.text(), model.main().completed().contains(step.id()))
                     : step.text().getString();
             stepBox(graphics, font, layout.main().get(i), text, ink, clickable, i == hovered);
         }
@@ -311,16 +306,41 @@ final class QuestMap {
                     y,
                     Colors.opaque(color),
                     false);
-            y += font.lineHeight + 1;
+            y += linePitch(font);
         }
     }
 
-    /** {@code text} wrapped to {@code width}, in at most {@code maxLines} lines, the last one ending in dots when text was cut. */
-    static List<String> clip(Font font, String text, int width, int maxLines) {
+    /** A step's text on a chart a player can read: the directive after its done or open box. */
+    static String stepText(Component directive, boolean done) {
+        return Component.translatable(
+                        done
+                                ? "deepcharter.handbook.chapter.directive.done"
+                                : "deepcharter.handbook.chapter.directive.open",
+                        directive)
+                .getString();
+    }
+
+    /** How many pixels {@code text} runs past the lines a step box {@code boxWidth} wide shows of it. */
+    static int stepOverflow(Font font, String text, int boxWidth, boolean clickable) {
+        int lines = wrap(font, text, stepTextWidth(boxWidth, clickable)).size();
+        return (lines - QuestMapTuning.current().stepMaxLines()) * linePitch(font);
+    }
+
+    private static int linePitch(Font font) {
+        return font.lineHeight + 1;
+    }
+
+    private static List<String> wrap(Font font, String text, int width) {
         List<String> lines = new ArrayList<>();
         for (FormattedText line : font.getSplitter().splitLines(Component.literal(text), width, Style.EMPTY)) {
             lines.add(line.getString());
         }
+        return lines;
+    }
+
+    /** {@code text} wrapped to {@code width}, in at most {@code maxLines} lines, the last ending in dots when cut. */
+    static List<String> clip(Font font, String text, int width, int maxLines) {
+        List<String> lines = wrap(font, text, width);
         if (lines.size() <= maxLines) {
             return lines;
         }
