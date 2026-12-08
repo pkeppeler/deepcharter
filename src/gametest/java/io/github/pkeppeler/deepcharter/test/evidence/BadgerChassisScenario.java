@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -13,33 +13,35 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
-import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -69,6 +71,9 @@ public class BadgerChassisScenario extends EvidenceScenario {
     private static final int CHAT_FADE_TICKS = 220;
 
     private static final long PRICE = 8_000;
+    private static final int TYPING_FRAMES = 30;
+    /** Far off the window, so no tooltip covers a still. */
+    private static final double OFF_SCREEN = -10_000;
     /** A standing player's eye over its feet. */
     private static final double EYE = 1.62;
 
@@ -80,7 +85,8 @@ public class BadgerChassisScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         shrine(context);
-        restoreAndLook(context);
+        hangar(context);
+        look(context);
         ride(context);
     }
 
@@ -135,15 +141,105 @@ public class BadgerChassisScenario extends EvidenceScenario {
     }
 
     /**
-     * A charter restores a Badger wreck at the hangar console, then the restored pod is shown from three sides.
-     * SHORTCUT: the hangar is marked founded, and the charter is granted $8,000 and 1 Fermium, as if found.
+     * At the colony's hangar console: a Badger wreck in reach, the restore button's tooltip naming what a Badger is, a
+     * press refused for want of Fermium, and a press with one Fermium that restores it as BADGER-0001. SHORTCUT: the
+     * founding Mole is repaired from the server, and the charter is granted $8,000 and the Fermium, as if earned. The
+     * founding's welcome transmission is put away before each still.
      */
-    private void restoreAndLook(ClientGameTestContext context) {
+    private void hangar(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
-            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            BlockPos console = new BlockPos(X + 5, FLOOR_Y, Z - 6);
-            UUID[] wreck = {null};
+            BlockPos console = singleplayer.getServer().computeOnServer(server -> {
+                prepare(server);
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
+                Charters.deposit(
+                        server,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        PRICE);
+                BlockPos found = HangarConsole.find(server).orElseThrow(() -> new AssertionError("no hangar"));
+                for (Item part : HangarParts.ALL) {
+                    player.getInventory().add(new ItemStack(part));
+                    TerminalParts.insert(player, found, part).ifPresent(refusal -> {
+                        throw new AssertionError("inserting " + part + ": " + refusal);
+                    });
+                }
+                return found;
+            });
+            Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
+            UUID wreck = singleplayer.getServer().computeOnServer(server -> {
+                PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
+                pod.setPos(wreckAt);
+                pod.setHull(0f);
+                server.overworld().addFreshEntity(pod);
+                return pod.getUUID();
+            });
+            standAtConsole(singleplayer, console, wreckAt.add(0, 1, 0));
+            ClientWait.until(
+                    context,
+                    "the Badger wreck in the client's world",
+                    client -> ClientLight.clientLevel(client).getEntity(wreck) != null);
+            context.waitTicks(SETTLE_TICKS); // tick-wait: lets the wreck's model and the light settle
+            dismissTransmission(context);
+            screenshot(context, "badger-wreck-by-the-console");
+            frame(context);
+
+            openConsole(context, console);
+            hover(context, "RESTORE WRECK");
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows after the cursor rests
+            screenshot(context, "badger-restore-tooltip");
+            frame(context);
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            context.clickScreenButton("RESTORE WRECK");
+            context.waitTicks(10); // tick-wait: the refusal's line reaches the action bar
+            context.setScreen(() -> null);
+            dismissTransmission(context);
+            standAtConsole(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.waitTicks(10); // tick-wait: the view turns to the wreck
+            screenshot(context, "badger-restore-refused-without-fermium");
+            frame(context);
+
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .getInventory()
+                            .add(OreRegistry.stack(BadgerShrine.OFFERING)));
+            openConsole(context, console);
+            context.clickScreenButton("RESTORE WRECK");
+            ClientWait.until(
+                    context,
+                    "the restored pod whole in the client's world",
+                    client -> ClientLight.clientLevel(client).getEntity(wreck) instanceof PodEntity pod
+                            && pod.hull() > 0);
+            String serial = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> PodComponents.registration(
+                                    TestEntities.require(server.overworld(), wreck, PodEntity.class))
+                            .orElseThrow()
+                            .serial());
+            if (!serial.equals("BADGER-0001")) {
+                throw new AssertionError("the restored Badger should be BADGER-0001, it is " + serial);
+            }
+            context.setScreen(() -> null);
+            dismissTransmission(context);
+            standAtConsole(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.waitTicks(10); // tick-wait: the view turns to the pod
+            screenshot(context, "badger-restored-badger-0001");
+            frame(context);
+        }
+    }
+
+    /**
+     * A restored Badger from the front, the side and three quarters, registered to a charter so it wears its paint, in
+     * a room with the HUD hidden.
+     */
+    private void look(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel level = server.overworld();
                 RoomCarver.carve(
@@ -164,82 +260,33 @@ public class BadgerChassisScenario extends EvidenceScenario {
                         Z - ROOM_RADIUS,
                         Z + ROOM_RADIUS,
                         Blocks.AIR);
-                level.setBlock(console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), TestLayers.SURFACE, X, Z, ROOM_RADIUS);
             singleplayer.getServer().runOnServer(server -> {
                 prepare(server);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.teleportTo(server.overworld(), X + 5.5, FLOOR_Y, Z - 4.5, Set.of(), 135f, 20f, true);
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(server.overworld(), X + 4.5, FLOOR_Y, Z + 4.5, Set.of(), 135f, 20f, true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
-            singleplayer.getServer().runOnServer(server -> {
-                ServerLevel level = server.overworld();
+            UUID badger = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
+                Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
+                PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
                 pod.setPos(X, FLOOR_Y, Z);
                 pod.setYRot(0f);
-                pod.setHull(0f);
-                level.addFreshEntity(pod);
-                wreck[0] = pod.getUUID();
-                Charters.found(server, player.getUUID(), "Pell, Orrin and Dace");
-                Charters.deposit(
-                        server,
+                server.overworld().addFreshEntity(pod);
+                PodComponents.register(
+                        pod,
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()
-                                .id(),
-                        PRICE);
-                player.getInventory().add(OreRegistry.stack(BadgerShrine.OFFERING));
+                                .id());
+                return pod.getUUID();
             });
             ClientWait.until(
                     context,
-                    "the wreck in the client's world",
-                    client -> ClientLight.clientLevel(client).getEntity(wreck[0]) != null);
-            context.waitTicks(SETTLE_TICKS); // tick-wait: lets the room's light and the pod's model settle
-            screenshot(context, "badger-wreck-before-the-restore");
-            frame(context);
-            String serial = singleplayer.getServer().computeOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                CompoundTag founded = ((CompoundTag) HangarData.CODEC
-                                .encodeStart(NbtOps.INSTANCE, new HangarData())
-                                .getOrThrow())
-                        .copy();
-                founded.putBoolean("founded", true);
-                WorldData.swap(server)
-                        .with(
-                                HangarData.TYPE,
-                                HangarData.CODEC.parse(NbtOps.INSTANCE, founded).getOrThrow())
-                        .with(RepairState.TYPE, new RepairState())
-                        .run(() -> {
-                            for (Item part : HangarParts.ALL) {
-                                RepairState.get(server).insert(HangarTerminal.TYPE, part);
-                            }
-                            Terminals.act(player, console, HangarTerminal.RESTORE_WRECK, new CompoundTag())
-                                    .ifPresent(refusal -> {
-                                        throw new AssertionError("the restore was refused: " + refusal);
-                                    });
-                        });
-                return PodComponents.registration(TestEntities.require(server.overworld(), wreck[0], PodEntity.class))
-                        .orElseThrow()
-                        .serial();
-            });
-            if (!serial.startsWith("BADGER-")) {
-                throw new AssertionError("the restored Badger should take a BADGER serial, it took " + serial);
-            }
-            ClientWait.until(
-                    context,
-                    "the restored pod whole in the client's world",
-                    client -> ClientLight.clientLevel(client).getEntity(wreck[0]) instanceof PodEntity pod
-                            && pod.hull() > 0);
-            context.setScreen(() -> null);
-            context.waitTicks(SETTLE_TICKS); // tick-wait: lets the restored model settle
-            screenshot(context, "badger-restored");
-            frame(context);
-            singleplayer
-                    .getServer()
-                    .runOnServer(server ->
-                            server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SPECTATOR));
-            // The pod alone: no HUD, no transmission or step over it.
+                    "the Badger in the client's world",
+                    client -> ClientLight.clientLevel(client).getEntity(badger) != null);
             ClientChecks.withHudHidden(context, () -> {
                 Vec3 pod = new Vec3(X, FLOOR_Y + 1.2, Z);
                 look(context, singleplayer, pod.add(0, 0.4, 5.5), pod, "badger-front");
@@ -247,6 +294,38 @@ public class BadgerChassisScenario extends EvidenceScenario {
                 look(context, singleplayer, pod.add(4.2, 1.8, 4.2), pod, "badger-three-quarters");
             });
         }
+    }
+
+    /** Opens the hangar console and waits until its text has typed out. */
+    private void openConsole(ClientGameTestContext context, BlockPos console) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+    }
+
+    /** Rests the cursor on the open screen's button labelled {@code label}, so its tooltip shows. */
+    private static void hover(ClientGameTestContext context, String label) {
+        double[] at = context.computeOnClient(client -> {
+            Box box = Box.of(ClientChecks.button(ClientSession.screen(client, HangarScreen.class), label));
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + box.width() / 2.0) * scale, (box.y() + box.height() / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+    }
+
+    /** The founding's welcome transmission, and any other, put away so it stands over no still. */
+    private static void dismissTransmission(ClientGameTestContext context) {
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** Stands the player two blocks in front of the console (west of it), looking at {@code target}. */
+    private static void standAtConsole(TestSingleplayerContext singleplayer, BlockPos console, Vec3 target) {
+        Vec3 at = Vec3.atBottomCenterOf(console.west(2));
+        teleportLooking(singleplayer, at, at.add(0, EYE, 0), target);
     }
 
     /** One still of the pod from {@code eye}, looking at {@code target}. */

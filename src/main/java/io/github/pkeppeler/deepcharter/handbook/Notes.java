@@ -26,7 +26,8 @@ import net.minecraft.server.level.ServerPlayer;
  *
  * <p>The set of Notes is fixed in code, N01 to N11 for M2 (docs/lore/notes.md). A Note's id is {@code deepcharter:note/n<NN>}, and
  * its title and text are the language keys {@link #titleKey} and {@link #textKey}, so the server needs no table that the client has
- * to be sent. Add the later Notes by raising {@link #SHIPPED} and adding their keys.
+ * to be sent. Add the later Notes by raising {@link #SHIPPED}, or by listing them in {@link #LATER}, and adding their
+ * keys.
  *
  * <p>Each find set (#1878) files a Note of its own when a charter completes it, {@link #setNote}: {@code
  * deepcharter:note/set_<kind>}, listed after the numbered Notes and labelled by its layer rather than a number.
@@ -37,14 +38,22 @@ import net.minecraft.server.level.ServerPlayer;
 public final class Notes {
     /** The highest Note number a Note block can name: N01 to N29. */
     public static final int MAX_NUMBER = 29;
-    /** How many Notes have text: N01 to this number. */
+    /** How many Notes have text in a run from N01: N01 to this number. */
     private static final int SHIPPED = 11;
+
+    /**
+     * The Notes past {@link #SHIPPED} that have text: the Quiet's two, which the Badger's shrine holds (#2164). The
+     * Notes between are not placed anywhere yet, so they do not ship.
+     */
+    private static final List<Integer> LATER = List.of(14, 15);
 
     private static final String PATH_PREFIX = "note/n";
     private static final String SET_PREFIX = "note/set_";
-    private static final List<Identifier> ALL = Stream.concat(
+    private static final List<Identifier> ALL = Stream.of(
                     IntStream.rangeClosed(1, SHIPPED).mapToObj(Notes::id),
+                    LATER.stream().map(Notes::id),
                     Arrays.stream(FindKind.values()).map(Notes::setNote))
+            .flatMap(notes -> notes)
             .toList();
 
     private Notes() {}

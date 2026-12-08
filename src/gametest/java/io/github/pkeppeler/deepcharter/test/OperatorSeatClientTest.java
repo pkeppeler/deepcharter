@@ -27,14 +27,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest on a real dedicated server (#2164): two mock players take a Badger's pilot's and navigator's seats
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
- * its status fits on one line, every line it draws lies inside its box, and the box stays on the screen and clear of
+ * its status and the line on what it will work each fit on one line, every line it draws lies inside its box, and the box stays on the screen and clear of
  * every other part of the HUD at each GUI scale a cockpit is flown at.
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(OperatorSeatClientTest.class);
     private static final String NAVIGATOR = "MockNavigator";
     /** The default window's GUI scale (427 by 240) and the next, the smallest GUI the window gives (284 by 160). */
     private static final int[] GUI_SCALES = {2, 3};
@@ -119,8 +122,19 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 layout.statusLines().size() == 1,
                 "the operator's status fits on one line " + where + ", it takes "
                         + layout.statusLines().size());
+        require(
+                layout.aboutLines().size() == 1,
+                "what the seat will work fits on one line " + where + ", it takes "
+                        + layout.aboutLines().size());
         Rect rect = layout.box(client.font);
         Box box = new Box(rect.x(), rect.y(), rect.width(), rect.height());
+        LOGGER.info(
+                "[operator-panel] {}: {} x {}, {}% of the GUI's width and {}% of its area",
+                where,
+                box.width(),
+                box.height(),
+                Math.round(100.0 * box.width() / width),
+                Math.round(100.0 * box.width() * box.height() / (width * height)));
         require(
                 box.x() >= 0 && box.y() >= 0 && box.right() <= width && box.bottom() <= height,
                 "the operator's panel " + box + " lies on the screen " + where);

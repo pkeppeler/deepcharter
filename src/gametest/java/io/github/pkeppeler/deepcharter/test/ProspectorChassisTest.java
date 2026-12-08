@@ -495,7 +495,8 @@ public class ProspectorChassisTest {
                                         .anyMatch(message ->
                                                 message.getContents() instanceof TranslatableContents contents
                                                         && contents.getKey()
-                                                                .equals("deepcharter.hangar.refusal.missing_catalyst")
+                                                                .equals(
+                                                                        "deepcharter.hangar.refusal.missing_catalyst.prospector")
                                                         && message.getString()
                                                                 .contains(new ItemStack(EINSTEINIUM)
                                                                         .getHoverName()
@@ -505,7 +506,7 @@ public class ProspectorChassisTest {
                         expectTold(
                                 helper,
                                 owner,
-                                "deepcharter.hangar.refusal.missing_money_and_catalyst",
+                                "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                                 "$2,500",
                                 "the refusal short of both names the $2,500 and the Einsteinium");
                         expectTold(

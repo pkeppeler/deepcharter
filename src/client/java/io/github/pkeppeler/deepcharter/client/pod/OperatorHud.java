@@ -20,8 +20,9 @@ import net.minecraft.util.FormattedCharSequence;
  * The operator's panel (#2164), at the left of the screen, drawn only for the player in a Badger's operator seat: until
  * the operator's arm and charge launcher are issued (#923), it says they are not yet and what the seat will work, so
  * the seat never reads as a dead one. It stands where the navigator's sonar scope does, a seat the same rider cannot
- * hold at once, and wears the scope's look ({@link SonarLook}): its frame and face, twice its width, its title colour
- * for the status and its hint colour for the rest.
+ * hold at once, and wears the scope's look ({@link SonarLook}): its frame and face, its title colour for the title and
+ * its hint colour for the lines, so a seat with nothing to work does not read as an alert. It is as wide as its
+ * widest line, at most twice the scope's side.
  */
 public final class OperatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "operator");
@@ -71,8 +72,10 @@ public final class OperatorHud {
             List<FormattedCharSequence> aboutLines,
             int lineHeight) {
         public static Layout of(Font font, SonarLook look, int guiHeight) {
-            // Twice the scope's side, less the pixel the two would share: wide enough for the status on one line.
-            int width = 2 * look.scopePixels() - 1;
+            // As wide as its widest line, and never wider than twice the scope's side: a seat with nothing to work
+            // takes as little of the screen as its words do.
+            int widest = Math.max(font.width(OperatorHud.status()), font.width(OperatorHud.about()));
+            int width = Math.min(widest + 2 * PAD, 2 * look.scopePixels() - 1);
             List<FormattedCharSequence> status = font.split(OperatorHud.status(), width - 2 * PAD);
             List<FormattedCharSequence> about = font.split(OperatorHud.about(), width - 2 * PAD);
             int lines = status.size() + about.size();
@@ -103,7 +106,7 @@ public final class OperatorHud {
         graphics.text(font, title(), left, top - TITLE_GAP, look.titleColor());
         int y = top + PAD;
         for (FormattedCharSequence line : layout.statusLines()) {
-            graphics.text(font, line, left + PAD, y, look.titleColor());
+            graphics.text(font, line, left + PAD, y, look.hintColor());
             y += layout.lineHeight();
         }
         y += PAD;

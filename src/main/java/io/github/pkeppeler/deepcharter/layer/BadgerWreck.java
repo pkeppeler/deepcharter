@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -11,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,9 +23,21 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>The pod stands where the feature laid the clearing: its floor is the row over the offering, which the feature
  * set in the clearing's floor, with a prayer card on the floor beside it. A chunk generated before this build
- * holds no shrine, so it gets no pod either.
+ * holds no shrine, so it gets no pod either. The crew's Notes are set beside it at the same time: N14, their letter of
+ * resignation, at the pod's nose, and N15, Ines's last note, among the kneeling shapes (docs/lore/notes.md).
+ *
+ * <p>Nothing records that the wreck was placed: it is placed once because a chunk is newly generated once. A crash
+ * between the chunk's save and its entities' save, or a pod the world refuses, loses the wreck for good, as a
+ * Prospector wreck site's does ({@link ProspectorWrecks}). This is accepted rather than kept in saved data: the loss
+ * needs a crash in that window, and the error is logged.
  */
 public final class BadgerWreck {
+    /** The Badger crew's letter of resignation, set at the pod's nose. */
+    public static final int RESIGNATION = 14;
+
+    /** Ines's last note, set among the kneeling shapes in front of the wreck. */
+    public static final int LAST_NOTE = 15;
+
     private BadgerWreck() {}
 
     static void init() {
@@ -41,6 +55,11 @@ public final class BadgerWreck {
                     .filter(found -> found.layer() == BadgerShrine.LAYER)
                     .findFirst();
             if (band.isEmpty()) {
+                DeepCharter.LOGGER.warn(
+                        "The Badger's shrine chunk {} loaded in {}, which holds no layer {}, so it gets no wreck",
+                        chunk.getPos(),
+                        level.dimension().identifier(),
+                        BadgerShrine.LAYER);
                 return;
             }
             OptionalInt floor = floor(chunk, band.get());
@@ -56,7 +75,14 @@ public final class BadgerWreck {
                 DeepCharter.LOGGER.error("Could not make the Badger for its shrine in chunk {}", chunk.getPos());
                 return;
             }
-            pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(chunk.getPos(), 0, floor.getAsInt(), 0)));
+            ChunkPos at = chunk.getPos();
+            level.setBlock(
+                    BadgerShrine.at(at, 2, floor.getAsInt(), 2), NoteBlock.stateOf(RESIGNATION), Block.UPDATE_ALL);
+            level.setBlock(
+                    BadgerShrine.at(at, -3, floor.getAsInt(), 3), NoteBlock.stateOf(LAST_NOTE), Block.UPDATE_ALL);
+            // The chunk may be sent at once, before the light round the Notes is worked out.
+            LightSync.holdSendUntilLit(level, at);
+            pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor.getAsInt(), 0)));
             pod.setHull(0f);
             if (!level.addFreshEntity(pod)) {
                 DeepCharter.LOGGER.error("Could not place the Badger at its shrine: the world refused the entity");

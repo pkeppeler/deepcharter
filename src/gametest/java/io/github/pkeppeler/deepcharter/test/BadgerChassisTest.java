@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -31,6 +32,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -46,6 +48,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
@@ -70,7 +73,9 @@ public class BadgerChassisTest {
     private static final int BORE_Z = 3000;
     private static final int BORE_FLOOR = TestLayers.worldY(1, 60);
     private static final int BORE_DEPTH = 3;
-    private static final int SHRINE_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2000;
+    /** The first load, then two trips out of memory and back, each with its own deadline. */
+    private static final int SHRINE_TICKS = 5 * FarChunks.AWAIT_BUDGET_TICKS + 2000;
+
     private static final long PRICE = 8_000;
     private static final Item FERMIUM = OreRegistry.item(BadgerShrine.OFFERING);
     /** How far into a neighbour of the shrine's chunk the test looks for a kneeling shape: none should stand there. */
@@ -295,9 +300,10 @@ public class BadgerChassisTest {
 
     /**
      * The shrine (#2164): exactly one chunk of the world is its, in the ring round the origin, and in that chunk the
-     * Quiet holds the clearing: eight kneeling shapes, the offering of the restore's catalyst ore, and one unowned
-     * Badger wreck standing on it. Asking for the chunk again adds no second pod, and the chunks beside it hold no
-     * kneeling shape.
+     * Quiet holds the clearing: eight kneeling shapes, the offering of the restore's catalyst ore, Notes N14 and N15,
+     * and one unowned Badger wreck standing on it; the chunks beside it hold no kneeling shape. The chunk is then saved
+     * and unloaded and loaded again: still one pod, so a load from disk places none. With the pod gone, a second
+     * reload brings none back.
      */
     @GameTest(maxTicks = SHRINE_TICKS)
     public void theShrineStandsOnceInTheQuietWithItsKneelingShapesOfferingAndWreck(GameTestHelper helper) {
@@ -337,48 +343,134 @@ public class BadgerChassisTest {
                 site.getMaxBlockZ());
         boolean[] loaded = {false};
         FarChunks.whenBlocksLoaded(helper, chunks, () -> loaded[0] = true);
-        helper.succeedWhen(() -> {
-            if (!loaded[0]) {
-                throw helper.assertionException("the shrine's chunks are not loaded yet");
+        int[] phase = {0};
+        FarChunks.Deadline[] by = {FarChunks.deadline()};
+        TestTicks.each(helper, () -> {
+            switch (phase[0]) {
+                case 0 -> {
+                    if (!loaded[0]) {
+                        return;
+                    }
+                    firstLoad(helper, level, band, quiet, site);
+                    chunks.forEach(chunk -> FarChunks.release(helper, level, chunk.chunkX(), chunk.chunkZ()));
+                    by[0] = FarChunks.deadline();
+                    phase[0] = 1;
+                }
+                case 1, 4 -> {
+                    if (by[0].awaitUnloaded(helper, level, site.x(), site.z())) {
+                        FarChunks.force(helper, level, site.x(), site.z());
+                        by[0] = FarChunks.deadline();
+                        phase[0]++;
+                    }
+                }
+                case 2, 5 -> {
+                    boolean back = level.getChunkSource().getChunkNow(site.x(), site.z()) != null
+                            && level.areEntitiesLoaded(ChunkPos.pack(site.x(), site.z()));
+                    by[0].await(helper, level, back, () -> "the shrine's chunk did not load again with its entities");
+                    if (!back) {
+                        return;
+                    }
+                    List<PodEntity> pods = podsOn(level, site, band);
+                    if (phase[0] == 2) {
+                        expect(
+                                helper,
+                                pods.size() == 1,
+                                "after a reload one pod stands on the shrine, %s do",
+                                pods.size());
+                        pods.getFirst().discard();
+                        FarChunks.release(helper, level, site.x(), site.z());
+                        by[0] = FarChunks.deadline();
+                        phase[0] = 4;
+                    } else {
+                        expect(helper, pods.isEmpty(), "a reload brings back no wreck that was taken: %s", pods.size());
+                        phase[0] = 6;
+                        helper.succeed();
+                    }
+                }
+                default -> {}
             }
-            // sync-load: the chunk is loaded and forced by the wait above; asking again must not add a second pod
-            LevelChunk chunk = (LevelChunk) level.getChunk(site.x(), site.z(), ChunkStatus.FULL);
-            OptionalInt floor = BadgerWreck.floor(chunk, band);
-            expect(helper, floor.isPresent(), "the shrine's chunk holds no offering with its card");
-            int y = floor.getAsInt();
-            expect(
-                    helper,
-                    y > quiet.low() && y < quiet.high(),
-                    "the clearing's floor %s is in the Quiet, %s to %s",
-                    y,
-                    quiet.low(),
-                    quiet.high());
-            int kneelers = kneelers(level, site.getMinBlockX(), site.getMaxBlockX(), site, quiet);
-            expect(helper, kneelers == 8, "eight kneeling shapes ring the wreck, %s do", kneelers);
-            int beside = kneelers(level, site.getMinBlockX() - 16 * NEIGHBOURS, site.getMinBlockX() - 1, site, quiet)
-                    + kneelers(level, site.getMaxBlockX() + 1, site.getMaxBlockX() + 16 * NEIGHBOURS, site, quiet);
-            expect(helper, beside == 0, "no kneeling shape stands in the chunks beside the shrine, %s do", beside);
-            BlockPos middle = BadgerShrine.at(site, 0, y, 0);
-            List<PodEntity> pods = level.getEntitiesOfClass(PodEntity.class, new AABB(middle).inflate(6));
-            expect(helper, pods.size() == 1, "one pod stands on the shrine, %s do", pods.size());
-            PodEntity wreck = pods.getFirst();
-            expect(
-                    helper,
-                    wreck.chassis() == Chassis.BADGER
-                            && Wrecks.isWreck(wreck)
-                            && wreck.hull() == 0f
-                            && PodComponents.registration(wreck).isEmpty(),
-                    "the pod on the shrine is an unowned Badger wreck: %s, wreck %s, owned %s",
-                    wreck.chassis().id(),
-                    Wrecks.isWreck(wreck),
-                    PodComponents.registration(wreck).isPresent());
-            expect(
-                    helper,
-                    wreck.position().distanceTo(Vec3.atLowerCornerOf(middle)) < 0.01,
-                    "the wreck stands on the clearing's middle corner %s, it is at %s",
-                    Vec3.atLowerCornerOf(middle),
-                    wreck.position());
         });
+    }
+
+    /** The checks of the shrine as it first generates. */
+    private static void firstLoad(
+            GameTestHelper helper, ServerLevel level, LayerChain.Band band, Zones.Span quiet, ChunkPos site) {
+        // sync-load: the chunk is loaded and forced by the wait in the test method
+        LevelChunk chunk = (LevelChunk) level.getChunk(site.x(), site.z(), ChunkStatus.FULL);
+        OptionalInt floor = BadgerWreck.floor(chunk, band);
+        expect(helper, floor.isPresent(), "the shrine's chunk holds no offering with its card");
+        int y = floor.getAsInt();
+        expect(
+                helper,
+                y > quiet.low() && y < quiet.high(),
+                "the clearing's floor %s is in the Quiet, %s to %s",
+                y,
+                quiet.low(),
+                quiet.high());
+        int kneelers = kneelers(level, site.getMinBlockX(), site.getMaxBlockX(), site, quiet);
+        expect(helper, kneelers == 8, "eight kneeling shapes ring the wreck, %s do", kneelers);
+        int beside = kneelers(level, site.getMinBlockX() - 16 * NEIGHBOURS, site.getMinBlockX() - 1, site, quiet)
+                + kneelers(level, site.getMaxBlockX() + 1, site.getMaxBlockX() + 16 * NEIGHBOURS, site, quiet);
+        expect(helper, beside == 0, "no kneeling shape stands in the chunks beside the shrine, %s do", beside);
+        for (int note : new int[] {BadgerWreck.RESIGNATION, BadgerWreck.LAST_NOTE}) {
+            expect(
+                    helper,
+                    notes(level, site, quiet).contains(note),
+                    "the shrine holds Note N%s, it holds %s",
+                    note,
+                    notes(level, site, quiet));
+        }
+        List<PodEntity> pods = podsOn(level, site, band);
+        expect(helper, pods.size() == 1, "one pod stands on the shrine, %s do", pods.size());
+        PodEntity wreck = pods.getFirst();
+        expect(
+                helper,
+                wreck.chassis() == Chassis.BADGER
+                        && Wrecks.isWreck(wreck)
+                        && wreck.hull() == 0f
+                        && PodComponents.registration(wreck).isEmpty(),
+                "the pod on the shrine is an unowned Badger wreck: %s, wreck %s, owned %s",
+                wreck.chassis().id(),
+                Wrecks.isWreck(wreck),
+                PodComponents.registration(wreck).isPresent());
+        Vec3 middle = Vec3.atLowerCornerOf(BadgerShrine.at(site, 0, y, 0));
+        expect(
+                helper,
+                wreck.position().distanceTo(middle) < 0.01,
+                "the wreck stands on the clearing's middle corner %s, it is at %s",
+                middle,
+                wreck.position());
+    }
+
+    /** The pods in the Quiet's rows of the shrine's chunk. */
+    private static List<PodEntity> podsOn(ServerLevel level, ChunkPos site, LayerChain.Band band) {
+        Zones.Span quiet = Zones.span(band.minY(), band.height(), BadgerShrine.ZONE);
+        return level.getEntitiesOfClass(
+                PodEntity.class,
+                new AABB(
+                        site.getMinBlockX(),
+                        quiet.low(),
+                        site.getMinBlockZ(),
+                        site.getMaxBlockX() + 1,
+                        quiet.high() + 1,
+                        site.getMaxBlockZ() + 1));
+    }
+
+    /** The numbers of the Note blocks in the Quiet's rows of the shrine's chunk. */
+    private static List<Integer> notes(ServerLevel level, ChunkPos site, Zones.Span quiet) {
+        List<Integer> found = new ArrayList<>();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = site.getMinBlockX(); x <= site.getMaxBlockX(); x++) {
+            for (int z = site.getMinBlockZ(); z <= site.getMaxBlockZ(); z++) {
+                for (int y = quiet.low(); y <= quiet.high(); y++) {
+                    BlockState state = level.getBlockState(at.set(x, y, z));
+                    if (state.getBlock() instanceof NoteBlock) {
+                        found.add(state.getValue(NoteBlock.NOTE));
+                    }
+                }
+            }
+        }
+        return found;
     }
 
     /** The kneeling shapes in the Quiet's rows of blocks {@code minX} to {@code maxX} along the shrine chunk's z. */
