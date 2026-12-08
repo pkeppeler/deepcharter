@@ -58,64 +58,31 @@ object FixedPosGate {
 
 	private fun magnitude(argument: String): Double = Math.abs(argument.replace("_", "").trimEnd('d', 'D', 'f', 'F', 'l', 'L').toDouble())
 
-	/** The top-level arguments of the call whose opening parenthesis ends just before {@code from}. */
-	private fun arguments(code: String, from: Int): List<String> {
-		val found = mutableListOf<String>()
-		val current = StringBuilder()
-		var depth = 1
-		var i = from
-		while (i < code.length && depth > 0) {
-			val c = code[i]
-			if (c == '(' || c == '[' || c == '{') depth++
-			if (c == ')' || c == ']' || c == '}') depth--
-			if (depth == 0) break
-			if (c == ',' && depth == 1) {
-				found.add(current.toString().trim())
-				current.setLength(0)
-			} else {
-				current.append(c)
-			}
-			i++
-		}
-		found.add(current.toString().trim())
-		return found
-	}
-
-	/** The index of the parenthesis that closes the call whose opening parenthesis ends just before {@code from}. */
-	private fun callEnd(code: String, from: Int): Int {
-		var depth = 1
-		var i = from
-		while (i < code.length) {
-			val c = code[i]
-			if (c == '(' || c == '[' || c == '{') depth++
-			if (c == ')' || c == ']' || c == '}') depth--
-			if (depth == 0) return i
-			i++
-		}
-		return code.length
-	}
-
 	/** The ranges of the top-level arguments, trimmed, of the call whose opening parenthesis ends just before {@code from}. */
 	private fun argumentRanges(code: String, from: Int): List<IntRange> {
-		val end = callEnd(code, from)
 		val found = mutableListOf<IntRange>()
 		var depth = 0
 		var start = from
-		for (i in from..end) {
+		var i = from
+		while (true) {
 			val c = if (i < code.length) code[i] else ')'
 			if (c == '(' || c == '[' || c == '{') depth++
 			if (c == ')' || c == ']' || c == '}') depth--
-			if ((c == ',' && depth == 0) || i == end) {
+			if ((c == ',' && depth == 0) || depth < 0) {
 				var a = start
 				var b = i - 1
 				while (a <= b && code[a].isWhitespace()) a++
 				while (b >= a && code[b].isWhitespace()) b--
 				found.add(a..b)
+				if (depth < 0) return found
 				start = i + 1
 			}
+			i++
 		}
-		return found
 	}
+
+	/** The top-level arguments of the call whose opening parenthesis ends just before {@code from}. */
+	private fun arguments(code: String, from: Int): List<String> = argumentRanges(code, from).map { code.substring(it.first, it.last + 1) }
 
 	/**
 	 * Whether the constant {@code match} names is a GUI pixel: it is private, so the scan sees every use; it is used; and every use, qualified or not,
