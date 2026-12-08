@@ -77,6 +77,40 @@ expect_file "folded URIs with a URI" "Types: deb
 URIs: http://archive.ubuntu.com/ubuntu/
 Suites: resolute-updates
 Components: main" "$work/uri-folded/gl.sources"
+# With a URI, a failure means no update, not a full one from the mirror that just failed (#2157 review).
+rc=0
+out=$(GL_SOURCES=$work/missing.sources bash "$root/tools/ci-gl-sources.sh" "$work/uri-none" http://archive.ubuntu.com/ubuntu/ \
+  2>"$work/err") || rc=$?
+((rc == 1)) || fail "a URI with no sources to read: exit $rc, not 1"
+[[ -z $out ]] || fail "a URI with no sources to read printed '$out'"
+grep -qF "no update from http://archive.ubuntu.com/ubuntu/" "$work/err" || fail "a URI failure: no warning"
+
+# --with-image: the image's source parts (.list and .sources) and gl.sources, in a directory of their own.
+mkdir -p "$work/image"
+cp "$work/runner.sources" "$work/image/ubuntu.sources"
+echo "deb http://ppa.example/ubuntu resolute main" >"$work/image/ppa.list"
+touch "$work/image/README"
+out=$(GL_SOURCE_PARTS=$work/image bash "$root/tools/ci-gl-sources.sh" --with-image "$work/uri-runner")
+[[ $out == "-o Dir::Etc::SourceParts=$work/uri-runner/with-image" ]] || fail "--with-image options: got '$out'"
+listing=$(find "$work/uri-runner/with-image" -mindepth 1 -printf '%f\n' | sort | paste -sd' ')
+[[ $listing == "ppa.list ubuntu.sources zz-gl-updates.sources" ]] || fail "--with-image copied '$listing'"
+cmp -s "$work/uri-runner/gl.sources" "$work/uri-runner/with-image/zz-gl-updates.sources" \
+  || fail "--with-image: gl.sources was not copied as it is"
+# with_image_refuses <label> <dir> <warning>: exit 1, nothing printed, the reason on stderr.
+with_image_refuses() {
+  local out rc=0
+  out=$(GL_SOURCE_PARTS=$work/image bash "$root/tools/ci-gl-sources.sh" --with-image "$2" 2>"$work/err") || rc=$?
+  ((rc == 1)) || fail "--with-image $1: exit $rc, not 1"
+  [[ -z $out ]] || fail "--with-image $1: printed '$out'"
+  grep -qF -- "$3" "$work/err" || fail "--with-image $1: no '$3' warning, got '$(cat "$work/err")'"
+}
+with_image_refuses "with no gl.sources" "$work/none" "no $work/none/gl.sources to add"
+with_image_refuses "run twice" "$work/uri-runner" "cannot make an empty $work/uri-runner/with-image"
+with_image_refuses "whitespace" "$work/with space" "has whitespace"
+if bash "$root/tools/ci-gl-sources.sh" --with-image >/dev/null 2>&1; then
+  fail "--with-image with no directory was accepted"
+fi
+
 for bad in "http://a.example/ b" "file:/etc/x" "-o"; do
   if bash "$root/tools/ci-gl-sources.sh" "$work/bad" "$bad" >/dev/null 2>&1; then
     fail "the URI '$bad' was accepted"

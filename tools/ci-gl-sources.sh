@@ -10,26 +10,56 @@
 # does every other failure (an unreadable sources file, a directory it cannot write), and it still exits 0, because the
 # caller chains the update after it with && and a non-zero exit would skip the update for the fallback on a stale index.
 # With a <uri>, each kept stanza's URIs field becomes that one URI, so a second update can skip a mirror whose update
-# failed (#2157: a mirror at 6 kB/s ran the update past its bound). The full-update fallback ignores it.
+# failed (#2157). Then a failure exits 1 and prints nothing, since a full update would go back to that mirror.
+# The lists such an update fetches are named for <uri>, so apt reads them only where a source names <uri>: --with-image
+# copies the image's source parts and <dir>/gl.sources into <dir>/with-image and prints the option that points apt at
+# them, for the fetch and the installs after that update. apt then takes the highest version, the fresh -updates one,
+# and the packages only the release suite has still resolve from the image's sources. It exits 1 on any failure.
 # Usage: tools/ci-gl-sources.sh <dir> [<uri>]
-# Env: GL_SOURCES (the sources file to read, default /etc/apt/sources.list.d/ubuntu.sources).
+#        tools/ci-gl-sources.sh --with-image <dir>
+# Env: GL_SOURCES (the sources file to read, default /etc/apt/sources.list.d/ubuntu.sources), GL_SOURCE_PARTS (the
+#      image's source parts, default /etc/apt/sources.list.d).
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: ci-gl-sources.sh <dir> [<uri>]" >&2
+usage() {
+  echo "usage: ci-gl-sources.sh <dir> [<uri>] | --with-image <dir>${1:+: $1}" >&2
   exit 2
+}
+
+if [[ ${1:-} == --with-image ]]; then
+  [[ $# -eq 2 ]] || usage
+  dir=$2
+  with=$dir/with-image
+  image=${GL_SOURCE_PARTS:-/etc/apt/sources.list.d}
+  refuse() {
+    echo "gl-sources: $1; the fetch and the installs read only the image's sources" >&2
+    exit 1
+  }
+  # The option is word-split by the caller.
+  [[ ! $dir =~ [[:space:]] ]] || refuse "the directory '$dir' has whitespace"
+  [[ -r $dir/gl.sources ]] || refuse "no $dir/gl.sources to add"
+  mkdir -p "$with" 2>/dev/null && [[ -z $(ls -A "$with") ]] || refuse "cannot make an empty $with"
+  for f in "$image"/*.list "$image"/*.sources; do
+    [[ ! -e $f ]] || cp "$f" "$with/" || refuse "cannot copy $f"
+  done
+  cp "$dir/gl.sources" "$with/zz-gl-updates.sources" || refuse "cannot copy $dir/gl.sources"
+  echo "-o Dir::Etc::SourceParts=$with"
+  exit 0
 fi
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
 dir=$1
 uri=${2:-}
-if [[ -n $uri && ! $uri =~ ^https?://[^[:space:]]+$ ]]; then
-  echo "usage: ci-gl-sources.sh <dir> [<uri>]: '$uri' is not one http or https URI" >&2
-  exit 2
-fi
+[[ -z $uri || $uri =~ ^https?://[^[:space:]]+$ ]] || usage "'$uri' is not one http or https URI"
 sources=${GL_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}
 options="-o Acquire::Languages=none"
 
-# full <why>: the update fetches every list.
+# full <why>: the update fetches every list; with a <uri>, there is no update.
 full() {
+  if [[ -n $uri ]]; then
+    echo "gl-sources: $1; no update from $uri" >&2
+    exit 1
+  fi
   echo "gl-sources: $1; the update fetches every list" >&2
   echo "$options"
   exit 0

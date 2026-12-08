@@ -3,7 +3,7 @@
 # which resumes the partial file; a file whose hash differs from the index is never staged; a plain URI is fetched
 # from its own host. The stub curl serves files from a local tree, by host: `slow` serves half of what is left and
 # fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
-# Then it runs the client action's install script on a stale image index (#2157), with stub apt-get, dpkg and tools.
+# Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
 set -euo pipefail
 
@@ -35,6 +35,8 @@ done
 host=$(cut -d/ -f3 <<<"$url")
 echo "$host" >>"$STUB_LOG"
 src=$STUB_SRV/pool/${url#*/pool/}
+[[ -z ${STUB_CURL_FAIL:-} ]] || exit 7
+[[ -f $src ]] || exit 22
 have=$(stat -c %s "$out" 2>/dev/null || echo 0)
 left=$(($(stat -c %s "$src") - have))
 case $host in
@@ -127,77 +129,132 @@ usage=0
 bash "$root/tools/ci-gl-fetch.sh" >/dev/null 2>&1 || usage=$?
 check "no package is a usage error" [ "$usage" = 2 ]
 
-# The client action's install script (.github/actions/client-gametest), run as written on an image whose index names a
-# mesa the pool dropped (#2157): an install from that index 404s. The stubs log each call; `update` freshens the index
-# unless its URI is in STUB_DOWN, which fails it as the update's timeout does (124); the fetch needs a fresh index.
+# The client action's install script (.github/actions/client-gametest), run as written with the real
+# ci-gl-sources.sh and ci-gl-fetch.sh, on an image whose index names a mesa the pool dropped (#2157). The stub apt keeps
+# one list per source (URI and suite), and each call reads only the sources its options name, as apt does: the image's
+# sources by default. `update` writes the fresh lists of the sources it reads, unless a host in STUB_DOWN serves one,
+# which fails it as the update's timeout does (124). libegl1 is only in the release suite, mesa in -updates.
 script=$(sed -n "/setsid nohup bash -c '\$/,/^ *' > \"\$RUNNER_TEMP\/apt.log\"/p" "$root/.github/actions/client-gametest/action.yml" \
   | sed '1d;$d')
-mkdir -p "$work/chain/bin" "$work/chain/repo/tools"
-cat >"$work/chain/bin/apt-get" <<'EOF'
+c=$work/chain
+mkdir -p "$c/bin" "$c/repo/tools" "$c/etc" "$c/fresh" "$c/srv/pool"
+cp "$root/tools/ci-gl-sources.sh" "$root/tools/ci-gl-fetch.sh" "$c/repo/tools/"
+printf 'http://mirror/ubuntu/\tpriority:1\n' >"$c/mirrors.txt"
+printf 'Types: deb\nURIs: mirror+file:%s\nSuites: resolute resolute-updates\nComponents: main\n' "$c/mirrors.txt" \
+  >"$c/etc/ubuntu.sources"
+printf 'libegl1 1\n' >"$c/fresh/resolute"
+printf 'libegl-mesa0 2\nlibgl1-mesa-dri 2\n' >"$c/fresh/resolute-updates"
+for deb in libegl1_1 libegl-mesa0_2 libgl1-mesa-dri_2; do head -c 2000 /dev/urandom >"$c/srv/pool/$deb.deb"; done
+cat >"$c/bin/apt-get" <<'EOF'
 #!/usr/bin/env bash
-uri= nodl=
+set -euo pipefail
+list= parts=$STUB_PARTS mode= nodl= print= pkgs=()
 for a in "$@"; do
-  case $a in Stub::Uri=*) uri=${a#Stub::Uri=} ;; --no-download) nodl=" --no-download" ;; esac
+  case $a in
+    Dir::Etc::SourceList=*) list=${a#*=} ;;
+    Dir::Etc::SourceParts=*) parts=${a#*=} ;;
+    update | install) mode=$a ;;
+    --no-download) nodl=1 ;;
+    --print-uris) print=1 ;;
+    lib*) pkgs+=("$a") ;;
+  esac
 done
-case " $* " in
-  *" update "*)
-    echo "apt-get update $uri" >>"$STUB_LOG"
-    [[ " $STUB_DOWN " != *" $uri "* ]] || exit 124
-    echo fresh >"$STUB_STATE/index" ;;
-  *" install "*)
-    echo "apt-get install$nodl" >>"$STUB_LOG"
-    if [[ -n $nodl ]]; then [[ -e $STUB_STATE/fetched ]]; exit; fi
-    [[ $(cat "$STUB_STATE/index") == fresh ]] || { echo "E: Failed to fetch libegl-mesa0_old.deb  404  Not Found"; exit 100; } ;;
-esac
+# One `<uri> <suite>` line per source the call reads.
+view() {
+  local f
+  for f in $list "$parts"/*.sources; do
+    [[ ! -f $f ]] || awk -v RS= '{
+      m = split($0, l, "\n"); u = ""; ss = ""
+      for (i = 1; i <= m; i++) { if (l[i] ~ /^URIs:/) u = l[i]; if (l[i] ~ /^Suites:/) ss = l[i] }
+      sub(/^URIs:[ \t]*/, "", u); sub(/^Suites:[ \t]*/, "", ss)
+      k = split(ss, s, /[ \t]+/); for (j = 1; j <= k; j++) print u, s[j]
+    }' "$f"
+  done
+}
+key() { printf '%s_%s' "$1" "$2" | tr -c 'A-Za-z0-9' _; }
+label() { if [[ $1 == mirror+file:* ]]; then echo mirror; else cut -d/ -f3 <<<"$1"; fi; }
+if [[ $mode == update ]]; then
+  while read -r uri suite; do
+    echo "apt-get update $(label "$uri") $suite" >>"$CHAIN_LOG"
+    [[ " $STUB_DOWN " != *" $(label "$uri") "* ]] || exit 124
+    cp "$STUB_FRESH/$suite" "$STUB_STATE/lists/$(key "$uri" "$suite")"
+  done < <(view)
+  exit 0
+fi
+echo "apt-get install${print:+ --print-uris}${nodl:+ --no-download}" >>"$CHAIN_LOG"
+for p in "${pkgs[@]}"; do
+  best= from=
+  while read -r uri suite; do
+    f=$STUB_STATE/lists/$(key "$uri" "$suite")
+    [[ -f $f ]] || continue
+    v=$(awk -v p="$p" '$1 == p { print $2 }' "$f")
+    if [[ -n $v ]] && { [[ -z $best ]] || ((v > best)); }; then best=$v from=${uri%/}; fi
+  done < <(view)
+  [[ -n $best ]] || { echo "E: Unable to locate package $p"; exit 100; }
+  deb=${p}_$best.deb
+  src=$STUB_SRV/pool/$deb
+  if [[ -n $print ]]; then
+    if [[ -f $src ]]; then
+      echo "'$from/pool/$deb' $deb $(stat -c %s "$src") SHA256:$(sha256sum <"$src" | cut -d' ' -f1)"
+    else
+      echo "'$from/pool/$deb' $deb 1 SHA256:00"
+    fi
+  elif [[ -n $nodl ]]; then
+    [[ -f $STUB_ARCHIVES/$deb ]] || { echo "E: $deb is not in the archives (--no-download)"; exit 100; }
+  else
+    [[ -f $src ]] || { echo "E: Failed to fetch $from/pool/$deb  404  Not Found"; exit 100; }
+  fi
+done
 EOF
-cat >"$work/chain/bin/dpkg" <<'EOF'
+cat >"$c/bin/dpkg" <<'EOF'
 #!/usr/bin/env bash
-echo "dpkg" >>"$STUB_LOG"
+echo "dpkg" >>"$CHAIN_LOG"
 EOF
-cat >"$work/chain/repo/tools/ci-gl-sources.sh" <<'EOF'
-#!/usr/bin/env bash
-echo "sources ${2:-mirror}" >>"$STUB_LOG"
-echo "-o Stub::Uri=${2:-mirror}"
-EOF
-cat >"$work/chain/repo/tools/ci-gl-fetch.sh" <<'EOF'
-#!/usr/bin/env bash
-echo "fetch" >>"$STUB_LOG"
-[[ $(cat "$STUB_STATE/index") == fresh && -z ${STUB_FETCH_FAIL:-} ]] && touch "$STUB_STATE/fetched"
-EOF
-cp "$work/bin/sudo" "$work/chain/bin/"
-chmod +x "$work/chain/bin/"* "$work/chain/repo/tools/"*
+cp "$work/bin/sudo" "$c/bin/"
+chmod +x "$c/bin/"* "$c/repo/tools/"*
 
-# install <down URIs> [fetch fails]: runs the script; prints its apt.status, its calls are in $work/chain/log, and its
-# output is in $work/chain/out.
+# install <down hosts> [curl fails]: runs the script on the image's stale lists; prints its apt.status. Its apt and dpkg
+# calls are in $c/log, the hosts the fetch asked in $c/curl.log, and its output in $c/out.
 install() {
-  local c=$work/chain
-  rm -rf "$c/state" "$c/rt" && mkdir -p "$c/state" "$c/rt" && echo stale >"$c/state/index" && : >"$c/log"
-  (cd "$c/repo" && PATH="$c/bin:$PATH" STUB_LOG=$c/log STUB_STATE=$c/state STUB_DOWN=$1 STUB_FETCH_FAIL=${2:-} \
-    JOB_START=$(date +%s) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
+  rm -rf "$c/state" "$c/rt" "$c/archives" && mkdir -p "$c/state/lists" "$c/rt" "$c/archives"
+  printf 'libegl1 1\n' >"$c/state/lists/$(printf '%s_%s' "mirror+file:$c/mirrors.txt" resolute | tr -c 'A-Za-z0-9' _)"
+  printf 'libegl-mesa0 1\nlibgl1-mesa-dri 1\n' \
+    >"$c/state/lists/$(printf '%s_%s' "mirror+file:$c/mirrors.txt" resolute-updates | tr -c 'A-Za-z0-9' _)"
+  : >"$c/log" && : >"$c/curl.log"
+  (cd "$c/repo" && PATH="$c/bin:$work/bin:$PATH" CHAIN_LOG=$c/log STUB_LOG=$c/curl.log STUB_STATE=$c/state \
+    STUB_PARTS=$c/etc STUB_FRESH=$c/fresh STUB_SRV=$c/srv STUB_ARCHIVES=$c/archives STUB_DOWN=$1 \
+    STUB_CURL_FAIL=${2:-} GL_SOURCES=$c/etc/ubuntu.sources GL_SOURCE_PARTS=$c/etc GL_FETCH_ARCHIVES=$c/archives \
+    GL_FETCH_ATTEMPTS=2 JOB_START=$(date +%s) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
   cat "$c/rt/apt.status"
 }
 # shellcheck disable=SC2329 # check calls it
-calls() { [[ $(paste -sd'|' "$work/chain/log") == "$1" ]]; }
+calls() { [[ $(paste -sd'|' "$c/log") == "$1" ]]; }
 
 check "the install script was found in the action" [ -n "$script" ]
 status=$(install "")
 check "a stale image index installs" [ "$status" = 0 ]
-check "the update comes first: no install from the stale index, no 404" \
-  calls "sources mirror|apt-get update mirror|fetch|apt-get install --no-download"
-check "and its log never shows the 404" bash -c "! grep -q 404 '$work/chain/out'"
+check "the update comes first: no install from the stale index" \
+  calls "apt-get update mirror resolute-updates|apt-get install --print-uris|apt-get install --no-download"
+check "and its log never shows a 404" bash -c "! grep -q 404 '$c/out'"
 
 status=$(install "mirror")
-check "a mirror whose update fails gives way to archive.ubuntu.com" [ "$status" = 0 ]
-check "the second update reads archive.ubuntu.com, then the fetch runs" calls \
-  "sources mirror|apt-get update mirror|sources http://archive.ubuntu.com/ubuntu/|apt-get update http://archive.ubuntu.com/ubuntu/|fetch|apt-get install --no-download"
+check "a mirror whose update fails gives way to archive.ubuntu.com, and installs" [ "$status" = 0 ]
+check "the fetch and the install read the archive's -updates list beside the image's sources" calls \
+  "apt-get update mirror resolute-updates|apt-get update archive.ubuntu.com resolute-updates|apt-get install --print-uris|apt-get install --no-download"
+check "the fresh mesa and the release suite's libegl1 were staged" \
+  bash -c "[ -f '$c/archives/libegl-mesa0_2.deb' ] && [ -f '$c/archives/libegl1_1.deb' ]"
 check "the second update is logged as a phase" grep -q "apt phase: update from archive.ubuntu.com" "$work/chain/out"
 
 status=$(install "" fail)
 check "a failed fetch falls back to the mirror install, on the fresh index" [ "$status" = 0 ]
-check "the fallback finishes dpkg first" calls "sources mirror|apt-get update mirror|fetch|dpkg|apt-get install"
+check "the fallback finishes dpkg first" \
+  calls "apt-get update mirror resolute-updates|apt-get install --print-uris|dpkg|apt-get install"
 
-status=$(install "mirror http://archive.ubuntu.com/ubuntu/")
+status=$(install "mirror" fail)
+check "after the archive update, the fallback install reads its list too" [ "$status" = 0 ]
+
+status=$(install "mirror archive.ubuntu.com")
 check "with every update down the stale index still 404s, and the status says so" [ "$status" = 100 ]
-check "the fallback was tried" grep -q "apt phase: fallback: install from the mirror" "$work/chain/out"
+check "the fallback was tried" grep -q "apt phase: fallback: install from the mirror" "$c/out"
 
 exit "$fail"

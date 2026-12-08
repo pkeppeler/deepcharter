@@ -233,17 +233,18 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update; \} \\\n"
             r'\s*\|\| \{ mark "[^"]*" \\\n'
             r'\s*&& slim=\$\(tools/ci-gl-sources\.sh "\$RUNNER_TEMP/[\w-]+" http://archive\.ubuntu\.com/ubuntu/\) \\\n'
-            r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update; \}; \} \\\n"
-            r"\s*&& mark \"fetch\" && timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?"
-            r".*apt-get \$net install -y --no-download ",
+            r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update \\\n"
+            r'\s*&& opts=\$\(tools/ci-gl-sources\.sh --with-image "\$RUNNER_TEMP/[\w-]+"\); \}; \} \\\n'
+            r'\s*&& mark "fetch" && GL_FETCH_APT_OPTS=\$opts timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?'
+            r".*apt-get \$net \$opts install -y --no-download ",
             action,
         )
         self.assertTrue(
             fetched,
-            "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com, or the install after it"
-            " does not take the fetched files with --no-download",
+            "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com whose index the fetch and"
+            " the install then read, or the install after it does not take the fetched files with --no-download",
         )
-        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net install ", action)
+        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$opts install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
 
     BOUNDED = (
