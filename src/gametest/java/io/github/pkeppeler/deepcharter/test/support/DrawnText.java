@@ -104,6 +104,16 @@ public final class DrawnText {
         return List.copyOf(recorder.drawn);
     }
 
+    /**
+     * Runs {@code draw} on a recorder and returns its strings and fills, for something that is not a screen, such as a
+     * HUD element. Client thread.
+     */
+    public static Frame frame(Consumer<GuiGraphicsExtractor> draw) {
+        Recorder recorder = new Recorder(Minecraft.getInstance());
+        draw.accept(recorder);
+        return new Frame(List.copyOf(recorder.drawn), List.copyOf(recorder.fills), recorder.cursor);
+    }
+
     /** A drawn string that leaves the screen, as "text 'EINSTEINIUM $2000' at 300,10 100 x 9 leaves the 427 by 240 screen: 5 px past the right edge". */
     public static Optional<String> leavesScreen(Screen screen, Drawn drawn) {
         return ClientChecks.boxLeavesScreen(screen, "text '" + drawn.shortText() + "'", drawn.box());

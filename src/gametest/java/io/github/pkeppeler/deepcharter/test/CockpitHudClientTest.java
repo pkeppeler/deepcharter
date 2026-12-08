@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
@@ -289,6 +290,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "crust_in",
                         "crust_ahead_drop",
                         "crust_in_drop",
+                        "void_below",
                         "brace_waits",
                         "brace_dry",
                         "brace_dear",
@@ -1634,6 +1636,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("soot_limp"),
                 line("crust_ahead_drop", reach, 136, 24, deepest),
                 line("crust_in_drop", 136, 24, deepest),
+                // The widest cavity line: the deepest fall the probe prices, under the deepest reach of any scanner.
+                line(
+                        "void_below",
+                        VoidBelowTuning.DEFAULT.scanBlocks(),
+                        ScannerTuning.DEFAULT
+                                .area(ComponentTrack.SCANNER.maxTier())
+                                .down(),
+                        deepest),
                 line("coolant_dry"),
                 line("coolant_low", "0.5", 3),
                 line("coolant_priming"));
