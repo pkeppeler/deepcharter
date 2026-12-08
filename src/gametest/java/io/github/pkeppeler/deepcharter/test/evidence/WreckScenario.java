@@ -34,6 +34,7 @@ public class WreckScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 // The player faces +z (south). Two pods stand in front of the player, 5 blocks apart.
+                // arrived-ok: turns the player where it stands, so no chunk changes
                 player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), 0f, 0f, true);
                 clearStage(player);
                 Charters.found(server, player.getUUID(), "Evidence Charter").ifPresent(refusal -> {

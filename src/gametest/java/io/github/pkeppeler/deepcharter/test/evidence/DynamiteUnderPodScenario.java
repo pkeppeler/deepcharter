@@ -66,6 +66,7 @@ public class DynamiteUnderPodScenario extends EvidenceScenario {
             spectate(singleplayer);
             ClientWait.until(context, "the spectator in layer 1", client -> TestLayers.clientIsIn(client, 1));
             ClientWait.chunksAround(context, X, Z, 1);
+            ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> build(TestLayers.level(server, 1)));
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, RADIUS);
             singleplayer.getServer().runOnServer(server -> {

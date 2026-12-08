@@ -167,6 +167,7 @@ public class ReacherFigureScenario extends EvidenceScenario {
                             && TestLayers.clientIsIn(client, LAYER)
                             && client.gui.screen() == null);
             serverDo(server -> buildChamber(layer(server)));
+            ClientWait.arrived(ctx, world.getServer());
             ClientWait.lightSettled(
                     ctx, world.getServer(), LAYER, FLOOR.getX() + LENGTH / 2, FLOOR.getZ(), LENGTH / 2 + 1);
             serverDo(server -> {

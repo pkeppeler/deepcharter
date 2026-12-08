@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -135,6 +136,10 @@ public class GlowBeamsScenario extends EvidenceScenario {
     private void darkRoom(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, ColonySite.Placed colony) {
         BlockPos floor = colony.center().offset(0, 60, 150);
+        Vec3 pod = Vec3.atBottomCenterOf(floor.above()).add(0, 0, 2);
+        // The camera goes first, so the pods are added in chunks the player's own ticket holds (#1345).
+        view(singleplayer, pod.add(-10, 2.6, -7), pod.add(0, 1.2, 3));
+        ClientWait.arrived(context, singleplayer.getServer());
         PodEntity[] pods = new PodEntity[2];
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel level = server.overworld();
@@ -156,8 +161,6 @@ public class GlowBeamsScenario extends EvidenceScenario {
             }
             PodComponents.install(pods[0], ComponentItems.mint(server, ComponentTrack.LIGHTS, 3, charter));
         });
-        Vec3 pod = Vec3.atBottomCenterOf(floor.above()).add(0, 0, 2);
-        view(singleplayer, pod.add(-10, 2.6, -7), pod.add(0, 1.2, 3));
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         context.waitTicks(SETTLE_TICKS);
         screenshot(context, "pod-beams-lit-and-unlit");

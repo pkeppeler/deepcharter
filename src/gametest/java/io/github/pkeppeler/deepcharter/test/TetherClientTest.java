@@ -164,7 +164,9 @@ public class TetherClientTest implements FabricClientGameTest {
             }
         }
         ServerPlayer real = real(level, two);
+        // arrived-ok: into the chunks forced above, which tick entities before either player arrives
         real.teleportTo(level, X + 3.5, FLOOR_Y, Z + 3.5, Set.of(), 0, 0, true);
+        // arrived-ok: into the chunks forced above
         two.mock().teleportTo(level, new Vec3(X - 3.5, FLOOR_Y, Z - 3.5), 0, 0);
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(X + 0.5, FLOOR_Y, Z + 0.5);

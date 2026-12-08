@@ -21,14 +21,14 @@ pass_carry_py=$pass_carry_tools/py
 # Anything else, and any read that fails, returns 1. Sets $carried_from, the commit whose pass is carried, and
 # $carried_kinds, what the chain held (for the log line).
 carry_review_pass() {
-  local head=$1 passed cur parents p1 p2 extra mtree kind depth=0
+  local head=$1 pass_lines passed cur parents p1 p2 extra mtree kind depth=0
   local -a kinds=()
   carried_from=
   carried_kinds=
   # The same comment filter as the gate's exact-match read: only the trusted account, only a comment's first line.
-  passed=$(gh api "repos/$repo/issues/$pr/comments?per_page=100" --paginate \
-    --jq ".[] | select(.user.login == \"$TRUSTED_LOGIN\") | .body | split(\"\\n\")[0] | @json" 2>/dev/null \
-    | sed -n 's/^"review-passed \([0-9a-f]\{40\}\)"$/\1/p') || return 1
+  gh_list pass_lines "repos/$repo/issues/$pr/comments?per_page=100" \
+    ".[] | select(.user.login == \"$TRUSTED_LOGIN\") | .body | split(\"\\n\")[0] | @json" || return 1
+  passed=$(sed -n 's/^"review-passed \([0-9a-f]\{40\}\)"$/\1/p' <<<"$pass_lines")
   [[ -n $passed ]] || return 1
   git fetch -q origin main >/dev/null 2>&1 || return 1
   git fetch -q origin "refs/pull/$pr/head" >/dev/null 2>&1 || return 1

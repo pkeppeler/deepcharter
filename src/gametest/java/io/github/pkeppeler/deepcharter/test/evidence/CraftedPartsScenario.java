@@ -304,6 +304,7 @@ public class CraftedPartsScenario extends EvidenceScenario {
         player.setGameMode(GameType.SURVIVAL);
         Charters.found(server, player.getUUID(), "Demo Charter");
         BlockPos feet = player.blockPosition();
+        // arrived-ok: centres the player in the block it stands in, so no chunk changes
         player.teleportTo(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), 0f, 0f, true);
         for (int[] corner : new int[][] {{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
             level.setBlock(

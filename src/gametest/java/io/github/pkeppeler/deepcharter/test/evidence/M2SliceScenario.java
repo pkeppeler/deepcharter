@@ -1340,6 +1340,7 @@ public class M2SliceScenario extends EvidenceScenario {
             board(prospector.get());
             onServer(server -> {
                 ServerPlayer mock = two.mock().player();
+                // arrived-ok: three blocks from the Prospector the real player sits in, in chunks its ticket holds
                 two.mock().teleportTo(server.overworld(), prospectorHere.add(0, 0, 3), 0f, 0f);
                 if (!mock.startRiding(pod(server, prospector.get()))) {
                     throw new AssertionError("the crewmate could not take the navigator's seat");
@@ -1812,6 +1813,7 @@ public class M2SliceScenario extends EvidenceScenario {
                     "the player at the feet in layer " + layer,
                     client -> TestLayers.clientIsIn(client, layer)
                             && ClientSession.player(client).distanceToSqr(feet) < 1.0);
+            ClientWait.arrived(ctx, two.server());
             ctx.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             ctx.waitTicks(4);
         }

@@ -1562,6 +1562,7 @@ public class DesignTourScenario extends EvidenceScenario {
                             + ClientLight.clientLevel(client).dimension().identifier() + " facing yaw "
                             + ClientSession.player(client).getYRot()
                             + " and pitch " + ClientSession.player(client).getXRot());
+            ClientWait.arrived(ctx, sp.getServer());
             ctx.waitTicks(wait);
         }
 

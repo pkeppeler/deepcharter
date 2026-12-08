@@ -109,6 +109,7 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                             && ClientLight.clientLevel(client)
                                     .getBlockState(new BlockPos(X, FLOOR_Y + HALL_HEIGHT, Z))
                                     .is(Blocks.STONE_BRICKS));
+            ClientWait.arrived(context, singleplayer.getServer());
             for (Subject subject : SUBJECTS) {
                 fromOutside(context, singleplayer, subject);
                 for (int seat = 0; seat < PodRegistry.chassisOf(subject.type()).seats(); seat++) {
@@ -263,6 +264,8 @@ public class PilotInCanopyScenario extends EvidenceScenario {
     /** Puts the flying camera player at {@code eye}, looking at {@code target}. */
     private static void lookAt(TestSingleplayerContext singleplayer, Vec3 eye, Vec3 target) {
         Aim aim = Aim.from(eye, target);
+        // arrived-ok: every Shot is within five blocks of the hall's centre, where the player has stood since the
+        // arrived wait in runHidden
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()

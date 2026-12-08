@@ -106,6 +106,7 @@ public class DrifterVariantsScenario extends EvidenceScenario {
                 player.teleportTo(level, X + 0.5, FLOOR_Y + 1, Z + 0.5, Set.of(), 0f, 0f, true);
             });
             ClientWait.chunksAround(context, X, Z, HALF_LENGTH + 2);
+            ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.until(
                     context,
                     "the player in layer 1 with the hall meshed",
@@ -200,6 +201,7 @@ public class DrifterVariantsScenario extends EvidenceScenario {
                         && client.player.position().distanceToSqr(feet) < 0.01
                         && Math.abs(client.player.getXRot() - aim.pitch()) < 0.5f
                         && client.levelRenderer.hasRenderedAllSections());
+        ClientWait.arrived(context, singleplayer.getServer());
         context.waitTicks(6); // tick-wait: the light of the lamp, the fog and the dust motes settle in the frame
     }
 

@@ -74,6 +74,7 @@ public class SonarHudClientTest implements FabricClientGameTest {
             // Every chunk of the site must be on the client before anyone boards (#1082).
             ClientWait.chunksAround(context, X, Z, SITE_RADIUS);
             ClientWait.lightSettled(context, two.server(), TestLayers.SURFACE, X, Z, SITE_RADIUS);
+            ClientWait.arrived(context, two.server());
             int podId = two.server().computeOnServer(server -> board(server.overworld(), two));
             ClientWait.until(
                     context,

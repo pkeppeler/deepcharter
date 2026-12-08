@@ -161,6 +161,7 @@ public class WreckRespawnScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             Aim aim = Aim.from(player.getEyePosition(), target);
+            // arrived-ok: turns the player where it stands, so no chunk changes
             player.teleportTo(
                     player.level(),
                     player.getX(),

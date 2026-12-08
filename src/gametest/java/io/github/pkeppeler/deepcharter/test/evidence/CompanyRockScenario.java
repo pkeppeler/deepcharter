@@ -116,6 +116,8 @@ public class CompanyRockScenario extends EvidenceScenario {
             world.view(layer, absolute(layer, view.eye()), absolute(layer, view.target()), SETTLE_TICKS);
             world.still(still(layer, view.place()));
         }
+        world.serverDo(server -> toSeat(TestLayers.level(server, layer), layer));
+        ClientWait.arrived(context, world.server());
         world.serverDo(server -> mount(TestLayers.level(server, layer), layer));
         context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
         ClientWait.until(
@@ -227,13 +229,19 @@ public class CompanyRockScenario extends EvidenceScenario {
         }
     }
 
-    /** Seats the player in a pod at the hall's south end, facing the far wall. */
+    /** Puts the player where {@link #mount} seats it, at the hall's south end. */
+    private static void toSeat(ServerLevel level, int layer) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        Vec3 at = absolute(layer, SEAT_POD);
+        player.teleportTo(level, at.x, at.y, at.z, Set.of(), 180.0f, 0.0f, true);
+        player.setNoGravity(false);
+    }
+
+    /** Seats the player, whom {@link #toSeat} put there, in a pod at the hall's south end, facing the far wall. */
     private static void mount(ServerLevel level, int layer) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
         Vec3 at = absolute(layer, SEAT_POD);
         Vec3 target = absolute(layer, SEAT_TARGET);
-        player.teleportTo(level, at.x, at.y, at.z, Set.of(), 180.0f, 0.0f, true);
-        player.setNoGravity(false);
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(at.x, at.y, at.z);
         pod.setYRot(180.0f);

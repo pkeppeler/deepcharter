@@ -72,6 +72,7 @@ public class NavigatorSonarScenario extends EvidenceScenario {
             two.server().runOnServer(server -> buildSite(server.overworld(), two));
             ClientWait.chunksAround(context, X, Z, REACH);
             ClientWait.lightSettled(context, two.server(), TestLayers.SURFACE, X, Z, REACH);
+            ClientWait.arrived(context, two.server());
             two.server().runOnServer(server -> board(server.overworld(), two));
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             ClientWait.until(

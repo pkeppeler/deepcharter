@@ -210,6 +210,7 @@ public class FindSetScenario extends EvidenceScenario {
         ClientWait.until(context, "the client in layer 2", client -> TestLayers.clientIsIn(client, 2));
         context.waitTicks(SETTLE_TICKS * 4); // tick-wait: the layer's chunks load round the player
         BlockPos carved = RoomCarver.carveAroundFirstPlayer(server);
+        ClientWait.arrived(context, server);
         ClientWait.lightSettled(context, server, 2, carved.getX(), carved.getZ(), RoomCarver.ARRIVAL_RADIUS);
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();

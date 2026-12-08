@@ -255,6 +255,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID[] pilot = {null};
             two.server().runOnServer(server -> buildSlab(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
             // The client must have the slab before the players board, or the boarding reaches it before the pod does.
             ClientWait.until(
                     context,
