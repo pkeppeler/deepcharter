@@ -413,6 +413,7 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
     /** Two Moles of two charters, a Mole of none and a Prospector, in a row in front of the player. */
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        // arrived-ok: turns the player where it stands, so no chunk changes
         player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), 0f, 10f, true);
         ServerLevel level = player.level();
         PodEntity ember = spawn(level, PodRegistry.POD, player.position().add(-4, 0, 7));

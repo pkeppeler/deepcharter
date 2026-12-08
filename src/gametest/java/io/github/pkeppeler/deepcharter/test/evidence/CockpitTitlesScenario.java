@@ -107,6 +107,7 @@ public class CockpitTitlesScenario extends EvidenceScenario {
                     context,
                     "the player in layer 1",
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
+            ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 4);
             PodEntity[] made = {null};
             singleplayer.getServer().runOnServer(server -> {

@@ -166,22 +166,26 @@ object GametestScan {
 
 	private enum class SettleKind { CARVE, WAIT, SEAT }
 
-	// One step of a method for the light-settled gate, at [at] in the method read; [call] when a call of a same-file method brought it in, so
-	// two steps of one call share [at].
-	private class SettleStep(val kind: SettleKind, val at: Int, val call: Boolean)
+	// One step of methodSteps' walk; the steps one same-file call brings in share that call's [at].
+	private class Step<K>(val kind: K, val at: Int, val call: Boolean, val origin: Int)
 
 	// After a far teleport only a one-tick ticket holds the player's new chunk until the player's own, throttled ticket lands; when the short one lapses first,
-	// the chunk is demoted and an entity added or seated there in that tick is hidden for seconds (#1345, #1352). A client GameTest, evidence scenario or test
-	// helper that teleports a player (`teleportTo` on anything but a pod, a receiver whose name ends in `pod` or `Pod`, such as `realPod()` or `pod[0]`) and
-	// then adds an entity (`addFreshEntity`) or seats one (`startRiding`) in one runOnServer, computeOnServer, serverDo or serverGet block has no wait between
-	// them: teleport in one block, call ClientWait.arrived, then add and seat in the next. A teleport that leaves no chunk cold (in place, into chunks the
-	// player's tickets already hold, or into forced chunks) carries the marker below, with a reason, on its statement or the comment line above it.
-	// Heuristic: a teleport or a seat inside a helper method the block calls is not seen, and the gate does not check that a wait sits between the two blocks,
-	// so a teleport block followed straight by a seat block passes.
+	// the chunk is demoted and an entity added or seated there in that tick is hidden for seconds (#1345, #1352). Each method of a client GameTest,
+	// evidence class or test helper is read in source order (methodSteps, as the light-settled gate does, #1402) as TELEPORT (`teleportTo` on anything but
+	// a pod, a receiver whose name ends in `pod` or `Pod`, such as `realPod()` or `pod[0]`), WAIT (`ClientWait.arrived`) and ARRIVAL (`addFreshEntity`
+	// or `startRiding`), where a call or method reference to a same-file method stands for that method's steps; an ARRIVAL after a TELEPORT with no
+	// WAIT between fails. Teleport in one server block, call ClientWait.arrived, then add and seat in a later one. A teleport that leaves no chunk cold
+	// (in place, into chunks the player's tickets already hold, or into forced chunks) carries the marker below, with a reason, on its statement, on the
+	// call that reaches it, or on the comment line above either.
+	// Heuristic: a helper in another class is not followed, so a split across classes (TowStage.placePilot in one block, TowStage.pair in a later
+	// one) is the caller's to wait between; only ClientWait.arrived counts as a wait; and the order is the text's, so a loop that adds before it
+	// teleports again is not seen, and two branches of an if read as one after the other.
 	private const val ARRIVED_MARKER = "// arrived-ok:"
-	private val stagingBlockCall = Regex("""\b(?:runOnServer|computeOnServer|serverDo|serverGet)\s*\(""")
 	private val teleportCall = Regex("""(\b\w*[pP]od\s*(?:\(\s*\)|\[\s*\w+\s*])?\s*\.\s*)?\bteleportTo\s*\(""")
 	private val entityArrival = Regex("""\b(?:startRiding|addFreshEntity)\s*\(""")
+	private val arrivedWait = Regex("""\bClientWait\s*\.\s*arrived\s*\(""")
+
+	private enum class ArrivedKind { TELEPORT, WAIT, ARRIVAL }
 
 	// FarChunks.Deadline.await does not block (#1071, #1085), so a statement starting with `expect(` (`Failures.` prefix or not), `helper.fail(`,
 	// `helper.assert...(` or `throw` directly after `.await(...);` on a Deadline is flagged; comments between them do not count.
@@ -605,20 +609,22 @@ object GametestScan {
 		return found
 	}
 
-	private fun lightSettledProblems(
-		className: String,
+	// The steps of each method of [text] in source order (#1346): [own] gives a method's own steps (kind, offset) from its body's range and a test
+	// that an offset belongs to that method and not one nested in it. A call or method reference to a same-file method (unqualified and not
+	// after `new`, or through this. or the class's own name) stands for that method's steps, less those [dropAtCall] rejects for the call at
+	// that offset (a marker on the call). A recursive call is not followed again, and a helper's steps are kept per call stack, so a cut made for
+	// one caller's recursion is not handed to another.
+	private fun <K> methodSteps(
 		text: String,
-		rawLines: List<String>,
-		helpers: Map<String, Map<String, Boolean>>,
-		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
-	): List<String> {
+		simpleName: String,
+		own: (IntRange, (Int) -> Boolean) -> List<Pair<K, Int>>,
+		dropAtCall: (Int, K) -> Boolean,
+	): List<List<Step<K>>> {
 		val methods = methodBodies(text)
 		val declared = methods.map { it.first }.toSet()
-		val byName = methods.groupBy { namedCall.find(text, it.first)!!.groupValues[1] }
-		val simpleName = className.substringAfterLast('.')
+		fun nameOf(method: Pair<Int, IntRange>) = namedCall.find(text, method.first)!!.groupValues[1]
+		val byName = methods.groupBy { nameOf(it) }
 		fun owner(at: Int) = methods.filter { at in it.second }.minByOrNull { it.second.last - it.second.first }
-		fun isMarked(at: Int) = marked(markedNear, rawLines, lineOf(text, at), LIGHT_SETTLED_MARKER)
-		// A same-file method named at [at]: a method reference, or a call that is unqualified (not after `new`) or through this. or the class's own name.
 		fun sameFileCall(at: Int, name: String, reference: Boolean): Boolean {
 			if (name !in byName || at in declared) return false
 			if (reference) return true
@@ -635,7 +641,33 @@ object GametestScan {
 			val (receiverStart, receiver) = wordBefore(before - 1)
 			return (receiver == "this" || receiver == simpleName) && (receiverStart < 0 || text[receiverStart] != '.')
 		}
-		val memo = mutableMapOf<String, List<SettleStep>>()
+		val memo = mutableMapOf<Pair<String, Set<String>>, List<Step<K>>>()
+		fun steps(body: Pair<Int, IntRange>, stack: Set<String>): List<Step<K>> {
+			val range = body.second
+			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
+			val isOwn = { at: Int -> owner(at) == body }
+			val found = own(range, isOwn).map { (kind, at) -> Step(kind, at, false, at) }.toMutableList()
+			val calls = inBody(namedCall).map { Triple(it.range.first, it.groupValues[1], false) } +
+				inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
+			for ((at, name, reference) in calls) {
+				if (!isOwn(at) || name in stack || !sameFileCall(at, name, reference)) continue
+				val inner = memo.getOrPut(name to stack) { byName.getValue(name).flatMap { steps(it, stack + name) } }
+				inner.filter { !dropAtCall(at, it.kind) }.forEach { found.add(Step(it.kind, at, true, it.origin)) }
+			}
+			return found.sortedBy { it.at }
+		}
+		return methods.map { steps(it, setOf(nameOf(it))) }
+	}
+
+	private fun lightSettledProblems(
+		className: String,
+		text: String,
+		rawLines: List<String>,
+		helpers: Map<String, Map<String, Boolean>>,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		val simpleName = className.substringAfterLast('.')
+		fun isMarked(at: Int) = marked(markedNear, rawLines, lineOf(text, at), LIGHT_SETTLED_MARKER)
 		val unmarkedHelpers = sortedSetOf<String>()
 		for (import in staticImport.findAll(text)) {
 			val (owner, member) = import.destructured
@@ -643,14 +675,12 @@ object GametestScan {
 				unmarkedHelpers.add("$className:${lineOf(text, import.range.first) + 1} imports static $owner.$member, which seats a pod, so a bare call of it escapes the light-settled gate; import $owner and call it qualified ($owner.helper(...)) (#1455)")
 			}
 		}
-		fun steps(body: Pair<Int, IntRange>, stack: Set<String>): List<SettleStep> {
-			val range = body.second
+		val walk = methodSteps(text, simpleName, { range, own ->
 			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
-			val own = { at: Int -> owner(at) == body }
-			val found = mutableListOf<SettleStep>()
+			val found = mutableListOf<Pair<SettleKind, Int>>()
 			for ((kind, regex) in listOf(SettleKind.CARVE to roomCarve, SettleKind.WAIT to lightSettledWait, SettleKind.SEAT to podSeat)) {
 				inBody(regex).map { it.range.first }.filter { own(it) && !(kind == SettleKind.SEAT && isMarked(it)) }
-					.forEach { found.add(SettleStep(kind, it, false)) }
+					.forEach { found.add(kind to it) }
 			}
 			for (call in inBody(qualifiedCall)) {
 				val helper = helpers[call.groupValues[1]]?.get(call.groupValues[2]) ?: continue
@@ -658,24 +688,16 @@ object GametestScan {
 				if (!helper) {
 					unmarkedHelpers.add("$className:${lineOf(text, call.range.first) + 1} calls ${call.groupValues[1]}.${call.groupValues[2]}, which seats a pod and carries no '$SEATS_POD_MARKER <reason>', so the light-settled gate cannot see the seat; mark the helper's declaration, and call ClientWait.lightSettled after a carve and before the call (#1455)")
 				} else if (!isMarked(call.range.first)) {
-					found.add(SettleStep(SettleKind.SEAT, call.range.first, false))
+					found.add(SettleKind.SEAT to call.range.first)
 				}
 			}
-			val calls = inBody(namedCall).map { Triple(it.range.first, it.groupValues[1], false) } +
-				inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
-			for ((at, name, reference) in calls) {
-				if (!own(at) || name in stack || !sameFileCall(at, name, reference)) continue
-				val marked = isMarked(at)
-				val inner = memo.getOrPut(name) { byName.getValue(name).flatMap { steps(it, stack + name) } }
-				inner.filter { !(marked && it.kind == SettleKind.SEAT) }.forEach { found.add(SettleStep(it.kind, at, true)) }
-			}
-			return found.sortedBy { it.at }
-		}
+			found
+		}, { at, kind -> kind == SettleKind.SEAT && isMarked(at) })
 		val problems = mutableListOf<String>()
 		val reported = mutableSetOf<Int>()
-		for (method in methods) {
-			var carve: SettleStep? = null
-			for (step in steps(method, setOf(namedCall.find(text, method.first)!!.groupValues[1]))) {
+		for (steps in walk) {
+			var carve: Step<SettleKind>? = null
+			for (step in steps) {
 				when (step.kind) {
 					SettleKind.CARVE -> carve = step
 					SettleKind.WAIT -> carve = null
@@ -698,18 +720,31 @@ object GametestScan {
 		rawLines: List<String>,
 		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
 	): List<String> {
-		val blocks = stagingBlockCall.findAll(text).map { it.range.last to closing(text, it.range.last) }.filter { it.second > 0 }.toList()
-		val arrivals = entityArrival.findAll(text).map { it.range.first }.toList()
+		fun isMarked(at: Int) = marked(markedNear, rawLines, lineOf(text, at), ARRIVED_MARKER)
+		val walk = methodSteps(text, className.substringAfterLast('.'), { range, own ->
+			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }.filter { own(it.range.first) }
+			inBody(teleportCall).filter { it.groups[1] == null && !isMarked(it.range.first) }.map { ArrivedKind.TELEPORT to it.range.first }.toList() +
+				inBody(arrivedWait).map { ArrivedKind.WAIT to it.range.first } +
+				inBody(entityArrival).map { ArrivedKind.ARRIVAL to it.range.first }
+		}, { at, kind -> kind == ArrivedKind.TELEPORT && isMarked(at) })
+		// A step a call brought in also names the line in the helper it comes from.
+		fun through(step: Step<ArrivedKind>): String =
+			if (step.origin == step.at) "" else " (through line ${lineOf(text, step.origin) + 1})"
 		val problems = mutableListOf<String>()
-		for (teleport in teleportCall.findAll(text)) {
-			if (teleport.groups[1] != null) {
-				continue
-			}
-			val at = teleport.range.first
-			val block = blocks.filter { at > it.first && at < it.second }.maxByOrNull { it.first } ?: continue
-			val line = lineOf(text, at)
-			if (arrivals.any { it > at && it < block.second } && !marked(markedNear, rawLines, line, ARRIVED_MARKER)) {
-				problems.add("$className:${line + 1} teleports a player and then adds or seats an entity in one server block, so a far teleport's one-tick chunk ticket can lapse and hide the entity for seconds (#1345); teleport in one runOnServer, call ClientWait.arrived, then add and seat in the next, or mark a teleport that leaves no chunk cold with '$ARRIVED_MARKER <reason>'")
+		val reported = mutableSetOf<Int>()
+		for (steps in walk) {
+			var teleport: Step<ArrivedKind>? = null
+			for (step in steps) {
+				when (step.kind) {
+					ArrivedKind.TELEPORT -> teleport = step
+					ArrivedKind.WAIT -> teleport = null
+					ArrivedKind.ARRIVAL -> {
+						val pending = teleport ?: continue
+						val line = lineOf(text, pending.at)
+						if ((pending.call && step.call && pending.at == step.at) || !reported.add(line)) continue
+						problems.add("$className:${line + 1} teleports a player${through(pending)} and line ${lineOf(text, step.at) + 1}${through(step)} adds or seats an entity with no ClientWait.arrived between them, so a far teleport's one-tick chunk ticket can lapse and hide the entity for seconds (#1345, #1402); teleport in one server block, call ClientWait.arrived(context, server) after it, then add or seat in a later block, or mark a teleport that leaves no chunk cold (in place, into chunks the player's tickets or a force already hold) with '$ARRIVED_MARKER <reason>' on the teleport or the call that reaches it")
+					}
+				}
 			}
 		}
 		return problems

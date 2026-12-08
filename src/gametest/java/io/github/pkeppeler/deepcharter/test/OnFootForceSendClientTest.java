@@ -166,6 +166,7 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
                         && client.level.getBlockState(top.atY(floor - 1)).is(Blocks.STONE));
         ClientWait.chunksAround(context, X, X, RENDER_DISTANCE * SectionPos.SECTION_SIZE);
         ClientWait.lightSettled(context, server, 1, X, X, ROOM_RADIUS);
+        ClientWait.arrived(context, server);
         TickWatch.awaitCalm(context, server);
         // Vanilla logs at most one line in 200 ticks per player, so a setup line's cooldown would hide a measured line.
         int setup = 0;
@@ -351,6 +352,7 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
         server.runOnServer(s -> {
             ServerPlayer player = player(s);
             player.setHealth(player.getMaxHealth());
+            // arrived-ok: a block or two across the bore's floor, which the player already stands on
             player.teleportTo(
                     s.overworld(), X + patch.dx() + 0.5, floor + DROP, X + patch.dz() + 0.5, Set.of(), 0, 0, true);
         });
