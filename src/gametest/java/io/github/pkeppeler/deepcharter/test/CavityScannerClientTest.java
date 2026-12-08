@@ -96,7 +96,7 @@ public class CavityScannerClientTest implements FabricClientGameTest {
                 }
             });
             long cost = Math.round(VoidBelow.dropCost(PodStats.base(), FALL));
-            String wanted = "VOID BELOW  %s BLOCKS, %s DOWN  DROP TAKES %s".formatted(FALL, ROOF_ROWS, cost);
+            String wanted = "VOID BELOW  %s BLOCKS, DROP TAKES %s".formatted(FALL, cost);
             ClientWait.until(
                     context,
                     "the scanner's cavity and the VOID BELOW line on the pod in layer 1",
