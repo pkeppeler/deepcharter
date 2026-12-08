@@ -36,16 +36,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Builds the outpost of a charter at the floor of a layer that {@link #takesKit takes the kit} (the band at the clicked block's Y, in a
- * campaign world): a lit steel hall with the colony's fuel pump and ore processor (the pump and the sell terminal of SPEC section 11)
- * against its north wall. The hall stands in that layer, and {@link OutpostHabitability} judges it against that layer's row. It is cut into the rock round the block that the kit is used on,
- * which is the floor of the hall.
+ * Builds the outpost of a charter at the floor of a layer that {@link #takesKit takes the kit} (the band at the clicked
+ * block's Y, in a campaign world): a lit steel hall with the colony's fuel pump and ore processor (the pump and the
+ * sell terminal of SPEC section 11) against its north wall. The hall stands in that layer, and {@link
+ * OutpostHabitability} judges it against that layer's row. It is cut into the rock round the block that the kit is used
+ * on, which is the floor of the hall.
  *
- * <p>The hall is {@value #RADIUS_BLOCKS} blocks out each way from that block and {@value #HEIGHT} blocks high inside, in the Company's kit
- * ({@link ColonyKit}): plated walls and ceiling, a concrete floor and corner posts. The middle of the floor is left as it was (the breach
- * crust when the kit is used on the crust top, rock when it is used above it, up to the floor band), so a pod can drill down to the next layer from the hall, with a hazard band round it; and the ceiling above is left as it was too, so a shaft that
- * ends over the hall stays open and a pod can drop in. A pod that climbs out of the layer below arrives in the hall (the crossing keeps the column), where
- * the pump fills its tank and the terminal buys its ore, at {@link OutpostRates}.
+ * <p>The hall is {@value #RADIUS_BLOCKS} blocks out each way from that block and {@value #HEIGHT} blocks high inside,
+ * in the Company's kit ({@link ColonyKit}): plated walls and ceiling, a concrete floor and corner posts. The middle of
+ * the floor is left as it was (the breach crust when the kit is used on the crust top, rock when it is used above it,
+ * up to the floor band), so a pod can drill down to the next layer from the hall, with a hazard band round it; and the
+ * ceiling above is left as it was too, so a shaft that ends over the hall stays open and a pod can drop in. A pod that
+ * climbs out of the layer below arrives in the hall (the crossing keeps the column), where the pump fills its tank and
+ * the terminal buys its ore, at {@link OutpostRates}.
  *
  * <p>The shell is sealed against lava and gas before the cut ({@link RoomSeal}); a block entity or anything but a loose item or orb (and the builder) in the hall's volume (a mob, another player, a pod, or
  * the items of a player on another charter: the refusal names the first), or another outpost within two halls' reach, refuses the build, and
@@ -127,9 +130,10 @@ public final class OutpostBuilder {
     }
 
     /**
-     * True when the kit works at the floor of {@code layer}: layer 1's, and every layer's from {@link OutpostTuning#deepFloorsFrom} down,
-     * where the ratings bite and a hall can leak. Layer 2's floor takes none: layer 3's runs start at the layer 1 floor's outpost, and an
-     * outpost at the foot of layer 2's shaft would take that climb out of every one of them.
+     * True when the kit works at the floor of {@code layer}: layer 1's, and every layer's from {@link
+     * OutpostTuning#deepFloorsFrom} down, where the ratings bite and a hall can leak. Layer 2's floor takes none: layer
+     * 3's runs start at the layer 1 floor's outpost, and an outpost at the foot of layer 2's shaft would take that
+     * climb out of every one of them.
      */
     public static boolean takesKit(int layer) {
         return layer == 1 || layer >= OutpostTuning.DEFAULT.deepFloorsFrom();

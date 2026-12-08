@@ -37,9 +37,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 
 /**
- * Server GameTests for what an uninhabitable hall does to the suit (#993, ADR 0083): the timer keeps running inside, at half the outside
- * rate however many blocks fall short, and a habitable hall (any hall in layer 1, which asks nothing) refills it. The unbuilt depth has
- * no row, so no hall holds there; a kit hall at the layer 3 floor is {@link DeepOutpostTest}'s.
+ * Server GameTests for what an uninhabitable hall does to the suit (#993, ADR 0083): the timer keeps running inside, at
+ * half the outside rate however many blocks fall short, and a habitable hall (any hall in layer 1, which asks nothing)
+ * refills it. The unbuilt depth has no row, so no hall holds there; a kit hall at the layer 3 floor is {@link
+ * DeepOutpostTest}'s.
  */
 public class OutpostLeakTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -94,9 +95,9 @@ public class OutpostLeakTest {
     }
 
     /**
-     * The suit is judged on its own axes: a hall whose shell holds heat, pressure and flooding but falls short on quake alone shelters the
-     * suit, refills it and says it holds. No built layer asks more quake than the kit's plates hold, so the hall is judged against a staged
-     * row that does.
+     * The suit is judged on its own axes: a hall whose shell holds heat, pressure and flooding but falls short on quake
+     * alone shelters the suit, refills it and says it holds. No built layer asks more quake than the kit's plates hold,
+     * so the hall is judged against a staged row that does.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aHallShortOnlyOnQuakeSheltersTheSuitAndShowsNoLeak(GameTestHelper helper) {

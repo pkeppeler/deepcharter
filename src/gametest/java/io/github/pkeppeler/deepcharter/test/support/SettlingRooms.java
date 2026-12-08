@@ -235,10 +235,10 @@ public final class SettlingRooms {
     }
 
     /**
-     * The clicked floor block of a shaft bottom at the floor of {@code layer}, in solid stone with a 2 by 2 shaft up from it, where the
-     * outpost kit works, at column {@code x}. The shaft is taller than a closed pocket may span, so the kit's hall is
-     * open to the outside through its hatch, as at the bottom of a real pod shaft (ADR 0135). Call from the test
-     * method.
+     * The clicked floor block of a shaft bottom at the floor of {@code layer}, in solid stone with a 2 by 2 shaft up
+     * from it, where the outpost kit works, at column {@code x}. The shaft is taller than a closed pocket may span, so
+     * the kit's hall is open to the outside through its hatch, as at the bottom of a real pod shaft (ADR 0135). Call
+     * from the test method.
      */
     public static BlockPos kitFloor(ServerLevel level, int layer, int x) {
         BlockPos floor =

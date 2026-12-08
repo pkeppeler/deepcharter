@@ -43,9 +43,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1063: the outpost kit works at the floor of layer 3, the first layer that asks a rating, as it does at layer 1's.
- * A hall there is judged against layer 3's row: as built, the crust and rock the kit leaves in its pit and hatch fall short, so it leaks
- * and the suit keeps running inside; patched with rated blocks, it holds. A charter still has one outpost a layer.
+ * Server GameTests for #1063: the outpost kit works at the floor of layer 3, the first layer that asks a rating, as it
+ * does at layer 1's. A hall there is judged against layer 3's row: as built, the crust and rock the kit leaves in its
+ * pit and hatch fall short, so it leaks and the suit keeps running inside; patched with rated blocks, it holds. A
+ * charter still has one outpost a layer.
  */
 public class DeepOutpostTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -156,8 +157,8 @@ public class DeepOutpostTest {
     }
 
     /**
-     * One outpost a layer still: a second kit of the charter at the layer 3 floor is refused and kept, the charter's layer 1 kit
-     * still builds beside it, and layer 2's floor and the unbuilt depth take none.
+     * One outpost a layer still: a second kit of the charter at the layer 3 floor is refused and kept, the charter's
+     * layer 1 kit still builds beside it, and layer 2's floor and the unbuilt depth take none.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aCharterHasOneOutpostAtEachFloorThatTakesTheKit(GameTestHelper helper) {

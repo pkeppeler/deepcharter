@@ -238,8 +238,8 @@ public final class SuitScenes {
     }
 
     /**
-     * Carves the shaft bottom of a kit hall at the floor of {@code layer} at column {@code x}, and founds a charter for a mock player who owns it. Call
-     * from the test method; build with {@link Hall#build} once the chunk ticks.
+     * Carves the shaft bottom of a kit hall at the floor of {@code layer} at column {@code x}, and founds a charter for
+     * a mock player who owns it. Call from the test method; build with {@link Hall#build} once the chunk ticks.
      */
     public static Hall stageHall(GameTestHelper helper, int layer, int x, String name) {
         ServerLevel level = TestLayers.level(helper, layer);
