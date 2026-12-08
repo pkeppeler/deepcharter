@@ -327,6 +327,7 @@ public class PodGeckoLibClientTest implements FabricClientGameTest {
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         // Face +z, where the pods stand.
+        // arrived-ok: turns the player where it stands, so no chunk changes
         player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), 0f, 10f, true);
         require(Charters.found(server, player.getUUID(), "Look Test Charter").isEmpty(), "founding should succeed");
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())

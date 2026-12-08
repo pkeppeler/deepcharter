@@ -169,6 +169,7 @@ public class GrainedCrustScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
+            // arrived-ok: off the pod onto the floor of the room the player is already in
             player.teleportTo(level(server), X - 3, FLOOR_Y, Z + 0.5, Set.of(), EAST, FOOT_PITCH, true);
         });
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));

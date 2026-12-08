@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "tally-skim" (#917): a Tally trails a pod that holds ore, clamps to the cargo hatch, and takes one ore as a quality sample;
@@ -237,11 +238,11 @@ public class TallySkimScenario extends EvidenceScenario {
             int first = framesTaken + 1;
             int before = ore();
             // Near the west wall, so that the pod drills within the hold of the clamp (3 seconds).
-            chamber.serverDo(server -> TestEntities.require(RetainedChamber.layer(server), podId, PodEntity.class)
-                    .teleportTo(
-                            RetainedChamber.at(NEAR_WALL_X, 1, POD_Z).x,
-                            RetainedChamber.at(NEAR_WALL_X, 1, POD_Z).y,
-                            RetainedChamber.at(NEAR_WALL_X, 1, POD_Z).z));
+            chamber.serverDo(server -> {
+                PodEntity pod = TestEntities.require(RetainedChamber.layer(server), podId, PodEntity.class);
+                Vec3 at = RetainedChamber.at(NEAR_WALL_X, 1, POD_Z);
+                pod.teleportTo(at.x, at.y, at.z);
+            });
             chamber.settle();
             sendTally();
             record(TRAIL_FRAMES);

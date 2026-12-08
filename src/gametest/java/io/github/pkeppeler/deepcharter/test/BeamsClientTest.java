@@ -220,6 +220,7 @@ public class BeamsClientTest implements FabricClientGameTest {
                 }
             }
         }
+        // arrived-ok: 80 blocks up and 12.5 along z from where the player stands, in chunks its ticket already holds
         player.teleportTo(level, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() - 12.5, Set.of(), 0f, 0f, true);
         require(Charters.found(server, player.getUUID(), "Beam Test Charter").isEmpty(), "founding should succeed");
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
