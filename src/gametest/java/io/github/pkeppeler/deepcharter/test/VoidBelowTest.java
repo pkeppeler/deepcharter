@@ -245,8 +245,9 @@ public class VoidBelowTest {
 
     /**
      * Stone at x 9800 over 10 rows of air over a stone bed, the pod's feet {@link #SENSE_ROOF} rows above the stone's
-     * lowest row: the drill breaks through on that row and falls 11 blocks, which lands hard. A thermal scanner senses it with its depth and price; a tier 1 scanner, no scanner, or a thermal scanner whose
-     * reach stops above the gap do not.
+     * lowest row: the drill breaks through on that row and falls 11 blocks, which lands hard. A thermal scanner senses
+     * it with its depth and price; a tier 1 scanner, no scanner, or a thermal scanner whose reach stops above the gap
+     * do not.
      */
     @GameTest
     public void aThermalScannerSensesADeepCavityUnderThePod(GameTestHelper helper) {
