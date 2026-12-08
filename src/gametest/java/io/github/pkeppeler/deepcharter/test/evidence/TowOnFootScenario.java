@@ -91,6 +91,9 @@ public class TowOnFootScenario extends EvidenceScenario {
             two.server().runOnServer(server -> two.mock().setInput(FORWARD));
             holdFrames(context, DRIVE_FRAMES);
             two.server().runOnServer(server -> two.mock().releaseInput());
+            // The pods drive south past the watcher, out of the view aimed at the second pod: look at the tower where
+            // the drive ends (#1409).
+            lookAt(two, rig.first());
             holdFrames(context, 2);
             screenshot(context, "tow-second-pod-following");
         }
@@ -105,6 +108,16 @@ public class TowOnFootScenario extends EvidenceScenario {
 
     /** Turns the player to look at the middle of the pod and waits for the crosshair to rest on it. */
     private static void aimAt(ClientGameTestContext context, TwoPlayerServer two, UUID pod) {
+        lookAt(two, pod);
+        ClientWait.until(
+                context,
+                "the crosshair on the pod",
+                client -> onPod(client, pod),
+                client -> "the crosshair is on " + client.hitResult);
+    }
+
+    /** Turns the player to look at the middle of the pod, whatever stands in between. */
+    private static void lookAt(TwoPlayerServer two, UUID pod) {
         two.server().runOnServer(server -> {
             ServerLevel level = server.overworld();
             ServerPlayer real = watcher(level, two);
@@ -116,11 +129,6 @@ public class TowOnFootScenario extends EvidenceScenario {
             float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
             real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), yaw, pitch, true);
         });
-        ClientWait.until(
-                context,
-                "the crosshair on the pod",
-                client -> onPod(client, pod),
-                client -> "the crosshair is on " + client.hitResult);
     }
 
     private static boolean onPod(Minecraft client, UUID pod) {
