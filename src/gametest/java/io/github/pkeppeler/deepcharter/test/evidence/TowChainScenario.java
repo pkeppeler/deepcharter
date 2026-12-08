@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -23,8 +24,10 @@ public class TowChainScenario extends EvidenceScenario {
     private static final int Z = 2300;
     private static final int FLOOR_Y = SKY_SLAB_Y;
     private static final int HEIGHT = 12;
-    private static final int PULL_TICKS = 90;
-    private static final int BACK_TICKS = 40;
+    /** The pull south and the back-up north, inside the hall, which reaches Z + 70 (#1409). */
+    private static final int PULL_TICKS = PodLegs.ticks(18);
+
+    private static final int BACK_TICKS = PodLegs.ticks(8);
     private static final int STANDING_FRAMES = 6;
     /** The watcher is this far west of the line (the lanterns are east and west of the hall's middle). */
     private static final double CLOSE = 4;

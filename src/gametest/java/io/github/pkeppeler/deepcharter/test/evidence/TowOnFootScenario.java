@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Optional;
@@ -40,11 +41,14 @@ public class TowOnFootScenario extends EvidenceScenario {
 
     private static final int TICKS_PER_FRAME = 4;
     private static final int HOLD_FRAMES = 8;
-    private static final int DRIVE_FRAMES = 10;
+    /** The drive south with the second pod in tow: 8 blocks, inside the slab, which reaches Z + 14 (#1409). */
+    private static final int DRIVE_FRAMES = PodLegs.frames(8, TICKS_PER_FRAME);
 
     private static final Vec3 FIRST_AT = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
     private static final Vec3 SECOND_AT = FIRST_AT.add(APART, 0, 0);
     private static final Vec3 STAND_AT = FIRST_AT.add(APART / 2, 0, 2);
+    /** How far east of the pods the watcher films them side-on after the drive, inside the slab. */
+    private static final double SIDE_ON = 7;
 
     private record Rig(UUID first, UUID second) {}
 
@@ -91,6 +95,9 @@ public class TowOnFootScenario extends EvidenceScenario {
             two.server().runOnServer(server -> two.mock().setInput(FORWARD));
             holdFrames(context, DRIVE_FRAMES);
             two.server().runOnServer(server -> two.mock().releaseInput());
+            // The pods drive south past the watcher, out of the view aimed at the second pod, and line up behind each
+            // other: film them side-on where the drive ends (#1409).
+            filmSideOn(two, rig.first(), rig.second());
             holdFrames(context, 2);
             screenshot(context, "tow-second-pod-following");
         }
@@ -107,20 +114,37 @@ public class TowOnFootScenario extends EvidenceScenario {
     private static void aimAt(ClientGameTestContext context, TwoPlayerServer two, UUID pod) {
         two.server().runOnServer(server -> {
             ServerLevel level = server.overworld();
-            ServerPlayer real = watcher(level, two);
-            Vec3 toward = TestEntities.require(level, pod)
-                    .getBoundingBox()
-                    .getCenter()
-                    .subtract(real.getEyePosition());
-            float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-            float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
-            real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), yaw, pitch, true);
+            look(
+                    watcher(level, two),
+                    STAND_AT,
+                    TestEntities.require(level, pod).getBoundingBox().getCenter());
         });
         ClientWait.until(
                 context,
                 "the crosshair on the pod",
                 client -> onPod(client, pod),
                 client -> "the crosshair is on " + client.hitResult);
+    }
+
+    /** Puts the player {@link #SIDE_ON} blocks east of the middle between two pods, looking at it, so both show. */
+    private static void filmSideOn(TwoPlayerServer two, UUID one, UUID other) {
+        two.server().runOnServer(server -> {
+            ServerLevel level = server.overworld();
+            Vec3 middle = TestEntities.require(level, one)
+                    .getBoundingBox()
+                    .getCenter()
+                    .add(TestEntities.require(level, other).getBoundingBox().getCenter())
+                    .scale(0.5);
+            look(watcher(level, two), new Vec3(middle.x + SIDE_ON, FLOOR_Y, middle.z), middle);
+        });
+    }
+
+    /** Puts the player at {@code at}, its eyes on {@code target}. */
+    private static void look(ServerPlayer real, Vec3 at, Vec3 target) {
+        Vec3 toward = target.subtract(at.add(0, real.getEyeHeight(), 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
+        real.teleportTo(real.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
     }
 
     private static boolean onPod(Minecraft client, UUID pod) {

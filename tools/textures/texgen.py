@@ -21,7 +21,7 @@ that it does not make, since an overlay pack replaces nothing of vanilla.
 The default run (no --palette, --recipes or --out) also writes the blockstates and models of the mod's ore blocks
 (overlays.json, docs/design/ores.md), each the host's own texture, by reference, with the ore art over it, and its --check fails
 on any file under the mod's assets/minecraft/ block or item textures, models, blockstates or items, since the mod overrides
-no vanilla block or item but the furnaces, chests and barrel it restyles (RESTYLED, ADR 0134).
+no vanilla block or item but the furnaces, chests, barrel, workstations and armour stand it restyles (RESTYLED, ADR 0134).
 
 A file whose pixels already match is not rewritten, so a build on another zlib does not churn the repo. --check writes nothing:
 it exits 1 and lists every texture or .mcmeta that differs from what the recipes make, and every PNG under the managed
@@ -58,12 +58,15 @@ MOD_ASSETS = ROOT / "src/main/resources/assets"
 # tools/layer_concepts/make.py draws as animated strips, are the vanilla files it ships, and test_texture_packs pins them.)
 MOD_OWNED = tuple(MOD_ASSETS / "minecraft" / part for part in ("textures/block", "textures/item", "models", "blockstates", "items"))
 LAVA = tuple(MOD_ASSETS / f"minecraft/textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow") for suffix in (".png", ".png.mcmeta"))
-# The vanilla furnaces, chests and barrel in the Company look (#1421, #1835, #1836, #1843, ADR 0134): their models point at the
-# mod's own models and textures, which the recipes draw, and each chest item draws its crate. test_texture_packs pins them too.
+# The vanilla furnaces, chests, barrel, workstations and armour stand in the Company look (#1421, #1835, #1836, #1837, #1843, ADR 0134): their
+# models point at the mod's own models and textures, which the recipes draw, and each chest item draws its crate. test_texture_packs
+# pins them too.
 COPPER_CHESTS = tuple(f"{stage}copper_chest" for stage in ("", "exposed_", "weathered_", "oxidized_"))
 RESTYLED = tuple(MOD_ASSETS / f"minecraft/{path}" for path in (
     *(f"models/block/{name}{state}.json" for name in ("furnace", "smoker", "blast_furnace") for state in ("", "_on")),
     "models/block/barrel.json", "models/block/barrel_open.json",
+    *(f"models/block/{name}.json" for name in ("crafting_table", "smithing_table", "anvil", "chipped_anvil", "damaged_anvil")),
+    "models/item/armor_stand.json",
     *(f"models/block/{name}.json" for name in ("chest", "trapped_chest", *COPPER_CHESTS)),
     *(f"items/{name}.json" for name in ("chest", "trapped_chest", *COPPER_CHESTS, *(f"waxed_{name}" for name in COPPER_CHESTS)))))
 # Where a variant pack keeps its textures, under its pack directory.

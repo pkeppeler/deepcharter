@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -50,7 +51,9 @@ public class TetherScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int FALL_TICKS = 75;
     private static final int MAX_HAUL_TICKS = 400;
-    private static final int DRIVE_TICKS = 70;
+    /** The drive south along the shelf with the wreck in tow: 14 of the 36 blocks of shelf ahead (#1409). */
+    private static final int DRIVE_TICKS = PodLegs.ticks(14);
+
     private static final double MIN_TOWED_BLOCKS = 6;
 
     @Override

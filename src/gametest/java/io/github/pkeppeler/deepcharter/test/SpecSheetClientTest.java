@@ -180,6 +180,31 @@ public class SpecSheetClientTest implements FabricClientGameTest {
     }
 
     /**
+     * The thrown charge's CLEARS and FUSE rows (#1119) are drawn whole at every size, the smallest GUI included: a
+     * row past the glass's bottom is left out and a label with no room is cut short, and either fails here by name.
+     */
+    private static void theThrownChargesBlastRowsAreDrawnWhole() {
+        Item thrownCharge = RepairRegistry.item(Consumable.THROWN_CHARGE);
+        List<String> rows = List.of(
+                Component.translatable("deepcharter.spec.rating.clears").getString(),
+                Component.translatable("deepcharter.spec.unit.face_deep_one", 3, 3)
+                        .getString(),
+                Component.translatable("deepcharter.spec.rating.fuse").getString(),
+                Component.translatable("deepcharter.spec.unit.seconds", "3").getString());
+        for (int[] size : SIZES) {
+            List<String> texts = drawnBySheetScreen(thrownCharge, size[0], size[1], new ArrayList<>()).stream()
+                    .map(Drawn::text)
+                    .toList();
+            for (String row : rows) {
+                require(
+                        texts.contains(row),
+                        "the thrown charge's sheet at " + size[0] + " by " + size[1] + " draws '" + row
+                                + "' whole, it draws " + texts);
+            }
+        }
+    }
+
+    /**
      * The glass has rounded corners and a dark ring at its edge (#984): the sheet's title, which sits in the glass's top rows, and the
      * item's cell and icon under it must be clear of both, as the catalogue's own are. The title is the first string drawn in the glass;
      * the cell stands where {@code SpecSheetLayout} puts it, under the title's rule.
@@ -315,6 +340,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
             // Item components are bound only once a world is loaded, so a sheet cannot be built before it.
             context.runOnClient(client -> {
                 everySheetLiesInsideItsGlass(client);
+                theThrownChargesBlastRowsAreDrawnWhole();
                 theRatingsAreTheGamesOwnNumbers();
                 everyCompanyItemSpeaksInTheCompanysVoice();
             });

@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -65,7 +66,9 @@ public class ProspectorChassisScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    private static final int DRIVE_TICKS = 30;
+    /** The drive south before the drill: 6 blocks from 6.5 north of the slab's middle; it reaches 10 south (#1409). */
+    private static final int DRIVE_TICKS = PodLegs.ticks(6);
+
     private static final int DRILL_TICKS_PER_FRAME = 5;
     private static final int MAX_DRILL_TICKS = 900;
     private static final double DRILL_DEPTH = 6;

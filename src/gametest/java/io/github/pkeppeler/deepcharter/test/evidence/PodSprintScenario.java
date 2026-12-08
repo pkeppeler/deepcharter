@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -45,8 +46,8 @@ public class PodSprintScenario extends EvidenceScenario {
     private static final int HEIGHT = 8;
     private static final int LAMP_GAP = 6;
     private static final int TICKS_PER_FRAME = 2;
-    /** Ticks of a race: the sprinting pod covers about 20 blocks of the hall. */
-    private static final int RACE_TICKS = 50;
+    /** Ticks of a race: the sprinting pod, the fastest racer, covers 20 blocks of the hall (#1409). */
+    private static final int RACE_TICKS = PodLegs.ticks(20, PodLegs.SPRINT);
 
     private static final float SOUTH = 0f;
     private static final Vec3 RUNNER_START = new Vec3(X - 1.5, FLOOR_Y, Z + 3.5);

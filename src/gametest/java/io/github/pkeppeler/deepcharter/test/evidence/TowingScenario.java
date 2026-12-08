@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Set;
@@ -32,7 +33,6 @@ public class TowingScenario extends EvidenceScenario {
     private static final int X = 900;
     private static final int Z = 900;
     private static final int FLOOR_Y = SKY_SLAB_Y;
-    private static final Vec3 TOWER_AT = new Vec3(X - 0.5, FLOOR_Y, Z - 4.5);
     /** The slab the pods drive and drill in, west of the platform the watcher stands on, with a gap between. */
     private static final int SLAB_WEST = 6;
 
@@ -41,15 +41,20 @@ public class TowingScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    private static final int DRIVE_TICKS = 40;
+    /** The tower's drive south along the slab, which ends at Z + 12 (#1409). */
+    private static final double DRIVE_BLOCKS = 8;
+
+    private static final int DRIVE_TICKS = PodLegs.ticks(DRIVE_BLOCKS);
     private static final int TICKS_PER_FRAME = 4;
     private static final int DRILL_TICKS_PER_FRAME = 16;
     private static final int MAX_DRILL_TICKS = 900;
     private static final double DRILL_DEPTH = 5;
     /** The watcher starts level with the tower and then follows it along the slab, so both pods stay in the frame while they drive. */
     private static final double WATCH_START_Z = Z - 4.5;
+    private static final Vec3 TOWER_AT = new Vec3(X - 0.5, FLOOR_Y, WATCH_START_Z);
+    /** Where the drive ends, over the shaft the tower bores. */
+    private static final double WATCH_SHAFT_Z = WATCH_START_Z + DRIVE_BLOCKS;
 
-    private static final double WATCH_SHAFT_Z = Z + 3.5;
     private static final String NO_NAME_TAGS = "no-name-tags";
     private static final float WATCH_WEST = 90f;
     private static final float WATCH_PITCH = 15f;
