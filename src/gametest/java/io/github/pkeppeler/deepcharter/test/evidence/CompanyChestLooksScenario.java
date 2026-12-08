@@ -60,8 +60,8 @@ public class CompanyChestLooksScenario extends EvidenceScenario {
     private static final int INVENTORY_WIDTH = 176;
 
     private static final int INVENTORY_HEIGHT = 166;
-    private static final int HOTBAR_X = 8;
-    private static final int HOTBAR_Y = 142;
+    private static final int HOTBAR_LEFT = 8;
+    private static final int HOTBAR_TOP = 142;
     private static final int SLOT = 18;
     /** The GIF holds on the barrel shut and then shut again this many frames. */
     private static final int HOLD_FRAMES = 8;
@@ -187,8 +187,8 @@ public class CompanyChestLooksScenario extends EvidenceScenario {
             // The hotbar row of the inventory screen, slots 1 on, where the lineup's items ride, enlarged.
             int width = context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
             int height = context.computeOnClient(client -> client.getWindow().getGuiScaledHeight());
-            int left = (width - INVENTORY_WIDTH) / 2 + HOTBAR_X + SLOT - 1;
-            int top = (height - INVENTORY_HEIGHT) / 2 + HOTBAR_Y - 1;
+            int left = (width - INVENTORY_WIDTH) / 2 + HOTBAR_LEFT + SLOT - 1;
+            int top = (height - INVENTORY_HEIGHT) / 2 + HOTBAR_TOP - 1;
             zoomStill(context, "items-gui", "items-gui-zoom", left, top, SLOT * ITEMS.size(), SLOT);
             context.setScreen(() -> null);
             world.serverDo(server -> player(server).setGameMode(GameType.CREATIVE));
