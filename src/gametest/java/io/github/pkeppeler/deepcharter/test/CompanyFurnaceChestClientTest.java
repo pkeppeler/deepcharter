@@ -52,14 +52,16 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Company furnaces, chests and barrel as the client loads them (#1421, #1835, #1836, #1843, ADR 0134). The vanilla
- * furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the mod's own textures in
- * every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and the copper chests draw a
- * look of the supply crate through the mod's renderer, each look its own art, and only the ender chest keeps vanilla's;
- * each chest's item and breaking bits are its crate's; the barrel draws the Company drum, shut and open; and the
- * furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey ones, each furnace on a
- * panel of its own. Each half of a double chest draws a half of one long crate (#1842) whose open side, turned to the
- * chest's facing, meets its partner.
+ * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
+ * ADR 0134). The vanilla furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the
+ * mod's own textures in every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and
+ * the copper chests draw a look of the supply crate through the mod's renderer, each look its own art, and only the
+ * ender chest keeps vanilla's; each chest's item and breaking bits are its crate's; the barrel draws the Company drum,
+ * shut and open; and the furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey
+ * ones, each furnace on a panel of its own. The crafting table, smithing table and each anvil stage draw the workbench,
+ * the press and the cast anvil worn to that stage, block and item, from the mod's own art, and their screens and
+ * sprites are the mod's, and the armour stand the smithing screen shows is the mod's, entity and item. Each half of a
+ * double chest draws a half of one long crate (#1842) whose open side, turned to the chest's facing, meets its partner.
  */
 public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     /** How near a vertex lies to the block's edge to count as on it: well under the crate's half-pixel castings. */
@@ -75,7 +77,20 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             "textures/gui/sprites/container/smoker/lit_progress.png",
             "textures/gui/sprites/container/smoker/burn_progress.png",
             "textures/gui/sprites/container/blast_furnace/lit_progress.png",
-            "textures/gui/sprites/container/blast_furnace/burn_progress.png");
+            "textures/gui/sprites/container/blast_furnace/burn_progress.png",
+            "textures/gui/container/crafting_table.png",
+            "textures/gui/container/smithing.png",
+            "textures/gui/container/anvil.png",
+            "textures/gui/sprites/container/anvil/text_field.png",
+            "textures/gui/sprites/container/anvil/text_field_disabled.png",
+            "textures/gui/sprites/container/anvil/error.png",
+            "textures/gui/sprites/container/smithing/error.png",
+            "textures/gui/sprites/container/slot/smithing_template_armor_trim.png",
+            "textures/gui/sprites/container/slot/smithing_template_netherite_upgrade.png",
+            "textures/gui/sprites/container/slot/sword.png",
+            "textures/gui/sprites/container/slot/ingot.png",
+            "textures/gui/sprites/container/slot/diamond.png",
+            "textures/entity/armorstand/armorstand.png");
 
     /**
      * Each furnace and the start of the texture names only its own Company model draws, so a model that points at
@@ -92,6 +107,18 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             "textures/gui/container/furnace.png",
             "textures/gui/container/smoker.png",
             "textures/gui/container/blast_furnace.png");
+
+    /**
+     * Each workstation and the start of the texture names only its own Company model draws: the workbench's top and
+     * edge, the press's parts, and each anvil stage's own worn face, side and body, so a stage that points at another's
+     * model fails.
+     */
+    private static final Map<Block, String> WORKSTATIONS = Map.of(
+            Blocks.CRAFTING_TABLE, "block/company_bench_",
+            Blocks.SMITHING_TABLE, "block/company_press_",
+            Blocks.ANVIL, "block/company_anvil_",
+            Blocks.CHIPPED_ANVIL, "block/company_chipped_anvil_",
+            Blocks.DAMAGED_ANVIL, "block/company_damaged_anvil_");
 
     /** Each copper weathering stage and the start of the texture names its crate's models give. */
     private static final Map<WeatherState, String> COPPER_ART = Map.of(
@@ -112,6 +139,8 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(1);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheCrate);
+            context.runOnClient(CompanyFurnaceChestClientTest::expectTheWorkstations);
+            context.runOnClient(CompanyFurnaceChestClientTest::expectTheArmorStandIcon);
         }
     }
 
@@ -168,6 +197,55 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         });
     }
 
+    /** Every state of each workstation draws only the mod's art, and its own; so do its breaking bits and its item. */
+    private static void expectTheWorkstations(Minecraft client) {
+        BlockStateModelSet models = client.getModelManager().getBlockStateModelSet();
+        WORKSTATIONS.forEach((block, own) -> {
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                List<BakedQuad> quads = quads(models, state);
+                require(!quads.isEmpty(), state + " draws nothing");
+                for (BakedQuad quad : quads) {
+                    Identifier sprite = name(quad.materialInfo().sprite());
+                    require(
+                            sprite.getNamespace().equals(DeepCharter.MOD_ID),
+                            state + " draws " + sprite + ", not the Company's own art");
+                }
+                require(
+                        quads.stream()
+                                .anyMatch(
+                                        quad -> ownArt(name(quad.materialInfo().sprite()), own)),
+                        state + " draws none of its own " + own + "* art: it points at another model");
+            }
+            Identifier bits = name(
+                    models.get(block.defaultBlockState()).particleMaterial().sprite());
+            require(ownArt(bits, own), "a broken " + block + " sheds " + bits + ", not its own " + own + "* art");
+            Identifier icon = itemIcon(client, block.asItem());
+            require(ownArt(icon, own), block.asItem() + " draws " + icon + ", not its own " + own + "* art");
+        });
+    }
+
+    /**
+     * The armour stand's item draws the mod's icon, not vanilla's wooden one; its entity texture is checked with the
+     * screens.
+     */
+    private static void expectTheArmorStandIcon(Minecraft client) {
+        Identifier icon = itemIcon(client, Items.ARMOR_STAND);
+        require(
+                ownArt(icon, "item/company_armor_stand"),
+                "the armour stand's item draws " + icon + ", not the Company stand");
+    }
+
+    /** The sprite an item's GUI icon draws. */
+    private static Identifier itemIcon(Minecraft client, Item item) {
+        ItemStackRenderState state = new ItemStackRenderState();
+        client.getItemModelResolver()
+                .updateForTopItem(
+                        state, new ItemStack(item), ItemDisplayContext.GUI, ClientLight.clientLevel(client), null, 0);
+        Material.Baked icon = Objects.requireNonNull(
+                state.pickParticleMaterial(RandomSource.create(0)), () -> item + " draws nothing");
+        return name(icon.sprite());
+    }
+
     private static void expectTheCrate(Minecraft client) {
         BlockEntityRenderer<ChestBlockEntity, ?> chest = client.getBlockEntityRenderDispatcher()
                 .getRenderer(new ChestBlockEntity(BlockPos.ZERO, Blocks.CHEST.defaultBlockState()));
@@ -198,18 +276,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         });
 
         items.forEach((stack, own) -> {
-            ItemStackRenderState item = new ItemStackRenderState();
-            client.getItemModelResolver()
-                    .updateForTopItem(
-                            item,
-                            new ItemStack(stack),
-                            ItemDisplayContext.GUI,
-                            ClientLight.clientLevel(client),
-                            null,
-                            0);
-            Material.Baked iconMaterial = Objects.requireNonNull(
-                    item.pickParticleMaterial(RandomSource.create(0)), () -> stack + " draws nothing");
-            Identifier icon = name(iconMaterial.sprite());
+            Identifier icon = itemIcon(client, stack);
             require(ownArt(icon, own), stack + " draws " + icon + ", not its own " + own + "* crate");
         });
     }
