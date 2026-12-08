@@ -601,6 +601,54 @@ public class SpecSheetsTest {
         helper.succeed();
     }
 
+    /**
+     * A thrown flare burns for a time from landing and keeps the dark off within a radius; a thrown decoy rings for a
+     * time from landing and pulls within a radius (#2130). Both sheets read their rows from {@link ThrownKitTuning},
+     * and the default figures are pinned as literals too, so a wrong formula in both the sheet and this test still
+     * fails.
+     */
+    @GameTest
+    public void aThrownFlaresAndDecoysSheetsReadTheirTimesAndReachFromTheThrownKitTuning(GameTestHelper helper) {
+        ThrownKitTuning.Flare flare = ThrownKitTuning.DEFAULT.flare();
+        ThrownKitTuning.Decoy decoy = ThrownKitTuning.DEFAULT.decoy();
+        SpecSheet flareSheet = SpecSheets.of(RepairRegistry.item(Consumable.THROWN_FLARE));
+        SpecSheet decoySheet = SpecSheets.of(RepairRegistry.item(Consumable.THROWN_DECOY));
+        SpecSheet.Rating burns = row(helper, flareSheet, "rating.burns");
+        SpecSheet.Rating keepsOff = row(helper, flareSheet, "rating.keeps_off");
+        SpecSheet.Rating rings = row(helper, decoySheet, "rating.rings");
+        SpecSheet.Rating pulls = row(helper, decoySheet, "rating.pulls");
+        expect(
+                helper,
+                keyOf(burns.value()).equals("deepcharter.spec.unit.seconds_from_landing")
+                        && argsOf(burns.value()).equals(List.of(figure(flare.burnTicks() / 20f)))
+                        && keyOf(keepsOff.value()).equals("deepcharter.spec.unit.block_radius")
+                        && argsOf(keepsOff.value()).equals(List.of(figure((float) flare.keepOffBlocks()))),
+                "a thrown flare burns %s ticks and keeps off within %s blocks, got %s",
+                flare.burnTicks(),
+                flare.keepOffBlocks(),
+                flareSheet.ratings());
+        expect(
+                helper,
+                keyOf(rings.value()).equals("deepcharter.spec.unit.seconds_from_landing")
+                        && argsOf(rings.value()).equals(List.of(figure(decoy.noiseTicks() / 20f)))
+                        && keyOf(pulls.value()).equals("deepcharter.spec.unit.block_radius")
+                        && argsOf(pulls.value()).equals(List.of(figure((float) decoy.pullBlocks()))),
+                "a thrown decoy rings %s ticks and pulls within %s blocks, got %s",
+                decoy.noiseTicks(),
+                decoy.pullBlocks(),
+                decoySheet.ratings());
+        expect(
+                helper,
+                argsOf(burns.value()).equals(List.of("90"))
+                        && argsOf(keepsOff.value()).equals(List.of("10"))
+                        && argsOf(rings.value()).equals(List.of("45"))
+                        && argsOf(pulls.value()).equals(List.of("40")),
+                "the default flare reads 90 S and 10 blocks, the default decoy 45 S and 40 blocks, got %s and %s",
+                flareSheet.ratings(),
+                decoySheet.ratings());
+        helper.succeed();
+    }
+
     @GameTest
     public void everyCompanyItemHasASheetAndAStockItemSaysItIsStock(GameTestHelper helper) {
         int company = 0;
