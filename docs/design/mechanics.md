@@ -3352,7 +3352,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - Ratings start at layer 3; layers 1 and 2 ask nothing.
-- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3.
+- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure is 3 since layer 4 (#2162), as the Company's blocks' is, so it stays the fix in every built layer.
 - Glass and grating are rated unevenly on purpose, so the four axes mean different things and a window is a weakness in a shell.
 - A vanilla block is unrated: a pack may rate one by adding it to a tag.
 
@@ -3435,7 +3435,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
-**Outposts.** Layer 4 asks heat 1, pressure 2, flooding 2 and quake 2 (`RatingTuning`): flooding steps up, and pressure waits for the pod's own pressure ladder (#2163). Siltstone is rated 2 on every axis, so it holds in its own layer, as green shale does.
+**Outposts.** Layer 4 asks heat 1, pressure 3, flooding 2 and quake 2 (`RatingTuning`): flooding and pressure step up one each. Pressure 3 is where the pod's seals (#2163) leak a stock cab and a tier 3 hull holds. Siltstone is rated 3 for pressure and 2 on the other axes, so it holds in its own layer, as basalt does. The Company's blocks and slag brick go from pressure 2 to 3, so the kit's plates and the leak line's fix (slag brick) still hold every built layer (`DeepOutpostTest`); green shale stays at 2, so a layer 4 hall leaks through the rock the kit leaves (its floor and hatch) until that is patched, as a layer 3 hall does through packed shale. The suit pays for the pressure step on foot.
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
@@ -3580,7 +3580,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **Decisions (A).**
 - The hull track buys the seal, not a new part or the radiator: the issue prefers an existing track, the hull is what water presses on, and the radiator keeps its heat job (and the limpets' hot-hull counter).
-- The seal reads the pressure axis of the depth's rating row, so layer 4's own row (#2162's) decides where a stock cab leaks there; this assumes layer 4 asks pressure 3, one above layer 3, which only a Prospector's tier 3 hull and better hold.
+- The seal reads the pressure axis of the depth's rating row, so layer 4's own row (#2162's) decides where a stock cab leaks there; layer 4 asks pressure 3, one above layer 3, which only a Prospector's tier 3 hull and better hold.
 - The leak costs only a rider under water, so its lines show only then; the drag line shows whenever the pod is in water.
 - A leak is half open water's rate, not a full flood: 30 s gives a pilot time to climb out, which keeps the danger readable rather than instant. Drowning itself is vanilla's.
 - The depth line names a fix only when this chassis can fit it; otherwise it says the pod is too deep, so it never sends a Mole shopping for a hull it cannot take.
