@@ -421,6 +421,7 @@ public class ScannerHudTest implements FabricClientGameTest {
 
             goToLayer(server, 2);
             ClientWait.until(context, "the client in layer_2", client -> TestLayers.clientIsIn(client, 2));
+            ClientWait.arrived(context, server);
             context.waitTicks(40);
             rideWithGoldAhead(context, server, 1);
             expectGoldRow(context, "scanner-layer-2");

@@ -38,6 +38,8 @@ public class TowingClientTest implements FabricClientGameTest {
     private static final int X = 700;
     private static final int Z = 700;
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 200);
+    private static final Vec3 TOWER_AT = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
+    private static final Vec3 TOWED_AT = TOWER_AT.add(0, 0, -2);
     private static final double MIN_FOLLOWED_BLOCKS = 5;
     /** What the client's pods may disagree by: each one is interpolated from what the server last sent. */
     private static final double CLIENT_LAG_BLOCKS = 1.5;
@@ -49,6 +51,9 @@ public class TowingClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+            two.server().runOnServer(server -> build(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
+            ClientWait.overworldEntityTicking(context, two.server(), TOWER_AT, TOWED_AT);
             Rig rig = two.server().computeOnServer(server -> setUp(server.overworld(), two));
             ClientWait.until(
                     context,
@@ -162,8 +167,8 @@ public class TowingClientTest implements FabricClientGameTest {
         return ClientLight.clientLevel(client).getEntity(id) instanceof PodEntity pod ? pod : null;
     }
 
-    /** A stone slab high above the terrain, the real player on it, the mock in a tower with a pod on a cable behind it. */
-    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
+    /** A stone slab high above the terrain, the real player on it and the mock where the tower will stand. */
+    private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         ServerPlayer real = level.getServer().getPlayerList().getPlayers().stream()
@@ -171,10 +176,14 @@ public class TowingClientTest implements FabricClientGameTest {
                 .findFirst()
                 .orElseThrow();
         real.teleportTo(level, X + 4.5, FLOOR_Y, Z + 8.5, Set.of(), 0, 0, true);
-        Vec3 at = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
-        two.mock().teleportTo(level, at, 0, 0);
+        two.mock().teleportTo(level, TOWER_AT, 0, 0);
+    }
+
+    /** The mock in a tower with a pod on a cable behind it, on the slab {@link #build} made. */
+    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
+        Vec3 at = TOWER_AT;
         PodEntity tower = spawn(level, at);
-        PodEntity towed = spawn(level, at.add(0, 0, -2));
+        PodEntity towed = spawn(level, TOWED_AT);
         require(two.mock().player().startRiding(tower), "the mock pilot could not mount the tower");
         PodTowing.attach(tower, towed);
         return new Rig(tower.getUUID(), towed.getUUID());

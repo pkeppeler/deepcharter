@@ -59,6 +59,8 @@ public final class DrifterArenas {
             pod.setPos(Vec3.atBottomCenterOf(origin.east(HALF - 1)));
             level.addFreshEntity(pod);
             MockPlayer pilot = MockPlayers.join(helper, "drifter-pilot");
+            // arrived-ok: a server GameTest's mock, sent into the room's chunk, which every caller's
+            // FarChunks.awaitEntityTicking already holds entity-ticking
             pilot.teleportTo(level, pod.position(), 90f, 0f);
             if (!pilot.player().startRiding(pod)) {
                 throw new IllegalStateException("the pilot could not mount the pod");
