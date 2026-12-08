@@ -8,7 +8,10 @@ import net.minecraft.world.clock.ServerClockManager;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.level.storage.ServerLevelData;
 
-/** The one way a server test writes a world clock or the game time; {@code gradle/gametest.gradle.kts} fails the build for a direct write elsewhere. */
+/**
+ * The one way a server test writes a world clock or the game time; {@code gradle/gametest.gradle.kts} fails the build
+ * for a direct write elsewhere.
+ */
 public final class TestClocks {
     private TestClocks() {}
 
