@@ -100,12 +100,12 @@ public record ScannerLook(
         Cavity cavity) {
     /**
      * How the scanner draws the gaps it senses under the pod (#1392): the open cells the pod would fall through,
-     * under its column, washed and edged, and a hard fall's depth beside the top of them.
+     * under its column, washed and edged, and the nearest hard fall's depth at the bottom of the map.
      *
      * @param tintColor laid over the open cells of a fall that lands hard, so the drop reads apart from open space
      *     beside the pod
      * @param edgeColor a one-pixel line down each side of those cells and across the floor where it shows
-     * @param textColor the {@code VOID <blocks>} label beside the top of a fall that lands hard
+     * @param textColor the {@code VOID <blocks>} line at the bottom of the map that names the nearest hard fall
      * @param softTintColor as {@code tintColor}, for a gap that lands soft: neutral, so it reads as open, not as danger
      * @param softEdgeColor as {@code edgeColor}, for a gap that lands soft
      */
