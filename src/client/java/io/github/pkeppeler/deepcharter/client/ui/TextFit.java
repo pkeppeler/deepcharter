@@ -6,11 +6,5 @@ package io.github.pkeppeler.deepcharter.client.ui;
  */
 public record TextFit(int over, String room) {
     /** A line its panel does not draw at this size (a sheet too narrow for the margin column): nothing to overflow. */
-    public static TextFit notDrawn(String why) {
-        return new TextFit(Integer.MIN_VALUE, why);
-    }
-
-    public boolean overflows() {
-        return over > 0;
-    }
+    public static final TextFit NOT_DRAWN = new TextFit(Integer.MIN_VALUE, "not drawn at this size");
 }

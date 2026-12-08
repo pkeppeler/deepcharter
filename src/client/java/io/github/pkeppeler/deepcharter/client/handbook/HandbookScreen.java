@@ -1043,7 +1043,7 @@ public final class HandbookScreen extends Screen {
     // test-seam: the lang-fit gate (#1559) measures every margin note against the column the screen lays out
     public TextFit marginFit(Component note) {
         if (marginWidth <= 0) {
-            return TextFit.notDrawn("a sheet too narrow for the margin column");
+            return TextFit.NOT_DRAWN;
         }
         int depth = PaperDraw.wrappedHeight(font, note, marginLineWidth()) - 1;
         return new TextFit(
@@ -1056,7 +1056,7 @@ public final class HandbookScreen extends Screen {
     public TextFit stepFit(Component text) {
         int boxWidth = QuestMap.boxWidth(mapWidth());
         int over = Stream.of(false, true)
-                .mapToInt(done -> QuestMap.stepOverflow(font, QuestMap.stepText(text, done), boxWidth, true))
+                .mapToInt(done -> QuestMap.stepOverflow(font, QuestMap.stepText(text, done), boxWidth))
                 .max()
                 .orElseThrow();
         return new TextFit(

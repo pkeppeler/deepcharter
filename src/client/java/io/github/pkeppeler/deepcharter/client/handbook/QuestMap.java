@@ -320,9 +320,9 @@ final class QuestMap {
                 .getString();
     }
 
-    /** How many pixels {@code text} runs past the lines a step box {@code boxWidth} wide shows of it. */
-    static int stepOverflow(Font font, String text, int boxWidth, boolean clickable) {
-        int lines = wrap(font, text, stepTextWidth(boxWidth, clickable)).size();
+    /** How many pixels {@code text} runs past the lines a clickable step box {@code boxWidth} wide shows of it. */
+    static int stepOverflow(Font font, String text, int boxWidth) {
+        int lines = wrap(font, text, stepTextWidth(boxWidth, true)).size();
         return (lines - QuestMapTuning.current().stepMaxLines()) * linePitch(font);
     }
 

@@ -232,7 +232,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                 try {
                     for (Room room : rooms) {
                         TextFit fit = panel.measure().of(room, key);
-                        if (fit.overflows()) {
+                        if (fit.over() > 0) {
                             over.add(fit.over() + " px at " + room.size().name());
                             if (fit.over() > most) {
                                 most = fit.over();
@@ -337,7 +337,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                 room.font().lineHeight,
                 true);
         if (layout == null) {
-            return TextFit.notDrawn("a GUI too small for the catalogue");
+            return TextFit.NOT_DRAWN;
         }
         return CataloguePanel.nameStripFit(
                 room.font(), Component.translatable(key).getString(), layout.catalogueGlass());
