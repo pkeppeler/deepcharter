@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.TicketStorageAccess;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.TicketStorage;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -137,15 +139,18 @@ public final class ClientWait {
 
     /**
      * Call between a far teleport and seating a pod (#1345): the chunk must hold the player's own ticket, and the
-     * client must have it, first.
+     * client must have it, first. The player is this client's own, found by its UUID: on a server with a mock the
+     * first in the player list can be the mock, whose chunk is not the one the client needs (#1402).
      */
     public static void arrived(ClientGameTestContext context, TestServerContext server) {
+        UUID self =
+                context.computeOnClient(client -> ClientSession.player(client).getUUID());
         until(
                 context,
                 "the player's chunk to tick entities on the server",
-                () -> server.computeOnServer(srv -> arrivalIn(firstPlayer(srv)) == null),
-                () -> server.computeOnServer(srv -> String.valueOf(arrivalIn(firstPlayer(srv)))));
-        BlockPos at = server.computeOnServer(srv -> firstPlayer(srv).blockPosition());
+                () -> server.computeOnServer(srv -> arrivalIn(player(srv, self)) == null),
+                () -> server.computeOnServer(srv -> String.valueOf(arrivalIn(player(srv, self)))));
+        BlockPos at = server.computeOnServer(srv -> player(srv, self).blockPosition());
         chunksAround(context, at.getX(), at.getZ(), 0);
     }
 
@@ -168,6 +173,16 @@ public final class ClientWait {
     }
 
     /**
+     * {@link #entityTicking} for the overworld chunk of each spot. Call it after {@link #arrived} for pods that go
+     * where the mock stands, a chunk the real player's arrival does not cover.
+     */
+    public static void overworldEntityTicking(ClientGameTestContext context, TestServerContext server, Vec3... spots) {
+        for (Vec3 spot : spots) {
+            entityTicking(context, server, MinecraftServer::overworld, BlockPos.containing(spot));
+        }
+    }
+
+    /**
      * The chunk's state on the server, for a failure message: its ticket level and the full status that level asks for,
      * whether the entity manager has made it entity-ticking and loaded its entities, and its own tickets. The full
      * status is the target, not what the entity manager has applied: that waits for the chunk's async promotion.
@@ -186,8 +201,12 @@ public final class ClientWait {
                 + ", tickets " + (tickets == null ? "none" : tickets);
     }
 
-    private static ServerPlayer firstPlayer(MinecraftServer server) {
-        return server.getPlayerList().getPlayers().getFirst();
+    private static ServerPlayer player(MinecraftServer server, UUID id) {
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player == null) {
+            throw new AssertionError("no player " + id + " on the server");
+        }
+        return player;
     }
 
     /** What the server still owes the player's arrival, or null once the chunk ticks entities and is not queued. */

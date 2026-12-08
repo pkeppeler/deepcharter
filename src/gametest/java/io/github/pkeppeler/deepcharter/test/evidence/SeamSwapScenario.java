@@ -96,6 +96,8 @@ public class SeamSwapScenario extends EvidenceScenario {
                 player.setGameMode(GameType.SURVIVAL);
                 player.stopRiding();
                 player.setNoGravity(true);
+                // arrived-ok: the until below waits for the hold's chunk to tick entities and reach the client, which
+                // is what ClientWait.arrived waits for
                 player.teleportTo(site.one(), hold.x, hold.y, hold.z, Set.of(), 0, 0, true);
             });
             ClientWait.until(
