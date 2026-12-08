@@ -13,14 +13,15 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * The cab's seals (#2163): while they hold, a rider whose head is under water keeps a full breath. They leak where the depth's
- * pressure ({@link DepthRatings}) is above what the hull's tier seals ({@link PodWaterTuning#seal}), or where the hull is under
- * {@link PodWaterTuning#leakHullShare} of its most; then a submerged rider's air runs down at {@link PodWaterTuning#leakAirShare}
- * of open water's rate, and vanilla drowning follows. Seals are passive: a pod with no power seals as well as one with it. The
- * rule reads only the pod, its hull, its parts and its height, which the client has too, so the HUD works it out itself.
+ * The cab's seals (#2163): while they hold, a rider whose head is under water keeps a full breath. They leak where the
+ * depth's pressure ({@link DepthRatings}) is above what the hull's tier seals ({@link PodWaterTuning#seal}), or where
+ * the hull is under {@link PodWaterTuning#leakHullShare} of its most; then a submerged rider's air runs down at {@link
+ * PodWaterTuning#leakAirShare} of open water's rate, and vanilla drowning follows. Seals are passive: a pod with no
+ * power seals as well as one with it. The rule reads only the pod, its hull, its parts and its height, which the client
+ * has too, so the HUD works it out itself.
  */
 public final class PodSeals {
-    /** The read mark of the one chat line that says, the first time a rider's cab leaks under water, why and what fixes it. */
+    /** The mark of the chat line that says, the first time a rider's cab leaks under water, why and what fixes it. */
     public static final Identifier FIRST_LEAK_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_cab_leak");
 
@@ -45,8 +46,8 @@ public final class PodSeals {
     }
 
     /**
-     * The pressure the depth at the pod asks: its row's, and the highest a tag can give where the campaign has no row (the
-     * unbuilt depth), as the suit reads it.
+     * The pressure the depth at the pod asks: its row's, and the highest a tag can give where the campaign has no row
+     * (the unbuilt depth), as the suit reads it.
      */
     public static int pressureAt(PodEntity pod) {
         return DepthRatings.requiredAt(pod.level(), pod.getBlockY())
@@ -54,7 +55,7 @@ public final class PodSeals {
                 .orElse(RatingTuning.DEFAULT.maxLevel());
     }
 
-    /** Whether the cab leaks here, and why. The depth is named before the hull: a repair alone does not stop a depth's leak. */
+    /** Whether the cab leaks here, and why. The depth comes before the hull: a repair alone does not stop its leak. */
     public static Leak leak(PodEntity pod) {
         if (pressureAt(pod) > seal(pod)) {
             return Leak.DEPTH;
@@ -68,8 +69,9 @@ public final class PodSeals {
     }
 
     /**
-     * Each submerged rider's air. The pod ticks before its riders, and a rider's own tick takes a breath of air under water after
-     * this, so a sealed cab tops the air up to full and a leaking one gives back the share of that breath it does not let in.
+     * Each submerged rider's air. The pod ticks before its riders, and a rider's own tick takes a breath of air under
+     * water after this, so a sealed cab tops the air up to full and a leaking one gives back the share of that breath
+     * it does not let in.
      */
     private static void afterTick(PodEntity pod) {
         Leak leak = null;
@@ -94,8 +96,8 @@ public final class PodSeals {
     }
 
     /**
-     * Whether the cab gives back this tick's breath: on a {@code 1 - leakAirShare} share of ticks, spread evenly, so a leak of a
-     * half gives back every other tick.
+     * Whether the cab gives back this tick's breath: on a {@code 1 - leakAirShare} share of ticks, spread evenly, so a
+     * leak of a half gives back every other tick.
      */
     static boolean givesBack(long gameTime) {
         double kept = 1.0 - PodWaterTuning.DEFAULT.leakAirShare();

@@ -5,24 +5,26 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 
 /**
- * Tunables for a pod in water and its cab's seals (#2163), read as {@code PodWaterTuning.DEFAULT.thing()}. The rules are in
- * mechanics.md, The pod under water.
+ * Tunables for a pod in water and its cab's seals (#2163), read as {@code PodWaterTuning.DEFAULT.thing()}. The rules
+ * are in mechanics.md, The pod under water.
  *
- * @param sealByHullTier  the pressure rating the cab's seals hold, for each hull tier from the stock hull (index 0) to the
- *                        track's top; the depth's pressure ({@code RatingTuning}) above it leaks the cab
- * @param leakHullShare   the share of the pod's most hull under which the seals leak at any depth
- * @param leakAirShare    how fast a leaking cab lets a submerged rider's air run down, as a share of open water's rate
- * @param driveShare      the share of its drive a pod keeps while it touches water
- * @param verticalDrag    the per-tick factor on vertical speed in water, in place of {@link PodTuning.Movement#verticalDrag}
+ * @param sealByHullTier the pressure rating the cab's seals hold, for each hull tier from the stock hull (index 0) to
+ * the track's top; the depth's pressure ({@code RatingTuning}) above it leaks the cab
+ * @param leakHullShare the share of the pod's most hull under which the seals leak at any depth
+ * @param leakAirShare how fast a leaking cab lets a submerged rider's air run down, as a share of open water's rate
+ * @param driveShare the share of its drive a pod keeps while it touches water
+ * @param verticalDrag the per-tick factor on vertical speed in water, in place of {@link
+ * PodTuning.Movement#verticalDrag}
  */
 public record PodWaterTuning(
         List<Integer> sealByHullTier, float leakHullShare, float leakAirShare, float driveShare, float verticalDrag) {
     /**
-     * (A) The stock hull seals to pressure 2, all of layer 3 (RatingTuning), and so does every hull a Mole can fit. Hull tier 3,
-     * a Prospector's best, seals to 3, one step above layer 3 as each layer's rock has been one above the last; tier 5 seals to 4
-     * and tier 6, the top, to the highest level a depth can ask. Under a quarter of its hull a pod leaks anywhere. A leaking cab
-     * floods at half open water's rate: 30 s of air, not 15. In water a pod drives at 60% and sinks at most 0.32 blocks a tick,
-     * under the hard-landing speed, so a drop into water never lands hard; the held rotor then climbs at 0.32, not 0.35.
+     * (A) The stock hull seals to pressure 2, all of layer 3 (RatingTuning), and so does every hull a Mole can fit.
+     * Hull tier 3, a Prospector's best, seals to 3, one step above layer 3 as each layer's rock has been one above the
+     * last; tier 5 seals to 4 and tier 6, the top, to the highest level a depth can ask. Under a quarter of its hull a
+     * pod leaks anywhere. A leaking cab floods at half open water's rate: 30 s of air, not 15. In water a pod drives at
+     * 60% and sinks at most 0.32 blocks a tick, vanilla's water drag, where in air it falls at up to 3.9; the held
+     * rotor then climbs at 0.32, not 0.35.
      */
     public static final PodWaterTuning DEFAULT =
             new PodWaterTuning(List.of(2, 2, 2, 3, 3, 4, 5), 0.25f, 0.5f, 0.6f, 0.8f);

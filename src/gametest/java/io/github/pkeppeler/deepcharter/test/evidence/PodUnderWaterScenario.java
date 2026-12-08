@@ -20,9 +20,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-under-water" (#2163): a seated pod in a sealed stone room lit by two lamps, first dry (before), then with
- * the room flooded: the cab is sealed, the pilot's air bar stays full and the readout says WATER DRAG (after). Then the hull drops
- * under the leak share and the readout says the cab leaks and what fixes it, while the air bar runs down.
+ * Evidence scenario "pod-under-water" (#2163): a seated pod in a sealed stone room lit by two lamps, first dry
+ * (before), then with the room flooded: the cab is sealed, the pilot's air bar stays full and the readout says WATER
+ * DRAG (after). Then the hull drops under the leak share and the readout says the cab leaks and what fixes it, while
+ * the air bar runs down.
  */
 public class PodUnderWaterScenario extends EvidenceScenario {
     private static final int X = 5460;
@@ -82,7 +83,7 @@ public class PodUnderWaterScenario extends EvidenceScenario {
         }
     }
 
-    /** The dry pod, the flood and the sealed cab, then the leak, with the HUD shown so its lines and the air bar read. */
+    /** The dry pod, the flood and the sealed cab, then the leak, with the HUD shown so its lines and air bar read. */
     private void show(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         context.runOnClient(client -> {
             client.options.setCameraType(CameraType.THIRD_PERSON_BACK);

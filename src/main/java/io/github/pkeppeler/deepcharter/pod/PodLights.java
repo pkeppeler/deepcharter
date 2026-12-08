@@ -127,8 +127,8 @@ public final class PodLights {
     }
 
     /**
-     * The first free cell of the pod's column, from its middle upward and then down: air, or a still water source, which takes a
-     * waterlogged light (#2163). Null when the column is solid or flowing.
+     * The first free cell of the pod's column, from its middle upward and then down: air, or a still water source,
+     * which takes a waterlogged light (#2163). Null when the column is solid or flowing.
      */
     private static @Nullable BlockPos freeCell(PodEntity pod, LoadedBlocks blocks) {
         int low = (int) Math.floor(pod.getBoundingBox().minY);

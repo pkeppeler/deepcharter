@@ -199,9 +199,9 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown while the pod is in water and its cab leaks (#2163, {@link PodSeals}): why, and what fixes it. Too
-     * deep for the hull's seals names the hull tier that seals the depth; a hull under the leak share says to repair it. A
-     * submerged crew's air runs down meanwhile.
+     * The warning line shown while the pod is in water and its cab leaks (#2163, {@link PodSeals}): why, and what fixes
+     * it. Too deep for the hull's seals names the hull tier that seals the depth; a hull under the leak share says to
+     * repair it. A submerged crew's air runs down meanwhile.
      */
     public static Optional<Component> leakLine(PodEntity pod) {
         if (!pod.isInWater()) {
@@ -217,7 +217,7 @@ public final class PodStatusHud {
         };
     }
 
-    /** The line shown while the pod is in water (#2163): water drags the drive, so the pilot sees why the pod is slow. */
+    /** The line shown while the pod is in water (#2163): water drags the drive, so the pilot sees why it is slow. */
     public static Optional<Component> waterLine(PodEntity pod) {
         return pod.isInWater()
                 ? Optional.of(Component.translatable(

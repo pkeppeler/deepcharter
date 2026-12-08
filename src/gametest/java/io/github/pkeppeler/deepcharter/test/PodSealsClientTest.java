@@ -28,10 +28,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for the leaking cab's HUD line (#2163): a seated pilot in a water room, with the hull under the leak share, reads
- * the leak line (cause and fix) and the water-drag line in the readout, and both leak lines, with their widest figures, fit the
- * smallest GUI the plain readout is drawn on (GUI scale 4 on this 854 x 480 window, 213 x 120) beside its margin. Once the hull
- * is repaired the leak line goes and the drag line stays.
+ * Client GameTest for the leaking cab's HUD line (#2163): a seated pilot in a water room, with the hull under the leak
+ * share, reads the leak line (cause and fix) and the water-drag line in the readout, and both leak lines, with their
+ * widest figures, fit the smallest GUI the plain readout is drawn on (GUI scale 4 on this 854 x 480 window, 213 x 120)
+ * beside its margin. Once the hull is repaired the leak line goes and the drag line stays.
  */
 public class PodSealsClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 120);
