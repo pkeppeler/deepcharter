@@ -7,7 +7,8 @@
     "stencil": "deepcharter:block/supply_crate_stencil",
     "inside": "deepcharter:block/supply_crate_inside",
     "casting": "deepcharter:block/supply_crate_casting",
-    "cargo": "deepcharter:block/supply_crate_cargo"
+    "cargo": "deepcharter:block/supply_crate_cargo",
+    "lid": "deepcharter:block/supply_crate_panel"
   },
   "elements": [
     {
@@ -448,7 +449,7 @@
       ],
       "faces": {
         "up": {
-          "texture": "#panel",
+          "texture": "#lid",
           "uv": [
             1,
             3,

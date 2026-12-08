@@ -1,0 +1,9 @@
+{
+  "parent": "deepcharter:block/supply_crate_double_east",
+  "textures": {
+    "panel": "deepcharter:block/trapped_crate_panel",
+    "stencil": "deepcharter:block/trapped_crate_stencil",
+    "particle": "deepcharter:block/trapped_crate_panel",
+    "lid": "deepcharter:block/trapped_crate_lid"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "deepcharter:block/copper_crate"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "deepcharter:block/copper_crate_door_west"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "deepcharter:block/copper_crate_door_east"
+      }
+    ]
+  }
+}
