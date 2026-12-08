@@ -1,5 +1,5 @@
 """Tests tools/textures/containers.py: the committed container screens are what it draws, and every slot well sits where vanilla's
-screens draw an item, so nothing moves under the restyle (#1421, #1835, #1838)."""
+screens draw an item, so nothing moves under the restyle (#1421, #1835, #1837, #1838)."""
 import sys
 import unittest
 from pathlib import Path
@@ -23,6 +23,9 @@ VANILLA_SIZES = {
     **{f"sprites/container/{name}/lit_progress.png": (14, 14) for name in containers.FURNACES},
     **{f"sprites/container/{name}/burn_progress.png": (24, 16) for name in containers.FURNACES},
     "sprites/container/slot/": (16, 16),
+    "sprites/container/anvil/text_field": (110, 16),
+    "sprites/container/anvil/error.png": (28, 21),
+    "sprites/container/smithing/error.png": (28, 21),
     "sprites/container/creative_inventory/tab_": (26, 32),
     "sprites/container/creative_inventory/scroller": (12, 15),
 }
@@ -57,7 +60,9 @@ class ContainersTest(unittest.TestCase):
     def test_the_other_screens_wells_sit_at_vanillas_slots(self):
         """The corners vanilla 26.3's own textures put their slots at: the inventory's armour, offhand, 2x2 grid, result and
         rows; the hopper's row of five; the dispenser's 3x3; the shulker box's three rows; the creative tabs' grids from x = 8.
-        They are a copy measured from the 26.3 client jar, pinned here: a Minecraft update must measure them again."""
+        The crafting table's 3x3 from (29, 16) and its 26-wide result well at (119, 30), the smithing table's template, base,
+        addition and result, and the anvil's two inputs and result. They are a copy measured from the 26.3 client jar, pinned
+        here: a Minecraft update must measure them again."""
         player = [(7, y) for y in (83, 101, 119, 141)]
         # Each screen's single slots, then the first slot of each row of nine, whose other eight follow 18 apart.
         expected = {
@@ -69,7 +74,13 @@ class ContainersTest(unittest.TestCase):
             "items": ([], [(8, y) for y in (17, 35, 53, 71, 89, 111)]),
             "inventory tab": ([(53, 5), (107, 5), (53, 32), (107, 32), (34, 19)], [(8, y) for y in (53, 71, 89, 111)]),
         }
-        canvases = {"inventory": screen("inventory"), "hopper": screen("hopper"),
+        expected |= {
+            "crafting table": ([(29 + 18 * c, 16 + 18 * r) for r in range(3) for c in range(3)] + [(119, 30)], player),
+            "smithing": ([(7, 47), (25, 47), (43, 47), (97, 47)], player),
+            "anvil": ([(26, 46), (75, 46), (133, 46)], player),
+        }
+        canvases = {"crafting table": screen("crafting_table"), "smithing": screen("smithing"), "anvil": screen("anvil"),
+                    "inventory": screen("inventory"), "hopper": screen("hopper"),
                     "dispenser": screen("dispenser"), "shulker": screen("shulker_box"),
                     "items": screen("creative_inventory/tab_items"), "inventory tab": screen("creative_inventory/tab_inventory")}
         dark = containers.C["steel.1"]
@@ -130,6 +141,38 @@ class ContainersTest(unittest.TestCase):
         self.assertNotEqual(arrow, canvas.get(151, 35))
         self.assertEqual(arrow, canvas.get(144, 29))
 
+    def test_the_workstations_arrows_sit_where_vanillas_did(self):
+        """Vanilla's crafting_table.png draws its arrow over (90, 35) to (111, 49), smithing.png over (68, 49) to (89, 63) and
+        anvil.png over (102, 48) to (123, 62), and the anvil's plus over (53, 49) to (65, 61): ours cover each middle row's ends."""
+        arrow = containers.C["steel.5"]
+        for name, (x0, y0, x1, y1) in {"crafting_table": (90, 35, 111, 49), "smithing": (68, 49, 89, 63),
+                                       "anvil": (102, 48, 123, 62)}.items():
+            canvas = screen(name)
+            middle = (y0 + y1) // 2
+            with self.subTest(screen=name):
+                self.assertEqual(arrow, canvas.get(x0, middle))
+                self.assertEqual(arrow, canvas.get(x1, middle))
+                self.assertNotEqual(arrow, canvas.get(x1 + 2, middle))
+        anvil = screen("anvil")
+        for x, y in ((53, 55), (65, 55), (59, 49), (59, 61)):
+            self.assertEqual(arrow, anvil.get(x, y))
+
+    def test_the_name_field_is_a_dark_well_under_vanillas_white_text(self):
+        """AnvilScreen draws the name field sprite at (59, 20) and the name in white: the field and the panel under it are dark."""
+        x, y, w, h = containers.NAME_FIELD
+        anvil = screen("anvil")
+        for enabled in (True, False):
+            field = containers.name_field(enabled)
+            inside = {field.get(dx, dy) for dx in range(1, w - 1) for dy in range(1, h - 1)}
+            self.assertEqual({containers.C["steel.2" if enabled else "steel.1"]}, inside)
+        self.assertEqual({containers.C["steel.2"]}, {anvil.get(x + dx, y + dy) for dx in range(1, w - 1) for dy in range(1, h - 1)})
+
+    def test_the_refusal_cross_leaves_the_arrow_showing(self):
+        """The error sprite lies over the arrow: it is clear but for the red cross, so no grey square shows on the enamel."""
+        cross = containers.refused()
+        colours = {cross.get(x, y) for x in range(cross.width) for y in range(cross.height)}
+        self.assertEqual({(0, 0, 0, 0), containers.C["signal.3"], containers.C["signal.2"]}, colours)
+
     def test_the_destroy_slot_is_a_red_well_crossed(self):
         canvas = screen("creative_inventory/tab_inventory")
         x, y = containers.DESTROY
@@ -150,6 +193,7 @@ class ContainersTest(unittest.TestCase):
         panels = (*((containers.furnace_panel(seed), 176, 166) for seed in containers.FURNACES.values()),
                   (screen("generic_54"), 176, 222),
                   (screen("inventory"), 176, 166), (screen("hopper"), 176, 133),
+                  *((screen(name), 176, 166) for name in ("crafting_table", "smithing", "anvil")),
                   (screen("dispenser"), 176, 166), (screen("shulker_box"), 176, 166),
                   *((screen(f"creative_inventory/{kind}"), 195, 136) for kind in ("tab_items", "tab_item_search", "tab_inventory")))
         for canvas, width, height in panels:

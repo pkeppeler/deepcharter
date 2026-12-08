@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -55,8 +56,10 @@ public class CockpitRibbonScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 25;
     private static final int COOL_TICKS = 70;
     private static final int TRANSMISSION_TICKS = 60;
-    private static final int DRIVE_FRAMES = 40;
     private static final int TICKS_PER_FRAME = 3;
+    /** The drive west for the GIF: 24 blocks of the 58 from where the pod starts to the room's west wall (#1409). */
+    private static final int DRIVE_FRAMES = PodLegs.frames(24, TICKS_PER_FRAME);
+
     private static final double ON_FOOT_BACK = 4.5;
     private static final float EYE_PITCH = 4f;
     private static final float FACING_WEST = 90f;

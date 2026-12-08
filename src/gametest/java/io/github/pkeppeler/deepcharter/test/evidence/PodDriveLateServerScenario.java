@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PacketJitter;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -19,7 +20,9 @@ import net.minecraft.world.level.block.Blocks;
  * freeze and a jump between frames; one that rides the stall out does not.
  */
 public class PodDriveLateServerScenario extends EvidenceScenario {
-    private static final int DRIVE_FRAMES = 30;
+    /** The drive before the first stall, one frame a tick: 6 blocks of the 70 the pad has ahead (#1409). */
+    private static final int DRIVE_FRAMES = PodLegs.ticks(6);
+
     private static final int LONG_STALL_TICKS = 6;
     private static final int SHORT_STALL_TICKS = 3;
     private static final int STOP_STALL_TICKS = 4;

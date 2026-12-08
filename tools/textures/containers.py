@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the Company look of the vanilla container screens (#1421, #1835, #1838, ADR 0134): the panels, the furnaces' flames and
-arrows, the creative inventory's tabs and scroller, and the hints an empty armour or offhand slot shows.
+"""Draws the Company look of the vanilla container screens (#1421, #1835, #1837, #1838, ADR 0134): the panels, the furnaces' flames
+and arrows, the anvil's name field and the cross the anvil and smithing table draw when they refuse, the creative inventory's tabs
+and scroller, and the hints an empty armour, offhand or smithing template slot shows.
 
 Usage: tools/py tools/textures/containers.py [--check]
 
@@ -8,10 +9,11 @@ Writes vanilla GUI textures into the mod's assets/minecraft/textures/gui/, each 
 enamel panel in a riveted steel frame, steel slot wells, and a firebox grate and arrow that the lit sprites fill in. The slots, the
 player's window, the flame and the arrows sit where vanilla's screens put them (FurnaceScreen, SmokerScreen and BlastFurnaceScreen,
 which share AbstractFurnaceScreen's layout, ContainerScreen, InventoryScreen, HopperScreen, DispenserScreen, ShulkerBoxScreen,
-CreativeModeInventoryScreen), so nothing moves; the labels vanilla draws in dark grey stay readable on the light enamel, and the
-creative search box, whose text vanilla draws in white, is a dark well. generic_54 serves every chest-like screen (chest, double
-chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the top (17 plus 18 a row) and the bottom 96 rows
-from v=126, so the frame runs the same down its whole height and the cut never shows. dispenser serves the dropper too.
+CreativeModeInventoryScreen, CraftingScreen, SmithingScreen, AnvilScreen), so nothing moves; the labels vanilla draws in dark grey
+stay readable on the light enamel, and the creative search box, whose text vanilla draws in white, is a dark well. generic_54
+serves every chest-like screen (chest, double chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the
+top (17 plus 18 a row) and the bottom 96 rows from v=126, so the frame runs the same down its whole height and the cut never shows.
+dispenser serves the dropper too.
 
 A file whose pixels already match is not rewritten. --check writes nothing and exits 1, listing every file that differs.
 Standard library only.
@@ -88,6 +90,27 @@ DESTROY = (172, 111)
 # The destroy slot's cross, as vanilla's tab_inventory.png crosses its slot: two strokes two pixels wide, from 4 pixels in, 10 long.
 CROSS_INSET = 4
 CROSS_LENGTH = 10
+# The crafting table (CraftingScreen, CraftingMenu): the 3x3 grid from (29, 16), the result well from (119, 30) and the arrow
+# between, where vanilla's crafting_table.png draws its own from (90, 35).
+CRAFTING_TABLE_GRID = tuple((29 + SLOT * column, 16 + SLOT * row) for row in range(3) for column in range(3))
+CRAFTING_TABLE_RESULT = (119, 30)
+CRAFTING_TABLE_ARROW = (89, 34)
+# The smithing table (SmithingScreen, SmithingMenu): the template, base and addition wells from (7, 47) and the result at (97, 47),
+# the arrow at (67, 48) under the error sprite vanilla draws at (65, 46) for a refused upgrade, and the icon in the free top left.
+SMITHING_SLOTS = ((7, 47), (25, 47), (43, 47), (97, 47))
+SMITHING_ARROW = (67, 48)
+SMITHING_ICON = (9, 9)
+# The anvil (AnvilScreen, AnvilMenu): its two inputs at (26, 46) and (75, 46), the plus between them where vanilla's anvil.png draws
+# its own from (53, 49), the result at (133, 46), the arrow at (101, 47) under the error sprite at (99, 45), the name field sprite at
+# (59, 20) (110 x 16, its text drawn in white) and the icon left of the field.
+ANVIL_SLOTS = ((26, 46), (75, 46), (133, 46))
+ANVIL_PLUS = (53, 49)
+ANVIL_ARROW = (101, 47)
+ANVIL_ICON = (19, 9)
+NAME_FIELD = (59, 20, 110, 16)
+# The error sprite vanilla draws over the arrow, 28 x 21, two pixels up and left of the arrow's box; ours is clear but for the cross,
+# so the panel's arrow shows through it.
+ERROR_SIZE = (28, 21)
 # The noise seeds of the panels' enamel, one per sheet, and of the tabs' faces, one per column from TAB_SEED.
 FURNACE_SEED = 14231
 SMOKER_SEED = 18361
@@ -98,6 +121,9 @@ HOPPER_SEED = 14234
 DISPENSER_SEED = 14235
 SHULKER_SEED = 14236
 CREATIVE_SEED = 14237
+CRAFTING_TABLE_SEED = 18371
+SMITHING_SEED = 18372
+ANVIL_SEED = 18373
 TAB_SEED = 14240
 # A tab is 26 x 32; vanilla draws column c's from tab sprite c + 1, a top tab 28 above the panel and a bottom one 4 above its
 # foot, so a tab's last (or first) four rows lie over the panel's frame. Column 0 stands on the panel's left edge, column 6 on its
@@ -225,11 +251,64 @@ def _small_arrow() -> list[str]:
 
 SMALL_ARROW = _small_arrow()
 
+# The anvil's plus, 13 x 13 with arms three wide, as vanilla's anvil.png draws its own.
+PLUS = ["#############" if 5 <= y <= 7 else ".....###....." for y in range(13)]
+
+# The workstations' icons in the top left, as vanilla draws a hammer there: the anvil's riveted sledge with a brass-banded haft, and
+# the smithing table's spanner. h head, l its lit edge, d its shade, r a rivet, w the haft, b a brass band.
+ICON_COLOURS = {"h": "steel.4", "l": "steel.6", "d": "steel.1", "r": "brass.5", "w": "timber.3", "k": "timber.1", "b": "brass.4",
+                "o": "steel.0"}
+ICONS = {
+    "hammer": [
+        "oooooooooooooooooo",
+        "ollllllllllllllldo",
+        "olhhhhhhhhhhhhhhdo",
+        "olhrhhhhhhhhhhrhdo",
+        "olhhhhhhhhhhhhhhdo",
+        "olhhhhhhhhhhhhhhdo",
+        "olhrhhhhhhhhhhrhdo",
+        "oldddddddddddddddo",
+        "oooooooobbbooooooo",
+        "........obbo......",
+        "........owko......",
+        "........owko......",
+        "........owko......",
+        "........owko......",
+        "........obbo......",
+        "........owko......",
+        "........owko......",
+        "........owko......",
+        "........owko......",
+        "........obbo......",
+        "........oooo......",
+    ],
+    "spanner": [
+        "..........oooo......",
+        ".........olllo......",
+        "........olhhdo..oo..",
+        "........olhdo..oldo.",
+        "........olho..olhdo.",
+        "........olhooolhhdo.",
+        ".......olhhhhhhhdo..",
+        "......olhhhhhhhdo...",
+        ".....olhhrhhdddo....",
+        "....olhhhhhdooo.....",
+        "...olhhhhdo.........",
+        "..olhhhhdo..........",
+        ".olhhhhdo...........",
+        "olhhhhdo............",
+        "ohhhhdo.............",
+        "ohhhdo..............",
+        "oddoo...............",
+        "ooo.................",
+    ],
+}
+
 
 def shape(canvas: Canvas, rows: list[str], x: int, y: int, colour) -> None:
     for dy, row in enumerate(rows):
         for dx, ch in enumerate(row):
-            if ch == "#":
+            if ch != ".":
                 canvas.put(x + dx, y + dy, colour(dx, dy) if callable(colour) else C[colour])
 
 
@@ -250,7 +329,7 @@ def furnace_panel(seed: int) -> Canvas:
 class Screen:
     """A screen's panel as data: its size and enamel seed, the single wells (slot corners), the rows of nine (each row's first
     corner), the wells of other shapes (x, y, width, height, inside, edge), the player's rows and hotbar (their top, or None) and
-    the extras some screens draw: the crafting arrow and the destroy slot."""
+    the extras some screens draw: the crafting arrow, the workstations' long arrow, plus and icon, and the destroy slot."""
 
     height: int
     seed: int
@@ -259,6 +338,9 @@ class Screen:
     rows: tuple[tuple[int, int], ...] = ()
     shaped: tuple[tuple[int, int, int, int, str, str], ...] = ()
     arrow: tuple[int, int] | None = None
+    long_arrow: tuple[int, int] | None = None
+    plus: tuple[int, int] | None = None
+    icon: tuple[str, int, int] | None = None
     destroy: tuple[int, int] | None = None
     width: int = WIDTH
     left: int = COLUMN_X
@@ -289,6 +371,13 @@ SCREENS = {
     "dispenser": Screen(FURNACE_HEIGHT, DISPENSER_SEED, FURNACE_INVENTORY_Y, slots=DISPENSER_SLOTS),
     "shulker_box": Screen(FURNACE_HEIGHT, SHULKER_SEED, FURNACE_INVENTORY_Y,
                           rows=_rows(COLUMN_X, CHEST_TOP_Y, SHULKER_ROWS)),
+    "crafting_table": Screen(FURNACE_HEIGHT, CRAFTING_TABLE_SEED, FURNACE_INVENTORY_Y, slots=CRAFTING_TABLE_GRID,
+                             shaped=((*CRAFTING_TABLE_RESULT, 26, 26, "steel.4", "steel.1"),), long_arrow=CRAFTING_TABLE_ARROW),
+    "smithing": Screen(FURNACE_HEIGHT, SMITHING_SEED, FURNACE_INVENTORY_Y, slots=SMITHING_SLOTS, long_arrow=SMITHING_ARROW,
+                       icon=("spanner", *SMITHING_ICON)),
+    "anvil": Screen(FURNACE_HEIGHT, ANVIL_SEED, FURNACE_INVENTORY_Y, slots=ANVIL_SLOTS,
+                    shaped=((*NAME_FIELD, "steel.2", "steel.1"),), long_arrow=ANVIL_ARROW, plus=ANVIL_PLUS,
+                    icon=("hammer", *ANVIL_ICON)),
     "creative_inventory/tab_items": _creative_grid(),
     "creative_inventory/tab_item_search": _creative_grid((*SEARCH_BOX, "steel.2", "steel.1")),
     "creative_inventory/tab_inventory": Screen(CREATIVE_HEIGHT, CREATIVE_SEED, CREATIVE_INVENTORY_Y,
@@ -310,6 +399,13 @@ def screen_panel(screen: Screen) -> Canvas:
         well(canvas, x, y, w, h, inside, edge)
     if screen.arrow is not None:
         shape(canvas, SMALL_ARROW, *screen.arrow, "steel.5")
+    if screen.long_arrow is not None:
+        shape(canvas, ARROW_SHAPE, *screen.long_arrow, "steel.5")
+    if screen.plus is not None:
+        shape(canvas, PLUS, *screen.plus, "steel.5")
+    if screen.icon is not None:
+        name, x, y = screen.icon
+        shape(canvas, ICONS[name], x, y, lambda dx, dy, rows=ICONS[name]: C[ICON_COLOURS[rows[dy][dx]]])
     if screen.inventory_y is not None:
         inventory(canvas, screen.inventory_y, screen.left)
     if screen.destroy is not None:
@@ -392,8 +488,16 @@ def scroller(enabled: bool) -> Canvas:
     return canvas
 
 
-# The outlines an empty armour or offhand slot shows, 16 x 16, in light steel so they read on the dark wells: a suit helmet
-# with its visor, a suit's torso, its trousers, its boots and a riveted plate for the offhand.
+def _glyph(rows: list[str]) -> list[str]:
+    """A hint drawn short: every row padded to 16 and the rows to 16, all '.' where nothing is drawn."""
+    rows = [row or "." * 16 for row in rows]
+    return rows + ["." * 16] * (16 - len(rows))
+
+
+# The outlines an empty armour, offhand or smithing template slot shows, 16 x 16, in light steel so they read on the dark wells: a
+# suit helmet with its visor, a suit's torso, its trousers, its boots, a riveted plate for the offhand, and the two template plates
+# the smithing table's empty template slot cycles through, one with a trim's chevrons and one with an upgrade's arrow, and what its
+# base and addition slots cycle through once a template is in: the tools and the spear, the ingot and the six trim materials.
 SLOT_HINTS = {
     "helmet": [
         "................",
@@ -485,12 +589,82 @@ SLOT_HINTS = {
         "................",
         "................",
     ],
+    "sword": _glyph(['', '............###.', '...........#..#.', '..........#..#..', '.........#..#...', '........#..#....', '.......#..#.....', '..#...#..#......', '..##.#..#.......', '...##..#........', '....###.........', '...#.##.........', '..#...##........', '.#.#...#........', '.##.............']),
+    "pickaxe": _glyph(['', '....######......', '...#......##....', '....####....#...', '........#...#...', '.......#.#...#..', '......#.#.#..#..', '.....#.#...#.#..', '....#.#.....##..', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "axe": _glyph(['', '........###.....', '.......#...#....', '......#.....#...', '.....#..##...#..', '......##.##..#..', '.......#..####..', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "hoe": _glyph(['', '.......#####....', '......#....#....', '......####.#....', '........#.#.....', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "shovel": _glyph(['', '..........###...', '.........#...#..', '........#.....#.', '........#.....#.', '.........#...#..', '........#.###...', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '..##.#..........', '.#..#...........', '.#.#............', '..#.............']),
+    "spear": _glyph(['', '.............##.', '............#.#.', '...........#..#.', '..........#..#..', '.........#.##...', '........#.#.....', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "ingot": _glyph(['', '', '', '', '.....######.....', '....#......#....', '...#........#...', '..#..........#..', '.##############.', '.#............#.', '.##############.']),
+    "redstone_dust": _glyph(['', '', '......#.........', '....#...#.......', '.......#..#.....', '...#..###...#...', '....#.#.#.#.....', '..#..###..#.....', '......#..#...#..', '...#.....#......', '.....#.#....#...', '........#.......', '....#.......#...']),
+    "lapis_lazuli": _glyph(['', '', '.....#####......', '....#.....#.....', '...#.......##...', '...#.........#..', '..#..........#..', '..#.........#...', '..#.........#...', '...#.......#....', '....##....#.....', '......####......']),
+    "quartz": _glyph(['', '......#.........', '.....#.#....#...', '.....#.#...#.#..', '....#...#..#.#..', '....#...#.#...#.', '....#...#.#...#.', '....#...#.#...#.', '....#...##....#.', '....#...#.....#.', '....#####.#####.']),
+    "diamond": _glyph(['', '', '....########....', '...#..#..#..#...', '..#..#....#..#..', '.##############.', '..#...#..#...#..', '...#...##...#...', '....#..##..#....', '.....#.##.#.....', '......####......', '.......##.......']),
+    "emerald": _glyph(['', '......####......', '.....#....#.....', '....#.####.#....', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '....#.####.#....', '.....#....#.....', '......####......']),
+    "amethyst_shard": _glyph(['', '........#.......', '.......#.#......', '......#...#.....', '......#...#.#...', '.....#...#.#.#..', '.....#...#.#..#.', '....#...#...#.#.', '....#...#....#..', '...#...#....#...', '...#####.####...']),
+    "smithing_template_armor_trim": [
+        "................",
+        "...##########...",
+        "..#..........#..",
+        "..#.#......#.#..",
+        "..#..........#..",
+        "..#.#......#.#..",
+        "..#..#....#..#..",
+        "..#...#..#...#..",
+        "..#....##....#..",
+        "..#.#......#.#..",
+        "..#..#....#..#..",
+        "..#...#..#...#..",
+        "..#....##....#..",
+        "..#..........#..",
+        "...##########...",
+        "................",
+    ],
+    "smithing_template_netherite_upgrade": [
+        "................",
+        "...##########...",
+        "..#..........#..",
+        "..#.#......#.#..",
+        "..#....##....#..",
+        "..#...####...#..",
+        "..#..##..##..#..",
+        "..#.##....##.#..",
+        "..#....##....#..",
+        "..#....##....#..",
+        "..#....##....#..",
+        "..#....##....#..",
+        "..#.#......#.#..",
+        "..#..........#..",
+        "...##########...",
+        "................",
+    ],
 }
 
 
 def slot_hint(name: str) -> Canvas:
     canvas = Canvas.blank(16, 16)
     shape(canvas, SLOT_HINTS[name], 0, 0, "steel.6")
+    return canvas
+
+
+def name_field(enabled: bool) -> Canvas:
+    """The anvil's name field: a dark sunken well, since vanilla draws the name in white; darker still while there is nothing to
+    name."""
+    width, height = NAME_FIELD[2:]
+    canvas = Canvas.blank(width, height)
+    well(canvas, 0, 0, width, height, "steel.2" if enabled else "steel.1", "steel.0")
+    return canvas
+
+
+def refused() -> Canvas:
+    """The cross vanilla draws over the arrow when the anvil or smithing table refuses: two red strokes, two pixels wide, on a clear
+    sprite, so the panel's arrow shows through."""
+    width, height = ERROR_SIZE
+    canvas = Canvas.blank(width, height)
+    for i in range(14):
+        for dx, dy in ((7 + i, 3 + i), (20 - i, 3 + i)):
+            canvas.put(dx, dy, C["signal.3"])
+            canvas.put(dx + 1, dy, C["signal.2"])
     return canvas
 
 
@@ -524,6 +698,9 @@ def outputs() -> dict[Path, Canvas]:
         **{GUI / f"sprites/container/{name}/burn_progress.png": burn_progress() for name in FURNACES},
         **{GUI / f"container/{name}.png": screen_panel(screen) for name, screen in SCREENS.items()},
         **{GUI / f"sprites/container/slot/{name}.png": slot_hint(name) for name in SLOT_HINTS},
+        GUI / "sprites/container/anvil/text_field.png": name_field(True),
+        GUI / "sprites/container/anvil/text_field_disabled.png": name_field(False),
+        **{GUI / f"sprites/container/{name}/error.png": refused() for name in ("anvil", "smithing")},
         GUI / "sprites/container/creative_inventory/scroller.png": scroller(True),
         GUI / "sprites/container/creative_inventory/scroller_disabled.png": scroller(False),
         **{GUI / f"sprites/container/creative_inventory/tab_{row}_{state}_{column + 1}.png":

@@ -4,9 +4,9 @@ import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -51,10 +51,10 @@ public class PodControlsScenario extends EvidenceScenario {
     /** Backing up is slower than driving, and the camera sits behind the nose: a short leg keeps the pod in frame. */
     private static final double REVERSE_BLOCKS = 1.5;
 
-    private static final double SPEED = PodTuning.DEFAULT.movement().horizontalSpeed();
-    private static final int LEG_TICKS = ticksFor(LEG_BLOCKS, SPEED);
-    private static final int SHORT_LEG_TICKS = ticksFor(SHORT_LEG_BLOCKS, SPEED);
-    private static final int REVERSE_TICKS = ticksFor(REVERSE_BLOCKS, SPEED * PodSteeringTuning.DEFAULT.reverseShare());
+    private static final int LEG_TICKS = PodLegs.ticks(LEG_BLOCKS);
+    private static final int SHORT_LEG_TICKS = PodLegs.ticks(SHORT_LEG_BLOCKS);
+    private static final int REVERSE_TICKS =
+            PodLegs.ticks(REVERSE_BLOCKS, PodLegs.CRUISE * PodSteeringTuning.DEFAULT.reverseShare());
     private static final double START_X = X + 4.5;
     private static final double START_Z = Z - 9.5;
     /** A turn leg: a quarter turn at the steady 6 degrees a tick, and not a degree more once the key is let go. */
@@ -214,11 +214,6 @@ public class PodControlsScenario extends EvidenceScenario {
             context.runOnClient(client -> client.gui.toastManager().clear());
             screenshot(context, "pod-controls-bored-straight");
         }
-    }
-
-    /** Ticks to cover {@code blocks} at {@code speed} blocks a tick. */
-    private static int ticksFor(double blocks, double speed) {
-        return (int) Math.round(blocks / speed);
     }
 
     /** The directive toast of boarding slides over the frame for seconds: clear it, then record the frame. */

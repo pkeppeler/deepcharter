@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.PulseClock;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -55,6 +56,15 @@ public class GrainedCrustScenario extends EvidenceScenario {
     private static final int HALF_WIDTH = 5;
     private static final int HEIGHT = 8;
     private static final int TICKS_PER_FRAME = 6;
+    /** Where the pod sets off west across the pad, short of the grained wall. */
+    private static final int WEST_START = WALL_X - 3;
+    /**
+     * The drive west, in frames: it stops 3 blocks short of the room's west wall, so the pod never bites it
+     * (#1409). The pulse comes halfway along it.
+     */
+    private static final int WEST_FRAMES = PodLegs.frames(WEST_START - ROOM_WEST - 3, TICKS_PER_FRAME);
+
+    private static final int WEST_PULSE_LEAD = WEST_FRAMES * TICKS_PER_FRAME / 2;
     private static final int LIMIT_TICKS = 600;
     private static final float EAST = -90f;
     private static final float WEST = 90f;
@@ -300,11 +310,12 @@ public class GrainedCrustScenario extends EvidenceScenario {
                     "a stopped pod should lose " + 2 * squeezeHull + " in two pulses, it lost " + lostStopped);
         }
 
-        // Driven west across the pad (forward, turned to face west) from 20 ticks before a pulse, the same pod
+        // Driven west across the pad (forward, turned to face west) from half the drive before a pulse, the same pod
         // takes nothing.
-        singleplayer.getServer().runOnServer(server -> pod(server).setPos(WALL_X - 3, FLOOR_Y, Z + 0.5));
+        singleplayer.getServer().runOnServer(server -> pod(server).setPos(WEST_START, FLOOR_Y, Z + 0.5));
         int waited = 0;
-        while (singleplayer.getServer().computeOnServer(server -> PulseClock.ticksToPulse(level(server))) != 20) {
+        while (singleplayer.getServer().computeOnServer(server -> PulseClock.ticksToPulse(level(server)))
+                != WEST_PULSE_LEAD) {
             context.waitTicks(1); // tick-wait: polling the world clock for the moment to set off
             if (++waited > 2 * LayerTuning.DEFAULT.grainPulseTicks()) {
                 throw new AssertionError("the pulse never came round to the moment to set off");
@@ -316,10 +327,10 @@ public class GrainedCrustScenario extends EvidenceScenario {
         singleplayer.getServer().runOnServer(server -> podOnTheFloor(server).setYRot(WEST));
         context.runOnClient(client -> ClientSession.player(client).setYRot(WEST));
         context.getInput().holdKey(options -> options.keyUp);
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < WEST_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
-            if (i == 4) {
+            if (i == WEST_FRAMES / 2) {
                 screenshot(context, "grained-crust-moving");
             }
         }
