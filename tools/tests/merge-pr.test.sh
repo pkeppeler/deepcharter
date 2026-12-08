@@ -705,6 +705,16 @@ count "the check-run listing was read twice" "/check-runs?filter=all" 2
 run_script STUB_RUNS_FAILS=2 "STUB_RUNS_ERR=Get \"https://api.github.com/x\": net/http: TLS handshake timeout"
 exited "check runs read after two timeouts merge" 0
 printed "a retry says why" "failed (attempt 1 of 3, retrying)"
+# A body cut off mid-response is transient too (#2145): it cost batch #2144.
+run_script STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=unexpected end of JSON input" "STUB_RUNS=$(runs build:2:success tool-tests:2:success lint:3:failure)"
+printed "a check-run listing cut off once is retried and decides on the full listing" "lint (newest non-skipped run: failure)"
+count "the cut-off check-run listing was read twice" "/check-runs?filter=all" 2
+refusal "a rate-limited check-run listing refuses at once" "could not read every check run of abc123: gh: API rate limit exceeded (HTTP 429)" \
+  STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=gh: API rate limit exceeded (HTTP 429)"
+count "a rate-limited check-run listing is not retried" "/check-runs?filter=all" 1
+refusal "a secondary-limit 403 refuses at once" "could not read every check run of abc123: gh: You have exceeded a secondary rate limit (HTTP 403)" \
+  STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=gh: You have exceeded a secondary rate limit (HTTP 403)"
+count "a secondary-limit 403 is not retried" "/check-runs?filter=all" 1
 refusal "a bad GH_LIST_ATTEMPTS refuses with the reason" "could not read every check run of abc123: GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
   GH_LIST_ATTEMPTS=x
 refusal "a bad GH_LIST_SLEEP refuses with the reason" "GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
