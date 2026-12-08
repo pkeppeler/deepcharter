@@ -5,6 +5,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
@@ -53,6 +55,8 @@ import org.jspecify.annotations.Nullable;
 public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4";
+    /** The Fuel Is Life page on the climb home (#1275), which quotes what a climb of 100 m burns. */
+    private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5";
     /** The lava loop's page (#1667), which names the lining key as the player has it bound. */
     private static final String LAVA_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.3";
     /** The page on the hull's defences, which quotes the cells a coolant canister quenches. */
@@ -283,7 +287,8 @@ public final class HandbookScreen extends Screen {
 
     /**
      * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
-     * gives the tug's price (#1627), so a retune cannot leave the page behind, the lava loop's page the lining key
+     * gives the tug's price (#1627), so a retune cannot leave the page behind, the climb home's page what a climb of
+     * 100 m burns (#1275), the lava loop's page the lining key
      * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
      * its burn and radius (#1614).
      */
@@ -291,6 +296,10 @@ public final class HandbookScreen extends Screen {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
             return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
+        }
+        if (key.equals(CLIMB_PAGE)) {
+            return Component.translatable(
+                    key, ClimbHomeHint.litres(ReturnGauge.stockLitresPerHundredMetres()), ClimbHomeHint.PER_METRES);
         }
         if (key.equals(LAVA_PAGE)) {
             return Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));

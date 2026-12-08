@@ -682,7 +682,8 @@ public class UpgradeTerminalTest {
                 long spent = 0;
                 int tracks = 0;
                 for (ComponentTrack track : ComponentTrack.values()) {
-                    if (track.maxTier() < 2) {
+                    // The return gauge (#1275) is sold from tier 1: ReturnGaugeTest buys both its tiers.
+                    if (track.maxTier() < 2 || !track.crafted()) {
                         continue;
                     }
                     tracks++;
@@ -704,6 +705,31 @@ public class UpgradeTerminalTest {
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
                 }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /**
+     * #1275: the return gauge is a shop part from tier 1, as the passive listener is. Tier 1 is bought outright, tier 2
+     * is bought over it at its price less the trade-in, and the pod works the tier bought.
+     */
+    @GameTest
+    public void theReturnGaugeIsSoldFromTierOneAndTierTwoOverIt(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                ComponentTrack track = ComponentTrack.RETURN_GAUGE;
+                expectDone(helper, buy(scene, track, 1), "buying tier 1 of the return gauge");
+                long spent = UpgradeTuning.DEFAULT.price(track, 1);
+                expectEqual(helper, "tier 1 at its price", 10_000 - spent, balance(helper, scene));
+                expectEqual(helper, "tier 1 works", 1, PodComponents.effectiveTier(scene.pod(), track));
+                expectDone(helper, buy(scene, track, 2), "buying tier 2 of the return gauge over tier 1");
+                spent += UpgradeTuning.DEFAULT.priceOver(track, 2, 1);
+                expectEqual(helper, "tier 2 at its price over tier 1", 10_000 - spent, balance(helper, scene));
+                expectEqual(helper, "tier 2 works", 2, PodComponents.effectiveTier(scene.pod(), track));
                 helper.succeed();
             } finally {
                 clean(helper, scene);

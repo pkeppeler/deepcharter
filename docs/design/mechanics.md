@@ -3874,3 +3874,48 @@ A default build is not harder than on main: the part is new, and nothing else ch
 **Open questions.**
 - A sound to the navigator when a new contact is first heard (a soft tick, the navigator's ears only) would make the cue land at the moment without the eyes on the scope. It needs a sound of our own, so it is not built here.
 - Should the pilot see heard contacts on a solo Prospector, with nobody in the navigator seat? Not now: it is the navigator's part, as the ping is.
+
+## The return gauge (#1275, A)
+
+**Problem.** Running dry deep down is the classic Motherload death. The pilot sees the fuel bar and the depth and has to guess what the climb home costs, and a pod that strands on the way up looks to a new player like a broken game, not a spent climb (the show-the-cause rule).
+
+**The ladder.**
+1. **By hand (default).** No estimate on the gauge. The handbook's Fuel Is Life chapter (page 5) teaches the rule of thumb once: a climb burns about 0.56 L for each 100 m straight up with an empty bay, a little more with ore aboard, far more close to the rotor's lift. The figure is worked out from the same model as the mark (`ReturnGauge.stockLitresPerHundredMetres`), so a retune cannot leave the page behind. The first time a rider's pod ever runs low (the low-fuel beep's threshold) down in a layer, one chat line names the cause with the depth and what a climb of 100 m costs this pod as loaded, and says to turn back (`ClimbHomeHint`, one read mark per player, so once ever, not once per layer). The line sells the gauge only to a pod that has none. A pod too heavy to climb gets a line that says to dump ore instead.
+2. **Return gauge (this part, `ComponentTrack.RETURN_GAUGE`).** Tier 1 draws a **return mark** on the cockpit's fuel bar: the fuel the climb straight up to the colony's pad takes from here, at the pod's load, engine and soot now. Tier 2 adds a **point-of-no-return chime** (`DeepSound.FUEL_RETURN_CHIME`, two strokes of a small brass bell, the mod's own) when the tank falls to a quarter over the mark, and the mark flashes in the warning colour for two seconds as it sounds, so a pilot with the sound down still sees it. It chimes once per seat (a pilot who boards a pod already near its mark hears it at once), and again only after the tank has been back over half again the mark (a refuel, or a climb that shrank the mark), so a tank that wavers about the line does not chatter. A pod too heavy to climb at all has its mark at the bar's far end in the warning colour: no tank pays that climb.
+3. **Mastery (not built: a follow-up).** A later tank or chassis leaning that makes the climb cheap enough that the gauge matters less, and a one-shot emergency consumable (a climb charge, or a flare beacon for a tow) so a misjudged climb is not a hard death.
+
+**How the mark is worked out.** The server works it out every half second for each pod with a working gauge (`ReturnGauge.refresh`), since only the server knows the colony, and syncs it (`return_mark`, a versioned, synced, unsaved attachment). It steps the pod's own climb rule tick by tick from rest: the held rotor's push (`PodMovement.thrust` at the lift the load leaves), gravity and the drag (`PodTuning.Movement.fall`), capped at the climb speed, and once the speed settles counts the rest at that speed; each tick burns the moving rate times the soot's burn multiplier, as `PodFuel.tick` burns a flying pod. So the mark and the pod cannot drift apart, and `ReturnGaugeTest` holds it to the real pod. Home is one block over the colony pad's ground; a pod outside the colony's level (the overworld) or before the colony is built has no mark.
+
+**What it does not count, said on the terminal's note and the handbook page (A).** It prices one climb: straight up an open bore on the held rotor alone, the cheapest way home. Each other way up costs more, and the player is told so:
+- *A sprint.* W with sprint burns `PodSteeringTuning.sprintBurn` times the moving rate in the air and climbs no faster (`PodSprint`). Pricing it would make the mark jump each time the key goes down, and a pilot who sprints the climb chose the dearer way up.
+- *The drill.* A climb that bores into rock on the way, an up-slanted bore or a ceiling of ore, burns the drilling rate (`PodFuel.activity` checks the drill before the rotor). The mark cannot know what rock the way up holds.
+- *A shaft that has caved in or flooded since,* which must be dug again.
+- *The drive across the surface to the pad.*
+
+**The issue's open questions.**
+- *The drill's drain while climbing (A).* A climb through open air never drills, so the mark has no drill term; a climb that bores on the way burns the drilling rate, and the mark says it does not count it (above).
+- *Co-op (A).* The pilot sees the mark and hears the chime; a passenger does not. The mark is drawn on the fuel bar and the chime follows the low-fuel beep, and both are the pilot's alone (`PodSeat.showsPodStatus`): a navigator has the sonar, not the pod's gauges. So the mark adds no new rule for who sees what, and a crew calls the turn as it already calls the low-fuel beep, by the pilot saying so. The synced mark reaches every client, so a later change that gives a crew seat the gauges gives it the mark too. The one-time chat line goes to every rider in survival, since it teaches and it is the rider's first time, not the seat's.
+
+**The slot (A).** The issue proposed an instrument or component slot, competing with the scanner and the sounder. The pod has no slot budget: every track has its own fitting. Building one is a larger, harder-to-reverse change to every part, so this part costs money only, like every other part, and the slot competition is left to a later issue if the play-test wants it.
+
+**A shop part (A).** No crafted tier 1: tier 1 is sold at the upgrade terminal, as the passive listener's is ([ADR 0199](../adr/0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md), which partly supersedes ADR 0145's "the one part"). A gauge is an instrument bought for a deep run, not a bootstrap part, and a recipe would need a material the first layers do not yet ask for.
+
+**Trade-offs.** The price ($500 for tier 1, $1,250 for tier 2), for an answer the player can work out by hand from the depth and the rule of thumb. It is readable, not a guarantee.
+
+**Pacing, in player units.** *Measured*: asserted in `ReturnGaugeTest`, which rests a stock Mole at the foot of an open shaft in layer 1 and holds the rotor to the top. *Modelled*: worked out from the same climb model, not run.
+
+| Row | Value | |
+|---|---|---|
+| Climb of 30, 90, 170 blocks, empty bay | mark 0.170, 0.499, 0.941 L; burned 0.170, 0.500, 0.941 L | measured |
+| The same climbs, load 25 of the climb limit's 50 | mark 0.174, 0.505, 0.945 L; burned the same to 0.001 L | measured |
+| The same climbs, load 45 (the most a stock Mole climbs with) | mark 0.235, 0.565, 1.007 L; burned the same to 0.001 L | measured |
+| Mark against fuel burned | within 0.02% in every case; the bar is 10% | measured |
+| Rule of thumb | 0.56 L for each 100 m, empty | measured (the 90-block climb, 0.50 L) |
+| Climb home from layer 1's floor (about 320 m) | about 1.8 L, 18% of a stock tank | modelled |
+| From layer 2's floor (about 580 m) | about 3.2 L, 32% of a stock tank, 19% of a tier 2 tank | modelled |
+| From layer 3's floor (about 830 m) | about 4.6 L, 46% of a stock tank, 27% of a tier 2 tank | modelled |
+| Price | tier 1 $500, a tier 2 part's price, held to 0.5 to 2 layer 2 runs of a Mole with tier 2 parts; tier 2 $1,250 over it less the trade-in, at most 4 such runs | measured (`EconomyAffordabilityTest`, from `EarlyRunModel`) |
+
+A default build is not harder than on main: the hint and the handbook page only tell, and the part is new.
+
+**Knobs.** `UpgradeTuning` (`RETURN_GAUGE`: the prices), `FuelTuning.returnGauge` (`chimeHeadroom` 0.25, `rearmHeadroom` 0.5), `ReturnGauge.REFRESH_TICKS` (10), `ClimbHomeHint.PER_METRES` (100), the mark's colour in `theme/cockpit.json` (`returnColor`).

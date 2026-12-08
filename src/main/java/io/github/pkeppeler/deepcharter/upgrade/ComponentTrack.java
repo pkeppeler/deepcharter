@@ -16,6 +16,7 @@ import net.minecraft.util.StringRepresentable;
  * upgrade terminal sells tier 2 and up, each over the tier below ({@link TierRefusal#of}, #1610). The passive listener
  * (#1028) is the exception: a shop part whose one tier the terminal sells ({@link #crafted}). The find set rewards
  * (#1878) are units no recipe makes and no terminal sells ({@link Source#FIND_SET}): a plinth or a vault gives them.
+ * The return gauge (#1275) is the other shop part.
  */
 public enum ComponentTrack implements StringRepresentable {
     DRILL("drill", 6),
@@ -49,7 +50,12 @@ public enum ComponentTrack implements StringRepresentable {
      * shows what the listener hears on the scanner, with each creature's kind, and the listener hears farther. One
      * tier, never sold or crafted ({@link #source}).
      */
-    FOSSIL_SENSOR("fossil_sensor", 1);
+    FOSSIL_SENSOR("fossil_sensor", 1),
+    /**
+     * The return gauge (#1275, {@code ReturnGauge}): tier 1 marks on the fuel gauge the fuel the climb to the colony's
+     * pad takes, tier 2 adds a chime as the tank nears that mark. Sold at the terminal from tier 1, never crafted.
+     */
+    RETURN_GAUGE("return_gauge", 2);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -85,7 +91,7 @@ public enum ComponentTrack implements StringRepresentable {
     /** Where a part of the track's tier 1 comes from: the user's decision of 2026-12-04 sells the listener's, #1028. */
     public Source source() {
         return switch (this) {
-            case LISTENER -> Source.SOLD;
+            case LISTENER, RETURN_GAUGE -> Source.SOLD;
             case STRONGBOX, FOSSIL_SENSOR -> Source.FIND_SET;
             case DRILL,
                     HULL,
@@ -108,7 +114,8 @@ public enum ComponentTrack implements StringRepresentable {
 
     /**
      * True when tier 1 of the track is a unit fitted by use, which the terminal does not sell: a crafted unit (ADR
-     * 0053), or a find set's (#1878). False for the passive listener alone, a shop part (#1028).
+     * 0053), or a find set's (#1878). False for the shop parts: the passive listener (#1028) and the return gauge
+     * (#1275).
      */
     public boolean crafted() {
         return source() != Source.SOLD;

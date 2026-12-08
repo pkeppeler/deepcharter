@@ -6,7 +6,7 @@ status: accepted
 
 Extends [ADR 0048](0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md) (the scanner unit) and builds on [ADR 0047](0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md) (the bootstrap's metal is salvage) and [ADR 0010](0010-pod-stats-are-a-modifier-pipeline.md) (parts move a pod's stats). Issue #536. The user decided the rule on 2026-10-12: every first-tier pod part is crafted, not bought, and tier 2 and up stay purchases. The recipes and costs are the implementer's, under the creative liberty of `designing-mechanics`.
 
-*Partly superseded by [ADR 0145](0145-the-passive-listener-is-the-one-part-whose-tier-1-is-sold-and-it-needs-a-navigator-seat.md) (#1028): the passive listener's tier 1 is sold, not crafted.*
+*Partly superseded by [ADR 0145](0145-the-passive-listener-is-the-one-part-whose-tier-1-is-sold-and-it-needs-a-navigator-seat.md) (#1028): the passive listener's tier 1 is sold, not crafted.* *And by [ADR 0199](0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md) (#1275): so is the return gauge's.*
 
 ## Decision
 

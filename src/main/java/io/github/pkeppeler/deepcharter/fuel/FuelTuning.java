@@ -14,6 +14,7 @@ import java.util.List;
  * @param weight        what a solid fuel weighs, in pod units, so a pack of it slows a person and cuts a pod's lift as
  * ore does
  * @param soot          the fouling of the engine by solid fuel
+ * @param returnGauge   when the return gauge's tier 2 chimes (#1275)
  */
 public record FuelTuning(
         long pricePerLitre,
@@ -21,14 +22,35 @@ public record FuelTuning(
         float reserveLitres,
         int solidStack,
         Weight weight,
-        Soot soot) {
+        Soot soot,
+        Return returnGauge) {
     public static final FuelTuning DEFAULT = new FuelTuning(
             1,
             List.of(1, 5, 10),
             25f,
             16,
             new Weight(0.6f, 0.4f, 0.5f),
-            new Soot(3f, 12f, 0.5f, 0.5f, 0.3f, 2f, 10, 1200, 11f));
+            new Soot(3f, 12f, 0.5f, 0.5f, 0.3f, 2f, 10, 1200, 11f),
+            new Return(0.25f, 0.5f));
+
+    /**
+     * The return gauge's point-of-no-return chime (#1275). It chimes once as the tank falls to {@code chimeHeadroom}
+     * over the fuel the climb home takes, and again only after the tank has been back over {@code rearmHeadroom} (a
+     * refuel, or a climb that shrank the mark), so it never chatters on a tank that wavers about the line. A quarter
+     * over the mark leaves a pilot who turns at once the slack of a slow start, a wrong turn or a few more slabs.
+     *
+     * @param chimeHeadroom the share over the mark at and under which it chimes
+     * @param rearmHeadroom the share over the mark the tank must pass before it chimes again
+     */
+    public record Return(float chimeHeadroom, float rearmHeadroom) {
+        public Return {
+            if (!(chimeHeadroom > 0 && rearmHeadroom > chimeHeadroom)) {
+                throw new IllegalArgumentException(
+                        "the chime must sound over the mark and re-arm above where it sounds, got " + chimeHeadroom
+                                + ", " + rearmHeadroom);
+            }
+        }
+    }
 
     /** Mass of one item of each solid fuel. */
     public record Weight(float coal, float charcoal, float biofuel) {

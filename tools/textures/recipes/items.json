@@ -398,6 +398,24 @@
       "......mm",
       ".....kmmk",
       "....kkkkkk"]}},
+    "item/part_return_gauge": {"template": "sprite", "args": {"legend": {
+      "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "e": "cold.1", "N": "signal.4", "n": "signal.3", "B": "brass.4", "b": "brass.3"}, "rows": [
+      "",
+      ".....hhhhhh",
+      "...hhlllllldd",
+      "..hleeeeNeeeld",
+      "..hleeeeneeeld",
+      ".hleeeeeeeeeeld",
+      ".hleeeeeeeeBeld",
+      ".hleeeeeeeBeeld",
+      ".hleeeeeeBeeeld",
+      ".hleeeeembeeeld",
+      ".hleeeeeeeeeeld",
+      "..hleeeeeeeeld",
+      "...mllllllllmd",
+      ".....kkkkkkd",
+      "......kbbk",
+      ".....kkkkkk"]}},
     "item/part_scanner": {"template": "sprite", "args": {"legend": {
       "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "e": "cold.1", "E": "cold.3", "F": "cold.5", "b": "brass.4"}, "rows": [
       "",

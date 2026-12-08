@@ -144,6 +144,7 @@ public class EconomyAffordabilityTest {
         LOGGER.info("[economy] stock Mole, layer 1 topsoil: {}", stockRunInLayerOne());
         for (ComponentTrack track : ComponentTrack.values()) {
             // The passive listener's tier 1 is sold (#1028): thePassiveListenerCostsALayerThreePriceInProspectorRuns.
+            // So is the return gauge's (#1275, ADR 0199): theReturnGaugeCostsALayerTwoPriceInMoleRuns.
             if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
                 throw failure(
                         helper,
@@ -298,6 +299,50 @@ public class EconomyAffordabilityTest {
                     prospector.net(),
                     LISTENER_RUNS_MIN,
                     LISTENER_RUNS_MAX);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The return gauge (#1275, ADR 0199) is a layer 2 buy, where the climb home first takes a real share of a tank:
+     * tier 1 in this band of layer 2 runs of a Mole with tier 2 parts, so it is not a layer 1 price and not one saved
+     * for, and tier 2, the chime, in at most {@value #RETURN_GAUGE_TIER_TWO_RUNS} more.
+     */
+    private static final double RETURN_GAUGE_RUNS_MIN = 0.5;
+
+    private static final double RETURN_GAUGE_RUNS_MAX = 2.0;
+    private static final int RETURN_GAUGE_TIER_TWO_RUNS = 4;
+
+    @GameTest
+    public void theReturnGaugeCostsALayerTwoPriceInMoleRuns(GameTestHelper helper) {
+        Run mole = upgradedRunInLayerTwo();
+        long tierOne = UpgradeTuning.DEFAULT.price(ComponentTrack.RETURN_GAUGE, 1);
+        long tierTwo = UpgradeTuning.DEFAULT.priceOver(ComponentTrack.RETURN_GAUGE, 2, 1);
+        double runs = tierOne / mole.net();
+        LOGGER.info(
+                "[economy] return gauge ${}: {} Mole layer 2 runs of ${}; tier 2 over it ${}: {} runs",
+                tierOne,
+                String.format("%.2f", runs),
+                Math.round(mole.net()),
+                tierTwo,
+                mole.toAfford(tierTwo));
+        if (runs < RETURN_GAUGE_RUNS_MIN || runs > RETURN_GAUGE_RUNS_MAX) {
+            throw failure(
+                    helper,
+                    "the return gauge costs $%d, %.2f Mole layer 2 runs of $%.0f; the band is %.1f to %.1f",
+                    tierOne,
+                    runs,
+                    mole.net(),
+                    RETURN_GAUGE_RUNS_MIN,
+                    RETURN_GAUGE_RUNS_MAX);
+        }
+        if (mole.toAfford(tierTwo) > RETURN_GAUGE_TIER_TWO_RUNS) {
+            throw failure(
+                    helper,
+                    "the return gauge's tier 2 costs $%d over tier 1, %d Mole layer 2 runs; at most %d are allowed",
+                    tierTwo,
+                    mole.toAfford(tierTwo),
+                    RETURN_GAUGE_TIER_TWO_RUNS);
         }
         helper.succeed();
     }

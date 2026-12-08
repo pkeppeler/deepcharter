@@ -234,7 +234,7 @@ public record UpgradeTuning(
         // between the tier 2 scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
         tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 750L)));
         // Invented (#1028): the passive listener has no stock part, one tier, 1 for "fitted"; what it hears is in
-        // ListeningTuning. It is the one track whose tier 1 is sold (the user's decision of 2026-12-04), and it is a
+        // ListeningTuning. It was the first track whose tier 1 is sold (the user's decision of 2026-12-04), and it is a
         // layer 3 buy for a Prospector crew, so its price is held by EconomyAffordabilityTest to a band of the run of a
         // Prospector with tier 3 parts, the pod that has the navigator seat it needs.
         tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
@@ -242,6 +242,11 @@ public record UpgradeTuning(
         // sells them.
         tracks.put(ComponentTrack.STRONGBOX, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         tracks.put(ComponentTrack.FOSSIL_SENSOR, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
+        // Invented (#1275): the return gauge has no stock part and no crafted tier, so tier 1 is sold. Its value is the
+        // tier number; what each does is in ReturnGauge. Tier 1, $500, is priced with the other tier 2 parts, a layer
+        // 2 buy, where a climb home first takes a real share of the tank; tier 2, the chime, takes the standard
+        // ladder's next price. Both fit a Mole (cap 2).
+        tracks.put(ComponentTrack.RETURN_GAUGE, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 500L, 1250L)));
         return tracks;
     }
 }
