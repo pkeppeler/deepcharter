@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.UUID;
@@ -19,8 +20,11 @@ public class TowLineAirScenario extends EvidenceScenario {
     private static final int Z = 1500;
     private static final int FLOOR_Y = SKY_SLAB_Y;
     private static final double CRUISE_HEIGHT = 9;
-    /** Ticks of each leg of the flight, and of the hover after it. */
-    private static final int LEG_TICKS = 50;
+    /**
+     * Ticks of each leg of the flight, 10 blocks inside the cleared space that reaches Z - 14 and Z + 60 (#1409), and
+     * of the hover after it.
+     */
+    private static final int LEG_TICKS = PodLegs.ticks(10);
 
     private static final int HOVER_TICKS = 30;
     private static final int GROUND_FRAMES = 8;

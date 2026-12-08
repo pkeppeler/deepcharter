@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Objects;
@@ -40,15 +41,19 @@ public class TowingScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    private static final int DRIVE_TICKS = 40;
+    /** The tower's drive south along the slab, which ends at Z + 12 (#1409). */
+    private static final double DRIVE_BLOCKS = 8;
+
+    private static final int DRIVE_TICKS = PodLegs.ticks(DRIVE_BLOCKS);
     private static final int TICKS_PER_FRAME = 4;
     private static final int DRILL_TICKS_PER_FRAME = 16;
     private static final int MAX_DRILL_TICKS = 900;
     private static final double DRILL_DEPTH = 5;
     /** The watcher starts level with the tower and then follows it along the slab, so both pods stay in the frame while they drive. */
     private static final double WATCH_START_Z = Z - 4.5;
+    /** Where the drive ends, over the shaft the tower bores. */
+    private static final double WATCH_SHAFT_Z = WATCH_START_Z + DRIVE_BLOCKS;
 
-    private static final double WATCH_SHAFT_Z = Z + 3.5;
     private static final String NO_NAME_TAGS = "no-name-tags";
     private static final float WATCH_WEST = 90f;
     private static final float WATCH_PITCH = 15f;
@@ -149,7 +154,7 @@ public class TowingScenario extends EvidenceScenario {
         fill(level, X + PLATFORM_FROM, X + PLATFORM_TO, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         watch(level, two, WATCH_START_Z, WATCH_PITCH);
         hideNameTags(level, two);
-        Vec3 at = new Vec3(X - 0.5, FLOOR_Y, Z - 4.5);
+        Vec3 at = new Vec3(X - 0.5, FLOOR_Y, WATCH_START_Z);
         two.mock().teleportTo(level, at, 0, 0);
         PodEntity tower = spawn(level, at, "TOWER");
         PodEntity towed = spawn(level, at.add(-2, 0, -1), "TOWED");
