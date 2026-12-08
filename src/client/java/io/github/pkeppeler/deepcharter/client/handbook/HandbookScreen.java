@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -29,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -66,6 +68,8 @@ public final class HandbookScreen extends Screen {
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
+    /** The gap before a row's stamp (DONE, NEW). */
+    private static final int STAMP_GAP = 4;
     /** The label of the intro's tab: the chapters' tabs carry their numbers. */
     private static final String INTRO_TAB = "i";
 
@@ -80,6 +84,9 @@ public final class HandbookScreen extends Screen {
             return x >= left && x < right && y >= top && y < bottom;
         }
     }
+
+    /** A one-line row of the sheet: the line drawn, and how many pixels its uncut form runs past the row. */
+    private record Row(String line, int over) {}
 
     /** One line of a contents page: the box it fills, and the page a click on it goes to. */
     public record ContentsEntry(int page, int left, int top, int right, int bottom) {
@@ -881,7 +888,7 @@ public final class HandbookScreen extends Screen {
         y = PaperDraw.wrapped(graphics, font, tr("slip.charter", charter), textLeft, y, textWidth, tuning().inkColor())
                 + tuning().paragraphGap() * 2;
         PaperDraw.wrapped(graphics, font, tr("slip.note"), textLeft, y, textWidth, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.slip.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.slip.margin");
         PaperDraw.stamp(graphics, font, tr("slip.stamp"), centerX(), bottom() - 28, 6, tuning().stampColor());
     }
 
@@ -901,7 +908,7 @@ public final class HandbookScreen extends Screen {
                 + tuning().paragraphGap();
         PaperDraw.centered(
                 graphics, font, tr("letter.signature"), textLeft + textWidth * 3 / 4, y, 1, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.letter.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.letter.margin");
     }
 
     /**
@@ -957,16 +964,9 @@ public final class HandbookScreen extends Screen {
                     : chapter.visibility() == HandbookVisibility.FULL && !isRead.test(chapter.id())
                             ? tr("contents.new")
                             : null;
-            int statusWidth = status == null ? 0 : font.width(status) + 4;
-            String line = tr(
-                            "contents.entry",
-                            chapter.number(),
-                            chapter.chapter().title())
-                    .getString();
-            int lineWidth = textWidth - statusWidth;
-            if (font.width(PaperDraw.ink(Component.literal(line), tuning().inkColor())) > lineWidth) {
-                line = font.plainSubstrByWidth(line, lineWidth - font.width("...")) + "...";
-            }
+            // lang-fit: contents_row
+            String line = contentsRow(chapter.number(), chapter.chapter().title(), status)
+                    .line();
             graphics.text(
                     font,
                     PaperDraw.ink(Component.literal(line), tuning().inkColor()),
@@ -978,12 +978,115 @@ public final class HandbookScreen extends Screen {
                 graphics.text(
                         font,
                         PaperDraw.ink(status, tuning().stampColor()),
-                        textLeft + textWidth - statusWidth + 4,
+                        textLeft + textWidth - stampWidth(status) + STAMP_GAP,
                         y,
                         Colors.opaque(tuning().stampColor()),
                         false);
             }
         }
+    }
+
+    /** The room a row's stamp (DONE, NEW) takes at its right, with the gap before it; none without one. */
+    private int stampWidth(@Nullable Component stamp) {
+        return stamp == null ? 0 : font.width(stamp) + STAMP_GAP;
+    }
+
+    private int inkWidth(String line) {
+        return font.width(PaperDraw.ink(Component.literal(line), 0));
+    }
+
+    /** {@code line} as it fits {@code room}: whole, or cut with dots. */
+    private String cut(String line, int room) {
+        return inkWidth(line) <= room ? line : font.plainSubstrByWidth(line, room - font.width("...")) + "...";
+    }
+
+    /**
+     * The contents entry of chapter {@code number}, titled {@code title}, beside {@code stamp}: "9. Title". A sheet too
+     * narrow for that drops the number before it cuts the title, since the chapter's tab carries the number.
+     */
+    private Row contentsRow(int number, Component title, @Nullable Component stamp) {
+        int room = textWidth - stampWidth(stamp);
+        String whole = tr("contents.entry", number, title).getString();
+        if (inkWidth(whole) <= room) {
+            return new Row(whole, inkWidth(whole) - room);
+        }
+        String bare = title.getString();
+        return new Row(cut(bare, room), inkWidth(bare) - room);
+    }
+
+    /** The Notes list's row of the Note labelled {@code label}, titled {@code title}, beside {@code stamp}. */
+    private Row noteRow(String label, Component title, @Nullable Component stamp) {
+        String whole = tr("notes.entry", label, title).getString();
+        int room = textWidth - stampWidth(stamp);
+        return new Row(cut(whole, room), inkWidth(whole) - room);
+    }
+
+    /** How chapter {@code number}'s contents entry, titled {@code title}, fits beside the widest stamp it can carry. */
+    // test-seam: the lang-fit gate (#1559) measures every chapter title against the row the screen lays out
+    public TextFit contentsRowFit(int number, Component title) {
+        int over = Stream.of(tr("contents.done"), tr("contents.new"))
+                .mapToInt(stamp -> contentsRow(number, title, stamp).over())
+                .max()
+                .orElseThrow();
+        return new TextFit(over, "a contents row " + textWidth + " px wide, less its DONE or NEW");
+    }
+
+    /** How Note {@code note}'s row, titled {@code title}, fits beside its NEW stamp. */
+    // test-seam: the lang-fit gate (#1559) measures every Note title against the row the screen lays out
+    public TextFit noteRowFit(Identifier note, Component title) {
+        return new TextFit(
+                noteRow(Notes.label(note), title, tr("notes.new")).over(),
+                "a Notes row " + textWidth + " px wide, less its NEW");
+    }
+
+    /** How margin note {@code note} fits the margin column, above Back and Next. */
+    // test-seam: the lang-fit gate (#1559) measures every margin note against the column the screen lays out
+    public TextFit marginFit(Component note) {
+        if (marginWidth <= 0) {
+            return TextFit.NOT_DRAWN;
+        }
+        int depth = PaperDraw.wrappedHeight(font, note, marginLineWidth()) - 1;
+        return new TextFit(
+                marginTop() + depth - marginBottom(),
+                "a margin column " + marginLineWidth() + " px wide and " + (marginBottom() - marginTop()) + " px deep");
+    }
+
+    /** How directive {@code text} fits a clickable step box of the quest map, open or done. */
+    // test-seam: the lang-fit gate (#1559) measures every directive against the step box the screen lays out
+    public TextFit stepFit(Component text) {
+        int boxWidth = QuestMap.boxWidth(mapWidth());
+        int over = Stream.of(false, true)
+                .mapToInt(done -> QuestMap.stepOverflow(font, QuestMap.stepText(text, done), boxWidth))
+                .max()
+                .orElseThrow();
+        return new TextFit(
+                over,
+                "a step box " + boxWidth + " px wide that shows "
+                        + QuestMapTuning.current().stepMaxLines() + " lines");
+    }
+
+    /**
+     * How the index card of step {@code step} of chapter {@code number} fits: its foot above the sheet's, and its
+     * head's "Step N" clear of the page link.
+     */
+    // test-seam: the lang-fit gate (#1559) measures every directive against the card that shows it whole
+    public TextFit indexCardFit(int number, Identifier step) {
+        HandbookPage.Chapter chapter = chapterPage(number);
+        HandbookChapter.Entry entry = chapter.chapter().directives().stream()
+                .filter(directive -> directive.id().equals(step))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("chapter " + number + " has no step " + step));
+        QuestMap.Card card = indexCard(chapter, entry);
+        int sheetBottom = paperTop + paperHeight;
+        int labelRight = card.box().x()
+                + QuestMapTuning.current().cardInset()
+                + font.width(PaperDraw.ink(tr("quest.step", card.stepNumber()), 0));
+        return new TextFit(
+                Math.max(
+                        card.box().bottom() - sheetBottom,
+                        labelRight - card.link().x()),
+                "a card " + card.box().w() + " px wide whose foot ends by the sheet's at " + sheetBottom
+                        + ", its Step label clear of its page link");
     }
 
     private int chapterNumberAt(int pageIndex) {
@@ -1052,7 +1155,7 @@ public final class HandbookScreen extends Screen {
         int top = SheetFlow.draw(graphics, flow.heading(), paperTop + tuning().topMargin());
         SheetFlow.draw(graphics, SheetFlow.sheet(flow.body(), sheetStarts.get(index), onSheet), top);
         if (onSheet == 0) {
-            margin(graphics, flow.marginKey(), paperTop + tuning().contentTop() * 2);
+            margin(graphics, flow.marginKey());
         }
     }
 
@@ -1195,7 +1298,10 @@ public final class HandbookScreen extends Screen {
     }
 
     private QuestMap.Card indexCard(HandbookPage.Chapter chapter) {
-        HandbookChapter.Entry step = QuestMap.shown(chapter, memory.picked(chapter.number()));
+        return indexCard(chapter, QuestMap.shown(chapter, memory.picked(chapter.number())));
+    }
+
+    private QuestMap.Card indexCard(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
         return QuestMap.card(
                 font,
                 step,
@@ -1356,7 +1462,8 @@ public final class HandbookScreen extends Screen {
         }
         if (full) {
             HandbookChapter.Entry step = QuestMap.shown(chapter, memory.picked(chapter.number()));
-            QuestMap.Card card = indexCard(chapter);
+            QuestMap.Card card = indexCard(chapter, step);
+            // lang-fit: index_card
             QuestMap.drawCard(
                     graphics,
                     font,
@@ -1408,7 +1515,7 @@ public final class HandbookScreen extends Screen {
                         tuning().inkColor())
                 + tuning().paragraphGap();
         PaperDraw.wrapped(graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.appendix.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.appendix.margin");
         PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());
     }
 
@@ -1528,11 +1635,8 @@ public final class HandbookScreen extends Screen {
             boolean unread = noteUnread(note.id());
             int color = unread ? tuning().inkColor() : tuning().faintInkColor();
             Component status = unread ? tr("notes.new") : null;
-            int statusWidth = status == null ? 0 : font.width(status) + 4;
-            String line = tr("notes.entry", label(note), note.title()).getString();
-            if (font.width(PaperDraw.ink(Component.literal(line), color)) > textWidth - statusWidth) {
-                line = font.plainSubstrByWidth(line, textWidth - statusWidth - font.width("...")) + "...";
-            }
+            // lang-fit: note_row
+            String line = noteRow(label(note), note.title(), status).line();
             graphics.text(
                     font,
                     PaperDraw.ink(Component.literal(line), color),
@@ -1544,7 +1648,7 @@ public final class HandbookScreen extends Screen {
                 graphics.text(
                         font,
                         PaperDraw.ink(status, tuning().stampColor()),
-                        textLeft + textWidth - statusWidth + 4,
+                        textLeft + textWidth - stampWidth(status) + STAMP_GAP,
                         row.top() + 1,
                         Colors.opaque(tuning().stampColor()),
                         false);
@@ -1596,23 +1700,39 @@ public final class HandbookScreen extends Screen {
     }
 
     /** A previous miner's note in pencil, in the margin column, if the sheet has one and the language file has a note for it. */
-    private void margin(GuiGraphicsExtractor graphics, String key, int y) {
+    private void margin(GuiGraphicsExtractor graphics, String key) {
         if (marginWidth <= 0 || !Language.getInstance().has(key)) {
             return;
         }
+        int y = marginTop();
         graphics.fill(
                 marginLeft - 2,
                 y - 2,
                 marginLeft - 1,
-                paperTop + paperHeight - tuning().buttonHeight() - 14,
+                marginBottom(),
                 Colors.withAlpha(tuning().marginInkColor(), tuning().marginRuleAlpha()));
+        // lang-fit: margin_note
         PaperDraw.wrapped(
                 graphics,
                 font,
                 Component.translatable(key),
                 marginLeft + 2,
                 y,
-                marginWidth - 4,
+                marginLineWidth(),
                 tuning().marginInkColor());
+    }
+
+    /** Where a margin note's first line is drawn. */
+    private int marginTop() {
+        return paperTop + tuning().contentTop() * 2;
+    }
+
+    /** Where the margin column's rule ends, above Back and Next: a note's last line ends above it. */
+    private int marginBottom() {
+        return paperTop + paperHeight - tuning().buttonHeight() - 14;
+    }
+
+    private int marginLineWidth() {
+        return marginWidth - 4;
     }
 }
