@@ -179,8 +179,23 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
      */
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
+        context.runOnClient(client -> {
+            int width = client.getWindow().getGuiScaledWidth();
+            int height = client.getWindow().getGuiScaledHeight();
+            require(
+                    CockpitHud.seated(client).isPresent() == cockpit,
+                    "the window's GUI " + width + " x " + height + (cockpit ? " has" : " has not") + " the cockpit up");
+            Map<String, Box> hud = critical(client, width, height);
+            if (cockpit) {
+                require(hud.containsKey("hull and alert lamps"), "the cockpit HUD has lamps to keep clear of");
+                if (width <= COCKPIT_GUIS[1][0]) {
+                    requireTheOldSlotWasWrong(width, hud);
+                }
+            }
+            require(!hudText(client).isEmpty(), "the mod's HUD parts draw some text " + when);
+        });
         StepToast[] toast = {null};
-        String[] last = {"never placed"};
+        String[] last = {"never shown"};
         context.runOnClient(client -> {
             toast[0] = StepToast.of(Component.literal(step));
             client.gui.toastManager().addToast(toast[0]);
@@ -188,59 +203,21 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         // A wait, not one look: a slip cleared just now counts for toastStaleMillis, and one under it moves up after.
         ClientWait.until(
                 context,
-                "the step popup " + when + " drawn inside its box, where StepToast.place puts it",
+                "the step popup " + when + " drawn inside its box, where StepToast.place puts it, clear of the HUD",
                 client -> {
-                    Optional<String> problem = drawnWherePlaced(client, toast[0], step);
+                    Optional<String> problem =
+                            drawnWherePlaced(client, toast[0], step).or(() -> coveredHud(client, toast[0]));
                     // Sliding out or gone, it is not where it was placed: name what was wrong while it showed.
-                    if (toast[0].getWantedVisibility() == Toast.Visibility.SHOW) {
-                        last[0] = problem.orElse("");
+                    if (problem.isPresent() && toast[0].getWantedVisibility() == Toast.Visibility.SHOW) {
+                        last[0] = problem.get();
                     }
                     return problem.isEmpty();
                 },
                 client -> last[0]);
-        context.runOnClient(client -> {
-            int width = client.getWindow().getGuiScaledWidth();
-            int height = client.getWindow().getGuiScaledHeight();
-            require(
-                    CockpitHud.seated(client).isPresent() == cockpit,
-                    "the window's GUI " + width + " x " + height + (cockpit ? " has" : " has not") + " the cockpit up");
-            drawnWherePlaced(client, toast[0], step).ifPresent(problem -> {
-                throw new AssertionError("the step popup " + when + ": " + problem);
-            });
-            Box slip = box(toast[0].placement().orElseThrow());
-            Map<String, Box> hud = critical(client, width, height);
-            requireClear("the step popup " + when + " at " + width + " x " + height, slip, hud);
-            for (HudKeepClear.Rect kept : HudKeepClear.rects(client, width, height)) {
-                require(
-                        !ClientChecks.overlaps(slip, box(kept)),
-                        "the step popup " + when + " at " + slip + " covers the registered keep-clear '" + kept.what()
-                                + "' at " + box(kept));
-            }
-            if (cockpit) {
-                require(hud.containsKey("hull and alert lamps"), "the cockpit HUD has lamps to keep clear of");
-                if (width <= COCKPIT_GUIS[1][0]) {
-                    requireTheOldSlotWasWrong(width, hud);
-                }
-            }
-            List<Drawn> hudText = hudText(client);
-            require(!hudText.isEmpty(), "the mod's HUD parts draw some text " + when);
-            for (Drawn text : hudText) {
-                require(
-                        !ClientChecks.overlaps(slip, text.box()),
-                        "the step popup " + when + " at " + slip + " covers the HUD text '" + text.shortText() + "' at "
-                                + text.box());
-            }
-        });
         context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
-    /**
-     * What is wrong with where the manager draws {@code toast} now, or empty: its text is inside the box {@link
-     * StepToast#placement} gives, and that box is where {@link StepToast#place} puts it. The manager draws it here,
-     * which places the slip again, so the slip, the HUD's rects and the other step popups on screen are of one moment
-     * (#2111). It keeps clear of those popups too: a campaign step's popup on screen first sits above it. The text the
-     * manager draws for this toast is its step's words and whatever else lands on its box, its heading.
-     */
+    /** Draws the manager and judges {@code toast} in this client task: it and what it avoids, of one moment (#2111). */
     private static Optional<String> drawnWherePlaced(Minecraft client, StepToast toast, String step) {
         List<Drawn> drawn = DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics));
         Optional<HudKeepClear.Rect> placed = toast.placement();
@@ -274,6 +251,35 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                 ? Optional.empty()
                 : Optional.of("drawn at " + slip + ", not where StepToast.place puts it, " + expected + ", clear of "
                         + avoid + "; the toast manager moved it");
+    }
+
+    /**
+     * The parts of the HUD under the placed {@code toast}, or empty: the HUD worked out here from the theme, the
+     * registered keep-clear rects, and the text the real HUD layers draw.
+     */
+    private static Optional<String> coveredHud(Minecraft client, StepToast toast) {
+        Box slip = box(toast.placement().orElseThrow());
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        List<String> covered = new ArrayList<>();
+        critical(client, width, height).forEach((part, box) -> {
+            if (ClientChecks.overlaps(slip, box)) {
+                covered.add("the " + part + " at " + box);
+            }
+        });
+        for (HudKeepClear.Rect kept : HudKeepClear.rects(client, width, height)) {
+            if (ClientChecks.overlaps(slip, box(kept))) {
+                covered.add("the registered keep-clear '" + kept.what() + "' at " + box(kept));
+            }
+        }
+        for (Drawn text : hudText(client)) {
+            if (ClientChecks.overlaps(slip, text.box())) {
+                covered.add("the HUD text '" + text.shortText() + "' at " + text.box());
+            }
+        }
+        return covered.isEmpty()
+                ? Optional.empty()
+                : Optional.of("at " + slip + " on " + width + " x " + height + " it covers " + covered);
     }
 
     private static void expectTheSlipIsClearOnEveryCockpitGui(ClientGameTestContext context) {
