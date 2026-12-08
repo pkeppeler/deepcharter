@@ -100,6 +100,7 @@ case "$method $path" in
     fails_first RUNS
     echo "${STUB_RUNS-$DEFAULT_RUNS}" ;;
   "GET "*/issues/*/comments*)
+    fails_first COMMENTS
     if [[ -n ${STUB_FIXTURE_COMMENTS-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMMENTS" "$jq"; exit; fi
     # What the gate's --jq prints: the first line of each comment by the login the filter selects, as JSON. The
     # comment is STUB_COMMENT (a body, possibly with a footer) by STUB_COMMENT_USER (default pkeppeler).
@@ -263,7 +264,7 @@ rc=0
 pass() { cases=$((cases + 1)); echo "ok   $1"; }
 fail() { cases=$((cases + 1)); failures=$((failures + 1)); echo "FAIL $1"; }
 
-reset() { rm -f "$LOG" "$LOG".{merged,push,body,message,title,RUNS,ANN,FILES}; : >"$LOG"; }
+reset() { rm -f "$LOG" "$LOG".{merged,push,body,message,title,RUNS,ANN,FILES,COMMENTS}; : >"$LOG"; }
 
 # run_script [VAR=value ...]: run $SCRIPT (default merge-pr.sh, as --direct: the merge through GitHub's endpoint, #1567)
 # on PR 7 with stub env overrides.
@@ -706,7 +707,7 @@ run_script STUB_RUNS_FAILS=2 "STUB_RUNS_ERR=Get \"https://api.github.com/x\": ne
 exited "check runs read after two timeouts merge" 0
 printed "a retry says why" "failed (attempt 1 of 3, retrying)"
 # A body cut off mid-response is transient too (#2145): it cost batch #2144.
-run_script STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=unexpected end of JSON input" "STUB_RUNS=$(runs build:2:success tool-tests:2:success lint:3:failure)"
+run_script STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=unexpected end of JSON input" "STUB_RUNS_PAGE1=$(runs build:2:success)" "STUB_RUNS=$(runs build:2:success tool-tests:2:success lint:3:failure)"
 printed "a check-run listing cut off once is retried and decides on the full listing" "lint (newest non-skipped run: failure)"
 count "the cut-off check-run listing was read twice" "/check-runs?filter=all" 2
 refusal "a rate-limited check-run listing refuses at once" "could not read every check run of abc123: gh: API rate limit exceeded (HTTP 429)" \
@@ -715,7 +716,14 @@ count "a rate-limited check-run listing is not retried" "/check-runs?filter=all"
 refusal "a secondary-limit 403 refuses at once" "could not read every check run of abc123: gh: You have exceeded a secondary rate limit (HTTP 403)" \
   STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=gh: You have exceeded a secondary rate limit (HTTP 403)"
 count "a secondary-limit 403 is not retried" "/check-runs?filter=all" 1
-refusal "a bad GH_LIST_ATTEMPTS refuses with the reason" "could not read every check run of abc123: GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
+# The review-passed read goes through gh_list too: a cut-off comment listing is read again and finds the pass, and one
+# that stays unreadable refuses with gh's error, not as a missing pass.
+run_script STUB_COMMENTS_FAILS=1 "STUB_COMMENTS_ERR=unexpected end of JSON input"
+exited "a comment listing cut off once still finds the pass and merges" 0
+count "the cut-off comment listing was read twice" "/issues/7/comments" 2
+refusal "an unreadable comment listing refuses with gh's error" "could not read its comments: gh: Forbidden (HTTP 403)" \
+  STUB_COMMENTS_FAILS=1 "STUB_COMMENTS_ERR=gh: Forbidden (HTTP 403)"
+refusal "a bad GH_LIST_ATTEMPTS refuses with the reason" "could not read its comments: GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
   GH_LIST_ATTEMPTS=x
 refusal "a bad GH_LIST_SLEEP refuses with the reason" "GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
   GH_LIST_SLEEP=1.5
