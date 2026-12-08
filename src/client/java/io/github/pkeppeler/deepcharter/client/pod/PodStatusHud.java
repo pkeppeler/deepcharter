@@ -247,8 +247,8 @@ public final class PodStatusHud {
      * The warning line shown, in the hard-landing colour, while the pod stands over a cavity its scanner senses
      * ({@link VoidBelow#sensed}, #1392): the blocks it would fall and the hull the landing takes. Where the drill
      * breaks through is on the scanner, which draws the fall: the line stays short enough to keep clear of the
-     * scanner's panel on the narrowest GUI. Nothing in the air, where the hard-landing line speaks instead, and nothing beside a
-     * crust warning that already prices the drop: one cause, one line.
+     * scanner's panel on the narrowest GUI. Nothing in the air, where the hard-landing line speaks instead, and
+     * nothing beside a crust warning that already prices the drop: one cause, one line.
      */
     public static Optional<Component> voidBelowLine(PodEntity pod, List<Component> crust) {
         boolean priced = crust.stream()
