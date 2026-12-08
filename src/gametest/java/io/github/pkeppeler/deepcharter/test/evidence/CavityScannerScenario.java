@@ -100,8 +100,10 @@ public class CavityScannerScenario extends EvidenceScenario {
                         TestEntities.vehicle(player, PodEntity.class),
                         ScannerTuning.DEFAULT.cavityTier());
             });
-            ClientWait.until(context, "the thermal scanner's cavity", client -> ScannerHud.cavity()
-                    .isPresent());
+            ClientWait.until(
+                    context,
+                    "the thermal scanner's cavity",
+                    client -> ScannerHud.cavity().isPresent());
             tickFrames(context, 6);
             screenshot(context, "after");
 
