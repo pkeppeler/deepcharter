@@ -108,7 +108,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheScreens);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheDoubleCrateHalves);
         context.runOnClient(CompanyFurnaceChestClientTest::expectEachLookItsOwnArt);
-        expectEveryChestDrawsACrate();
+        context.runOnClient(CompanyFurnaceChestClientTest::expectEveryChestDrawsACrate);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(1);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheCrate);
@@ -176,12 +176,6 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
                 "the chest is drawn by "
                         + (chest == null ? "nothing" : chest.getClass().getName())
                         + ", not the supply crate's renderer");
-        BlockEntityRenderer<TrappedChestBlockEntity, ?> trapped = client.getBlockEntityRenderDispatcher()
-                .getRenderer(new TrappedChestBlockEntity(BlockPos.ZERO, Blocks.TRAPPED_CHEST.defaultBlockState()));
-        require(
-                trapped != null && trapped.getClass() == SupplyCrateRenderer.class,
-                "the trapped chest is drawn by " + trapped + ", not the supply crate's renderer");
-
         Map<Block, String> blocks = new HashMap<>();
         blocks.put(Blocks.CHEST, "block/supply_crate_");
         blocks.put(Blocks.TRAPPED_CHEST, "block/trapped_crate_");
@@ -226,11 +220,16 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Pins which chests the crate's renderer draws, so a later change cannot hand one back to vanilla unseen: every
-     * material of the chest's type but the ender chest's draws a look of the crate, each copper stage its own, and the
-     * trapped chest's type draws the hazard band whatever its material, Christmas included.
+     * Pins which chests the crate's renderers draw, as the game registered them, so a later change cannot hand one back
+     * to vanilla or give the trapped chest the plain crate unseen: through the chest's type every material but the
+     * ender chest's draws a look of the crate, each copper stage its own, and through the trapped chest's type every
+     * material, Christmas included, draws the hazard band.
      */
-    private static void expectEveryChestDrawsACrate() {
+    private static void expectEveryChestDrawsACrate(Minecraft client) {
+        SupplyCrateRenderer chest =
+                crateRenderer(client, new ChestBlockEntity(BlockPos.ZERO, Blocks.CHEST.defaultBlockState()));
+        SupplyCrateRenderer trapped = crateRenderer(
+                client, new TrappedChestBlockEntity(BlockPos.ZERO, Blocks.TRAPPED_CHEST.defaultBlockState()));
         Map<ChestMaterialType, @Nullable Look> expected = new EnumMap<>(ChestMaterialType.class);
         expected.put(ChestMaterialType.REGULAR, Look.CRATE);
         expected.put(ChestMaterialType.CHRISTMAS, Look.CRATE);
@@ -242,11 +241,21 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         expected.put(ChestMaterialType.ENDER_CHEST, null);
         for (ChestMaterialType material : ChestMaterialType.values()) {
             require(expected.containsKey(material), material + " is a new chest look: decide which crate it draws");
-            Look drawn = SupplyCrateRenderer.lookOf(material, false);
+            Look drawn = chest.lookOf(material);
             require(drawn == expected.get(material), material + " draws " + drawn + ", not " + expected.get(material));
-            Look trapped = SupplyCrateRenderer.lookOf(material, true);
-            require(trapped == Look.TRAPPED, "a trapped chest of " + material + " draws " + trapped);
+            Look trap = trapped.lookOf(material);
+            require(trap == Look.TRAPPED, "a trapped chest of " + material + " draws " + trap);
         }
+    }
+
+    /** The crate's renderer the game registered for {@code entity}'s type, failing on any other renderer. */
+    private static SupplyCrateRenderer crateRenderer(Minecraft client, ChestBlockEntity entity) {
+        BlockEntityRenderer<ChestBlockEntity, ?> renderer =
+                client.getBlockEntityRenderDispatcher().getRenderer(entity);
+        if (renderer instanceof SupplyCrateRenderer crate) {
+            return crate;
+        }
+        throw new AssertionError(entity.getType() + " is drawn by " + renderer + ", not the supply crate's renderer");
     }
 
     /**

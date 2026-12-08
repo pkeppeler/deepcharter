@@ -2,7 +2,7 @@
   "templates": {
     "crate_hazard_band": {"params": ["base", "y"], "recipe": {"kind": "opaque", "layers": [
       {"op": "include", "recipe": "block/$base"},
-      {"op": "stripes", "rect": [0, "$y", 16, 4], "colours": ["signal.4", "signal.4", "void", "void"], "period": 4}
+      {"op": "stripes", "rect": [0, "$y", 16, 5], "colours": ["signal.4", "signal.4", "void", "void"], "period": 4}
     ]}},
     "crate_copper_band": {"params": ["base", "y", "light", "mid", "knob", "dark"], "recipe": {"kind": "opaque", "layers": [
       {"op": "include", "recipe": "block/$base"},
@@ -182,10 +182,15 @@
       {"op": "rect", "rect": [0, 5, 16, 1], "colour": "rust.1"},
       {"op": "rect", "rect": [7, 0, 1, 16], "colour": "rust.1"}
     ]},
-    "block/trapped_crate_panel": {"template": "crate_hazard_band", "args": {"base": "supply_crate_panel", "y": 9}},
-    "block/trapped_crate_stencil": {"template": "crate_hazard_band", "args": {"base": "supply_crate_stencil", "y": 9}},
-    "block/trapped_crate_door": {"template": "crate_hazard_band", "args": {"base": "supply_crate_door", "y": 8}},
-    "block/trapped_crate_door_long": {"template": "crate_hazard_band", "args": {"base": "supply_crate_door_long", "y": 8}},
+    "block/trapped_crate_panel": {"template": "crate_hazard_band", "args": {"base": "supply_crate_panel", "y": 10}},
+    "block/trapped_crate_stencil": {"template": "crate_hazard_band", "args": {"base": "supply_crate_stencil", "y": 10}},
+    "block/trapped_crate_door": {"template": "crate_hazard_band", "args": {"base": "supply_crate_door", "y": 9}},
+    "block/trapped_crate_door_long": {"template": "crate_hazard_band", "args": {"base": "supply_crate_door_long", "y": 9}},
+    "block/trapped_crate_lid": {"kind": "opaque", "layers": [
+      {"op": "include", "recipe": "block/supply_crate_panel"},
+      {"op": "stripes", "rect": [0, 3, 16, 2], "colours": ["signal.4", "signal.4", "void", "void"], "period": 4},
+      {"op": "stripes", "rect": [0, 11, 16, 2], "colours": ["signal.4", "signal.4", "void", "void"], "period": 4}
+    ]},
     "block/copper_crate_frame": {"template": "crate_copper_frame", "args": {"ramp": ["copper.2", "copper.3", "copper.4", "copper.4"], "light": "copper.5", "dark": "copper.1", "flecks": ["copper.1", "brass.5"], "density": 0.05, "seed": 18441}},
     "block/copper_crate_casting": {"template": "crate_copper_casting", "args": {"fill": "copper.4", "light": "copper.5", "dark": "copper.1", "flecks": ["copper.1", "brass.5"], "seed": 18442}},
     "block/copper_crate_panel": {"template": "crate_copper_band", "args": {"base": "supply_crate_panel", "y": 10, "light": "copper.5", "mid": "copper.3", "knob": "brass.6", "dark": "copper.1"}},
@@ -198,8 +203,8 @@
     "block/exposed_copper_crate_stencil": {"template": "crate_copper_band", "args": {"base": "supply_crate_stencil", "y": 10, "light": "copper.4", "mid": "copper.2", "knob": "verdigris.3", "dark": "copper.0"}},
     "block/exposed_copper_crate_door": {"template": "crate_copper_band", "args": {"base": "supply_crate_door", "y": 9, "light": "copper.4", "mid": "copper.2", "knob": "verdigris.3", "dark": "copper.0"}},
     "block/exposed_copper_crate_door_long": {"template": "crate_copper_band", "args": {"base": "supply_crate_door_long", "y": 9, "light": "copper.4", "mid": "copper.2", "knob": "verdigris.3", "dark": "copper.0"}},
-    "block/weathered_copper_crate_frame": {"template": "crate_copper_frame", "args": {"ramp": ["verdigris.1", "verdigris.2", "copper.2", "verdigris.3"], "light": "verdigris.4", "dark": "verdigris.0", "flecks": ["copper.3", "rust.2"], "density": 0.12, "seed": 18445}},
-    "block/weathered_copper_crate_casting": {"template": "crate_copper_casting", "args": {"fill": "copper.2", "light": "verdigris.4", "dark": "verdigris.0", "flecks": ["copper.3", "rust.2"], "seed": 18446}},
+    "block/weathered_copper_crate_frame": {"template": "crate_copper_frame", "args": {"ramp": ["verdigris.1", "verdigris.2", "verdigris.3", "copper.2"], "light": "verdigris.4", "dark": "verdigris.0", "flecks": ["verdigris.4", "copper.3"], "density": 0.12, "seed": 18445}},
+    "block/weathered_copper_crate_casting": {"template": "crate_copper_casting", "args": {"fill": "verdigris.2", "light": "verdigris.4", "dark": "verdigris.0", "flecks": ["verdigris.4", "copper.3"], "seed": 18446}},
     "block/weathered_copper_crate_panel": {"template": "crate_copper_band", "args": {"base": "supply_crate_panel", "y": 10, "light": "verdigris.3", "mid": "verdigris.2", "knob": "copper.3", "dark": "verdigris.0"}},
     "block/weathered_copper_crate_stencil": {"template": "crate_copper_band", "args": {"base": "supply_crate_stencil", "y": 10, "light": "verdigris.3", "mid": "verdigris.2", "knob": "copper.3", "dark": "verdigris.0"}},
     "block/weathered_copper_crate_door": {"template": "crate_copper_band", "args": {"base": "supply_crate_door", "y": 9, "light": "verdigris.3", "mid": "verdigris.2", "knob": "copper.3", "dark": "verdigris.0"}},
@@ -252,7 +257,7 @@
     ]},
     "block/company_barrel_top_open": {"kind": "opaque", "layers": [
       {"op": "fill", "colour": "steel.0"},
-      {"op": "pixels", "at": [2, 2], "legend": {"o": "steel.5", "d": "steel.2", "v": "void", "i": "steel.1", "c": "ochre.1", "k": "ochre.0"}, "rows": ["....oooo....", "..oovvvvoo..", ".oviiiiiivd.", ".ovikkccivd.", "ovickcckcivd", "ovikccckkivd", "ovikkcccciod", "ovicckkciivd", ".ovicckiivd.", ".odviiiivddd", "..ddvvvvdd..", "....dddd...."]},
+      {"op": "pixels", "at": [2, 2], "legend": {"o": "steel.5", "d": "steel.2", "v": "void", "k": "ochre.2", "c": "ochre.4", "h": "ochre.6", "p": "paper.3"}, "rows": ["....oooo....", "..oovvvvoo..", ".ovkkkkkkvd.", ".ovkcchckvd.", "ovkchhcckkvd", "ovkcchcppkvd", "ovkkccccppvd", "ovkcckccckvd", ".ovkcckkkvd.", ".odvkkkkvddd", "..ddvvvvdd..", "....dddd...."]},
       {"op": "bevel", "rect": [0, 0, 16, 16], "light": "steel.6", "dark": "steel.1"},
       {"op": "rect", "rect": [1, 1, 14, 14], "colour": "steel.4", "outline": true},
       {"op": "pixels", "at": [1, 1], "legend": {"c": "steel.5"}, "rows": ["cc", "c."]},

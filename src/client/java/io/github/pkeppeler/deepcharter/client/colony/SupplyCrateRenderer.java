@@ -124,7 +124,7 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     public void submit(
             ChestRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         Part part = Part.of(state.type);
-        Look look = lookOf(state.material, trapped);
+        Look look = lookOf(state.material);
         Collected drawn = look == null ? null : collect(look, part);
         if (drawn == null) {
             vanilla.submit(state, pose, collector, camera);
@@ -181,11 +181,10 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     }
 
     /**
-     * The look a chest of {@code material} draws, or null for vanilla's chest; {@code trapped} is whether it is of the
-     * trapped chest's type, which draws the hazard band whatever its material, so a trapped chest at Christmas still
-     * shows it is one.
+     * The look a chest of {@code material} draws through this renderer, or null for vanilla's chest. The trapped
+     * chest's type draws the hazard band whatever its material, so a trapped chest at Christmas still shows it is one.
      */
-    public static @Nullable Look lookOf(ChestMaterialType material, boolean trapped) {
+    public @Nullable Look lookOf(ChestMaterialType material) {
         if (trapped) {
             return Look.TRAPPED;
         }
@@ -214,16 +213,18 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
 
         private final String model;
         /** Each part's model, by its name's suffix after the look's own. */
-        private final Map<String, ExtraModelKey<BlockStateModel>> models = new HashMap<>();
+        private final Map<String, ExtraModelKey<BlockStateModel>> models;
 
         Look(String model) {
             this.model = model;
+            Map<String, ExtraModelKey<BlockStateModel>> keys = new HashMap<>();
             for (Part part : Part.values()) {
-                models.put(part.body, ExtraModelKey.create(() -> model + part.body));
+                keys.put(part.body, ExtraModelKey.create(() -> model + part.body));
                 for (Door door : part.doors) {
-                    models.put(door.model(), ExtraModelKey.create(() -> model + door.model()));
+                    keys.put(door.model(), ExtraModelKey.create(() -> model + door.model()));
                 }
             }
+            this.models = Map.copyOf(keys);
         }
 
         private ExtraModelKey<BlockStateModel> key(String suffix) {

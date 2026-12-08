@@ -65,18 +65,24 @@ def join_faces(boxes, join):
 CRATE_PARTS = ("", "_door_west", "_door_east", "_double_west", "_double_east", "_door_long_west", "_door_long_east")
 LOOKS = ("trapped_crate", "copper_crate", "exposed_copper_crate", "weathered_copper_crate", "oxidized_copper_crate")
 TEXTURES = ROOT / "src/main/resources/assets/deepcharter/textures"
+# The textures every look gives itself, so no part falls back to the plain crate's: a door its door, a body its panels.
+OWN_TEXTURES = {"door": ("door",), "body": ("panel", "stencil")}
 
 
-def look_problems(look):
+def look_problems(look, models=BLOCK_MODELS):
     """What is wrong with a look's models: a missing part, a part that is not a child of the crate's, that has shapes of its own,
-    or that names a texture the mod does not ship or a key its parent never uses."""
+    that leaves its own door or panels to the plain crate's, or that names a texture the mod does not ship or a key its parent
+    never uses."""
     problems = []
     for suffix in CRATE_PARTS:
-        path = BLOCK_MODELS / f"{look}{suffix}.json"
+        path = models / f"{look}{suffix}.json"
         if not path.exists():
             problems.append(f"{path.name} is missing")
             continue
         model = json.loads(path.read_text())
+        for key in OWN_TEXTURES["door" if "door" in suffix else "body"]:
+            if key not in model.get("textures", {}):
+                problems.append(f"{path.name} draws the plain crate's {key}")
         if model.get("parent") != f"deepcharter:block/supply_crate{suffix}":
             problems.append(f"{path.name} is not a child of supply_crate{suffix}")
         if "elements" in model:
@@ -96,6 +102,16 @@ class CrateModelTest(unittest.TestCase):
 
     def test_the_look_check_catches_a_missing_part(self):
         self.assertIn("no_such_crate_door_west.json is missing", look_problems("no_such_crate"))
+
+    def test_the_look_check_catches_a_door_left_to_the_plain_crate(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            for suffix in CRATE_PARTS:
+                textures = {} if suffix == "_door_long_east" else {"door": "deepcharter:block/supply_crate_door",
+                                                                    "panel": "deepcharter:block/supply_crate_panel",
+                                                                    "stencil": "deepcharter:block/supply_crate_stencil"}
+                Path(scratch, f"probe_crate{suffix}.json").write_text(json.dumps(
+                    {"parent": f"deepcharter:block/supply_crate{suffix}", "textures": textures}))
+            self.assertIn("probe_crate_door_long_east.json draws the plain crate's door", look_problems("probe_crate", Path(scratch)))
 
 
     def test_each_double_crate_half_fills_vanillas_half_shape(self):
