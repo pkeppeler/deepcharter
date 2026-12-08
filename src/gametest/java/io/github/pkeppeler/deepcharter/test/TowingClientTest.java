@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
@@ -39,6 +40,7 @@ public class TowingClientTest implements FabricClientGameTest {
     private static final int Z = 700;
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 200);
     private static final Vec3 TOWER_AT = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
+    private static final Vec3 TOWED_AT = TOWER_AT.add(0, 0, -2);
     private static final double MIN_FOLLOWED_BLOCKS = 5;
     /** What the client's pods may disagree by: each one is interpolated from what the server last sent. */
     private static final double CLIENT_LAG_BLOCKS = 1.5;
@@ -52,6 +54,10 @@ public class TowingClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             two.server().runOnServer(server -> build(server.overworld(), two));
             ClientWait.arrived(context, two.server());
+            // The pods go where the mock stands, a chunk that arrived (the real player's) does not cover.
+            for (Vec3 spot : List.of(TOWER_AT, TOWED_AT)) {
+                ClientWait.entityTicking(context, two.server(), MinecraftServer::overworld, BlockPos.containing(spot));
+            }
             Rig rig = two.server().computeOnServer(server -> setUp(server.overworld(), two));
             ClientWait.until(
                     context,
@@ -181,7 +187,7 @@ public class TowingClientTest implements FabricClientGameTest {
     private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
         Vec3 at = TOWER_AT;
         PodEntity tower = spawn(level, at);
-        PodEntity towed = spawn(level, at.add(0, 0, -2));
+        PodEntity towed = spawn(level, TOWED_AT);
         require(two.mock().player().startRiding(tower), "the mock pilot could not mount the tower");
         PodTowing.attach(tower, towed);
         return new Rig(tower.getUUID(), towed.getUUID());

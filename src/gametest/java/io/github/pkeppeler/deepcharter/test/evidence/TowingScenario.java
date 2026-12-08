@@ -10,12 +10,14 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
@@ -54,6 +56,7 @@ public class TowingScenario extends EvidenceScenario {
     private static final double WATCH_START_Z = Z - 4.5;
 
     private static final Vec3 TOWER_AT = new Vec3(X - 0.5, FLOOR_Y, WATCH_START_Z);
+    private static final Vec3 TOWED_AT = TOWER_AT.add(-2, 0, -1);
     /** Where the drive ends, over the shaft the tower bores. */
     private static final double WATCH_SHAFT_Z = WATCH_START_Z + DRIVE_BLOCKS;
 
@@ -73,6 +76,10 @@ public class TowingScenario extends EvidenceScenario {
             UUID[] tower = {null};
             two.server().runOnServer(server -> build(server.overworld(), two));
             ClientWait.arrived(context, two.server());
+            // The pods go where the mock stands, a chunk that arrived (the real player's) does not cover.
+            for (Vec3 spot : List.of(TOWER_AT, TOWED_AT)) {
+                ClientWait.entityTicking(context, two.server(), MinecraftServer::overworld, BlockPos.containing(spot));
+            }
             two.server().runOnServer(server -> tower[0] = setUp(server.overworld(), two));
             context.waitTicks(CHAT_FADE_TICKS);
             look(context, two);
@@ -168,7 +175,7 @@ public class TowingScenario extends EvidenceScenario {
     private static UUID setUp(ServerLevel level, TwoPlayerServer two) {
         Vec3 at = TOWER_AT;
         PodEntity tower = spawn(level, at, "TOWER");
-        PodEntity towed = spawn(level, at.add(-2, 0, -1), "TOWED");
+        PodEntity towed = spawn(level, TOWED_AT, "TOWED");
         if (!two.mock().player().startRiding(tower)) {
             throw new AssertionError("the mock pilot could not mount the tower");
         }
