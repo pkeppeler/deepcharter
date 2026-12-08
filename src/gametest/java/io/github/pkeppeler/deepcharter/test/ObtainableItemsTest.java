@@ -297,9 +297,10 @@ public class ObtainableItemsTest {
      * yields no smithing template, so its screen refused every combination.
      */
     @GameTest
-    public void everyListedStationHasALoadedRecipe(GameTestHelper helper) {
+    public void everyListedStationHasLoadedRecipes(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ContextMap context = SlotDisplayContext.fromLevel(helper.getLevel());
+        // Reads the loaded recipe manager, not the walk's Derivation.stations, so it checks the shipped tag on its own.
         Set<Item> named = new HashSet<>();
         Set<Item> working = new HashSet<>();
         server.reloadableRegistries()
@@ -396,13 +397,8 @@ public class ObtainableItemsTest {
             compare(helper, derived);
             auditOurs(helper, derived);
             auditNeeded(helper, server, derived);
-            Set<String> idle = derivation.idleStations();
-            expect(
-                    helper,
-                    idle.isEmpty(),
-                    "the world yields stations no recipe made at them can be fed, so each screen refuses everything"
-                            + " (#2133): %s. Give each a recipe the world feeds, or take its block out of the world",
-                    idle);
+            List<String> idle = stationFindings(derivation.idleStations());
+            expect(helper, idle.isEmpty(), "%s", idle);
             auditLayers(
                     helper,
                     found,
@@ -636,6 +632,48 @@ public class ObtainableItemsTest {
                         + " nothing deeper")),
                 "an excuse for a cost that passes reads %s",
                 stale);
+        helper.succeed();
+    }
+
+    /**
+     * A station the world yields (a structure's block, a hand-out) that no recipe made at it can be fed is a dead
+     * screen (#2133), so the gate names it.
+     */
+    private static List<String> stationFindings(Set<String> idle) {
+        return idle.isEmpty()
+                ? List.of()
+                : List.of(String.format(
+                        "the world yields stations no recipe made at them can be fed, so each screen refuses"
+                                + " everything (#2133): %s. Give each a recipe the world feeds, or take its block out"
+                                + " of the world",
+                        idle));
+    }
+
+    /**
+     * A planted smithing table, handed out beside an oak log, is a station the walk finds with no feedable recipe, so
+     * the gate names it; the crafting table the log leads to has work and is not named.
+     */
+    @GameTest
+    public void aStationTheWorldYieldsWithNoFeedableRecipeFails(GameTestHelper helper) {
+        Band band = new Band();
+        band.items().addAll(List.of(Items.SMITHING_TABLE, Items.OAK_LOG));
+        Derivation derivation = new Derivation(helper);
+        derivation.add(band, LayerChain.SURFACE);
+        Map<Item, Found> found = derivation.close();
+
+        List<String> findings = stationFindings(derivation.idleStations());
+
+        expect(
+                helper,
+                found.containsKey(Items.CRAFTING_TABLE),
+                "an oak log leads to no crafting table, so the walk read no recipe");
+        expect(
+                helper,
+                findings.equals(List.of("the world yields stations no recipe made at them can be fed, so each screen"
+                        + " refuses everything (#2133): [minecraft:smithing_table]. Give each a recipe the world"
+                        + " feeds, or take its block out of the world")),
+                "a planted smithing table reads %s",
+                findings);
         helper.succeed();
     }
 
