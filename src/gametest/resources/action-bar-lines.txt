@@ -88,6 +88,7 @@ deepcharter.pod.sonar.unreadable
 
 # Towing and the tether
 message.deepcharter.towing.attached  PROSPECTOR-0042 cobalt
+message.deepcharter.towing.attached_tether  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.being_towed
 message.deepcharter.towing.detached
 message.deepcharter.towing.lapsed

@@ -4,6 +4,7 @@
   "deepcharter.pod.rescue.unnamed": "A pod",
   "item.deepcharter.tow_cable": "Tow Cable",
   "message.deepcharter.towing.attached": "Hooked %s: the picked pod tows it",
+  "message.deepcharter.towing.attached_tether": "Hooked %s: the pod on your line tows it",
   "message.deepcharter.towing.being_towed": "Your pod is being towed",
   "message.deepcharter.towing.detached": "Cable taken off",
   "message.deepcharter.towing.lapsed": "The cable slipped off the pod. Right-click a pod to start again",

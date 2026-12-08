@@ -73,7 +73,14 @@ public class PodSprintScenario extends EvidenceScenario {
                     context,
                     "the player in layer 1",
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
+            ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z + LENGTH / 2, LENGTH / 2);
+            // The pod's lane is in the chunk east of the runner's, which arrived does not wait on (#2134).
+            ClientWait.entityTicking(
+                    context,
+                    singleplayer.getServer(),
+                    server -> TestLayers.level(server, 1),
+                    BlockPos.containing(POD_START));
             int podId = singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, one);
