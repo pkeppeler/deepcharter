@@ -135,12 +135,9 @@ public final class Wrecks {
      * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
      */
     public static boolean holdsUnreadable(PodEntity pod) {
-        return !pod.cargo().isReadable() || PodStrongbox.readable(pod).isEmpty() || !isPackReadable(pod);
-    }
-
-    /** False when the wreck's saved pack is of a version this build cannot read. */
-    public static boolean isPackReadable(PodEntity pod) {
-        return Versioned.readable(pod, WreckRegistry.PACK).isPresent();
+        return !pod.cargo().isReadable()
+                || PodStrongbox.readable(pod).isEmpty()
+                || Versioned.readable(pod, WreckRegistry.PACK).isEmpty();
     }
 
     /** The player who gets a pilot's stacks: the pilot if online and alive, else the fallback. */
