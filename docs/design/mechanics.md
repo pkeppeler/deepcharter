@@ -1026,7 +1026,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 
 **The ladder.**
 1. By hand: this section. The warning prices the drop, and the drill sounds hollow before it.
-2. A sensor: the scanner shows cavities with their depth, and a `VOID BELOW` line shows when the drop would land hard at the current hull (#1392).
+2. A sensor: the thermal scanner shows the cavity under the pod with its depth, and a `VOID BELOW` line names the fall and its price (#1392, [below](#the-cavity-sensor-1392-a)).
 3. Mastery: brace tier 2 patches to the crust plus the drop, or a breakout arrest part fires the rotor after the last crust row. The hull track covers both (#1393).
 
 **Trade-offs.**
@@ -1044,6 +1044,32 @@ The no-brace columns were measured again on the merged code and give the sounder
 - **Unknown blocks are rock.** An unloaded chunk or the bottom of a level ends the read, so the cue never invents a drop.
 
 **Open question.** The issue asked whether the brace's warning should reference the void cue. It now carries the drop's price; the brace's own lines are unchanged.
+
+### The cavity sensor (#1392, A)
+
+**Problem.** The hollow pitch gives two rows of warning and no depth: the pilot hears that a drop lands hard, not how hard, and hears nothing further ahead. The crust warning prices the drop only at the crust. Caves (#1300) open anywhere in a layer.
+
+**The rung.** The thermal scanner (tier 2, `ScannerTuning.cavityTier`) reads the column under the pod's footprint, as the hollow pitch does, but as far down as the tier's map reaches (its area's `down`: 8 rows at tier 2, 12 at tier 3, 16 at tier 4, 24 at tier 5). When the first gap in those rows is a fall that lands hard, it shows the cavity two ways:
+- **On the map.** The open cells the pod would fall through, under its column, washed and edged in the hard-landing amber (`theme/scanner.json` `cavityTintColor`, `cavityEdgeColor`), the floor edged where the map reaches it, and `VOID 11` beside the top of the fall, so the depth reads even when the floor lies below the map. Both the cockpit window and the plain panel draw it.
+- **On the readout.** `VOID BELOW  11 BLOCKS, DROP TAKES 35`, an alert in the hard-landing colour, while the pod stands on the ground. The fall is what the pod drops after the drill breaks through (the bored row and the open rows), priced by `VoidBelow.dropCost`.
+
+`VoidBelow.sensed` is the one reading: the server, the HUD line, the map and the tests share it, and it walks the same footprint and prices the same fall as the hollow pitch (`VoidBelow.firstGap`).
+
+**The ladder.** Rung 1 is the hollow pitch and the crust warning's drop, on every pod. This rung moves the warning from two rows to the scanner's reach and adds the depth and the price. Rung 3 (#1393) makes the brace or a breakout arrest pay for the drop.
+
+**Trade-offs.**
+- It costs no new part or slot: it is what the tier 2 scanner, $500, adds, beside lava. A Mole caps at tier 2, so every chassis can have it. The price is the upgrade the pilot already weighs, and a tier 1 pilot keeps only the hollow pitch.
+- Better scanner tiers read further down, so the long view is still worth buying.
+- It shows the first gap only. Over a gap that lands soft the pod lands on that floor, and the sensor reads on from there; a hard drop under a soft one shows once the pod stands on the soft floor.
+
+**Knobs.** `ScannerTuning.cavityTier` (2); the reach is each tier's `ScanArea.down`; `VoidBelowTuning.scanBlocks` (64) caps the fall read; `theme/scanner.json` `cavityTintColor`, `cavityEdgeColor`, `cavityTextColor`; lang `hud.deepcharter.pod.void_below`, `deepcharter.scanner.void`.
+
+**Decisions (A).**
+- **The thermal tier, not a new part.** A part of its own would cost a slot and a new track for what is a reading of the same column; the thermal tier already reads "danger below" (lava), and a Mole can fit it.
+- **The reach is the map's own.** The sensor reads as far down as the map draws, so the mark never points at rock the map does not show, and a better tier reads further with no knob of its own.
+- **Any hard landing, not only a fatal one.** The line shows for any fall that costs hull, with the price, rather than only when the price is more than the hull. A fall that costs 35 of 100 hull still wants the rotor, and the price lets the pilot weigh it against the HULL line. A soft fall shows nothing, as for the hollow pitch.
+- **No rows-down on the line.** The first draft read `VOID BELOW  11 BLOCKS, 3 DOWN  DROP TAKES 35`; at 238 GUI pixels the plain readout ran under the scanner's panel on the 320-wide GUI (`CavityScannerClientTest`). The map shows where the drill breaks through.
+- **One cause, one line.** Beside a crust warning that already prices the drop, the line is left off. In the air, the HARD LANDING line speaks instead.
 
 ## Bore size and the economy (#399)
 
