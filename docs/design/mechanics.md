@@ -3358,10 +3358,12 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **The shape (A).** Each zone has its own cavern, gated to its rows, inside one `y_band` that is sampled only in the band (ADR 0136):
 
-- **The Seep:** rock under a solid roof, cut by small flooded pockets (`cave_cheese` over 0.58) and thin vertical fissures where the water comes down (`|drowned_fissures|` under 0.035).
-- **The Drowned Road:** a flat tunnel 11 rows tall, centred on Y -866, that winds along a ridge of 2D noise (`|drowned_road|` under 0.07), with pockets beside it.
-- **Black Water:** one wide hall about 48 rows tall, its floor and roof moved by 2D noise, with few pillars (pillar noise over 0.6, about as sparse as the Quiet's columns).
-- **The Basin:** a lower hall with more pillars (over 0.42), whose floor runs down to a few rows above the crust, so the breach lies under the water.
+- **The Seep:** rock under a solid roof, cut by wide flooded pockets (`cave_cheese` under -0.3) and thin vertical fissures where the water comes down (`|drowned_fissures|` under 0.05).
+- **The Drowned Road:** a flat tunnel 19 rows tall, centred on Y -866, that winds along a ridge of 2D noise (`|drowned_road|` under 0.2), in a pillared gallery from Y -886 to -842 (pillar noise over 0.5), with pockets beside it.
+- **Black Water:** one wide hall from Y -955 to -901, its floor and roof moved by 2D noise, with few pillars (pillar noise over 0.6, about as sparse as the Quiet's columns).
+- **The Basin:** a lower hall with more pillars (over 0.5), whose floor runs down to a few rows above the crust, so the breach lies under the water.
+
+Each zone's term is sampled only on its own rows, rounded out to the 8-row cells, so a cell reads one zone's noises. Measured (`DrownedDeepTest`, 3 chunks): the Seep is 56% water, the Drowned Road 66%, Black Water 83% and the Basin 76%. The band is open on purpose: solid rock costs the material rule and the fill per block, water costs almost nothing (the flood measured within noise of none), so the open shape is what keeps the band near the cost bar.
 
 **Water.** Every open cell of the band is flooded with still water. `deepcharter:flood` (`FloodFeature`) writes it into the chunk being generated, after the fill and the seal, so it gets no fluid tick, as the zone fill's lava gets none (ADR 0015). Water never rises, so a bore down through a cavern's roof leaves the shaft above it dry; a cut into a cavern lets the water into the cut and down, never up. A room cut later seals its shell against water as against lava (`RoomSeal` replaces every fluid). The seal: the air-face lining runs with siltstone as both its rock and its lining, so it changes no rock and only turns lava within 3 blocks of a cavern to siltstone (`AirFaceLiningFeature.SEAL_MARGIN`), and no lava lights or boils the water.
 

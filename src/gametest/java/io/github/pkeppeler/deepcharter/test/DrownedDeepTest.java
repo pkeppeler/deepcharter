@@ -56,10 +56,10 @@ public class DrownedDeepTest {
 
     /**
      * The least share of each zone's cells that are water, top zone first: the Seep's pockets and fissures, the Drowned
-     * Road's tunnel, Black Water's hall and the Basin's. Under about half of what the sample measured, so a cavern that
-     * closes fails.
+     * Road's tunnel, Black Water's hall and the Basin's. Under about three quarters of what the sample measured (56%,
+     * 66%, 83% and 76%), so a cavern that closes fails.
      */
-    private static final double[] MIN_FLOODED = {0.01, 0.03, 0.25, 0.15};
+    private static final double[] MIN_FLOODED = {0.4, 0.5, 0.65, 0.6};
 
     /** Ticks the water is watched for a change after the sample loads. */
     private static final int WATCH_TICKS = 60;
