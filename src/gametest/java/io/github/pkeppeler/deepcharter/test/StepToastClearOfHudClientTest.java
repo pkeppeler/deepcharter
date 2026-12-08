@@ -58,6 +58,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -179,7 +180,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
         StepToast[] toast = {null};
-        String[] last = {"nothing drawn yet"};
+        String[] last = {"never placed"};
         context.runOnClient(client -> {
             toast[0] = StepToast.of(Component.literal(step));
             client.gui.toastManager().addToast(toast[0]);
@@ -190,8 +191,13 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                 context,
                 "the step popup " + when + " drawn inside its box, where StepToast.place puts it",
                 client -> {
-                    last[0] = drawnWherePlaced(client, toast[0], step).orElse("");
-                    return last[0].isEmpty();
+                    Optional<String> problem = drawnWherePlaced(client, toast[0], step);
+                    // Sliding out or gone it is no longer where it was placed: the failure names what was wrong while
+                    // it showed.
+                    if (toast[0].getWantedVisibility() == Toast.Visibility.SHOW) {
+                        last[0] = problem.orElse("");
+                    }
+                    return problem.isEmpty();
                 },
                 client -> last[0]);
         context.runOnClient(client -> {
