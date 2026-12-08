@@ -1,0 +1,8 @@
+{
+  "parent": "deepcharter:block/supply_crate_door_long_west",
+  "textures": {
+    "door": "deepcharter:block/exposed_copper_crate_door_long",
+    "frame": "deepcharter:block/exposed_copper_crate_frame",
+    "particle": "deepcharter:block/exposed_copper_crate_frame"
+  }
+}

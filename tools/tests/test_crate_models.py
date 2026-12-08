@@ -5,7 +5,10 @@ through the crate to the underside of its lid. The test packs' crate shapes are 
 
 The double supply crate (#1842) is one crate drawn in two halves: each half, doors shut, fills vanilla's half of the double
 chest's outline (1 to 15 across, 14 high, running to the join; the corner castings stand half a pixel proud, as the single
-crate's do), and neither half draws a face on the join, which would show as a seam."""
+crate's do), and neither half draws a face on the join, which would show as a seam.
+
+The trapped chest and the copper chests draw looks of the same crate (#1836, #1843): each look has a child of every supply crate
+model that only gives its own textures, so its shape is the crate's and SupplyCrateRenderer finds every part it draws."""
 import json
 import tempfile
 import unittest
@@ -58,7 +61,43 @@ def join_faces(boxes, join):
     return [f"element {index} {side}" for index, box in enumerate(boxes) if box[edge][0] == join and side in box["faces"]]
 
 
+# The parts of the crate SupplyCrateRenderer draws, by their models' suffix, and the looks that are children of the supply crate's.
+CRATE_PARTS = ("", "_door_west", "_door_east", "_double_west", "_double_east", "_door_long_west", "_door_long_east")
+LOOKS = ("trapped_crate", "copper_crate", "exposed_copper_crate", "weathered_copper_crate", "oxidized_copper_crate")
+TEXTURES = ROOT / "src/main/resources/assets/deepcharter/textures"
+
+
+def look_problems(look):
+    """What is wrong with a look's models: a missing part, a part that is not a child of the crate's, that has shapes of its own,
+    or that names a texture the mod does not ship or a key its parent never uses."""
+    problems = []
+    for suffix in CRATE_PARTS:
+        path = BLOCK_MODELS / f"{look}{suffix}.json"
+        if not path.exists():
+            problems.append(f"{path.name} is missing")
+            continue
+        model = json.loads(path.read_text())
+        if model.get("parent") != f"deepcharter:block/supply_crate{suffix}":
+            problems.append(f"{path.name} is not a child of supply_crate{suffix}")
+        if "elements" in model:
+            problems.append(f"{path.name} has shapes of its own")
+        keys = set(json.loads((BLOCK_MODELS / f"supply_crate{suffix}.json").read_text())["textures"])
+        for key, texture in model.get("textures", {}).items():
+            if key not in keys:
+                problems.append(f"{path.name} gives {key}, which supply_crate{suffix} does not use")
+            if not (TEXTURES / f"{texture.removeprefix('deepcharter:')}.png").exists():
+                problems.append(f"{path.name} names {texture}, which is not shipped")
+    return problems
+
+
 class CrateModelTest(unittest.TestCase):
+    def test_each_look_is_a_retextured_child_of_every_crate_part(self):
+        self.assertEqual([], [problem for look in LOOKS for problem in look_problems(look)])
+
+    def test_the_look_check_catches_a_missing_part(self):
+        self.assertIn("no_such_crate_door_west.json is missing", look_problems("no_such_crate"))
+
+
     def test_each_double_crate_half_fills_vanillas_half_shape(self):
         for body, (door, (low, high), join) in DOUBLE_HALVES.items():
             drawn_low, drawn_high = bounds(elements(body) + elements(door))

@@ -1,0 +1,10 @@
+{
+  "parent": "deepcharter:block/supply_crate_double_east",
+  "textures": {
+    "panel": "deepcharter:block/copper_crate_panel",
+    "stencil": "deepcharter:block/copper_crate_stencil",
+    "frame": "deepcharter:block/copper_crate_frame",
+    "casting": "deepcharter:block/copper_crate_casting",
+    "particle": "deepcharter:block/copper_crate_frame"
+  }
+}

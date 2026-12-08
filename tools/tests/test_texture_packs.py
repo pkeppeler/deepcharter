@@ -34,8 +34,8 @@ ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 # overrides vanilla art the mod promised not to touch, an ore's host stone first.
 VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
                                                            for suffix in (".png", ".png.mcmeta")),
-                 # The furnaces and chest in the Company look (#1421, #1835, ADR 0134): models that point at the mod's own, the chest
-                 # item, and the container screens (#1838) that tools/textures/containers.py draws.
+                 # The furnaces, chests and barrel in the Company look (#1421, #1835, #1836, #1843, ADR 0134): models that point at the
+                 # mod's own, the chest items, and the container screens (#1838) that tools/textures/containers.py draws.
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in texgen.RESTYLED),
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in containers.outputs())}
 # Delta E of a fleck pixel from the host rock's mean at which the two are plainly different colours (a just noticeable difference is about 2.3).
