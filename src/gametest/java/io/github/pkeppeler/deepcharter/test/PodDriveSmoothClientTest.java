@@ -77,7 +77,8 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
 
     /**
      * How near the drawn pod must be to the place it glides to, {@link #SNAP_TICKS} ticks after the client takes a teleport of a pod
-     * still being driven.
+     * still being driven: measured 0.2 with the snap held to arrival, 10.0 with a snap that ends once the moves that follow find the pod
+     * within {@code snapGap}, and 18.7 with no snap.
      */
     private static final double DRIVING_TELEPORT_TOLERANCE = 3.0;
 
@@ -312,17 +313,17 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
                 SNAP_TICKS,
                 DRIVING_TELEPORT_TOLERANCE,
                 drawn.distanceTo(from));
-        // The place the pod glides to is the teleport's, not a stale move from before it.
-        require(
-                target.distanceTo(from) > snapGap && drawn.distanceTo(from) > snapGap,
-                "a teleport behind a pod still being driven left it " + drawn.distanceTo(from) + " blocks (gliding to "
-                        + target.distanceTo(from) + ") from where it found it, not over " + snapGap);
         require(
                 gap <= DRIVING_TELEPORT_TOLERANCE,
                 "a teleport behind a pod still being driven left the pod " + gap
                         + " blocks short of the place it glides to "
                         + SNAP_TICKS + " ticks after the client took it, over " + DRIVING_TELEPORT_TOLERANCE
                         + ": the snap did not last");
+        // The place the pod glides to is the teleport's, not a stale move from before it.
+        require(
+                target.distanceTo(from) > snapGap && drawn.distanceTo(from) > snapGap,
+                "a teleport behind a pod still being driven left it " + drawn.distanceTo(from) + " blocks (gliding to "
+                        + target.distanceTo(from) + ") from where it found it, not over " + snapGap);
     }
 
     /**
