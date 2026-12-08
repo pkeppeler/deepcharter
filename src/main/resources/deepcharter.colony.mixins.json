@@ -3,7 +3,7 @@
   "package": "io.github.pkeppeler.deepcharter.colony.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "FurnaceBlockMixin"
+    "CompanyFurnaceBlocksMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,5 +1,5 @@
 """Tests tools/textures/containers.py: the committed container screens are what it draws, and every slot well sits where vanilla's
-screens draw an item, so nothing moves under the restyle (#1421, #1838)."""
+screens draw an item, so nothing moves under the restyle (#1421, #1835, #1838)."""
 import sys
 import unittest
 from pathlib import Path
@@ -20,8 +20,8 @@ def screen(name: str):
 # own size, so a sprite drawn any other size is stretched or cut.
 VANILLA_SIZES = {
     "container/": (256, 256),
-    "sprites/container/furnace/lit_progress.png": (14, 14),
-    "sprites/container/furnace/burn_progress.png": (24, 16),
+    **{f"sprites/container/{name}/lit_progress.png": (14, 14) for name in containers.FURNACES},
+    **{f"sprites/container/{name}/burn_progress.png": (24, 16) for name in containers.FURNACES},
     "sprites/container/slot/": (16, 16),
     "sprites/container/creative_inventory/tab_": (26, 32),
     "sprites/container/creative_inventory/scroller": (12, 15),
@@ -36,16 +36,17 @@ class ContainersTest(unittest.TestCase):
                                  f"{path} is out of date: run tools/py tools/textures/containers.py")
 
     def test_each_slot_is_a_dark_cornered_well_at_vanillas_place(self):
-        """Vanilla draws an item at a slot's corner plus one: the furnace's (56, 17), (56, 53) and (116, 35), the chest's rows from
-        (8, 18), and the player's rows from (8, 84) in the furnace and (8, 140) in the chest sheet."""
-        furnace = containers.furnace_panel()
+        """Vanilla draws an item at a slot's corner plus one: the furnace's (56, 17), (56, 53) and (116, 35), which the smoker and
+        blast furnace share, the chest's rows from (8, 18), and the player's rows from (8, 84) in the furnaces and (8, 140) in the
+        chest sheet."""
+        furnaces = [containers.furnace_panel(seed) for seed in containers.FURNACES.values()]
         chest = screen("generic_54")
         dark = containers.C["steel.1"]
         well = containers.C["steel.4"]
-        expected = [(furnace, 55, 16), (furnace, 55, 52), (furnace, 111, 30)]
+        expected = [(furnace, x, y) for furnace in furnaces for x, y in ((55, 16), (55, 52), (111, 30))]
         for column in range(9):
             x = 7 + 18 * column
-            expected += [(furnace, x, y) for y in (83, 101, 119, 141)]
+            expected += [(furnace, x, y) for furnace in furnaces for y in (83, 101, 119, 141)]
             expected += [(chest, x, 17 + 18 * row) for row in range(6)]
             expected += [(chest, x, y) for y in (139, 157, 175, 197)]
         for canvas, x, y in expected:
@@ -146,7 +147,8 @@ class ContainersTest(unittest.TestCase):
         self.assertEqual(containers.C["steel.2"], disabled.get(5, 2))
 
     def test_the_panels_are_their_screens_size_and_clear_round_them(self):
-        panels = ((containers.furnace_panel(), 176, 166), (screen("generic_54"), 176, 222),
+        panels = (*((containers.furnace_panel(seed), 176, 166) for seed in containers.FURNACES.values()),
+                  (screen("generic_54"), 176, 222),
                   (screen("inventory"), 176, 166), (screen("hopper"), 176, 133),
                   (screen("dispenser"), 176, 166), (screen("shulker_box"), 176, 166),
                   *((screen(f"creative_inventory/{kind}"), 195, 136) for kind in ("tab_items", "tab_item_search", "tab_inventory")))

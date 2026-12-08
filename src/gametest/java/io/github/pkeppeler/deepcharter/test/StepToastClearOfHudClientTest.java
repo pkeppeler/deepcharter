@@ -5,6 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.handbook.mixin.ToastInstanceAccess;
+import io.github.pkeppeler.deepcharter.client.handbook.mixin.ToastManagerAccess;
 import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
@@ -56,6 +58,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -176,82 +179,107 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
      */
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
-        StepToast[] toast = {null};
-        context.runOnClient(client -> {
-            toast[0] = StepToast.of(Component.literal(step));
-            client.gui.toastManager().addToast(toast[0]);
-        });
-        ClientWait.until(
-                context,
-                "the step popup " + when + " drawn inside the box it was placed in",
-                client -> {
-                    Optional<HudKeepClear.Rect> placed = toast[0].placement();
-                    if (placed.isEmpty()) {
-                        return false;
-                    }
-                    Box slip = box(placed.get());
-                    List<Drawn> drawn = probeText(client, slip);
-                    return !drawn.isEmpty()
-                            && drawn.stream()
-                                    .allMatch(text -> text.box().x() >= slip.x()
-                                            && text.box().y() >= slip.y()
-                                            && text.box().right() <= slip.right()
-                                            && text.box().bottom() <= slip.bottom());
-                },
-                client -> "placement " + toast[0].placement() + ", the manager drew "
-                        + DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)));
         context.runOnClient(client -> {
             int width = client.getWindow().getGuiScaledWidth();
             int height = client.getWindow().getGuiScaledHeight();
             require(
                     CockpitHud.seated(client).isPresent() == cockpit,
                     "the window's GUI " + width + " x " + height + (cockpit ? " has" : " has not") + " the cockpit up");
-            Box slip = box(toast[0].placement().orElseThrow());
             Map<String, Box> hud = critical(client, width, height);
-            requireClear("the step popup " + when + " at " + width + " x " + height, slip, hud);
-            for (HudKeepClear.Rect kept : HudKeepClear.rects(client, width, height)) {
-                require(
-                        !ClientChecks.overlaps(slip, box(kept)),
-                        "the step popup " + when + " at " + slip + " covers the registered keep-clear '" + kept.what()
-                                + "' at " + box(kept));
-            }
             if (cockpit) {
                 require(hud.containsKey("hull and alert lamps"), "the cockpit HUD has lamps to keep clear of");
                 if (width <= COCKPIT_GUIS[1][0]) {
                     requireTheOldSlotWasWrong(width, hud);
                 }
             }
-            require(
-                    StepToast.place(
-                                    width,
-                                    height,
-                                    toast[0].width(),
-                                    toast[0].height(),
-                                    HudKeepClear.rects(client, width, height))
-                            .map(StepToast.Placement::slip)
-                            .map(StepToastClearOfHudClientTest::box)
-                            .equals(Optional.of(slip)),
-                    "the popup is where StepToast.place puts it, not somewhere the toast manager moved it");
-            List<Drawn> hudText = hudText(client);
-            require(!hudText.isEmpty(), "the mod's HUD parts draw some text " + when);
-            for (Drawn text : hudText) {
-                require(
-                        !ClientChecks.overlaps(slip, text.box()),
-                        "the step popup " + when + " at " + slip + " covers the HUD text '" + text.shortText() + "' at "
-                                + text.box());
-            }
+            require(!hudText(client).isEmpty(), "the mod's HUD parts draw some text " + when);
         });
+        StepToast[] toast = {null};
+        String[] last = {"never shown"};
+        context.runOnClient(client -> {
+            toast[0] = StepToast.of(Component.literal(step));
+            client.gui.toastManager().addToast(toast[0]);
+        });
+        // A wait, not one look: a slip cleared just now counts for toastStaleMillis, and one under it moves up after.
+        ClientWait.until(
+                context,
+                "the step popup " + when + " drawn inside its box, where StepToast.place puts it, clear of the HUD",
+                client -> {
+                    Optional<String> problem =
+                            drawnWherePlaced(client, toast[0], step).or(() -> coveredHud(client, toast[0]));
+                    // Sliding out or gone, it is not where it was placed: name what was wrong while it showed.
+                    if (problem.isPresent() && toast[0].getWantedVisibility() == Toast.Visibility.SHOW) {
+                        last[0] = problem.get();
+                    }
+                    return problem.isEmpty();
+                },
+                client -> last[0]);
         context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
-    /**
-     * The text the toast manager draws for the probe alone. Other toasts (the campaign's step popups) draw too, and are not the probe's:
-     * the probe's text is its step's words, and its heading, which is whatever else lands on its box.
-     */
-    private static List<Drawn> probeText(Minecraft client, Box slip) {
-        return DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)).stream()
-                .filter(text -> LONG_STEP.contains(text.text()) || ClientChecks.overlaps(slip, text.box()))
+    /** Draws the manager and judges {@code toast} in this client task: it and what it avoids, of one moment (#2111). */
+    private static Optional<String> drawnWherePlaced(Minecraft client, StepToast toast, String step) {
+        List<Drawn> drawn = DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics));
+        Optional<HudKeepClear.Rect> placed = toast.placement();
+        if (placed.isEmpty()) {
+            return Optional.of("not placed; the manager drew " + drawn);
+        }
+        Box slip = box(placed.get());
+        List<Drawn> own = drawn.stream()
+                .filter(text -> step.contains(text.text()) || ClientChecks.overlaps(slip, text.box()))
                 .toList();
+        if (own.isEmpty()
+                || !own.stream()
+                        .allMatch(text -> text.box().x() >= slip.x()
+                                && text.box().y() >= slip.y()
+                                && text.box().right() <= slip.right()
+                                && text.box().bottom() <= slip.bottom())) {
+            return Optional.of("placed at " + slip + ", but the manager drew " + drawn);
+        }
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        List<HudKeepClear.Rect> avoid = HudKeepClear.rects(client, width, height);
+        for (Object instance : ((ToastManagerAccess) client.gui.toastManager()).deepcharter$visibleToasts()) {
+            if (((ToastInstanceAccess) instance).deepcharter$toast() instanceof StepToast other && other != toast) {
+                other.placement().ifPresent(avoid::add);
+            }
+        }
+        Optional<Box> expected = StepToast.place(width, height, toast.width(), toast.height(), avoid)
+                .map(StepToast.Placement::slip)
+                .map(StepToastClearOfHudClientTest::box);
+        return expected.equals(Optional.of(slip))
+                ? Optional.empty()
+                : Optional.of("drawn at " + slip + ", not where StepToast.place puts it, " + expected + ", clear of "
+                        + avoid + "; the toast manager moved it");
+    }
+
+    /**
+     * The parts of the HUD under the placed {@code toast}, or empty: the HUD worked out here from the theme, the
+     * registered keep-clear rects, and the text the real HUD layers draw.
+     */
+    private static Optional<String> coveredHud(Minecraft client, StepToast toast) {
+        Box slip = box(toast.placement().orElseThrow());
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        List<String> covered = new ArrayList<>();
+        critical(client, width, height).forEach((part, box) -> {
+            if (ClientChecks.overlaps(slip, box)) {
+                covered.add("the " + part + " at " + box);
+            }
+        });
+        for (HudKeepClear.Rect kept : HudKeepClear.rects(client, width, height)) {
+            if (ClientChecks.overlaps(slip, box(kept))) {
+                covered.add("the registered keep-clear '" + kept.what() + "' at " + box(kept));
+            }
+        }
+        for (Drawn text : hudText(client)) {
+            if (ClientChecks.overlaps(slip, text.box())) {
+                covered.add("the HUD text '" + text.shortText() + "' at " + text.box());
+            }
+        }
+        return covered.isEmpty()
+                ? Optional.empty()
+                : Optional.of("at " + slip + " on " + width + " x " + height + " it covers " + covered);
     }
 
     private static void expectTheSlipIsClearOnEveryCockpitGui(ClientGameTestContext context) {
