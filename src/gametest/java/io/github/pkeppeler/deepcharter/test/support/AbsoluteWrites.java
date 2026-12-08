@@ -74,7 +74,7 @@ public final class AbsoluteWrites {
     }
 
     /** The tests the runner is ticking now: placed, started and not yet done, the caller's own included. */
-    public static Collection<GameTestInfo> running() {
+    private static Collection<GameTestInfo> running() {
         return ((Running) (Object) GameTestTicker.SINGLETON).deepcharter$running();
     }
 
@@ -86,19 +86,11 @@ public final class AbsoluteWrites {
         STAND_INS.put(MockPlayers.testInfo(helper), box);
     }
 
-    private static boolean holds(AABB bounds, BlockPos pos) {
-        return pos.getX() >= bounds.minX
-                && pos.getX() < bounds.maxX
-                && pos.getY() >= bounds.minY
-                && pos.getY() < bounds.maxY
-                && pos.getZ() >= bounds.minZ
-                && pos.getZ() < bounds.maxZ;
-    }
-
     /** The name of another running test of {@code level} whose structure holds {@code pos}, if any. */
     private static Optional<String> runningStructureAt(GameTestInfo self, ServerLevel level, BlockPos pos) {
         for (Map.Entry<GameTestInfo, AABB> standIn : STAND_INS.entrySet()) {
-            if (standIn.getKey().getLevel() == level && holds(standIn.getValue(), pos)) {
+            if (standIn.getKey().getLevel() == level
+                    && standIn.getValue().contains(pos.getX(), pos.getY(), pos.getZ())) {
                 return Optional.of("a stand-in set by " + standIn.getKey().id());
             }
         }
@@ -116,7 +108,7 @@ public final class AbsoluteWrites {
                 }
                 STRUCTURES.put(other, bounds);
             }
-            if (holds(bounds, pos)) {
+            if (bounds.contains(pos.getX(), pos.getY(), pos.getZ())) {
                 return Optional.of(other.id().toString());
             }
         }
