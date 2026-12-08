@@ -34,13 +34,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #1041 and #1112: a pod drives smoothly on a client through a server that runs late, judged by {@link PodDrives}
- * over {@link PacketJitter}'s irregular network, as {@link PodDriveSmoothClientTest} judges an on-time one. A stall holds every move for
- * a few client ticks and hands them over in one ({@link PacketJitter#stall}); a lag makes the connection slower ({@link PacketJitter#lag}).
- * The lagging stall is counted in moveless ticks ({@link Moveless}), so it lands on the jitter's skipped tick the same way in every run,
- * and held to full speed, for a cruise, a sprint and a sprint at the best engine (#1408).
- * Stalls beyond 6 ticks are not covered: a longer one stands the pod for the rest of it, and a gap over {@code snapGap} blocks glides over
- * as before (ADR 0082).
+ * Client GameTest for #1041 and #1112: a pod drives smoothly on a client through a server that runs late, judged by
+ * {@link PodDrives} over {@link PacketJitter}'s irregular network, as {@link PodDriveSmoothClientTest} judges an
+ * on-time one. A stall holds every move for a few client ticks and hands them over in one ({@link PacketJitter#stall});
+ * a lag makes the connection slower ({@link PacketJitter#lag}). The lagging stall is counted in moveless ticks ({@link
+ * Moveless}), so it lands on the jitter's skipped tick the same way in every run, and held to full speed, for a cruise,
+ * a sprint and a sprint at the best engine (#1408). Stalls beyond 6 ticks are not covered: a longer one stands the pod
+ * for the rest of it, and a gap over {@code snapGap} blocks glides over as before (ADR 0082).
  */
 public class PodDriveLateClientTest implements FabricClientGameTest {
     /** Long enough for a stall in the middle of it and the pod to recover after. */
@@ -53,8 +53,9 @@ public class PodDriveLateClientTest implements FabricClientGameTest {
     private static final int SHORT_STALL_TICKS = 3;
 
     /**
-     * Moveless client ticks of a short stall with the server's own lateness on top of it (#1112): the tall world's server ticks run long
-     * enough to add two. The glide draws all of them at full speed, and its tail covers a tick more (#1408).
+     * Moveless client ticks of a short stall with the server's own lateness on top of it (#1112): the tall world's
+     * server ticks run long enough to add two. The glide draws all of them at full speed, and its tail covers a tick
+     * more (#1408).
      */
     private static final int LAGGED_STALL_TICKS = 5;
 
@@ -157,8 +158,8 @@ public class PodDriveLateClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A sprint at the highest engine tier a pod works, on a Prospector, the chassis that takes it, through the lagging stall: the
-     * fastest a pod drives keeps the speed a cruise keeps (#1408).
+     * A sprint at the highest engine tier a pod works, on a Prospector, the chassis that takes it, through the lagging
+     * stall: the fastest a pod drives keeps the speed a cruise keeps (#1408).
      */
     private static void expectTopTierSprint(ClientGameTestContext context, TwoPlayerServer two, Rig moles) {
         Rig rig = PodDrives.rig(context, two, mountTopTier(context, two, moles));
@@ -188,8 +189,9 @@ public class PodDriveLateClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Puts each rider of the {@code moles} in a Prospector where its Mole stood, with an engine of {@link #TOP_ENGINE_TIER} stamped for
-     * the rider's charter, and returns the mock's Prospector once the client rides its own.
+     * Puts each rider of the {@code moles} in a Prospector where its Mole stood, with an engine of {@link
+     * #TOP_ENGINE_TIER} stamped for the rider's charter, and returns the mock's Prospector once the client rides its
+     * own.
      */
     // seats-pod: seats both riders in new Prospectors
     private static int mountTopTier(ClientGameTestContext context, TwoPlayerServer two, Rig moles) {
@@ -204,7 +206,7 @@ public class PodDriveLateClientTest implements FabricClientGameTest {
         return mockPodId;
     }
 
-    /** Server only: swaps the Mole {@code moleId} for a top-tier Prospector under the same rider; returns the Prospector's id. */
+    /** Server only: swaps the Mole {@code moleId} for a top-tier Prospector under its rider; returns its id. */
     private static int topTierPod(MinecraftServer server, int moleId) {
         ServerLevel level = server.overworld();
         PodEntity mole = TestEntities.require(level, moleId, PodEntity.class);

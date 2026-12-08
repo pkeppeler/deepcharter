@@ -35,9 +35,9 @@ public final class PacketJitter {
     private static long lastMoveTick;
 
     /**
-     * The client tick that draws the latest entity move handled: the tick it was handled in, or the next one for a move handled
-     * between ticks, as the network's are. {@link #lastMoveTick} numbers a replayed move and a network move that the same tick draws a
-     * tick apart (#1408).
+     * The client tick that draws the latest entity move handled: the tick it was handled in, or the next one for a move
+     * handled between ticks, as the network's are. {@link #lastMoveTick} numbers a replayed move and a network move
+     * that the same tick draws a tick apart (#1408).
      */
     private static long lastDrawnMoveTick;
 
@@ -91,9 +91,9 @@ public final class PacketJitter {
     }
 
     /**
-     * As {@link #stall}, but counted from the tick that draws the latest move rather than from now, so exactly {@code ticks} client
-     * ticks draw no move wherever the jitter's skipped tick falls (#1408). A {@link #stall} of the same length leaves that many or a
-     * tick fewer, by where it falls against the skipped tick.
+     * As {@link #stall}, but counted from the tick that draws the latest move rather than from now, so exactly {@code
+     * ticks} client ticks draw no move wherever the jitter's skipped tick falls (#1408). A {@link #stall} of the same
+     * length leaves that many or a tick fewer, by where it falls against the skipped tick.
      */
     public static void stallMoveless(int ticks) {
         stall(ticks);
@@ -142,8 +142,8 @@ public final class PacketJitter {
     }
 
     /**
-     * As {@link #movelessTicks}, in client ticks that drew no move: what a {@link #stallMoveless} stall holds to its length. Read between
-     * ticks: the stretch still open counts every tick since the last that drew a move.
+     * As {@link #movelessTicks}, in client ticks that drew no move: what a {@link #stallMoveless} stall holds to its
+     * length. Read between ticks: the stretch still open counts every tick since the last that drew a move.
      */
     public static int movelessDrawnTicks() {
         return Math.max(movelessDrawnTicks, (int) (clientTick - lastDrawnMoveTick));
