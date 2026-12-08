@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -355,7 +356,7 @@ public class CampaignTerrainTest {
         for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
             Band layer = CampaignBands.layer(number);
             for (int zone = 0; zone < Zones.count(number); zone++) {
-                Zones.Span span = Zones.span(layer, zone);
+                Zones.Span span = TestLayers.zoneSpan(layer, zone);
                 // A cell is 4 blocks, judged by its middle, so a zone edge inside a cell is off by up to 2
                 // blocks (ZoneBiomeSource).
                 for (int y : new int[] {span.low() + 2, (span.low() + span.high()) / 2, span.high() - 2}) {

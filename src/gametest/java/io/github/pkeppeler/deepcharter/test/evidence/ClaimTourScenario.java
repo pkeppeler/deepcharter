@@ -119,7 +119,7 @@ public class ClaimTourScenario extends EvidenceScenario {
         CampaignBands.Band band = CampaignBands.LAYER_1;
         String[] zones = {"topsoil-claims", "stone-benches", "deep-claim"};
         for (int zone = 0; zone < Zones.count(1); zone++) {
-            Zones.Span span = Zones.span(band, zone);
+            Zones.Span span = TestLayers.zoneSpan(band, zone);
             int low = Math.max(span.low(), band.minY() + LayerTuning.DEFAULT.crustThickness() + 8);
             View cave =
                     singleplayer.getServer().computeOnServer(server -> caveView(level(server), low, span.high() - 3));
@@ -128,7 +128,7 @@ public class ClaimTourScenario extends EvidenceScenario {
         View room = singleplayer.getServer().computeOnServer(server -> roomView(level(server)));
         shootBoth(context, singleplayer, "topsoil-claims-room-floor", room);
         for (int zone = 0; zone < Zones.count(1) - 1; zone++) {
-            int edge = Zones.span(band, zone).low();
+            int edge = TestLayers.zoneSpan(band, zone).low();
             String name = zone == 0 ? "contact-hardpan-packed-shale" : "contact-packed-shale-black-shale";
             singleplayer.getServer().runOnServer(server -> cut(level(server), edge));
             View face = new View(
@@ -324,7 +324,7 @@ public class ClaimTourScenario extends EvidenceScenario {
         while (floor > band.minY() && open(level, column.atY(floor))) {
             floor--;
         }
-        Zones.Span topsoil = Zones.span(band, 0);
+        Zones.Span topsoil = TestLayers.zoneSpan(band, 0);
         if (floor < topsoil.low() || floor > topsoil.high()) {
             throw new AssertionError("the room's floor over " + X + ", " + Z + " is at y=" + floor
                     + ", outside Topsoil Claims " + topsoil.low() + ".." + topsoil.high());

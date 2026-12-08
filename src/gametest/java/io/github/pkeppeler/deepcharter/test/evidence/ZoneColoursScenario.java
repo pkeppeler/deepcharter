@@ -122,9 +122,9 @@ public class ZoneColoursScenario extends EvidenceScenario {
     /** The rows the pod stops at, top first: the middle of each zone, and each zone contact's centre between. */
     private static List<Integer> stops(CampaignBands.Band band) {
         List<Integer> out = new ArrayList<>();
-        int zones = Zones.count(CampaignBands.layerOf(band));
+        int zones = Zones.count(TestLayers.layerOf(band));
         for (int zone = 0; zone < zones; zone++) {
-            Zones.Span span = Zones.span(band, zone);
+            Zones.Span span = TestLayers.zoneSpan(band, zone);
             out.add((span.low() + span.high()) / 2);
             if (zone + 1 < zones) {
                 out.add(span.low());

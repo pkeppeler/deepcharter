@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -60,17 +61,17 @@ public class RockTintTest {
     }
 
     private static int contact(int zone) {
-        return Zones.span(LAYER, zone).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
+        return TestLayers.zoneSpan(LAYER, zone).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
     }
 
     /** The lower edge of zone {@code zone} of {@code band}, where layers 2 and 3 centre their zone contacts. */
     private static int edge(CampaignBands.Band band, int zone) {
-        return Zones.span(band, zone).low();
+        return TestLayers.zoneSpan(band, zone).low();
     }
 
     /** The middle row of zone {@code zone} of {@code band}. */
     private static int middle(CampaignBands.Band band, int zone) {
-        Zones.Span span = Zones.span(band, zone);
+        Zones.Span span = TestLayers.zoneSpan(band, zone);
         return (span.low() + span.high()) / 2;
     }
 

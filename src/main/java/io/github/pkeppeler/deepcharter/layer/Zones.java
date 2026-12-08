@@ -80,11 +80,6 @@ public final class Zones {
         return index(count(band.layer()), band.minY(), band.height(), y);
     }
 
-    /** Which zone of the campaign layer {@code band} holds {@code y}: 0 for the top one. */
-    public static int index(CampaignBands.Band band, int y) {
-        return index(count(CampaignBands.layerOf(band)), band.minY(), band.height(), y);
-    }
-
     /**
      * Which of {@code zones} equal parts of the {@code height} blocks from {@code minY} holds {@code y}: 0 for the top
      * part, {@code zones - 1} for the bottom.
@@ -112,11 +107,6 @@ public final class Zones {
     /** The Y range of zone {@code index} (0 for the top one) of {@code band}. */
     public static Span span(Band band, int index) {
         return span(count(band.layer()), band.minY(), band.height(), index);
-    }
-
-    /** The Y range of zone {@code index} (0 for the top one) of the campaign layer {@code band}. */
-    public static Span span(CampaignBands.Band band, int index) {
-        return span(count(CampaignBands.layerOf(band)), band.minY(), band.height(), index);
     }
 
     /**

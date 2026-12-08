@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
@@ -121,7 +120,7 @@ public class RockGradientScenario extends EvidenceScenario {
     }
 
     private void walk(ClientGameTestContext context, CampaignBands.Band band, int bottom, int tier) {
-        int firstContact = Zones.span(band, 0).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
+        int firstContact = TestLayers.zoneSpan(band, 0).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
         int step = 0;
         for (int y = firstContact + START_OVER_CONTACT; y >= bottom; y -= STRIDE) {
             double target = y;

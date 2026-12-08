@@ -587,7 +587,7 @@ public class CampaignAtmosphereTest {
             CampaignBands.Band band = CampaignBands.layer(layer);
             List<Holder<Biome>> named = source(level).layers().get(layer - 1).biomes();
             for (int index = 0; index < Zones.count(layer); index++) {
-                Zones.Span span = Zones.span(band, index);
+                Zones.Span span = TestLayers.zoneSpan(band, index);
                 BlockPos middle = new BlockPos(0, (span.low() + span.high()) / 2, 0);
                 Identifier wanted = id(named.get(index));
                 expect(

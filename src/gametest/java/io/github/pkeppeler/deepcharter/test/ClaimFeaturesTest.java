@@ -268,7 +268,7 @@ public class ClaimFeaturesTest {
                     BlockState was = before[index];
                     BlockState now = chunk.getBlockState(at);
                     ores.add(now.getBlock());
-                    int zone = Zones.index(LAYER, at.getY());
+                    int zone = TestLayers.zoneIndex(LAYER, at.getY());
                     boolean inTable = seams.zones().get(zone).stream().anyMatch(w -> w.ore() == now.getBlock());
                     boolean onFace = false;
                     for (Direction side : Direction.values()) {

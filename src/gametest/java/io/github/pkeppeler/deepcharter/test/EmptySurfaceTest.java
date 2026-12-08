@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -78,7 +79,7 @@ public class EmptySurfaceTest {
 
     /** The middle of a zone of a layer: a Y in that zone's biome. */
     private static int zoneMiddle(Band layer, int zone) {
-        Zones.Span span = Zones.span(layer, zone);
+        Zones.Span span = TestLayers.zoneSpan(layer, zone);
         return (span.low() + span.high()) / 2;
     }
 

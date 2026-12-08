@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -182,7 +183,7 @@ public class CampaignContentTest {
                                     where);
                             continue;
                         }
-                        Zones.Span zone = Zones.span(band, kind.zone());
+                        Zones.Span zone = TestLayers.zoneSpan(band, kind.zone());
                         expect(
                                 helper,
                                 box.minY() >= band.minY() + tuning.structureFloorMargin()
@@ -271,7 +272,7 @@ public class CampaignContentTest {
         expect(
                 helper,
                 famous.origin().getY()
-                        >= Zones.span(band, StructureKind.WRECK.zone()).low(),
+                        >= TestLayers.zoneSpan(band, StructureKind.WRECK.zone()).low(),
                 "the Prospector's site at %s is outside Prospector's Run",
                 famous.origin().toShortString());
         for (StructureSite site : List.of(famous, ordinary)) {
@@ -440,7 +441,7 @@ public class CampaignContentTest {
                         zoneFeatures
                                 .computeIfAbsent(id, key -> new ZoneFeature(placed, new ArrayList<>()))
                                 .zones()
-                                .add(Zones.span(band, home[1]));
+                                .add(TestLayers.zoneSpan(band, home[1]));
                     }
                     JsonObject feature = read(
                                     helper,
@@ -619,8 +620,8 @@ public class CampaignContentTest {
         ServerLevel level = helper.getLevel();
         FarChunks.whenBlocksLoaded(helper, BlockSurvey.area(level, STALK_CHUNKS), () -> {
             Band layer = CampaignBands.LAYER_1;
-            Zones.Span zone = Zones.span(layer, 0);
-            Zones.Span garden = Zones.span(CampaignBands.LAYER_3, 0);
+            Zones.Span zone = TestLayers.zoneSpan(layer, 0);
+            Zones.Span garden = TestLayers.zoneSpan(CampaignBands.LAYER_3, 0);
             TreeSet<Integer> rows = new TreeSet<>();
             Set<BlockPos> blocks = new HashSet<>();
             for (BlockPos stalk : BlockSurvey.find(level, STALK_CHUNKS, ours("fungal_stalk"))) {
@@ -716,7 +717,7 @@ public class CampaignContentTest {
                         number,
                         band.minY(),
                         band.height(),
-                        Zones.span(band, zone).low())
+                        TestLayers.zoneSpan(band, zone).low())
                 .orElseThrow()
                 .id()
                 .toString();

@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -123,7 +124,7 @@ public class TheClaimTest {
             }
             int top = rockTop(chunk, column);
             for (int y = LAYER.minY() + LayerTuning.DEFAULT.crustThickness() + 12; y <= top - TOP_SKIN; y++) {
-                int zone = 1 + Zones.index(LAYER, y);
+                int zone = 1 + TestLayers.zoneIndex(LAYER, y);
                 all[zone]++;
                 if (chunk.getBlockState(column.atY(y)).isAir()) {
                     open[zone]++;
