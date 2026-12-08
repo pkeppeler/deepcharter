@@ -46,6 +46,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
+import io.github.pkeppeler.deepcharter.test.support.TestClocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -73,6 +74,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -81,7 +83,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -1358,21 +1359,16 @@ public class MoleSlotTest {
                             armedOnly(helper, owner, console, funds),
                             "after a restore and a new wreck, a single press arms again instead of filing");
 
-                    // The window: a press after it lapses arms again. The overworld's game time is pinned past it
-                    // for this press alone and put back in the same tick, so no other test sees it move.
-                    ServerLevelData clock =
-                            (ServerLevelData) server(helper).overworld().getLevelData();
-                    long now = clock.getGameTime();
+                    // The window: a press after it lapses arms again, with the game time set past it for this press.
+                    ServerLevel overworld = server(helper).overworld();
                     int left = viewOf(helper, owner, console).armedTicksLeft();
-                    try {
-                        clock.setGameTime(now + left + 1);
-                        expectDone(
-                                helper,
-                                act(owner.player(), console, HangarTerminal.WRITE_OFF),
-                                "a press after the window lapsed");
-                    } finally {
-                        clock.setGameTime(now);
-                    }
+                    TestClocks.atGameTime(
+                            overworld,
+                            overworld.getGameTime() + left + 1,
+                            () -> expectDone(
+                                    helper,
+                                    act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                                    "a press after the window lapsed"));
                     expect(helper, armedOnly(helper, owner, console, funds), "a press after the window lapses re-arms");
 
                     // Armed(pod, at): a press armed for one wreck never files another, though the window is open.
