@@ -155,11 +155,11 @@ import org.slf4j.LoggerFactory;
  * made of (the campaign noise settings and the features of our biomes, the colony's structure files, the layer
  * structures as they generate, the colony's fill), the creatures our biomes and our code spawn, and the loot tables we
  * ship, and closes over: breaking a block (its loot table, with a tool that can harvest it), crafting (a recipe whose
- * every ingredient has an obtainable item and whose station is obtainable makes its results obtainable), placing a
- * block item and breaking it again, a tool's block transform (stripping a log), copper weathering, a bucket of a fluid
- * the world holds, the composter, and fitting a crafted unit to a pod, which gives up its part. It fails,
- * naming the source to teach it, when the world holds something it does not walk: a vanilla structure in one of our
- * biomes, or a loot table of ours it cannot roll.
+ * every ingredient has an obtainable item and whose station is obtainable makes its results obtainable, but a station
+ * counts only once a recipe made at it can be fed, #2133), placing a block item and breaking it again, a tool's block
+ * transform (stripping a log), copper weathering, a bucket of a fluid the world holds, the composter, and fitting a
+ * crafted unit to a pod, which gives up its part. It fails, naming the source to teach it, when the world holds
+ * something it does not walk: a vanilla structure in one of our biomes, or a loot table of ours it cannot roll.
  *
  * <p>The same walk audits craftability (#1603): every item of ours is reached or named in {@link #UNOBTAINABLE} with
  * why, and every item a recipe of ours, a handbook step, a pod's tank or a terminal asks for is reached.
@@ -292,6 +292,44 @@ public class ObtainableItemsTest {
         helper.succeed();
     }
 
+    /**
+     * A station on the list has a loaded recipe made at it (#2133): the smithing table was listed though the world
+     * yields no smithing template, so its screen refused every combination.
+     */
+    @GameTest
+    public void everyListedStationHasALoadedRecipe(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ContextMap context = SlotDisplayContext.fromLevel(helper.getLevel());
+        Set<Item> named = new HashSet<>();
+        Set<Item> working = new HashSet<>();
+        server.reloadableRegistries()
+                .lookup()
+                .lookupOrThrow(Registries.RECIPE)
+                .listElements()
+                .forEach(holder -> {
+                    boolean loaded =
+                            server.getRecipeManager().byKey(holder.key()).isPresent();
+                    holder.value().display().stream()
+                            .flatMap(display -> display.craftingStation().resolveForStacks(context).stream())
+                            .map(ItemStack::getItem)
+                            .forEach(station -> {
+                                named.add(station);
+                                if (loaded) {
+                                    working.add(station);
+                                }
+                            });
+                });
+        Set<String> idle = named.stream()
+                .filter(station -> ObtainableItems.isObtainable(new ItemStack(station)))
+                .filter(station -> !working.contains(station))
+                .map(ObtainableItemsTest::id)
+                .collect(Collectors.toCollection(TreeSet::new));
+        // Read from the registry, the left-out recipes included, so a reader that finds no smithing recipe is broken.
+        expect(helper, named.contains(Items.SMITHING_TABLE), "no recipe names the smithing table as its station");
+        expect(helper, idle.isEmpty(), "listed stations with no loaded recipe made at them: %s", idle);
+        helper.succeed();
+    }
+
     // ---------------------------------------------------------------- the drift gate
 
     /**
@@ -358,6 +396,13 @@ public class ObtainableItemsTest {
             compare(helper, derived);
             auditOurs(helper, derived);
             auditNeeded(helper, server, derived);
+            Set<String> idle = derivation.idleStations();
+            expect(
+                    helper,
+                    idle.isEmpty(),
+                    "the world yields stations no recipe made at them can be fed, so each screen refuses everything"
+                            + " (#2133): %s. Give each a recipe the world feeds, or take its block out of the world",
+                    idle);
             auditLayers(
                     helper,
                     found,
@@ -1285,6 +1330,9 @@ public class ObtainableItemsTest {
         private final ServerPlayer player;
         private final BlockPos at;
         private final ContextMap context;
+        /** Each station and the recipes made at it, read once. */
+        private final Map<Item, List<Recipe<?>>> madeAt;
+
         private final Map<Item, Found> found = new LinkedHashMap<>();
         private final Set<Block> blocks = new LinkedHashSet<>();
         private final Set<String> rolled = new HashSet<>();
@@ -1301,6 +1349,7 @@ public class ObtainableItemsTest {
             this.player = MockPlayers.join(helper, "Deriver").player();
             this.at = helper.absolutePos(new BlockPos(2, 2, 2));
             this.context = SlotDisplayContext.fromLevel(level);
+            this.madeAt = stations(server, context);
         }
 
         /** Adds what band {@code layer} holds: its blocks for the next {@link #close}, and what it yields at once. */
@@ -1536,25 +1585,72 @@ public class ObtainableItemsTest {
                     .listElements()
                     .forEach(holder -> {
                         Recipe<?> recipe = holder.value();
-                        if (recipe.isSpecial() || recipe.placementInfo().isImpossibleToPlace()) {
+                        if (!readable(recipe) || !fed(recipe)) {
                             return;
-                        }
-                        for (Ingredient ingredient : recipe.placementInfo().ingredients()) {
-                            if (ingredient.display().resolveForStacks(context).stream()
-                                    .noneMatch(stack -> found.containsKey(stack.getItem()))) {
-                                return;
-                            }
                         }
                         for (RecipeDisplay display : recipe.display()) {
                             if (stationObtainable(display)) {
-                                display.result()
-                                        .resolveForStacks(context)
+                                display.result().resolveForStacks(context).stream()
+                                        .filter(stack -> !idle(stack.getItem()))
                                         .forEach(stack -> obtain(
                                                 stack,
                                                 "the recipe " + holder.key().identifier()));
                             }
                         }
                     });
+        }
+
+        /** A special recipe (map cloning, dyeing) has no ingredient list to read. */
+        private static boolean readable(Recipe<?> recipe) {
+            return !recipe.isSpecial() && !recipe.placementInfo().isImpossibleToPlace();
+        }
+
+        /** Whether every ingredient of {@code recipe} takes an item found so far. */
+        private boolean fed(Recipe<?> recipe) {
+            for (Ingredient ingredient : recipe.placementInfo().ingredients()) {
+                if (ingredient.display().resolveForStacks(context).stream()
+                        .noneMatch(stack -> found.containsKey(stack.getItem()))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Whether {@code item} is a station no recipe made at it can be fed yet (#2133): crafting one would give a
+         * player a screen that refuses everything, and the recipe filter drops the recipe of an unlisted item, so a
+         * station whose every recipe is left out is left out itself. A station is an item some recipe names as where
+         * it is made; it counts once one of those has its ingredients, since its results then count too.
+         */
+        private boolean idle(Item item) {
+            List<Recipe<?>> work = madeAt.get(item);
+            return work != null && work.stream().noneMatch(this::fed);
+        }
+
+        /** The stations found, from any source, that no recipe made at them can be fed. */
+        Set<String> idleStations() {
+            return found.keySet().stream()
+                    .filter(this::idle)
+                    .map(ObtainableItemsTest::id)
+                    .collect(Collectors.toCollection(TreeSet::new));
+        }
+
+        /** Each item some readable recipe names as its station, with those recipes. */
+        private static Map<Item, List<Recipe<?>>> stations(MinecraftServer server, ContextMap context) {
+            Map<Item, List<Recipe<?>>> stations = new HashMap<>();
+            server.reloadableRegistries()
+                    .lookup()
+                    .lookupOrThrow(Registries.RECIPE)
+                    .listElements()
+                    .map(Holder.Reference::value)
+                    .filter(Derivation::readable)
+                    .forEach(recipe -> recipe.display().stream()
+                            .flatMap(display -> display.craftingStation().resolveForStacks(context).stream())
+                            .map(ItemStack::getItem)
+                            .distinct()
+                            .forEach(station -> stations.computeIfAbsent(station, ignored -> new ArrayList<>())
+                                    .add(recipe)));
+            return stations;
         }
 
         private boolean stationObtainable(RecipeDisplay display) {
