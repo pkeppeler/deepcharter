@@ -76,7 +76,7 @@ Ore is heavy and lives in the pod's cargo bay. A heavy load cuts your lift. Park
 
 ![The fuel pump terminal in an outpost hall on the layer 1 floor, selling fuel at $2 a litre](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/outpost.png?raw=true)
 
-You do not have to climb home for fuel or a buyer. Use an outpost kit on the floor of layer 1 and it unfolds a steel hall with a fuel pump and an ore processor that sell for your charter alone. Fuel costs twice the colony price and ore pays four fifths of its value, so the colony trip still pays.
+You do not have to climb home for fuel or a buyer. Use an outpost kit on the floor of layer 1 or layer 3 and it unfolds a steel hall with a fuel pump and an ore processor that sell for your charter alone. Fuel costs twice the colony price and ore pays four fifths of its value, so the colony trip still pays. Layer 3 asks a rating, so a hall there leaks until you line its floor's middle and ceiling hatch with slag brick.
 
 ### 6. Upgrades and the hangar
 

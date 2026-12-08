@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -140,15 +141,13 @@ public class CompanyRationsScenario extends EvidenceScenario {
     private void stand(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, Stand stand, BlockPos target) {
         Vec3 at = stand.feet();
-        Vec3 d = Vec3.atCenterOf(target).subtract(at.add(0, EYE, 0));
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(at.add(0, EYE, 0), Vec3.atCenterOf(target));
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
         ClientWait.until(
                 context,
                 "the camera at " + at,

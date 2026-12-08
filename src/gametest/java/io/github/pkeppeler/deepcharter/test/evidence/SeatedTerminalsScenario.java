@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.test.SeatedTerminalsClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
-import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -29,6 +28,11 @@ public class SeatedTerminalsScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "m2-seated-terminals";
+    }
+
+    @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
     }
 
     @Override
@@ -97,19 +101,6 @@ public class SeatedTerminalsScenario extends EvidenceScenario {
             TransmissionOverlay.reset();
             client.gui.toastManager().clear();
         });
-    }
-
-    /** Records frames while the screen types out, up to {@link #TYPING_FRAMES}. */
-    private void typeOut(ClientGameTestContext context, BooleanSupplier done) {
-        for (int i = 0; i < TYPING_FRAMES && !done.getAsBoolean(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-    }
-
-    private void still(ClientGameTestContext context, String screenshotName) {
-        hold(context);
-        screenshot(context, screenshotName);
     }
 
     private void hold(ClientGameTestContext context) {

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.SalvagePrefabConcepts;
 import io.github.pkeppeler.deepcharter.test.support.SalvagePrefabConcepts.Option;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -271,8 +272,7 @@ public class SalvagePrefabConceptsScenario extends EvidenceScenario {
         Vec3 focus = pieceAt(ground, option.focus());
         for (ColumnPos column : List.of(option.pod(), option.player())) {
             Vec3 at = new Vec3(ground.getX() + column.x() + 0.5, ground.getY() + 1, ground.getZ() + column.z() + 0.5);
-            Vec3 toward = focus.subtract(at);
-            float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
+            float yaw = Aim.from(at, focus).yaw();
             if (column.equals(option.pod())) {
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(at);

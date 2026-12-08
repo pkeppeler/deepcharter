@@ -42,9 +42,6 @@ import net.minecraft.world.phys.Vec3;
  * the owner's real "open outposts" action, the same screen with sharing on; then the guest fills up at the outpost's price.
  */
 public class OutpostSharingScenario extends EvidenceScenario {
-    private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
-    private static final int HOLD_FRAMES = 8;
     private static final float FACE_NORTH = 180f;
     private static final String HOST = "Deep Haulers Ltd";
     private static final BlockPos TERMINAL_OFFSET = new BlockPos(3, 1, 2);
@@ -107,8 +104,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
                                     .isAir());
             context.waitTicks(40);
             clearTransmissions(context);
-            hold(context);
-            screenshot(context, "sharing-1-hall");
+            still(context, "sharing-1-hall");
 
             // The guest is refused at the pump: the outposts of the owner are closed.
             openPump(context, scene);
@@ -117,8 +113,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             context.waitTicks(4);
             clearTransmissions(context);
-            hold(context);
-            screenshot(context, "sharing-2-guest-refused");
+            still(context, "sharing-2-guest-refused");
             requireBalance(context, OutpostScene.START_BALANCE, "a refused fill takes no money");
 
             // The owner's Director screen, from the owner's live server state: the setting off, then the owner's press,
@@ -127,14 +122,10 @@ public class OutpostSharingScenario extends EvidenceScenario {
             ClientWait.screen(context, ContractScreen.class);
             ContractScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, ContractScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> screen.typewriter().done());
             showOwnerState(context, singleplayer, screen);
             awaitButton(context, "SHARE OUTPOSTS: OFF");
-            hold(context);
-            screenshot(context, "sharing-3-owner-contract-off");
+            still(context, "sharing-3-owner-contract-off");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer owner = server.getPlayerList().getPlayerByName("HostDirector");
                 if (owner == null
@@ -145,8 +136,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
             });
             showOwnerState(context, singleplayer, screen);
             awaitButton(context, "SHARE OUTPOSTS: ON");
-            hold(context);
-            screenshot(context, "sharing-4-owner-contract-on");
+            still(context, "sharing-4-owner-contract-on");
             context.setScreen(() -> null);
             context.waitTicks(10);
 
@@ -157,8 +147,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
             openPump(context, scene);
             context.clickScreenButton("FILL UP");
             requireBalance(context, OutpostScene.START_BALANCE - 2 * tank, "a guest fills at the outpost's price");
-            hold(context);
-            screenshot(context, "sharing-5-guest-served");
+            still(context, "sharing-5-guest-served");
         }
     }
 
@@ -166,10 +155,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
         FuelPumpScreen pump = context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !pump.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> pump.typewriter().done());
     }
 
     /** Shows the owner's Director their own live state on the open screen: what the owner's contract screen holds. */
@@ -203,12 +189,5 @@ public class OutpostSharingScenario extends EvidenceScenario {
 
     private static void clearTransmissions(ClientGameTestContext context) {
         context.runOnClient(client -> TransmissionOverlay.reset());
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
     }
 }

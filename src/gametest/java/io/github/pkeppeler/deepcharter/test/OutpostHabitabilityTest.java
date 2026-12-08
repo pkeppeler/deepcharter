@@ -88,7 +88,7 @@ public class OutpostHabitabilityTest {
     /** The shell's unrated cells and the axes they miss are what is built; patching them with slag brick makes the hall hold, a pane of glass breaks it again. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aKitHallHoldsAnExampleRowOnceItsPitAndHatchAreRatedAndAPaneOfGlassBreaksIt(GameTestHelper helper) {
-        Hall hall = SuitScenes.stageHall(helper, 6400, "habitable-kit");
+        Hall hall = SuitScenes.stageHall(helper, 1, 6400, "habitable-kit");
         SuitScenes.whenHallReady(helper, hall, () -> {
             Outpost outpost = hall.build();
             List<BlockPos> open = openCells(hall);
@@ -155,7 +155,7 @@ public class OutpostHabitabilityTest {
     /** Layer 1 asks nothing, so the kit's hall holds as built: its open pit and hatch are no shortfall against a row of zeros. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aLayerOneKitHallIsHabitableAsBuilt(GameTestHelper helper) {
-        Hall hall = SuitScenes.stageHall(helper, 6460, "habitable-layer-one");
+        Hall hall = SuitScenes.stageHall(helper, 1, 6460, "habitable-layer-one");
         SuitScenes.whenHallReady(helper, hall, () -> {
             Outpost outpost = hall.build();
             expect(

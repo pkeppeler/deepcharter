@@ -65,7 +65,7 @@ public class OutpostSettlingSweepTest {
     public void theServerTickSettlesAnOverdueDarkOutpostWithoutAnyoneCalling(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel one = TestLayers.level(helper, 1);
-        BlockPos floor = SettlingRooms.kitFloor(one, 9700);
+        BlockPos floor = SettlingRooms.kitFloor(one, 1, 9700);
         MockPlayer builder = MockPlayers.join(helper, "sweep-builder");
         builder.player().setGameMode(GameType.SURVIVAL);
         Charters.found(

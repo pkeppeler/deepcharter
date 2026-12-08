@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -734,9 +735,8 @@ public class PodsScenario extends EvidenceScenario {
             /** Puts the camera's eye at {@code eye}, looking at the middle of a pod standing at {@code pod}, {@code middle} blocks up. */
             private void look(Vec3 eye, Vec3 pod, double middle) {
                 Vec3 target = pod.add(0, middle, 0);
-                Vec3 d = target.subtract(eye);
-                lookFrom(eye, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float)
-                        Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))));
+                Aim aim = Aim.from(eye, target);
+                lookFrom(eye, aim.yaw(), aim.pitch());
             }
 
             private void lookFrom(Vec3 eye, float yaw, float pitch) {

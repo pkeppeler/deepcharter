@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -297,10 +298,8 @@ public class KellsShaftScenario extends EvidenceScenario {
                 int targetY = gap == null ? (int) pod.getY() - 1 : gap[2];
                 target = at(site, du - 1.0, 0, dv - 1.0).with(Direction.Axis.Y, targetY + 0.5);
             }
-            Vec3 d = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
-            camera.teleportTo((ServerLevel) pod.level(), eye.x, eye.y, eye.z, Set.of(), yaw, pitch, true);
+            Aim aim = Aim.from(eye, target);
+            camera.teleportTo((ServerLevel) pod.level(), eye.x, eye.y, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         }
 
         /** The ring cell holding lava nearest below the pod: its {@code u} and {@code v} in the shaft's axes, and its Y; null when none is within reach. */

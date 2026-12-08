@@ -28,9 +28,6 @@ import net.minecraft.server.level.ServerPlayer;
  * a parked pod's bay, then the ore it carries, and the account in the corner of the HUD and on the screen climbs with each sale.
  */
 public class OreProcessorScenario extends EvidenceScenario {
-    private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
-    private static final int HOLD_FRAMES = 8;
 
     @Override
     protected String name() {
@@ -68,12 +65,8 @@ public class OreProcessorScenario extends EvidenceScenario {
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "processor-before-sale");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "processor-before-sale");
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");
@@ -85,8 +78,7 @@ public class OreProcessorScenario extends EvidenceScenario {
                             .orElse(false),
                     client -> "the account line "
                             + AccountHud.text().map(Component::getString).orElse("(none)"));
-            hold(context);
-            screenshot(context, "processor-after-cargo-sale");
+            still(context, "processor-after-cargo-sale");
 
             long total = cargo + OreType.IRONIUM.value() + OreType.SILVERIUM.value();
             context.clickScreenButton("SELL ALL CARRIED CARGO");
@@ -98,8 +90,7 @@ public class OreProcessorScenario extends EvidenceScenario {
                             .orElse(false),
                     client -> "the account line "
                             + AccountHud.text().map(Component::getString).orElse("(none)"));
-            hold(context);
-            screenshot(context, "processor-after-inventory-sale");
+            still(context, "processor-after-inventory-sale");
 
             // #1445: the withdraw list runs from the dearest ore down, as the price column does. The ore goes into the
             // pod after the screen's last view, so the processor is opened again to refresh it.
@@ -120,18 +111,9 @@ public class OreProcessorScenario extends EvidenceScenario {
                     client -> screen.cargo().size() == 3,
                     client -> "cargo " + screen.cargo());
             context.clickScreenButton("WITHDRAW ORE");
-            hold(context);
-            screenshot(context, "processor-withdraw-by-price");
+            still(context, "processor-withdraw-by-price");
             context.setScreen(() -> null);
-            hold(context);
-            screenshot(context, "account-hud");
-        }
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
+            still(context, "account-hud");
         }
     }
 }

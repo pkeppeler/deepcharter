@@ -73,6 +73,11 @@ public class HangarScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -85,8 +90,7 @@ public class HangarScenario extends EvidenceScenario {
                             server -> HangarPods.derelict(server).orElseThrow().position());
             lookAt(singleplayer, console, derelict);
             context.waitTicks(60);
-            hold(context);
-            screenshot(context, "derelict-in-the-hangar");
+            still(context, "derelict-in-the-hangar");
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -112,18 +116,13 @@ public class HangarScenario extends EvidenceScenario {
             if (!serial.equals("MOLE-0001")) {
                 throw new AssertionError("the founding Mole should be MOLE-0001, it is " + serial);
             }
-            hold(context);
-            screenshot(context, "founding-mole-repaired");
+            still(context, "founding-mole-repaired");
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "hangar-console");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "hangar-console");
 
             HangarTuning tuning = HangarTuning.DEFAULT;
             // The founder has their one Mole: a second is refused, with the reason on the screen.
@@ -135,8 +134,7 @@ public class HangarScenario extends EvidenceScenario {
             });
             context.clickScreenButton("ASSEMBLE MOLE");
             context.waitTicks(10);
-            hold(context);
-            screenshot(context, "a-second-mole-is-refused");
+            still(context, "a-second-mole-is-refused");
 
             // The Mole is wrecked: the wreck keeps the place, so a second is still refused. Reopen to show it.
             singleplayer.getServer().runOnServer(server -> {
@@ -147,28 +145,22 @@ public class HangarScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen wrecked = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !wrecked.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> wrecked.typewriter().done());
             context.clickScreenButton("ASSEMBLE MOLE");
             context.waitTicks(10);
-            hold(context);
-            screenshot(context, "a-wreck-keeps-the-place");
+            still(context, "a-wreck-keeps-the-place");
 
             // The wreck cannot be reached: write it off. The place is free a day later, and the wreck is destroyed.
             long beforeWriteOff = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             // The first press only arms it: the screen then shows the terms and the button asks to confirm.
             context.clickScreenButton("WRITE OFF: $" + tuning.writeOffCost());
             context.waitTicks(20);
-            hold(context);
-            screenshot(context, "write-off-asks-to-confirm");
+            still(context, "write-off-asks-to-confirm");
             context.clickScreenButton("CONFIRM: $" + tuning.writeOffCost());
             await(context, singleplayer, server -> balance(server) == beforeWriteOff - tuning.writeOffCost());
             // The server's answer is a new view, which the screen takes in place.
             context.waitTicks(20);
-            hold(context);
-            screenshot(context, "write-off-filed");
+            still(context, "write-off-filed");
             // The day passes (the evidence cannot wait a day), and the wreck is destroyed with its parts and cargo.
             singleplayer.getServer().runOnServer(server -> Hangar.settleWriteOffs(server, Long.MAX_VALUE));
             await(context, singleplayer, server -> HangarPods.derelict(server).isEmpty());
@@ -183,14 +175,12 @@ public class HangarScenario extends EvidenceScenario {
                                     .getUUID())
                             .isPresent());
             context.waitTicks(20);
-            hold(context);
-            screenshot(context, "a-new-mole-after-the-write-off");
+            still(context, "a-new-mole-after-the-write-off");
             context.setScreen(() -> null);
 
             lookAt(singleplayer, console, derelict.add(0, 0, 3));
             context.waitTicks(40);
-            hold(context);
-            screenshot(context, "the-new-mole-in-the-bay");
+            still(context, "the-new-mole-in-the-bay");
 
             // #1679: a Prospector wreck beside the console. The pack holds no Einsteinium yet, so the first press is
             // refused; the Einsteinium is bought at the repair station, and the second press restores it.
@@ -204,17 +194,12 @@ public class HangarScenario extends EvidenceScenario {
             });
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             context.waitTicks(40);
-            hold(context);
-            screenshot(context, "a-prospector-wreck-by-the-console");
+            still(context, "a-prospector-wreck-by-the-console");
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen prices = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !prices.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "the-restore-prices-on-the-console");
+            typeOut(context, () -> prices.typewriter().done());
+            still(context, "the-restore-prices-on-the-console");
             // With no Einsteinium in the pack the restore is refused, and the action bar says where to get one.
             long refusedAt = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             context.clickScreenButton("RESTORE WRECK");
@@ -223,8 +208,7 @@ public class HangarScenario extends EvidenceScenario {
             // The founding's welcome transmission would stand over the action bar.
             context.runOnClient(client -> TransmissionOverlay.reset());
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
-            hold(context);
-            screenshot(context, "restore-refused-without-einsteinium");
+            still(context, "restore-refused-without-einsteinium");
             if (singleplayer.getServer().computeOnServer(HangarScenario::balance) != refusedAt) {
                 throw new AssertionError("the refused restore took money");
             }
@@ -235,10 +219,7 @@ public class HangarScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen again = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !again.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> again.typewriter().done());
             long restorePrice = tuning.restoreCost(Chassis.PROSPECTOR).money();
             long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             context.clickScreenButton("RESTORE WRECK");
@@ -260,8 +241,7 @@ public class HangarScenario extends EvidenceScenario {
             // #1681. Before the Mole has anything better, a press is refused, with the longest of the move's lines.
             pressMoveParts(context, console);
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
-            hold(context);
-            screenshot(context, "move-parts-refused");
+            still(context, "move-parts-refused");
 
             // The new Mole carries a tier 2 drill, a tier 5 engine and a tier 4 hull; the restored Prospector a tier
             // 1 drill and a tier 4 engine. Move Parts takes the Mole's three up and the Prospector's two back: the
@@ -286,8 +266,7 @@ public class HangarScenario extends EvidenceScenario {
             });
             pressMoveParts(context, console);
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
-            hold(context);
-            screenshot(context, "parts-moved-to-the-prospector");
+            still(context, "parts-moved-to-the-prospector");
 
             // The Prospector's pod screen marks the parts held to its cap.
             singleplayer.getServer().runOnServer(server -> {
@@ -299,12 +278,8 @@ public class HangarScenario extends EvidenceScenario {
             ClientWait.screen(context, PodScreen.class);
             PodScreen podScreen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            for (int i = 0; i < TYPING_FRAMES && !podScreen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "prospector-parts-capped");
+            typeOut(context, () -> podScreen.typewriter().done());
+            still(context, "prospector-parts-capped");
             context.setScreen(() -> null);
         }
     }
@@ -348,10 +323,7 @@ public class HangarScenario extends EvidenceScenario {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         // The catalysts are the last rows of the SUPPLIES tab: show it and scroll to its end.
         context.runOnClient(client -> {
             screen.showTab(RepairStationScreen.Tab.SUPPLIES);
@@ -359,8 +331,7 @@ public class HangarScenario extends EvidenceScenario {
                 screen.mouseScrolled(0, 0, 0, -1);
             }
         });
-        hold(context);
-        screenshot(context, "einsteinium-for-sale-at-the-repair-station");
+        still(context, "einsteinium-for-sale-at-the-repair-station");
         String name =
                 OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
         long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
@@ -377,10 +348,7 @@ public class HangarScenario extends EvidenceScenario {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
         ClientWait.screen(context, HangarScreen.class);
         HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         context.clickScreenButton("MOVE PARTS");
         context.waitTicks(10);
         context.setScreen(() -> null);
@@ -436,12 +404,5 @@ public class HangarScenario extends EvidenceScenario {
     private static void lookAt(TestSingleplayerContext singleplayer, BlockPos console, Vec3 target) {
         Vec3 at = Vec3.atBottomCenterOf(console.west(2));
         teleportLooking(singleplayer, at, at.add(0, 1.62, 0), target);
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
     }
 }

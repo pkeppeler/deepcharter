@@ -98,15 +98,6 @@ final class GiantFungiSpots {
             return new Vec3(feet.getX() + 0.5, feet.getY() + EYE, feet.getZ() + 0.5);
         }
 
-        /** The yaw and pitch, in that order, at which the eye looks at {@code target}. */
-        float[] look(Vec3 target) {
-            Vec3 d = target.subtract(eye());
-            return new float[] {
-                (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
-                (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)))
-            };
-        }
-
         /** The unit vector of the heading, flat. */
         Vec3 forward() {
             return heading(yaw);

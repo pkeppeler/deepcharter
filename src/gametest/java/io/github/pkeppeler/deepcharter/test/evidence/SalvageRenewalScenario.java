@@ -54,6 +54,11 @@ public class SalvageRenewalScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
@@ -66,12 +71,8 @@ public class SalvageRenewalScenario extends EvidenceScenario {
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME); // tick-wait: the intro types out for a fixed number of frames
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "processor-before-press");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "processor-before-press");
 
             context.clickScreenButton("PRESS CRATE");
             ClientWait.until(
@@ -79,11 +80,9 @@ public class SalvageRenewalScenario extends EvidenceScenario {
                     "the pressed crates in the pack",
                     () -> crates(singleplayer) == CRATES,
                     () -> crates(singleplayer) + " crates in the pack");
-            hold(context);
-            screenshot(context, "processor-after-press");
+            still(context, "processor-after-press");
             context.setScreen(() -> null);
-            hold(context);
-            screenshot(context, "crates-in-the-pack");
+            still(context, "crates-in-the-pack");
 
             BlockPos ground = singleplayer.getServer().computeOnServer(SalvageRenewalScenario::clearPlace);
             BlockPos crate = ground.above();
@@ -114,8 +113,7 @@ public class SalvageRenewalScenario extends EvidenceScenario {
                     "the crate placed (" + placed + ")",
                     client ->
                             ClientLight.clientLevel(client).getBlockState(crate).is(SurfaceBlocks.SALVAGE_CRATE));
-            hold(context);
-            screenshot(context, "crate-placed");
+            still(context, "crate-placed");
 
             mineBlock(context, singleplayer, crate, TICKS_PER_FRAME);
             context.getInput().holdKey(options -> options.keyUp);
@@ -124,8 +122,7 @@ public class SalvageRenewalScenario extends EvidenceScenario {
                 frame(context);
             }
             context.getInput().releaseKey(options -> options.keyUp);
-            hold(context);
-            screenshot(context, "crate-broken");
+            still(context, "crate-broken");
         }
     }
 
@@ -169,12 +166,5 @@ public class SalvageRenewalScenario extends EvidenceScenario {
                         .getFirst()
                         .getInventory()
                         .countItem(SurfaceBlocks.SALVAGE_CRATE.asItem()));
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip holds a fixed number of frames
-            frame(context);
-        }
     }
 }

@@ -100,6 +100,11 @@ public class RescueTugScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -123,8 +128,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     })
                     .orElseThrow(() -> new AssertionError("the console has no " + tugLabel + " row")));
             context.getInput().setCursorPos(row[0], row[1]);
-            hold(context);
-            screenshot(context, "the-rescue-tug-row-at-320");
+            still(context, "the-rescue-tug-row-at-320");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             context.runOnClient(client -> shown.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
@@ -152,15 +156,13 @@ public class RescueTugScenario extends EvidenceScenario {
                     context,
                     "the upgrade screen typed",
                     client -> upgradeScreen.typewriter().done());
-            hold(context);
-            screenshot(context, "a-tug-at-the-upgrade-terminal");
+            still(context, "a-tug-at-the-upgrade-terminal");
             context.runOnClient(client -> upgradeScreen.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
             ClientWait.until(
                     context,
                     "the upgrade screen typed at 320",
                     client -> upgradeScreen.typewriter().done());
-            hold(context);
-            screenshot(context, "a-tug-at-the-upgrade-terminal-at-320");
+            still(context, "a-tug-at-the-upgrade-terminal-at-320");
             // #1717: with a tier 2 tank, the tier 3 row's price takes a separator, and at 320 the row reads
             // "BUY T3  $1,125  HOLDS 15.4 L".
             TerminalView tierTwo = new TerminalView(
@@ -177,8 +179,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     context,
                     "the tier 2 tank's upgrade screen typed at 320",
                     client -> tierTwoScreen.typewriter().done());
-            hold(context);
-            screenshot(context, "a-tug-with-a-tier-2-tank-at-320");
+            still(context, "a-tug-with-a-tier-2-tank-at-320");
             // The same row once the account can pay for it.
             long unaffordable = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
             singleplayer.getServer().runOnServer(RescueTugScenario::topUp);
@@ -196,8 +197,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     context,
                     "the affordable tier 3 row typed at 320",
                     client -> affordable.typewriter().done());
-            hold(context);
-            screenshot(context, "a-tug-with-a-tier-2-tank-at-320-affordable");
+            still(context, "a-tug-with-a-tier-2-tank-at-320-affordable");
             context.setScreen(() -> null);
             UUID tugId = singleplayer
                     .getServer()
@@ -208,8 +208,7 @@ public class RescueTugScenario extends EvidenceScenario {
             Vec3 beside = bay.add(BESIDE, 0, BESIDE);
             teleportLooking(singleplayer, beside, beside.add(0, 1.62, 0), bay.add(0, 0.8, 0));
             ClientWait.arrived(context, singleplayer.getServer());
-            hold(context);
-            screenshot(context, "a-tug-in-the-bay");
+            still(context, "a-tug-in-the-bay");
 
             // A Mole beside the tug in the lit bay, filmed side on, so the tug's size and its 1 x 2 shape show.
             Vec3 mole = singleplayer.getServer().computeOnServer(server -> {
@@ -229,8 +228,7 @@ public class RescueTugScenario extends EvidenceScenario {
             Vec3 camera = between.add(across);
             teleportLooking(singleplayer, camera, camera.add(0, 1.62, 0), between.add(0, 1, 0));
             ClientWait.arrived(context, singleplayer.getServer());
-            hold(context);
-            screenshot(context, "a-tug-beside-a-mole");
+            still(context, "a-tug-beside-a-mole");
             singleplayer
                     .getServer()
                     .runOnServer(server -> server
@@ -264,8 +262,7 @@ public class RescueTugScenario extends EvidenceScenario {
                 return wreck.getUUID();
             });
             ClientWait.arrived(context, singleplayer.getServer());
-            hold(context);
-            screenshot(context, "over-the-shaft");
+            still(context, "over-the-shaft");
 
             // The lid goes, and the tug drops down the shaft, the rotor tapped each tick to land soft.
             singleplayer
@@ -299,8 +296,7 @@ public class RescueTugScenario extends EvidenceScenario {
                 frame(context);
             }
             context.getInput().releaseKey(options -> options.keyJump);
-            hold(context);
-            screenshot(context, "at-the-foot-of-the-shaft-the-wreck-ahead");
+            still(context, "at-the-foot-of-the-shaft-the-wreck-ahead");
 
             // Out of the tug, and round to the shaft's open side: the tug in a 2 x 2 shaft, behind the invisible wall.
             singleplayer
@@ -328,8 +324,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     outside.add(0, 1.62, 0),
                     new Vec3(rock.getX() + 2.0, FLOOR_Y + 1, rock.getZ() + 2.0));
             ClientWait.arrived(context, singleplayer.getServer());
-            hold(context);
-            screenshot(context, "the-tug-in-a-2x2-shaft");
+            still(context, "the-tug-in-a-2x2-shaft");
             singleplayer
                     .getServer()
                     .runOnServer(server -> TowStage.fill(
@@ -359,8 +354,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     throw new AssertionError("the tug did not hook the wreck");
                 }
             });
-            hold(context);
-            screenshot(context, "the-wreck-hooked-on-foot");
+            still(context, "the-wreck-hooked-on-foot");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -421,8 +415,7 @@ public class RescueTugScenario extends EvidenceScenario {
             Vec3 near = wreckAt.add(BESIDE, 0, BESIDE);
             teleportLooking(singleplayer, near, near.add(0, 1.62, 0), wreckAt.add(0, 1, 0));
             context.waitTicks(20);
-            hold(context);
-            screenshot(context, "the-wreck-by-the-console");
+            still(context, "the-wreck-by-the-console");
 
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             context.waitTicks(10);
@@ -438,8 +431,7 @@ public class RescueTugScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             context.runOnClient(client -> TransmissionOverlay.reset());
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
-            hold(context);
-            screenshot(context, "the-wreck-restored");
+            still(context, "the-wreck-restored");
         }
     }
 
@@ -535,10 +527,7 @@ public class RescueTugScenario extends EvidenceScenario {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
         ClientWait.screen(context, HangarScreen.class);
         HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         hold(context);
     }
 

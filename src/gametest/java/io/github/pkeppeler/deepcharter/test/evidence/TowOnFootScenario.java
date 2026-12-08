@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -142,10 +143,8 @@ public class TowOnFootScenario extends EvidenceScenario {
 
     /** Puts the player at {@code at}, its eyes on {@code target}. */
     private static void look(ServerPlayer real, Vec3 at, Vec3 target) {
-        Vec3 toward = target.subtract(at.add(0, real.getEyeHeight(), 0));
-        float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-        float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
-        real.teleportTo(real.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+        Aim aim = Aim.from(at.add(0, real.getEyeHeight(), 0), target);
+        real.teleportTo(real.level(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
     }
 
     private static boolean onPod(Minecraft client, UUID pod) {
