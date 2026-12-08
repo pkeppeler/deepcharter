@@ -52,7 +52,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
+ * * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
  * ADR 0134). The vanilla furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the
  * mod's own textures in every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and
  * the copper chests draw a look of the supply crate through the mod's renderer, each look its own art, and only the
@@ -60,8 +60,8 @@ import org.jspecify.annotations.Nullable;
  * shut and open; and the furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey
  * ones, each furnace on a panel of its own. The crafting table, smithing table and each anvil stage draw the workbench,
  * the press and the cast anvil worn to that stage, block and item, from the mod's own art, and their screens and
- * sprites are the mod's. Each half of a double chest draws a half of one long crate (#1842) whose open side, turned to
- * the chest's facing, meets its partner.
+ * sprites are the mod's, and the armour stand the smithing screen shows is the mod's, entity and item. Each half of a
+ * double chest draws a half of one long crate (#1842) whose open side, turned to the chest's facing, meets its partner.
  */
 public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     /** How near a vertex lies to the block's edge to count as on it: well under the crate's half-pixel castings. */
@@ -86,7 +86,11 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             "textures/gui/sprites/container/anvil/error.png",
             "textures/gui/sprites/container/smithing/error.png",
             "textures/gui/sprites/container/slot/smithing_template_armor_trim.png",
-            "textures/gui/sprites/container/slot/smithing_template_netherite_upgrade.png");
+            "textures/gui/sprites/container/slot/smithing_template_netherite_upgrade.png",
+            "textures/gui/sprites/container/slot/sword.png",
+            "textures/gui/sprites/container/slot/ingot.png",
+            "textures/gui/sprites/container/slot/diamond.png",
+            "textures/entity/armorstand/armorstand.png");
 
     /**
      * Each furnace and the start of the texture names only its own Company model draws, so a model that points at
@@ -136,6 +140,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             context.waitTicks(1);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheCrate);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheWorkstations);
+            context.runOnClient(CompanyFurnaceChestClientTest::expectTheArmorStandIcon);
         }
     }
 
@@ -229,6 +234,27 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
                     ownArt(name(icon.sprite()), own),
                     block.asItem() + " draws " + name(icon.sprite()) + ", not its own " + own + "* art");
         });
+    }
+
+    /**
+     * The armour stand's item draws the mod's icon, not vanilla's wooden one; its entity texture is checked with the
+     * screens.
+     */
+    private static void expectTheArmorStandIcon(Minecraft client) {
+        ItemStackRenderState item = new ItemStackRenderState();
+        client.getItemModelResolver()
+                .updateForTopItem(
+                        item,
+                        new ItemStack(Items.ARMOR_STAND),
+                        ItemDisplayContext.GUI,
+                        ClientLight.clientLevel(client),
+                        null,
+                        0);
+        Material.Baked icon = Objects.requireNonNull(
+                item.pickParticleMaterial(RandomSource.create(0)), () -> "the armour stand draws no item");
+        require(
+                ownArt(name(icon.sprite()), "item/company_armor_stand"),
+                "the armour stand's item draws " + name(icon.sprite()) + ", not the Company stand");
     }
 
     private static void expectTheCrate(Minecraft client) {

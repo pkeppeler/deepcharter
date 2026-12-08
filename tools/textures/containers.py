@@ -9,10 +9,11 @@ Writes vanilla GUI textures into the mod's assets/minecraft/textures/gui/, each 
 enamel panel in a riveted steel frame, steel slot wells, and a firebox grate and arrow that the lit sprites fill in. The slots, the
 player's window, the flame and the arrows sit where vanilla's screens put them (FurnaceScreen, SmokerScreen and BlastFurnaceScreen,
 which share AbstractFurnaceScreen's layout, ContainerScreen, InventoryScreen, HopperScreen, DispenserScreen, ShulkerBoxScreen,
-CreativeModeInventoryScreen, CraftingScreen, SmithingScreen, AnvilScreen), so nothing moves; the labels vanilla draws in dark grey stay readable on the light enamel, and the
-creative search box, whose text vanilla draws in white, is a dark well. generic_54 serves every chest-like screen (chest, double
-chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the top (17 plus 18 a row) and the bottom 96 rows
-from v=126, so the frame runs the same down its whole height and the cut never shows. dispenser serves the dropper too.
+CreativeModeInventoryScreen, CraftingScreen, SmithingScreen, AnvilScreen), so nothing moves; the labels vanilla draws in dark grey
+stay readable on the light enamel, and the creative search box, whose text vanilla draws in white, is a dark well. generic_54
+serves every chest-like screen (chest, double chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the
+top (17 plus 18 a row) and the bottom 96 rows from v=126, so the frame runs the same down its whole height and the cut never shows.
+dispenser serves the dropper too.
 
 A file whose pixels already match is not rewritten. --check writes nothing and exits 1, listing every file that differs.
 Standard library only.
@@ -305,7 +306,6 @@ ICONS = {
 
 
 def shape(canvas: Canvas, rows: list[str], x: int, y: int, colour) -> None:
-    """Draws every pixel of rows that is not '.', in colour or in colour(dx, dy)."""
     for dy, row in enumerate(rows):
         for dx, ch in enumerate(row):
             if ch != ".":
@@ -488,9 +488,16 @@ def scroller(enabled: bool) -> Canvas:
     return canvas
 
 
+def _glyph(rows: list[str]) -> list[str]:
+    """A hint drawn short: every row padded to 16 and the rows to 16, all '.' where nothing is drawn."""
+    rows = [row or "." * 16 for row in rows]
+    return rows + ["." * 16] * (16 - len(rows))
+
+
 # The outlines an empty armour, offhand or smithing template slot shows, 16 x 16, in light steel so they read on the dark wells: a
 # suit helmet with its visor, a suit's torso, its trousers, its boots, a riveted plate for the offhand, and the two template plates
-# the smithing table's empty template slot cycles through, one with a trim's chevrons and one with an upgrade's arrow.
+# the smithing table's empty template slot cycles through, one with a trim's chevrons and one with an upgrade's arrow, and what its
+# base and addition slots cycle through once a template is in: the tools and the spear, the ingot and the six trim materials.
 SLOT_HINTS = {
     "helmet": [
         "................",
@@ -582,6 +589,19 @@ SLOT_HINTS = {
         "................",
         "................",
     ],
+    "sword": _glyph(['', '............###.', '...........#..#.', '..........#..#..', '.........#..#...', '........#..#....', '.......#..#.....', '..#...#..#......', '..##.#..#.......', '...##..#........', '....###.........', '...#.##.........', '..#...##........', '.#.#...#........', '.##.............']),
+    "pickaxe": _glyph(['', '....######......', '...#......##....', '....####....#...', '........#...#...', '.......#.#...#..', '......#.#.#..#..', '.....#.#...#.#..', '....#.#.....##..', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "axe": _glyph(['', '........###.....', '.......#...#....', '......#.....#...', '.....#..##...#..', '......##.##..#..', '.......#..####..', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "hoe": _glyph(['', '.......#####....', '......#....#....', '......####.#....', '........#.#.....', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "shovel": _glyph(['', '..........###...', '.........#...#..', '........#.....#.', '........#.....#.', '.........#...#..', '........#.###...', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '..##.#..........', '.#..#...........', '.#.#............', '..#.............']),
+    "spear": _glyph(['', '.............##.', '............#.#.', '...........#..#.', '..........#..#..', '.........#.##...', '........#.#.....', '.......#.#......', '......#.#.......', '.....#.#........', '....#.#.........', '...#.#..........', '..#.#...........', '.#.#............', '.##.............']),
+    "ingot": _glyph(['', '', '', '', '.....######.....', '....#......#....', '...#........#...', '..#..........#..', '.##############.', '.#............#.', '.##############.']),
+    "redstone_dust": _glyph(['', '', '......#.........', '....#...#.......', '.......#..#.....', '...#..###...#...', '....#.#.#.#.....', '..#..###..#.....', '......#..#...#..', '...#.....#......', '.....#.#....#...', '........#.......', '....#.......#...']),
+    "lapis_lazuli": _glyph(['', '', '.....#####......', '....#.....#.....', '...#.......##...', '...#.........#..', '..#..........#..', '..#.........#...', '..#.........#...', '...#.......#....', '....##....#.....', '......####......']),
+    "quartz": _glyph(['', '......#.........', '.....#.#....#...', '.....#.#...#.#..', '....#...#..#.#..', '....#...#.#...#.', '....#...#.#...#.', '....#...#.#...#.', '....#...##....#.', '....#...#.....#.', '....#####.#####.']),
+    "diamond": _glyph(['', '', '....########....', '...#..#..#..#...', '..#..#....#..#..', '.##############.', '..#...#..#...#..', '...#...##...#...', '....#..##..#....', '.....#.##.#.....', '......####......', '.......##.......']),
+    "emerald": _glyph(['', '......####......', '.....#....#.....', '....#.####.#....', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '...#.#....#.#...', '....#.####.#....', '.....#....#.....', '......####......']),
+    "amethyst_shard": _glyph(['', '........#.......', '.......#.#......', '......#...#.....', '......#...#.#...', '.....#...#.#.#..', '.....#...#.#..#.', '....#...#...#.#.', '....#...#....#..', '...#...#....#...', '...#####.####...']),
     "smithing_template_armor_trim": [
         "................",
         "...##########...",
