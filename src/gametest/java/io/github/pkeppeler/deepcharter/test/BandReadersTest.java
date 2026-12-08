@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -381,25 +382,25 @@ public class BandReadersTest {
                 }));
     }
 
+    /** The surface band has no floor for the kit, and layer 2's floor is served from layer 1's, so each refusal names its own cause. */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
     public void theKitIsRefusedOnTheSurfaceBandAndInLayer2(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MockPlayer mock = MockPlayers.join(helper, "band-refused");
-        for (int y :
-                new int[] {CampaignBands.SURFACE.minY() + 100, TWO.minY() + LayerTuning.DEFAULT.crustThickness() - 1}) {
+        Map<Integer, String> expected = Map.of(
+                CampaignBands.SURFACE.minY() + 100,
+                "message.deepcharter.outpost.not_here",
+                TWO.minY() + LayerTuning.DEFAULT.crustThickness() - 1,
+                "message.deepcharter.outpost.served_from_above");
+        expected.forEach((y, key) -> {
             Optional<Component> refusal =
                     OutpostBuilder.build(mock.player(), level, new BlockPos(23256, y, Z), Direction.UP);
             String said = refusal.map(message -> message.getContents() instanceof TranslatableContents translatable
                             ? translatable.getKey()
                             : message.getString())
                     .orElse("nothing: it built");
-            expect(
-                    helper,
-                    said.equals("message.deepcharter.outpost.not_here"),
-                    "the kit at y=%d should be refused as not here, it said %s",
-                    y,
-                    said);
-        }
+            expect(helper, said.equals(key), "the kit at y=%d should be refused as %s, it said %s", y, key, said);
+        });
         helper.succeed();
     }
 
