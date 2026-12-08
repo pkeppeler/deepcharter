@@ -185,15 +185,13 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
             toast[0] = StepToast.of(Component.literal(step));
             client.gui.toastManager().addToast(toast[0]);
         });
-        // A wait, not one look: a slip cleared a moment ago counts as on screen for toastStaleMillis, and one under it
-        // moves up after.
+        // A wait, not one look: a slip cleared just now counts for toastStaleMillis, and one under it moves up after.
         ClientWait.until(
                 context,
                 "the step popup " + when + " drawn inside its box, where StepToast.place puts it",
                 client -> {
                     Optional<String> problem = drawnWherePlaced(client, toast[0], step);
-                    // Sliding out or gone it is no longer where it was placed: the failure names what was wrong while
-                    // it showed.
+                    // Sliding out or gone, it is not where it was placed: name what was wrong while it showed.
                     if (toast[0].getWantedVisibility() == Toast.Visibility.SHOW) {
                         last[0] = problem.orElse("");
                     }
@@ -237,11 +235,11 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * What is wrong with where the manager draws {@code toast} now, or empty: its text is inside the box {@link StepToast#placement}
-     * gives, and that box is where {@link StepToast#place} puts it. The manager draws it here, which places the slip again, so the slip,
-     * the HUD's rects and the other step popups on screen are of one moment (#2111). It keeps clear of those popups too: a campaign
-     * step's popup on screen first sits above it. The text the manager draws for this toast is its step's words and whatever else
-     * lands on its box, its heading.
+     * What is wrong with where the manager draws {@code toast} now, or empty: its text is inside the box {@link
+     * StepToast#placement} gives, and that box is where {@link StepToast#place} puts it. The manager draws it here,
+     * which places the slip again, so the slip, the HUD's rects and the other step popups on screen are of one moment
+     * (#2111). It keeps clear of those popups too: a campaign step's popup on screen first sits above it. The text the
+     * manager draws for this toast is its step's words and whatever else lands on its box, its heading.
      */
     private static Optional<String> drawnWherePlaced(Minecraft client, StepToast toast, String step) {
         List<Drawn> drawn = DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics));
