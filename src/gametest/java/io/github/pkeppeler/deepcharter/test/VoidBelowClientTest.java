@@ -116,11 +116,10 @@ public class VoidBelowClientTest implements FabricClientGameTest {
                 };
             });
             if (!crust[0] || !crust[1] || crust[2]) {
-                throw new AssertionError(
-                        "Over the crust's priced drop, the thermal scanner senses the cave (" + crust[1]
-                                + ") but the VOID BELOW line (" + crust[2]
-                                + ") leaves it to the crust warning, which prices it ("
-                                + crust[0] + ")");
+                throw new AssertionError("Over the crust's priced drop the warning prices it (" + crust[0]
+                        + ") and the thermal scanner senses the cave (" + crust[1]
+                        + "), and the VOID BELOW line leaves the drop to the warning; the line shows: "
+                        + crust[2]);
             }
             String wanted = String.format("CRUST %s DOWN  HULL %s, IT TAKES %s + DROP %s", expected);
             if (!shown.equals(wanted)) {
