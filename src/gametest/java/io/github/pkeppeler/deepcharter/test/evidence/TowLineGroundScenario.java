@@ -49,8 +49,8 @@ public class TowLineGroundScenario extends EvidenceScenario {
             });
             ClientWait.arrived(context, two.server());
             two.server()
-                    .runOnServer(server ->
-                            pods[0] = TowStage.pair(server.overworld(), two, TOWER_AT, TOWER_AT.add(0, 0, -2.2), false));
+                    .runOnServer(server -> pods[0] =
+                            TowStage.pair(server.overworld(), two, TOWER_AT, TOWER_AT.add(0, 0, -2.2), false));
             UUID tower = pods[0][0];
             context.waitTicks(TowStage.CHAT_FADE_TICKS);
             for (int i = 0; i < STANDING_FRAMES; i++) {

@@ -90,7 +90,8 @@ public class TetherScenario extends EvidenceScenario {
             // Over the lip: the fall is caught by the line, and nobody is hurt.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = player(server);
-                // arrived-ok: five blocks along the shelf, in chunks the player has held since the arrived wait after build
+                // arrived-ok: five blocks along the shelf, in chunks the player has held
+                // since the arrived wait after build
                 player.teleportTo(level(server), X + 4.5, SHELF_TOP, Z + 0.5, Set.of(), FACING_SOUTH, LOOK_UP, true);
             });
             for (int ticks = 0; ticks < FALL_TICKS; ticks += TICKS_PER_FRAME) {
@@ -132,7 +133,8 @@ public class TetherScenario extends EvidenceScenario {
             screenshot(context, "tether-hauled-home");
 
             // A tow: the same tether hooks the wreck to the pod, and the pod drives off with it.
-            // arrived-ok: seven blocks along the shelf, in chunks the player has held since the arrived wait after build
+            // arrived-ok: seven blocks along the shelf, in chunks the player has held
+            // since the arrived wait after build
             singleplayer
                     .getServer()
                     .runOnServer(server -> player(server)
