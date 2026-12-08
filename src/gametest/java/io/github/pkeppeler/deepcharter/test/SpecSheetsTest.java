@@ -566,7 +566,8 @@ public class SpecSheetsTest {
 
     /**
      * A thrown charge blasts the face it lands on, its own 3 x 3 and one row deep, on a fuse from landing (#1119): its
-     * sheet reads both from {@link ThrownKitTuning}, not the pod's blasting charge it shares a blast with.
+     * sheet reads both from {@link ThrownKitTuning}, not the pod's blasting charge it shares a blast with. The default
+     * tuning's figures are also pinned as literals, so a wrong formula in both the sheet and this test still fails.
      */
     @GameTest
     public void aThrownChargesSheetReadsWhatItClearsAndItsFuseFromTheThrownKitTuning(GameTestHelper helper) {
@@ -575,12 +576,13 @@ public class SpecSheetsTest {
         int across = 2 * charge.blastRadius() + 1;
         SpecSheet.Rating clears = row(helper, sheet, "rating.clears");
         SpecSheet.Rating fuse = row(helper, sheet, "rating.fuse");
+        List<String> clearsArgs = charge.depth() == 1
+                ? List.of(String.valueOf(across), String.valueOf(across))
+                : List.of(String.valueOf(across), String.valueOf(across), String.valueOf(charge.depth()));
         expect(
                 helper,
-                keyOf(clears.value()).equals("deepcharter.spec.unit.face_deep")
-                        && argsOf(clears.value())
-                                .equals(List.of(
-                                        String.valueOf(across), String.valueOf(across), String.valueOf(charge.depth())))
+                keyOf(clears.value()).equals("deepcharter.spec.unit.face_deep" + (charge.depth() == 1 ? "_one" : ""))
+                        && argsOf(clears.value()).equals(clearsArgs)
                         && keyOf(fuse.value()).equals("deepcharter.spec.unit.seconds")
                         && argsOf(fuse.value()).equals(List.of(figure(charge.fuseTicks() / 20f))),
                 "a thrown charge clears %s x %s, %s deep, on a %s-tick fuse, got %s",
@@ -588,6 +590,13 @@ public class SpecSheetsTest {
                 across,
                 charge.depth(),
                 charge.fuseTicks(),
+                sheet.ratings());
+        expect(
+                helper,
+                keyOf(clears.value()).equals("deepcharter.spec.unit.face_deep_one")
+                        && argsOf(clears.value()).equals(List.of("3", "3"))
+                        && argsOf(fuse.value()).equals(List.of("3")),
+                "the default thrown charge reads 3 x 3, 1 BLOCK DEEP and 3 S, got %s",
                 sheet.ratings());
         helper.succeed();
     }

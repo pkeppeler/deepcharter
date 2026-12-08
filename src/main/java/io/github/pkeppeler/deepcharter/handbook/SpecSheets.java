@@ -165,7 +165,10 @@ public final class SpecSheets {
                 // Its own blast, not the pod charge's it shares a kind with: the face it lands on, floor or wall.
                 ThrownKitTuning.Charge charge = ThrownKitTuning.DEFAULT.charge();
                 int across = 2 * charge.blastRadius() + 1;
-                ratings.add(rating("clears", "face_deep", across, across, charge.depth()));
+                ratings.add(
+                        charge.depth() == 1
+                                ? rating("clears", "face_deep_one", across, across)
+                                : rating("clears", "face_deep", across, across, charge.depth()));
                 ratings.add(rating("fuse", "seconds", number(charge.fuseTicks() / 20f)));
             }
             case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, BOLT_DRIVER, BOLT -> {}
