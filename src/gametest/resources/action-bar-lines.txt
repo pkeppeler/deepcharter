@@ -130,6 +130,7 @@ message.deepcharter.repair.charge_hand_aim
 message.deepcharter.repair.charge_hand_ceiling
 message.deepcharter.repair.charge_hull_low  45.5 | 19.5
 message.deepcharter.repair.charge_hull_low_dropped  20 | 19.5
+message.deepcharter.repair.charge_hull_low_loose  45.5 | 19.5
 message.deepcharter.repair.charge_hull_low_sideways  45.5 | 19.5
 message.deepcharter.repair.charge_landed  6 blocks | 2
 message.deepcharter.repair.charge_landed_clear  2

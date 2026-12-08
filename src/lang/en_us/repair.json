@@ -49,6 +49,7 @@
   "message.deepcharter.repair.charge_set_hand_floor": "Charge on the floor: GET %s away, blast in %s s",
   "message.deepcharter.repair.charge_set_hand_wall": "Charge on the wall: BACK AWAY %s, blast in %s s",
   "message.deepcharter.repair.charge_hull_low": "Hull too low: charge costs %s hull, pod has %s. Repair first",
+  "message.deepcharter.repair.charge_hull_low_loose": "Blast + pack ore cost %s hull, pod has %s. Rack it",
   "message.deepcharter.repair.charge_hull_low_sideways": "Hull too low: blast costs %s hull, pod has %s. Repair first",
   "message.deepcharter.repair.charge_no_company_rock": "No Densestone below or ahead: use dynamite on plain rock",
   "message.deepcharter.repair.charge_not_square": "Face N, E, S or W to blast ahead; leave the wall to blast down",

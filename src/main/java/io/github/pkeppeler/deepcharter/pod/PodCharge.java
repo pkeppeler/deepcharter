@@ -151,12 +151,11 @@ public final class PodCharge {
         if (refused.isPresent()) {
             return refusal(refused.get());
         }
-        float wrecking = wreckingHull(pod, tuning, dropRows(level, blocks, kind, site));
+        int dropRows = dropRows(level, blocks, kind, site);
+        float wrecking = wreckingHull(pod, tuning, dropRows);
         if (pod.hull() <= wrecking) {
             return Optional.of(Component.translatable(
-                    site.facing() == Direction.DOWN
-                            ? "message.deepcharter.repair.charge_hull_low"
-                            : "message.deepcharter.repair.charge_hull_low_sideways",
+                    hullLowKey(pod, site, dropRows),
                     String.format(Locale.ROOT, "%.1f", wrecking),
                     String.format(Locale.ROOT, "%.1f", pod.hull())));
         }
@@ -174,6 +173,20 @@ public final class PodCharge {
                     seconds(fuse.ticksLeft())));
         }
         return Optional.empty();
+    }
+
+    /**
+     * The refusal for a hull too low to live through the charge: the sideways line, which counts the blast alone, or,
+     * under the pod, the line that names the loose ore when its rattle is part of the drop's cost, since that share
+     * is on no gauge (#1686).
+     */
+    private static String hullLowKey(PodEntity pod, ChargeSite site, int dropRows) {
+        if (site.facing() != Direction.DOWN) {
+            return "message.deepcharter.repair.charge_hull_low_sideways";
+        }
+        return HardLanding.rattlesFreeFall(pod, dropRows)
+                ? "message.deepcharter.repair.charge_hull_low_loose"
+                : "message.deepcharter.repair.charge_hull_low";
     }
 
     /**
@@ -205,11 +218,11 @@ public final class PodCharge {
 
     /**
      * The hull a pod sitting on its own charge loses: the whole blast, then the fall of {@code dropRows} into the
-     * hole, landing as {@link HardLanding} counts it with the pod's own stats. A pod with this much hull or less would
-     * be wrecked.
+     * hole, landing as {@link HardLanding} counts it with the pod's own stats and its riders' loose ore. A pod with
+     * this much hull or less would be wrecked.
      */
     public static float wreckingHull(PodEntity pod, RepairTuning tuning, int dropRows) {
-        return tuning.chargeDamage() + HardLanding.freeFallDamage(PodStats.of(pod), dropRows);
+        return tuning.chargeDamage() + HardLanding.freeFallDamage(pod, dropRows);
     }
 
     /**
