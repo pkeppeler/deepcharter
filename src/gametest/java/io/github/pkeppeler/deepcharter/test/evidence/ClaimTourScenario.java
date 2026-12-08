@@ -210,8 +210,7 @@ public class ClaimTourScenario extends EvidenceScenario {
 
     private static void look(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, View view, boolean nightVision) {
-        Vec3 d = view.target().subtract(view.eye());
-        Aim aim = Aim.along(d);
+        Aim aim = Aim.from(view.eye(), view.target());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             if (nightVision) {

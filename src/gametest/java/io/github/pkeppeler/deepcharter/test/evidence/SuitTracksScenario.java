@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -19,7 +18,6 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -142,14 +140,6 @@ public class SuitTracksScenario extends EvidenceScenario {
                 return;
             }
         }
-    }
-
-    private void typeOut(ClientGameTestContext context) {
-        typeOut(
-                context,
-                () -> context.computeOnClient(
-                        client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                                && view.typewriter().done()));
     }
 
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {

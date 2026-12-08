@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.SignalDecayTuning;
@@ -28,6 +29,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -86,7 +88,7 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     protected static final int NO_FRAMES = 0;
 
     /** The pace most terminal scenarios record at: see {@link #pacing}. */
-    private static final Pacing TERMINAL_PACING = new Pacing(3, 45, 8);
+    protected static final Pacing TERMINAL_PACING = new Pacing(3, 45, 8);
 
     /** The scenario name: also the output directory name and the argument to record-evidence.sh. */
     protected abstract String name();
@@ -318,6 +320,15 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
             context.waitTicks(pacing.ticksPerFrame());
             frame(context);
         }
+    }
+
+    /** {@link #typeOut} until the typewriter of the open terminal screen is done. */
+    protected final void typeOut(ClientGameTestContext context) {
+        typeOut(
+                context,
+                () -> context.computeOnClient(
+                        client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
+                                && view.typewriter().done()));
     }
 
     /** Holds the picture for {@link Pacing#holdFrames} frames, then takes the still {@code screenshotName}. */

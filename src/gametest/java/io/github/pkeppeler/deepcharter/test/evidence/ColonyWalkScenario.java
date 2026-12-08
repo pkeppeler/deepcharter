@@ -206,8 +206,7 @@ public class ColonyWalkScenario extends EvidenceScenario {
         private void go(double x, double z, Vec3 look) {
             Vec3 feet = Vec3.atLowerCornerOf(centre).add(x, 1, z);
             Vec3 target = Vec3.atLowerCornerOf(centre).add(look);
-            Vec3 d = target.subtract(feet.add(0, EYE, 0));
-            Aim aim = Aim.along(d);
+            Aim aim = Aim.from(feet.add(0, EYE, 0), target);
             serverDo(server -> player(server)
                     .teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
             ClientWait.until(

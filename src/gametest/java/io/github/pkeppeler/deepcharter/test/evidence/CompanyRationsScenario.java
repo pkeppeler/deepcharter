@@ -141,8 +141,7 @@ public class CompanyRationsScenario extends EvidenceScenario {
     private void stand(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, Stand stand, BlockPos target) {
         Vec3 at = stand.feet();
-        Vec3 d = Vec3.atCenterOf(target).subtract(at.add(0, EYE, 0));
-        Aim aim = Aim.along(d);
+        Aim aim = Aim.from(at.add(0, EYE, 0), Vec3.atCenterOf(target));
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()

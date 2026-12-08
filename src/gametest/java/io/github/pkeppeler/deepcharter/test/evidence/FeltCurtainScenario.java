@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -20,7 +19,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -236,11 +234,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
     private void openPump(ClientGameTestContext context, Scene scene) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
-        typeOut(
-                context,
-                () -> context.computeOnClient(
-                        client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                                && view.typewriter().done()));
+        typeOut(context);
         hold(context);
     }
 

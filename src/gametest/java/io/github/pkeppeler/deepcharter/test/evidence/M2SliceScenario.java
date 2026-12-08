@@ -1793,8 +1793,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void standInLayer(int layer, Vec3 feet, Vec3 target) {
-            Vec3 d = target.subtract(feet.add(0, 1.62, 0));
-            Aim aim = Aim.along(d);
+            Aim aim = Aim.from(feet.add(0, 1.62, 0), target);
             onServer(server -> {
                 ServerPlayer real = real(server);
                 real.teleportTo(

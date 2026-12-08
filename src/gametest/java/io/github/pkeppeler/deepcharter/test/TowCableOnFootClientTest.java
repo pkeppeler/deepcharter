@@ -169,8 +169,7 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
             ServerLevel level = server.overworld();
             ServerPlayer real = real(level, two);
             PodEntity target = TestEntities.require(level, pod, PodEntity.class);
-            Vec3 toward = target.getBoundingBox().getCenter().subtract(real.getEyePosition());
-            Aim aim = Aim.along(toward);
+            Aim aim = Aim.from(real.getEyePosition(), target.getBoundingBox().getCenter());
             real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         context.waitTicks(5);

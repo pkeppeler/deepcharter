@@ -22,7 +22,7 @@ public class CrtUiKitScenario extends EvidenceScenario {
 
     @Override
     protected Pacing pacing() {
-        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, 8);
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, TERMINAL_PACING.holdFrames());
     }
 
     @Override

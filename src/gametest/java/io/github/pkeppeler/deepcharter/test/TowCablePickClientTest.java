@@ -167,8 +167,7 @@ public class TowCablePickClientTest implements FabricClientGameTest {
 
     /** Stands the person at {@code at}, looking at the stack's axis {@code up} blocks above the floor. */
     private static void lookAtStackFrom(ServerPlayer person, Vec3 at, double up) {
-        Vec3 toward = LOW_AT.add(0, up, 0).subtract(at.add(0, person.getEyeHeight(), 0));
-        Aim aim = Aim.along(toward);
+        Aim aim = Aim.from(at.add(0, person.getEyeHeight(), 0), LOW_AT.add(0, up, 0));
         person.teleportTo(person.level(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
     }
 

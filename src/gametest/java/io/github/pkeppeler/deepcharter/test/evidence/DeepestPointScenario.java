@@ -52,16 +52,10 @@ public class DeepestPointScenario extends EvidenceScenario {
     private static final float LOOK_UP = -25f;
 
     private static final int SETTLE_TICKS = 60;
-    private static final int TYPING_FRAMES = 45;
 
     @Override
     protected String name() {
         return "deepest-point";
-    }
-
-    @Override
-    protected Pacing pacing() {
-        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, 8);
     }
 
     @Override

@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud.Tone;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
@@ -191,12 +190,7 @@ public class SuitTimerScenario extends EvidenceScenario {
     private void openTerminal(ClientGameTestContext context, BlockPos at, Class<? extends Screen> screen) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
         ClientWait.screen(context, screen);
-        typeOut(
-                context,
-                () -> context.computeOnClient(client -> {
-                    return ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done();
-                }));
+        typeOut(context);
         hold(context);
     }
 

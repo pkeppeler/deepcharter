@@ -139,10 +139,7 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
     private void fromTheSide(ClientGameTestContext context, TestSingleplayerContext singleplayer, PodEntity tug) {
         MockPlayer[] pilot = {null};
         Vec3 eye = new Vec3(BORE_LOW + BORE_WIDTH / 2.0, FLOOR_Y, BORE_LOW).add(SIDE_EYE);
-        Vec3 look = new Vec3(BORE_LOW + BORE_WIDTH / 2.0, FLOOR_Y, BORE_LOW)
-                .add(SIDE_TARGET)
-                .subtract(eye);
-        Aim aim = Aim.along(look);
+        Aim aim = Aim.from(eye, new Vec3(BORE_LOW + BORE_WIDTH / 2.0, FLOOR_Y, BORE_LOW).add(SIDE_TARGET));
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

@@ -305,10 +305,9 @@ public class WreckSiteScenario extends EvidenceScenario {
                     .id();
             PodEntity mole = TestEntities.create(PodRegistry.POD, level);
             Vec3 spot = at(site, 1, 0, -3.3);
-            Vec3 ahead = at(site, 1, 0, -6).subtract(spot);
             mole.setPos(spot.x, Math.floor(spot.y), spot.z);
             // Facing the camp, so its headlamps fall on it.
-            mole.setYRot(Aim.along(ahead).yaw());
+            mole.setYRot(Aim.from(spot, at(site, 1, 0, -6)).yaw());
             level.addFreshEntity(mole);
             PodComponents.register(mole, charter);
             PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));

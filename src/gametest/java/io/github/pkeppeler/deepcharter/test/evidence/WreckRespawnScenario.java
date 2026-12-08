@@ -160,8 +160,7 @@ public class WreckRespawnScenario extends EvidenceScenario {
     private static void look(TestSingleplayerContext singleplayer, Vec3 target) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Vec3 d = target.subtract(player.getEyePosition());
-            Aim aim = Aim.along(d);
+            Aim aim = Aim.from(player.getEyePosition(), target);
             player.teleportTo(
                     player.level(),
                     player.getX(),

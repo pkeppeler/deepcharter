@@ -140,8 +140,7 @@ public class TowOnFootScenario extends EvidenceScenario {
 
     /** Puts the player at {@code at}, its eyes on {@code target}. */
     private static void look(ServerPlayer real, Vec3 at, Vec3 target) {
-        Vec3 toward = target.subtract(at.add(0, real.getEyeHeight(), 0));
-        Aim aim = Aim.along(toward);
+        Aim aim = Aim.from(at.add(0, real.getEyeHeight(), 0), target);
         real.teleportTo(real.level(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
     }
 
