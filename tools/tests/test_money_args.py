@@ -27,7 +27,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from java_scan import CALL, PLACEHOLDER, arguments, balanced, lang_values, placeholder_count, skip_quoted, strip_comments
+from java_scan import (CALL, PLACEHOLDER, arguments, balanced, lang_values, placeholder_count, skip_quoted,
+                       strip_comments)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (Path("src/main/java"), Path("src/client/java"))

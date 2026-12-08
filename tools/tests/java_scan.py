@@ -90,7 +90,7 @@ def balanced(text: str, open_paren: int) -> int:
 
 
 def arguments(inner: str) -> list[str]:
-    """`inner` split at its top-level commas, each part stripped; commas in brackets, literals and type arguments stay."""
+    """`inner` split at its top-level commas (none in brackets, literals or type arguments), each part stripped."""
     parts = []
     depth = 0
     start = 0
