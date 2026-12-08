@@ -540,7 +540,7 @@ public final class HangarTerminal {
             return refuse("not_your_place");
         }
         // The scrap ends the wreck with whatever it still holds, so a hold, strongbox or pack it cannot read waits.
-        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty() || !Wrecks.isPackReadable(wreck)) {
+        if (Hangar.holdsUnreadable(wreck)) {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.
@@ -598,6 +598,12 @@ public final class HangarTerminal {
         }
         if (!held.get().wrecked()) {
             return refuse("mole_not_wrecked");
+        }
+        // A write-off destroys what the wreck holds, so one it cannot read is refused before the arming press.
+        if (Hangar.podOf(server, held.get().pod())
+                .filter(Hangar::holdsUnreadable)
+                .isPresent()) {
+            return refuse("wreck_unreadable");
         }
         long cost = HangarTuning.DEFAULT.writeOffCost();
         if (charter.account() < cost) {

@@ -42,10 +42,12 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
+import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -59,6 +61,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -70,6 +73,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -78,6 +82,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -1011,6 +1017,247 @@ public class MoleSlotTest {
                                     && data(helper).slotHolding(mole.getUUID()).isPresent(),
                             "the refused scrap leaves the wreck, its unreadable pack as it was read, and the place");
                     mole.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    /** What a write-off ends with the wreck (#2118): each is spoiled as a downgrade leaves it, then mended. */
+    private enum WreckStore {
+        HOLD,
+        STRONGBOX,
+        PACK;
+
+        /**
+         * Leaves this store as a world saved by a later build leaves it, of a version this one cannot read; returns
+         * what makes it readable again, as the later build back would.
+         */
+        Runnable spoil(GameTestHelper helper, PodEntity pod) {
+            return switch (this) {
+                case HOLD -> {
+                    CompoundTag readable = saved(helper, pod);
+                    CompoundTag future = readable.copy();
+                    future.putInt("cargo_version", UnreadableChecks.FUTURE_VERSION);
+                    loadCargo(helper, pod, future);
+                    yield () -> loadCargo(helper, pod, readable);
+                }
+                case STRONGBOX -> spoilAttachment(pod, PodStrongbox.STATE);
+                case PACK -> spoilAttachment(pod, WreckRegistry.PACK);
+            };
+        }
+
+        /** True while this store still holds the later build's data, unread and unchanged. */
+        boolean keptUnread(PodEntity pod) {
+            return switch (this) {
+                case HOLD -> !pod.cargo().isReadable();
+                case STRONGBOX -> keptUnread(pod, PodStrongbox.STATE);
+                case PACK -> keptUnread(pod, WreckRegistry.PACK);
+            };
+        }
+
+        private static <T> Runnable spoilAttachment(PodEntity pod, AttachmentType<Versioned<T>> type) {
+            Versioned<T> readable = pod.getAttachedOrCreate(type);
+            UnreadableChecks.makeUnreadable(pod, type);
+            return () -> pod.setAttached(type, readable);
+        }
+
+        private static <T> boolean keptUnread(PodEntity pod, AttachmentType<Versioned<T>> type) {
+            return pod.getAttached(type) instanceof Versioned.Unreadable<T> kept
+                    && kept.raw().equals(UnreadableChecks.futureData());
+        }
+
+        private static CompoundTag saved(GameTestHelper helper, PodEntity pod) {
+            TagValueOutput output = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            pod.saveWithoutId(output);
+            return output.buildResult();
+        }
+
+        private static void loadCargo(GameTestHelper helper, PodEntity pod, CompoundTag tag) {
+            pod.cargo()
+                    .load(
+                            TagValueInput.create(
+                                    ProblemReporter.DISCARDING,
+                                    helper.getLevel().registryAccess(),
+                                    tag),
+                            pod);
+        }
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWriteOffIsRefusedBeforeItsChargeForAWreckWithAStoreItCannotRead(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MockPlayer owner = member(helper, "Unreadable Writer");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, RICH);
+                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    mole.damageHull(mole.maxHull());
+                    long funds = balance(helper, owner);
+                    for (WreckStore store : WreckStore.values()) {
+                        Runnable mend = store.spoil(helper, mole);
+                        String what = "a write-off of a wreck whose " + store + " cannot be read";
+                        expectRefused(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), what);
+                        told.add(new Told(owner, "wreck_unreadable", what));
+                        expect(
+                                helper,
+                                viewOf(helper, owner, console).armedTicksLeft() == 0
+                                        && balance(helper, owner) == funds
+                                        && !writeOffFiled(helper, owner)
+                                        && store.keptUnread(mole),
+                                "%s arms nothing, charges nothing, files nothing and leaves the %s as it was read",
+                                what,
+                                store);
+                        mend.run();
+                    }
+
+                    // Armed while readable, then unreadable before the confirming press: the press is refused too.
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
+                    Runnable mend = WreckStore.PACK.spoil(helper, mole);
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            "a confirming press on a wreck whose pack turned unreadable");
+                    expect(
+                            helper,
+                            balance(helper, owner) == funds && !writeOffFiled(helper, owner),
+                            "the refused confirming press charges and files nothing");
+                    mend.run();
+
+                    // Readable again, it files as before: the arming press still holds, so one more press files.
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expect(
+                            helper,
+                            funds - balance(helper, owner) == HangarTuning.DEFAULT.writeOffCost()
+                                    && writeOffFiled(helper, owner),
+                            "a readable wreck still files its write-off and pays for it");
+                    mole.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDueWriteOffWaitsWhileTheWreckHoldsAStoreItCannotRead(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer owner = member(helper, "Downgraded Writer");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, RICH);
+                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    mole.damageHull(mole.maxHull());
+                    fileWriteOff(helper, owner, console);
+                    long due = data(helper)
+                            .slotOf(owner.player().getUUID())
+                            .orElseThrow()
+                            .writeOffDue()
+                            .orElseThrow();
+                    LogCapture log = LogCapture.start(mole.getUUID().toString());
+                    // Filed while readable; a downgrade leaves a store unreadable before the day is out.
+                    for (WreckStore store : WreckStore.values()) {
+                        Runnable mend = store.spoil(helper, mole);
+                        Hangar.settleWriteOffs(server, due);
+                        Hangar.settleWriteOffs(server, due + 1);
+                        expect(
+                                helper,
+                                !mole.isRemoved()
+                                        && store.keptUnread(mole)
+                                        && writeOffFiled(helper, owner)
+                                        && !data(helper).state().condemned().contains(mole.getUUID()),
+                                "a due write-off of a wreck whose %s cannot be read keeps the wreck, the %s as it was"
+                                        + " read, and the place with the write-off still filed",
+                                store,
+                                store);
+                        mend.run();
+                    }
+                    expect(
+                            helper,
+                            log.warnings().size() == 1,
+                            "the held-back write-off is logged once, though checked six times: %s",
+                            log.warnings());
+
+                    Hangar.settleWriteOffs(server, due);
+                    expect(
+                            helper,
+                            mole.isRemoved()
+                                    && data(helper)
+                                            .slotOf(owner.player().getUUID())
+                                            .isEmpty(),
+                            "once the wreck reads again, the due write-off is settled as before");
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCondemnedWreckThatLoadsWithAStoreItCannotReadIsKept(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer owner = member(helper, "Far Downgraded Writer");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, RICH);
+                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    mole.damageHull(mole.maxHull());
+                    fileWriteOff(helper, owner, console);
+                    mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    UUID pod = mole.getUUID();
+                    long due = data(helper)
+                            .slotOf(owner.player().getUUID())
+                            .orElseThrow()
+                            .writeOffDue()
+                            .orElseThrow();
+                    Hangar.settleWriteOffs(server, due);
+                    expect(helper, data(helper).state().condemned().contains(pod), "the wreck not loaded is condemned");
+
+                    // It loads again (a stand-in for the chunk loading) with a store saved by a later build.
+                    PodEntity back =
+                            TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
+                    back.setUUID(pod);
+                    back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    LogCapture log = LogCapture.start(pod.toString());
+                    boolean added = false;
+                    for (WreckStore store : WreckStore.values()) {
+                        Runnable mend = store.spoil(helper, back);
+                        if (!added) {
+                            helper.getLevel().addFreshEntity(back);
+                            added = true;
+                        } else {
+                            ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(back, helper.getLevel());
+                        }
+                        expect(
+                                helper,
+                                !back.isRemoved()
+                                        && store.keptUnread(back)
+                                        && data(helper).state().condemned().contains(pod),
+                                "a condemned wreck that loads with its %s unreadable is kept, the %s as it was read,"
+                                        + " and stays condemned",
+                                store,
+                                store);
+                        mend.run();
+                    }
+                    expect(
+                            helper,
+                            log.warnings().size() == WreckStore.values().length,
+                            "each load of the kept wreck is logged: %s",
+                            log.warnings());
+
+                    ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(back, helper.getLevel());
+                    expect(
+                            helper,
+                            back.isRemoved()
+                                    && !data(helper).state().condemned().contains(pod),
+                            "once it loads readable, the condemned wreck is destroyed and forgotten");
                     clearFloor(helper);
                     finish(helper, told);
                 }));

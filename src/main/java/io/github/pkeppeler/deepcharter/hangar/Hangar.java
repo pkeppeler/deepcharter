@@ -73,6 +73,11 @@ public final class Hangar {
     /** The write-offs are checked this often, in ticks: a second. */
     private static final int WRITE_OFF_CHECK_TICKS = 20;
     /**
+     * The wrecks whose due write-off waits on data this build cannot read, so the check, once a second, logs each once.
+     * Only the server thread touches it.
+     */
+    private static final Set<UUID> HELD_BACK = new HashSet<>();
+    /**
      * Blocks past the bay's places that still count as the bay, for a tug coming home: the places are that far from the
      * anchor at most.
      */
@@ -200,6 +205,17 @@ public final class Hangar {
                 // Destroy first and free the place after, so a step that fails leaves the place held and the write-off
                 // due again.
                 Optional<PodEntity> pod = podOf(server, slot.pod());
+                if (pod.isPresent() && holdsUnreadable(pod.get())) {
+                    // The place stays held and the write-off due, so a build that reads the wreck settles it.
+                    if (HELD_BACK.add(slot.pod())) {
+                        DeepCharter.LOGGER.warn(
+                                "The write-off of wreck {} of player {} waits: its hold, strongbox or pack is of a version this build cannot read",
+                                slot.pod(),
+                                slot.player());
+                    }
+                    continue;
+                }
+                HELD_BACK.remove(slot.pod());
                 if (pod.isPresent()) {
                     keepStrongbox(pod.get());
                     pod.get().discard();
@@ -212,6 +228,14 @@ public final class Hangar {
                 DeepCharter.LOGGER.error("Could not take the write-off of pod {}: it is tried again", slot.pod(), e);
             }
         }
+    }
+
+    /**
+     * True when the wreck holds a hold, strongbox or pack of a version this build cannot read. Whatever ends a wreck
+     * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
+     */
+    static boolean holdsUnreadable(PodEntity pod) {
+        return !pod.cargo().isReadable() || PodStrongbox.readable(pod).isEmpty() || !Wrecks.isPackReadable(pod);
     }
 
     /**
@@ -270,9 +294,9 @@ public final class Hangar {
         }
     }
 
-    private static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
-        // entity-query: a miss means the Mole is not loaded, which both callers handle: completeFounding waits for its
-        // ENTITY_LOAD and derelict reports it unloaded
+    static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
+        // entity-query: a miss means the Mole is not loaded, which every caller handles: completeFounding waits for its
+        // ENTITY_LOAD, derelict reports it unloaded, and a write-off of a wreck not loaded files and is checked later
         return Optional.ofNullable(server.overworld().getEntity(id))
                 .filter(PodEntity.class::isInstance)
                 .map(PodEntity.class::cast);
@@ -471,6 +495,12 @@ public final class Hangar {
         // A pod registered before the hangar recorded every registration is recorded when it loads.
         PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
         if (data.get().isCondemned(pod.getUUID())) {
+            if (holdsUnreadable(pod)) {
+                DeepCharter.LOGGER.warn(
+                        "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
+                        pod.getUUID());
+                return;
+            }
             keepStrongbox(pod);
             pod.discard();
             data.get().forgetCondemned(pod.getUUID());
