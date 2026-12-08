@@ -98,6 +98,7 @@ public final class StepToast implements Toast {
                 q.slipMillis());
     }
 
+    // lang-fit: step_popup
     private static List<String> wrap(Component text, int width) {
         Font font = Minecraft.getInstance().font;
         return font

@@ -403,6 +403,12 @@ public final class CataloguePanel {
         return RecipeConsole.stripLines(font, item, layoutOrThrow().catalogueGlass());
     }
 
+    /** The lines the strip draws for an item called {@code name} on {@code glass}. */
+    // test-seam: the lang-fit gate (#1559) measures every item and block name against the strip
+    public static List<String> nameLines(Font font, String name, Rect glass) {
+        return RecipeConsole.stripLines(font, name, glass);
+    }
+
     /** The lines the recipe console's title draws, or none while nothing is looked up. */
     // test-seam: the client test reads the lines the title must draw
     public List<String> titleLines() {

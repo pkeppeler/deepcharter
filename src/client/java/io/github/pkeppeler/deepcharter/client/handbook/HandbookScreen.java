@@ -81,6 +81,13 @@ public final class HandbookScreen extends Screen {
         }
     }
 
+    /**
+     * The room the screen gives the lang lines it draws, as laid out now (#1559): a line of the sheet's text (a contents
+     * entry, a Note's row), a line of the margin column and how deep it runs (0 when the sheet is too narrow for one),
+     * and a line of a clickable step box of the quest map.
+     */
+    public record TextPanels(int lineWidth, int marginLineWidth, int marginDepth, int stepLineWidth) {}
+
     /** One line of a contents page: the box it fills, and the page a click on it goes to. */
     public record ContentsEntry(int page, int left, int top, int right, int bottom) {
         boolean contains(double x, double y) {
@@ -881,7 +888,7 @@ public final class HandbookScreen extends Screen {
         y = PaperDraw.wrapped(graphics, font, tr("slip.charter", charter), textLeft, y, textWidth, tuning().inkColor())
                 + tuning().paragraphGap() * 2;
         PaperDraw.wrapped(graphics, font, tr("slip.note"), textLeft, y, textWidth, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.slip.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.slip.margin");
         PaperDraw.stamp(graphics, font, tr("slip.stamp"), centerX(), bottom() - 28, 6, tuning().stampColor());
     }
 
@@ -901,7 +908,7 @@ public final class HandbookScreen extends Screen {
                 + tuning().paragraphGap();
         PaperDraw.centered(
                 graphics, font, tr("letter.signature"), textLeft + textWidth * 3 / 4, y, 1, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.letter.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.letter.margin");
     }
 
     /**
@@ -964,6 +971,7 @@ public final class HandbookScreen extends Screen {
                             chapter.chapter().title())
                     .getString();
             int lineWidth = textWidth - statusWidth;
+            // lang-fit: contents_row
             if (font.width(PaperDraw.ink(Component.literal(line), tuning().inkColor())) > lineWidth) {
                 line = font.plainSubstrByWidth(line, lineWidth - font.width("...")) + "...";
             }
@@ -984,6 +992,16 @@ public final class HandbookScreen extends Screen {
                         false);
             }
         }
+    }
+
+    /** The room the lang lines get at the size the screen was last laid out at. Needs the screen to be initialised. */
+    // test-seam: the lang-fit gate (#1559) measures every lang line of a covered family against the screen's own panels
+    public TextPanels textPanels() {
+        return new TextPanels(
+                textWidth,
+                marginWidth > 0 ? marginLineWidth() : 0,
+                marginWidth > 0 ? marginBottom() - marginTop() : 0,
+                QuestMap.stepTextWidth(QuestMap.boxWidth(mapWidth()), true));
     }
 
     private int chapterNumberAt(int pageIndex) {
@@ -1052,7 +1070,7 @@ public final class HandbookScreen extends Screen {
         int top = SheetFlow.draw(graphics, flow.heading(), paperTop + tuning().topMargin());
         SheetFlow.draw(graphics, SheetFlow.sheet(flow.body(), sheetStarts.get(index), onSheet), top);
         if (onSheet == 0) {
-            margin(graphics, flow.marginKey(), paperTop + tuning().contentTop() * 2);
+            margin(graphics, flow.marginKey());
         }
     }
 
@@ -1408,7 +1426,7 @@ public final class HandbookScreen extends Screen {
                         tuning().inkColor())
                 + tuning().paragraphGap();
         PaperDraw.wrapped(graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
-        margin(graphics, "deepcharter.handbook.appendix.margin", paperTop + tuning().contentTop() * 2);
+        margin(graphics, "deepcharter.handbook.appendix.margin");
         PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());
     }
 
@@ -1530,6 +1548,7 @@ public final class HandbookScreen extends Screen {
             Component status = unread ? tr("notes.new") : null;
             int statusWidth = status == null ? 0 : font.width(status) + 4;
             String line = tr("notes.entry", label(note), note.title()).getString();
+            // lang-fit: note_row
             if (font.width(PaperDraw.ink(Component.literal(line), color)) > textWidth - statusWidth) {
                 line = font.plainSubstrByWidth(line, textWidth - statusWidth - font.width("...")) + "...";
             }
@@ -1596,23 +1615,39 @@ public final class HandbookScreen extends Screen {
     }
 
     /** A previous miner's note in pencil, in the margin column, if the sheet has one and the language file has a note for it. */
-    private void margin(GuiGraphicsExtractor graphics, String key, int y) {
+    private void margin(GuiGraphicsExtractor graphics, String key) {
         if (marginWidth <= 0 || !Language.getInstance().has(key)) {
             return;
         }
+        int y = marginTop();
         graphics.fill(
                 marginLeft - 2,
                 y - 2,
                 marginLeft - 1,
-                paperTop + paperHeight - tuning().buttonHeight() - 14,
+                marginBottom(),
                 Colors.withAlpha(tuning().marginInkColor(), tuning().marginRuleAlpha()));
+        // lang-fit: margin_note
         PaperDraw.wrapped(
                 graphics,
                 font,
                 Component.translatable(key),
                 marginLeft + 2,
                 y,
-                marginWidth - 4,
+                marginLineWidth(),
                 tuning().marginInkColor());
+    }
+
+    /** Where a margin note's first line is drawn. */
+    private int marginTop() {
+        return paperTop + tuning().contentTop() * 2;
+    }
+
+    /** Where the margin column's rule ends, above Back and Next: a note's last line ends above it. */
+    private int marginBottom() {
+        return paperTop + paperHeight - tuning().buttonHeight() - 14;
+    }
+
+    private int marginLineWidth() {
+        return marginWidth - 4;
     }
 }

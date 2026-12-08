@@ -129,9 +129,8 @@ final class QuestMap {
     private static @Nullable Layout layoutOrNull(
             int mapWidth, Model model, int lineHeight, int noteLines, boolean beside) {
         QuestMapTuning q = QuestMapTuning.current();
-        int columns =
-                Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
-        int boxWidth = (mapWidth - q.stepGap() * (columns - 1)) / columns;
+        int columns = columns(mapWidth);
+        int boxWidth = boxWidth(mapWidth);
         List<Rect> main = grid(model.main().chapter().directives().size(), columns, boxWidth);
         int bottom = main.getLast().bottom();
         int noteY = 0;
@@ -163,6 +162,24 @@ final class QuestMap {
             height = Math.max(height, noteY + noteLines * (lineHeight + 1));
         }
         return new Layout(columns, boxWidth, main, List.copyOf(bars), noteY, mapWidth, height);
+    }
+
+    /** How many steps a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
+    private static int columns(int mapWidth) {
+        QuestMapTuning q = QuestMapTuning.current();
+        return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
+    }
+
+    /** How wide each step box of a map {@code mapWidth} wide is. */
+    static int boxWidth(int mapWidth) {
+        QuestMapTuning q = QuestMapTuning.current();
+        int columns = columns(mapWidth);
+        return (mapWidth - q.stepGap() * (columns - 1)) / columns;
+    }
+
+    /** How wide a line of a step's text may be in a box {@code boxWidth} wide; a {@code clickable} one leaves the cue room. */
+    static int stepTextWidth(int boxWidth, boolean clickable) {
+        return boxWidth - 2 * QuestMapTuning.current().stepTextInset() - (clickable ? ClickCue.width() : 0);
     }
 
     private static List<Rect> grid(int count, int columns, int boxWidth) {
@@ -285,8 +302,8 @@ final class QuestMap {
         }
         PaperDraw.border(graphics, box.x(), box.y(), box.right(), box.bottom(), Colors.opaque(color));
         int y = box.y() + 2;
-        int textWidth = box.w() - 2 * q.stepTextInset() - (clickable ? ClickCue.width() : 0);
-        for (String line : clip(font, text, textWidth, q.stepMaxLines())) {
+        // lang-fit: quest_step
+        for (String line : clip(font, text, stepTextWidth(box.w(), clickable), q.stepMaxLines())) {
             graphics.text(
                     font,
                     PaperDraw.ink(Component.literal(line), color),

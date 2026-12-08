@@ -435,7 +435,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return scroll.keyPressed(event, this) || super.keyPressed(event);
     }
 
+    /**
+     * How wide a track's label may be before its column grows past {@link #TRACK_WIDTH}, which narrows every tier row
+     * beside it.
+     */
+    // test-seam: the lang-fit gate (#1559) measures every track name against the tuned column
+    public static int trackLabelRoom() {
+        return TRACK_WIDTH - LABEL_ROOM;
+    }
+
     /** The widest track label in the terminal font, so that its button can leave the label its room however the names are worded. */
+    // lang-fit: upgrade_track
     private int widestTrackLabel() {
         return Arrays.stream(ComponentTrack.values())
                 .mapToInt(track -> CrtText.width(

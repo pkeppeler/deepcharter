@@ -1,0 +1,18 @@
+# The panels that draw lang lines, and the key families each draws (#1559). LangFitClientTest measures every key a
+# family's globs match with the game's font against the room the screen lays out, at the smallest GUI scale, the
+# default window and the largest GUI scale, and fails naming the key, the panel and the overflow in pixels.
+# tools/tests/test_lang_fit.py keeps each family covering what its screen draws (the chapter files, the Notes, the item
+# models, the upgrade tracks), and each panel tied to a `// lang-fit: <panel>` marker at its draw site in src/client.
+#
+# <panel>  <glob> <glob> ...
+#   glob   a lang key; `*` is one dot-free segment of it, `**` any run of segments
+# truncate-ok <panel> <key>  <reason>
+#   a line the panel cuts on purpose, with why: where the player reads it whole. A marked line that fits fails as stale.
+
+contents_row    deepcharter.handbook.chapter.*.*.title
+note_row        deepcharter.handbook.note.*.title
+margin_note     deepcharter.handbook.chapter.*.*.text.*.margin deepcharter.handbook.slip.margin deepcharter.handbook.letter.margin deepcharter.handbook.appendix.margin deepcharter.handbook.appendix.page.*.margin
+quest_step      deepcharter.handbook.directive.*.*
+step_popup      deepcharter.handbook.directive.*.*
+catalogue_name  item.deepcharter.* block.deepcharter.*
+upgrade_track   deepcharter.upgrade.track.*
