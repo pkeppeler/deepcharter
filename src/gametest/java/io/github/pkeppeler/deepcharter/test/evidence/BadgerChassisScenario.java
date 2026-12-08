@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -238,10 +239,13 @@ public class BadgerChassisScenario extends EvidenceScenario {
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SPECTATOR));
-            Vec3 pod = new Vec3(X, FLOOR_Y + 1.4, Z);
-            look(context, singleplayer, pod.add(0, 0.6, 7.5), pod, "badger-front");
-            look(context, singleplayer, pod.add(7.5, 0.6, 0), pod, "badger-side");
-            look(context, singleplayer, pod.add(5.5, 2.5, 5.5), pod, "badger-three-quarters");
+            // The pod alone: no HUD, no transmission or step over it.
+            ClientChecks.withHudHidden(context, () -> {
+                Vec3 pod = new Vec3(X, FLOOR_Y + 1.2, Z);
+                look(context, singleplayer, pod.add(0, 0.4, 5.5), pod, "badger-front");
+                look(context, singleplayer, pod.add(6, 0.4, 0), pod, "badger-side");
+                look(context, singleplayer, pod.add(4.2, 1.8, 4.2), pod, "badger-three-quarters");
+            });
         }
     }
 
@@ -291,7 +295,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
                     ServerPlayer real = real(server, two, navigator[0]);
                     PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
                     pod.setPos(X, FLOOR_Y, Z);
-                    pod.setYRot(180f);
+                    pod.setYRot(0f);
                     pod.setFuel(100f);
                     level.addFreshEntity(pod);
                     if (!two.mock().player().startRiding(pod)
