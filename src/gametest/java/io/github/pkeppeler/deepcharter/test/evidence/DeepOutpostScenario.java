@@ -23,10 +23,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Evidence scenario "deep-outpost" for #1063: the outpost kit at the floor of layer 3. The pilot uses the kit at the bottom of a shaft on
- * layer 3's floor; the hall unfolds, and the chat says its shell leaks (the crust and rock the kit leaves in its pit and
- * hatch fall short of layer 3's pressure) and how to fix it. The suit gauge runs inside, and the pump's risk line says what leaks. Patched
- * with slag brick, the hall holds: the gauge refills and the risk line turns green.
+ * Evidence scenario "deep-outpost" for #1063: the outpost kit at the floor of layer 3. The pilot uses the kit at the
+ * bottom of a shaft on layer 3's floor; the hall unfolds, and the chat says its shell leaks (the crust and rock the kit
+ * leaves in its pit and hatch fall short of layer 3's pressure) and how to fix it. The suit gauge runs inside, and the
+ * pump's risk line says what leaks. Patched with slag brick, the hall holds: the gauge refills and the risk line turns
+ * green.
  */
 public class DeepOutpostScenario extends EvidenceScenario {
     private static final int LAYER = 3;
@@ -35,7 +36,9 @@ public class DeepOutpostScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 8;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
-    /** Blocks round the player whose chunks the client must hold before a still: the shaft's stone and a little more. */
+    /**
+     * Blocks round the player whose chunks the client must hold before a still: the shaft's stone and a little more.
+     */
     private static final int SETTLE_RADIUS = 16;
 
     @Override
@@ -137,8 +140,9 @@ public class DeepOutpostScenario extends EvidenceScenario {
     }
 
     /**
-     * Clears the transmissions and toasts, and waits until the client holds the chunks round the player and has meshed every
-     * section in view: the gauge reads the server's state, so it shows before a place just teleported to is drawn.
+     * Clears the transmissions and toasts, and waits until the client holds the chunks round the player and has meshed
+     * every section in view: the gauge reads the server's state, so it shows before a place just teleported to is
+     * drawn.
      */
     private static void settle(ClientGameTestContext context) {
         context.runOnClient(client -> {

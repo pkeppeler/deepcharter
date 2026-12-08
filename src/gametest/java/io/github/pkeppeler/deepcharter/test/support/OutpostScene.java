@@ -26,9 +26,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The scene of the outpost's client tests and evidence scenarios (#320): the bottom of a shaft at the floor of a layer that takes the
- * kit (layer 1's unless a caller names another), in the world's first player's charter, with the colony's pump and processor repaired,
- * and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
+ * The scene of the outpost's client tests and evidence scenarios (#320): the bottom of a shaft at the floor of a layer
+ * that takes the kit (layer 1's unless a caller names another), in the world's first player's charter, with the
+ * colony's pump and processor repaired, and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
  */
 public final class OutpostScene {
     private static final int X = 6200;
@@ -57,8 +57,8 @@ public final class OutpostScene {
     }
 
     /**
-     * Stages the shaft bottom at the floor of {@code layer} and puts the first player at it, a charter founded, the terminals repaired and
-     * the kit in hand.
+     * Stages the shaft bottom at the floor of {@code layer} and puts the first player at it, a charter founded, the
+     * terminals repaired and the kit in hand.
      */
     public static Scene stage(MinecraftServer server, int layer) {
         ServerLevel one = TestLayers.level(server, layer);

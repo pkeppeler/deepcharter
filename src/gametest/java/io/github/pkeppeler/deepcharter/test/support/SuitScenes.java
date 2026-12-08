@@ -291,8 +291,9 @@ public final class SuitScenes {
     }
 
     /**
-     * Sets slag brick, which holds every built layer, on each block of {@code outpost}'s shell that falls short of {@code row}
-     * on a suit axis ({@link OutpostHabitability#AXES}), as a crew patches a hall that leaks. Gaps stay gaps.
+     * Sets slag brick, which holds every built layer, on each block of {@code outpost}'s shell that falls short of
+     * {@code row} on a suit axis ({@link OutpostHabitability#AXES}), as a crew patches a hall that leaks. Gaps stay
+     * gaps.
      */
     public static void rateShell(ServerLevel level, Outpost outpost, Ratings row) {
         // A box wider and taller than any hall: the shell is what the hall contains and does not enclose.
