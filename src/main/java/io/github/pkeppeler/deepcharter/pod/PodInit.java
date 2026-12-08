@@ -43,5 +43,6 @@ public final class PodInit {
         PodRescueHint.init();
         PodTether.init();
         PodTug.init();
+        PodBadger.init();
     }
 }

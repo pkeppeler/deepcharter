@@ -5,12 +5,14 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * Where a rider sits in a pod, which is the order they boarded: the first aboard is the pilot, who drives, and the second is the
- * navigator, who sees the scanner and works the sonar ({@link PodSonar}). When the pilot gets off, the navigator is
- * the first aboard, and is the pilot.
+ * navigator, who sees the scanner and works the sonar ({@link PodSonar}). A Badger's third aboard is the operator
+ * (#2164), whose arm and charge launcher are #923's; until they land, the seat tells its rider what it will work. When
+ * the pilot gets off, the navigator is the first aboard, and is the pilot, and the operator is the navigator.
  */
 public enum PodSeat {
     PILOT,
-    NAVIGATOR;
+    NAVIGATOR,
+    OPERATOR;
 
     /**
      * The seat of {@code rider} in {@code pod}, or empty when the rider holds no seat. The seat comes from the server's assignment ({@link PodSeats}), so
@@ -23,7 +25,12 @@ public enum PodSeat {
         if (index < 0) {
             return Optional.empty();
         }
-        return Optional.of(index == 0 ? PILOT : NAVIGATOR);
+        return Optional.of(index == 0 ? PILOT : index == 1 ? NAVIGATOR : OPERATOR);
+    }
+
+    /** True when {@code rider} is the operator, the third seat of a Badger. */
+    public static boolean isOperator(PodEntity pod, Entity rider) {
+        return find(pod, rider).filter(seat -> seat == OPERATOR).isPresent();
     }
 
     /** True when {@code rider} is the navigator, who works the sonar. */

@@ -214,6 +214,21 @@ public final class LayerBlocks {
                             .noCollision()
                             .noOcclusion(),
                     Block.box(4, 0, 13, 12, 10, 16)));
+    /**
+     * A kneeling shape at the Badger's shrine in the Quiet (#2164, LORE section 3): a figure on its knees, bowed toward
+     * the wreck, grown over with the Quiet's grey. It is never explained. It breaks, so it never stops a pod, and it has
+     * no item and drops nothing.
+     */
+    public static final Block KNEELING_SHAPE = registerBlockOnly(
+            id("kneeling_shape"),
+            key -> new ClaimRelicBlock(
+                    BlockBehaviour.Properties.of()
+                            .setId(key)
+                            .strength(1.5F, 6.0F)
+                            .sound(SoundType.MOSS)
+                            .noOcclusion()
+                            .noLootTable(),
+                    Block.box(3, 0, 2, 13, 15, 15)));
     /** Broken rock of layer 1, for the rubble heaps of its formation. */
     public static final Block PACKED_SHALE_RUBBLE = registerBlock(id("packed_shale_rubble"), LayerBlocks::rubble);
     /** Broken rock of layer 2, for the rubble heaps of its formation. */

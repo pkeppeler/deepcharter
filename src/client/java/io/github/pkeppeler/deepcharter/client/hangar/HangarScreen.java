@@ -157,15 +157,17 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
         HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
+        HangarTuning.RestoreCost badger = tuning.restoreCost(Chassis.BADGER);
+        HangarTuning.Catalyst badgerCatalyst = badger.catalyst().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(mole.money()),
                         Money.format(prospector.money()),
                         catalyst.count(),
-                        OreRegistry.stack(catalyst.ore())
-                                .getHoverName()
-                                .getString()
-                                .toUpperCase(Locale.ROOT))
+                        oreName(catalyst),
+                        Money.format(badger.money()),
+                        badgerCatalyst.count(),
+                        oreName(badgerCatalyst))
                 .getString();
         HangarView hangar = view.feature(HangarView.class).orElse(HangarView.noMole(HangarView.PaintOffer.NO_POD));
         Optional<HangarView.Crewmate> target = target(hangar);
@@ -479,5 +481,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+    }
+
+    /** A catalyst ore's name as the price line writes it, in capitals. */
+    private static String oreName(HangarTuning.Catalyst catalyst) {
+        return OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
     }
 }

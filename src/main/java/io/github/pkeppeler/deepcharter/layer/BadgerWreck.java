@@ -1,0 +1,87 @@
+package io.github.pkeppeler.deepcharter.layer;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import java.util.Optional;
+import java.util.OptionalInt;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Sets the Badger's wreck on its shrine (#2164, {@link BadgerShrine}) when the shrine's chunk first loads, as the
+ * Prospector's wrecks are set in their scars: an unowned Badger at hull 0, which any charter may tow home and restore
+ * (ADR 0027). The shrine is a worldgen feature, which runs off the server thread; the pod is made here, on it.
+ *
+ * <p>The pod stands where the feature laid the clearing: its floor is the row over the offering, which the feature
+ * set in the clearing's floor, with a prayer card on the floor beside it. A chunk generated before this build
+ * holds no shrine, so it gets no pod either.
+ */
+public final class BadgerWreck {
+    private BadgerWreck() {}
+
+    static void init() {
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> {
+            if (newlyGenerated && BadgerShrine.isSite(level.getSeed(), chunk.getPos())) {
+                place(level, chunk);
+            }
+        });
+    }
+
+    /** A pod that cannot be made is logged and the shrine stays without one: a chunk callback never throws. */
+    private static void place(ServerLevel level, LevelChunk chunk) {
+        try {
+            Optional<Band> band = LayerStructures.layerBands(level).stream()
+                    .filter(found -> found.layer() == BadgerShrine.LAYER)
+                    .findFirst();
+            if (band.isEmpty()) {
+                return;
+            }
+            OptionalInt floor = floor(chunk, band.get());
+            if (floor.isEmpty()) {
+                DeepCharter.LOGGER.error(
+                        "The Badger's shrine chunk {} of {} has no offering, so it gets no wreck",
+                        chunk.getPos(),
+                        level.dimension().identifier());
+                return;
+            }
+            PodEntity pod = PodRegistry.BADGER.create(level, EntitySpawnReason.STRUCTURE);
+            if (pod == null) {
+                DeepCharter.LOGGER.error("Could not make the Badger for its shrine in chunk {}", chunk.getPos());
+                return;
+            }
+            pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(chunk.getPos(), 0, floor.getAsInt(), 0)));
+            pod.setHull(0f);
+            if (!level.addFreshEntity(pod)) {
+                DeepCharter.LOGGER.error("Could not place the Badger at its shrine: the world refused the entity");
+            }
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error(
+                    "The Badger's wreck in chunk {} of {} failed; the shrine stays without a pod",
+                    chunk.getPos(),
+                    level.dimension().identifier(),
+                    e);
+        }
+    }
+
+    /** The clearing's floor in {@code chunk}: the row over the offering, read in the Quiet's rows of {@code band}. */
+    public static OptionalInt floor(LevelChunk chunk, Band band) {
+        Zones.Span quiet = Zones.span(band.minY(), band.height(), BadgerShrine.ZONE);
+        ChunkPos pos = chunk.getPos();
+        for (int y = quiet.low(); y <= quiet.high(); y++) {
+            BlockPos at = BadgerShrine.at(pos, BadgerShrine.OFFERING_U, y, BadgerShrine.OFFERING_V);
+            // The card beside it tells the offering from a block of the same ore the fill left in the column.
+            if (chunk.getBlockState(at).equals(BadgerShrine.offering())
+                    && chunk.getBlockState(at.offset(-1, 1, 0)).is(LayerBlocks.PRAYER_CARD)) {
+                return OptionalInt.of(y + 1);
+            }
+        }
+        return OptionalInt.empty();
+    }
+}

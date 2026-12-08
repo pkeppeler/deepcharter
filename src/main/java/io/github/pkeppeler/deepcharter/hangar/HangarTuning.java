@@ -21,6 +21,10 @@ import net.minecraft.resources.Identifier;
  * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds one Einsteinium in about 91 runs,
  * so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}), and the
  * repair station sells more at $3,000, above its $2,000 sale value ({@link CatalystShop}).
+ * <li>The Badger's restore, $8,000 and 1 Fermium (#2164): about four and a half layer 2 runs of a Prospector with
+ * tier 3 parts ($1,728 net each), as the Prospector's was five and a half of a Mole's. Fermium is layer 3's, found in
+ * the Quiet where the wreck lies, and its shrine holds one block of it ({@code BadgerShrineFeature}); the repair
+ * station sells more at $4,500, above its $3,200 sale value.
  * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
  * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
  * a rescue could.
@@ -61,7 +65,10 @@ public record HangarTuning(
                     new RestoreCost(
                             2_500,
                             Optional.of(new Catalyst(OreType.EINSTEINIUM, 1, 3_000)),
-                            Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17")))),
+                            Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17"))),
+                    "badger",
+                    new RestoreCost(
+                            8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty())),
             24,
             6,
             1,
