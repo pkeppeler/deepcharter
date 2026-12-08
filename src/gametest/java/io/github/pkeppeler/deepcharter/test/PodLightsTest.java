@@ -272,8 +272,14 @@ public class PodLightsTest {
         }
     }
 
+    /**
+     * A pod in a flooded column lights it (#2163): its light is a waterlogged light block at the part's level and the
+     * ledger records it; once the pod is gone the ledger is empty and every cell of the column is a still water source
+     * again. {@code PodUnderWaterTest.aLightUnderWaterIsWaterloggedAndWakesNoWater} checks that a moving lit pod
+     * wakes no water beside air.
+     */
     @GameTest
-    public void aPodInAFloodedColumnStaysDark(GameTestHelper helper) {
+    public void aPodInAFloodedColumnLightsItWaterloggedAndLeavesTheWater(GameTestHelper helper) {
         PodEntity pod = litPod(helper, charter(helper), 2, 0);
         ServerLevel level = helper.getLevel();
         BlockPos at = pod.blockPosition();
@@ -286,20 +292,32 @@ public class PodLightsTest {
                 level.setBlock(cell, Blocks.WATER.defaultBlockState(), 3);
             }
             afterTick(pod);
-            expectLights(helper, "a pod in water", pod);
-            if (!ledgerEntriesIn(level, at, OWN).isEmpty()) {
+            expectLights(helper, "a pod in water", pod, 9);
+            List<BlockState> lights = column.stream()
+                    .map(level::getBlockState)
+                    .filter(state -> state.is(Blocks.LIGHT))
+                    .toList();
+            if (lights.size() != 1 || !lights.getFirst().getValue(LightBlock.WATERLOGGED)) {
+                throw failure(helper, "the pod's light in water should be one waterlogged light, found %s", lights);
+            }
+            if (ledgerEntriesIn(level, at, OWN).size() != 1) {
                 throw failure(
-                        helper, "the pod put nothing down, yet the ledger holds %s", ledgerEntriesIn(level, at, OWN));
+                        helper, "the ledger should record the one light, it holds %s", ledgerEntriesIn(level, at, OWN));
+            }
+            pod.discard();
+            if (!ledgerEntriesIn(level, at, OWN).isEmpty()) {
+                throw failure(helper, "the pod is gone, yet the ledger holds %s", ledgerEntriesIn(level, at, OWN));
             }
             for (BlockPos cell : column) {
-                if (!level.getBlockState(cell).is(Blocks.WATER)) {
-                    throw failure(helper, "the water at %s was replaced by %s", cell, level.getBlockState(cell));
+                BlockState state = level.getBlockState(cell);
+                if (!state.is(Blocks.WATER) || !state.getFluidState().isSource()) {
+                    throw failure(helper, "the water at %s should be a still source again, it is %s", cell, state);
                 }
             }
             helper.succeed();
         } finally {
             for (BlockPos cell : column) {
-                // room-carver: removes a light this test placed itself
+                // room-carver: removes the water this test placed itself
                 level.setBlock(cell, Blocks.AIR.defaultBlockState(), 3);
             }
             pod.discard();
