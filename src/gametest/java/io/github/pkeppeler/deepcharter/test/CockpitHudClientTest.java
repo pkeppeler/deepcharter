@@ -307,7 +307,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "soot_limp",
                         "loose",
                         "leak_depth",
-                        "leak_hull")
+                        "leak_hull",
+                        "air_left",
+                        "drowning")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -1642,7 +1644,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("coolant_priming"),
                 // The widest tier and share the seals name (#2163).
                 line("leak_depth", ComponentTrack.HULL.maxTier()),
-                line("leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)));
+                line("leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)),
+                // A full breath at the leak's rate: the most seconds the air line shows.
+                line("air_left", 30),
+                line("drowning"));
         List<PodStatusHud.Line> notes = List.of(
                 line("slag", 12, 8),
                 line("slag_only", 12),

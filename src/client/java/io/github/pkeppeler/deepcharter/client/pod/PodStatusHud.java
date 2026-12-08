@@ -217,6 +217,22 @@ public final class PodStatusHud {
         };
     }
 
+    /**
+     * The warning line shown while the cab leaks and the pilot's head is under water (#2163): the seconds of air left at the
+     * leak's rate, then DROWNING once it is spent. The cockpit hides vanilla's air bubbles, so this is where the pilot
+     * reads the clock.
+     */
+    public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
+        if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
+            return Optional.empty();
+        }
+        if (player.getAirSupply() <= 0) {
+            return Optional.of(Component.translatable("hud.deepcharter.pod.drowning"));
+        }
+        double ticks = player.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare();
+        return Optional.of(Component.translatable("hud.deepcharter.pod.air_left", (int) Math.ceil(ticks / 20.0)));
+    }
+
     /** The line shown while the pod is in water (#2163): water drags the drive, so the pilot sees why it is slow. */
     public static Optional<Component> waterLine(PodEntity pod) {
         return pod.isInWater()
@@ -381,6 +397,8 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.leak_depth", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.leak_hull", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.air_left", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.drowning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_spent", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
@@ -431,6 +449,7 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
+        airLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         drifterAlarmLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));

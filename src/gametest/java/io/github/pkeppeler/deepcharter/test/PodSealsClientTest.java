@@ -28,10 +28,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for the leaking cab's HUD line (#2163): a seated pilot in a water room, with the hull under the leak
- * share, reads the leak line (cause and fix) and the water-drag line in the readout, and both leak lines, with their
- * widest figures, fit the smallest GUI the plain readout is drawn on (GUI scale 4 on this 854 x 480 window, 213 x 120)
- * beside its margin. Once the hull is repaired the leak line goes and the drag line stays.
+ * Client GameTest for the leaking cab's HUD lines (#2163): a seated pilot in a water room, with the hull under the leak
+ * share, reads the leak line (cause and fix), the air left and the water-drag line in the readout, and every leak line,
+ * with its widest figures, fits the smallest GUI the plain readout is drawn on (GUI scale 4 on this 854 x 480 window,
+ * 213 x 120) beside its margin. Once the hull is repaired the leak and air lines go and the drag line stays.
  */
 public class PodSealsClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 120);
@@ -40,6 +40,7 @@ public class PodSealsClientTest implements FabricClientGameTest {
 
     private static final String LEAK_HULL = "hud.deepcharter.pod.leak_hull";
     private static final String WATER_DRAG = "hud.deepcharter.pod.water_drag";
+    private static final String AIR_LEFT = "hud.deepcharter.pod.air_left";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -73,7 +74,7 @@ public class PodSealsClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the readout's leak and water-drag lines",
-                    client -> readout(client).containsAll(List.of(LEAK_HULL, WATER_DRAG)),
+                    client -> readout(client).containsAll(List.of(LEAK_HULL, AIR_LEFT, WATER_DRAG)),
                     client -> "readout " + readout(client));
             context.runOnClient(client -> client.getWindow().setGuiScale(SMALLEST_GUI_SCALE));
             try {
@@ -95,8 +96,9 @@ public class PodSealsClientTest implements FabricClientGameTest {
                             .setHull(100f));
             ClientWait.until(
                     context,
-                    "the leak line gone after a repair, the drag line kept",
+                    "the leak and air lines gone after a repair, the drag line kept",
                     client -> !readout(client).contains(LEAK_HULL)
+                            && !readout(client).contains(AIR_LEFT)
                             && readout(client).contains(WATER_DRAG),
                     client -> "readout " + readout(client));
         }
@@ -120,6 +122,8 @@ public class PodSealsClientTest implements FabricClientGameTest {
         List<Component> lines = List.of(
                 Component.translatable("hud.deepcharter.pod.leak_depth", ComponentTrack.HULL.maxTier()),
                 Component.translatable(LEAK_HULL, Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)),
+                Component.translatable(AIR_LEFT, 30),
+                Component.translatable("hud.deepcharter.pod.drowning"),
                 Component.translatable(WATER_DRAG, Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)));
         return lines.stream()
                 .filter(line -> margin + client.font.width(line) > width)

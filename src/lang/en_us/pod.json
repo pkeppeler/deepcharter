@@ -79,6 +79,8 @@
   "hud.deepcharter.pod.leak_depth": "CAB LEAKING: HULL TIER %s SEALS HERE",
   "hud.deepcharter.pod.leak_hull": "CAB LEAKING: HULL UNDER %s%%, REPAIR",
   "hud.deepcharter.pod.water_drag": "WATER DRAG  DRIVE %s%%",
+  "hud.deepcharter.pod.air_left": "AIR %s S: LEAVE THE WATER",
+  "hud.deepcharter.pod.drowning": "DROWNING: LEAVE THE WATER",
   "deepcharter.pod.first_leak_depth": "Your cab leaks: the pressure here is past what your hull's seals hold, so a seated crew's air runs down under water. Get out of the water, or fit a better hull: the leak line names the tier that seals this depth.",
   "deepcharter.pod.first_leak_hull": "Your cab leaks: under %s%% hull the seals give, so a seated crew's air runs down under water. Get out of the water and repair the hull.",
   "deepcharter.pod.overloaded_loose": "Over LOAD with pack ore: rack it in the hold (%s)",
