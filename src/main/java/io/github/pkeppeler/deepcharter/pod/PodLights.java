@@ -113,27 +113,43 @@ public final class PodLights {
         // Recorded first: a save between the two steps holds the entry and not the block, which the sweep reads as a
         // block already gone.
         ledger.record(lit.global());
-        level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lightLevel), Block.UPDATE_ALL);
+        // Under water (#2163) the light is waterlogged, and no neighbour's shape is updated: a source beside air that
+        // the update reaches would flow.
+        boolean wet = blocks.getBlockState(pos).is(Blocks.WATER);
+        level.setBlock(
+                pos,
+                Blocks.LIGHT
+                        .defaultBlockState()
+                        .setValue(LightBlock.LEVEL, lightLevel)
+                        .setValue(LightBlock.WATERLOGGED, wet),
+                wet ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL);
         LIT.put(pod, lit);
     }
 
-    /** The first air cell of the pod's column, from its middle upward and then down; null when the column is solid. */
+    /**
+     * The first free cell of the pod's column, from its middle upward and then down: air, or a still water source,
+     * which takes a waterlogged light (#2163). Null when the column is solid or flowing.
+     */
     private static @Nullable BlockPos freeCell(PodEntity pod, LoadedBlocks blocks) {
         int low = (int) Math.floor(pod.getBoundingBox().minY);
         int high = (int) Math.floor(pod.getBoundingBox().maxY);
         int middle = Math.clamp((int) Math.floor(pod.getY() + pod.getBbHeight() / 2.0), low, high);
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos(pod.getBlockX(), 0, pod.getBlockZ());
         for (int y = middle; y <= high; y++) {
-            if (blocks.getBlockState(cell.setY(y)).isAir()) {
+            if (free(blocks.getBlockState(cell.setY(y)))) {
                 return cell.immutable();
             }
         }
         for (int y = middle - 1; y >= low; y--) {
-            if (blocks.getBlockState(cell.setY(y)).isAir()) {
+            if (free(blocks.getBlockState(cell.setY(y)))) {
                 return cell.immutable();
             }
         }
         return null;
+    }
+
+    private static boolean free(BlockState state) {
+        return state.isAir() || (state.is(Blocks.WATER) && state.getFluidState().isSource());
     }
 
     /**
@@ -153,7 +169,17 @@ public final class PodLights {
     }
 
     private static void clear(ServerLevel level, BlockPos pos) {
-        if (level.getBlockState(pos).is(Blocks.LIGHT)) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(Blocks.LIGHT)) {
+            return;
+        }
+        if (state.getValue(LightBlock.WATERLOGGED)) {
+            // The water it displaced comes back still: no fluid tick on place and no neighbour's shape updated.
+            level.setBlock(
+                    pos,
+                    Blocks.WATER.defaultBlockState(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE);
+        } else {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
