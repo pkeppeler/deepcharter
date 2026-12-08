@@ -8,10 +8,11 @@ string literal, and fails one that passes fewer arguments than the key's value h
 CI `tool-tests` job (no JDK) runs it.
 
 How it counts (`java_scan.py`):
-- placeholders: each `%s` in order, and an explicit `%<n>$s` once per distinct n (`%1$s %1$s` is one slot); `%%` is
-  no slot. Any conversion letter counts, as Minecraft takes one, though the lang files use only `s`.
-- arguments: the call's top-level commas after the key, skipping brackets, strings, chars and type arguments
-  (`Map<K, V>`, `List.<T>of`).
+- placeholders: the highest slot, where the k-th `%s` is slot k and `%<n>$s` is slot n (`%1$s %1$s` and `%s %1$s`
+  need one argument, `%3$s` alone needs three); `%%` is no slot. Any conversion letter counts, as Minecraft takes
+  one, though the lang files use only `s`.
+- arguments: the call's top-level commas after the key, skipping brackets, strings, text blocks, chars and type
+  arguments (`Map<K, V>`, `List.<T>of`).
 
 Blind spots:
 - a key that is not one literal: built by concatenation, held in a variable or constant, or chosen by a ternary
@@ -54,8 +55,8 @@ def problems(root: Path) -> list[str]:
                 if given < slots[key]:
                     line = code.count("\n", 0, match.start()) + 1
                     found.append(
-                        f"{relative}:{line}: {key} has {slots[key]} placeholder(s) but the call passes {given} "
-                        "argument(s), so the game shows a raw %s; pass one argument per placeholder, or take the "
+                        f"{relative}:{line}: {key} needs {slots[key]} argument(s) for its placeholders but the call "
+                        f"passes {given}, so the game shows a raw placeholder; pass one argument per slot, or take the "
                         "placeholder out of the lang line")
     return found
 
@@ -71,6 +72,9 @@ class CountTest(unittest.TestCase):
         self.assertEqual(0, placeholder_count("100%% sure"))
         self.assertEqual(1, placeholder_count("%1$s %1$s"))
         self.assertEqual(3, placeholder_count("%2$s %s %3$s"))
+        self.assertEqual(3, placeholder_count("%3$s"))
+        self.assertEqual(1, placeholder_count("%s %1$s"))
+        self.assertEqual(2, placeholder_count("%s %s %1$s"))
         self.assertEqual(1, placeholder_count("%d left"))
 
     def test_arguments_keep_nested_commas(self):
@@ -101,10 +105,12 @@ class FixtureTest(unittest.TestCase):
     def test_a_short_call_fails_naming_file_line_key_and_counts(self):
         self.java('t(Component.translatable("a.two", n));\nt(Component.translatable(\n    "a.one"));')
         self.assertEqual(
-            ["src/main/java/A.java:3: a.two has 2 placeholder(s) but the call passes 1 argument(s), so the game "
-             "shows a raw %s; pass one argument per placeholder, or take the placeholder out of the lang line",
-             "src/main/java/A.java:4: a.one has 1 placeholder(s) but the call passes 0 argument(s), so the game "
-             "shows a raw %s; pass one argument per placeholder, or take the placeholder out of the lang line"],
+            ["src/main/java/A.java:3: a.two needs 2 argument(s) for its placeholders but the call passes 1, "
+             "so the game shows a raw placeholder; pass one argument per slot, or take the placeholder out of the "
+             "lang line",
+             "src/main/java/A.java:4: a.one needs 1 argument(s) for its placeholders but the call passes 0, "
+             "so the game shows a raw placeholder; pass one argument per slot, or take the placeholder out of the "
+             "lang line"],
             problems(self.root))
 
     def test_a_percent_key_needs_no_argument_and_a_repeated_index_needs_one(self):
@@ -122,6 +128,19 @@ class FixtureTest(unittest.TestCase):
                   't(Component.translatable("a.two", new Object[] {x, y}));\n'
                   't(Component.translatable("a.missing"));\n// Component.translatable("a.two")')
         self.assertEqual([], problems(self.root))
+
+    def test_a_text_block_with_an_odd_quote_keeps_the_comments_after_it(self):
+        self.java('String s = """\n  say "hi\n  """;\n// t(Component.translatable("a.one"));\nint x;')
+        self.assertEqual([], problems(self.root))
+
+    def test_a_high_explicit_slot_needs_every_argument_below_it(self):
+        self.write("src/lang/en_us/a.json", '{"a.third": "%3$s left"}')
+        self.java('t(Component.translatable("a.third", a, b));')
+        self.assertEqual(
+            ["src/main/java/A.java:3: a.third needs 3 argument(s) for its placeholders but the call passes 2, "
+             "so the game shows a raw placeholder; pass one argument per slot, or take the placeholder out of the "
+             "lang line"],
+            problems(self.root))
 
     def test_gametest_sources_are_read(self):
         self.write("src/gametest/java/T.java", 'class T { Object o = Component.translatable("a.one"); }\n')

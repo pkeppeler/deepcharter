@@ -24,21 +24,29 @@ def lang_values(root: Path) -> dict[str, str]:
 
 
 def placeholder_count(value: str) -> int:
-    """How many argument slots a lang value has: each `%s` in order, an explicit `%<n>$s` once per distinct n."""
+    """How many arguments a lang value needs: its highest slot, where the k-th `%s` is slot k and `%<n>$s` is slot n.
+
+    The two numberings share slots, as in the game: `%s %1$s` needs one argument, `%3$s` alone needs three.
+    """
     sequential = 0
-    explicit: set[int] = set()
+    highest = 0
     for match in PLACEHOLDER.finditer(value):
         if match.group(0) == "%%":
             continue
         if match.group(2):
-            explicit.add(int(match.group(2)))
+            highest = max(highest, int(match.group(2)))
         else:
             sequential += 1
-    return sequential + len(explicit)
+    return max(sequential, highest)
 
 
 def skip_quoted(text: str, start: int) -> int:
-    """The index just past the string or char literal that opens at `start`."""
+    """The index just past the string, text block or char literal that opens at `start`."""
+    if text.startswith('"""', start):
+        index = start + 3
+        while index < len(text) and not text.startswith('"""', index):
+            index += 2 if text[index] == "\\" else 1
+        return min(index + 3, len(text))
     quote = text[start]
     index = start + 1
     while index < len(text) and text[index] != quote:
