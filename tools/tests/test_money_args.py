@@ -27,12 +27,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from java_scan import CALL, PLACEHOLDER, arguments, balanced, lang_values, placeholder_count, skip_quoted, strip_comments
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (Path("src/main/java"), Path("src/client/java"))
 FORMATTER = "Money.format("
 
-CALL = re.compile(r"\btranslatable\s*\(")
-PLACEHOLDER = re.compile(r"%%|(\$?)%(?:(\d+)\$)?s")
 CONSTANT = re.compile(r'\bString\s+([A-Z][A-Z0-9_]*)\s*=\s*"([^"]*)"\s*;')
 MARKER = re.compile(r"//\s*money:\s*(.+)$")
 LITERAL = re.compile(r'^"([^"\\]*)"$')
@@ -57,102 +57,14 @@ def dollar_positions(value: str) -> list[int]:
     return positions
 
 
-def placeholder_count(value: str) -> int:
-    """How many argument slots a lang value has (an explicit `%<n>$s` counts once per distinct n)."""
-    sequential = 0
-    explicit: set[int] = set()
-    for match in PLACEHOLDER.finditer(value):
-        if match.group(0) == "%%":
-            continue
-        if match.group(2):
-            explicit.add(int(match.group(2)))
-        else:
-            sequential += 1
-    return sequential + len(explicit)
-
-
 def money_keys(root: Path) -> dict[str, tuple[list[int], int]]:
     """Each lang key that shows money, with its dollar positions and its count of placeholders."""
     keys = {}
-    for path in sorted((root / "src/lang/en_us").glob("*.json")):
-        for key, value in json.loads(path.read_text(encoding="utf-8")).items():
-            positions = dollar_positions(value)
-            if positions:
-                keys[key] = (positions, placeholder_count(value))
+    for key, value in lang_values(root).items():
+        positions = dollar_positions(value)
+        if positions:
+            keys[key] = (positions, placeholder_count(value))
     return keys
-
-
-def balanced(text: str, open_paren: int) -> int:
-    """The index just past the parenthesis that closes the one at `open_paren`, skipping strings and chars."""
-    depth = 0
-    index = open_paren
-    while index < len(text):
-        char = text[index]
-        if char in "\"'":
-            index = skip_quoted(text, index)
-            continue
-        if char in "([{":
-            depth += 1
-        elif char in ")]}":
-            depth -= 1
-            if depth == 0:
-                return index + 1
-        index += 1
-    return len(text)
-
-
-def skip_quoted(text: str, start: int) -> int:
-    quote = text[start]
-    index = start + 1
-    while index < len(text) and text[index] != quote:
-        index += 2 if text[index] == "\\" else 1
-    return index + 1
-
-
-def arguments(inner: str) -> list[str]:
-    """`inner` split at its top-level commas, each part stripped."""
-    parts = []
-    depth = 0
-    start = 0
-    index = 0
-    while index < len(inner):
-        char = inner[index]
-        if char in "\"'":
-            index = skip_quoted(inner, index)
-            continue
-        if char in "([{":
-            depth += 1
-        elif char in ")]}":
-            depth -= 1
-        elif char == "," and depth == 0:
-            parts.append(inner[start:index].strip())
-            start = index + 1
-        index += 1
-    parts.append(inner[start:].strip())
-    return parts
-
-
-def strip_comments(text: str) -> str:
-    """`text` with `//` and block comments blanked to spaces, keeping offsets and newlines."""
-    out = list(text)
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if char in "\"'":
-            index = skip_quoted(text, index)
-        elif text.startswith("//", index):
-            end = text.find("\n", index)
-            end = len(text) if end < 0 else end
-            out[index:end] = " " * (end - index)
-            index = end
-        elif text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            end = len(text) if end < 0 else end + 2
-            out[index:end] = [c if c == "\n" else " " for c in text[index:end]]
-            index = end
-        else:
-            index += 1
-    return "".join(out)
 
 
 def ternary(expression: str) -> tuple[str, str] | None:

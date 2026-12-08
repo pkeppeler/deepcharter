@@ -58,6 +58,7 @@ test_terminal_models.py 1
 test_texgen.py 12
 test_texture_packs.py 1
 test_texture_sheet_untracked.py 8
+test_translatable_args.py 2
 test_unused_check.py 5
 test_vorbis_guard.py 1
 build-audio-pack.test.sh 3
