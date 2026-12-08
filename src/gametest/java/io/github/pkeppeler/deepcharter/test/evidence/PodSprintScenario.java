@@ -21,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
@@ -75,16 +74,12 @@ public class PodSprintScenario extends EvidenceScenario {
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
             ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z + LENGTH / 2, LENGTH / 2);
-            // A pod added to a chunk that does not tick entities yet is in no visible section, so the next block's
-            // lookup by id finds nothing (#2134). Its lane is in the chunk east of the runner's, which arrived skips.
-            ClientWait.until(
+            // The pod's lane is in the chunk east of the runner's, which arrived does not wait on (#2134).
+            ClientWait.entityTicking(
                     context,
-                    "the pod's chunk to tick entities",
-                    () -> singleplayer
-                            .getServer()
-                            .computeOnServer(server -> TestLayers.level(server, 1)
-                                    .isPositionEntityTicking(BlockPos.containing(POD_START))),
-                    () -> "chunk " + ChunkPos.containing(BlockPos.containing(POD_START)) + " not entity-ticking");
+                    singleplayer.getServer(),
+                    server -> TestLayers.level(server, 1),
+                    BlockPos.containing(POD_START));
             int podId = singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, one);
