@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Draws the Company look of the vanilla container screens (#1421, #1838, ADR 0134): the panels, the furnace's flame and arrow, the
-creative inventory's tabs and scroller, and the hints an empty armour or offhand slot shows.
+"""Draws the Company look of the vanilla container screens (#1421, #1835, #1838, ADR 0134): the panels, the furnaces' flames and
+arrows, the creative inventory's tabs and scroller, and the hints an empty armour or offhand slot shows.
 
 Usage: tools/py tools/textures/containers.py [--check]
 
 Writes vanilla GUI textures into the mod's assets/minecraft/textures/gui/, each drawn fresh from tools/textures/palette.json: an
 enamel panel in a riveted steel frame, steel slot wells, and a firebox grate and arrow that the lit sprites fill in. The slots, the
-player's window, the flame and the arrows sit where vanilla's screens put them (FurnaceScreen, ContainerScreen, InventoryScreen,
-HopperScreen, DispenserScreen, ShulkerBoxScreen, CreativeModeInventoryScreen), so nothing moves; the labels vanilla draws in dark
-grey stay readable on the light enamel, and the creative search box, whose text vanilla draws in white, is a dark well. generic_54
-serves every chest-like screen (chest, double chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the
-top (17 plus 18 a row) and the bottom 96 rows from v=126, so the frame runs the same down its whole height and the cut never shows.
-dispenser serves the dropper too.
+player's window, the flame and the arrows sit where vanilla's screens put them (FurnaceScreen, SmokerScreen and BlastFurnaceScreen,
+which share AbstractFurnaceScreen's layout, ContainerScreen, InventoryScreen, HopperScreen, DispenserScreen, ShulkerBoxScreen,
+CreativeModeInventoryScreen), so nothing moves; the labels vanilla draws in dark grey stay readable on the light enamel, and the
+creative search box, whose text vanilla draws in white, is a dark well. generic_54 serves every chest-like screen (chest, double
+chest, barrel, ender chest, minecart chest), which ContainerScreen cuts from it: the top (17 plus 18 a row) and the bottom 96 rows
+from v=126, so the frame runs the same down its whole height and the cut never shows. dispenser serves the dropper too.
 
 A file whose pixels already match is not rewritten. --check writes nothing and exits 1, listing every file that differs.
 Standard library only.
@@ -90,6 +90,8 @@ CROSS_INSET = 4
 CROSS_LENGTH = 10
 # The noise seeds of the panels' enamel, one per sheet, and of the tabs' faces, one per column from TAB_SEED.
 FURNACE_SEED = 14231
+SMOKER_SEED = 18361
+BLAST_FURNACE_SEED = 18362
 CHEST_SEED = 14232
 INVENTORY_SEED = 14233
 HOPPER_SEED = 14234
@@ -231,9 +233,10 @@ def shape(canvas: Canvas, rows: list[str], x: int, y: int, colour) -> None:
                 canvas.put(x + dx, y + dy, colour(dx, dy) if callable(colour) else C[colour])
 
 
-def furnace_panel() -> Canvas:
+def furnace_panel(seed: int) -> Canvas:
+    """The furnace's screen, which the smoker and blast furnace share with their own enamel seed."""
     canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, FURNACE_HEIGHT, FURNACE_SEED)
+    panel(canvas, FURNACE_HEIGHT, seed)
     for x, y in FURNACE_SLOTS:
         well(canvas, x, y)
     well(canvas, *RESULT, size=26)
@@ -510,11 +513,15 @@ def burn_progress() -> Canvas:
     return canvas
 
 
+# The three furnace screens and their enamel seeds: each has its own panel, flame and arrow files, drawn alike.
+FURNACES = {"furnace": FURNACE_SEED, "smoker": SMOKER_SEED, "blast_furnace": BLAST_FURNACE_SEED}
+
+
 def outputs() -> dict[Path, Canvas]:
     return {
-        GUI / "container/furnace.png": furnace_panel(),
-        GUI / "sprites/container/furnace/lit_progress.png": lit_progress(),
-        GUI / "sprites/container/furnace/burn_progress.png": burn_progress(),
+        **{GUI / f"container/{name}.png": furnace_panel(seed) for name, seed in FURNACES.items()},
+        **{GUI / f"sprites/container/{name}/lit_progress.png": lit_progress() for name in FURNACES},
+        **{GUI / f"sprites/container/{name}/burn_progress.png": burn_progress() for name in FURNACES},
         **{GUI / f"container/{name}.png": screen_panel(screen) for name, screen in SCREENS.items()},
         **{GUI / f"sprites/container/slot/{name}.png": slot_hint(name) for name in SLOT_HINTS},
         GUI / "sprites/container/creative_inventory/scroller.png": scroller(True),
