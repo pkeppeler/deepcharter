@@ -160,7 +160,8 @@ public final class UpgradeTerminal {
                     LOCATOR,
                     LISTENER,
                     STRONGBOX,
-                    FOSSIL_SENSOR -> {}
+                    FOSSIL_SENSOR,
+                    RETURN_GAUGE -> {}
         }
     }
 

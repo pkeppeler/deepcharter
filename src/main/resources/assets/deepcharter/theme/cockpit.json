@@ -8,6 +8,7 @@
   "heatColor": "#FF6A1E",
   "cargoColor": "#6FB7C9",
   "lowColor": "#FF3A2A",
+  "returnColor": "#E8F4FF",
   "offColor": "#141B19",
   "hullLowFraction": 0.3,
   "heatRisePerTick": 0.08,

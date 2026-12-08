@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
@@ -676,6 +677,9 @@ public class SpecSheetsTest {
                                 PodStrongbox.readable(pod).orElseThrow().slots().size()));
                     // The listener fitted earlier in this loop stays: the sensor's figure is how far it hears.
                     case FOSSIL_SENSOR -> List.of(Integer.toString(PodListening.range(pod)));
+                    case RETURN_GAUGE ->
+                        List.of(figure(
+                                fitted >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() * 100f : 0f));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

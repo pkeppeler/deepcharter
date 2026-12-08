@@ -27,14 +27,15 @@ import sys
 
 # Comments the gates and tools read. The gates' markers are in .claude/skills/deepcharter-conventions/SKILL.md
 # ("Suppressions"): any `<word>-ok` covers a family and the rest are listed by name;
-# tools/tests/test_semantic_diff.py fails when a marker the gates define is missing here. The others are read by javac
-# (`@deprecated`, fall-through), formatters, static analysers and the IDE. A comment that merely names one counts: that
-# voids, which is the safe side.
+# tools/tests/test_semantic_diff.py fails when a marker the gates define (in gradle, tools or tools/tests) is missing
+# here. The others are read by javac (`@deprecated`, fall-through), formatters, static analysers and the IDE. A comment
+# that merely names one counts: that voids, which is the safe side. The `//\s*<name>:` forms are the exception: those
+# names are ordinary words in prose (`money`) or name a gate (`action-bar`), so only the marker form counts.
 MARKER = re.compile(
     r"[a-z][\w]*-ok\b"
     r"|\b(?:seats-pod|input-literal|tick-wait|sync-load|world-clock|world-data|room-carver|hud-toggle|entity-query"
     r"|test-seam|const-param|enum-default|fixed-pos|level-height)\b"
-    r"|//\s*money:"
+    r"|//\s*(?:money|action-bar|cap-shared):"
     r"|fall(?:s|ing)?[ -]?through|@deprecated|nopmd|nosonar|noinspection|spotless:|@formatter|checkstyle|language=",
     re.IGNORECASE,
 )

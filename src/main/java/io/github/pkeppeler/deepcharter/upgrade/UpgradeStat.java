@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
@@ -100,7 +101,16 @@ public enum UpgradeStat {
     STRONGBOX_SLOTS(ComponentTrack.STRONGBOX, Shown.CHANGE, Unit.SLOTS, tier -> (float) PodStrongbox.SLOTS),
     /** How far the passive listener hears with the fossil sensor fitted (#1878). */
     SENSOR_RANGE(ComponentTrack.FOSSIL_SENSOR, Shown.CHANGE, Unit.METRES, tier ->
-            (float) ListeningTuning.DEFAULT.sensorRangeBlocks());
+            (float) ListeningTuning.DEFAULT.sensorRangeBlocks()),
+    /**
+     * How far over the return mark the gauge warns (#1275): tier 1 draws the mark and warns nothing ahead of it, tier 2
+     * chimes at {@code FuelTuning.Return#chimeHeadroom} over it.
+     */
+    RETURN_WARNING(
+            ComponentTrack.RETURN_GAUGE,
+            Shown.CHANGE,
+            Unit.SHARE,
+            tier -> tier >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() : 0f);
 
     /**
      * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as

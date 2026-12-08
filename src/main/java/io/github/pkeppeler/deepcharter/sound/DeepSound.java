@@ -63,6 +63,8 @@ public enum DeepSound {
     CARGO_JETTISON("cargo.jettison"),
     CARGO_FULL("cargo.full"),
     FUEL_LOW("fuel.low"),
+    /** The return gauge's point-of-no-return chime (#1275): the tank nears the fuel the climb home takes. */
+    FUEL_RETURN_CHIME("fuel.return_chime"),
     FUEL_REFUEL("fuel.refuel"),
     REPAIR_NANOBOTS("repair.nanobots"),
     BREACH_RUMBLE("breach.rumble"),
