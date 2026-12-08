@@ -1,11 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
-import io.github.pkeppeler.deepcharter.pod.PodGlideTuning;
-
 /**
- * The floor comparison and the coast's reach of {@link PodDrives}, kept out of {@code src/client} so that {@code DriveJudgeTest} runs the
- * same code as the client drive tests. The reach is spelled out here, not read from {@code PodGlideTuning.coastReach()}, so the tests check the
- * game's copy against an independent one.
+ * The floor comparison and the coast's reach of {@link PodDrives}, kept out of {@code src/client} so that {@code
+ * DriveJudgeTest} runs the same code as the client drive tests. The reach is a literal here, not read from {@code
+ * PodGlideTuning}: it bounds how far past a stop the server hid every drive test lets a pod be drawn, and {@code
+ * DriveJudgeTest} fails a retune that moves it, so a larger overshoot is a decision made here, not a side effect.
  */
 public final class DriveJudge {
     private DriveJudge() {}
@@ -20,9 +19,11 @@ public final class DriveJudge {
         return measured >= floor - POSITION_QUANTUM;
     }
 
-    /** Ticks of its speed a whole coast draws: the full-speed ticks and the tail's share of the last. */
+    /**
+     * Ticks of its speed a whole coast draws past where the server put the pod: four full-speed ticks and the tail's
+     * 0.6 (#1408; 3.6 before). 0.92 blocks at the stock cruise of 0.2, 2.208 at a tier 3 sprint of 0.48.
+     */
     public static double coastReach() {
-        PodGlideTuning tuning = PodGlideTuning.DEFAULT;
-        return tuning.coastTicks() - 1 + tuning.coastTailShare();
+        return 4.6;
     }
 }
