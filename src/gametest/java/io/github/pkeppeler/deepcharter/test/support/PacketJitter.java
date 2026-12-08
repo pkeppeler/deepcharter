@@ -34,6 +34,19 @@ public final class PacketJitter {
     /** The client tick the latest entity move was handled on. */
     private static long lastMoveTick;
 
+    /**
+     * The client tick that draws the latest entity move handled: the tick it was handled in, or the next one for a move handled
+     * between ticks, as the network's are. {@link #lastMoveTick} numbers a replayed move and a network move that the same tick draws a
+     * tick apart (#1408).
+     */
+    private static long lastDrawnMoveTick;
+
+    /** As {@link #movelessTicks}, counted by {@link #lastDrawnMoveTick}. */
+    private static int movelessDrawnTicks;
+
+    /** Whether the client is inside a tick, between its start and its end. */
+    private static boolean inTick;
+
     /** The most client ticks in a row without a handled move since {@link #resetMoveless}. */
     private static int movelessTicks;
 
@@ -61,6 +74,7 @@ public final class PacketJitter {
             registered = true;
             // An event cannot be unregistered; with no period and no stall it does nothing.
             ClientTickEvents.START_CLIENT_TICK.register(PacketJitter::replayIfDue);
+            ClientTickEvents.END_CLIENT_TICK.register(client -> inTick = false);
         }
     }
 
@@ -74,6 +88,20 @@ public final class PacketJitter {
         }
         registerOnce();
         stallUntil = clientTick + 1 + ticks;
+    }
+
+    /**
+     * As {@link #stall}, but counted from the tick that draws the latest move rather than from now, so exactly {@code ticks} client
+     * ticks draw no move wherever the jitter's skipped tick falls (#1408). A {@link #stall} of the same length leaves that many or a
+     * tick fewer, by where it falls against the skipped tick.
+     */
+    public static void stallMoveless(int ticks) {
+        stall(ticks);
+        stallUntil = lastDrawnMoveTick + 1 + ticks;
+        if (stallUntil <= clientTick) {
+            throw new IllegalStateException("no move has been drawn for " + (clientTick - lastDrawnMoveTick)
+                    + " client ticks already, " + ticks + " or more");
+        }
     }
 
     /**
@@ -101,6 +129,8 @@ public final class PacketJitter {
     public static void resetMoveless() {
         movelessTicks = 0;
         lastMoveTick = clientTick;
+        movelessDrawnTicks = 0;
+        lastDrawnMoveTick = clientTick;
     }
 
     /**
@@ -109,6 +139,14 @@ public final class PacketJitter {
      */
     public static int movelessTicks() {
         return Math.max(movelessTicks, (int) (clientTick - lastMoveTick) - 1);
+    }
+
+    /**
+     * As {@link #movelessTicks}, in client ticks that drew no move: what a {@link #stallMoveless} stall holds to its length. Read between
+     * ticks: the stretch still open counts every tick since the last that drew a move.
+     */
+    public static int movelessDrawnTicks() {
+        return Math.max(movelessDrawnTicks, (int) (clientTick - lastDrawnMoveTick));
     }
 
     /** Ends the jitter and drops any move still held: a held move is one the client never sees, which is what a test that ended wants. */
@@ -126,6 +164,7 @@ public final class PacketJitter {
      */
     private static void replayIfDue(Minecraft client) {
         clientTick++;
+        inTick = true;
         ClientLevel level = client.level;
         if (level == null) {
             return;
@@ -178,6 +217,9 @@ public final class PacketJitter {
     private static void noteMove() {
         movelessTicks = movelessTicks();
         lastMoveTick = clientTick;
+        long drawnBy = inTick ? clientTick : clientTick + 1;
+        movelessDrawnTicks = Math.max(movelessDrawnTicks, (int) (drawnBy - lastDrawnMoveTick) - 1);
+        lastDrawnMoveTick = drawnBy;
     }
 
     private static void replayHeld() {
