@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.UUID;
@@ -18,8 +19,10 @@ public class TowLineGroundScenario extends EvidenceScenario {
     private static final int X = 1700;
     private static final int Z = 1700;
     private static final int FLOOR_Y = SKY_SLAB_Y;
-    private static final int SOUTH_TICKS = 110;
-    private static final int EAST_TICKS = 60;
+    /** The legs south and east, inside the cleared pad, which reaches Z + 70 and X + 40 (#1409). */
+    private static final int SOUTH_TICKS = PodLegs.ticks(22);
+
+    private static final int EAST_TICKS = PodLegs.ticks(12);
     private static final int STOPPED_TICKS = 30;
     private static final int STANDING_FRAMES = 8;
     /** The camera: this far west of the Mole (away from the setting sun) and this high above it, looking down at it. */

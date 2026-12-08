@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PacketJitter;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -18,7 +19,12 @@ import net.minecraft.world.level.block.Blocks;
  * lunges the next shows as a stutter between frames; a smooth one does not.
  */
 public class PodDriveSmoothScenario extends EvidenceScenario {
-    private static final int DRIVE_FRAMES = 60;
+    /**
+     * The drive along the pad, one frame a tick: 12 blocks of the 70 the pad has ahead (#1409). The climb is timed, for
+     * its height, and drives on over the pad for as long.
+     */
+    private static final int DRIVE_FRAMES = PodLegs.ticks(12);
+
     private static final int CLIMB_FRAMES = 40;
 
     @Override
