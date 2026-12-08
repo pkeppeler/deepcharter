@@ -1,0 +1,81 @@
+{
+  "templates": {
+    "anvil_wear": {"params": ["base", "crack", "count", "length", "seed", "rust", "density"], "recipe": {"kind": "opaque", "layers": [
+      {"op": "include", "recipe": "block/$base"},
+      {"op": "cracks", "colour": "$crack", "lip": "steel.6", "count": "$count", "length": "$length", "seed": "$seed"},
+      {"op": "speckle", "colours": "$rust", "density": "$density", "seed": "$seed"}
+    ]}}
+  },
+  "recipes": {
+    "block/company_bench_top": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.3", "steel.4", "steel.4", "steel.5"], "seed": 18371, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "rect", "rect": [5, 1, 1, 14], "colour": "steel.1"},
+      {"op": "rect", "rect": [10, 1, 1, 14], "colour": "steel.1"},
+      {"op": "rect", "rect": [1, 5, 14, 1], "colour": "steel.1"},
+      {"op": "rect", "rect": [1, 10, 14, 1], "colour": "steel.1"},
+      {"op": "rect", "rect": [6, 1, 1, 14], "colour": "steel.5"},
+      {"op": "rect", "rect": [11, 1, 1, 14], "colour": "steel.5"},
+      {"op": "rect", "rect": [1, 6, 14, 1], "colour": "steel.5"},
+      {"op": "rect", "rect": [1, 11, 14, 1], "colour": "steel.5"},
+      {"op": "speckle", "colours": ["steel.2", "steel.6"], "density": 0.05, "seed": 18372},
+      {"op": "rect", "rect": [0, 0, 16, 16], "colour": "brass.4", "outline": true},
+      {"op": "bevel", "rect": [0, 0, 16, 16], "light": "brass.5", "dark": "brass.2"},
+      {"op": "grime", "colours": ["rust.1", "dust.0"], "density": 0.15, "seed": 18373}
+    ]},
+    "block/company_bench_edge": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.2", "steel.3", "steel.3", "steel.4"], "seed": 18374, "cell": 4, "octaves": 1, "dither": 0.5},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "brass.5"},
+      {"op": "rect", "rect": [0, 1, 16, 1], "colour": "brass.3"},
+      {"op": "rect", "rect": [0, 4, 16, 1], "colour": "steel.1"},
+      {"op": "rivets", "at": [[1, 2], [7, 2], [13, 2]], "ramp": ["steel.1", "steel.4", "steel.6"], "rust": "rust.1"}
+    ]},
+    "block/company_press_base": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.1", "steel.2", "steel.2", "steel.3"], "seed": 18383, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "stripes", "rect": [0, 11, 16, 4], "colours": ["hazard.3", "hazard.3", "void", "void"], "period": 4},
+      {"op": "rect", "rect": [0, 10, 16, 1], "colour": "steel.4"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "steel.0"},
+      {"op": "rivets", "at": [[1, 2], [7, 2], [13, 2], [1, 6], [7, 6], [13, 6]], "ramp": ["steel.1", "steel.4", "steel.5"], "rust": "rust.1"},
+      {"op": "grime", "colours": ["rust.0", "rust.1", "dust.0"], "density": 0.3, "seed": 18384}
+    ]},
+    "block/company_press_column": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.4", "steel.5", "steel.5", "steel.6"], "seed": 18385, "cell": 4, "octaves": 1, "dither": 0.4},
+      {"op": "tint", "rect": [0, 0, 4, 16], "colour": "steel.6", "alpha": 80},
+      {"op": "tint", "rect": [12, 0, 4, 16], "colour": "void", "alpha": 90},
+      {"op": "speckle", "colours": ["steel.3"], "density": 0.04, "seed": 18386}
+    ]},
+    "block/company_press_head": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["company.1", "company.2", "company.2", "company.3"], "seed": 18387, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "steel.5"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "steel.1"},
+      {"op": "pixels", "at": [3, 5], "legend": {"e": "enamel.2", "f": "enamel.1", "r": "company.1"}, "rows": ["eeeeeeeeee", "errrrrrrre", "eeeeeeeeee", "fffffffff."]},
+      {"op": "rivets", "at": [[1, 2], [13, 2], [1, 11], [13, 11]], "ramp": ["steel.1", "steel.4", "steel.6"]},
+      {"op": "grime", "colours": ["rust.1", "rust.2", "dust.0"], "density": 0.25, "seed": 18388}
+    ]},
+    "block/company_anvil_face": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.4", "steel.5", "steel.5", "steel.6"], "seed": 18395, "cell": 4, "octaves": 2, "dither": 0.5},
+      {"op": "speckle", "colours": ["steel.3", "steel.6"], "density": 0.08, "seed": 18396},
+      {"op": "bevel", "rect": [0, 0, 16, 16], "light": "steel.6", "dark": "steel.2"}
+    ]},
+    "block/company_anvil_body": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["iron.1", "iron.2", "iron.2", "iron.3"], "seed": 18397, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "speckle", "colours": ["iron.0", "iron.4"], "density": 0.06, "seed": 18398},
+      {"op": "pixels", "at": [5, 6], "legend": {"e": "brass.5", "f": "brass.2", "r": "brass.3"}, "rows": ["eeeeee", "errrre", "ffffff"]},
+      {"op": "grime", "colours": ["rust.0", "rust.1"], "density": 0.25, "seed": 18399}
+    ]},
+    "block/company_anvil_side": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["iron.1", "iron.2", "iron.2", "iron.3"], "seed": 18402, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "speckle", "colours": ["iron.0", "iron.4"], "density": 0.06, "seed": 18403},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "steel.6"},
+      {"op": "rect", "rect": [0, 1, 16, 1], "colour": "steel.5"},
+      {"op": "rect", "rect": [0, 2, 16, 1], "colour": "steel.3"},
+      {"op": "rect", "rect": [0, 5, 16, 1], "colour": "iron.0"},
+      {"op": "grime", "rect": [0, 3, 16, 3], "colours": ["rust.0", "rust.1"], "density": 0.4, "seed": 18404}
+    ]},
+    "block/company_chipped_anvil_face": {"template": "anvil_wear", "args": {"base": "company_anvil_face", "crack": "steel.1", "count": 2, "length": 5, "seed": 18409, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.06}},
+    "block/company_chipped_anvil_side": {"template": "anvil_wear", "args": {"base": "company_anvil_side", "crack": "iron.0", "count": 2, "length": 5, "seed": 18409, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.06}},
+    "block/company_chipped_anvil_body": {"template": "anvil_wear", "args": {"base": "company_anvil_body", "crack": "iron.0", "count": 2, "length": 5, "seed": 18409, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.06}},
+    "block/company_damaged_anvil_face": {"template": "anvil_wear", "args": {"base": "company_anvil_face", "crack": "steel.1", "count": 4, "length": 8, "seed": 18414, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.14}},
+    "block/company_damaged_anvil_side": {"template": "anvil_wear", "args": {"base": "company_anvil_side", "crack": "iron.0", "count": 4, "length": 8, "seed": 18414, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.14}},
+    "block/company_damaged_anvil_body": {"template": "anvil_wear", "args": {"base": "company_anvil_body", "crack": "iron.0", "count": 4, "length": 8, "seed": 18414, "rust": ["rust.1", "rust.2", "rust.3"], "density": 0.14}}
+  }
+}
