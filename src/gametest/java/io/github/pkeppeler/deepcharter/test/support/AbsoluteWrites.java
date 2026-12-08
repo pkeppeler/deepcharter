@@ -56,8 +56,15 @@ public final class AbsoluteWrites {
 
     private static @Nullable Watch ticking;
 
-    /** The structure of each running test, read once: the block entity lookup is not free and every write may ask. */
+    /**
+     * The structure of each running test, read once: the block entity lookup is not free and every write may ask. An
+     * entry goes when its test finishes, and any done test's with it, so a test that ends without {@code finish} leaves
+     * its entry only until the next one does.
+     */
     private static final Map<GameTestInfo, AABB> STRUCTURES = new HashMap<>();
+
+    /** The stand-in structures of {@link #standIn}, by the test that set each: checked as a running test's is. */
+    private static final Map<GameTestInfo, AABB> STAND_INS = new HashMap<>();
 
     private AbsoluteWrites() {}
 
@@ -71,8 +78,30 @@ public final class AbsoluteWrites {
         return ((Running) (Object) GameTestTicker.SINGLETON).deepcharter$running();
     }
 
-    /** The structure of another running test of {@code level} that holds {@code pos}, if any. */
-    private static Optional<GameTestInfo> runningStructureAt(GameTestInfo self, ServerLevel level, BlockPos pos) {
+    /**
+     * Makes {@code box} of {@code helper}'s level count as another running test's structure until {@code helper}'s test
+     * ends: for this guard's own test, which then needs no real neighbour and writes into no stranger's scene.
+     */
+    public static void standIn(GameTestHelper helper, AABB box) {
+        STAND_INS.put(MockPlayers.testInfo(helper), box);
+    }
+
+    private static boolean holds(AABB bounds, BlockPos pos) {
+        return pos.getX() >= bounds.minX
+                && pos.getX() < bounds.maxX
+                && pos.getY() >= bounds.minY
+                && pos.getY() < bounds.maxY
+                && pos.getZ() >= bounds.minZ
+                && pos.getZ() < bounds.maxZ;
+    }
+
+    /** The name of another running test of {@code level} whose structure holds {@code pos}, if any. */
+    private static Optional<String> runningStructureAt(GameTestInfo self, ServerLevel level, BlockPos pos) {
+        for (Map.Entry<GameTestInfo, AABB> standIn : STAND_INS.entrySet()) {
+            if (standIn.getKey().getLevel() == level && holds(standIn.getValue(), pos)) {
+                return Optional.of("a stand-in set by " + standIn.getKey().id());
+            }
+        }
         for (GameTestInfo other : running()) {
             if (other == self || other.isDone() || other.getLevel() != level) {
                 continue;
@@ -87,13 +116,8 @@ public final class AbsoluteWrites {
                 }
                 STRUCTURES.put(other, bounds);
             }
-            if (pos.getX() >= bounds.minX
-                    && pos.getX() < bounds.maxX
-                    && pos.getY() >= bounds.minY
-                    && pos.getY() < bounds.maxY
-                    && pos.getZ() >= bounds.minZ
-                    && pos.getZ() < bounds.maxZ) {
-                return Optional.of(other);
+            if (holds(bounds, pos)) {
+                return Optional.of(other.id().toString());
             }
         }
         return Optional.empty();
@@ -204,7 +228,7 @@ public final class AbsoluteWrites {
          * changes how it looks there, or null. A repair that only relights a terminal there changes nothing.
          */
         private @Nullable String intrusionAt(ServerLevel level, BlockPos pos, BlockState state) {
-            Optional<GameTestInfo> other = runningStructureAt(info, level, pos);
+            Optional<String> other = runningStructureAt(info, level, pos);
             if (other.isEmpty() || sameLook(level.getBlockState(pos), state)) {
                 return null;
             }
@@ -213,11 +237,7 @@ public final class AbsoluteWrites {
                             + " waiting at its spawn suffocates in it, even if this test puts it back later. Build inside"
                             + " this test's own structure (a larger one: @GameTest(structure = ...)), above every"
                             + " neighbour's, or in a site it claims in TestSiteTable.")
-                    .formatted(
-                            info.id(),
-                            state,
-                            new Spot(level, pos.immutable()),
-                            other.get().id());
+                    .formatted(info.id(), state, new Spot(level, pos.immutable()), other.get());
         }
 
         private boolean inOwnStructure(ServerLevel level, BlockPos pos) {
@@ -417,6 +437,8 @@ public final class AbsoluteWrites {
      */
     public static void finish(GameTestInfo info) {
         STRUCTURES.remove(info);
+        STRUCTURES.keySet().removeIf(GameTestInfo::isDone);
+        STAND_INS.remove(info);
         Watch current = ticking;
         if (info.getError() != null) {
             settle(info);

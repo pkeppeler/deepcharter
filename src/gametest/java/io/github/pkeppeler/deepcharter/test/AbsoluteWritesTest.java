@@ -297,27 +297,64 @@ public class AbsoluteWritesTest {
     @GameTest
     public void aBlockSetInARunningNeighboursStructureFailsTheTest(GameTestHelper helper) {
         GameTestInfo info = MockPlayers.testInfo(helper);
-        ServerLevel level = helper.getLevel();
-        GameTestInfo neighbour = AbsoluteWrites.running().stream()
-                .filter(other -> other != info && !other.isDone() && other.getLevel() == level)
-                .findFirst()
-                .orElseThrow(() -> failure(helper, "no other test runs beside this one; run it with its class"));
-        AABB bounds = neighbour.getStructureBounds();
-        // The neighbour's top corner: a cell of its structure that no test of this class builds in.
-        BlockPos inside = BlockPos.containing(bounds.maxX - 1, bounds.maxY - 1, bounds.maxZ - 1);
-        BlockState before = level.getBlockState(inside);
-        level.setBlock(inside, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        level.setBlock(inside, before, Block.UPDATE_CLIENTS);
+        BlockPos inside = standInCell(helper);
+        setAndPutBack(helper, inside);
         Optional<GameTestException> failure = AbsoluteWrites.settle(info);
-        String said = failure.map(f -> f.getDescription().getString()).orElse("nothing");
+        expectNamed(
+                helper, inside, failure.map(f -> f.getDescription().getString()).orElse("nothing"));
+        helper.succeed();
+    }
+
+    /**
+     * A test that writes into a running neighbour's structure in a later tick, still running, fails at the end of that
+     * tick, not only when it ends, so it fails before the neighbour it damaged. The case runs the guard's after-tick
+     * hook itself, as the cases above run {@code judge}, then takes the failure back. Caught: {@code afterTick} failing
+     * a running test only once it is done.
+     */
+    @GameTest
+    public void aRunningTestFailsInTheTickItWritesIntoANeighbour(GameTestHelper helper) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        BlockPos inside = standInCell(helper);
+        helper.runAfterDelay(1, () -> {
+            setAndPutBack(helper, inside);
+            AbsoluteWrites.afterTick(info);
+            @Nullable GameTestException failed = info.getError();
+            ((GameTestInfoErrorAccess) info).deepcharter$setError(null);
+            // Ends the watch, so the runner's own after-tick hook does not fail the case for the same write.
+            AbsoluteWrites.settle(info);
+            expectNamed(
+                    helper,
+                    inside,
+                    failed == null ? "nothing" : failed.getDescription().getString());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A cell 40 rows above this test's structure, above every test structure (the tallest, StalkCollapseTest's, has
+     * 33 rows), made a stand-in for a running neighbour's structure: no real test stands there.
+     */
+    private static BlockPos standInCell(GameTestHelper helper) {
+        BlockPos cell = helper.absolutePos(new BlockPos(0, 40, 0));
+        AbsoluteWrites.standIn(helper, new AABB(cell));
+        return cell;
+    }
+
+    private static void setAndPutBack(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        BlockState before = level.getBlockState(pos);
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(pos, before, Block.UPDATE_CLIENTS);
+    }
+
+    private static void expectNamed(GameTestHelper helper, BlockPos inside, String said) {
         expect(
                 helper,
-                said.contains(place(inside)) && said.contains(neighbour.id().toString()) && said.contains("#1733"),
-                "a stone set and put back at %s, in %s's structure, should fail this test naming both; it failed with %s",
+                said.contains(place(inside)) && said.contains("a stand-in set by") && said.contains("#1733"),
+                "a stone set and put back at %s, in a running neighbour's structure, should fail this test naming the"
+                        + " block and the neighbour; it failed with %s",
                 place(inside),
-                neighbour.id(),
                 said);
-        helper.succeed();
     }
 
     /**
