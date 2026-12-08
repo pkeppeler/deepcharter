@@ -113,8 +113,7 @@ public final class PodLights {
         // Recorded first: a save between the two steps holds the entry and not the block, which the sweep reads as a
         // block already gone.
         ledger.record(lit.global());
-        // Under water (#2163) the light is waterlogged, told to clients only: no neighbour wakes, so still water stays
-        // still.
+        // Under water (#2163) the light is waterlogged and told to clients only: no neighbour wakes, so water stays still.
         boolean wet = blocks.getBlockState(pos).is(Blocks.WATER);
         level.setBlock(
                 pos,
