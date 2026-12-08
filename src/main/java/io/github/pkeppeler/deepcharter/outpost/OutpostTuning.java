@@ -7,9 +7,11 @@ package io.github.pkeppeler.deepcharter.outpost;
  *                       rates than the colony, so the surface trip still matters)
  * @param fuelPriceFactor how many times the colony's price a litre costs at a fuel pump at depth: the fuel is hauled down the shaft
  * @param floorBand      how many blocks above the top of the breach crust the kit still works: the floor of a layer is not flat
+ * @param deepFloorsFrom the first layer below layer 1 whose floor takes the kit, and every deeper one does (#1063): (A) 3, the first
+ *                       layer that asks a rating, so a hall there can leak
  */
-public record OutpostTuning(int sellPercent, int fuelPriceFactor, int floorBand) {
-    public static final OutpostTuning DEFAULT = new OutpostTuning(80, 2, 8);
+public record OutpostTuning(int sellPercent, int fuelPriceFactor, int floorBand, int deepFloorsFrom) {
+    public static final OutpostTuning DEFAULT = new OutpostTuning(80, 2, 8, 3);
 
     public OutpostTuning {
         if (sellPercent < 1 || sellPercent > 99) {
@@ -22,6 +24,9 @@ public record OutpostTuning(int sellPercent, int fuelPriceFactor, int floorBand)
         }
         if (floorBand < 0) {
             throw new IllegalArgumentException("the floor band cannot be negative, got " + floorBand);
+        }
+        if (deepFloorsFrom < 2) {
+            throw new IllegalArgumentException("the deep floors start below layer 1, got " + deepFloorsFrom);
         }
     }
 }

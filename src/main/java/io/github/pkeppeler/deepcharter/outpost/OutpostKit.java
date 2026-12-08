@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability.Status;
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,8 +12,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
- * The outpost kit: used on the top of a block at the floor of layer 1, it unfolds the charter's outpost there ({@link OutpostBuilder}).
- * A refused use tells the player why and keeps the kit.
+ * The outpost kit: used on the top of a block at the floor of a layer that takes it ({@link OutpostBuilder#takesKit}), it unfolds the
+ * charter's outpost there ({@link OutpostBuilder}). A refused use tells the player why and keeps the kit. A hall that leaks as built (the
+ * crust and rock the kit leaves in its pit and hatch fall short of layer 3's pressure) says so in chat, with what leaks and the fix.
  */
 public final class OutpostKit extends Item {
     OutpostKit(Properties properties) {
@@ -38,6 +42,27 @@ public final class OutpostKit extends Item {
         }
         context.getItemInHand().consume(1, player);
         player.sendOverlayMessage(Component.translatable("message.deepcharter.outpost.built"));
+        leakLine(level, context.getClickedPos().above()).ifPresent(player::sendSystemMessage);
         return InteractionResult.SUCCESS;
+    }
+
+    /** What the hall just built round {@code inside} leaks, and its fix, or empty when its shell holds for its depth. */
+    private static Optional<Component> leakLine(ServerLevel level, BlockPos inside) {
+        Optional<Outpost> hall = OutpostData.get(level.getServer()).enclosing(level.dimension(), inside);
+        if (hall.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Ratings> required = OutpostHabitability.requiredAt(level, hall.get());
+        Status status = OutpostHabitability.of(level, hall.get(), required);
+        if (status.habitable()) {
+            return Optional.empty();
+        }
+        if (required.isEmpty()) {
+            return Optional.of(Component.translatable("message.deepcharter.outpost.built_unrated"));
+        }
+        return Optional.of(Component.translatable(
+                "message.deepcharter.outpost.built_leaks",
+                RatingAxis.list(status.shortOn().stream().sorted().toList()),
+                status.unrated()));
     }
 }

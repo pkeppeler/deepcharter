@@ -214,8 +214,8 @@ public final class SuitScenes {
                 Block.UPDATE_CLIENTS);
     }
 
-    /** A kit hall staged in layer 1 for an owner on a charter, before the kit is used. */
-    public record Hall(ServerLevel level, BlockPos floor, MockPlayer mock, CharterId charter) {
+    /** A kit hall staged at the floor of {@code layer} for an owner on a charter, before the kit is used. */
+    public record Hall(ServerLevel level, int layer, BlockPos floor, MockPlayer mock, CharterId charter) {
         public ServerPlayer player() {
             return mock.player();
         }
@@ -227,7 +227,7 @@ public final class SuitScenes {
                 throw new IllegalStateException(
                         "the hall was refused: " + refusal.get().getString());
             }
-            return OutpostData.get(level.getServer()).of(charter, 1).orElseThrow();
+            return OutpostData.get(level.getServer()).of(charter, layer).orElseThrow();
         }
 
         /** Puts the owner on the hall's floor, at its middle, on foot. */
@@ -238,12 +238,12 @@ public final class SuitScenes {
     }
 
     /**
-     * Carves the shaft bottom of a kit hall in layer 1 at column {@code x}, and founds a charter for a mock player who owns it. Call
+     * Carves the shaft bottom of a kit hall at the floor of {@code layer} at column {@code x}, and founds a charter for a mock player who owns it. Call
      * from the test method; build with {@link Hall#build} once the chunk ticks.
      */
-    public static Hall stageHall(GameTestHelper helper, int x, String name) {
-        ServerLevel level = TestLayers.level(helper, 1);
-        BlockPos floor = SettlingRooms.kitFloor(level, x);
+    public static Hall stageHall(GameTestHelper helper, int layer, int x, String name) {
+        ServerLevel level = TestLayers.level(helper, layer);
+        BlockPos floor = SettlingRooms.kitFloor(level, layer, x);
         MockPlayer mock = MockPlayers.join(helper, name);
         MinecraftServer server = level.getServer();
         if (Charters.found(
@@ -256,7 +256,7 @@ public final class SuitScenes {
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();
-        return new Hall(level, floor, mock, charter);
+        return new Hall(level, layer, floor, mock, charter);
     }
 
     /**

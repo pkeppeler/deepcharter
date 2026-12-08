@@ -77,7 +77,7 @@ public class OutpostRiskLineTest {
     /** Holding, leaking and nothing-rated each have their own line, with the axes and the count in the leak; a depth that asks nothing of a suit has none. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theLineSaysHoldingLeakingOrNothingRatedAndIsHiddenWhereTheDepthAsksNothing(GameTestHelper helper) {
-        Hall hall = SuitScenes.stageHall(helper, 6700 + 64, "risk-words");
+        Hall hall = SuitScenes.stageHall(helper, 1, 6700 + 64, "risk-words");
         SuitScenes.whenHallReady(helper, hall, () -> {
             Outpost outpost = hall.build();
             List<String> atPump = TerminalNotices.collect(
@@ -195,7 +195,7 @@ public class OutpostRiskLineTest {
     /** The lines go with the view the server sends a player who opens a terminal, and survive the wire. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theLinesTravelWithTheTerminalView(GameTestHelper helper) {
-        Hall hall = SuitScenes.stageHall(helper, 6892, "risk-wire");
+        Hall hall = SuitScenes.stageHall(helper, 1, 6892, "risk-wire");
         BlockPos pump = hall.floor().offset(-2, 1, -4);
         // A source that speaks for this test's pump only: a Fabric event cannot be unregistered.
         TerminalNotices.register((server, player, charter, pos) ->

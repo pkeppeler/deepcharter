@@ -183,7 +183,7 @@ message.deepcharter.outpost.closed
 message.deepcharter.outpost.has_one
 message.deepcharter.outpost.no_room_above
 message.deepcharter.outpost.not_floor  8
-message.deepcharter.outpost.not_here
+message.deepcharter.outpost.not_here  3
 message.deepcharter.outpost.not_on_top
 message.deepcharter.outpost.not_yours
 message.deepcharter.outpost.occupied  Prospector_Jones
