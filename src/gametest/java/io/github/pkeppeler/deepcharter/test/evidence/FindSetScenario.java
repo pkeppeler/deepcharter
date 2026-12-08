@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
@@ -22,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
@@ -188,15 +188,7 @@ public class FindSetScenario extends EvidenceScenario {
                 throw new AssertionError("no level " + door.dimension());
             }
             Aim aim = Aim.from(eye, doorAt);
-            player.teleportTo(
-                    level,
-                    eye.x,
-                    eye.y - EYE,
-                    eye.z,
-                    Set.of(),
-                    aim.yaw(),
-                    aim.pitch(),
-                    true);
+            player.teleportTo(level, eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.until(
                 context,

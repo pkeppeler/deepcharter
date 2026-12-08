@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -190,7 +190,8 @@ public class DrifterVariantsScenario extends EvidenceScenario {
         Vec3 feet = eye.subtract(0, EYE_BLOCKS, 0);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.teleportTo(TestLayers.level(server, 1), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true);
+            player.teleportTo(
+                    TestLayers.level(server, 1), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.until(
                 context,

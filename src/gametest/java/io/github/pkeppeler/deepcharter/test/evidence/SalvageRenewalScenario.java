@@ -167,5 +167,4 @@ public class SalvageRenewalScenario extends EvidenceScenario {
                         .getInventory()
                         .countItem(SurfaceBlocks.SALVAGE_CRATE.asItem()));
     }
-
 }

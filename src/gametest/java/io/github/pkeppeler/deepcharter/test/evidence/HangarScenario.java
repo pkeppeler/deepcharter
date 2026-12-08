@@ -405,5 +405,4 @@ public class HangarScenario extends EvidenceScenario {
         Vec3 at = Vec3.atBottomCenterOf(console.west(2));
         teleportLooking(singleplayer, at, at.add(0, 1.62, 0), target);
     }
-
 }

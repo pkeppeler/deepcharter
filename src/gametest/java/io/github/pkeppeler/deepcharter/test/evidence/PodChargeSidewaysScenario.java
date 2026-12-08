@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -199,7 +199,15 @@ public class PodChargeSidewaysScenario extends EvidenceScenario {
             Vec3 eye = new Vec3(X + 3.0, FLOOR_Y + 4.0, Z + 6.0);
             Vec3 face = new Vec3(X - 2.0, FLOOR_Y + 1.0, Z);
             Aim aim = Aim.from(eye, face);
-            player.teleportTo(player.level(), eye.x, eye.y - player.getEyeHeight(), eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
+            player.teleportTo(
+                    player.level(),
+                    eye.x,
+                    eye.y - player.getEyeHeight(),
+                    eye.z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
     }
 

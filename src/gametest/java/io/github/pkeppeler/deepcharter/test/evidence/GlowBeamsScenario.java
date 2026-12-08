@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -9,6 +8,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
@@ -183,7 +183,15 @@ public class GlowBeamsScenario extends EvidenceScenario {
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
+                        .teleportTo(
+                                server.overworld(),
+                                eye.x,
+                                eye.y - 1.62,
+                                eye.z,
+                                Set.of(),
+                                aim.yaw(),
+                                aim.pitch(),
+                                true));
     }
 
     /** A stone box whose floor is at {@code floor}, the sky cannot reach inside it, with its long axis along z. */

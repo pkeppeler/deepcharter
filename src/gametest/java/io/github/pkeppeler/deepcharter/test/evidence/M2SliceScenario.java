@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -48,6 +47,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.HandbookChaptersOneToFiveTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -1797,7 +1797,15 @@ public class M2SliceScenario extends EvidenceScenario {
             Aim aim = Aim.along(d);
             onServer(server -> {
                 ServerPlayer real = real(server);
-                real.teleportTo(TestLayers.level(server, layer), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true);
+                real.teleportTo(
+                        TestLayers.level(server, layer),
+                        feet.x,
+                        feet.y,
+                        feet.z,
+                        Set.of(),
+                        aim.yaw(),
+                        aim.pitch(),
+                        true);
                 return null;
             });
             ClientWait.until(

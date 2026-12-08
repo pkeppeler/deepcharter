@@ -145,9 +145,11 @@ public class SuitTracksScenario extends EvidenceScenario {
     }
 
     private void typeOut(ClientGameTestContext context) {
-        typeOut(context, () -> context.computeOnClient(
-                    client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done()));
+        typeOut(
+                context,
+                () -> context.computeOnClient(
+                        client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
+                                && view.typewriter().done()));
     }
 
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
@@ -168,5 +170,4 @@ public class SuitTracksScenario extends EvidenceScenario {
         ClientWait.until(
                 context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
     }
-
 }

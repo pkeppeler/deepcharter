@@ -1,12 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -205,15 +205,7 @@ public class PodUpgradeScenario extends EvidenceScenario {
     private static void lookAt(ServerPlayer player, Vec3 pod) {
         Vec3 eye = pod.add(CAMERA_OFFSET);
         Aim aim = Aim.from(eye.add(0, 1.62, 0), pod.add(0, POD_MIDDLE, 0));
-        player.teleportTo(
-                player.level(),
-                eye.x,
-                eye.y,
-                eye.z,
-                Set.of(),
-                aim.yaw(),
-                aim.pitch(),
-                true);
+        player.teleportTo(player.level(), eye.x, eye.y, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
     }
 
     private static String cutter(Minecraft client, UpgradeTerminalClientTest.Scene scene) {

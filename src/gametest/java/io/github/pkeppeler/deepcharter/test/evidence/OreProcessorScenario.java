@@ -116,5 +116,4 @@ public class OreProcessorScenario extends EvidenceScenario {
             still(context, "account-hud");
         }
     }
-
 }

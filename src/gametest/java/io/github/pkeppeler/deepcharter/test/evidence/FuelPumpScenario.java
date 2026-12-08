@@ -72,5 +72,4 @@ public class FuelPumpScenario extends EvidenceScenario {
             context.setScreen(() -> null);
         }
     }
-
 }

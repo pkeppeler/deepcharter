@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import static io.github.pkeppeler.deepcharter.test.support.TourShots.EYE;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -48,6 +47,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -1537,13 +1537,21 @@ public class DesignTourScenario extends EvidenceScenario {
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.teleportTo(
-                        TestLayers.level(server, layer), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
+                        TestLayers.level(server, layer),
+                        eye.x,
+                        eye.y - EYE,
+                        eye.z,
+                        Set.of(),
+                        aim.yaw(),
+                        aim.pitch(),
+                        true);
             });
             // Arrived exactly, looking exactly: a camera still a block short, or a turn short, makes a
             // different picture.
             ClientWait.until(
                     ctx,
-                    "the camera at the eye in layer " + layer + ", facing yaw " + aim.yaw() + " and pitch " + aim.pitch(),
+                    "the camera at the eye in layer " + layer + ", facing yaw " + aim.yaw() + " and pitch "
+                            + aim.pitch(),
                     client -> TestLayers.clientIsIn(client, layer)
                             && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
                             && Math.abs(Mth.wrapDegrees(

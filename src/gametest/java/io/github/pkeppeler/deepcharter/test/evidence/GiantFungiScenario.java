@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -9,6 +8,7 @@ import io.github.pkeppeler.deepcharter.surface.ParasolShape;
 import io.github.pkeppeler.deepcharter.surface.SpireShape;
 import io.github.pkeppeler.deepcharter.test.evidence.GiantFungiSpots.Spot;
 import io.github.pkeppeler.deepcharter.test.evidence.GiantMockups.Snapshot;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -429,11 +429,7 @@ public class GiantFungiScenario extends EvidenceScenario {
     }
 
     private void shootBoth(
-            ClientGameTestContext context,
-            TestServerContext server,
-            BlockPos feet,
-            Aim look,
-            String name) {
+            ClientGameTestContext context, TestServerContext server, BlockPos feet, Aim look, String name) {
         shootOne(context, server, feet, look, name);
         nightVision(server, true);
         try {

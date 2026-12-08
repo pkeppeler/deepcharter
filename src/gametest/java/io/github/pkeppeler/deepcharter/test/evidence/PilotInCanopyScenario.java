@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -268,7 +268,8 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
+                        .teleportTo(
+                                server.overworld(), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     private static void settle(ClientGameTestContext context) {

@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import static io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.CAMPAIGN;
 import static io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.MASS;
 import static io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.ROOM_HEIGHT;
@@ -27,6 +26,7 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.Holds;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -491,7 +491,14 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
             ServerPlayer player = player(s);
             player.setNoGravity(true);
             player.teleportTo(
-                    TestLayers.level(s, TestLayers.SURFACE), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
+                    TestLayers.level(s, TestLayers.SURFACE),
+                    eye.x,
+                    eye.y - EYE,
+                    eye.z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
         // The camera must be where the still says and looking where it says: a camera a block short makes
         // another picture.

@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -162,7 +162,15 @@ public class WreckRespawnScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             Vec3 d = target.subtract(player.getEyePosition());
             Aim aim = Aim.along(d);
-            player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), aim.yaw(), aim.pitch(), true);
+            player.teleportTo(
+                    player.level(),
+                    player.getX(),
+                    player.getY(),
+                    player.getZ(),
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
     }
 }

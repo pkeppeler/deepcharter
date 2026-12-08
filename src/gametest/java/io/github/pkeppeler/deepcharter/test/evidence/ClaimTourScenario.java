@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -221,7 +221,14 @@ public class ClaimTourScenario extends EvidenceScenario {
                 player.removeEffect(MobEffects.NIGHT_VISION);
             }
             player.teleportTo(
-                    level(server), view.eye().x, view.eye().y - EYE, view.eye().z, Set.of(), aim.yaw(), aim.pitch(), true);
+                    level(server),
+                    view.eye().x,
+                    view.eye().y - EYE,
+                    view.eye().z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
         BlockPos eye = BlockPos.containing(view.eye());
         BlockPos subject = singleplayer.getServer().computeOnServer(server -> subject(level(server), view));

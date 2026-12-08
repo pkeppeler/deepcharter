@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -208,8 +208,8 @@ public class ColonyWalkScenario extends EvidenceScenario {
             Vec3 target = Vec3.atLowerCornerOf(centre).add(look);
             Vec3 d = target.subtract(feet.add(0, EYE, 0));
             Aim aim = Aim.along(d);
-            serverDo(server ->
-                    player(server).teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
+            serverDo(server -> player(server)
+                    .teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
             ClientWait.until(
                     ctx,
                     "the camera at " + feet,

@@ -82,5 +82,4 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
             context.setScreen(() -> null);
         }
     }
-
 }

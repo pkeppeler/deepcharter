@@ -191,10 +191,12 @@ public class SuitTimerScenario extends EvidenceScenario {
     private void openTerminal(ClientGameTestContext context, BlockPos at, Class<? extends Screen> screen) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
         ClientWait.screen(context, screen);
-        typeOut(context, () -> context.computeOnClient(client -> {
-                return ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                        && view.typewriter().done();
-            }));
+        typeOut(
+                context,
+                () -> context.computeOnClient(client -> {
+                    return ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
+                            && view.typewriter().done();
+                }));
         hold(context);
     }
 

@@ -9,9 +9,8 @@ import net.minecraft.world.phys.Vec3;
 public record Aim(float yaw, float pitch) {
     /** The look along {@code direction}. */
     public static Aim along(Vec3 direction) {
-        return new Aim(
-                (float) Math.toDegrees(Math.atan2(-direction.x, direction.z)),
-                (float) Math.toDegrees(Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))));
+        return new Aim((float) Math.toDegrees(Math.atan2(-direction.x, direction.z)), (float)
+                Math.toDegrees(Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))));
     }
 
     /** The look of an eye at {@code eye} at {@code target}. */

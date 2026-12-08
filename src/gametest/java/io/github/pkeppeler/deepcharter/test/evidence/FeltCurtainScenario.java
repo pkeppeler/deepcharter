@@ -236,9 +236,11 @@ public class FeltCurtainScenario extends EvidenceScenario {
     private void openPump(ClientGameTestContext context, Scene scene) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
-        typeOut(context, () -> context.computeOnClient(
-                    client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done()));
+        typeOut(
+                context,
+                () -> context.computeOnClient(
+                        client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
+                                && view.typewriter().done()));
         hold(context);
     }
 

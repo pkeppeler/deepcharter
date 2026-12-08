@@ -169,5 +169,4 @@ public class OutpostScenario extends EvidenceScenario {
     private static void clearTransmissions(ClientGameTestContext context) {
         context.runOnClient(client -> TransmissionOverlay.reset());
     }
-
 }

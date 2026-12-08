@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -12,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -298,7 +298,15 @@ public class LayerStructuresScenario extends EvidenceScenario {
             player.setNoGravity(true);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
-            player.teleportTo(ClientLight.serverLevel(server, dimension), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
+            player.teleportTo(
+                    ClientLight.serverLevel(server, dimension),
+                    at.x,
+                    at.y,
+                    at.z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
     }
 }

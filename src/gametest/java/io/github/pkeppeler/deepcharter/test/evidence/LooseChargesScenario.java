@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -232,7 +232,14 @@ public class LooseChargesScenario extends EvidenceScenario {
                 Vec3 hole = new Vec3(DROP_X + 1.0, FLOOR_Y - 2.0, Z + 1.0);
                 Aim aim = Aim.from(eye, hole);
                 player.teleportTo(
-                        player.level(), eye.x, eye.y - player.getEyeHeight(), eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
+                        player.level(),
+                        eye.x,
+                        eye.y - player.getEyeHeight(),
+                        eye.z,
+                        Set.of(),
+                        aim.yaw(),
+                        aim.pitch(),
+                        true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
