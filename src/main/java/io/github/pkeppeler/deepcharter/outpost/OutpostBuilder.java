@@ -73,10 +73,15 @@ public final class OutpostBuilder {
 
     /** Builds the outpost on the top of {@code clicked}, or returns why not. Checks everything before it changes anything. */
     public static Optional<Component> build(ServerPlayer player, ServerLevel level, BlockPos clicked, Direction face) {
-        Optional<Band> band = LayerChain.layerAt(level, clicked.getY()).filter(found -> takesKit(found.layer()));
+        Optional<Band> band = LayerChain.layerAt(level, clicked.getY());
         if (band.isEmpty()) {
+            // The surface, or the unbuilt depth below the last layer: no band, so no floor.
             return Optional.of(Component.translatable(
                     "message.deepcharter.outpost.not_here", OutpostTuning.DEFAULT.deepFloorsFrom()));
+        }
+        if (!takesKit(band.get().layer())) {
+            return Optional.of(Component.translatable(
+                    "message.deepcharter.outpost.served_from_above", band.get().layer()));
         }
         int layer = band.get().layer();
         if (face != Direction.UP) {
@@ -135,8 +140,42 @@ public final class OutpostBuilder {
      * 3's runs start at the layer 1 floor's outpost, and an outpost at the foot of layer 2's shaft would take that
      * climb out of every one of them.
      */
-    public static boolean takesKit(int layer) {
+    private static boolean takesKit(int layer) {
         return layer == 1 || layer >= OutpostTuning.DEFAULT.deepFloorsFrom();
+    }
+
+    /** A part of a kit hall's shell, as the kit leaves it: what a leak line names. */
+    enum ShellPart {
+        /** The middle of the floor, left as it was so a pod can drill on: the crust, or the rock above it. */
+        FLOOR_MIDDLE("floor_middle"),
+        /** The middle of the ceiling, left as it was so a shaft above stays open: the rock. */
+        CEILING_HATCH("ceiling_hatch"),
+        /** The kit's own plates, floor and posts. */
+        PLATING("plating");
+
+        private final String key;
+
+        ShellPart(String key) {
+            this.key = key;
+        }
+
+        /** The words for this part in a line, such as "the floor's middle". */
+        Component label() {
+            return Component.translatable("message.deepcharter.outpost.part." + key);
+        }
+    }
+
+    /** The part of the shell of the hall whose floor middle is {@code centre} that {@code pos} is in. */
+    static ShellPart partOf(BlockPos centre, BlockPos pos) {
+        int out = Math.max(Math.abs(pos.getX() - centre.getX()), Math.abs(pos.getZ() - centre.getZ()));
+        int dy = pos.getY() - centre.getY();
+        if (dy == 0 && out <= PIT) {
+            return ShellPart.FLOOR_MIDDLE;
+        }
+        if (dy == HEIGHT + 1 && out <= HATCH) {
+            return ShellPart.CEILING_HATCH;
+        }
+        return ShellPart.PLATING;
     }
 
     /** Why {@code entity} refuses the kit of {@code builders}, or empty if it is swept. */

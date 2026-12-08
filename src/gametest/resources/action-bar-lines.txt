@@ -179,6 +179,7 @@ message.deepcharter.suit.reserve_unreadable
 # Outposts
 message.deepcharter.outpost.blocked
 message.deepcharter.outpost.built
+message.deepcharter.outpost.built_leaking
 message.deepcharter.outpost.closed
 message.deepcharter.outpost.has_one
 message.deepcharter.outpost.no_room_above
@@ -189,6 +190,7 @@ message.deepcharter.outpost.not_yours
 message.deepcharter.outpost.occupied  Prospector_Jones
 message.deepcharter.outpost.occupied_items  Prospector_Jones
 message.deepcharter.outpost.overlaps
+message.deepcharter.outpost.served_from_above  2
 message.deepcharter.outpost.unreadable
 message.deepcharter.light_tower.dark
 message.deepcharter.light_tower.full  5.5 | 6.0
