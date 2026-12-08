@@ -60,6 +60,9 @@ public class TowOnFootScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+            two.server().runOnServer(server -> build(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
+            ClientWait.overworldEntityTicking(context, two.server(), FIRST_AT, SECOND_AT);
             Rig rig = two.server().computeOnServer(server -> setUp(server.overworld(), two));
             context.waitTicks(CHAT_FADE_TICKS);
             context.runOnClient(client -> client.gui.toastManager().clear());
@@ -157,17 +160,21 @@ public class TowOnFootScenario extends EvidenceScenario {
                 .orElseThrow();
     }
 
-    /** A stone slab high above the terrain, the real player on it with a cable, the mock crewmate in the first pod. */
-    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
+    /** A stone slab high above the terrain, the real player on it with a cable, the mock where pod A will stand. */
+    private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         ServerPlayer real = watcher(level, two);
         real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), 0, 0, true);
         real.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+        two.mock().teleportTo(level, FIRST_AT, 0, 0);
+    }
+
+    /** The two pods on the slab {@link #build} made, the mock in one. */
+    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
         PodEntity first = spawn(level, FIRST_AT, "POD A");
         PodEntity second = spawn(level, SECOND_AT, "POD B");
         first.setFuel(100f);
-        two.mock().teleportTo(level, FIRST_AT, 0, 0);
         if (!two.mock().player().startRiding(first)) {
             throw new AssertionError("the crewmate could not mount the first pod");
         }

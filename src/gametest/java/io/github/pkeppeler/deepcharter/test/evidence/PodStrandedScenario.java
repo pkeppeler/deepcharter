@@ -62,6 +62,7 @@ public class PodStrandedScenario extends EvidenceScenario {
                     context,
                     "the player in layer 1",
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
+            ClientWait.arrived(context, singleplayer.getServer());
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 2);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);

@@ -162,6 +162,7 @@ public class WreckRespawnScenario extends EvidenceScenario {
             Vec3 d = target.subtract(player.getEyePosition());
             float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
             float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            // arrived-ok: turns the player where it stands, so no chunk changes
             player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), yaw, pitch, true);
         });
     }

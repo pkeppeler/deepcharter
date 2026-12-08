@@ -55,6 +55,8 @@ public class ParkedNoFuelScenario extends EvidenceScenario {
                     ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                     player.stopRiding();
                     Vec3 back = pod.position().add(pod.getLookAngle().scale(-STEP_BACK));
+                    // arrived-ok: STEP_BACK blocks behind the pod the player just left,
+                    // in chunks its tickets already hold
                     player.teleportTo(back.x, pod.getY(), back.z);
                     player.lookAt(EntityAnchorArgument.Anchor.EYES, pod.position());
                 });

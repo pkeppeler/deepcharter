@@ -241,6 +241,7 @@ public class ExplosiveTiersScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.teleportTo(player.level(), site.x() + 0.5, FLOOR_Y, Z - 10, Set.of(), 0, 0, true);
         });
+        ClientWait.arrived(context, singleplayer.getServer());
     }
 
     private static void use(ServerPlayer player, Consumable item) {
