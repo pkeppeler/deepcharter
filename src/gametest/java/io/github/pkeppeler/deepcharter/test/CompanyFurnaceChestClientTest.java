@@ -52,7 +52,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
+ * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
  * ADR 0134). The vanilla furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the
  * mod's own textures in every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and
  * the copper chests draw a look of the supply crate through the mod's renderer, each look its own art, and only the
@@ -219,20 +219,8 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             Identifier bits = name(
                     models.get(block.defaultBlockState()).particleMaterial().sprite());
             require(ownArt(bits, own), "a broken " + block + " sheds " + bits + ", not its own " + own + "* art");
-            ItemStackRenderState item = new ItemStackRenderState();
-            client.getItemModelResolver()
-                    .updateForTopItem(
-                            item,
-                            new ItemStack(block.asItem()),
-                            ItemDisplayContext.GUI,
-                            ClientLight.clientLevel(client),
-                            null,
-                            0);
-            Material.Baked icon = Objects.requireNonNull(
-                    item.pickParticleMaterial(RandomSource.create(0)), () -> block + " draws no item");
-            require(
-                    ownArt(name(icon.sprite()), own),
-                    block.asItem() + " draws " + name(icon.sprite()) + ", not its own " + own + "* art");
+            Identifier icon = itemIcon(client, block.asItem());
+            require(ownArt(icon, own), block.asItem() + " draws " + icon + ", not its own " + own + "* art");
         });
     }
 
@@ -241,20 +229,21 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
      * screens.
      */
     private static void expectTheArmorStandIcon(Minecraft client) {
-        ItemStackRenderState item = new ItemStackRenderState();
+        Identifier icon = itemIcon(client, Items.ARMOR_STAND);
+        require(
+                ownArt(icon, "item/company_armor_stand"),
+                "the armour stand's item draws " + icon + ", not the Company stand");
+    }
+
+    /** The sprite an item's GUI icon draws. */
+    private static Identifier itemIcon(Minecraft client, Item item) {
+        ItemStackRenderState state = new ItemStackRenderState();
         client.getItemModelResolver()
                 .updateForTopItem(
-                        item,
-                        new ItemStack(Items.ARMOR_STAND),
-                        ItemDisplayContext.GUI,
-                        ClientLight.clientLevel(client),
-                        null,
-                        0);
+                        state, new ItemStack(item), ItemDisplayContext.GUI, ClientLight.clientLevel(client), null, 0);
         Material.Baked icon = Objects.requireNonNull(
-                item.pickParticleMaterial(RandomSource.create(0)), () -> "the armour stand draws no item");
-        require(
-                ownArt(name(icon.sprite()), "item/company_armor_stand"),
-                "the armour stand's item draws " + name(icon.sprite()) + ", not the Company stand");
+                state.pickParticleMaterial(RandomSource.create(0)), () -> item + " draws nothing");
+        return name(icon.sprite());
     }
 
     private static void expectTheCrate(Minecraft client) {
@@ -287,18 +276,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         });
 
         items.forEach((stack, own) -> {
-            ItemStackRenderState item = new ItemStackRenderState();
-            client.getItemModelResolver()
-                    .updateForTopItem(
-                            item,
-                            new ItemStack(stack),
-                            ItemDisplayContext.GUI,
-                            ClientLight.clientLevel(client),
-                            null,
-                            0);
-            Material.Baked iconMaterial = Objects.requireNonNull(
-                    item.pickParticleMaterial(RandomSource.create(0)), () -> stack + " draws nothing");
-            Identifier icon = name(iconMaterial.sprite());
+            Identifier icon = itemIcon(client, stack);
             require(ownArt(icon, own), stack + " draws " + icon + ", not its own " + own + "* crate");
         });
     }

@@ -139,7 +139,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
             front(world, press, "press-front");
             quarter(world, press, "press-34");
             for (int i = 0; i < ANVILS.size(); i++) {
-                quarter(world, anvils.east((i - 1) * ANVILS_APART), ANVIL_STILLS.get(i));
+                quarter(world, anvilAt(anvils, i), ANVIL_STILLS.get(i));
             }
             Vec3 row = Vec3.atBottomCenterOf(anvils);
             world.view(0, row.add(0, EYE + 0.9, FRONT + 1.6), row.add(0, AIM, 0), SETTLE_TICKS);
@@ -229,8 +229,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
 
     /** Opens the block's screen from in front of it, since vanilla closes a workstation's menu beyond reach. */
     private static void openAt(TextureTestWorld world, ClientGameTestContext context, BlockPos at) {
-        Vec3 foot = Vec3.atBottomCenterOf(at);
-        world.view(0, foot.add(0, EYE, FRONT), foot.add(0, AIM, 0), SETTLE_TICKS);
+        lookAtFront(world, at);
         world.serverDo(server -> open(server, at));
         context.waitTicks(SETTLE_TICKS);
     }
@@ -286,9 +285,18 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
     }
 
     private static void front(TextureTestWorld world, BlockPos at, String still) {
+        lookAtFront(world, at);
+        world.still(still);
+    }
+
+    private static void lookAtFront(TextureTestWorld world, BlockPos at) {
         Vec3 foot = Vec3.atBottomCenterOf(at);
         world.view(0, foot.add(0, EYE, FRONT), foot.add(0, AIM, 0), SETTLE_TICKS);
-        world.still(still);
+    }
+
+    /** The {@code index}th anvil stage of the row, the middle one under {@code anvils}. */
+    private static BlockPos anvilAt(BlockPos anvils, int index) {
+        return anvils.east((index - 1) * ANVILS_APART);
     }
 
     private static void quarter(TextureTestWorld world, BlockPos at, String still) {
@@ -319,6 +327,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         BlockPos press = bench.east(APART);
         BlockPos anvil = press.east(APART);
         BlockPos pair = chest.west(PAIR_WEST);
+        BlockPos stand = bench.south(STAND_SOUTH);
         for (BlockPos at : new BlockPos[] {
             chest,
             furnace,
@@ -327,9 +336,10 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
             anvil,
             pair,
             pair.east(),
-            anvils.west(ANVILS_APART),
-            anvils,
-            anvils.east(ANVILS_APART)
+            anvilAt(anvils, 0),
+            anvilAt(anvils, 1),
+            anvilAt(anvils, 2),
+            stand
         }) {
             level.setBlock(at.above(LAMP_HEIGHT), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
         }
@@ -343,7 +353,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         level.setBlock(press, Blocks.SMITHING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(anvil, anvil(Blocks.ANVIL), Block.UPDATE_ALL);
         for (int i = 0; i < ANVILS.size(); i++) {
-            level.setBlock(anvils.east((i - 1) * ANVILS_APART), anvil(ANVILS.get(i)), Block.UPDATE_ALL);
+            level.setBlock(anvilAt(anvils, i), anvil(ANVILS.get(i)), Block.UPDATE_ALL);
         }
         level.setBlock(pair, Blocks.CRAFTING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(pair.east(), Blocks.SMITHING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
@@ -352,8 +362,6 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         }) {
             level.setBlock(at, ground, Block.UPDATE_ALL);
         }
-        level.setBlock(bench.south(STAND_SOUTH).above(LAMP_HEIGHT), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
-        BlockPos stand = bench.south(STAND_SOUTH);
         ArmorStand armorStand = new ArmorStand(level, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
         armorStand.setShowArms(true);
         level.addFreshEntity(armorStand);

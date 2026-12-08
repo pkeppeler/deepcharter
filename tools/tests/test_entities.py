@@ -23,7 +23,7 @@ class EntitiesTest(unittest.TestCase):
                                  f"{path} is out of date: run tools/py tools/textures/entities.py")
 
     def test_the_stand_keeps_vanillas_boxes(self):
-        self.assertEqual(VANILLA_BOXES, set(entities.boxes()))
+        self.assertEqual(VANILLA_BOXES, {*entities.POLES.values(), entities.SHOULDERS, entities.BASE, entities.HIPS})
 
     def test_the_stand_is_opaque_on_its_faces_and_clear_elsewhere(self):
         stand = entities.armor_stand()

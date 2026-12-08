@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 
 import pngio  # noqa: E402
 from canvas import Canvas, Rng  # noqa: E402
-from containers import C, ROOT  # noqa: E402
+from containers import C, ROOT, fill  # noqa: E402
 
 ENTITY = ROOT / "src/main/resources/assets/minecraft/textures/entity"
 SHEET = 64
@@ -50,10 +50,6 @@ def faces(u: int, v: int, w: int, h: int, d: int) -> dict[str, tuple[int, int, i
             "left": (u + d + w, v + d, d, h), "back": (u + 2 * d + w, v + d, w, h)}
 
 
-def boxes() -> list[tuple[int, int, int, int, int]]:
-    return [*POLES.values(), SHOULDERS, BASE, HIPS]
-
-
 # Each face of a pole in its own tone, as lit from the front left, so a two-pixel pole reads round rather than ribbed.
 POLE_TONES = {"front": "steel.5", "right": "steel.4", "left": "steel.3", "back": "steel.2"}
 
@@ -68,9 +64,8 @@ def pole(canvas: Canvas, rng: Rng, box: tuple[int, int, int, int, int]) -> None:
                 else:
                     canvas.put(xx, yy, C[POLE_TONES[name] if rng.unit() > 0.12 else "steel.2"])
         if name not in ("top", "bottom"):
-            for xx in range(x, x + w):
-                canvas.put(xx, y, C["brass.5"])
-                canvas.put(xx, y + h - 1, C["brass.3"])
+            fill(canvas, x, y, w, 1, "brass.5")
+            fill(canvas, x, y + h - 1, w, 1, "brass.3")
 
 
 def bar(canvas: Canvas, rng: Rng, box: tuple[int, int, int, int, int]) -> None:
@@ -80,14 +75,12 @@ def bar(canvas: Canvas, rng: Rng, box: tuple[int, int, int, int, int]) -> None:
             for xx in range(x, x + w):
                 canvas.put(xx, yy, C["company.2" if rng.unit() > 0.08 else "company.1"])
         if name in ("front", "back"):
-            for xx in range(x, x + w):
-                canvas.put(xx, y, C["steel.5"])
-                canvas.put(xx, y + h - 1, C["steel.1"])
+            fill(canvas, x, y, w, 1, "steel.5")
+            fill(canvas, x, y + h - 1, w, 1, "steel.1")
             for xx in (x + 1, x + w - 2):
                 canvas.put(xx, y + h // 2, C["brass.5"])
         elif name == "top":
-            for xx in range(x, x + w):
-                canvas.put(xx, y, C["steel.5"])
+            fill(canvas, x, y, w, 1, "steel.5")
 
 
 def base(canvas: Canvas, rng: Rng) -> None:
