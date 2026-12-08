@@ -41,7 +41,6 @@ import net.minecraft.world.phys.Vec3;
 public class SuitTimerScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
-    private static final int TYPING_FRAMES = 45;
     private static final int HALL_X = 7800;
     private static final int HALL_Z = 7800;
     private static final int OUTSIDE_X = 7900;
@@ -53,11 +52,6 @@ public class SuitTimerScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "m2-suit-timer";
-    }
-
-    @Override
-    protected Pacing pacing() {
-        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
     }
 
     @Override

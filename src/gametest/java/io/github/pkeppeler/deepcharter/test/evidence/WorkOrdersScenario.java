@@ -31,7 +31,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public class WorkOrdersScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
     private static final int HOLD_FRAMES = 8;
     private static final int SETTLE_TICKS = 60;
     private static final String FIRST_DELIVERY = "4 / 10 BRONZIUM";
@@ -39,11 +38,6 @@ public class WorkOrdersScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "m2-work-orders";
-    }
-
-    @Override
-    protected Pacing pacing() {
-        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
     }
 
     @Override

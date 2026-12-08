@@ -30,8 +30,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public class SuitTracksScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
-    private static final int HOLD_FRAMES = 8;
-    private static final int TYPING_FRAMES = 45;
     private static final int OUTSIDE_X = 8000;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
@@ -44,11 +42,6 @@ public class SuitTracksScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "m2-suit-tracks";
-    }
-
-    @Override
-    protected Pacing pacing() {
-        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
     }
 
     @Override
