@@ -68,6 +68,11 @@ public class AwaySettlingScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -165,8 +170,7 @@ public class AwaySettlingScenario extends EvidenceScenario {
                     context, "the pilot on the surface", client -> TestLayers.clientIsIn(client, TestLayers.SURFACE));
             context.waitTicks(10);
             clearOverlays(context);
-            hold(context);
-            screenshot(context, "away-3-alert");
+            still(context, "away-3-alert");
 
             // Back in the hall: the pump, and the report over it.
             singleplayer

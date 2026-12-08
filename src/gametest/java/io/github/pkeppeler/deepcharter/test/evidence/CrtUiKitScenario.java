@@ -21,14 +21,16 @@ public class CrtUiKitScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, TERMINAL_PACING.holdFrames());
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         context.setScreen(CrtDemoScreen::new);
         ClientWait.screen(context, CrtDemoScreen.class);
         CrtDemoScreen screen = context.computeOnClient(client -> ClientSession.screen(client, CrtDemoScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         RealInput.type(context, "RIGGS");
         for (int i = 0; i < END_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME);

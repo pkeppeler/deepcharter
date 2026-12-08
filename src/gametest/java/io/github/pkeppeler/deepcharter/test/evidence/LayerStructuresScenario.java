@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -290,16 +291,22 @@ public class LayerStructuresScenario extends EvidenceScenario {
 
     /** Puts the player at {@code at} in {@code dimension}, looking at {@code target}. */
     static void fly(TestSingleplayerContext singleplayer, ResourceKey<Level> dimension, Vec3 at, Vec3 target) {
-        Vec3 d = target.subtract(at);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(at, target);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             // Crossing into a layer ends the flight, so the player would fall down a shaft: gravity is off instead.
             player.setNoGravity(true);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
-            player.teleportTo(ClientLight.serverLevel(server, dimension), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+            player.teleportTo(
+                    ClientLight.serverLevel(server, dimension),
+                    at.x,
+                    at.y,
+                    at.z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
     }
 }

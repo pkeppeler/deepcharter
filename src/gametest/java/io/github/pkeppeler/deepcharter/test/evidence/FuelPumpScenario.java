@@ -17,9 +17,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
  * litres and then fills up. The account goes down a dollar a litre and the tank goes up.
  */
 public class FuelPumpScenario extends EvidenceScenario {
-    private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
-    private static final int HOLD_FRAMES = 8;
 
     @Override
     protected String name() {
@@ -43,12 +40,8 @@ public class FuelPumpScenario extends EvidenceScenario {
                     client -> "charter " + ClientCharter.view().isPresent() + ", parked pods "
                             + Terminals.parkedPods(ClientLight.clientLevel(client), scene.pump())
                                     .size());
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "pump-before");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "pump-before");
 
             long start = FuelPumpClientTest.START_BALANCE;
             context.clickScreenButton("BUY 5 L");
@@ -62,8 +55,7 @@ public class FuelPumpScenario extends EvidenceScenario {
                             + ClientCharter.view()
                                     .map(view -> String.valueOf(view.balance()))
                                     .orElse("(none)"));
-            hold(context);
-            screenshot(context, "pump-bought-5");
+            still(context, "pump-bought-5");
 
             context.clickScreenButton("FILL UP");
             ClientWait.until(
@@ -76,16 +68,8 @@ public class FuelPumpScenario extends EvidenceScenario {
                             + ClientCharter.view()
                                     .map(view -> String.valueOf(view.balance()))
                                     .orElse("(none)"));
-            hold(context);
-            screenshot(context, "pump-full");
+            still(context, "pump-full");
             context.setScreen(() -> null);
-        }
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
         }
     }
 }

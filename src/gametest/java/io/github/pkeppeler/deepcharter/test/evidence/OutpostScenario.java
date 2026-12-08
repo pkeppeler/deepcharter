@@ -30,9 +30,6 @@ import net.minecraft.server.level.ServerPlayer;
  * ore of the pilot and the pod sells at 80 percent, and the pod drills the crust in the middle of the floor and drops into layer 2 with a full tank.
  */
 public class OutpostScenario extends EvidenceScenario {
-    private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
-    private static final int HOLD_FRAMES = 8;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_DOWN = 35f;
     private static final int DROP_FRAME_LIMIT = 80;
@@ -60,8 +57,7 @@ public class OutpostScenario extends EvidenceScenario {
             context.waitTicks(40);
             // Founding the charter queued the employer's transmission; it would cover the view this scenario shows.
             clearTransmissions(context);
-            hold(context);
-            screenshot(context, "outpost-1-shaft-bottom");
+            still(context, "outpost-1-shaft-bottom");
 
             singleplayer.getServer().runOnServer(server -> OutpostScene.build(server, scene));
             context.waitTicks(10);
@@ -84,8 +80,7 @@ public class OutpostScenario extends EvidenceScenario {
                             .isAir());
             context.waitTicks(30);
             clearTransmissions(context);
-            hold(context);
-            screenshot(context, "outpost-2-hall");
+            still(context, "outpost-2-hall");
             singleplayer
                     .getServer()
                     .runOnServer(server -> OutpostScene.standIn(server, scene, 0.5, 0.5, FACE_NORTH, 5f));
@@ -94,12 +89,8 @@ public class OutpostScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
             ClientWait.screen(context, FuelPumpScreen.class);
             FuelPumpScreen pump = context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !pump.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "outpost-3-pump");
+            typeOut(context, () -> pump.typewriter().done());
+            still(context, "outpost-3-pump");
             long tank = singleplayer
                     .getServer()
                     .computeOnServer(server -> Math.round(PodStats.base().tankLitres()));
@@ -112,20 +103,15 @@ public class OutpostScenario extends EvidenceScenario {
                             .map(view -> view.balance() == after)
                             .orElse(false),
                     client -> "charter " + ClientCharter.view());
-            hold(context);
-            screenshot(context, "outpost-4-pump-full");
+            still(context, "outpost-4-pump-full");
             context.setScreen(() -> null);
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.processor())));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen processor =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !processor.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "outpost-5-processor");
+            typeOut(context, () -> processor.typewriter().done());
+            still(context, "outpost-5-processor");
             long sold = 3L * (OreType.SILVERIUM.value() * 80 / 100) + 3L * (OreType.IRONIUM.value() * 80 / 100);
             context.clickScreenButton("SELL ALL CARRIED CARGO");
             ClientWait.until(
@@ -135,8 +121,7 @@ public class OutpostScenario extends EvidenceScenario {
                             .map(view -> view.balance() == after + sold)
                             .orElse(false),
                     client -> "charter " + ClientCharter.view());
-            hold(context);
-            screenshot(context, "outpost-6-sold");
+            still(context, "outpost-6-sold");
             context.setScreen(() -> null);
 
             // The pilot boards and drills the crust of the breach in the middle of the floor.
@@ -177,19 +162,11 @@ public class OutpostScenario extends EvidenceScenario {
                     client -> client.level != null && TestLayers.clientIsIn(client, 2));
             context.waitTicks(40);
             clearTransmissions(context);
-            hold(context);
-            screenshot(context, "outpost-7-layer-2-full-tank");
+            still(context, "outpost-7-layer-2-full-tank");
         }
     }
 
     private static void clearTransmissions(ClientGameTestContext context) {
         context.runOnClient(client -> TransmissionOverlay.reset());
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
     }
 }

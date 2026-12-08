@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -46,6 +45,11 @@ public class TerminalAboutScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "terminal-about";
+    }
+
+    @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
     }
 
     @Override
@@ -125,13 +129,6 @@ public class TerminalAboutScenario extends EvidenceScenario {
             focusRow(context, confirm, "CONFIRM: $");
             screenshot(context, "hangar-320-write-off-armed");
             context.setScreen(() -> null);
-        }
-    }
-
-    private void typeOut(ClientGameTestContext context, BooleanSupplier done) {
-        for (int i = 0; i < TYPING_FRAMES && !context.computeOnClient(client -> done.getAsBoolean()); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
         }
     }
 

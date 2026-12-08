@@ -104,7 +104,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                         "the client's tier 2 return gauge",
                         client -> seatedMark(client).isPresent() && CockpitHud.showsReadout(client),
                         client -> "mark " + seatedMark(client));
-                still(context, "seated-at-the-pad");
+                gaugeStill(context, "seated-at-the-pad");
 
                 // Lowered down the shaft from the pad's height, set on a ledge at each step so it does not fall: the
                 // mark walks out along the bar.
@@ -126,7 +126,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                     pod.setPos(x + 0.5, foot, z + 0.5);
                 });
                 hold(context);
-                still(context, "at-the-foot");
+                gaugeStill(context, "at-the-foot");
 
                 // The pilot holds the rotor and climbs home: the mark walks back, and is gone at the pad.
                 double halfWay = (foot + ground + 1) / 2.0;
@@ -153,7 +153,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                     context.getInput().releaseKey(options -> options.keyJump);
                 }
                 hold(context);
-                still(context, "climbed-to-the-pad");
+                gaugeStill(context, "climbed-to-the-pad");
 
                 // Back at the foot with a tank just inside the chime's headroom over the mark: the chime sounds and
                 // the mark flashes in the warning colour.
@@ -174,7 +174,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                 screenshot(context, "chime-flash");
                 gaugesZoom(context, "chime-flash");
                 tickFrames(context, ReturnChime.FLASH_TICKS);
-                still(context, "near-the-mark");
+                gaugeStill(context, "near-the-mark");
 
                 // Under the low-fuel beep and past the mark: the first low tank in a layer says what the climb costs.
                 singleplayer
@@ -190,7 +190,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                                         server.getPlayerList().getPlayers().getFirst(), ClimbHomeHint.MARK)),
                         () -> "the line's read mark is not set");
                 hold(context);
-                still(context, "past-the-mark-low-fuel");
+                gaugeStill(context, "past-the-mark-low-fuel");
             } finally {
                 EvidencePins.reset();
             }
@@ -237,7 +237,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
     }
 
     /** The still at GUI scale 2, with a zoom of the left gauges: the fuel bar and its mark. */
-    private void still(ClientGameTestContext context, String name) {
+    private void gaugeStill(ClientGameTestContext context, String name) {
         context.runOnClient(client -> {
             client.gui.toastManager().clear();
             TransmissionOverlay.reset();

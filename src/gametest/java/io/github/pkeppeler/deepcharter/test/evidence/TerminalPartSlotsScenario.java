@@ -45,6 +45,11 @@ public class TerminalPartSlotsScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             BlockPos pump = singleplayer.getServer().computeOnServer(server -> {
@@ -68,20 +73,15 @@ public class TerminalPartSlotsScenario extends EvidenceScenario {
             RepairScreen screen = context.computeOnClient(client -> ClientSession.screen(client, RepairScreen.class));
             Slot motorSlot = screen.getMenu().ruleSlots().get(0);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN); // no slot hovered, so no tooltip
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "slots-empty");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "slots-empty");
 
             drag(context, screen, SlotClicks.inventorySlot(context, screen, Items.STICK), motorSlot);
             ClientWait.until(
                     context,
                     "the refusal on screen",
                     client -> screen.getMenu().refusal().isPresent());
-            hold(context);
-            screenshot(context, "wrong-item-refused");
+            still(context, "wrong-item-refused");
             SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
 
             drag(context, screen, SlotClicks.inventorySlot(context, screen, motor), motorSlot);
@@ -94,8 +94,7 @@ public class TerminalPartSlotsScenario extends EvidenceScenario {
                             .contains(motor),
                     () -> "not yet");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN); // no tooltip over the motor's name
-            hold(context);
-            screenshot(context, "motor-in");
+            still(context, "motor-in");
 
             Slot valveInInventory = SlotClicks.inventorySlot(context, screen, valve);
             SlotClicks.hover(context, screen, valveInInventory);
@@ -105,12 +104,8 @@ public class TerminalPartSlotsScenario extends EvidenceScenario {
             ClientWait.screen(context, FuelPumpScreen.class);
             FuelPumpScreen online =
                     context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !online.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "pump-online");
+            typeOut(context, () -> online.typewriter().done());
+            still(context, "pump-online");
             context.setScreen(() -> null);
         }
     }

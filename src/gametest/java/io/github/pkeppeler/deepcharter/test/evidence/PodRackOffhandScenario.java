@@ -53,6 +53,11 @@ public class PodRackOffhandScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -89,10 +94,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
             ClientWait.screen(context, PodScreen.class);
             PodScreen pod = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            for (int i = 0; i < TYPING_FRAMES && !pod.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> pod.typewriter().done());
             hold(context);
             screenshot(context, "pod-screen-rack");
 
@@ -118,10 +120,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> screen.typewriter().done());
             hold(context);
             screenshot(context, "processor-before-fuse");
 

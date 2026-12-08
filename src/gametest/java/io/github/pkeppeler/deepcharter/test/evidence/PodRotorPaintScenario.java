@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -268,13 +269,12 @@ public class PodRotorPaintScenario extends EvidenceScenario {
         /** Puts the camera's eye {@code eye} blocks from the stage, looking at {@code target} (also from the stage). */
         private void look(Vec3 eye, Vec3 target) {
             Vec3 from = Vec3.atBottomCenterOf(stage.pos()).add(eye);
-            Vec3 d = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.from(eye, target);
             serverDo(server -> server.getPlayerList()
                     .getPlayers()
                     .getFirst()
-                    .teleportTo(server.overworld(), from.x, from.y - EYE, from.z, Set.of(), yaw, pitch, true));
+                    .teleportTo(
+                            server.overworld(), from.x, from.y - EYE, from.z, Set.of(), aim.yaw(), aim.pitch(), true));
         }
 
         /** Waits until the light has settled and every section in view has rendered, for {@value #SETTLE_POLLS} polls in a row. */

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -365,14 +366,14 @@ public class BreachVoidClientTest implements FabricClientGameTest {
             List<Vec3> landmarks,
             Optional<int[]> fog,
             String name) {
-        float[] angles = ShaftViews.anglesTo(eye, target);
+        Aim aim = Aim.from(eye, target);
         double fov =
                 context.computeOnClient(client -> (double) client.options.fov().get());
         boolean onScreen = false;
         boolean anyLit = false;
         boolean allLit = true;
         for (Vec3 landmark : landmarks) {
-            Optional<int[]> pixel = ScreenProjection.project(image, eye, angles[0], angles[1], fov, landmark);
+            Optional<int[]> pixel = ScreenProjection.project(image, eye, aim.yaw(), aim.pitch(), fov, landmark);
             if (pixel.isPresent()) {
                 onScreen = true;
                 boolean lit = litNear(image, pixel.get()[0], pixel.get()[1], fog);

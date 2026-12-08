@@ -69,8 +69,8 @@ public final class PlacementStage {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.getInventory().clearContent();
         player.setPermanentlyInvulnerable(true);
-        Vec3 d = Vec3.atCenterOf(aimed).subtract(Vec3.atBottomCenterOf(floor).add(0, EYE, 0));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        float pitch = Aim.from(Vec3.atBottomCenterOf(floor).add(0, EYE, 0), Vec3.atCenterOf(aimed))
+                .pitch();
         player.teleportTo(level, floor.getX() + 0.5, floor.getY(), floor.getZ() + 0.5, Set.of(), EAST, pitch, true);
         return new Spot(aimed, aimed.west());
     }

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -262,15 +263,15 @@ public class ExplosiveTiersScenario extends EvidenceScenario {
     private void look(ClientGameTestContext context, TestSingleplayerContext singleplayer, double x, int back) {
         Vec3 eye = new Vec3(x, FLOOR_Y - 4.0, Z + back);
         Vec3 target = new Vec3(x, FLOOR_Y - 4.0, Z);
-        float[] angles = ShaftViews.anglesTo(eye, target);
-        singleplayer.getServer().runOnServer(server -> lookFrom(server, eye, angles));
+        Aim aim = Aim.from(eye, target);
+        singleplayer.getServer().runOnServer(server -> lookFrom(server, eye, aim));
         for (int i = 0; i < 10; i++) {
             context.waitTicks(3);
             frame(context);
         }
     }
 
-    private static void lookFrom(MinecraftServer server, Vec3 eye, float[] angles) {
+    private static void lookFrom(MinecraftServer server, Vec3 eye, Aim aim) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.teleportTo(
                 TestLayers.level(server, 1),
@@ -278,8 +279,8 @@ public class ExplosiveTiersScenario extends EvidenceScenario {
                 eye.y - player.getEyeHeight(),
                 eye.z,
                 Set.of(),
-                angles[0],
-                angles[1],
+                aim.yaw(),
+                aim.pitch(),
                 true);
     }
 }
