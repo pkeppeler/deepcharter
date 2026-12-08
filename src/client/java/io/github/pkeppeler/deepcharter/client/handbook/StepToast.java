@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import java.util.ArrayList;
@@ -98,6 +99,7 @@ public final class StepToast implements Toast {
                 q.slipMillis());
     }
 
+    // lang-fit: step_popup
     private static List<String> wrap(Component text, int width) {
         Font font = Minecraft.getInstance().font;
         return font
@@ -152,6 +154,20 @@ public final class StepToast implements Toast {
                 .map(slip -> new Placement(slip, false))
                 .or(() -> inColumn(guiWidth - q.toastMargin() - width, guiHeight, width, height, avoid)
                         .map(slip -> new Placement(slip, true)));
+    }
+
+    /** How the popup of {@code text} fits a GUI {@code guiWidth} x {@code guiHeight} with nothing else on it. */
+    // test-seam: the lang-fit gate (#1559) measures every directive against the popup that shows it when done
+    public static TextFit fit(Component text, int guiWidth, int guiHeight) {
+        StepToast toast = of(text);
+        int margin = QuestMapTuning.current().toastMargin();
+        int over = Math.max(toast.width() - (guiWidth - 2 * margin), toast.height() - (guiHeight - 2 * margin));
+        boolean placed = place(guiWidth, guiHeight, toast.width(), toast.height(), List.of())
+                .isPresent();
+        return new TextFit(
+                placed ? Math.min(over, 0) : Math.max(over, 1),
+                "a " + toast.width() + " x " + toast.height() + " popup inside the margins of a " + guiWidth + " x "
+                        + guiHeight + " GUI");
     }
 
     private static Optional<HudKeepClear.Rect> inColumn(

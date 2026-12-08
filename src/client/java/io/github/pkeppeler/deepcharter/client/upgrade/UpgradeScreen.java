@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -37,6 +38,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
@@ -435,13 +437,29 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return scroll.keyPressed(event, this) || super.keyPressed(event);
     }
 
+    /**
+     * How {@code track}'s label fits the tuned column: past {@link #TRACK_WIDTH}, the column grows and narrows every
+     * tier row beside it.
+     */
+    // test-seam: the lang-fit gate (#1559) measures every track name against the tuned column
+    public static TextFit trackLabelFit(Font font, ComponentTrack track) {
+        int room = TRACK_WIDTH - LABEL_ROOM;
+        return new TextFit(
+                CrtText.width(font, trackLabel(track)) - room,
+                "a track row whose label has " + room + " px (the column would grow)");
+    }
+
+    /** {@code track}'s row at its highest tier: the widest its label gets. */
+    private static String trackLabel(ComponentTrack track) {
+        return Component.translatable("screen.deepcharter.upgrade.track", trackName(track), track.maxTier())
+                .getString();
+    }
+
     /** The widest track label in the terminal font, so that its button can leave the label its room however the names are worded. */
+    // lang-fit: upgrade_track
     private int widestTrackLabel() {
         return Arrays.stream(ComponentTrack.values())
-                .mapToInt(track -> CrtText.width(
-                        font,
-                        Component.translatable("screen.deepcharter.upgrade.track", trackName(track), track.maxTier())
-                                .getString()))
+                .mapToInt(track -> CrtText.width(font, trackLabel(track)))
                 .max()
                 .orElse(0);
     }

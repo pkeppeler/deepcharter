@@ -21,7 +21,7 @@ A Note is found in the world. When any member of a charter picks one up, it goes
 > RETIREMENT: APPROVED, EFFECTIVE FRIDAY.
 > Thank you for your years of service!
 
-**N03 · The chapel visitors' book, last entry** · the chapel
+**N03 · The chapel visitors' book** · the chapel
 > CY 23, Friday. For Hal, on his last day. For everyone on the Night Shift.
 
 *(Unsigned. The handwriting matches the margin notes.)*

@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
@@ -311,7 +312,12 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "coolant_priming",
                         "drifter_alarm",
                         "soot_limp",
-                        "loose")
+                        "loose",
+                        "leak_depth",
+                        "leak_hull",
+                        "leak_too_deep",
+                        "air_left",
+                        "drowning")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -319,7 +325,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm and loose ore in a pack: got "
+                            + " landing, the hollows' alarm, loose ore in a pack and a leaking cab: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.slag", 0, 0), 0);
@@ -1651,7 +1657,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("void_below_heavy", VoidBelowTuning.DEFAULT.scanBlocks(), deepest),
                 line("coolant_dry"),
                 line("coolant_low", "0.5", 3),
-                line("coolant_priming"));
+                line("coolant_priming"),
+                // The widest tier and share the seals name (#2163).
+                line("leak_depth", ComponentTrack.HULL.maxTier()),
+                line("leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)),
+                line("leak_too_deep"),
+                // A full breath at the leak's rate: the most seconds the air line shows.
+                line("air_left", 30),
+                line("drowning"));
         List<PodStatusHud.Line> notes = List.of(
                 line("slag", lining.brickCapacity(), lining.spoilCapacity()),
                 line("slag_only", lining.brickCapacity()),
@@ -1664,7 +1677,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         Math.round((1 - EngineSoot.output(soot)) * 100),
                         Math.round((EngineSoot.burn(soot) - 1) * 100)),
                 line("sprint", PodSprint.boostPercent()),
-                line("coolant", "1.5", 3));
+                line("coolant", "1.5", 3),
+                line("water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)));
         // The tally as the cockpit draws it: the bay's count over its slots after the cart.
         List<CockpitHud.Row> head = List.of(
                 new CockpitHud.Row(List.of(new CockpitHud.Cell(line("tally_cargo", 24, 24), CockpitHud.Icon.CART))));
