@@ -1,5 +1,5 @@
 # Sourced by tools/merge-queue.sh and tools/merge-batch.sh: wait for a head's CI and re-run it whole.
-# The caller sets $repo, $ci_poll, $ci_max (seconds) and a `say` function.
+# The caller sets $repo, $ci_poll, $ci_max (seconds) and a `say` function, and sources gh-rest.sh (gh_list).
 # Test seams: MERGE_RERUN_CONFIRM_POLLS and MERGE_RERUN_CONFIRM_SLEEP (seconds), rerun_started's bound.
 
 # wait_ci <branch> <sha>: return once no run for that head is unfinished; 1 on timeout.
@@ -42,18 +42,18 @@ rerun_ci() {
     say "PR #$pr moved to ${head:0:9}: not re-running the runs of ${sha:0:9}"
     return 0
   fi
-  rows=$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=100" --paginate \
-    --jq '.workflow_runs[] | [.id, .name, .status, .conclusion, .run_attempt] | @tsv' 2>/dev/null) \
-    || { rerun_err="PR #$pr: could not list the workflow runs of ${sha:0:9}"; return 1; }
+  gh_list rows "repos/$repo/actions/runs?head_sha=$sha&per_page=100" \
+    '.workflow_runs[] | [.id, .name, .status, .conclusion, .run_attempt] | @tsv' \
+    || { rerun_err="PR #$pr: could not list the workflow runs of ${sha:0:9}: $gh_list_err"; return 1; }
   for target in "$@"; do
     IFS='|' read -r workflow job optional <<<"$target"
     hit=
     # The API lists newest first. A skipped run (a label event adds one) has only skipped jobs; an unfinished
     # job has no conclusion, so it counts as not skipped.
     while IFS=$'\t' read -r run_id run_status run_attempt; do
-      jobs_rows=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --paginate \
-        --jq '.jobs[] | [.id, .name, .status, .conclusion] | @tsv' 2>/dev/null) \
-        || { rerun_err="PR #$pr: could not list the jobs of $workflow run $run_id"; return 1; }
+      gh_list jobs_rows "repos/$repo/actions/runs/$run_id/jobs?per_page=100" \
+        '.jobs[] | [.id, .name, .status, .conclusion] | @tsv' \
+        || { rerun_err="PR #$pr: could not list the jobs of $workflow run $run_id: $gh_list_err"; return 1; }
       if [[ -n $(awk -F'\t' -v j="$job" '$2 == j && $4 != "skipped" { print $1; exit }' <<<"$jobs_rows") ]]; then
         hit="$run_id"$'\t'"$workflow"$'\t'"$run_status"$'\t'"$run_attempt"
         break
