@@ -8,6 +8,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_JUMP_SPRINT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_SPRINT;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import com.google.errorprone.annotations.FormatMethod;
@@ -45,6 +47,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Blocks;
@@ -110,6 +113,9 @@ public class PodSprintTest {
 
     /** Sprint with a bare D: it turns the pod in place and is no W, so it never boosts. */
     private static final Input RIGHT_SPRINT = new Input(false, false, false, true, false, false, true);
+
+    /** Sprint with a bare A, the other turn. */
+    private static final Input LEFT_SPRINT = new Input(false, false, true, false, false, false, true);
 
     private static final String FIRST_SPRINT_KEY = "deepcharter.pod.first_sprint";
 
@@ -600,18 +606,30 @@ public class PodSprintTest {
     }
 
     /**
-     * The boost is the pilot's, on W: S with sprint backs up at the reverse speed, a bare D with sprint does not boost
-     * (#1420), and a navigator who holds sprint and W in a Prospector whose pilot holds W does not boost it.
+     * The boost is the pilot's, on W: S with sprint backs up at the reverse speed, a bare A or D with sprint does not
+     * boost and turns the pod as the bare key does, for the same fuel (#1420), and a navigator who holds sprint and W
+     * in a Prospector whose pilot holds W does not boost it.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void reverseATurnAndANavigatorsSprintGetNoBoost(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         int x = X + 400;
-        RoomCarver.carve(level, x - 30, x + 30, FLOOR - 2, FLOOR - 1, Z - LANE, Z + 4 * LANE, Blocks.STONE);
-        RoomCarver.carve(level, x - 30, x + 30, FLOOR, FLOOR + 8, Z - LANE, Z + 4 * LANE, Blocks.AIR);
-        List<Input> inputs = List.of(BACK, BACK_SPRINT, FORWARD, RIGHT_SPRINT);
-        List<EntityType<PodEntity>> types =
-                List.of(PodRegistry.POD, PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.POD);
+        List<Input> inputs = List.of(BACK, BACK_SPRINT, FORWARD, RIGHT, RIGHT_SPRINT, LEFT, LEFT_SPRINT);
+        List<String> held = List.of(
+                "S", "S with sprint", "W", "a bare D", "a bare D with sprint", "a bare A", "a bare A with sprint");
+        // Each turn with sprint is judged against the bare turn in the lane before it.
+        List<Integer> sprintTurns = List.of(4, 6);
+        int farZ = Z + LANE * inputs.size();
+        RoomCarver.carve(level, x - 30, x + 30, FLOOR - 2, FLOOR - 1, Z - LANE, farZ, Blocks.STONE);
+        RoomCarver.carve(level, x - 30, x + 30, FLOOR, FLOOR + 8, Z - LANE, farZ, Blocks.AIR);
+        List<EntityType<PodEntity>> types = List.of(
+                PodRegistry.POD,
+                PodRegistry.POD,
+                PodRegistry.PROSPECTOR,
+                PodRegistry.POD,
+                PodRegistry.POD,
+                PodRegistry.POD,
+                PodRegistry.POD);
         List<MockPlayer> pilots = new ArrayList<>();
         List<Vec3> starts = new ArrayList<>();
         List<Arrival<PodEntity>> pods = new ArrayList<>();
@@ -625,7 +643,7 @@ public class PodSprintTest {
         }
         MockPlayer navigator = MockPlayers.join(helper, "sprint-navigator");
         navigator.teleportTo(level, starts.get(2), EAST, 0f);
-        List<BlockPos> columns = columns(x - 30, x + 30, Z - LANE, Z + 4 * LANE);
+        List<BlockPos> columns = columns(x - 30, x + 30, Z - LANE, farZ);
         FarChunks.awaitAllEntityTicking(helper, level, columns, () -> {
             for (int i = 0; i < inputs.size(); i++) {
                 PodEntity pod = TestEntities.create(types.get(i), level);
@@ -652,8 +670,13 @@ public class PodSprintTest {
                 return;
             }
             ticks[0]++;
-            for (Arrival<PodEntity> pod : pods) {
-                expect(helper, !PodSprint.boosting(pod.get()), "a pod boosted without its pilot's sprint and W");
+            for (int i = 0; i < pods.size(); i++) {
+                expect(
+                        helper,
+                        !PodSprint.boosting(pods.get(i).get()),
+                        "%s boosted the pod on tick %d: the boost needs W",
+                        held.get(i),
+                        ticks[0]);
             }
             if (ticks[0] == SETTLE_TICKS) {
                 for (int i = 0; i < inputs.size(); i++) {
@@ -681,6 +704,33 @@ public class PodSprintTest {
                     "a navigator's sprint should not boost the Prospector: it moved %s, its cruise covers %s",
                     moved,
                     expected);
+            for (int i : sprintTurns) {
+                PodEntity bare = pods.get(i - 1).get();
+                PodEntity sprinting = pods.get(i).get();
+                expect(
+                        helper,
+                        sprinting
+                                                .position()
+                                                .subtract(starts.get(i))
+                                                .distanceTo(bare.position().subtract(starts.get(i - 1)))
+                                        < 1e-6
+                                && Math.abs(Mth.wrapDegrees(sprinting.getYRot() - bare.getYRot())) < 1e-3,
+                        "%s should move and turn the pod as %s does: it went %s and faces %s, against %s and %s",
+                        held.get(i),
+                        held.get(i - 1),
+                        sprinting.position().subtract(starts.get(i)),
+                        sprinting.getYRot(),
+                        bare.position().subtract(starts.get(i - 1)),
+                        bare.getYRot());
+                expect(
+                        helper,
+                        Math.abs(sprinting.fuel() - bare.fuel()) < 1e-6,
+                        "%s should burn the fuel %s does: %s left against %s, so it paid the sprint's burn",
+                        held.get(i),
+                        held.get(i - 1),
+                        sprinting.fuel(),
+                        bare.fuel());
+            }
             navigator.leave();
             pilots.forEach(MockPlayer::leave);
             pods.forEach(pod -> pod.get().discard());
