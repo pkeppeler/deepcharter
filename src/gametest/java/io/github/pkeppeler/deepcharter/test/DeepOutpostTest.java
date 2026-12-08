@@ -4,8 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import io.github.pkeppeler.deepcharter.ore.SlagBrick;
-import io.github.pkeppeler.deepcharter.outpost.BlockRatings;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -38,7 +36,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -66,22 +63,6 @@ public class DeepOutpostTest {
         hall.player().setItemInHand(InteractionHand.MAIN_HAND, kit);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(clicked), Direction.UP, clicked, false);
         return kit.useOn(new UseOnContext(hall.player(), InteractionHand.MAIN_HAND, hit));
-    }
-
-    /** Sets slag brick on every block of {@code outpost}'s shell that falls short of {@code row} on a suit axis. */
-    private static void patch(ServerLevel level, Outpost outpost, Ratings row) {
-        BlockPos centre = outpost.centre();
-        // The hall's shell: the kit's plates stand 5 out from the middle, the ceiling 6 above the floor.
-        int edge = 5;
-        for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-edge, 0, -edge), centre.offset(edge, 6, edge))) {
-            BlockState state = level.getBlockState(pos);
-            if (outpost.encloses(pos) || state.isAir() || !state.getFluidState().isEmpty()) {
-                continue;
-            }
-            if (BlockRatings.of(state).shortfalls(row).stream().anyMatch(OutpostHabitability.AXES::contains)) {
-                level.setBlock(pos, SlagBrick.BLOCK.defaultBlockState(), 3);
-            }
-        }
     }
 
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -139,7 +120,7 @@ public class DeepOutpostTest {
                     "inside an unrated layer 3 hall the suit timer runs, it reads %s",
                     leaking);
 
-            patch(hall.level(), outpost, row);
+            SuitScenes.rateShell(hall.level(), outpost, row);
             Status patched = OutpostHabitability.of(hall.level(), outpost, required);
             expect(helper, patched.habitable(), "a shell patched with slag brick holds layer 3: %s", patched);
             float before = SuitScenes.state(hall.player()).reserve();

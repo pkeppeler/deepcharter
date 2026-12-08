@@ -6,9 +6,13 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BlockRatings;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitTicker;
@@ -33,6 +37,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
@@ -283,6 +288,27 @@ public final class SuitScenes {
     /** Runs {@code body} with a fresh outpost record swapped in for its length, on this tick. */
     public static void withFreshOutposts(Hall hall, Runnable body) {
         WorldData.with(hall.level().getServer(), OutpostData.TYPE, new OutpostData(), body);
+    }
+
+    /**
+     * Sets slag brick, which holds every built layer, on each block of {@code outpost}'s shell that falls short of {@code row}
+     * on a suit axis ({@link OutpostHabitability#AXES}), as a crew patches a hall that leaks. Gaps stay gaps.
+     */
+    public static void rateShell(ServerLevel level, Outpost outpost, Ratings row) {
+        // A box wider and taller than any hall: the shell is what the hall contains and does not enclose.
+        BlockPos centre = outpost.centre();
+        for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-8, 0, -8), centre.offset(8, 8, 8))) {
+            BlockState state = level.getBlockState(pos);
+            if (!outpost.contains(pos)
+                    || outpost.encloses(pos)
+                    || state.isAir()
+                    || !state.getFluidState().isEmpty()) {
+                continue;
+            }
+            if (BlockRatings.of(state).shortfalls(row).stream().anyMatch(OutpostHabitability.AXES::contains)) {
+                level.setBlock(pos, SlagBrick.BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
     }
 
     /** Saved outpost data holding {@code outposts}, as the world would load it. */
