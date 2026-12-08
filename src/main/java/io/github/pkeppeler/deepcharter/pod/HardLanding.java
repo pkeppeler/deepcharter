@@ -59,11 +59,30 @@ public final class HardLanding {
     }
 
     /**
-     * Hull points a pod with these stats loses dropping {@code blocks} from rest onto plain ground, with no rotor
-     * held.
+     * Hull points {@code pod} loses dropping {@code blocks} from rest onto plain ground, with no rotor held: as {@link
+     * #onLanding} counts it, the loose ore its riders carry included. Server only: the rattle reads their packs.
      */
-    public static float freeFallDamage(PodStats stats, double blocks) {
-        return hullDamage(stats, freeFallSpeed(blocks), 1f);
+    public static float freeFallDamage(PodEntity pod, double blocks) {
+        return landingDamage(pod, freeFallSpeed(blocks), 1f);
+    }
+
+    /**
+     * Whether the loose ore in {@code pod}'s riders' packs adds to {@link #freeFallDamage} over {@code blocks}: the
+     * drop does damage and there is ore to rattle. Server only.
+     */
+    static boolean rattlesFreeFall(PodEntity pod, double blocks) {
+        double speed = freeFallSpeed(blocks);
+        return landingDamage(pod, speed, 1f) > hullDamage(PodStats.of(pod), speed, 1f);
+    }
+
+    /**
+     * Hull points {@code pod} loses landing at {@code sinkSpeed}: the hard landing, and, only when that does damage,
+     * the rattle of the loose ore in its riders' packs, both scaled by {@code damageMultiplier}. Server only.
+     */
+    private static float landingDamage(PodEntity pod, double sinkSpeed, float damageMultiplier) {
+        float damage = hullDamage(PodStats.of(pod), sinkSpeed, damageMultiplier);
+        // Loose ore in a rider's pack rattles: a hard landing costs the hull more for each ore, never by chance.
+        return damage > 0f ? damage + PodLooseOre.rattle(pod) * damageMultiplier : 0f;
     }
 
     /** Called by vanilla when the pod lands, with the speed it ran into still in its motion. */
@@ -71,10 +90,8 @@ public final class HardLanding {
         if (pod.level().isClientSide()) {
             return;
         }
-        float damage = hullDamage(PodStats.of(pod), sinkSpeed(pod.getDeltaMovement().y), damageMultiplier);
+        float damage = landingDamage(pod, sinkSpeed(pod.getDeltaMovement().y), damageMultiplier);
         if (damage > 0f) {
-            // Loose ore in a rider's pack rattles: a hard landing costs the hull more for each ore, never by chance.
-            damage += PodLooseOre.rattle(pod) * damageMultiplier;
             PodCues.hurtHull(
                     pod,
                     HullCause.HARD_LANDING,

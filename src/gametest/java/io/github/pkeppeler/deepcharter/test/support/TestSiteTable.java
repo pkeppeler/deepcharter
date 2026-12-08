@@ -47,6 +47,7 @@ final class TestSiteTable {
 
         row("BlastingChargeTest", 1, 2993, 3023, 64, 7, 5185, 5215);
         claim("BlastingChargeTest", 1, 3441, 3471, 5185, 5215);
+        claim("BlastingChargeTest", 1, 3505, 3535, 5185, 5215);
 
         claim("BoltDriverPacingTest", 1, 3709, 3730, 7396, 7404);
         claim("BoltDriverPacingTest", 1, 4317, 4338, 7396, 7404);

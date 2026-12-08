@@ -151,14 +151,17 @@ public final class PodCharge {
         if (refused.isPresent()) {
             return refusal(refused.get());
         }
-        float wrecking = wreckingHull(pod, tuning, dropRows(level, blocks, kind, site));
+        int dropRows = dropRows(level, blocks, kind, site);
+        float wrecking = wreckingHull(pod, tuning, dropRows);
         if (pod.hull() <= wrecking) {
+            // The loose ore's share of the cost is not on any gauge, so the refusal names it and its fix (#1686).
+            String key = site.facing() != Direction.DOWN
+                    ? "message.deepcharter.repair.charge_hull_low_sideways"
+                    : HardLanding.rattlesFreeFall(pod, dropRows)
+                            ? "message.deepcharter.repair.charge_hull_low_loose"
+                            : "message.deepcharter.repair.charge_hull_low";
             return Optional.of(Component.translatable(
-                    site.facing() == Direction.DOWN
-                            ? "message.deepcharter.repair.charge_hull_low"
-                            : "message.deepcharter.repair.charge_hull_low_sideways",
-                    String.format(Locale.ROOT, "%.1f", wrecking),
-                    String.format(Locale.ROOT, "%.1f", pod.hull())));
+                    key, String.format(Locale.ROOT, "%.1f", wrecking), String.format(Locale.ROOT, "%.1f", pod.hull())));
         }
         Fuse fuse = fuse(kind, site, tuning.chargeFuseTicks(), tuning, blasterOf(pod));
         pod.setFuse(fuse);
@@ -205,11 +208,11 @@ public final class PodCharge {
 
     /**
      * The hull a pod sitting on its own charge loses: the whole blast, then the fall of {@code dropRows} into the
-     * hole, landing as {@link HardLanding} counts it with the pod's own stats. A pod with this much hull or less would
-     * be wrecked.
+     * hole, landing as {@link HardLanding} counts it with the pod's own stats and its riders' loose ore. A pod with
+     * this much hull or less would be wrecked.
      */
     public static float wreckingHull(PodEntity pod, RepairTuning tuning, int dropRows) {
-        return tuning.chargeDamage() + HardLanding.freeFallDamage(PodStats.of(pod), dropRows);
+        return tuning.chargeDamage() + HardLanding.freeFallDamage(pod, dropRows);
     }
 
     /**

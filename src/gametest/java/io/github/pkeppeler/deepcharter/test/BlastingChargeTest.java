@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -25,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -51,6 +54,8 @@ public class BlastingChargeTest {
     private static final float HULL_LOW = 15f;
     /** The lowest row the blast clears, under the pod's feet. */
     private static final int BOTTOM = -TUNING.chargeDepth();
+    /** Ore the rattle test carries loose in the pilot's pack. */
+    private static final int LOOSE_ORE = 3;
 
     /** What a test checks once the charge has blown, with the pod and the hull it had when the charge was set. */
     private interface Verify {
@@ -290,6 +295,58 @@ public class BlastingChargeTest {
                 pod -> {},
                 level -> {},
                 (helper2, level, pod, pilot, hull) -> {
+                    ChargeUse.expectSurvivedBlastAndDrop(helper2, pod, hull, guard[0], FLOOR + BOTTOM);
+                });
+    }
+
+    /**
+     * Loose ore in the pack rattles a hard landing (#1540), and the guard counts it (#1686): with three loose ore the
+     * drop into a full-depth hole costs three more hull, so a hull between the bare guard and the rattled one is
+     * refused, and the pod just over the rattled guard lives through the blast and the drop, losing exactly it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theGuardCountsTheLooseOreRattleOfTheDrop(GameTestHelper helper) {
+        int x = 3520;
+        float[] guard = new float[1];
+        scene(
+                helper,
+                x,
+                level -> {},
+                pod -> {
+                    if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+                        throw failure(helper, "the pod has no pilot");
+                    }
+                    for (int i = 0; i < LOOSE_ORE; i++) {
+                        pilot.getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
+                    }
+                    guard[0] = PodCharge.wreckingHull(pod, TUNING, TUNING.chargeDepth());
+                    // Independent literal: the blast's 20, a 4 row fall's 1.2 and 1 hull for each of the 3 loose ore.
+                    if (Math.abs(guard[0] - 24.2f) > 0.05f) {
+                        throw failure(helper, "the guard with 3 loose ore should be 24.2 hull, it is %.2f", guard[0]);
+                    }
+                    // Over the bare guard of 21.2 and under the rattled one: before #1686 this charge was set and the
+                    // drop wrecked the pod.
+                    pod.setHull(22.2f);
+                    if (ChargeUse.use(pilot, Consumable.BLASTING_CHARGE).consumesAction()) {
+                        throw failure(helper, "a pod with 22.2 hull and 3 loose ore aboard should be refused");
+                    }
+                    ChargeUse.refuseAtGuardThenClearIt(helper, pod, Consumable.BLASTING_CHARGE, guard[0]);
+                },
+                pod -> {},
+                level -> {},
+                (helper2, level, pod, pilot, hull) -> {
+                    // The ore's share is on no gauge, so the refusal names it (#1686).
+                    String refusal = Component.translatable(
+                                    "message.deepcharter.repair.charge_hull_low_loose", "24.2", "22.2")
+                            .getString();
+                    if (pilot.actionBarMessages().stream()
+                            .noneMatch(message -> message.getString().equals(refusal))) {
+                        throw failure(
+                                helper2,
+                                "the refusal should read '%s', the bar said %s",
+                                refusal,
+                                pilot.actionBarMessages());
+                    }
                     ChargeUse.expectSurvivedBlastAndDrop(helper2, pod, hull, guard[0], FLOOR + BOTTOM);
                 });
     }
