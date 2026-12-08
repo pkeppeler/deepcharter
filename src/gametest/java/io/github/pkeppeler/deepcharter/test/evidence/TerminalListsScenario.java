@@ -55,6 +55,11 @@ public class TerminalListsScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             RepairStationClientTest.Scene scene =
@@ -64,10 +69,7 @@ public class TerminalListsScenario extends EvidenceScenario {
             RepairStationScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> screen.typewriter().done());
             for (int[] size : SIZES) {
                 String at = size[0] + "x" + size[1];
                 context.runOnClient(client -> screen.resize(size[0], size[1]));
@@ -93,10 +95,7 @@ public class TerminalListsScenario extends EvidenceScenario {
             context.setScreen(() -> new RepairStationScreen(away));
             RepairStationScreen empty =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !empty.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> empty.typewriter().done());
             for (int[] size : SIZES) {
                 context.runOnClient(client -> {
                     empty.resize(size[0], size[1]);

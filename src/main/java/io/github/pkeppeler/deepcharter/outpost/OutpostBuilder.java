@@ -36,15 +36,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Builds the outpost of a charter at the floor of layer 1 (the band at the clicked block's Y, in a campaign world), the start of layer 2: a lit steel hall with the colony's fuel pump and ore processor
- * (the pump and the sell terminal of SPEC section 11) against its north wall. It is cut into the rock round the block that the kit is used on,
- * which is the floor of the hall.
+ * Builds the outpost of a charter at the floor of a layer that {@link #takesKit takes the kit} (the band at the clicked
+ * block's Y, in a campaign world): a lit steel hall with the colony's fuel pump and ore processor (the pump and the
+ * sell terminal of SPEC section 11) against its north wall. The hall stands in that layer, and {@link
+ * OutpostHabitability} judges it against that layer's row. It is cut into the rock round the block that the kit is used
+ * on, which is the floor of the hall.
  *
- * <p>The hall is {@value #RADIUS_BLOCKS} blocks out each way from that block and {@value #HEIGHT} blocks high inside, in the Company's kit
- * ({@link ColonyKit}): plated walls and ceiling, a concrete floor and corner posts. The middle of the floor is left as it was (the breach
- * crust when the kit is used on the crust top, rock when it is used above it, up to the floor band), so a pod can drill down to layer 2 from the hall, with a hazard band round it; and the ceiling above is left as it was too, so a shaft that
- * ends over the hall stays open and a pod can drop in. A pod that climbs out of layer 2 arrives in the hall (the crossing keeps the column), where
- * the pump fills its tank and the terminal buys its ore, at {@link OutpostRates}.
+ * <p>The hall is {@value #RADIUS_BLOCKS} blocks out each way from that block and {@value #HEIGHT} blocks high inside,
+ * in the Company's kit ({@link ColonyKit}): plated walls and ceiling, a concrete floor and corner posts. The middle of
+ * the floor is left as it was (the breach crust when the kit is used on the crust top, rock when it is used above it,
+ * up to the floor band), so a pod can drill down to the next layer from the hall, with a hazard band round it; and the
+ * ceiling above is left as it was too, so a shaft that ends over the hall stays open and a pod can drop in. A pod that
+ * climbs out of the layer below arrives in the hall (the crossing keeps the column), where the pump fills its tank and
+ * the terminal buys its ore, at {@link OutpostRates}.
  *
  * <p>The shell is sealed against lava and gas before the cut ({@link RoomSeal}); a block entity or anything but a loose item or orb (and the builder) in the hall's volume (a mob, another player, a pod, or
  * the items of a player on another charter: the refusal names the first), or another outpost within two halls' reach, refuses the build, and
@@ -60,8 +64,6 @@ public final class OutpostBuilder {
     private static final int PIT = 1;
     /** The ceiling stays as it was this many blocks out from the middle (5 by 5), so any shaft up to 3 wide that the click lies in stays open. */
     private static final int HATCH = 2;
-    /** The layer where the kit works: the floor of the first layer is the start of the second. */
-    static final int LAYER = 1;
     /** How many cells further out than the wall the overflow looks for a place to lie. */
     private static final int SEARCH = 4;
     /** Blocks set tell the clients and wake nothing, as a layer carve does. */
@@ -71,10 +73,17 @@ public final class OutpostBuilder {
 
     /** Builds the outpost on the top of {@code clicked}, or returns why not. Checks everything before it changes anything. */
     public static Optional<Component> build(ServerPlayer player, ServerLevel level, BlockPos clicked, Direction face) {
-        Optional<Band> band = LayerChain.layerAt(level, clicked.getY()).filter(found -> found.layer() == LAYER);
+        Optional<Band> band = LayerChain.layerAt(level, clicked.getY());
         if (band.isEmpty()) {
-            return refusal("not_here");
+            // The surface, or the unbuilt depth below the last layer: no band, so no floor.
+            return Optional.of(Component.translatable(
+                    "message.deepcharter.outpost.not_here", OutpostTuning.DEFAULT.deepFloorsFrom()));
         }
+        if (!takesKit(band.get().layer())) {
+            return Optional.of(Component.translatable(
+                    "message.deepcharter.outpost.served_from_above", band.get().layer()));
+        }
+        int layer = band.get().layer();
         if (face != Direction.UP) {
             return refusal("not_on_top");
         }
@@ -92,10 +101,10 @@ public final class OutpostBuilder {
         if (!data.isReadable()) {
             return refusal("unreadable");
         }
-        if (data.of(charter.get().id(), LAYER).isPresent()) {
+        if (data.of(charter.get().id(), layer).isPresent()) {
             return refusal("has_one");
         }
-        if (data.overlapping(clicked).isPresent()) {
+        if (data.overlapping(layer, clicked).isPresent()) {
             return refusal("overlaps");
         }
         BlockPos shellMin = clicked.offset(-EDGE, 0, -EDGE);
@@ -120,9 +129,53 @@ public final class OutpostBuilder {
         }
         List<ItemStack> overflow = sweep(player, level, inShell);
         cut(level, clicked);
-        placeOverflow(player, level, data, clicked, overflow);
-        data.add(new OutpostData.Outpost(charter.get().id(), LAYER, level.dimension(), clicked.immutable()));
+        placeOverflow(player, level, data, layer, clicked, overflow);
+        data.add(new OutpostData.Outpost(charter.get().id(), layer, level.dimension(), clicked.immutable()));
         return Optional.empty();
+    }
+
+    /**
+     * True when the kit works at the floor of {@code layer}: layer 1's, and every layer's from {@link
+     * OutpostTuning#deepFloorsFrom} down, where the ratings bite and a hall can leak. Layer 2's floor takes none: layer
+     * 3's runs start at the layer 1 floor's outpost, and an outpost at the foot of layer 2's shaft would take that
+     * climb out of every one of them.
+     */
+    private static boolean takesKit(int layer) {
+        return layer == 1 || layer >= OutpostTuning.DEFAULT.deepFloorsFrom();
+    }
+
+    /** A part of a kit hall's shell, as the kit leaves it: what a leak line names. */
+    enum ShellPart {
+        /** The middle of the floor, left as it was so a pod can drill on: the crust, or the rock above it. */
+        FLOOR_MIDDLE("floor_middle"),
+        /** The middle of the ceiling, left as it was so a shaft above stays open: the rock. */
+        CEILING_HATCH("ceiling_hatch"),
+        /** The kit's own plates, floor and posts. */
+        PLATING("plating");
+
+        private final String key;
+
+        ShellPart(String key) {
+            this.key = key;
+        }
+
+        /** The words for this part in a line, such as "the floor's middle". */
+        Component label() {
+            return Component.translatable("message.deepcharter.outpost.part." + key);
+        }
+    }
+
+    /** The part of the shell of the hall whose floor middle is {@code centre} that {@code pos} is in. */
+    static ShellPart partOf(BlockPos centre, BlockPos pos) {
+        int out = Math.max(Math.abs(pos.getX() - centre.getX()), Math.abs(pos.getZ() - centre.getZ()));
+        int dy = pos.getY() - centre.getY();
+        if (dy == 0 && out <= PIT) {
+            return ShellPart.FLOOR_MIDDLE;
+        }
+        if (dy == HEIGHT + 1 && out <= HATCH) {
+            return ShellPart.CEILING_HATCH;
+        }
+        return ShellPart.PLATING;
     }
 
     /** Why {@code entity} refuses the kit of {@code builders}, or empty if it is swept. */
@@ -181,11 +234,16 @@ public final class OutpostBuilder {
 
     /** Drops the overflow after the cut, each stack where {@link #overflowSpot} says. */
     private static void placeOverflow(
-            ServerPlayer player, ServerLevel level, OutpostData data, BlockPos floor, List<ItemStack> overflow) {
+            ServerPlayer player,
+            ServerLevel level,
+            OutpostData data,
+            int layer,
+            BlockPos floor,
+            List<ItemStack> overflow) {
         if (overflow.isEmpty()) {
             return;
         }
-        Vec3 spot = overflowSpot(player, level, data, floor);
+        Vec3 spot = overflowSpot(player, level, data, layer, floor);
         for (ItemStack stack : overflow) {
             ItemEntity entity = new ItemEntity(level, spot.x, spot.y, spot.z, stack);
             entity.setDeltaMovement(Vec3.ZERO);
@@ -199,7 +257,8 @@ public final class OutpostBuilder {
      * {@value #SEARCH} cells further out on that line and in no other outpost's hall; a cell inside the new hall that the cut leaves as air
      * (not entombed, and the sealed hall is not lootable by others).
      */
-    private static Vec3 overflowSpot(ServerPlayer player, ServerLevel level, OutpostData data, BlockPos floor) {
+    private static Vec3 overflowSpot(
+            ServerPlayer player, ServerLevel level, OutpostData data, int layer, BlockPos floor) {
         if (!shellOf(floor).intersects(player.getBoundingBox())) {
             return player.position();
         }
@@ -226,7 +285,7 @@ public final class OutpostBuilder {
             BlockPos below = cell.below();
             if (level.getBlockState(cell).isAir()
                     && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)
-                    && data.containing(LAYER, cell).isEmpty()) {
+                    && data.containing(layer, cell).isEmpty()) {
                 return Vec3.atBottomCenterOf(cell);
             }
         }

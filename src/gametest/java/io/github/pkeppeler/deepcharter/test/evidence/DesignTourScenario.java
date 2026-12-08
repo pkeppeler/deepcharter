@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -1529,28 +1530,34 @@ public class DesignTourScenario extends EvidenceScenario {
 
         /** Puts the camera at {@code eye} in {@code layer}, looking at {@code target}, then waits {@code wait} ticks for chunks and light. */
         private void view(int layer, Vec3 eye, Vec3 target, int wait) {
-            Vec3 d = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.from(eye, target);
             serverDo(server -> {
                 ServerPlayer player = player(server);
                 player.setNoGravity(true);
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.teleportTo(
-                        TestLayers.level(server, layer), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+                        TestLayers.level(server, layer),
+                        eye.x,
+                        eye.y - EYE,
+                        eye.z,
+                        Set.of(),
+                        aim.yaw(),
+                        aim.pitch(),
+                        true);
             });
             // Arrived exactly, looking exactly: a camera still a block short, or a turn short, makes a
             // different picture.
             ClientWait.until(
                     ctx,
-                    "the camera at the eye in layer " + layer + ", facing yaw " + yaw + " and pitch " + pitch,
+                    "the camera at the eye in layer " + layer + ", facing yaw " + aim.yaw() + " and pitch "
+                            + aim.pitch(),
                     client -> TestLayers.clientIsIn(client, layer)
                             && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
                             && Math.abs(Mth.wrapDegrees(
-                                            ClientSession.player(client).getYRot() - yaw))
+                                            ClientSession.player(client).getYRot() - aim.yaw()))
                                     < 0.01f
-                            && Math.abs(ClientSession.player(client).getXRot() - pitch) < 0.01f,
+                            && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f,
                     client -> "the player at " + ClientSession.player(client).position() + " in "
                             + ClientLight.clientLevel(client).dimension().identifier() + " facing yaw "
                             + ClientSession.player(client).getYRot()

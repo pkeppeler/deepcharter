@@ -22,7 +22,6 @@ import net.minecraft.core.BlockPos;
  */
 public class TerminalPodSwitchScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
     private static final int HOLD_FRAMES = 8;
     private static final int[] WIDTHS = {427, 320};
     private static final int HEIGHT = 240;
@@ -45,10 +44,7 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
             TerminalPodSwitchClientTest.awaitSwitch(context, first);
             FuelPumpScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> screen.typewriter().done());
             hold(context);
             screenshot(context, "switch-own-pod");
 

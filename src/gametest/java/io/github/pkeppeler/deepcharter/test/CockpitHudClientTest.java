@@ -295,6 +295,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "crust_in",
                         "crust_ahead_drop",
                         "crust_in_drop",
+                        "void_below",
+                        "void_below_heavy",
                         "brace_waits",
                         "brace_dry",
                         "brace_dear",
@@ -1650,6 +1652,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("soot_limp"),
                 line("crust_ahead_drop", reach, 136, 24, deepest),
                 line("crust_in_drop", 136, 24, deepest),
+                // The widest cavity line: the deepest fall the probe prices.
+                line("void_below", VoidBelowTuning.DEFAULT.scanBlocks(), deepest),
+                line("void_below_heavy", VoidBelowTuning.DEFAULT.scanBlocks(), deepest),
                 line("coolant_dry"),
                 line("coolant_low", "0.5", 3),
                 line("coolant_priming"),

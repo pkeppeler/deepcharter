@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -171,10 +172,8 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
             ServerLevel level = server.overworld();
             ServerPlayer real = real(level, two);
             PodEntity target = TestEntities.require(level, pod, PodEntity.class);
-            Vec3 toward = target.getBoundingBox().getCenter().subtract(real.getEyePosition());
-            float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-            float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
-            real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), yaw, pitch, true);
+            Aim aim = Aim.from(real.getEyePosition(), target.getBoundingBox().getCenter());
+            real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         context.waitTicks(5);
     }

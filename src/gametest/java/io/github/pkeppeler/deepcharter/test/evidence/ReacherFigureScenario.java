@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -411,13 +412,11 @@ public class ReacherFigureScenario extends EvidenceScenario {
         }
 
         private void look(Vec3 eye, Vec3 target) {
-            Vec3 d = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.from(eye, target);
             serverDo(server -> server.getPlayerList()
                     .getPlayers()
                     .getFirst()
-                    .teleportTo(layer(server), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true));
+                    .teleportTo(layer(server), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
         }
 
         /**

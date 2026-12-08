@@ -10,6 +10,7 @@
   "deepcharter.scanner.survey_slip.right": "%s M right",
   "deepcharter.scanner.survey_slip.unreadable": "Marks from another version. Slip kept: update to read it.",
   "deepcharter.scanner.title": "SCANNER MK %s",
+  "deepcharter.scanner.void": "VOID %s",
   "item.deepcharter.scanner_unit": "Scanner Unit",
   "item.deepcharter.survey_slip": "Survey Slip",
   "item.deepcharter.survey_slip.tooltip": "Your scanner then shows the nearest undug find within %s M, at any tier. Used up when read.",

@@ -141,19 +141,19 @@ public final class ShaftViews {
             Vec3 target,
             ClientLight.Box held,
             String name) {
-        float[] angles = anglesTo(eye, target);
+        Aim aim = Aim.from(eye, target);
         server.runOnServer(s -> s.getPlayerList()
                 .getPlayers()
                 .getFirst()
-                .teleportTo(campaign(s, level), eye.x, eye.y - EYE, eye.z, Set.of(), angles[0], angles[1], true));
+                .teleportTo(campaign(s, level), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
         ClientWait.until(
                 context,
                 "the camera at " + name,
                 client -> client.player != null
                         && client.player.level().dimension().equals(level)
                         && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
-                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - angles[0])) < 0.01f
-                        && Math.abs(ClientSession.player(client).getXRot() - angles[1]) < 0.01f
+                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - aim.yaw())) < 0.01f
+                        && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f
                         && ClientLight.chunksPresent(ClientLight.clientLevel(client), held));
         ClientWait.until(
                 context,
@@ -183,15 +183,6 @@ public final class ShaftViews {
         // sync-load: a client test calls this on the singleplayer server with no GameTestHelper to wait with
         level.getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
-    }
-
-    /** Yaw and pitch, in degrees, of a camera at {@code eye} that looks at {@code target}. */
-    public static float[] anglesTo(Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        return new float[] {
-            (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
-            (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)))
-        };
     }
 
     private static ServerLevel campaign(MinecraftServer server, ResourceKey<Level> key) {

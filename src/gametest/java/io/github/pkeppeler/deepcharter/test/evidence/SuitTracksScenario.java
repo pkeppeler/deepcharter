@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -19,7 +18,6 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,8 +30,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public class SuitTracksScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
-    private static final int HOLD_FRAMES = 8;
-    private static final int TYPING_FRAMES = 45;
     private static final int OUTSIDE_X = 8000;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
@@ -65,8 +61,7 @@ public class SuitTracksScenario extends EvidenceScenario {
             ClientWait.screen(context, RepairStationScreen.class);
             typeOut(context);
             scrollSuitRowsIntoView(context);
-            hold(context);
-            screenshot(context, "suit-tracks-1-repair-station-rows");
+            still(context, "suit-tracks-1-repair-station-rows");
 
             RepairStationClientTest.clickRow(context, "SUIT HEAT T1 $450");
             ClientWait.until(
@@ -80,8 +75,7 @@ public class SuitTracksScenario extends EvidenceScenario {
             // The server's answer rebuilds the list; let it land before the still.
             context.waitTicks(TICKS_PER_FRAME);
             scrollSuitRowsIntoView(context);
-            hold(context);
-            screenshot(context, "suit-tracks-2-heat-tier-1-bought");
+            still(context, "suit-tracks-2-heat-tier-1-bought");
             context.setScreen(() -> null);
 
             // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat
@@ -141,19 +135,6 @@ public class SuitTracksScenario extends EvidenceScenario {
         }
     }
 
-    private void typeOut(ClientGameTestContext context) {
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(
-                    client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done());
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-    }
-
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
         context.runOnClient(client -> {
             RepairStationScreen screen = ClientSession.screen(client, RepairStationScreen.class);
@@ -171,12 +152,5 @@ public class SuitTracksScenario extends EvidenceScenario {
         ClientWait.chunksAround(context, at.getX(), at.getZ(), SETTLE_RADIUS);
         ClientWait.until(
                 context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
-    }
-
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
     }
 }

@@ -53,8 +53,7 @@ public final class BlockReadoutStage {
 
     private static void face(ServerPlayer player, ServerLevel level, BlockPos stand, BlockPos spot) {
         Vec3 feet = Vec3.atBottomCenterOf(stand);
-        Vec3 d = Vec3.atCenterOf(spot).subtract(feet.add(0, EYE, 0));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        float pitch = Aim.from(feet.add(0, EYE, 0), Vec3.atCenterOf(spot)).pitch();
         player.teleportTo(level, feet.x, feet.y, feet.z, Set.of(), EAST, pitch, true);
     }
 }

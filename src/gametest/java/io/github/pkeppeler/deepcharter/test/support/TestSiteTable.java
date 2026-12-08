@@ -97,6 +97,8 @@ final class TestSiteTable {
         claim("CrateCaveSealTest", 2, 62656, 62671, 62656, 62671);
         claim("CrateCaveSealTest", 2, 62720, 62783, 62720, 62783);
 
+        claim("DeepOutpostTest", 1, 7151, 7169, 9491, 9509);
+        row("DeepOutpostTest", 3, 7091, 7109, 60, 3, 9491, 9509);
         claim("DeepestPointTest", 1, 9095, 9104, 9095, 9104);
 
         claim("DimensionCrossingTest", 0, 30999, 31001, 30999, 31001);
@@ -670,6 +672,7 @@ final class TestSiteTable {
         claim("VoidBelowTest", 2, 9596, 9604, 9146, 9154);
         claim("VoidBelowTest", 1, 9696, 9704, 9146, 9154);
         claim("VoidBelowTest", 2, 9696, 9704, 9146, 9154);
+        row("VoidBelowTest", 1, 9796, 9804, 100, 3, 9146, 9154);
 
         claim("WorkOrdersTest", 0, 14000, 14015, 14000, 14015);
         claim("WorkOrdersTest", 0, 14992, 15007, 14992, 15007);

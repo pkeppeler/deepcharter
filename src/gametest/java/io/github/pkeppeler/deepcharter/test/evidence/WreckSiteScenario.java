@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -304,10 +305,9 @@ public class WreckSiteScenario extends EvidenceScenario {
                     .id();
             PodEntity mole = TestEntities.create(PodRegistry.POD, level);
             Vec3 spot = at(site, 1, 0, -3.3);
-            Vec3 ahead = at(site, 1, 0, -6).subtract(spot);
             mole.setPos(spot.x, Math.floor(spot.y), spot.z);
             // Facing the camp, so its headlamps fall on it.
-            mole.setYRot((float) Math.toDegrees(Math.atan2(-ahead.x, ahead.z)));
+            mole.setYRot(Aim.from(spot, at(site, 1, 0, -6)).yaw());
             level.addFreshEntity(mole);
             PodComponents.register(mole, charter);
             PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));

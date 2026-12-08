@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -40,9 +41,6 @@ import net.minecraft.world.phys.Vec3;
  * reads "0 / 10 SILVERIUM  DONE x1", ready for the next round. The pager is left out: two orders never need it.
  */
 public class WorkOrdersRepeatScenario extends EvidenceScenario {
-    private static final int TICKS_PER_FRAME = 3;
-    private static final int TYPING_FRAMES = 45;
-    private static final int HOLD_FRAMES = 8;
     private static final int SETTLE_TICKS = 60;
     private static final int ORDER_LINES = 5;
     private static final int HOLD_SILVERIUM = 7;
@@ -120,8 +118,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                     ORDER_LINES + " order lines on the second screen",
                     client -> second.orderLines().size() == ORDER_LINES,
                     client -> "the order lines " + second.orderLines());
-            hold(context);
-            screenshot(context, "two-orders-listed");
+            still(context, "two-orders-listed");
 
             context.clickScreenButton("DELIVER SILVERIUM");
             ClientWait.until(
@@ -135,8 +132,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                     throw new AssertionError("the delivery should have emptied the holds");
                 }
             });
-            hold(context);
-            screenshot(context, "morale-initiative-delivered-from-the-hold");
+            still(context, "morale-initiative-delivered-from-the-hold");
             context.setScreen(() -> null);
         }
     }
@@ -147,10 +143,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
         ClientWait.screen(context, OreProcessorScreen.class);
         OreProcessorScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         return screen;
     }
 
@@ -177,24 +170,15 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
         });
     }
 
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-    }
-
     /** Puts the player on the ground at {@code at} in the overworld, looking at {@code target}. */
     private static void stand(TestSingleplayerContext singleplayer, Vec3 at, Vec3 target) {
         Vec3 eye = at.add(0, 1.62, 0);
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 }

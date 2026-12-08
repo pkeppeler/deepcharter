@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -44,16 +45,36 @@ public final class OutpostHabitability {
     }
 
     /**
-     * The state of {@code outpost}'s shell as {@code level} has it, against a depth that asks {@code required} ({@link #requiredAt} for its own, empty for a
-     * depth with no rated material). Reads blocks and changes none.
+     * The state of {@code outpost}'s shell as {@code level} has it, against a depth that asks {@code required}
+     * ({@link #requiredAt} for its own, empty for a depth with no rated material). Reads blocks and changes none.
      */
     public static Status of(BlockGetter level, Outpost outpost, Optional<Ratings> required) {
+        Walk walk = walk(level, outpost, required);
+        return new Status(
+                required.isPresent() && walk.unrated().isEmpty(),
+                walk.blocks(),
+                walk.unrated().size(),
+                Set.copyOf(walk.shortOn()));
+    }
+
+    /**
+     * The blocks of {@code outpost}'s shell below {@code required} on one of {@link #AXES}: what a crew must replace.
+     */
+    public static List<BlockPos> shortBlocks(BlockGetter level, Outpost outpost, Ratings required) {
+        return walk(level, outpost, Optional.of(required)).unrated();
+    }
+
+    /** What one walk of a shell found: its block count, the short blocks and the axes they are short on. */
+    private record Walk(int blocks, List<BlockPos> unrated, Set<RatingAxis> shortOn) {}
+
+    /** Walks the shell, counting each block in it; the short ones are every block, with no ratings for the depth. */
+    private static Walk walk(BlockGetter level, Outpost outpost, Optional<Ratings> required) {
         BlockPos centre = outpost.centre();
         int edge = OutpostBuilder.EDGE;
         int top = OutpostBuilder.HEIGHT + 1;
         Set<RatingAxis> shortOn = EnumSet.noneOf(RatingAxis.class);
+        List<BlockPos> unrated = new ArrayList<>();
         int blocks = 0;
-        int unrated = 0;
         for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-edge, 0, -edge), centre.offset(edge, top, edge))) {
             if (outpost.encloses(pos)) {
                 continue;
@@ -64,17 +85,17 @@ public final class OutpostHabitability {
             }
             blocks++;
             if (required.isEmpty()) {
-                unrated++;
+                unrated.add(pos.immutable());
                 continue;
             }
             List<RatingAxis> leaks = BlockRatings.of(state).shortfalls(required.get()).stream()
                     .filter(AXES::contains)
                     .toList();
             if (!leaks.isEmpty()) {
-                unrated++;
+                unrated.add(pos.immutable());
                 shortOn.addAll(leaks);
             }
         }
-        return new Status(required.isPresent() && unrated == 0, blocks, unrated, Set.copyOf(shortOn));
+        return new Walk(blocks, unrated, shortOn);
     }
 }

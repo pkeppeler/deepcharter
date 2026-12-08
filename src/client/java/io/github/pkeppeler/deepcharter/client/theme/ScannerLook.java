@@ -55,6 +55,7 @@ import java.util.Map;
  *     reads as texture, not as a mark; {@code 0} turns it off
  * @param locator the wreck locator's panel beside the scanner (#1676)
  * @param finds how the scanner draws a find (#1659)
+ * @param cavity how the scanner draws a cavity under the pod (#1392)
  */
 public record ScannerLook(
         int cellPixels,
@@ -95,7 +96,30 @@ public record ScannerLook(
         int rulerPodMarkColor,
         int rockGrainLevels,
         Locator locator,
-        Finds finds) {
+        Finds finds,
+        Cavity cavity) {
+    /**
+     * How the scanner draws the gaps it senses under the pod (#1392): the open cells the pod would fall through,
+     * under its column, washed and edged, and the nearest hard fall's depth at the bottom of the map.
+     *
+     * @param tintColor laid over the open cells of a fall that lands hard, so the drop reads apart from open space
+     *     beside the pod
+     * @param edgeColor a one-pixel line down each side of those cells and across the floor where it shows
+     * @param textColor the {@code VOID <blocks>} line at the bottom of the map that names the nearest hard fall
+     * @param softTintColor as {@code tintColor}, for a gap that lands soft: neutral, so it reads as open, not as danger
+     * @param softEdgeColor as {@code edgeColor}, for a gap that lands soft
+     */
+    public record Cavity(int tintColor, int edgeColor, int textColor, int softTintColor, int softEdgeColor) {
+        static Cavity of(ThemeData d) {
+            return new Cavity(
+                    d.color("cavityTintColor"),
+                    d.color("cavityEdgeColor"),
+                    d.color("cavityTextColor"),
+                    d.color("cavitySoftTintColor"),
+                    d.color("cavitySoftEdgeColor"));
+        }
+    }
+
     /**
      * How the scanner draws a find (#1659). A tier that glints at one draws its host rock with {@code glintTintColor}
      * over it and a {@code glintColor} frame; a tier that names its kind draws it as an ore, framed in
@@ -243,6 +267,7 @@ public record ScannerLook(
                 d.color("rulerPodMarkColor"),
                 d.integer("rockGrainLevels", 0, 32),
                 Locator.of(d),
-                Finds.of(d));
+                Finds.of(d),
+                Cavity.of(d));
     }
 }
