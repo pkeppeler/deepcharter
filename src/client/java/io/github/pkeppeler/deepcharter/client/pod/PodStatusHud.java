@@ -218,9 +218,9 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown while the cab leaks and the pilot's head is under water (#2163): the seconds of air left at the
-     * leak's rate, then DROWNING once it is spent. The cockpit hides vanilla's air bubbles, so this is where the pilot
-     * reads the clock.
+     * The warning line shown while the cab leaks and the pilot's head is under water (#2163): the seconds of air left
+     * at the leak's rate, then DROWNING once it is spent. The cockpit hides vanilla's air bubbles, so this is where the
+     * pilot reads the clock.
      */
     public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
         if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
