@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -48,7 +49,8 @@ public class LdlDarkLayersScenario extends EvidenceScenario {
 
     private static final int LIGHTS_TIER = 3;
     private static final int TICKS_PER_FRAME = 4;
-    private static final int DRIVE_FRAMES = 30;
+    /** The drive east down the chamber: it stops 4 blocks short of the east wall, so the pod never bites it (#1409). */
+    private static final int DRIVE_FRAMES = PodLegs.frames(LENGTH - LIT_X - 4, TICKS_PER_FRAME);
     /** A fixed id, because a pod's paint is the slot of its charter id's hash (ADR 0041) and a random one paints it a new colour in each run. */
     private static final CharterId CHARTER = new CharterId(new UUID(0L, 0L));
 

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.PodShellClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -12,7 +13,9 @@ import net.minecraft.client.CameraType;
 /** Evidence scenario "pod-drive": a bot-driven recording of a pod driving along the ground, climbing on its rotor and falling back. */
 public class PodDriveScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 2;
-    private static final int DRIVE_FRAMES = 15;
+    /** The drive before the climb: 6 blocks (#1409). The climb is timed, for its height. */
+    private static final int DRIVE_FRAMES = PodLegs.frames(6, TICKS_PER_FRAME);
+
     private static final int CLIMB_FRAMES = 20;
     private static final int FALL_FRAMES = 15;
 

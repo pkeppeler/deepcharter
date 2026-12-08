@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Optional;
@@ -40,7 +41,8 @@ public class TowOnFootScenario extends EvidenceScenario {
 
     private static final int TICKS_PER_FRAME = 4;
     private static final int HOLD_FRAMES = 8;
-    private static final int DRIVE_FRAMES = 10;
+    /** The drive south with the second pod in tow: 8 blocks, inside the slab, which reaches Z + 14 (#1409). */
+    private static final int DRIVE_FRAMES = PodLegs.frames(8, TICKS_PER_FRAME);
 
     private static final Vec3 FIRST_AT = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
     private static final Vec3 SECOND_AT = FIRST_AT.add(APART, 0, 0);
