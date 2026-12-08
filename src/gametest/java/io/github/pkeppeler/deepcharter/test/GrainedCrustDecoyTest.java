@@ -248,7 +248,7 @@ public class GrainedCrustDecoyTest {
                     .toList();
             expect(
                     helper,
-                    told.equals(List.of(FloorCrust.NORMAL, FloorCrust.DRAW, FloorCrust.DRAW)),
+                    told.equals(List.of(FloorCrust.NORMAL, FloorCrust.DRAW, FloorCrust.DRAW, FloorCrust.DRAW)),
                     "%s reads as %s",
                     resource,
                     told);
@@ -260,7 +260,7 @@ public class GrainedCrustDecoyTest {
                     .toList();
             expect(
                     helper,
-                    silent.equals(List.of(FloorCrust.DRAW, FloorCrust.DRAW, FloorCrust.DRAW)),
+                    silent.equals(List.of(FloorCrust.DRAW, FloorCrust.DRAW, FloorCrust.DRAW, FloorCrust.DRAW)),
                     "%s with no floor_crust reads as %s",
                     resource,
                     silent);
@@ -368,18 +368,18 @@ public class GrainedCrustDecoyTest {
 
     /**
      * With layer 3's band built, layer 2's floor is left to the seed like any other (#1022): its layer data says {@code
-     * draw}, the same of layer 3's, and only layer 1's, the first breach, stays {@code normal}. Through real generation
-     * of the campaign world, every column of every chunk sampled holds the kind the draw gives for the boundary. The
-     * server GameTest world's seed is fixed, and this one draws layer 2's floor as breach crust and layer 3's as
-     * grained, so both kinds are seen.
+     * draw}, the same of layers 3 and 4's (#2162), and only layer 1's, the first breach, stays {@code normal}. Through
+     * real generation of the campaign world, every column of every chunk sampled holds the kind the draw gives for the
+     * boundary. The server GameTest world's seed is fixed, and this one draws layer 2's floor as breach crust and layer
+     * 3's as grained, so both kinds are seen.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
-    public void layerFloorsTwoAndThreeAreTheSeedsDrawInEveryChunkOfTheCampaignWorld(GameTestHelper helper) {
+    public void layerFloorsTwoToFourAreTheSeedsDrawInEveryChunkOfTheCampaignWorld(GameTestHelper helper) {
         whenSampleLoaded(helper, () -> {
             ServerLevel level = helper.getLevel();
             List<Layer> layers =
                     ((BandBiomeSource) level.getChunkSource().getGenerator().getBiomeSource()).layers();
-            expect(helper, layers.size() == 3, "the campaign world has %d layers, not 3", layers.size());
+            expect(helper, layers.size() == 4, "the campaign world has %d layers, not 4", layers.size());
             expect(
                     helper,
                     layers.get(1).minY() == CampaignBands.LAYER_2.minY(),

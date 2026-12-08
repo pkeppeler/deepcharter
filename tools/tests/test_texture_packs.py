@@ -53,6 +53,10 @@ QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
 # Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
 # layer 1, whose rocks include packed shale (measured 37.7 there). Fossils (#1659) place in layer 3 only, never in layer 1's
 # hardpan (measured 36.9). test_never_hosted_pairs_are_never_placed asserts both.
+# The home tint of the rocks whose art is not tools/layer_concepts/make.py's (make.HOME_TINT holds those): layer 4's siltstone, drawn
+# from the stand-in rock of docs/design/ore-looks (#2162). RockTint.java's SEEP holds the same number, and a test holds the two equal.
+OTHER_HOME_TINT = {"siltstone": 0x8A7E62}
+ROCK_TINT_JAVA = texgen.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/layer/RockTint.java"
 NEVER_HOSTED = {("cicatrium_ore", "packed_shale"), ("fossils_find", "hardpan")}
 # The layer whose fills would place each NEVER_HOSTED pair: packed shale and hardpan are layer 1's rocks.
 NEVER_HOSTED_LAYER = {"packed_shale": 1, "hardpan": 1}
@@ -224,9 +228,10 @@ class TexturePacksTest(unittest.TestCase):
         for host, rock in body["hosts"].items():
             rock_pixels = [p for index in range(body["variants"]) for p in pixels(f"{rock}_{index}")]
             mean = tuple(sum(p[channel] for p in rock_pixels) / len(rock_pixels) for channel in range(3))
-            if rock in make.HOME_TINT:
+            tints = make.HOME_TINT | OTHER_HOME_TINT
+            if rock in tints:
                 # The tinted rocks' textures are neutral grey, and the client multiplies them by the rock's tint (RockTint, #1551).
-                tint = make.HOME_TINT[rock]
+                tint = tints[rock]
                 mean = tuple(mean[channel] * ((tint >> (16 - 8 * channel)) & 0xFF) / 255 for channel in range(3))
             for block in body["blocks"]:
                 flecks = [p for index in range(body["textures"]) for p in pixels(f"{block}_overlay_{index}")
@@ -335,6 +340,12 @@ class TexturePacksTest(unittest.TestCase):
         for path in files:
             with self.subTest(file=path.name):
                 self.assertEqual([], lit(json.loads(path.read_text())))
+
+    def test_the_other_home_tints_are_the_javas(self):
+        """OTHER_HOME_TINT's siltstone is RockTint's SEEP, the colour of the zone it heads."""
+        found = re.search(r"static final int SEEP = 0x([0-9A-F]{6});", ROCK_TINT_JAVA.read_text())
+        self.assertIsNotNone(found)
+        self.assertEqual(OTHER_HOME_TINT["siltstone"], int(found.group(1), 16))
 
     def test_every_ore_has_one_shape_of_its_own_and_the_page_says_which(self):
         """#1685: each ore's four textures are one shape op of ore_shapes (its look), no two ores share a shape, so the ores of a zone

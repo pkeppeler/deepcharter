@@ -157,8 +157,8 @@ public final class LayerBlocks {
      */
     public static final Block BASALT_CORE = registerBlock(id("basalt_core"), LayerBlocks::rock);
     /**
-     * The siltstone of layer 4, the Drowned Deep (#2162): rock laid down by water, which the noise settings fill its ground with and the
-     * zone fill turns into ore and hazards. Its caverns are flooded.
+     * The siltstone of layer 4, the Drowned Deep (#2162): rock laid down by water, which the noise settings fill its
+     * ground with and the zone fill turns into ore and hazards. Its caverns are flooded.
      */
     public static final Block SILTSTONE = registerBlock(id("siltstone"), LayerBlocks::rock);
     /**

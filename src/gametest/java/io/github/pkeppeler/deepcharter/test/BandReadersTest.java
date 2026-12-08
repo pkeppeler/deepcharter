@@ -499,7 +499,7 @@ public class BandReadersTest {
         ServerLevel level = helper.getLevel();
         expect(
                 helper,
-                LayerChain.layerCount(level) == 3,
+                LayerChain.layerCount(level) == 4,
                 "the campaign level holds %d layers",
                 LayerChain.layerCount(level));
         int[] tops = {127, 319, 575, 831};
@@ -514,15 +514,15 @@ public class BandReadersTest {
         }
         expect(
                 helper,
-                LayerChain.deepestDepth(level) == 831,
+                LayerChain.deepestDepth(level) == 1087,
                 "the deepest depth is %d",
                 LayerChain.deepestDepth(level));
         expect(
                 helper,
                 Depth.of(level, ONE.maxY()) == 128
                         && Depth.of(level, TWO.minY()) == 575
-                        && Depth.of(level, LAST.minY()) == 831,
-                "the first block of layer 1 is at depth %d, the floor of layer 2 at %d and the floor of layer 3 at %d",
+                        && Depth.of(level, LAST.minY()) == 1087,
+                "the first block of layer 1 is at depth %d, the floor of layer 2 at %d and the floor of layer 4 at %d",
                 Depth.of(level, ONE.maxY()),
                 Depth.of(level, TWO.minY()),
                 Depth.of(level, LAST.minY()));
@@ -530,8 +530,9 @@ public class BandReadersTest {
     }
 
     /**
-     * The Morale Initiative opens at the top of layer 3, depth 575, as the band table gives it for the level the player is in: a charter at
-     * 574 is not offered it and one at 575 is. The cockpit's depth gauge is the pod's depth out of the deepest block, 831 (layer 3's floor).
+     * The Morale Initiative opens at the top of layer 3, depth 575, as the band table gives it for the level the player
+     * is in: a charter at 574 is not offered it and one at 575 is. The cockpit's depth gauge is the pod's depth out of
+     * the deepest block, 1087 (layer 4's floor).
      */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void workOrdersOpenAndTheGaugeEndsAtTheDepthsOfTheBandTable(GameTestHelper helper) {
@@ -576,13 +577,13 @@ public class BandReadersTest {
         pod.setPos(23128, TWO.minY(), Z);
         expect(
                 helper,
-                Math.abs(CockpitReading.of(pod, 0).depth() - 575.0 / 831.0) < 1e-9,
+                Math.abs(CockpitReading.of(pod, 0).depth() - 575.0 / 1087.0) < 1e-9,
                 "the gauge at layer 2's floor reads %s",
                 CockpitReading.of(pod, 0).depth());
         pod.setPos(23128, ONE.maxY(), Z);
         expect(
                 helper,
-                Math.abs(CockpitReading.of(pod, 0).depth() - 128.0 / 831.0) < 1e-9,
+                Math.abs(CockpitReading.of(pod, 0).depth() - 128.0 / 1087.0) < 1e-9,
                 "the gauge at layer 1's top reads %s",
                 CockpitReading.of(pod, 0).depth());
         helper.succeed();

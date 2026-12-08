@@ -174,7 +174,7 @@ Press H for the Employee Handbook. Its chapters are directives that tick off as 
 
 ![A cavern of layer 3, the Fungal Hollows: basalt columns, and glowcaps along a ledge](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
 
-The surface and the layers are bands of one tall world, each with its own light and fog ([ADR 0029](docs/adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md)). Layer 3 is the Fungal Hollows: huge caverns held up by basalt columns, in three levels, the Garden, the Spore Fields and the Quiet. Cold glowcaps are its only light. (This picture uses night vision.)
+The surface and the layers are bands of one tall world, each with its own light and fog ([ADR 0029](docs/adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md)). Layer 3 is the Fungal Hollows: huge caverns held up by basalt columns, in three levels, the Garden, the Spore Fields and the Quiet. Cold glowcaps are its only light. (This picture uses night vision.) Under it, layer 4 is the Drowned Deep: damp siltstone whose caverns are flooded with still, black water, in four zones down to the Basin, where the breach lies under the water.
 
 ### 16. On foot
 

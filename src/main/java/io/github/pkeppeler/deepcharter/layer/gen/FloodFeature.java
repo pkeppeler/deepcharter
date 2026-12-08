@@ -21,23 +21,26 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
- * Floods a layer's caverns (#2162): every air cell of the band of {@code layer} in the chunk becomes {@code fluid}, a still source.
- * It is written into the chunk being generated, so it gets no fluid tick, as the zone fill's lava gets none (ADR 0015): the water
- * stays where it is until a neighbour changes, so a bore through a cavern's roof finds it waiting and a shaft above stays dry, since
- * water never rises.
+ * Floods a layer's caverns (#2162): every air cell of the band of {@code layer} in the chunk becomes {@code fluid}, a
+ * still source. It is written into the chunk being generated, so it gets no fluid tick, as the zone fill's lava gets
+ * none (ADR 0015): the water stays where it is until a neighbour changes, so a bore through a cavern's roof finds it
+ * waiting and a shaft above stays dry, since water never rises.
  *
- * <p>It runs once per chunk, placed in each zone biome of the layer with no placement modifiers, after the zone fill and the seal
- * that turns lava near a cavern to rock, so no lava faces the water. It reads and writes only its own chunk (ADR 0088). A section of
- * the band with no air in it is skipped unread.
+ * <p>It runs once per chunk, placed in each zone biome of the layer with no placement modifiers, after the zone fill
+ * and the seal that turns lava near a cavern to rock, so no lava faces the water. It reads and writes only its own
+ * chunk (ADR 0088). A section of the band with no air in it is skipped unread.
  *
  * @param layer the layer whose band it floods, counted from 1
  * @param fluid the still fluid each open cell becomes
  */
 public record FloodFeature(int layer, BlockState fluid) implements Feature {
-    public static final MapCodec<FloodFeature> CODEC = RecordCodecBuilder.<FloodFeature>mapCodec(instance -> instance.group(
-                            Codec.intRange(1, Integer.MAX_VALUE).fieldOf("layer").forGetter(FloodFeature::layer),
-                            BlockState.CODEC.fieldOf("fluid").forGetter(FloodFeature::fluid))
-                    .apply(instance, FloodFeature::new))
+    public static final MapCodec<FloodFeature> CODEC = RecordCodecBuilder.<FloodFeature>mapCodec(instance ->
+                    instance.group(
+                                    Codec.intRange(1, Integer.MAX_VALUE)
+                                            .fieldOf("layer")
+                                            .forGetter(FloodFeature::layer),
+                                    BlockState.CODEC.fieldOf("fluid").forGetter(FloodFeature::fluid))
+                            .apply(instance, FloodFeature::new))
             .validate(feature -> feature.fluid.getFluidState().isSource()
                     ? DataResult.success(feature)
                     : DataResult.error(() -> "A flood places a fluid source, not " + feature.fluid));

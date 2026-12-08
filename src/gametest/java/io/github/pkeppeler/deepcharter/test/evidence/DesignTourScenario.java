@@ -141,11 +141,11 @@ import org.jspecify.annotations.Nullable;
  * what moves on client ticks (lava, light flicker, the HUD vignette, the rider's arm, entity animation), and the charter has a fixed
  * id so that the pods are painted the same colour. See .claude/skills/deepcharter-conventions/evidence.md for what still differs.
  *
- * <p>The order: handbook and item gallery, the surface by day, dusk and night, the colony, the terminal screens, the pods by day,
- * a dark room (pods lit and unlit, the lampless figure), the HUDs, layer 1, the breach into layer 2, layer 2 and its structures, the
- * last transmissions, then layers 3 and 4: a cavern of each zone, layer 4's under water. The caverns come last, so their chunks
- * generate after every other still is taken and no earlier still changes for them. {@link HollowsTourScenario} shoots the layer 3 stops alone, {@link DrownedTourScenario}
- * layer 4's.
+ * <p>The order: handbook and item gallery, the surface by day, dusk and night, the colony, the terminal screens, the
+ * pods by day, a dark room (pods lit and unlit, the lampless figure), the HUDs, layer 1, the breach into layer 2, layer
+ * 2 and its structures, the last transmissions, then layers 3 and 4: a cavern of each zone, layer 4's under water. The
+ * caverns come last, so their chunks generate after every other still is taken and no earlier still changes for them.
+ * {@link HollowsTourScenario} shoots the layer 3 stops alone, {@link DrownedTourScenario} layer 4's.
  */
 public class DesignTourScenario extends EvidenceScenario {
     private static final int ORBIT_FRAMES = 26;
@@ -1370,10 +1370,10 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep (#2162), whose
-         * caverns are under water. From a floor in the zone, across the longest open run, as it is played and with night vision. In a
-         * run of one layer's stops each still is a frame too, since nothing else frames that run, and each zone has an air still as
-         * well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep
+         * (#2162), whose caverns are under water. From a floor in the zone, across the longest open run, as it is
+         * played and with night vision. In a run of one layer's stops each still is a frame too, since nothing else
+         * frames that run, and each zone has an air still as well.
          */
         private void caverns(int layer) {
             hud(false);
@@ -1395,9 +1395,9 @@ public class DesignTourScenario extends EvidenceScenario {
         }
 
         /**
-         * The view as played once the zone's ambient particles have had {@value #HOLLOWS_AIR_TICKS} ticks to fill it: the Spore Fields'
-         * haze (#972). Settle clears the particles before every still, so the other stills never show them. Only a run of one layer's stops shoots
-         * it, so the whole tour's stills stay as they were.
+         * The view as played once the zone's ambient particles have had {@value #HOLLOWS_AIR_TICKS} ticks to fill it:
+         * the Spore Fields' haze (#972). Settle clears the particles before every still, so the other stills never show
+         * them. Only a run of one layer's stops shoots it, so the whole tour's stills stay as they were.
          */
         private void airStill(String stillName) {
             settle(stillName);
@@ -1416,8 +1416,9 @@ public class DesignTourScenario extends EvidenceScenario {
         }
 
         /**
-         * The view of zone {@code zone} of {@code layer}: from the floor cell near the layer's start column with the longest run of open cells
-         * along an axis at eye height, looking along it and a little down. Throws, naming the zone, when the zone has no floor in reach.
+         * The view of zone {@code zone} of {@code layer}: from the floor cell near the layer's start column with the
+         * longest run of open cells along an axis at eye height, looking along it and a little down. Throws, naming the
+         * zone, when the zone has no floor in reach.
          */
         private static HollowsView hollowsView(ServerLevel level, int layer, int zone) {
             LayerChain.Band band = TestLayers.band(level, layer);
@@ -1456,8 +1457,8 @@ public class DesignTourScenario extends EvidenceScenario {
                 }
             }
             if (best == null) {
-                throw new AssertionError("layer " + layer + " has no floor in zone " + name + " within " + reach + " blocks of "
-                        + LAYER_X + ", " + LAYER_Z);
+                throw new AssertionError("layer " + layer + " has no floor in zone " + name + " within " + reach
+                        + " blocks of " + LAYER_X + ", " + LAYER_Z);
             }
             Vec3 eye = Vec3.atBottomCenterOf(best).add(0, EYE, 0);
             Vec3 ahead = Vec3.atLowerCornerOf(bestDirection.getUnitVec3i()).scale(HOLLOWS_LOOK);

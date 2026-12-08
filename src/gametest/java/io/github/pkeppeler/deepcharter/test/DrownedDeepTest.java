@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -31,17 +32,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for layer 4, the Drowned Deep (#2162), a band of the campaign world: each of its four zones has its flooded cavern,
- * the water is still sources with no tick waiting and nothing open is left dry beside it, no lava stands near it, its zones are the
- * biomes of the {@code deepcharter:drowned_deep} tag, and a bore down into a cavern leaves the shaft above it dry. The band's edges,
- * crust and zone biomes are {@link CampaignTerrainTest}'s, and its fill's ore {@code OrePlacementTest}'s.
+ * Server GameTests for layer 4, the Drowned Deep (#2162), a band of the campaign world: each of its four zones has its
+ * flooded cavern, the water is still sources with no tick waiting and nothing open is left dry beside it, no lava
+ * stands near it, its zones are the biomes of the {@code deepcharter:drowned_deep} tag, and a bore down into a cavern
+ * leaves the shaft above it dry. The band's edges, crust and zone biomes are {@link CampaignTerrainTest}'s, and its
+ * fill's ore {@code OrePlacementTest}'s.
  */
 public class DrownedDeepTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrownedDeepTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 6000;
     private static final int LAYER = 4;
-    /** The low corner chunk of the sample, a square of {@link #SAMPLE_CHUNKS} chunks a side: no other campaign test generates it. */
+    /**
+     * The low corner chunk of the sample, a square of {@link #SAMPLE_CHUNKS} chunks a side: no other campaign test
+     * generates it.
+     */
     private static final int SAMPLE_CHUNK = 60;
 
     private static final int SAMPLE_CHUNKS = 3;
@@ -50,8 +55,9 @@ public class DrownedDeepTest {
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "drowned_deep"));
 
     /**
-     * The least share of each zone's cells that are water, top zone first: the Seep's pockets and fissures, the Drowned Road's tunnel,
-     * Black Water's hall and the Basin's. Under about half of what the sample measured, so a cavern that closes fails.
+     * The least share of each zone's cells that are water, top zone first: the Seep's pockets and fissures, the Drowned
+     * Road's tunnel, Black Water's hall and the Basin's. Under about half of what the sample measured, so a cavern that
+     * closes fails.
      */
     private static final double[] MIN_FLOODED = {0.01, 0.03, 0.25, 0.15};
 
@@ -59,9 +65,9 @@ public class DrownedDeepTest {
     private static final int WATCH_TICKS = 60;
 
     /**
-     * Each zone has its cavern, flooded: a share of its cells water (at least {@link #MIN_FLOODED}), every water cell a still source,
-     * and no air cell left beside the water, so the flood missed nothing a cavern opened. Crate caves are sealed rooms of air and
-     * keep their walls, so none of them touches the water either.
+     * Each zone has its cavern, flooded: a share of its cells water (at least {@link #MIN_FLOODED}), every water cell a
+     * still source, and no air cell left beside the water, so the flood missed nothing a cavern opened. Crate caves are
+     * sealed rooms of air and keep their walls, so none of them touches the water either.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void everyZoneHasAFloodedCavernOfStillWater(GameTestHelper helper) {
@@ -88,8 +94,11 @@ public class DrownedDeepTest {
                     }
                     for (Direction side : Direction.values()) {
                         BlockPos next = pos.relative(side);
-                        if (inSample(next) && next.getY() >= band.minY() && next.getY() <= band.maxY()
-                                && state(level, next).isAir() && dry.size() < 5) {
+                        if (inSample(next)
+                                && next.getY() >= band.minY()
+                                && next.getY() <= band.maxY()
+                                && state(level, next).isAir()
+                                && dry.size() < 5) {
                             dry.add(next.toShortString());
                         }
                     }
@@ -113,8 +122,8 @@ public class DrownedDeepTest {
     }
 
     /**
-     * The flood is written with no fluid tick, as the zone fill's lava is (ADR 0015): no water of the sample has a tick waiting, and
-     * over {@value #WATCH_TICKS} ticks none of it moves.
+     * The flood is written with no fluid tick, as the zone fill's lava is (ADR 0015): no water of the sample has a tick
+     * waiting, and over {@value #WATCH_TICKS} ticks none of it moves.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theFloodWaitsWithNoTick(GameTestHelper helper) {
@@ -140,8 +149,9 @@ public class DrownedDeepTest {
     }
 
     /**
-     * No lava stands within the seal's reach of the water: the lining (siltstone over siltstone, so it seals and lines nothing) turns
-     * lava within its depth plus {@link AirFaceLiningFeature#SEAL_MARGIN} of a cavern to rock, so no lava lights or boils the flood.
+     * No lava stands within the seal's reach of the water: the lining (siltstone over siltstone, so it seals and lines
+     * nothing) turns lava within its depth plus {@link AirFaceLiningFeature#SEAL_MARGIN} of a cavern to rock, so no
+     * lava lights or boils the flood.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void noLavaStandsNearTheWater(GameTestHelper helper) {
@@ -160,8 +170,10 @@ public class DrownedDeepTest {
                     for (Direction side : Direction.values()) {
                         for (int step = 1; step <= reach; step++) {
                             BlockPos near = pos.relative(side, step);
-                            if (inSample(near) && state(level, near).getFluidState().is(Fluids.WATER)) {
-                                throw helper.assertionException(
+                            if (inSample(near)
+                                    && state(level, near).getFluidState().is(Fluids.WATER)) {
+                                throw failure(
+                                        helper,
                                         "lava at %s is %d blocks from the water at %s",
                                         pos.toShortString(),
                                         step,
@@ -178,8 +190,8 @@ public class DrownedDeepTest {
     }
 
     /**
-     * The biome tag the creatures of layer 4 key on (#921, #922) holds every zone of the layer and no other shipped biome, and the
-     * layer's rock is siltstone.
+     * The biome tag the creatures of layer 4 key on (#921, #922) holds every zone of the layer and no other shipped
+     * biome, and the layer's rock is siltstone.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theZonesAreTheDrownedDeepBiomes(GameTestHelper helper) {
@@ -211,9 +223,9 @@ public class DrownedDeepTest {
     }
 
     /**
-     * A bore down through a cavern's roof leaves the shaft above it dry (#2162): water never rises. The roof over the sample's
-     * shallowest water in Black Water is broken from above, a block at a time with every neighbour told, as a drill breaks it; the
-     * water stays where it was and the shaft holds none.
+     * A bore down through a cavern's roof leaves the shaft above it dry (#2162): water never rises. The roof over the
+     * sample's shallowest water in Black Water is broken from above, a block at a time with every neighbour told, as a
+     * drill breaks it; the water stays where it was and the shaft holds none.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aBoreDownIntoACavernLeavesTheShaftAboveDry(GameTestHelper helper) {
@@ -221,8 +233,11 @@ public class DrownedDeepTest {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
             Zones.Span blackWater = Zones.span(band, 2);
-            BlockPos surface = cavernSurface(level, blackWater);
-            expect(helper, surface != null, "Black Water has no water under rock in the sample");
+            @Nullable BlockPos found = cavernSurface(level, blackWater);
+            if (found == null) {
+                throw failure(helper, "Black Water has no water under rock in the sample");
+            }
+            BlockPos surface = found;
             BlockPos top = surface.above();
             BlockPos shaftTop = top.above(5);
             for (BlockPos pos = shaftTop; pos.getY() >= top.getY(); pos = pos.below()) {
@@ -249,7 +264,7 @@ public class DrownedDeepTest {
         });
     }
 
-    /** The highest water cell in {@code span} with at least six rows of rock over it, on the sample's middle columns. */
+    /** The highest water cell in {@code span} with six rows of rock over it, on the sample's middle columns. */
     private static @Nullable BlockPos cavernSurface(ServerLevel level, Zones.Span span) {
         int margin = 8;
         for (int y = span.high() - 6; y >= span.low(); y--) {

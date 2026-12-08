@@ -146,12 +146,12 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **What a deep crate holds**, from its layer's table (`loot_table/crates/deep_layer_<n>.json`), so value scales by layer:
 
-| | Layer 1 | Layer 2 | Layer 3 |
-|---|---|---|---|
-| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts |
-| Survey slip | 35% | 40% | 45% |
-| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 |
-| A wax cylinder | 8% | 8% | 8% |
+| | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+|---|---|---|---|---|
+| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts | as layer 3 |
+| Survey slip | 35% | 40% | 45% | 50% |
+| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 | 12%, tier 3 (the units stop there) |
+| A wax cylinder | 8% | 8% | 8% | 8% |
 
 The cylinder share is flat on purpose: a recording is lore, not value, so a deeper crate pays in units and slips, not in songs.
 
@@ -3376,20 +3376,22 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a hazard's chance is of the rock that is not ore.
 
-**Light and fog.** Each zone sets its own through biome attributes: fog and sky the same colour, darker with depth, Black Water darkest and closest (2 to 24 blocks). Each zone's water fog is a stated colour with one channel exactly 0, so the eyes' adjustment under water never lifts it toward a full channel (#1213), and each zone tints its water blocks to match (`water_color`). The Seep, the Drowned Road and the Basin borrow layer 2's drone and music; Black Water is silent, as the Quiet is.
+**Light and fog.** Each zone sets its own through biome attributes: fog and sky the same colour, darker with depth, Black Water darkest and closest (2 to 24 blocks). Each zone's water fog is a stated colour whose red is exactly 0, as the Quiet's above it is, so the eyes' adjustment under water never lifts it toward a full channel and no zone edge lifts it either (#1213, ADR 0062's note of #1187); it ends where the zone's air fog ends. Each zone tints its water blocks to match its rock (`water_color`). The Seep, the Drowned Road and the Basin borrow layer 2's drone and music; Black Water is silent, as the Quiet is.
 
 | Zone | Fog, distances | Ambient light | Water fog | Water fog end | Water tint |
 |---|---|---|---|---|---|
-| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#100c00` | 20 | `#4a4632` |
-| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 16 | `#2e4a48` |
-| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 10 | `#101820` |
-| the Basin | `#050806`, 3 to 32 | `#050605` | `#020a00` | 14 | `#2a3a26` |
+| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#4a4632` |
+| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#2e4a48` |
+| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#101820` |
+| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#2a3a26` |
 
 **Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
 **Outposts.** Layer 4 asks heat 1, pressure 2, flooding 2 and quake 2 (`RatingTuning`): flooding steps up, and pressure waits for the pod's own pressure ladder (#2163). Siltstone is rated 2 on every axis, so it holds in its own layer, as green shale does.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet), no crate caves (a crate cave is carved in solid rock, and a flooded band needs its own rule for one) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+**Crate caves.** Each zone tries for crate caves as the Quiet's do, the Seep less often since it is mostly rock. A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
+
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 

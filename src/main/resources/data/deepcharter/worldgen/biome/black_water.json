@@ -27,7 +27,7 @@
     "minecraft:visual/sun_angle": 180.0,
     "minecraft:visual/sunrise_sunset_color": "#00000000",
     "minecraft:visual/water_fog_color": "#000208",
-    "minecraft:visual/water_fog_end_distance": 10.0
+    "minecraft:visual/water_fog_end_distance": 24.0
   },
   "carvers": [],
   "downfall": 0.0,

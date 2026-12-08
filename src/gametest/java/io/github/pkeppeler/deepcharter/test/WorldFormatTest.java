@@ -85,8 +85,8 @@ public class WorldFormatTest {
     }
 
     /**
-     * The format is the campaign overworld's with layer 4, 4 (#2162, ADR 0059): a world made before the stamp existed, with a colony, is
-     * refused.
+     * The format is the campaign overworld's with layer 4, 4 (#2162, ADR 0059): a world made before the stamp existed,
+     * with a colony, is refused.
      */
     @GameTest
     public void theFormatOfThisBuildIsFourAndAWorldWithNoStampIsRefusedAtIt(GameTestHelper helper) {
