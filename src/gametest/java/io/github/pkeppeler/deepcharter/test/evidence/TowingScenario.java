@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -115,9 +116,14 @@ public class TowingScenario extends EvidenceScenario {
 
     /** The dedicated server's join toasts would cover the screen; its chat lines are waited out (see {@link #CHAT_FADE_TICKS}). */
     private static void clean(ClientGameTestContext context, TwoPlayerServer two) {
-        two.server()
-                .runOnServer(server -> watcher(server.overworld(), two)
-                        .sendOverlayMessage(Component.translatable("message.deepcharter.towing.attached")));
+        two.server().runOnServer(server -> {
+            PodEntity tower =
+                    (PodEntity) Objects.requireNonNull(two.mock().player().getVehicle(), "the mock pilots the tower");
+            PodEntity towed = PodTowing.towed(tower).getFirst();
+            watcher(server.overworld(), two)
+                    .sendOverlayMessage(
+                            Component.translatable("message.deepcharter.towing.attached", PodTowing.nameOf(towed)));
+        });
         context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
