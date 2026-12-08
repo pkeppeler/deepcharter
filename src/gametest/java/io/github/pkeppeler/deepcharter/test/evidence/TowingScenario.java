@@ -139,7 +139,7 @@ public class TowingScenario extends EvidenceScenario {
                         TestEntities.require(server.overworld(), tower).getY());
     }
 
-    /** Builds the slab and the platform, puts the real player on the platform and the mock where the tower will stand. */
+    /** Builds the slab and the platform, puts the real player on the platform and the mock where the tower stands. */
     private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, X - SLAB_WEST, X, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, X - SLAB_WEST, X, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);

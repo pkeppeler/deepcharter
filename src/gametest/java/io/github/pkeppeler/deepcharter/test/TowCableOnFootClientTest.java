@@ -199,7 +199,7 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
                 .orElseThrow();
     }
 
-    /** A stone slab high above the terrain, the real person on it with a cable, the mock where the second pod will stand. */
+    /** A stone slab high above the terrain, the real person on it with a cable, the mock where pod two will stand. */
     private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);

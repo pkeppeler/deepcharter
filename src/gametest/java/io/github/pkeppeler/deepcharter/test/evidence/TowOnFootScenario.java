@@ -135,7 +135,7 @@ public class TowOnFootScenario extends EvidenceScenario {
                 .orElseThrow();
     }
 
-    /** A stone slab high above the terrain, the real player on it with a cable, the mock where the first pod will stand. */
+    /** A stone slab high above the terrain, the real player on it with a cable, the mock where pod A will stand. */
     private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);

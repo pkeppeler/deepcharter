@@ -66,7 +66,7 @@ final class TowStage {
         level.getScoreboard().addPlayerToTeam(two.mock().player().getScoreboardName(), team);
     }
 
-    /** Puts the mock pilot at {@code at}, facing south, where {@link #pair} seats it; call ClientWait.arrived before pair. */
+    /** Puts the mock pilot at {@code at}, facing south, where {@link #pair} seats it after ClientWait.arrived. */
     static void placePilot(ServerLevel level, TwoPlayerServer two, Vec3 at) {
         two.mock().teleportTo(level, at, SOUTH, 0);
     }
