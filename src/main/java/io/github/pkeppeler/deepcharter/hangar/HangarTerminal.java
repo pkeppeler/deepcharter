@@ -110,6 +110,12 @@ public final class HangarTerminal {
         ARMED.values().removeIf(armed -> armed.pod().equals(pod));
     }
 
+    /** Moves the player's first press on Write Off, if they made one, to just past its window, as if it had lapsed. */
+    // test-seam: the window is thirty seconds and a hangar test runs in one tick, inside a hangar record of its own
+    public static void lapseArming(UUID player) {
+        ARMED.computeIfPresent(player, (id, armed) -> new Armed(armed.pod(), armed.at() - ARM_WINDOW_TICKS - 1));
+    }
+
     static void register() {
         TerminalActions.register(TYPE, ASSEMBLE_MOLE, HangarTerminal::assembleMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
@@ -539,7 +545,8 @@ public final class HangarTerminal {
         if (wreck == null) {
             return refuse("not_your_place");
         }
-        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty()) {
+        // The scrap ends the wreck with whatever it still holds, so a hold, strongbox or pack it cannot read waits.
+        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty() || !Wrecks.isPackReadable(wreck)) {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.

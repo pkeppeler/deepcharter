@@ -979,6 +979,134 @@ public class MoleSlotTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void aScrapRefusesAWreckWhosePackItCannotReadAndThePackSurvives(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MockPlayer owner = member(helper, "Unreadable Scrapper");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, RICH);
+                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    bringHome(helper, mole);
+                    mole.damageHull(mole.maxHull());
+                    // Only a downgrade makes this: a pack saved by a later build, which this one cannot read.
+                    CompoundTag raw = new CompoundTag();
+                    raw.putString("future", "pack");
+                    mole.setAttached(WreckRegistry.PACK, new Versioned.Unreadable<>(raw));
+
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.SCRAP_WRECK),
+                            "scrapping a wreck whose pack cannot be read");
+                    told.add(new Told(owner, "wreck_unreadable", "the scrap of an unreadable pack"));
+                    expect(
+                            helper,
+                            !mole.isRemoved()
+                                    && mole.getAttached(WreckRegistry.PACK)
+                                            instanceof Versioned.Unreadable<WreckPack> kept
+                                    && kept.raw().equals(raw)
+                                    && data(helper).slotHolding(mole.getUUID()).isPresent(),
+                            "the refused scrap leaves the wreck, its unreadable pack as it was read, and the place");
+                    mole.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    /** True when the console shows the player's write-off armed while nothing is charged and nothing is filed. */
+    private static boolean armedOnly(GameTestHelper helper, MockPlayer owner, BlockPos console, long funds) {
+        HangarView view =
+                HangarTerminal.view(server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console);
+        return view.armedTicksLeft() > 0
+                && balance(helper, owner) == funds
+                && data(helper)
+                        .slotOf(owner.player().getUUID())
+                        .orElseThrow()
+                        .writeOff()
+                        .isEmpty();
+    }
+
+    /**
+     * Each guard on the write-off's charge (#1697): a first press only arms; a restore forgets it, so the same pod
+     * wrecked again inside the window needs two presses anew; a lapsed press arms again; and a press armed for one
+     * wreck never files the next.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void eachWreckNeedsItsOwnTwoWriteOffPressesInsideTheWindow(GameTestHelper helper) {
+        List<Told> told = new ArrayList<>();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MockPlayer owner = member(helper, "Arming Owner");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, RICH);
+                    PodEntity first = assemble(helper, before, owner, console, "the first Mole");
+                    bringHome(helper, first);
+                    first.damageHull(first.maxHull());
+
+                    long funds = balance(helper, owner);
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the first press");
+                    expect(
+                            helper,
+                            armedOnly(helper, owner, console, funds),
+                            "one press arms, charges and files nothing");
+
+                    // HangarTerminal.disarm: a restore forgets the press, so the same pod wrecked again needs two.
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.RESTORE_WRECK), "the restore");
+                    expect(helper, !Wrecks.isWreck(first), "the restored Mole works");
+                    first.damageHull(first.maxHull());
+                    funds = balance(helper, owner);
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            "a press on the same pod wrecked again inside the window");
+                    expect(
+                            helper,
+                            armedOnly(helper, owner, console, funds),
+                            "after a restore and a new wreck, a single press arms again instead of filing");
+
+                    // The window: a press after it lapses arms again.
+                    HangarTerminal.lapseArming(owner.player().getUUID());
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            "a press after the window lapsed");
+                    expect(helper, armedOnly(helper, owner, console, funds), "a press after the window lapses re-arms");
+
+                    // Armed(pod, at): a press armed for one wreck never files another, though the window is open.
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping it");
+                    PodEntity second = assemble(helper, before, owner, console, "the second Mole");
+                    bringHome(helper, second);
+                    second.damageHull(second.maxHull());
+                    funds = balance(helper, owner);
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            "a press on a new wreck while the old one's press is armed");
+                    expect(
+                            helper,
+                            armedOnly(helper, owner, console, funds),
+                            "the press armed for the scrapped wreck does not file the new one");
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expect(
+                            helper,
+                            funds - balance(helper, owner) == HangarTuning.DEFAULT.writeOffCost()
+                                    && data(helper)
+                                            .slotOf(owner.player().getUUID())
+                                            .orElseThrow()
+                                            .writeOff()
+                                            .isPresent(),
+                            "the second press inside the window files the write-off and charges it");
+                    second.discard();
+                    clearFloor(helper);
+                    finish(helper, told);
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void aWriteOffOfTheFirstBuildsShapeStillDecodes(GameTestHelper helper) {
         UUID player = UUID.randomUUID();
         UUID pod = UUID.randomUUID();

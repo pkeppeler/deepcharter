@@ -129,6 +129,14 @@ public final class Wrecks {
                 .anyMatch(entry -> recipient(server, entry.pilot(), fallback).isEmpty());
     }
 
+    /**
+     * False when the wreck's saved pack is of a version this build cannot read: {@link #packHasNoRecipient} and
+     * {@link #returnPack} then see no stacks, though the pack may hold some. Logs once, never throws.
+     */
+    public static boolean isPackReadable(PodEntity pod) {
+        return Versioned.readable(pod, WreckRegistry.PACK).isPresent();
+    }
+
     /** The player who gets a pilot's stacks: the pilot if online and alive, else the fallback. */
     private static Optional<ServerPlayer> recipient(
             MinecraftServer server, UUID pilot, Optional<ServerPlayer> fallback) {
