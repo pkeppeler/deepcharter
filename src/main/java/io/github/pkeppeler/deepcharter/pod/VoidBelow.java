@@ -116,8 +116,7 @@ public final class VoidBelow {
      * thermal scanner, and when the first gap lands soft: the pod lands on that floor, and this reads on from there.
      */
     public static Optional<Cavity> sensed(PodEntity pod) {
-        List<Cavity> gaps = sensedGaps(pod);
-        return gaps.isEmpty() ? Optional.empty() : Optional.of(gaps.getFirst()).filter(Cavity::landsHard);
+        return sensedGaps(pod).stream().findFirst().filter(Cavity::landsHard);
     }
 
     /**
