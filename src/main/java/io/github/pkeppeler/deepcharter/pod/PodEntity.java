@@ -319,6 +319,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         return isNoGravity() ? 0 : gravity;
     }
 
+    /**
+     * Currents do not push a pod (#2163): water that floods a fresh bore would shove it off its slab each tick and restart
+     * the drill, so the drill bores under water at its dry pace. Water still drags it ({@link PodMovement}).
+     */
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
+    }
+
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
         return getFirstPassenger() instanceof Player player ? player : null;
