@@ -655,7 +655,8 @@ public final class PodTether {
             return InteractionResult.FAIL;
         }
         PodTowing.attach(tower, target);
-        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.attached"));
+        person.sendOverlayMessage(
+                Component.translatable("message.deepcharter.towing.attached_tether", PodTowing.nameOf(target)));
         for (Entity rider : target.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
                 crew.sendOverlayMessage(Component.translatable("message.deepcharter.towing.being_towed"));
