@@ -89,7 +89,13 @@ public final class BadgerWreck {
             LightSync.holdSendUntilLit(level, at);
             pod.setPos(Vec3.atLowerCornerOf(BadgerShrine.at(at, 0, floor.getAsInt(), 0)));
             pod.setHull(0f);
-            if (!level.addFreshEntity(pod)) {
+            if (level.addFreshEntity(pod)) {
+                DeepCharter.LOGGER.info(
+                        "Set the Badger's wreck {} on its shrine at {} in {}",
+                        pod.getUUID(),
+                        pod.blockPosition().toShortString(),
+                        level.dimension().identifier());
+            } else {
                 DeepCharter.LOGGER.error("Could not place the Badger at its shrine: the world refused the entity");
             }
         } catch (RuntimeException e) {

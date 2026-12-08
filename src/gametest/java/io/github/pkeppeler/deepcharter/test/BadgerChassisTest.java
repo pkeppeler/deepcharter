@@ -348,8 +348,9 @@ public class BadgerChassisTest {
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 0 -> {
-                    // The chunk's entities load after its blocks, so the pod is looked for once they are in.
-                    if (!loaded[0] || !level.areEntitiesLoaded(ChunkPos.pack(site.x(), site.z()))) {
+                    // Loaded is not entity ticking: a pod added to a chunk that is only loaded is hidden from an
+                    // entity query until the chunk ticks (#1151), so the pod is looked for once it does.
+                    if (!loaded[0] || !ticking(level, site, quiet)) {
                         return;
                     }
                     firstLoad(helper, level, band, quiet, site);
@@ -366,8 +367,13 @@ public class BadgerChassisTest {
                 }
                 case 2, 5 -> {
                     boolean back = level.getChunkSource().getChunkNow(site.x(), site.z()) != null
-                            && level.areEntitiesLoaded(ChunkPos.pack(site.x(), site.z()));
-                    by[0].await(helper, level, back, () -> "the shrine's chunk did not load again with its entities");
+                            && ticking(level, site, quiet);
+                    by[0].await(
+                            helper,
+                            level,
+                            back,
+                            () -> "reload " + (phase[0] == 2 ? 1 : 2)
+                                    + ": the shrine's chunk did not load again with its entities");
                     if (!back) {
                         return;
                     }
@@ -376,14 +382,18 @@ public class BadgerChassisTest {
                         expect(
                                 helper,
                                 pods.size() == 1,
-                                "after a reload one pod stands on the shrine, %s do",
+                                "reload 1: after a reload one pod stands on the shrine, %s do",
                                 pods.size());
                         pods.getFirst().discard();
                         FarChunks.release(helper, level, site.x(), site.z());
                         by[0] = FarChunks.deadline();
                         phase[0] = 4;
                     } else {
-                        expect(helper, pods.isEmpty(), "a reload brings back no wreck that was taken: %s", pods.size());
+                        expect(
+                                helper,
+                                pods.isEmpty(),
+                                "reload 2: a reload brings back no wreck that was taken: %s",
+                                pods.size());
                         phase[0] = 6;
                         helper.succeed();
                     }
@@ -391,6 +401,12 @@ public class BadgerChassisTest {
                 default -> {}
             }
         });
+    }
+
+    /** Whether the shrine's chunk has its entities in and ticks them, so an entity query sees its pod. */
+    private static boolean ticking(ServerLevel level, ChunkPos site, Zones.Span quiet) {
+        return level.areEntitiesLoaded(ChunkPos.pack(site.x(), site.z()))
+                && level.isPositionEntityTicking(BadgerShrine.at(site, 0, quiet.low(), 0));
     }
 
     /** The checks of the shrine as it first generates. */
@@ -422,7 +438,7 @@ public class BadgerChassisTest {
                     notes(level, site, quiet));
         }
         List<PodEntity> pods = podsOn(level, site, band);
-        expect(helper, pods.size() == 1, "one pod stands on the shrine, %s do", pods.size());
+        expect(helper, pods.size() == 1, "first load: one pod stands on the shrine, %s do", pods.size());
         PodEntity wreck = pods.getFirst();
         expect(
                 helper,
