@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
  * Every ore the mod adds. Value and reference mass are the original game's (dollars, and ore mass in its own unit) up
  * to Einsteinium; {@link #mass()} is the mass in pod units. Cicatrium is not in the original and its numbers are
  * invented: it is layer 2's dearest ore (#1445, user decision), and the Prospector restore takes Einsteinium (#1679).
- * Cobaltium, Fermium and Mendelevium are the ladder past Einsteinium (#1685, ADR 0143): two sale ores a layer, each
+ * Cobaltium, Fermium, Mendelevium and layer 4's Nobelium and Lawrencium (#2162) are the ladder past Einsteinium (#1685, ADR 0143): two sale ores a layer, each
  * price about 1.6 times the one below. The declaration order is the network and save ordinal, so a new ore goes last; a
  * list a player reads by price uses {@link #byPrice()}.
  */
@@ -24,7 +24,9 @@ public enum OreType {
     CICATRIUM("cicatrium", 2500, 2),
     COBALTIUM("cobaltium", 1200, 3),
     FERMIUM("fermium", 3200, 4),
-    MENDELEVIUM("mendelevium", 5000, 5);
+    MENDELEVIUM("mendelevium", 5000, 5),
+    NOBELIUM("nobelium", 8000, 5),
+    LAWRENCIUM("lawrencium", 12500, 6);
 
     /** Read from the values, so a price change reorders it; a tie keeps the declaration order. */
     private static final List<OreType> BY_PRICE = Arrays.stream(values())

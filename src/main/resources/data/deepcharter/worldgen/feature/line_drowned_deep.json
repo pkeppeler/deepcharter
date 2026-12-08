@@ -1,0 +1,10 @@
+{
+  "type": "deepcharter:air_face_lining",
+  "layer": 4,
+  "rock": "deepcharter:siltstone",
+  "lining": "deepcharter:siltstone",
+  "depth": 1,
+  "seals": [
+    "minecraft:lava"
+  ]
+}

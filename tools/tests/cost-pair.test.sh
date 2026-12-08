@@ -138,7 +138,7 @@ same "the base worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr
 run 0
 same "the judge's PAIRS is the default count" "$(grep -vc '^build' "$work/log")" 8
 same "the default worlds are every window and floor and the reference" "$(sed -n 3p "$work/log")" \
-  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor base.tsv wait=600"
+  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor tall_layer tall_layer_floor base.tsv wait=600"
 
 run 1 --pairs 2
 same "a band over: exit 1" "$status" 1

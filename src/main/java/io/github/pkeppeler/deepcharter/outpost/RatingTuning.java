@@ -14,10 +14,11 @@ public record RatingTuning(List<Ratings> layers, int maxLevel) {
     /**
      * (A) Ratings bite from layer 3 (CREATURES section 9: "below layer 2"; the earlier note "rated materials matter from layer 3 on"), so
      * layers 1 and 2 ask nothing. Layer 3 (#972) asks pressure and quake 2 of its huge caverns and heat and flooding 1: green shale, slag
-     * brick and the Company kit hold there, layer 1's packed shale does not.
+     * brick and the Company kit hold there, layer 1's packed shale does not. Layer 4 (#2162) is flooded, so flooding steps to 2; its
+     * pressure waits at 2 for the pod's pressure ladder (#2163). The same blocks hold, and its own siltstone too.
      */
-    public static final RatingTuning DEFAULT =
-            new RatingTuning(List.of(Ratings.NONE, Ratings.NONE, new Ratings(1, 2, 1, 2)), 5);
+    public static final RatingTuning DEFAULT = new RatingTuning(
+            List.of(Ratings.NONE, Ratings.NONE, new Ratings(1, 2, 1, 2), new Ratings(1, 2, 2, 2)), 5);
 
     public RatingTuning {
         layers = List.copyOf(layers);

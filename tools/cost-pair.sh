@@ -68,7 +68,8 @@ fi
 worlds=("$@")
 if [[ ${#worlds[@]} -eq 0 ]]; then
   worlds=(campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor
-    campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor)
+    campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor
+    tall_layer tall_layer_floor)
 fi
 cd "$here"
 if [[ $base_ref == origin/* ]]; then

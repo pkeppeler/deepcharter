@@ -270,6 +270,44 @@
           }
         ]
       }
+    },
+    "nobelium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "drips",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "nobelium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "lawrencium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "coral",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "lawrencium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
     }
   },
   "recipes": {
@@ -662,6 +700,62 @@
       "template": "buried_scrap_overlay",
       "args": {
         "seed": 84994,
+        "variant": 3
+      }
+    },
+    "block/nobelium_ore_overlay_0": {
+      "template": "nobelium_overlay",
+      "args": {
+        "seed": 61436,
+        "variant": 0
+      }
+    },
+    "block/nobelium_ore_overlay_1": {
+      "template": "nobelium_overlay",
+      "args": {
+        "seed": 69355,
+        "variant": 1
+      }
+    },
+    "block/nobelium_ore_overlay_2": {
+      "template": "nobelium_overlay",
+      "args": {
+        "seed": 77274,
+        "variant": 2
+      }
+    },
+    "block/nobelium_ore_overlay_3": {
+      "template": "nobelium_overlay",
+      "args": {
+        "seed": 85193,
+        "variant": 3
+      }
+    },
+    "block/lawrencium_ore_overlay_0": {
+      "template": "lawrencium_overlay",
+      "args": {
+        "seed": 93112,
+        "variant": 0
+      }
+    },
+    "block/lawrencium_ore_overlay_1": {
+      "template": "lawrencium_overlay",
+      "args": {
+        "seed": 101031,
+        "variant": 1
+      }
+    },
+    "block/lawrencium_ore_overlay_2": {
+      "template": "lawrencium_overlay",
+      "args": {
+        "seed": 108950,
+        "variant": 2
+      }
+    },
+    "block/lawrencium_ore_overlay_3": {
+      "template": "lawrencium_overlay",
+      "args": {
+        "seed": 116869,
         "variant": 3
       }
     }

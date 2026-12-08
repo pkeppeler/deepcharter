@@ -1,0 +1,5 @@
+{
+  "type": "deepcharter:flood",
+  "layer": 4,
+  "fluid": "minecraft:water"
+}

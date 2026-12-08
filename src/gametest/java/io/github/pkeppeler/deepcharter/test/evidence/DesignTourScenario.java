@@ -143,8 +143,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The order: handbook and item gallery, the surface by day, dusk and night, the colony, the terminal screens, the pods by day,
  * a dark room (pods lit and unlit, the lampless figure), the HUDs, layer 1, the breach into layer 2, layer 2 and its structures, the
- * last transmissions, then layer 3: a cavern of each zone. Layer 3 comes last, so its chunks generate after every other still is
- * taken and no earlier still changes for it. {@link HollowsTourScenario} shoots the layer 3 stops alone.
+ * last transmissions, then layers 3 and 4: a cavern of each zone, layer 4's under water. The caverns come last, so their chunks
+ * generate after every other still is taken and no earlier still changes for them. {@link HollowsTourScenario} shoots the layer 3 stops alone, {@link DrownedTourScenario}
+ * layer 4's.
  */
 public class DesignTourScenario extends EvidenceScenario {
     private static final int ORBIT_FRAMES = 26;
@@ -186,7 +187,7 @@ public class DesignTourScenario extends EvidenceScenario {
     /** A room carved by the tour, in its dimension. */
     private record LitRoom(ResourceKey<Level> dimension, Box box) {}
 
-    /** A view of a zone of layer 3: the zone's name, and where the camera stands and looks. */
+    /** A view of a zone of a cavern layer (3 or 4): the zone's name, and where the camera stands and looks. */
     private record HollowsView(String zone, Vec3 eye, Vec3 target) {}
 
     private final Arrival<CharterId> charter = new Arrival<>("charter", "setUpCamera() founds it");
@@ -204,7 +205,9 @@ public class DesignTourScenario extends EvidenceScenario {
     enum Stops {
         ALL,
         /** Only layer 3's caverns, after the world, the colony and the camera are set up as for the whole tour. */
-        LAYER_THREE
+        LAYER_THREE,
+        /** Only layer 4's flooded caverns (#2162), set up the same way. */
+        LAYER_FOUR
     }
 
     @Override
@@ -266,10 +269,10 @@ public class DesignTourScenario extends EvidenceScenario {
 
         private void play() {
             EvidenceWorld.pin(ctx, sp);
-            if (stops == Stops.LAYER_THREE) {
+            if (stops != Stops.ALL) {
                 pinTheClient();
                 setUpCamera();
-                layerThree();
+                caverns(stops == Stops.LAYER_THREE ? 3 : 4);
                 return;
             }
             // The handbook and item stills have the HUD under their screen; it is hidden from setUpCamera on.
@@ -290,7 +293,8 @@ public class DesignTourScenario extends EvidenceScenario {
             breachToLayerTwo();
             layerTwo();
             remainingTransmissions();
-            layerThree();
+            caverns(3);
+            caverns(4);
         }
 
         /**
@@ -1366,32 +1370,33 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of layer 3, the Fungal Hollows (#972): from a floor in the zone, across the longest open run, as it is
-         * played and with night vision. In {@link Stops#LAYER_THREE} each still is a frame too, since nothing else frames that run, and each
-         * zone has an air still as well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep (#2162), whose
+         * caverns are under water. From a floor in the zone, across the longest open run, as it is played and with night vision. In a
+         * run of one layer's stops each still is a frame too, since nothing else frames that run, and each zone has an air still as
+         * well.
          */
-        private void layerThree() {
+        private void caverns(int layer) {
             hud(false);
-            serverDo(server -> loadChunks(TestLayers.level(server, 3), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
-            for (int zone = 0; zone < Zones.count(3); zone++) {
+            serverDo(server -> loadChunks(TestLayers.level(server, layer), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
+            for (int zone = 0; zone < Zones.count(layer); zone++) {
                 int index = zone;
-                HollowsView spot = serverGet(server -> hollowsView(TestLayers.level(server, 3), index));
-                String prefix = "layer-3-" + spot.zone().replace('_', '-');
+                HollowsView spot = serverGet(server -> hollowsView(TestLayers.level(server, layer), layer, index));
+                String prefix = "layer-" + layer + "-" + spot.zone().replace('_', '-');
                 serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
-                view(3, spot.eye(), spot.target(), 120);
+                view(layer, spot.eye(), spot.target(), 120);
                 hollowsStill(prefix + "-as-played-no-light");
-                if (stops == Stops.LAYER_THREE) {
+                if (stops != Stops.ALL) {
                     airStill(prefix + "-air");
                 }
                 nightVision();
-                view(3, spot.eye(), spot.target(), 20);
+                view(layer, spot.eye(), spot.target(), 20);
                 hollowsStill(prefix);
             }
         }
 
         /**
          * The view as played once the zone's ambient particles have had {@value #HOLLOWS_AIR_TICKS} ticks to fill it: the Spore Fields'
-         * haze (#972). Settle clears the particles before every still, so the other stills never show them. Only the layer 3 stops shoot
+         * haze (#972). Settle clears the particles before every still, so the other stills never show them. Only a run of one layer's stops shoots
          * it, so the whole tour's stills stay as they were.
          */
         private void airStill(String stillName) {
@@ -1405,19 +1410,19 @@ public class DesignTourScenario extends EvidenceScenario {
 
         private void hollowsStill(String stillName) {
             still(stillName);
-            if (stops == Stops.LAYER_THREE) {
+            if (stops != Stops.ALL) {
                 owner.frame(ctx);
             }
         }
 
         /**
-         * The view of zone {@code zone} of layer 3: from the floor cell near the layer's start column with the longest run of open cells
+         * The view of zone {@code zone} of {@code layer}: from the floor cell near the layer's start column with the longest run of open cells
          * along an axis at eye height, looking along it and a little down. Throws, naming the zone, when the zone has no floor in reach.
          */
-        private static HollowsView hollowsView(ServerLevel level, int zone) {
-            LayerChain.Band band = TestLayers.band(level, 3);
+        private static HollowsView hollowsView(ServerLevel level, int layer, int zone) {
+            LayerChain.Band band = TestLayers.band(level, layer);
             Zones.Span span = Zones.span(band, zone);
-            String name = Zones.of(3, band.minY(), band.height(), span.low())
+            String name = Zones.of(layer, band.minY(), band.height(), span.low())
                     .orElseThrow()
                     .id()
                     .getPath();
@@ -1451,7 +1456,7 @@ public class DesignTourScenario extends EvidenceScenario {
                 }
             }
             if (best == null) {
-                throw new AssertionError("layer 3 has no floor in zone " + name + " within " + reach + " blocks of "
+                throw new AssertionError("layer " + layer + " has no floor in zone " + name + " within " + reach + " blocks of "
                         + LAYER_X + ", " + LAYER_Z);
             }
             Vec3 eye = Vec3.atBottomCenterOf(best).add(0, EYE, 0);
@@ -1459,7 +1464,7 @@ public class DesignTourScenario extends EvidenceScenario {
             return new HollowsView(name, eye, eye.add(ahead).add(0, -HOLLOWS_LOOK * HOLLOWS_DROP, 0));
         }
 
-        /** Nothing to collide with: air, a glowcap, a stalk's cap the camera passes through. */
+        /** Nothing to collide with: air, water, a glowcap, a stalk's cap the camera passes through. */
         private static boolean passable(ServerLevel level, BlockPos pos) {
             return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
         }

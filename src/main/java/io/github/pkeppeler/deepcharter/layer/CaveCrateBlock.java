@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  */
 public final class CaveCrateBlock extends HorizontalDirectionalBlock {
     /** The layer whose crate table the crate rolls: the layers that have crate caves. */
-    public static final IntegerProperty LAYER = IntegerProperty.create("layer", 1, 3);
+    public static final IntegerProperty LAYER = IntegerProperty.create("layer", 1, 4);
 
     CaveCrateBlock(Properties properties) {
         super(properties);

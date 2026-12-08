@@ -43,7 +43,8 @@ final class RockTints {
                 LayerBlocks.PACKED_SHALE,
                 LayerBlocks.BLACK_SHALE,
                 LayerBlocks.GREEN_SHALE,
-                LayerBlocks.BASALT_CORE);
+                LayerBlocks.BASALT_CORE,
+                LayerBlocks.SILTSTONE);
         // A find block (#1659) and buried scrap (#1959) sit in their host as an ore does, so take the wall's tint too.
         Block[] ores = Stream.concat(
                         Stream.concat(

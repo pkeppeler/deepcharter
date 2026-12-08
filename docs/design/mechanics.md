@@ -69,8 +69,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 2 | Shift Change down | Cicatrium | 2,500 | 2 | built |
 | 3 | Spore Fields | Fermium | 3,200 | 4 | built |
 | 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
-| 4 | Black Water | Nobelium | 8,000 | 5 | with layer 4 |
-| 4 | the Basin | Lawrencium | 12,500 | 6 | with layer 4 |
+| 4 | Black Water | Nobelium | 8,000 | 5 | built |
+| 4 | the Basin | Lawrencium | 12,500 | 6 | built |
 | 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
 | 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
 | 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
@@ -91,6 +91,10 @@ The zone is where an ore first places. The looks of all of them are approved; th
 | the Garden | Bronzium to Einsteinium, Cicatrium |
 | the Spore Fields | Silverium to Fermium, Cicatrium |
 | the Quiet | Goldium to Mendelevium, Cicatrium |
+| the Seep | Goldium to Mendelevium, Cicatrium |
+| the Drowned Road | Platinium to Mendelevium, Cicatrium |
+| Black Water | Platinium to Nobelium, Cicatrium |
+| the Basin | Einsteinium to Lawrencium, Cicatrium |
 
 A dropped ore's chance is not handed on: the zone's rock simply holds less of the cheap ore, and the deep zone's haul is dearer per ore and lighter in count.
 
@@ -106,7 +110,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS` (4) and `LAYER_THREE_MEASURED_RUNS`, the per-zone floor that catches a jump in layer 3's income.
 
-**Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
+**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income has no economy bound yet. Catalysts are out of this bundle.
 
 ## Finds (#1659)
 
@@ -3345,6 +3349,49 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 **Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. Drifters and Overgrowth are #975 and #976.
 
 **Open questions.** The Garden and the Spore Fields borrow layer 2's drone and music until layer 3 has its own; the Quiet is silent on purpose.
+
+## The Drowned Deep (#2162, A)
+
+**Problem.** SPEC section 3 makes layer 4 flooded caverns and pressure, and LORE section 11 names its zones: the Seep, the Drowned Road, Black Water and the Basin, whose breach is underwater. The band must stay cheap to generate (ADR 0086), and its water must neither flow on its own nor cost the light engine. The pod under water is [#2163](https://github.com/pkeppeler/deepcharter/issues/2163)'s; this band only has to be reachable.
+
+**The band.** Y -1024 to -769 (256 blocks), under layer 3's floor crust, which is now a real breach. Unbuilt depth is Y -2032 to -1025. Layer 4 has four zones of 64 rows each (`Zones.count`; layers 1 to 3 keep three). The rock is siltstone (`deepcharter:siltstone`), grey art tinted per zone as layers 2 and 3's rock is (`RockTint`): the Seep a wet mud grey-brown, the Drowned Road a dim grey-teal, Black Water a cold steel blue and the Basin a drowned grey-green. The last two are the zone tints the layer 4 ores were approved on. The top 25 rows interbed with layer 3's basalt, as layer 3's top does with layer 2's shale. Its floor crust is drawn from the seed, as layers 2 and 3's are.
+
+**The shape (A).** Each zone has its own cavern, gated to its rows, inside one `y_band` that is sampled only in the band (ADR 0136):
+
+- **The Seep:** rock under a solid roof, cut by small flooded pockets (`cave_cheese` over 0.58) and thin vertical fissures where the water comes down (`|drowned_fissures|` under 0.035).
+- **The Drowned Road:** a flat tunnel 11 rows tall, centred on Y -866, that winds along a ridge of 2D noise (`|drowned_road|` under 0.07), with pockets beside it.
+- **Black Water:** one wide hall about 48 rows tall, its floor and roof moved by 2D noise, with few pillars (pillar noise over 0.6, about as sparse as the Quiet's columns).
+- **The Basin:** a lower hall with more pillars (over 0.42), whose floor runs down to a few rows above the crust, so the breach lies under the water.
+
+**Water.** Every open cell of the band is flooded with still water. `deepcharter:flood` (`FloodFeature`) writes it into the chunk being generated, after the fill and the seal, so it gets no fluid tick, as the zone fill's lava gets none (ADR 0015). Water never rises, so a bore down through a cavern's roof leaves the shaft above it dry; a cut into a cavern lets the water into the cut and down, never up. A room cut later seals its shell against water as against lava (`RoomSeal` replaces every fluid). The seal: the air-face lining runs with siltstone as both its rock and its lining, so it changes no rock and only turns lava within 3 blocks of a cavern to siltstone (`AirFaceLiningFeature.SEAL_MARGIN`), and no lava lights or boils the water.
+
+**Ore and hazards.** The original's rows 203 to 272 in quarters, by ADR 0015's formula carried down, and the new ores by ADR 0143's neighbour rule. Row 260 is where the original's base tier range widens to six, so the Basin's Einsteinium jumps (0.68% of a block, against 0.19% above it), and its new ores follow it: the Basin pays best by far.
+
+| Zone | Sale ores | Cicatrium | Company Rock | Lava | Gas |
+|---|---|---|---|---|---|
+| the Seep | Goldium to Mendelevium | 0.14% | 14% | 6.5% | 6.5% |
+| the Drowned Road | Platinium to Mendelevium | 0.16% | 15% | 7% | 7% |
+| Black Water | Platinium to Nobelium (0.024%) | 0.18% | 16% | 7.5% | 8% |
+| the Basin | Einsteinium to Lawrencium (0.042%) | 0.20% | 17% | 8% | 9% |
+
+The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a hazard's chance is of the rock that is not ore.
+
+**Light and fog.** Each zone sets its own through biome attributes: fog and sky the same colour, darker with depth, Black Water darkest and closest (2 to 24 blocks). Each zone's water fog is a stated colour with one channel exactly 0, so the eyes' adjustment under water never lifts it toward a full channel (#1213), and each zone tints its water blocks to match (`water_color`). The Seep, the Drowned Road and the Basin borrow layer 2's drone and music; Black Water is silent, as the Quiet is.
+
+| Zone | Fog, distances | Ambient light | Water fog | Water fog end | Water tint |
+|---|---|---|---|---|---|
+| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#100c00` | 20 | `#4a4632` |
+| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 16 | `#2e4a48` |
+| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 10 | `#101820` |
+| the Basin | `#050806`, 3 to 32 | `#050605` | `#020a00` | 14 | `#2a3a26` |
+
+**Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
+
+**Outposts.** Layer 4 asks heat 1, pressure 2, flooding 2 and quake 2 (`RatingTuning`): flooding steps up, and pressure waits for the pod's own pressure ladder (#2163). Siltstone is rated 2 on every axis, so it holds in its own layer, as green shale does.
+
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet), no crate caves (a crate cave is carved in solid rock, and a flooded band needs its own rule for one) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+
+**Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
 ## Suit timer and habitable outposts (#993, A)
 

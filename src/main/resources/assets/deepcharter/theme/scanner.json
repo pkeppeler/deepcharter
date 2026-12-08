@@ -34,6 +34,8 @@
   "cobaltiumOreMarkColor": "#4A7CFF",
   "fermiumOreMarkColor": "#FF58B4",
   "mendeleviumOreMarkColor": "#C4FF3A",
+  "nobeliumOreMarkColor": "#AC6CFF",
+  "lawrenciumOreMarkColor": "#FF7444",
   "findGlintTintColor": "#A09B30FF",
   "findGlintColor": "#FFFFFFFF",
   "claim_tools_findMarkColor": "#FF5FBF8F",

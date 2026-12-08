@@ -32,6 +32,7 @@
     "deepcharter:contract_terminal",
     "deepcharter:green_shale",
     "deepcharter:slag_brick",
+    "deepcharter:siltstone",
     "deepcharter:window_glass"
   ]
 }

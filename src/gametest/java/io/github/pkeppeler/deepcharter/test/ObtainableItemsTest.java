@@ -807,7 +807,9 @@ public class ObtainableItemsTest {
                 "fossils_find",
                 "goldium_ore",
                 "ironium_ore",
+                "lawrencium_ore",
                 "mendelevium_ore",
+                "nobelium_ore",
                 "platinium_ore",
                 "silverium_ore")) {
             why.put(ore, ORE_BLOCK);

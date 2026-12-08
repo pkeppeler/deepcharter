@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.CaveOreFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.FloodFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.CrateCaveFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.GrainedCrustPass;
@@ -44,6 +45,7 @@ public final class LayerRegistry {
         LayerRowsPlacement.register();
         InChunkOffsetPlacement.register();
         AirFaceLiningFeature.register();
+        FloodFeature.register();
         ClaimShaftFeature.register();
         CaveOreFeature.register();
         CrateCaveFeature.register();

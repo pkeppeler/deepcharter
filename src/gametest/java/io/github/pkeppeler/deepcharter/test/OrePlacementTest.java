@@ -294,6 +294,13 @@ public class OrePlacementTest {
         helper.succeed();
     }
 
+    /**
+     * The layers that have no find kind yet, each with why: their zones hold no finds. A layer that gains a kind fails until it is
+     * taken off.
+     */
+    private static final Map<Integer, String> LAYERS_WITHOUT_FINDS =
+            Map.of(4, "layer 4's find kind (#1659: each layer brings its own) has no issue yet; #2162 builds the band");
+
     /** A zone holds at least this many deep crates (#1653) in the sampled chunks: a crate cave holds 2 or 3. */
     private static final int MIN_CRATES_PER_ZONE = 4;
 
@@ -374,6 +381,14 @@ public class OrePlacementTest {
                                 FindBlocks.layerOf(kind));
                     }
                     finds += count;
+                }
+                if (LAYERS_WITHOUT_FINDS.containsKey(layer)) {
+                    int of = layer;
+                    if (finds > 0 || Arrays.stream(FindKind.values()).anyMatch(kind -> FindBlocks.layerOf(kind) == of)) {
+                        off.add("%s: layer %d has a find kind now, so take it off LAYERS_WITHOUT_FINDS"
+                                .formatted(ZONE_NAMES[zone], layer));
+                    }
+                    continue;
                 }
                 int slabs = FindsTest.runAt(layer).slabs();
                 double reach = (double) area.columns() * (area.rows() + slabs);

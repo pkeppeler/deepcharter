@@ -39,6 +39,9 @@ import org.jspecify.annotations.Nullable;
  * neighbours have already grown: a stalk a neighbour grew into a cave still leaves the cave open. A chunk changes only its own blocks and
  * reads its neighbours' across its sides.
  *
+ * <p>A lining that is the rock itself only seals: layer 4 (#2162) keeps its siltstone plain and uses the lining to turn lava near its
+ * flooded caverns to rock, so no lava lights the water.
+ *
  * <p>Like the zone fill it runs once per chunk, placed in each zone biome of the layer with no placement modifiers. It first reads which
  * cells are open, in the chunk and as far into its neighbours as a seal reaches, a section at a time and skipping sections with nothing
  * open, then lines the rock of the chunk's sections from those cells. Reading each rock block's neighbours one at a time through the
@@ -128,7 +131,8 @@ public record AirFaceLiningFeature(int layer, Block rock, Block lining, int dept
                     for (int z = 0; z < 16; z++) {
                         BlockState state = section.getBlockState(x, y & 15, z);
                         boolean seal = seals(state);
-                        if (!seal && !state.is(rock)) {
+                        // A lining of the rock itself (layer 4's seal, #2162) changes no rock: only its seals.
+                        if (!seal && (!state.is(rock) || rock == lining)) {
                             continue;
                         }
                         if (open.near(x, y, z, depth)) {
