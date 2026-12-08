@@ -62,8 +62,8 @@
       "max_row": 60,
       "min_crates": 2,
       "max_crates": 3,
-      "chance": 0.4,
-      "tries": 8,
+      "chance": 0.8,
+      "tries": 24,
       "half_width": 2,
       "half_height": 1
     },
@@ -73,8 +73,8 @@
       "max_row": 124,
       "min_crates": 2,
       "max_crates": 3,
-      "chance": 0.4,
-      "tries": 8,
+      "chance": 0.6,
+      "tries": 16,
       "half_width": 2,
       "half_height": 1
     },
@@ -84,8 +84,8 @@
       "max_row": 188,
       "min_crates": 2,
       "max_crates": 3,
-      "chance": 0.25,
-      "tries": 2,
+      "chance": 0.4,
+      "tries": 5,
       "half_width": 2,
       "half_height": 1
     },
@@ -95,8 +95,8 @@
       "max_row": 247,
       "min_crates": 2,
       "max_crates": 3,
-      "chance": 0.3,
-      "tries": 2,
+      "chance": 0.5,
+      "tries": 6,
       "half_width": 2,
       "half_height": 1
     }

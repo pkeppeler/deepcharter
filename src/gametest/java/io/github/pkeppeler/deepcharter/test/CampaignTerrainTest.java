@@ -711,13 +711,17 @@ public class CampaignTerrainTest {
         }
     }
 
-    /** The rows of every {@code deepcharter:y_band} in a density function, as {@code min..max_exclusive}. */
+    /**
+     * The rows of every outermost {@code deepcharter:y_band} in a density function, as {@code min..max_exclusive}: a
+     * band's own gates inside it (layer 4's zones) are its business, not the band table's.
+     */
     private static void collectYBands(JsonElement node, List<String> out) {
         if (node.isJsonObject()) {
             JsonObject object = node.getAsJsonObject();
             if (object.has("type") && object.get("type").getAsString().equals("deepcharter:y_band")) {
                 out.add(object.get("min_inclusive").getAsInt() + ".."
                         + object.get("max_exclusive").getAsInt());
+                return;
             }
             object.entrySet().forEach(entry -> collectYBands(entry.getValue(), out));
         } else if (node.isJsonArray()) {
