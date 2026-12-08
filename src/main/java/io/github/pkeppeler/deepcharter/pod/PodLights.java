@@ -174,8 +174,7 @@ public final class PodLights {
             return;
         }
         if (state.getValue(LightBlock.WATERLOGGED)) {
-            // The water it displaced comes back as still as it was: no fluid tick on place, no neighbour's shape
-            // updated.
+            // The water it displaced comes back still: no fluid tick on place and no neighbour's shape updated.
             level.setBlock(
                     pos,
                     Blocks.WATER.defaultBlockState(),
