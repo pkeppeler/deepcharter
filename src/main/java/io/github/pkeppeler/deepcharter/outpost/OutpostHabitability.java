@@ -55,14 +55,16 @@ public final class OutpostHabitability {
         return new Status(required.isPresent() && unrated.isEmpty(), blocks[0], unrated.size(), Set.copyOf(shortOn));
     }
 
-    /** The blocks of {@code outpost}'s shell below {@code required} on one of {@link #AXES}: what a crew must replace. */
+    /**
+     * The blocks of {@code outpost}'s shell below {@code required} on one of {@link #AXES}: what a crew must replace.
+     */
     public static List<BlockPos> shortBlocks(BlockGetter level, Outpost outpost, Ratings required) {
         return shortBlocks(level, outpost, Optional.of(required), EnumSet.noneOf(RatingAxis.class), () -> {});
     }
 
     /**
-     * Walks the shell: counts each block in it with {@code counted}, adds the axes it falls short on to {@code shortOn},
-     * and returns the short ones (every block, with no ratings for the depth).
+     * Walks the shell: counts each block in it with {@code counted}, adds the axes it falls short on to {@code
+     * shortOn}, and returns the short ones (every block, with no ratings for the depth).
      */
     private static List<BlockPos> shortBlocks(
             BlockGetter level, Outpost outpost, Optional<Ratings> required, Set<RatingAxis> shortOn, Runnable counted) {

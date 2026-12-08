@@ -382,7 +382,10 @@ public class BandReadersTest {
                 }));
     }
 
-    /** The surface band has no floor for the kit, and layer 2's floor is served from layer 1's, so each refusal names its own cause. */
+    /**
+     * The surface band has no floor for the kit, and layer 2's floor is served from layer 1's, so each refusal names
+     * its own cause.
+     */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
     public void theKitIsRefusedOnTheSurfaceBandAndInLayer2(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

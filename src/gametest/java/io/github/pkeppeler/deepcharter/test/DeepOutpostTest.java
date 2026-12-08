@@ -70,7 +70,9 @@ public class DeepOutpostTest {
         return kit.useOn(new UseOnContext(hall.player(), InteractionHand.MAIN_HAND, hit));
     }
 
-    /** The kit at height {@code y} is refused with {@code key}; nothing there needs carving, as the band decides first. */
+    /**
+     * The kit at height {@code y} is refused with {@code key}; nothing there needs carving, as the band decides first.
+     */
     private static void expectRefusal(GameTestHelper helper, Hall hall, int y, String key, String where) {
         Optional<Component> refusal =
                 OutpostBuilder.build(hall.player(), hall.level(), new BlockPos(7280, y, 7400), Direction.UP);
