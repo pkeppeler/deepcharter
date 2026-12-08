@@ -183,7 +183,8 @@ public final class Hangar {
     /**
      * Takes the write-offs that are due at game time {@code now}: frees the place, and destroys the wreck with its
      * parts and cargo, without a drop. A wreck that is not loaded is condemned and destroyed when it loads ({@link
-     * #onLoad}). One bad record never stops the rest.
+     * #onLoad}). A wreck that holds data this build cannot read is not destroyed: its write-off is held back, with the
+     * place held, until a check finds the wreck loaded and readable (#2118). One bad record never stops the rest.
      */
     public static void settleWriteOffs(MinecraftServer server, long now) {
         Optional<HangarData> data = HangarData.readable(server);
@@ -200,6 +201,19 @@ public final class Hangar {
                 // Destroy first and free the place after, so a step that fails leaves the place held and the write-off
                 // due again.
                 Optional<PodEntity> pod = podOf(server, slot.pod());
+                if (pod.isPresent() && Wrecks.holdsUnreadable(pod.get())) {
+                    // Saved held back, so the place stays held while the wreck is unloaded and after a restart.
+                    if (data.get().holdBackWriteOff(slot.pod())) {
+                        DeepCharter.LOGGER.warn(
+                                "The write-off of wreck {} of player {} waits: its hold, strongbox or pack is of a version this build cannot read",
+                                slot.pod(),
+                                slot.player());
+                    }
+                    continue;
+                }
+                if (pod.isEmpty() && slot.writeOff().orElseThrow().heldBack()) {
+                    continue;
+                }
                 if (pod.isPresent()) {
                     keepStrongbox(pod.get());
                     pod.get().discard();
@@ -270,9 +284,9 @@ public final class Hangar {
         }
     }
 
-    private static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
-        // entity-query: a miss means the Mole is not loaded, which both callers handle: completeFounding waits for its
-        // ENTITY_LOAD and derelict reports it unloaded
+    static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
+        // entity-query: a miss means the Mole is not loaded, which every caller handles: completeFounding waits for its
+        // ENTITY_LOAD, derelict reports it unloaded, and a write-off of a wreck not loaded files and is checked later
         return Optional.ofNullable(server.overworld().getEntity(id))
                 .filter(PodEntity.class::isInstance)
                 .map(PodEntity.class::cast);
@@ -471,6 +485,12 @@ public final class Hangar {
         // A pod registered before the hangar recorded every registration is recorded when it loads.
         PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
         if (data.get().isCondemned(pod.getUUID())) {
+            if (Wrecks.holdsUnreadable(pod)) {
+                DeepCharter.LOGGER.warn(
+                        "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
+                        pod.getUUID());
+                return;
+            }
             keepStrongbox(pod);
             pod.discard();
             data.get().forgetCondemned(pod.getUUID());

@@ -31,10 +31,12 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     private static final int FIRST_VERSION = 1;
     /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
     private static final int SECOND_VERSION = 2;
+    /** The version before a write-off could be held back (#2118): it reads as none held back. */
+    private static final int THIRD_VERSION = 3;
 
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
@@ -57,13 +59,22 @@ public final class HangarData extends SavedData {
      * @param payer the charter that paid for it, to be refunded if the wreck is restored first; empty for a filing read
      *              from the earlier shape (a bare due time), which has nobody to refund
      * @param paid  what it cost, in dollars
+     * @param heldBack the wreck was found, when the write-off was due, to hold data of a version this build cannot
+     *              read (#2118): the write-off waits, with the place held, until the wreck is found readable, also
+     *              while it is not loaded
      */
-    public record WriteOff(long due, Optional<CharterId> payer, long paid) {
+    public record WriteOff(long due, Optional<CharterId> payer, long paid, boolean heldBack) {
         private static final Codec<WriteOff> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Codec.LONG.fieldOf("due").forGetter(WriteOff::due),
                         CharterId.CODEC.optionalFieldOf("payer").forGetter(WriteOff::payer),
-                        Codec.LONG.fieldOf("paid").forGetter(WriteOff::paid))
+                        Codec.LONG.fieldOf("paid").forGetter(WriteOff::paid),
+                        Codec.BOOL.optionalFieldOf("held_back", false).forGetter(WriteOff::heldBack))
                 .apply(instance, WriteOff::new));
+
+        /** A write-off filed now, not held back. */
+        public WriteOff(long due, Optional<CharterId> payer, long paid) {
+            this(due, payer, paid, false);
+        }
     }
 
     /**
@@ -208,8 +219,10 @@ public final class HangarData extends SavedData {
         }
     }
 
-    private static final Codec<Versioned<State>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, State.BODY, Map.of(FIRST_VERSION, State.BODY, SECOND_VERSION, State.BODY));
+    private static final Codec<Versioned<State>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            State.BODY,
+            Map.of(FIRST_VERSION, State.BODY, SECOND_VERSION, State.BODY, THIRD_VERSION, State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
@@ -338,6 +351,21 @@ public final class HangarData extends SavedData {
             throw new IllegalStateException("pod " + pod + " holds no Mole place to write off");
         }
         changeSlot(pod, slot -> slot.withWriteOff(Optional.of(writeOff)));
+    }
+
+    /**
+     * Records that the write-off filed for {@code pod} waits on data this build cannot read; returns false when it was
+     * held back already, or none is filed.
+     */
+    boolean holdBackWriteOff(UUID pod) {
+        Optional<WriteOff> filed = slotHolding(pod).flatMap(Slot::writeOff);
+        if (filed.isEmpty() || filed.get().heldBack()) {
+            return false;
+        }
+        WriteOff held = filed.get();
+        changeSlot(
+                pod, slot -> slot.withWriteOff(Optional.of(new WriteOff(held.due(), held.payer(), held.paid(), true))));
+        return true;
     }
 
     /** Takes back a filed write-off: it never takes effect. A pod with none changes nothing. */
