@@ -334,10 +334,10 @@ public final class ScannerHud {
     }
 
     /**
-     * What the scanner points at (#1878), over its cells: first the gaps under the pod (#1392), then the perk's finds and the first colony's vault ({@link
-     * ScanSlice#marks}), and on a pod with a fossil sensor what the passive listener hears, with the nearest one's kind
-     * and distance named at the bottom of {@code shown}. A mark beyond what shows is drawn at the edge of {@code
-     * shown}, so it points the way.
+     * What the scanner points at (#1878), over its cells: first the gaps under the pod (#1392), then the perk's finds
+     * and the first colony's vault ({@link ScanSlice#marks}), and on a pod with a fossil sensor what the passive
+     * listener hears, with the nearest one's kind and distance named at the bottom of {@code shown}. A mark beyond what
+     * shows is drawn at the edge of {@code shown}, so it points the way.
      */
     private static void drawMarks(
             GuiGraphicsExtractor graphics,
