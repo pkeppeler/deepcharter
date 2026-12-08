@@ -51,6 +51,7 @@ public class TowingScenario extends EvidenceScenario {
     private static final double DRILL_DEPTH = 5;
     /** The watcher starts level with the tower and then follows it along the slab, so both pods stay in the frame while they drive. */
     private static final double WATCH_START_Z = Z - 4.5;
+
     private static final Vec3 TOWER_AT = new Vec3(X - 0.5, FLOOR_Y, WATCH_START_Z);
     /** Where the drive ends, over the shaft the tower bores. */
     private static final double WATCH_SHAFT_Z = WATCH_START_Z + DRIVE_BLOCKS;
