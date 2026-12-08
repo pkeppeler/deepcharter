@@ -12,7 +12,8 @@
 # and is kept, the worktree is not). Last, tools/cost_pair.py judges the pools (its header says how). N defaults to
 # cost_pair.PAIRS, the fewest the judge takes, and must be even.
 #
-# Worlds: none means every band's window and floor and the reference (tall_layer and its floor), in both trees. The
+# Worlds: none means every band's window and floor and the reference (tall_layer and its floor), in both trees; a tree
+# runs only the worlds its CampaignCostTest names, so a new band's window runs in the branch alone. The
 # reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every band. Each band needs
 # its floor.
 #
@@ -132,13 +133,26 @@ cut_to() {
   mv "$1.tmp" "$1"
 }
 
+# tree_worlds <tree dir>: sets $run_worlds to the worlds of this session that the tree's CampaignCostTest names, so
+# the base of a PR that adds a band runs without the new band's window (the judge holds a band only the branch has to
+# the new-band bar). A tree with no CampaignCostTest (a test repo) takes every world.
+cost_test=src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
+tree_worlds() {
+  local w
+  run_worlds=()
+  for w in "${worlds[@]}"; do
+    if [[ ! -e $1/$cost_test || $(<"$1/$cost_test") == *"\"$w\""* ]]; then run_worlds+=("$w"); fi
+  done
+}
+
 loaded=
 run_one() { # run_one <side> <tree dir> <pool file>: sets $loaded when cost-run.sh marked the run LOADED
   local before after status=0 log
+  tree_worlds "$2"
   before=$(lines "$3")
   log=$(mktemp)
   run_child env DEEPCHARTER_COST_WAIT="${DEEPCHARTER_COST_WAIT:-600}" DEEPCHARTER_CAMPAIGN_COST_POOL="$3" \
-    "$2/tools/cost-run.sh" campaign "$rounds" "${worlds[@]}" >"$log" 2>&1 || status=$?
+    "$2/tools/cost-run.sh" campaign "$rounds" "${run_worlds[@]}" >"$log" 2>&1 || status=$?
   cat "$log"
   grep -qE '^\[cost-run\] .*\(LOADED\)' "$log" && loaded=1
   rm -f "$log"

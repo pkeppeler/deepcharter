@@ -6,7 +6,8 @@
 # the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
 # script's PID, then the exit code from the EXIT trap, a signal's code after TERM, `running` left with a dead PID
 # after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
-# once, and a reused or planted (dangling symlink) status or pool file refused. It runs in a temp git repo whose
+# once, a window only the branch's CampaignCostTest names run in the branch alone, and a reused or planted (dangling
+# symlink) status or pool file refused. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -74,6 +75,12 @@ if __name__ == "__main__":
     print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]])
     sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
+# The base's cost test has no layer 4 window; the branch's adds it (a PR that adds a band).
+cost_test=$repo/src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
+mkdir -p "$(dirname "$cost_test")"
+for w in campaign_surface campaign_layer_1 campaign_layer_2 campaign_layer_3 tall_layer; do
+  printf '"%s" "%s_floor"\n' "$w" "$w"
+done >"$cost_test"
 echo base >"$repo/side"
 chmod +x "$repo/tools/cost-run.sh" "$repo/gradlew" "$repo/tools/cost-pair.sh"
 gitc() { git -C "$repo" -c user.email=t@t -c user.name=t "$@"; }
@@ -89,6 +96,7 @@ gitc commit --quiet -m later
 gitc checkout --quiet base
 gitc checkout --quiet -b branch
 echo branch >"$repo/side"
+echo '"campaign_layer_4" "campaign_layer_4_floor"' >>"$cost_test"
 gitc commit --quiet -am branch
 base_sha=$(git -C "$repo" rev-parse base)
 branch_sha=$(git -C "$repo" rev-parse HEAD)
@@ -138,7 +146,9 @@ same "the base worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr
 run 0
 same "the judge's PAIRS is the default count" "$(grep -vc '^build' "$work/log")" 8
 same "the default worlds are every window and floor and the reference" "$(sed -n 3p "$work/log")" \
-  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor tall_layer tall_layer_floor base.tsv wait=600"
+  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor base.tsv wait=600"
+same "a window only the branch's cost test names runs in the branch alone" "$(sed -n 4p "$work/log")" \
+  "branch 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor campaign_layer_4 campaign_layer_4_floor tall_layer tall_layer_floor branch.tsv wait=600"
 
 run 1 --pairs 2
 same "a band over: exit 1" "$status" 1
