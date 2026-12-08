@@ -200,11 +200,7 @@ public final class PodStatusHud {
                 : Optional.empty();
     }
 
-    /**
-     * The warning line shown while a rider's head is under water and the cab leaks (#2163, {@link PodSeals}): why. Too
-     * deep for the hull's seals names the lowest hull tier this chassis fits that seals the depth, or says the pod is
-     * too deep; a hull under the leak share says so. {@link #airLine} under it gives the time left and the action.
-     */
+    /** The warning line while a rider's head is under water and the cab leaks (#2163): the cause and its fix. */
     public static Optional<Component> leakLine(PodEntity pod) {
         if (!PodSeals.riderUnderWater(pod)) {
             return Optional.empty();
@@ -218,10 +214,7 @@ public final class PodStatusHud {
         };
     }
 
-    /**
-     * The depth leak's line for {@code pod} where the depth asks {@code pressure}: the lowest hull tier its chassis
-     * fits that seals it, or that it is too deep for this pod when none does.
-     */
+    /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
     public static Component depthLeakLine(PodEntity pod, int pressure) {
         OptionalInt tier = PodSeals.fittableTierSealing(pod, pressure);
         return tier.isPresent()
@@ -229,11 +222,7 @@ public final class PodStatusHud {
                 : Component.translatable("hud.deepcharter.pod.leak_too_deep");
     }
 
-    /**
-     * The warning line shown while the cab leaks and the pilot's head is under water (#2163): the seconds of air left
-     * at the leak's rate and to leave the water, then DROWNING once it is spent. The cockpit hides vanilla's air
-     * bubbles, so this is where the pilot reads the clock.
-     */
+    /** The air clock under a leak (#2163): the cockpit hides vanilla's bubbles, so seconds left, then DROWNING. */
     public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
         if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
             return Optional.empty();
@@ -249,10 +238,7 @@ public final class PodStatusHud {
         return (int) Math.ceil(player.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
     }
 
-    /**
-     * The air line's colour, stepping up as the air runs out: the hard-landing amber, the burning red at and under
-     * {@link PodWaterTuning#urgentAirSeconds}, and DROWNING blinking red, at the suit gauge's blink.
-     */
+    /** Amber, red at and under {@link PodWaterTuning#urgentAirSeconds}, and blinking red for DROWNING. */
     private static int airColor(LocalPlayer player, HudLook look) {
         if (player.getAirSupply() <= 0) {
             return (player.tickCount / SuitLook.current().blinkTicks()) % 2 == 0
