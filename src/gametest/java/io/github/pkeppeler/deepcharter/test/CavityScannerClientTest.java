@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -13,7 +14,9 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -202,10 +205,58 @@ public class CavityScannerClientTest implements FabricClientGameTest {
         } else if (drawn.get().box().width() != client.font.width(label)) {
             problems.add("the label '" + label + "' " + where + " is cut: "
                     + drawn.get().box());
+        } else {
+            problems.addAll(
+                    placementProblems(client, seated, where, label, drawn.get().box()));
         }
         int edge = ScannerLook.current().cavity().edgeColor();
         if (frame.fills().stream().noneMatch(fill -> fill.color() == edge)) {
             problems.add("the scanner " + where + " edges the fall's cells in the cavity's colour");
+        }
+        return problems;
+    }
+
+    /**
+     * Where the {@code VOID n} label must sit (#1392): at the bottom left of what shows of the map, never beside the
+     * fall, where it hid the cells of the rows the pod digs past (ScannerTiersClientTest's far gold). Its box starts
+     * at the map's left edge plus 2, ends at or above the bottom of what shows, and stays clear of the pod's lane, the
+     * columns within 1 of the pod's. The pod here has no fossil sensor, so no heard line shares the bottom.
+     */
+    private static List<String> placementProblems(
+            Minecraft client, Optional<CockpitLook.Layout> seated, String where, String label, ClientChecks.Box box) {
+        int guiWidth = client.getWindow().getGuiScaledWidth();
+        int guiHeight = client.getWindow().getGuiScaledHeight();
+        ScanArea area = ScannerTuning.DEFAULT.area(ScannerTuning.DEFAULT.cavityTier());
+        int shownX;
+        int shownBottom;
+        int laneLeft;
+        int laneRight;
+        if (seated.isPresent()) {
+            Decal window = seated.get().scanner();
+            int cell = ScannerHud.windowCellSize(window, area);
+            shownX = window.left(guiWidth);
+            shownBottom = window.top(guiHeight) + window.height();
+            laneLeft = ScannerHud.windowCellLeft(guiWidth, window, area, -1);
+            laneRight = ScannerHud.windowCellLeft(guiWidth, window, area, 1) + cell;
+        } else {
+            int cell = ScannerHud.cellSize(guiWidth, guiHeight, area);
+            shownX = ScannerHud.cellLeft(guiWidth, guiHeight, area, -area.halfWidth());
+            shownBottom = ScannerHud.cellTop(guiWidth, guiHeight, area, area.up()) + area.rows() * cell;
+            laneLeft = ScannerHud.cellLeft(guiWidth, guiHeight, area, -1);
+            laneRight = ScannerHud.cellLeft(guiWidth, guiHeight, area, 1) + cell;
+        }
+        List<String> problems = new ArrayList<>();
+        if (box.x() != shownX + 2) {
+            problems.add("the label '%s' %s starts at the map's left edge plus 2, x %d: it is at %s"
+                    .formatted(label, where, shownX + 2, box));
+        }
+        if (box.y() + box.height() > shownBottom) {
+            problems.add("the label '%s' %s ends at or above the map's bottom, y %d: it is at %s"
+                    .formatted(label, where, shownBottom, box));
+        }
+        if (box.x() < laneRight && box.x() + box.width() > laneLeft) {
+            problems.add("the label '%s' %s stays clear of the pod's lane, x %d to %d: it is at %s"
+                    .formatted(label, where, laneLeft, laneRight, box));
         }
         return problems;
     }
