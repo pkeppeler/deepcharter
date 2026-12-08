@@ -77,7 +77,7 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
 
     /**
      * How near the drawn pod must be to the place it glides to, {@link #SNAP_TICKS} ticks after the client takes a teleport of a pod
-     * still being driven: measured 0.2 with the snap held to arrival, 10.0 with a snap that ends once the moves that follow find the pod
+     * still being driven: measured 0.2 to 0.9 with the snap held to arrival, 10.0 with a snap that ends once the moves that follow find the pod
      * within {@code snapGap}, and 18.7 with no snap.
      */
     private static final double DRIVING_TELEPORT_TOLERANCE = 3.0;
