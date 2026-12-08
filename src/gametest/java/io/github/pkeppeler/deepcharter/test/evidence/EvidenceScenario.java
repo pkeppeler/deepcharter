@@ -307,7 +307,10 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         return TERMINAL_PACING;
     }
 
-    /** Records a frame every {@link Pacing#ticksPerFrame} ticks until {@code done}, for at most {@link Pacing#typingFrames}. */
+    /**
+     * Records a frame every {@link Pacing#ticksPerFrame} ticks until {@code done}, for at most
+     * {@link Pacing#typingFrames}.
+     */
     protected final void typeOut(ClientGameTestContext context, BooleanSupplier done) {
         Pacing pacing = pacing();
         for (int i = 0; i < pacing.typingFrames() && !done.getAsBoolean(); i++) {

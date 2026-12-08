@@ -3,8 +3,8 @@ package io.github.pkeppeler.deepcharter.test.support;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The yaw and pitch, in degrees, of a look along a direction, as {@code teleportTo}, {@code setYRot} and {@code setXRot}
- * take them: yaw 0 faces south (+Z), and a positive pitch looks down.
+ * The yaw and pitch, in degrees, of a look along a direction, as {@code teleportTo}, {@code setYRot} and
+ * {@code setXRot} take them: yaw 0 faces south (+Z), and a positive pitch looks down.
  */
 public record Aim(float yaw, float pitch) {
     /** The look along {@code direction}. */
