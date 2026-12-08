@@ -2,11 +2,16 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.clock.ClockInstance;
 import net.minecraft.world.clock.ServerClockManager;
 import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.level.storage.ServerLevelData;
 
-/** The one way a server test writes a world clock; {@code gradle/gametest.gradle.kts} fails the build for a direct write elsewhere. */
+/**
+ * The one way a server test writes a world clock or the game time; {@code gradle/gametest.gradle.kts} fails the build
+ * for a direct write elsewhere.
+ */
 public final class TestClocks {
     private TestClocks() {}
 
@@ -26,6 +31,22 @@ public final class TestClocks {
         } finally {
             clocks.setTotalTicks(clock, originalTicks);
             clocks.setPaused(clock, originalPaused);
+        }
+    }
+
+    /**
+     * Runs {@code body} with {@code level}'s game time set to {@code ticks}, then puts it back. Call it on the server
+     * thread: every arming window, due time and cooldown reads the game time, so the set and the restore happen on the
+     * caller's tick and no other test sees it move.
+     */
+    public static void atGameTime(ServerLevel level, long ticks, Runnable body) {
+        ServerLevelData data = (ServerLevelData) level.getLevelData();
+        long original = data.getGameTime();
+        try {
+            data.setGameTime(ticks);
+            body.run();
+        } finally {
+            data.setGameTime(original);
         }
     }
 }
