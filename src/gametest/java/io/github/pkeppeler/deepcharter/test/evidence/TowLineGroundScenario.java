@@ -5,11 +5,8 @@ import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.PodLegs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
-import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -55,10 +52,7 @@ public class TowLineGroundScenario extends EvidenceScenario {
                 TowStage.placePilot(level, two, TOWER_AT);
             });
             ClientWait.arrived(context, two.server());
-            // The pods go where the mock stands, a chunk that arrived (the real player's) does not cover.
-            for (Vec3 spot : List.of(TOWER_AT, TOWED_AT)) {
-                ClientWait.entityTicking(context, two.server(), MinecraftServer::overworld, BlockPos.containing(spot));
-            }
+            ClientWait.overworldEntityTicking(context, two.server(), TOWER_AT, TOWED_AT);
             two.server()
                     .runOnServer(server -> pods[0] = TowStage.pair(server.overworld(), two, TOWER_AT, TOWED_AT, false));
             UUID tower = pods[0][0];

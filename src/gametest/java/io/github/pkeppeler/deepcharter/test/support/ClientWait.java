@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.TicketStorage;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -165,6 +166,16 @@ public final class ClientWait {
                 "the chunk at " + pos.toShortString() + " to tick entities on the server",
                 () -> server.computeOnServer(srv -> level.apply(srv).isPositionEntityTicking(pos)),
                 () -> server.computeOnServer(srv -> chunkState(level.apply(srv), ChunkPos.containing(pos))));
+    }
+
+    /**
+     * {@link #entityTicking} for the overworld chunk of each spot. Call it after {@link #arrived} for pods that go
+     * where the mock stands, a chunk the real player's arrival does not cover.
+     */
+    public static void overworldEntityTicking(ClientGameTestContext context, TestServerContext server, Vec3... spots) {
+        for (Vec3 spot : spots) {
+            entityTicking(context, server, MinecraftServer::overworld, BlockPos.containing(spot));
+        }
     }
 
     /**

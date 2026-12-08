@@ -24,7 +24,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -70,10 +69,7 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             two.server().runOnServer(server -> build(server.overworld(), two));
             ClientWait.arrived(context, two.server());
-            // The pods go where the mock stands, a chunk that arrived (the real player's) does not cover.
-            for (Vec3 spot : List.of(FIRST_AT, SECOND_AT)) {
-                ClientWait.entityTicking(context, two.server(), MinecraftServer::overworld, BlockPos.containing(spot));
-            }
+            ClientWait.overworldEntityTicking(context, two.server(), FIRST_AT, SECOND_AT);
             Rig rig = two.server().computeOnServer(server -> setUp(server.overworld(), two));
             ClientWait.until(
                     context,
