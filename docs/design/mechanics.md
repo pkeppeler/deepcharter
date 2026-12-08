@@ -3450,6 +3450,53 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 **Open questions.** Whether the refill should grow with capacity once the canister exists; whether a toxin axis should join the air track or stand alone.
 
 
+## The pod under water (#2163, A)
+
+**Problem.** Layer 4, the Drowned Deep ([#2162](https://github.com/pkeppeler/deepcharter/issues/2162)), is flooded caverns, and SPEC section 3 says the pod needs seals there. Nothing in the pod's code handled water. Measured on main before this change, and after it, by `PodUnderWaterTest`: a stock Mole with a tier 2 lights part and its seated pilot, in a carved water room in layer 1 beside a dry twin, dropped 6 blocks onto a stone bed, then driven 20 ticks, flown 20 ticks and drilled 200 ticks (`[pod-water]` lines). All measured.
+
+| What | Dry | In water, before | In water, after |
+|---|---|---|---|
+| Fastest sink | 0.89 blocks a tick | 0.89: no buoyancy and no drag, it fell as in air | 0.32 |
+| Hull after the 6-block drop | 85.6 of 100 | 100: vanilla clears a fall in water, so it never lands hard | 100 |
+| Drive, 20 ticks | 4.0 blocks | 4.0 | 2.4 |
+| Rotor, 20 ticks | rose 6.4 | 6.4 | 5.1 |
+| Drill, 200 ticks | 3.8 blocks down | 3.9 | 3.1: the cutter's pace is the same, the pod sinks into each slab more slowly |
+| Fuel spent | 7.50% | 7.50% | 7.50% |
+| A light block, at rest | yes | none: the light needed an air cell in the pod's column | yes |
+| The seated pilot's air | full | gone in 15 s, then drowning (health 18.8 at 16.5 s; dead at 35 s in a longer run) | full (299 of 300 at worst) |
+
+**The ladder.**
+1. **By hand.** Keep out of the water, or keep the dive short: a leaking cab gives the crew 30 s of air before drowning starts, and the HUD names the leak the moment the pod touches water. Repairing the hull stops a hull leak.
+2. **The hull track.** Each hull tier seals the cab to a pressure rating, the same axis the outposts and the suit read (`RatingTuning`). The stock hull, and every hull a Mole can fit, holds pressure 2: all of layer 3. Tier 3, a Prospector's best, holds 3; tier 5 holds 4 and tier 6, the top, every depth.
+3. **Mastery.** A later chassis (the Badger takes tier 4, the Crawler leans to armour against pressure) seals the deep caverns outright. Limpets (#921) later attack this seal: they crack it, so a sound hull leaks where they cling.
+
+**The rules.**
+- **A sealed cab.** While the seals hold, every rider whose head is under water keeps a full breath (the pilot and a crew seat alike; the rule keys on the pod, not the chassis). Seals are passive: a stranded pod or one with no power seals as well.
+- **The leak.** The cab leaks where the depth's pressure is above what the hull's tier seals (a depth with no row, the unbuilt depth, asks the highest level, as the suit reads it), or where the hull is under a quarter of its most. A submerged rider then loses air at half open water's rate, so 30 s of air, then vanilla drowning. The first time a rider's cab leaks under water, one chat line says why and what fixes it.
+- **The HUD.** While the pod is in water, the readout says WATER DRAG  DRIVE 60%. While it is in water and leaks, an alert: CAB LEAKING: HULL TIER 3 SEALS HERE (the lowest tier that seals the depth), or CAB LEAKING: HULL UNDER 25%, REPAIR. Both fit the smallest GUI and the cockpit's plate (`PodSealsClientTest`, `CockpitHudClientTest`).
+- **Movement.** In water (`isInWater`, any of the pod's box in water) a pod keeps 60% of its drive, and its vertical drag is 0.8 a tick, vanilla's water drag, in place of 0.98: it sinks at most 0.32 blocks a tick. A fall into water already did no damage on main (vanilla clears the fall), so the drag is about feel and pace, not safety. The rotor's thrust is unchanged, so the drag caps its climb at 0.32 a tick, not 0.35. There is no buoyancy: a pod sinks, slowly.
+- **The drill.** The cutter's pace is unchanged. The pod sinks into each bored slab through the water's drag, so a dive down through flooded rock gains about a fifth less depth in the same time (3.1 blocks against 3.8 in 10 s).
+- **The lights.** A pod's light takes a still water source cell as well as air, waterlogged and told to clients only, and puts the water back as still as it was.
+- **Fuel.** No change.
+- **On foot.** A player who leaves the pod under water is on the suit's rules ([Suit timer](#suit-timer-and-habitable-outposts-993-a)), unchanged.
+
+**Trade-offs.** The seal rides the hull track the player already buys for hit points, so it adds no part slot and no new purchase: the cost is the hull's price, and the chassis cap. A Mole cannot seal past layer 3 at any price, which is the chassis ladder at work. A leaking cab still drives, drills and climbs: the cost is the crew's air, a clock the player can read.
+
+**Decisions (A).**
+- The hull track buys the seal, not a new part or the radiator: the issue prefers an existing track, the hull is what water presses on, and the radiator keeps its heat job (and the limpets' hot-hull counter).
+- The seal reads the pressure axis of the depth's rating row, so layer 4's own row (#2162's) decides where a stock cab leaks there; this assumes layer 4 asks pressure 3, one above layer 3, which only a Prospector's tier 3 hull and better hold.
+- The leak bites only under water: in a dry cave a leaking cab costs nothing, so the HUD line shows only in water.
+- A leak is half open water's rate, not a full flood: 30 s gives a pilot time to climb out, which keeps the danger readable rather than instant.
+- Water slows the drive to 60% and the fall to a slow sink, vanilla's drag; the rotor's thrust is unchanged. The drill digs a fifth slower down through flooded rock as a result. Nothing shipped is harder: no built layer has water a pod meets on the way down.
+- The lights work under water.
+
+**Knobs.** `PodWaterTuning.DEFAULT` (the seal per hull tier, the leak's hull share and air share, the drive share and the vertical drag in water); `RatingTuning.DEFAULT` (the depth rows).
+
+**Open questions.**
+- The readout's OVERLOADED: FALLS LAND HARD line and the SINK gauge's free-fall sums (`HardLanding.freeFallSpeed`) use the dry drag: in water a fall never lands hard, so they overstate the danger there.
+- Whether a leaking cab should also cost the hull, as CREATURES' limpets do ("leaks first, then pressure damage").
+- Whether a pod should be buoyant when its bay is empty.
+
 ## The breach and the cave-in sound like rock, not blasts (#1293, A)
 
 **Problem.** A crossing and a cave-in both played vanilla's explosion, which reads as a cartoon blast, and neither is one. Nothing explodes: a crust gives way under the drill, and a roof falls.
