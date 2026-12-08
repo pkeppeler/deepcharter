@@ -256,7 +256,8 @@ public final class PodDrives {
         return switch (drive.late()) {
             case Lag lag when lag.endsAfter().isEmpty() -> lag.lateBy() + COVERED_LAGGED_MOVELESS_EXTRA;
             case Moveless moveless -> moveless.ticks();
-            case null, default -> COVERED_MOVELESS_TICKS;
+            case Stall _, Lag _ -> COVERED_MOVELESS_TICKS;
+            case null -> COVERED_MOVELESS_TICKS;
         };
     }
 
@@ -387,6 +388,8 @@ public final class PodDrives {
             // before that would drive on from the start.
             context.waitTicks(INPUT_LAG_TICKS);
         }
+        // A steady run that saw more moveless ticks than it is judged for skips the floors here, and drive() runs it
+        // again, failing after DRIVE_ATTEMPTS: a Moveless stall's full-speed check is never skipped for good.
         boolean judgeFloor = moveless <= coveredMoveless(drive);
         if (drive.wall()) {
             require(drilled[0], "The watched pod never drilled, so the drilling drive was not a drilling drive");
@@ -499,6 +502,9 @@ public final class PodDrives {
                     stepBound,
                     -backward,
                     bounceBound);
+            if (!landing) {
+                logReturn(what, frames, server.z);
+            }
             require(
                     past <= coast + SETTLE_TOLERANCE,
                     what + ": the drawn pod went " + past + " blocks past the server's");
@@ -508,6 +514,43 @@ public final class PodDrives {
                     what + ": the drawn pod stepped back " + -backward + " blocks in one frame");
         }
         expectSettled(drive.name(), rig, context);
+    }
+
+    /**
+     * Logs how far past the server's stop the pod was drawn at the end of each tick, from a few ticks before the
+     * furthest to the tick it came back within {@link #SETTLE_TOLERANCE}, and how many ticks that took: the overshoot a
+     * stop hidden by a stall costs (#1408).
+     */
+    private static void logReturn(String what, List<Vec3> frames, double stopZ) {
+        int ticks = frames.size() / FRAMES;
+        int peak = 0;
+        for (int tick = 0; tick < ticks; tick++) {
+            if (lead(frames, tick, stopZ) > lead(frames, peak, stopZ)) {
+                peak = tick;
+            }
+        }
+        int back = peak;
+        while (back < ticks && lead(frames, back, stopZ) > SETTLE_TOLERANCE) {
+            back++;
+        }
+        List<String> leads = new ArrayList<>();
+        for (int tick = Math.max(0, peak - 6); tick < Math.min(ticks, back + 2); tick++) {
+            leads.add(tick + ":" + Math.round(lead(frames, tick, stopZ) * 1000) / 1000.0);
+        }
+        LOGGER.info(
+                "PodDrives: {}: furthest past the stop at tick {}, {}; drawn past the stop by tick {}",
+                what,
+                peak,
+                back < ticks
+                        ? "back within " + SETTLE_TOLERANCE + " " + (back - peak) + " ticks later"
+                        : "not back within " + SETTLE_TOLERANCE + " by the drive's end, " + (ticks - 1 - peak)
+                                + " ticks later",
+                leads);
+    }
+
+    /** Blocks past {@code stopZ} the pod was drawn at the end of {@code tick}. */
+    private static double lead(List<Vec3> frames, int tick, double stopZ) {
+        return frames.get(tick * FRAMES + FRAMES - 1).z - stopZ;
     }
 
     public static Vec3 onClient(ClientGameTestContext context, int podId) {

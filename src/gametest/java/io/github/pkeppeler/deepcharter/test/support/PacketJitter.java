@@ -44,7 +44,11 @@ public final class PacketJitter {
     /** As {@link #movelessTicks}, counted by {@link #lastDrawnMoveTick}. */
     private static int movelessDrawnTicks;
 
-    /** Whether the client is inside a tick, between its start and its end. */
+    /**
+     * Whether the client is inside a tick, between its start and its end. The jitter registers from a test's client
+     * task, between ticks, and a drive resets its counts ({@link #resetMoveless}) ticks later, so no count starts
+     * mid-tick with this unset.
+     */
     private static boolean inTick;
 
     /** The most client ticks in a row without a handled move since {@link #resetMoveless}. */
@@ -93,15 +97,13 @@ public final class PacketJitter {
     /**
      * As {@link #stall}, but counted from the tick that draws the latest move rather than from now, so exactly {@code
      * ticks} client ticks draw no move wherever the jitter's skipped tick falls (#1408). A {@link #stall} of the same
-     * length leaves that many or a tick fewer, by where it falls against the skipped tick.
+     * length leaves that many or a tick fewer, by where it falls against the skipped tick. A server late on its own
+     * that has drawn no move for more than {@code ticks} already is held only to the next tick: the run is longer than
+     * {@code ticks}, {@link #movelessDrawnTicks} says so, and the drive runs again, as for any other late server.
      */
     public static void stallMoveless(int ticks) {
         stall(ticks);
-        stallUntil = lastDrawnMoveTick + 1 + ticks;
-        if (stallUntil <= clientTick) {
-            throw new IllegalStateException("no move has been drawn for " + (clientTick - lastDrawnMoveTick)
-                    + " client ticks already, " + ticks + " or more");
-        }
+        stallUntil = Math.max(lastDrawnMoveTick + 1 + ticks, clientTick + 1);
     }
 
     /**
@@ -134,8 +136,10 @@ public final class PacketJitter {
     }
 
     /**
-     * The most client ticks in a row, since {@link #resetMoveless}, in which no entity move was handled; the stretch still open now
-     * counts. The jitter's skipped tick is one of them, a stall adds its length, and a late server adds its own.
+     * The most client ticks in a row, since {@link #resetMoveless}, in which no entity move was handled; the stretch
+     * still open now counts. The jitter's skipped tick is one of them, a stall adds its length, and a late server adds
+     * its own. The count every drive but a {@link #stallMoveless} one is judged by, whose limits were set against it:
+     * it can be a tick off the ticks that drew no move ({@link #movelessDrawnTicks}).
      */
     public static int movelessTicks() {
         return Math.max(movelessTicks, (int) (clientTick - lastMoveTick) - 1);

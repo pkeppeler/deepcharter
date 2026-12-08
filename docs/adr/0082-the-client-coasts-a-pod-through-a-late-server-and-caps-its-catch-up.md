@@ -12,7 +12,7 @@ Issue [#1041](https://github.com/pkeppeler/deepcharter/issues/1041). Extends [AD
 
 - **Coast.** With no move to follow, the client keeps the pod going at the speed the server last reported (the entity's synced delta movement) for `coastTicks` ticks (4), the last at `coastTailShare` (0.6) of the speed. The coast is swept in sub-steps no longer than the box's smallest side (at most `coastSweepSteps`, 8, so a huge synced speed costs a bounded number of checks) and stops short of any block, so a pod that hit a wall or the ground is never drawn inside it, and a step bigger than the box cannot skip a thin block.
 - **Catch-up.** A pod that fell behind covers at most `max(catchUp × speed, gap / catchUpTicks)` a tick, where speed is the faster of the reported speed and the stock drive speed (so a nearly stopped pod never crawls), `catchUp` is 1.35 (under the 1.4 frame-step bound of `PodDriveSmoothClientTest`) and `catchUpTicks` is 12. The pace is continuous in the gap: there is no size at which it jumps.
-- **Settle.** A pod that coasted past where the server put it waits for the next move while the server still reports it moving, for `settleDelayTicks` (10) ticks; once the server reports it still, or the wait ends, or a move arrives, it gives the excess back at `settleShare` (0.12) of the gap a tick and ends exactly on the server's last position. A pod the server pins in place while it reports a speed (an `AFTER_TICK` pin, a tow, `noPhysics`) therefore ends on the pin, not up to a coast off.
+- **Settle.** A pod that coasted past where the server put it waits for the next move while the server still reports it moving, for `settleDelayTicks` (10) ticks; once the server reports it still, or the wait ends, or a move arrives, it gives the excess back at `settleShare` (0.12; 0.10 since [#1408](#amendment-2026-12-08-the-coast-covers-five-moveless-ticks-at-full-speed-1408)) of the gap a tick and ends exactly on the server's last position. A pod the server pins in place while it reports a speed (an `AFTER_TICK` pin, a tow, `noPhysics`) therefore ends on the pin, not up to a coast off.
 - **Snap.** A glide that begins further than `snapGap` (16 blocks, 80 ticks of driving) from its target is not eased: it takes `steps` ticks, as before. That is a real teleport, or a server so far behind that easing would trail the pilot for seconds. It also forgets the direction of any coast before it (and so the catch-up floor of the amendment below, which needs one), and the snap holds until the pod arrives, so a far teleport behind a pod that just coasted, or one of a pod still being driven, is not taken for an overshoot to settle back from or eased by the short moves that follow.
 - **The server stays the authority.** The target is only ever a position the server sent. Coasting is a drawn guess that ends.
 
@@ -25,20 +25,20 @@ At the stock speed 0.2, in `PodDriveSmoothClientTest`:
 | 3-tick stall, longest frame step | 0.0750 (1.5 x) | 0.0500 |
 | 3-tick stall, shortest tick | 0.075 | 0.1999 |
 | 6-tick stall, longest frame step | not measured | 0.0675 (1.35 x) |
-| stop hidden by a stall, past the server's stop | n/a | 0.72 at most (`coastTicks - 1 + coastTailShare` x speed); back at 0.022 a frame at most, under half the frame's speed |
+| stop hidden by a stall, past the server's stop | n/a | 0.72 at most (0.92 since #1408) (`coastTicks - 1 + coastTailShare` x speed); back at 0.022 a frame at most, under half the frame's speed |
 | landing across a stall, drawn inside a block | every frame of the stall (coast unclipped) | none |
 | push of 2.0 and of 2.01 blocks, longest tick | 0.25 and about 1.0 (the cliff of the first version) | 0.27 and 0.27 |
 | push of 5 and of 15 blocks, longest tick | 2.5 and 7.5 | 0.42 and 1.25 |
 | push of 5 and of 15 blocks, ticks to arrive | n/a | 18 and 31 (without the `gap / catchUpTicks` term: 20 and 57; `PodDriveSmoothClientTest` floors the 15 at 40) |
 | far teleport (24 blocks) behind a pod that just coasted, ticks to arrive | 37 (eased at `settleShare`) | 6 (4 held by the stall, then 2) |
 | push of 20 blocks (past `snapGap`) | 10 | 10 (glides over 2 ticks) |
-| pod pinned by the server | up to 0.4 off until the 20 s full sync | past the pin by 0.72 at most, a few thousandths off after 40 ticks |
+| pod pinned by the server | up to 0.4 off until the 20 s full sync | past the pin by 0.72 at most (0.92 since #1408), a few thousandths off after 40 ticks |
 
 ## Limits
 
 - A stall longer than the coast (6 moveless ticks) stands the pod for the rest of it; the catch-up after it is capped, so it never lunges. The stall tests stop at 6 ticks, and the steady-floor drives at 3 and 5.
 - Recovery from a gap takes time: at 1.35 x the target's own pace a 1.2 block gap closes in about 15 ticks, and a second stall in that window starts from the gap that is left. Gaps up to 3.5 blocks (about 17 ticks of driving) stay under the 1.4 bound; a gap of 5 blocks draws 0.42 a tick (2.1 x), and 15 blocks 1.25 (6 x), for a few ticks. A server 100 ticks behind is a gap of 20 blocks and is snapped.
-- A stall that hides a stop draws the pod up to `coastTicks - 1 + coastTailShare` x speed (0.72 blocks) past it, then gives it back over about 25 ticks at under half its speed. A stall that hides a hit with a block draws it up to the block, never into it.
+- A stall that hides a stop draws the pod up to `coastTicks - 1 + coastTailShare` x speed (0.72 blocks; 0.92 since #1408) past it, then gives it back over about 25 ticks at under half its speed. A stall that hides a hit with a block draws it up to the block, never into it.
 
 ## Considered options
 
@@ -59,7 +59,7 @@ Two causes, both in the tick after a stall. (1) A moveless stretch of 4 ticks wa
 - `coastTicks` is 4 and the last coast tick draws only `coastTailShare` (0.6) of the speed, so a later server slows the pod instead of stopping it dead. The window is 6 moveless ticks (2 of glide, 3 at full speed, the tail); the lagging-server drive of 5 leaves a tick of headroom.
 - A glide that arrives early (the speed floor ran the pod onto its target) ends there and the pod coasts, so it does not stand for the rest of the glide.
 - While the server reports a pod that has coasted moving, a glide tick covers at least that speed, or the whole gap when it is smaller; the catch-up cap still applies, so there is no lunge. A pod that has not coasted keeps the share: it trails its target by design, and the jitter's skipped ticks need that gap.
-- `settleShare` is 0.12, so the way back from a hidden stop (up to 0.72 blocks past it) stays under half the frame's speed.
+- `settleShare` is 0.12 (0.10 since #1408), so the way back from a hidden stop (up to 0.72 blocks past it; 0.92 since #1408) stays under half the frame's speed.
 
 ## Amendment 2026-11-25: a late move is not a stop (#1112)
 
@@ -110,10 +110,12 @@ The `PodDriveSmoothClientTest` failures the amendments cite, all in the short-st
 
 ## Amendment 2026-12-08: the coast covers five moveless ticks at full speed (#1408)
 
-The first amendment counted the window as "6 moveless ticks (2 of glide, 3 at full speed, the tail)". A moveless tick is a client tick that draws no move, so the tick that draws the last move is not one: the glide covers one moveless tick, not two. With `coastTicks` 4, five moveless ticks were one glide tick, three at full speed and the tail. The tail's 0.6 measured as 0.75 of the speed (three quarters of the tail's tick and a quarter of the next) in the lagging-stall drive, which the first amendment says it leaves a tick of headroom.
+The first amendment counted the window as "6 moveless ticks (2 of glide, 3 at full speed, the tail)". A moveless tick is a client tick that draws no move, so the tick that draws the last move is not one: the glide covers one moveless tick, not two. With `coastTicks` 4, five moveless ticks were one glide tick, three at full speed and the tail. The tail's 0.6 measured as 0.75 of the speed (three quarters of the tail's tick and a quarter of the next) in the lagging-stall drive, the drive the first amendment says the window covers with a tick to spare.
 
 - Speed is not the cause. Every rule of the glide scales with the reported speed. The drive's five-tick stall left four or five moveless ticks by where it fell against the jitter's skipped tick, so whichever drive drew five dipped. On `main` that was the sprint in some runs and the cruise in others (0.6875 and 0.75 of 0.4, 0.75 of 0.2).
 - `coastTicks` is 5: five moveless ticks draw at full speed, a sixth draws the tail, as the first amendment meant.
 - The reach is `coastTicks - 1 + coastTailShare`, now 4.6 ticks of speed (0.92 blocks at the stock speed, up from 0.72). A stop the server hid behind a stall draws the pod up to that far past it.
 - `settleShare` is 0.10, so the way back from that far stays under half the frame's speed (4.6 × 0.10 = 0.46 of the speed a tick, was 3.6 × 0.12 = 0.43), at the cost of a slower settle (36 ticks to come within 0.02 of 0.92 blocks).
+- Five, not six. Each full-speed coast tick adds a tick of speed to how far a stop the server hid is drawn past, so six would draw 1.12 blocks past a hidden stop at the stock speed and 2.69 at a tier 3 sprint, with a slower settle again. A sixth moveless tick still draws the tail (0.70 to 0.75 of the speed in the model), and a seventh stands the pod a tick. Longer hitches belong to [#1175](https://github.com/pkeppeler/deepcharter/issues/1175).
+- `DriveJudge.coastReach` holds the reach the drive tests allow as a literal, 4.6, and `DriveJudgeTest` fails when the tuning's reach differs, so the next change to the overshoot is a decision, not a side effect.
 - The drive tests count the lagging stall in moveless ticks (`PodDrives.Moveless`, `PacketJitter.stallMoveless`) so it lands the same way in every run, and hold it to 0.9 of the speed, for a cruise, a sprint and a sprint at the best engine a chassis works (tier 3 on a Prospector).
