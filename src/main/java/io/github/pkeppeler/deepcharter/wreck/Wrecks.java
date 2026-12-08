@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -129,9 +130,14 @@ public final class Wrecks {
                 .anyMatch(entry -> recipient(server, entry.pilot(), fallback).isEmpty());
     }
 
-    /** False when the wreck's saved pack is of a version this build cannot read. */
-    public static boolean isPackReadable(PodEntity pod) {
-        return Versioned.readable(pod, WreckRegistry.PACK).isPresent();
+    /**
+     * True when the wreck holds a hold, strongbox or pack of a version this build cannot read. Whatever ends a wreck
+     * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
+     */
+    public static boolean holdsUnreadable(PodEntity pod) {
+        return !pod.cargo().isReadable()
+                || PodStrongbox.readable(pod).isEmpty()
+                || Versioned.readable(pod, WreckRegistry.PACK).isEmpty();
     }
 
     /** The player who gets a pilot's stacks: the pilot if online and alive, else the fallback. */

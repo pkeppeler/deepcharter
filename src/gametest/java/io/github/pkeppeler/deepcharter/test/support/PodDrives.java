@@ -92,6 +92,13 @@ public final class PodDrives {
     /** A steady drive covers at least this share of the pod's speed in every tick past the settle. */
     private static final double MIN_TICK_SHARE = 0.5;
 
+    /**
+     * A steady drive through a {@link Moveless} stall covers at least this share of its speed in every tick of the
+     * stall: the glide draws it at full speed, less the network's rounding. A stall that reaches the coast's tail draws
+     * 0.75 (#1408).
+     */
+    private static final double FULL_TICK_SHARE = 0.9;
+
     private PodDrives() {}
 
     /**
@@ -126,7 +133,7 @@ public final class PodDrives {
      * How a server is late in a drive (#1041, #1112): from client tick {@code at}; whether the drawn pod must settle on the server's
      * after, and whether it must keep its progress.
      */
-    public sealed interface Lateness permits Stall, Lag {
+    public sealed interface Lateness permits Stall, Lag, Moveless {
         int at();
 
         boolean settles();
@@ -156,6 +163,25 @@ public final class PodDrives {
      * {@code endsAfter} ticks later, or for the rest of the drive. The pod must keep its progress and settle after.
      */
     public record Lag(int at, int lateBy, OptionalInt endsAfter) implements Lateness {
+        @Override
+        public boolean settles() {
+            return true;
+        }
+
+        @Override
+        public boolean recovers() {
+            return true;
+        }
+    }
+
+    /**
+     * A client that draws no move for exactly {@code ticks} client ticks after the last that drew one before client
+     * tick {@code at} ({@link PacketJitter#stallMoveless}), then all of them in one, wherever the jitter's skipped tick
+     * falls (#1408). For stalls the glide draws at full speed (its last glide tick and the coast's full-speed ticks,
+     * {@code PodGlideTuning.coastTicks()} in all), so a steady drive holds the stall to {@link #FULL_TICK_SHARE}. The
+     * pod must keep its progress and settle after.
+     */
+    public record Moveless(int at, int ticks) implements Lateness {
         @Override
         public boolean settles() {
             return true;
@@ -227,9 +253,12 @@ public final class PodDrives {
 
     /** The moveless ticks the {@code drive}'s pod is judged for. */
     private static int coveredMoveless(Drive drive) {
-        return drive.late() instanceof Lag lag && lag.endsAfter().isEmpty()
-                ? lag.lateBy() + COVERED_LAGGED_MOVELESS_EXTRA
-                : COVERED_MOVELESS_TICKS;
+        return switch (drive.late()) {
+            case Lag lag when lag.endsAfter().isEmpty() -> lag.lateBy() + COVERED_LAGGED_MOVELESS_EXTRA;
+            case Moveless moveless -> moveless.ticks();
+            case Stall _, Lag _ -> COVERED_MOVELESS_TICKS;
+            case null -> COVERED_MOVELESS_TICKS;
+        };
     }
 
     /**
@@ -265,6 +294,7 @@ public final class PodDrives {
         switch (late) {
             case Stall stall -> PacketJitter.stall(stall.ticks());
             case Lag lag -> PacketJitter.lag(lag.lateBy());
+            case Moveless moveless -> PacketJitter.stallMoveless(moveless.ticks());
         }
     }
 
@@ -348,7 +378,8 @@ public final class PodDrives {
                     drilled[0] |= watchedPod instanceof PodEntity pod && pod.drilling();
                 });
             }
-            moveless = context.computeOnClient(client -> PacketJitter.movelessTicks());
+            moveless = context.computeOnClient(client ->
+                    late instanceof Moveless ? PacketJitter.movelessDrawnTicks() : PacketJitter.movelessTicks());
         } finally {
             context.runOnClient(client -> PacketJitter.endLag());
             drive.keys().forEach(key -> context.getInput().releaseKey(key));
@@ -357,6 +388,8 @@ public final class PodDrives {
             // before that would drive on from the start.
             context.waitTicks(INPUT_LAG_TICKS);
         }
+        // A steady run that saw more moveless ticks than it is judged for skips the floors here, and drive() runs it
+        // again, failing after DRIVE_ATTEMPTS: a Moveless stall's full-speed check is never skipped for good.
         boolean judgeFloor = moveless <= coveredMoveless(drive);
         if (drive.wall()) {
             require(drilled[0], "The watched pod never drilled, so the drilling drive was not a drilling drive");
@@ -380,6 +413,9 @@ public final class PodDrives {
                                 + ", after " + moveless + " moveless ticks (judged up to " + coveredMoveless(drive)
                                 + ")"
                                 + " (less the " + DriveJudge.POSITION_QUANTUM + " network position quantum)");
+                if (late instanceof Moveless stall) {
+                    expectFullSpeedThrough(what, subject, stall, drive.speed());
+                }
             }
             if (late instanceof Lag lag && lag.endsAfter().isPresent()) {
                 // A server that catches up never runs the pod to the coast's reach: every tick is held to the floor.
@@ -466,6 +502,9 @@ public final class PodDrives {
                     stepBound,
                     -backward,
                     bounceBound);
+            if (!landing) {
+                logReturn(what, frames, server.z);
+            }
             require(
                     past <= coast + SETTLE_TOLERANCE,
                     what + ": the drawn pod went " + past + " blocks past the server's");
@@ -475,6 +514,43 @@ public final class PodDrives {
                     what + ": the drawn pod stepped back " + -backward + " blocks in one frame");
         }
         expectSettled(drive.name(), rig, context);
+    }
+
+    /**
+     * Logs how far past the server's stop the pod was drawn at the end of each tick, from a few ticks before the
+     * furthest to the tick it came back within {@link #SETTLE_TOLERANCE}, and how many ticks that took: the overshoot a
+     * stop hidden by a stall costs (#1408).
+     */
+    private static void logReturn(String what, List<Vec3> frames, double stopZ) {
+        int ticks = frames.size() / FRAMES;
+        int peak = 0;
+        for (int tick = 0; tick < ticks; tick++) {
+            if (lead(frames, tick, stopZ) > lead(frames, peak, stopZ)) {
+                peak = tick;
+            }
+        }
+        int back = peak;
+        while (back < ticks && lead(frames, back, stopZ) > SETTLE_TOLERANCE) {
+            back++;
+        }
+        List<String> leads = new ArrayList<>();
+        for (int tick = Math.max(0, peak - 6); tick < Math.min(ticks, back + 2); tick++) {
+            leads.add(tick + ":" + Math.round(lead(frames, tick, stopZ) * 1000) / 1000.0);
+        }
+        LOGGER.info(
+                "PodDrives: {}: furthest past the stop at tick {}, {}; drawn past the stop by tick {}",
+                what,
+                peak,
+                back < ticks
+                        ? "back within " + SETTLE_TOLERANCE + " " + (back - peak) + " ticks later"
+                        : "not back within " + SETTLE_TOLERANCE + " by the drive's end, " + (ticks - 1 - peak)
+                                + " ticks later",
+                leads);
+    }
+
+    /** Blocks past {@code stopZ} the pod was drawn at the end of {@code tick}. */
+    private static double lead(List<Vec3> frames, int tick, double stopZ) {
+        return frames.get(tick * FRAMES + FRAMES - 1).z - stopZ;
     }
 
     public static Vec3 onClient(ClientGameTestContext context, int podId) {
@@ -514,6 +590,57 @@ public final class PodDrives {
         return two.server()
                 .computeOnServer(server ->
                         TestEntities.require(server.overworld(), podId).position());
+    }
+
+    /**
+     * A steady drive through a {@link Moveless} stall draws the stall at full speed (#1408): every tick from the second
+     * that drew no move to the one that drew the moves it held is held to {@link #FULL_TICK_SHARE} of the speed. The
+     * first moveless tick ends the glide to the last move, which a server late on its own before the stall can shorten,
+     * as it can any tick of the drive (the drive's floor holds those). The stall is the longest run of ticks around
+     * {@code stall.at()} in which the position the server last sent did not change.
+     */
+    private static void expectFullSpeedThrough(String what, Subject subject, Moveless stall, double speed) {
+        List<Double> bases = subject.bases();
+        int runStart = -1;
+        int runEnd = -2;
+        int start = -1;
+        for (int tick = Math.max(1, stall.at() - 1);
+                tick <= Math.min(bases.size() - 1, stall.at() + stall.ticks() + 2);
+                tick++) {
+            if (!bases.get(tick).equals(bases.get(tick - 1))) {
+                start = -1;
+                continue;
+            }
+            start = start < 0 ? tick : start;
+            if (tick - start > runEnd - runStart) {
+                runStart = start;
+                runEnd = tick;
+            }
+        }
+        require(runStart >= 0, what + ": no tick near client tick " + stall.at() + " drew no move: there was no stall");
+        List<Vec3> frames = subject.frames();
+        double shortest = Double.MAX_VALUE;
+        // A measured tick takes three quarters of the tick before it, as in expectSmooth.
+        for (int tick = runStart + 2; tick <= Math.min(runEnd + 1, frames.size() / FRAMES - 1); tick++) {
+            shortest = Math.min(
+                    shortest,
+                    frames.get(tick * FRAMES)
+                            .subtract(frames.get((tick - 1) * FRAMES))
+                            .horizontalDistance());
+        }
+        double floor = FULL_TICK_SHARE * speed;
+        LOGGER.info(
+                "PodDrives: {}: the stall drew no move in ticks {} to {}, shortest tick through it {} (floor {})",
+                what,
+                runStart,
+                runEnd,
+                shortest,
+                floor);
+        require(
+                DriveJudge.reaches(shortest, floor),
+                what + ": the drawn pod covered only " + shortest + " blocks in one tick of the stall that drew no move"
+                        + " in ticks " + runStart + " to " + runEnd + ", under " + floor + " (less the "
+                        + DriveJudge.POSITION_QUANTUM + " network position quantum)");
     }
 
     /**

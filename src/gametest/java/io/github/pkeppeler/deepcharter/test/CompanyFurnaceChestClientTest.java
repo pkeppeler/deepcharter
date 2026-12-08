@@ -5,11 +5,13 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.colony.SupplyCrateRenderer;
+import io.github.pkeppeler.deepcharter.client.colony.SupplyCrateRenderer.Look;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +24,7 @@ import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.ChestRenderer;
+import net.minecraft.client.renderer.blockentity.state.ChestRenderState.ChestMaterialType;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -32,27 +34,32 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.WeatheringCopper.WeatherState;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The Company furnaces and chest as the client loads them (#1421, #1835, ADR 0134). The vanilla furnace, smoker and
- * blast furnace draw the firebox, kiln and boiler, each its own, from the mod's own textures in every state, each fire
- * glowing only while it burns; the vanilla chest draws the supply crate through the mod's renderer, while the trapped
- * chest keeps vanilla's; the chest item and the chest's breaking bits are the crate's; and the furnace, smoker, blast
- * furnace and chest screens draw on the mod's panels, not vanilla's grey ones, each furnace on a panel of its own. Each
- * half of a double chest draws a half of one long crate (#1842) whose open side, turned to the chest's facing, meets
- * its partner.
+ * The Company furnaces, chests and barrel as the client loads them (#1421, #1835, #1836, #1843, ADR 0134). The vanilla
+ * furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the mod's own textures in
+ * every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and the copper chests draw a
+ * look of the supply crate through the mod's renderer, each look its own art, and only the ender chest keeps vanilla's;
+ * each chest's item and breaking bits are its crate's; the barrel draws the Company drum, shut and open; and the
+ * furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey ones, each furnace on a
+ * panel of its own. Each half of a double chest draws a half of one long crate (#1842) whose open side, turned to the
+ * chest's facing, meets its partner.
  */
 public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     /** How near a vertex lies to the block's edge to count as on it: well under the crate's half-pixel castings. */
@@ -86,12 +93,22 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
             "textures/gui/container/smoker.png",
             "textures/gui/container/blast_furnace.png");
 
+    /** Each copper weathering stage and the start of the texture names its crate's models give. */
+    private static final Map<WeatherState, String> COPPER_ART = Map.of(
+            WeatherState.UNAFFECTED, "block/copper_crate_",
+            WeatherState.EXPOSED, "block/exposed_copper_crate_",
+            WeatherState.WEATHERED, "block/weathered_copper_crate_",
+            WeatherState.OXIDIZED, "block/oxidized_copper_crate_");
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheFurnaces);
+        context.runOnClient(CompanyFurnaceChestClientTest::expectTheBarrel);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheScreens);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheDoubleCrateHalves);
+        context.runOnClient(CompanyFurnaceChestClientTest::expectEachLookItsOwnArt);
+        context.runOnClient(CompanyFurnaceChestClientTest::expectEveryChestDrawsACrate);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(1);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheCrate);
@@ -159,30 +176,134 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
                 "the chest is drawn by "
                         + (chest == null ? "nothing" : chest.getClass().getName())
                         + ", not the supply crate's renderer");
-        BlockEntityRenderer<TrappedChestBlockEntity, ?> trapped = client.getBlockEntityRenderDispatcher()
-                .getRenderer(new TrappedChestBlockEntity(BlockPos.ZERO, Blocks.TRAPPED_CHEST.defaultBlockState()));
-        require(trapped instanceof ChestRenderer, "the trapped chest lost vanilla's renderer: " + trapped);
+        Map<Block, String> blocks = new HashMap<>();
+        blocks.put(Blocks.CHEST, "block/supply_crate_");
+        blocks.put(Blocks.TRAPPED_CHEST, "block/trapped_crate_");
+        Map<Item, String> items = new HashMap<>();
+        items.put(Items.CHEST, "block/supply_crate_");
+        items.put(Items.TRAPPED_CHEST, "block/trapped_crate_");
+        COPPER_ART.forEach((stage, own) -> {
+            blocks.put(Blocks.COPPER_CHEST.weathering().pick(stage), own);
+            blocks.put(Blocks.COPPER_CHEST.waxed().pick(stage), own);
+            items.put(Items.COPPER_CHEST.weathering().pick(stage), own);
+            items.put(Items.COPPER_CHEST.waxed().pick(stage), own);
+        });
+        blocks.forEach((block, own) -> {
+            Identifier bits = name(client.getModelManager()
+                    .getBlockStateModelSet()
+                    .get(block.defaultBlockState())
+                    .particleMaterial()
+                    .sprite());
+            require(ownArt(bits, own), "a broken " + block + " sheds " + bits + ", not its own " + own + "* art");
+        });
 
-        Identifier bits = name(client.getModelManager()
-                .getBlockStateModelSet()
-                .get(Blocks.CHEST.defaultBlockState())
-                .particleMaterial()
-                .sprite());
-        require(bits.getNamespace().equals(DeepCharter.MOD_ID), "a broken chest sheds " + bits);
+        items.forEach((stack, own) -> {
+            ItemStackRenderState item = new ItemStackRenderState();
+            client.getItemModelResolver()
+                    .updateForTopItem(
+                            item,
+                            new ItemStack(stack),
+                            ItemDisplayContext.GUI,
+                            ClientLight.clientLevel(client),
+                            null,
+                            0);
+            Material.Baked iconMaterial = Objects.requireNonNull(
+                    item.pickParticleMaterial(RandomSource.create(0)), () -> stack + " draws nothing");
+            Identifier icon = name(iconMaterial.sprite());
+            require(ownArt(icon, own), stack + " draws " + icon + ", not its own " + own + "* crate");
+        });
+    }
 
-        ItemStackRenderState item = new ItemStackRenderState();
-        client.getItemModelResolver()
-                .updateForTopItem(
-                        item,
-                        new ItemStack(Items.CHEST),
-                        ItemDisplayContext.GUI,
-                        ClientLight.clientLevel(client),
-                        null,
-                        0);
-        Material.Baked iconMaterial = Objects.requireNonNull(
-                item.pickParticleMaterial(RandomSource.create(0)), "the chest item draws nothing");
-        Identifier icon = name(iconMaterial.sprite());
-        require(icon.getNamespace().equals(DeepCharter.MOD_ID), "the chest item draws " + icon + ", not the crate");
+    private static boolean ownArt(Identifier sprite, String own) {
+        return sprite.getNamespace().equals(DeepCharter.MOD_ID)
+                && sprite.getPath().startsWith(own);
+    }
+
+    /**
+     * Pins which chests the crate's renderers draw, as the game registered them, so a later change cannot hand one back
+     * to vanilla or give the trapped chest the plain crate unseen: through the chest's type every material but the
+     * ender chest's draws a look of the crate, each copper stage its own, and through the trapped chest's type every
+     * material, Christmas included, draws the hazard band.
+     */
+    private static void expectEveryChestDrawsACrate(Minecraft client) {
+        SupplyCrateRenderer chest =
+                crateRenderer(client, new ChestBlockEntity(BlockPos.ZERO, Blocks.CHEST.defaultBlockState()));
+        SupplyCrateRenderer trapped = crateRenderer(
+                client, new TrappedChestBlockEntity(BlockPos.ZERO, Blocks.TRAPPED_CHEST.defaultBlockState()));
+        Map<ChestMaterialType, @Nullable Look> expected = new EnumMap<>(ChestMaterialType.class);
+        expected.put(ChestMaterialType.REGULAR, Look.CRATE);
+        expected.put(ChestMaterialType.CHRISTMAS, Look.CRATE);
+        expected.put(ChestMaterialType.TRAPPED, Look.TRAPPED);
+        expected.put(ChestMaterialType.COPPER_UNAFFECTED, Look.COPPER);
+        expected.put(ChestMaterialType.COPPER_EXPOSED, Look.EXPOSED_COPPER);
+        expected.put(ChestMaterialType.COPPER_WEATHERED, Look.WEATHERED_COPPER);
+        expected.put(ChestMaterialType.COPPER_OXIDIZED, Look.OXIDIZED_COPPER);
+        expected.put(ChestMaterialType.ENDER_CHEST, null);
+        for (ChestMaterialType material : ChestMaterialType.values()) {
+            require(expected.containsKey(material), material + " is a new chest look: decide which crate it draws");
+            Look drawn = chest.lookOf(material);
+            require(drawn == expected.get(material), material + " draws " + drawn + ", not " + expected.get(material));
+            Look trap = trapped.lookOf(material);
+            require(trap == Look.TRAPPED, "a trapped chest of " + material + " draws " + trap);
+        }
+    }
+
+    /** The crate's renderer the game registered for {@code entity}'s type, failing on any other renderer. */
+    private static SupplyCrateRenderer crateRenderer(Minecraft client, ChestBlockEntity entity) {
+        BlockEntityRenderer<ChestBlockEntity, ?> renderer =
+                client.getBlockEntityRenderDispatcher().getRenderer(entity);
+        if (renderer instanceof SupplyCrateRenderer crate) {
+            return crate;
+        }
+        throw new AssertionError(entity.getType() + " is drawn by " + renderer + ", not the supply crate's renderer");
+    }
+
+    /**
+     * Each look's body draws the textures only that look gives, single and double alike, so a child model that lost
+     * its textures and fell back to the plain crate's fails.
+     */
+    private static void expectEachLookItsOwnArt(Minecraft client) {
+        Map<Look, String> art = Map.of(
+                Look.CRATE, "block/supply_crate_",
+                Look.TRAPPED, "block/trapped_crate_",
+                Look.COPPER, COPPER_ART.get(WeatherState.UNAFFECTED),
+                Look.EXPOSED_COPPER, COPPER_ART.get(WeatherState.EXPOSED),
+                Look.WEATHERED_COPPER, COPPER_ART.get(WeatherState.WEATHERED),
+                Look.OXIDIZED_COPPER, COPPER_ART.get(WeatherState.OXIDIZED));
+        for (Look look : Look.values()) {
+            String own = Objects.requireNonNull(art.get(look), () -> look + " is a new look: name its art here");
+            for (ChestType type : ChestType.values()) {
+                BlockStateModel body = Objects.requireNonNull(
+                        client.getModelManager().getModel(SupplyCrateRenderer.bodyOf(look, type)),
+                        () -> look + " " + type + " is not loaded");
+                require(
+                        quads(body).stream()
+                                .anyMatch(
+                                        quad -> ownArt(name(quad.materialInfo().sprite()), own)),
+                        look + " " + type + " draws none of its own " + own + "* art");
+            }
+        }
+    }
+
+    /** The barrel draws the Company drum from the mod's own textures, shut and open, its lid different open. */
+    private static void expectTheBarrel(Minecraft client) {
+        BlockStateModelSet models = client.getModelManager().getBlockStateModelSet();
+        for (BlockState state : Blocks.BARREL.getStateDefinition().getPossibleStates()) {
+            List<BakedQuad> quads = quads(models, state);
+            require(!quads.isEmpty(), state + " draws nothing");
+            String lid =
+                    state.getValue(BarrelBlock.OPEN) ? "block/company_barrel_top_open" : "block/company_barrel_top";
+            for (BakedQuad quad : quads) {
+                require(
+                        ownArt(name(quad.materialInfo().sprite()), "block/company_barrel_"),
+                        state + " draws " + name(quad.materialInfo().sprite()) + ", not the Company drum");
+            }
+            require(
+                    quads.stream()
+                            .anyMatch(quad ->
+                                    name(quad.materialInfo().sprite()).getPath().equals(lid)),
+                    state + " draws no " + lid);
+        }
     }
 
     /**
@@ -193,7 +314,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     private static void expectTheDoubleCrateHalves(Minecraft client) {
         for (ChestType type : List.of(ChestType.LEFT, ChestType.RIGHT)) {
             BlockStateModel body = Objects.requireNonNull(
-                    client.getModelManager().getModel(SupplyCrateRenderer.bodyOf(type)),
+                    client.getModelManager().getModel(SupplyCrateRenderer.bodyOf(Look.CRATE, type)),
                     () -> "the double crate's " + type + " half is not loaded");
             float minX = Float.MAX_VALUE;
             float maxX = -Float.MAX_VALUE;

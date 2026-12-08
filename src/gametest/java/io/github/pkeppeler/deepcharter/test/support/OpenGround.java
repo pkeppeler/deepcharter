@@ -72,8 +72,10 @@ public final class OpenGround {
                             new BlockPos(x, groundY - 1, z),
                             floor.apply(x, z).defaultBlockState(),
                             Block.UPDATE_CLIENTS);
+                    // No shape updates: clearing the top of the headroom would wake loose regolith above it, which
+                    // falls onto the pad, and a drive meets a block there (#1408).
                     for (int y = groundY; y < groundY + PAD_HEADROOM; y++) {
-                        level.setBlock(new BlockPos(x, y, z), air, Block.UPDATE_CLIENTS);
+                        level.setBlock(new BlockPos(x, y, z), air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
                 }
             }

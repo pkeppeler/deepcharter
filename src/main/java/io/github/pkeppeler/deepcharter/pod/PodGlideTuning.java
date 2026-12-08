@@ -12,7 +12,8 @@ package io.github.pkeppeler.deepcharter.pod;
  *                      allows and the pace is continuous in the gap, with no cliff
  * @param coastTicks    ticks a pod keeps going at its reported speed with no move to follow, so a late server draws a pod that
  *                      keeps moving, not one that freezes and lunges; it never draws more than {@link #coastReach()} times the speed
- *                      past where the server put the pod
+ *                      past where the server put the pod. With the glide's last tick, the full-speed ticks
+ *                      draw this many client ticks without a move at full speed, and the tail one more (#1408)
  * @param coastTailShare the share of its speed the last coast tick draws: a server one tick later than the full-speed coast slows the
  *                      pod instead of stopping it dead (#1112). Above the 0.5 floor of a steady tick in the drive tests ({@code PodDrives})
  * @param settleDelayTicks ticks with no move, while the server still reports the pod moving, before a pod that coasted too far goes
@@ -20,7 +21,8 @@ package io.github.pkeppeler.deepcharter.pod;
  *                      change), while a shorter one is a late server whose next move is the real answer, and going back first would
  *                      draw a reversal. Until then the pod goes on within the coast's reach, or stands when that is used up
  * @param settleShare   the share of its gap to the server's position a pod that coasted too far gives back each tick: a small, smooth
- *                      bounce back, not a snap
+ *                      bounce back, not a snap. Times {@link #coastReach()} it stays under half the speed, the
+ *                      bounce bound of the drive tests ({@code PodDrives})
  * @param snapGap       blocks beyond which the pod is not eased but glides over {@code steps} ticks as before: a real teleport, or a
  *                      server so far behind that easing would trail the pilot for seconds
  * @param coastSweepSteps the most sub-steps a coast tick is swept in for collision: a step is swept in pieces no longer than the pod's
@@ -37,7 +39,7 @@ public record PodGlideTuning(
         double settleShare,
         double snapGap,
         int coastSweepSteps) {
-    public static final PodGlideTuning DEFAULT = new PodGlideTuning(2, 1.35, 12, 4, 0.6, 10, 0.12, 16.0, 8);
+    public static final PodGlideTuning DEFAULT = new PodGlideTuning(2, 1.35, 12, 5, 0.6, 10, 0.1, 16.0, 8);
 
     public PodGlideTuning {
         if (!(catchUp > 1)) {

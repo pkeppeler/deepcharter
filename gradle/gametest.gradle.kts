@@ -49,11 +49,12 @@ object GametestScan {
 	// comment below, with a reason, on its statement or the comment line above it; a bare marker, or one inside a string, does not count.
 	private const val TICK_WAIT_MARKER = "// tick-wait:"
 	private val tickWaitCall = Regex("""\bwaitFor(?:Screen)?\s*\(""")
-	// A server GameTest shares its world with every test beside it, so a clock write moves the sky or gameplay time under them. It goes through
-	// TestClocks.paused (restores in a finally on the same tick) or carries the marker below, with a reason, on its statement or the comment line above it.
+	// A server GameTest shares its world with every test beside it, so a clock write moves the sky or gameplay time under them, and a game-time or
+	// day-time write moves every arming window, due time and cooldown (#2120). It goes through TestClocks.paused or TestClocks.atGameTime (each restores
+	// in a finally on the same tick) or carries the marker below, with a reason, on its statement or the comment line above it.
 	// Client tests and evidence scenarios run in their own world and are exempt. TestClocks.java is the one file that writes a clock directly.
 	private const val WORLD_CLOCK_MARKER = "// world-clock:"
-	private val worldClockWrite = Regex("""\.\s*(?:setTotalTicks|setPaused|addTicks|setRate)\s*\(""")
+	private val worldClockWrite = Regex("""\.\s*(?:setTotalTicks|setPaused|addTicks|setRate|setGameTime|setDayTime)\s*\(""")
 	// A client test shares one client with every test after it, so a HUD it hides (F1) and never shows again fails the next test that draws on
 	// it (PR 330). A HUD toggle (keyToggleGui, hideGui, the 26.3 hud.toggle(), an F1 key code) goes through ClientChecks.withHudHidden or withHudShown,
 	// which restore it in a finally, or carries the marker below, with a reason, on its statement or the comment line above it. ClientChecks.java is the one file
@@ -977,7 +978,7 @@ object GametestScan {
 				for (clockWrite in worldClockWrite.findAll(text)) {
 					val line = lineOf(text, clockWrite.range.first)
 					if (!marked(markedNear, rawLines, line, WORLD_CLOCK_MARKER)) {
-						problems.add("$className:${line + 1} writes a world clock in a server test, which every test in the world sees; write it through TestClocks.paused, which restores it in a finally on the same tick, or mark a deliberate write with '$WORLD_CLOCK_MARKER <reason>' (the scan matches the method name, not the receiver; if this is not a world clock, mark it '$WORLD_CLOCK_MARKER not a clock')")
+						problems.add("$className:${line + 1} writes a world clock in a server test, which every test in the world sees; write it through TestClocks.paused (a world clock) or TestClocks.atGameTime (the game time), which restore it in a finally on the same tick, or mark a deliberate write with '$WORLD_CLOCK_MARKER <reason>' (the scan matches the method name, not the receiver; if this is not a world clock, mark it '$WORLD_CLOCK_MARKER not a clock')")
 					}
 				}
 			}
