@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -104,11 +105,13 @@ public class CavityScannerClientTest implements FabricClientGameTest {
                             && client.player != null
                             && client.player.getVehicle() instanceof PodEntity pod
                             && pod.onGround()
-                            && ScannerHud.cavity().isPresent()
+                            && VoidBelow.sensed(pod).isPresent()
                             && voidLine(client).isPresent());
             String shown = context.computeOnClient(client -> voidLine(client).orElseThrow());
             require(shown.equals(wanted), "the line reads '" + wanted + "': '" + shown + "'");
-            VoidBelow.Cavity cavity = ScannerHud.cavity().orElseThrow();
+            VoidBelow.Cavity cavity = context.computeOnClient(
+                    client -> VoidBelow.sensed(TestEntities.vehicle(ClientSession.player(client), PodEntity.class))
+                            .orElseThrow());
             require(
                     cavity.rowsDown() == ROOF_ROWS && cavity.fall() == FALL,
                     "the scanner's cavity is %s rows down and an %s-block fall: %s".formatted(ROOF_ROWS, FALL, cavity));

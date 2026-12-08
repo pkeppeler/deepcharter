@@ -186,11 +186,6 @@ public final class ScannerHud {
         return slice;
     }
 
-    /** The cavity the map draws under the pod (#1392), from the last scan; empty for none. */
-    public static Optional<VoidBelow.Cavity> cavity() {
-        return Optional.ofNullable(cavity);
-    }
-
     /** Whether the ridden pod has a working scanner, so there is a map to show; the cockpit draws its scanner bezel only then. */
     public static boolean hasMap() {
         return slice != null;

@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -105,7 +105,11 @@ public class CavityScannerScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "the thermal scanner's cavity",
-                    client -> ScannerHud.cavity().isPresent());
+                    client -> client.player != null
+                            && client.player.getVehicle() instanceof PodEntity pod
+                            && VoidBelow.sensed(pod).isPresent());
+            // The map draws what it read at its last rescan.
+            context.waitTicks(ScannerTuning.DEFAULT.rescanTicks());
             tickFrames(context, 6);
             screenshot(context, "after");
 
