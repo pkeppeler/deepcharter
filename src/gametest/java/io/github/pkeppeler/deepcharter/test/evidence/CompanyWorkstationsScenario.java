@@ -38,7 +38,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code set}: the workbench, press and anvil beside the firebox and the supply crate;
  *   <li>{@code neighbours}: a workbench and a press side by side with regolith round them, the case a shaped model must
  *       not open a hole in;
- *   <li>{@code crafting-gui}, {@code smithing-gui} and {@code anvil-gui}: each screen, the anvil's with an item to name;
+ *   <li>{@code crafting-gui}, {@code smithing-gui} and {@code anvil-gui}: each screen, the anvil's with an item to
+ *       name;
  *   <li>{@code items-framed}: the five as items in item frames, and {@code items-gui}, the five in the inventory
  *       screen's slots.
  * </ul>

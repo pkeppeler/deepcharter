@@ -14,8 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * Server GameTests for #1421, #1835 and #1837 (ADR 0134): the vanilla furnace, smoker and blast furnace draw as the
  * Company firebox, kiln and boiler, and the crafting table and smithing table as the workbench and press, shaped models
  * smaller than their block, so none hides a face of a block beside it, or the world would show through the gap.
- * Everything else stays vanilla's: each still stops light as a solid block does, still has a whole block's collision and
- * still conducts redstone. The fletching and cartography tables, whole cubes still, keep their whole occlusion.
+ * Everything else stays vanilla's: each still stops light as a solid block does, still has a whole block's collision
+ * and still conducts redstone. The fletching and cartography tables, whole cubes still, keep their whole occlusion.
  */
 public class CompanyFurnaceTest {
     private static final int SOLID_LIGHT_DAMPENING = 15;

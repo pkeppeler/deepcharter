@@ -52,16 +52,16 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843, ADR
- * 0134). The vanilla
- * furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the mod's own textures in
- * every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and the copper chests draw a
- * look of the supply crate through the mod's renderer, each look its own art, and only the ender chest keeps vanilla's;
- * each chest's item and breaking bits are its crate's; the barrel draws the Company drum, shut and open; and the
- * furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey ones, each furnace on a
- * panel of its own. The crafting table, smithing table and each anvil stage draw the workbench, the press and the cast
- * anvil worn to that stage, block and item, from the mod's own art, and their screens and sprites are the mod's. Each half of a double chest draws a half of one long crate (#1842) whose open side, turned to the
- * chest's facing, meets its partner.
+ * The Company furnaces, chests, barrel and workstations as the client loads them (#1421, #1835, #1836, #1837, #1843,
+ * ADR 0134). The vanilla furnace, smoker and blast furnace draw the firebox, kiln and boiler, each its own, from the
+ * mod's own textures in every state, each fire glowing only while it burns; the vanilla chest, the trapped chest and
+ * the copper chests draw a look of the supply crate through the mod's renderer, each look its own art, and only the
+ * ender chest keeps vanilla's; each chest's item and breaking bits are its crate's; the barrel draws the Company drum,
+ * shut and open; and the furnace, smoker, blast furnace and chest screens draw on the mod's panels, not vanilla's grey
+ * ones, each furnace on a panel of its own. The crafting table, smithing table and each anvil stage draw the workbench,
+ * the press and the cast anvil worn to that stage, block and item, from the mod's own art, and their screens and
+ * sprites are the mod's. Each half of a double chest draws a half of one long crate (#1842) whose open side, turned to
+ * the chest's facing, meets its partner.
  */
 public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     /** How near a vertex lies to the block's edge to count as on it: well under the crate's half-pixel castings. */
