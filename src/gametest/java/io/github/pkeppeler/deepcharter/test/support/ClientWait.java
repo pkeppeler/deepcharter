@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.TicketStorageAccess;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -14,9 +16,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.Ticket;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.TicketStorage;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -142,6 +147,43 @@ public final class ClientWait {
                 () -> server.computeOnServer(srv -> String.valueOf(arrivalIn(firstPlayer(srv)))));
         BlockPos at = server.computeOnServer(srv -> firstPlayer(srv).blockPosition());
         chunksAround(context, at.getX(), at.getZ(), 0);
+    }
+
+    /**
+     * Waits until the chunk holding {@code pos} in {@code level} ticks entities. Call it before adding an entity that a
+     * later block looks up by id, when the entity is not in the player's own chunk, which {@link #arrived} covers. An
+     * entity added before the entity manager has applied FULL to its chunk is in a hidden section, and the lookup finds
+     * nothing (#2134); that status trails the ticket level by an async promotion. Entity ticking implies it applied.
+     */
+    public static void entityTicking(
+            ClientGameTestContext context,
+            TestServerContext server,
+            Function<MinecraftServer, ServerLevel> level,
+            BlockPos pos) {
+        until(
+                context,
+                "the chunk at " + pos.toShortString() + " to tick entities on the server",
+                () -> server.computeOnServer(srv -> level.apply(srv).isPositionEntityTicking(pos)),
+                () -> server.computeOnServer(srv -> chunkState(level.apply(srv), ChunkPos.containing(pos))));
+    }
+
+    /**
+     * The chunk's state on the server, for a failure message: its ticket level and the full status that level asks for,
+     * whether the entity manager has made it entity-ticking and loaded its entities, and its own tickets. The full
+     * status is the target, not what the entity manager has applied: that waits for the chunk's async promotion.
+     */
+    private static String chunkState(ServerLevel level, ChunkPos chunk) {
+        ChunkHolder holder = ((ChunkMapAccess) level.getChunkSource().chunkMap).deepcharter$visibleHolder(chunk.pack());
+        List<Ticket> tickets = ((TicketStorageAccess) level.getDataStorage().computeIfAbsent(TicketStorage.TYPE))
+                .deepcharter$tickets()
+                .get(chunk.pack());
+        return "chunk " + chunk + ": "
+                + (holder == null
+                        ? "no holder"
+                        : "ticket level " + holder.getTicketLevel() + " (wants " + holder.getFullStatus() + ")")
+                + ", entity-ticking " + level.isPositionEntityTicking(chunk.getWorldPosition())
+                + ", entities loaded " + level.areEntitiesLoaded(chunk.pack())
+                + ", tickets " + (tickets == null ? "none" : tickets);
     }
 
     private static ServerPlayer firstPlayer(MinecraftServer server) {

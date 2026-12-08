@@ -312,6 +312,30 @@ public class TetherTest {
         helper.succeed();
     }
 
+    /** The tether's hook names the pod it hooked on the bar, never a bare "Hooked %s" (#2132). */
+    @GameTest
+    public void aTetherHookNamesTheHookedPod(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 6.5));
+        MockPlayer person = onFoot(helper);
+        CharterId charter = charterOf(helper, person);
+        PodComponents.register(pod, charter);
+        PodComponents.register(towed, charter);
+        PodTether.clip(person.player(), pod);
+        expect(helper, use(person.player(), towed).consumesAction(), "using the tether on a second pod hooks it");
+        helper.runAfterDelay(2, () -> {
+            Component named =
+                    Component.translatable("message.deepcharter.towing.attached_tether", PodTowing.nameOf(towed));
+            expect(
+                    helper,
+                    person.actionBarMessages().contains(named),
+                    "the bar should name the hooked pod, %s, got %s",
+                    PodTowing.nameOf(towed).getString(),
+                    person.actionBarMessages());
+            helper.succeed();
+        });
+    }
+
     /** A tether clipped to a rescue tug hooks a wreck and refuses a working pod, as the tow cable does (#1627). */
     @GameTest
     public void aTetherClippedToATugTowsOnlyAWreck(GameTestHelper helper) {
