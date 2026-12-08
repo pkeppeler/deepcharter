@@ -61,6 +61,28 @@ Suites: resolute-updates
 Components: main" "$work/a/gl.sources"
 [[ -d $work/a/parts && -z $(ls -A "$work/a/parts") ]] || fail "the source parts directory is not an empty directory"
 
+# A URI replaces the mirror list (#2157), folded URIs lines included, so a second update can skip a slow mirror.
+printf 'Types: deb\nURIs: http://one.example/ubuntu/\n http://two.example/ubuntu/\nSuites: resolute-updates\nComponents: main\n' \
+  >"$work/folded.sources"
+for src in runner folded; do
+  GL_SOURCES=$work/$src.sources bash "$root/tools/ci-gl-sources.sh" "$work/uri-$src" http://archive.ubuntu.com/ubuntu/ \
+    >/dev/null
+done
+expect_file "runner sources with a URI" "Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+Suites: resolute-updates
+Components: main" "$work/uri-runner/gl.sources"
+expect_file "folded URIs with a URI" "Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: resolute-updates
+Components: main" "$work/uri-folded/gl.sources"
+for bad in "http://a.example/ b" "file:/etc/x" "-o"; do
+  if bash "$root/tools/ci-gl-sources.sh" "$work/bad" "$bad" >/dev/null 2>&1; then
+    fail "the URI '$bad' was accepted"
+  fi
+done
+
 # Two stanzas with -updates suites, as Ubuntu's own default file has (security on its own host) plus a second mirror.
 cat >"$work/two.sources" <<'EOF'
 Types: deb deb-src

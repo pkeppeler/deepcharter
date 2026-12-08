@@ -9,15 +9,22 @@
 # prints the Translation option alone, a warning goes to stderr, and the update fetches everything, as before #2095; so
 # does every other failure (an unreadable sources file, a directory it cannot write), and it still exits 0, because the
 # caller chains the update after it with && and a non-zero exit would skip the update for the fallback on a stale index.
-# Usage: tools/ci-gl-sources.sh <dir>
+# With a <uri>, each kept stanza's URIs field becomes that one URI, so a second update can skip a mirror whose update
+# failed (#2157: a mirror at 6 kB/s ran the update past its bound). The full-update fallback ignores it.
+# Usage: tools/ci-gl-sources.sh <dir> [<uri>]
 # Env: GL_SOURCES (the sources file to read, default /etc/apt/sources.list.d/ubuntu.sources).
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-  echo "usage: ci-gl-sources.sh <dir>" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: ci-gl-sources.sh <dir> [<uri>]" >&2
   exit 2
 fi
 dir=$1
+uri=${2:-}
+if [[ -n $uri && ! $uri =~ ^https?://[^[:space:]]+$ ]]; then
+  echo "usage: ci-gl-sources.sh <dir> [<uri>]: '$uri' is not one http or https URI" >&2
+  exit 2
+fi
 sources=${GL_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}
 options="-o Acquire::Languages=none"
 
@@ -32,9 +39,10 @@ full() {
 [[ ! $dir =~ [[:space:]] ]] || full "the directory '$dir' has whitespace"
 [[ -r $sources ]] || full "cannot read $sources"
 
-# deb822 stanzas: keep each `deb` stanza that is enabled and names a -updates suite, with only those suites and `main`.
-# Comment lines are dropped; a continuation line (leading whitespace) belongs to the field above it.
-slim=$(awk -v RS= '
+# deb822 stanzas: keep each `deb` stanza that is enabled and names a -updates suite, with only those suites and `main`
+# (and with `uri` as its only URI, when one is given). Comment lines are dropped; a continuation line (leading
+# whitespace) belongs to the field above it.
+slim=$(awk -v RS= -v uri="$uri" '
   {
     n = split($0, line, "\n"); out = ""; suites = ""; field = ""; deb = 0; enabled = 1
     for (i = 1; i <= n; i++) {
@@ -50,6 +58,8 @@ slim=$(awk -v RS= '
       if (field == "suites") {
         m = split(val, s, /[ \t]+/)
         for (j = 1; j <= m; j++) if (s[j] ~ /-updates$/) suites = suites " " s[j]
+      } else if (field == "uris" && uri != "") {
+        if (l !~ /^[ \t]/) out = out "URIs: " uri "\n"
       } else if (field != "components" && field != "types") {
         out = out l "\n"
       }

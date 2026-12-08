@@ -61,22 +61,24 @@ runs:
         gradle-home-cache-excludes: caches/fabric-loom/assets
     - id: assets
       uses: ./.github/actions/loom-assets
-    # The GL libraries install in the background while Gradle resolves (the step below waits for them). `apt-get update`
-    # runs only if the install fails on a stale index, which costs 4 to 9 s otherwise (82 shards of #2084), and fetches only
-    # what the GL packages need, the -updates suites' main component and no Translation files (tools/ci-gl-sources.sh):
-    # 1.1 MB, not over 5.4 MB, since a mirror at about 120 kB/s ran the full update past its 20 s bound (#2095). Each apt-get
-    # call is bounded (its own `timeout`, network timeouts, a dpkg lock wait inside that bound), because batch PR #1863's
-    # shards sat in the wait below until the job limit cancelled them, with no apt output (#1866);
-    # tools/tests/test_ci_budget.py checks it.
-    # When the image's index names a mesa every mirror has dropped (#2084), the install 404s and the one after the update
-    # must upgrade mesa, 12.9 MB. azure.archive.ubuntu.com sometimes trickles that without going silent, so apt's own
-    # timeout never fires: 6 of 273 such installs hit the bound on #1873, 9 of 82 shards on #2084. So after the update
-    # tools/ci-gl-fetch.sh downloads the files with a speed floor, moving to the next mirror host when one trickles, and
-    # checks each against the index's SHA256; the install then runs with --no-download. If the fetch fails, a bounded
-    # `dpkg --configure -a` and an install from the mirror, as before #2084, are the fallback. The step starts up to 44 s
-    # into the job (measured), and the bounds with their 5 s kill grace end 220 s after that, at 264 s, under the GL
-    # wait's 270 s deadline (gradle/ci-budget.txt's client-apt-start-seconds). Each phase logs its time from the job's
-    # start, so the apt log shows where a slow install spent it.
+    # The GL libraries install in the background while Gradle resolves (the step below waits for them). The runner image's
+    # apt index goes stale whenever a mesa security update lands: the pool then drops the version it names and the
+    # install 404s on every mirror (#2084; every shard from 2026-12-08, #2157). So the install never runs on the image's
+    # index: a slim update comes first, fetching only what the GL packages need, the -updates suites' main component and
+    # no Translation files (tools/ci-gl-sources.sh), 1.1 MB in about 4 s, since a mirror at about 120 kB/s ran a full
+    # update past its 20 s bound (#2095). A mirror can be slower still (6 kB/s on #2157), so when the update fails a second
+    # one goes to archive.ubuntu.com. Each apt-get call is bounded (its own `timeout`, network timeouts, a dpkg lock wait
+    # inside that bound), because batch PR #1863's shards sat in the wait below until the job limit cancelled them, with
+    # no apt output (#1866); tools/tests/test_ci_budget.py checks it.
+    # The fresh index's libegl-mesa0 needs the mesa it was built with, so the install upgrades mesa, 12.9 MB.
+    # azure.archive.ubuntu.com sometimes trickles that without going silent, so apt's own timeout never fires: 6 of 273
+    # such installs hit the bound on #1873, 9 of 82 shards on #2084. So tools/ci-gl-fetch.sh downloads the files with a
+    # speed floor, moving to the next mirror host when one trickles, and checks each against the index's SHA256; the
+    # install then runs with --no-download. If the updates or the fetch fail, a bounded `dpkg --configure -a` and an
+    # install from the mirror, as before #2084, are the fallback. The step starts up to 44 s into the job (measured), and
+    # the bounds with their 5 s kill grace end 210 s after that, at 254 s, under the GL wait's 270 s deadline
+    # (gradle/ci-budget.txt's client-apt-start-seconds). Each phase logs its time from the job's start, so the apt log
+    # shows where a slow install spent it; tools/tests/ci-gl-fetch.test.sh runs this script with stubs.
     - name: Install the GL libraries (background)
       shell: bash
       env:
@@ -89,13 +91,15 @@ runs:
           # dpkg ignores DPkg::Lock::Timeout and fails at once on a held lock; it is bounded, and the fallback install waits.
           mark() { echo "apt phase: $1 at $(( $(date +%s) - JOB_START )) s from the job start"; }
           status=0
-          mark "install"
-          sudo timeout -k 5 30 apt-get $net install -y --no-install-recommends $pkgs \
-            || { mark "update (the install failed)" && slim=$(tools/ci-gl-sources.sh "$RUNNER_TEMP/gl-apt") \
-              && sudo timeout -k 5 20 apt-get $net $slim update \
-              && mark "fetch" && timeout -k 5 60 tools/ci-gl-fetch.sh $pkgs \
-              && mark "install the fetched packages" \
-              && sudo timeout -k 5 30 apt-get $net install -y --no-download --no-install-recommends $pkgs; } \
+          mark "update"
+          { { slim=$(tools/ci-gl-sources.sh "$RUNNER_TEMP/gl-apt") \
+              && sudo timeout -k 5 20 apt-get $net $slim update; } \
+            || { mark "update from archive.ubuntu.com (the mirror failed)" \
+              && slim=$(tools/ci-gl-sources.sh "$RUNNER_TEMP/gl-apt-archive" http://archive.ubuntu.com/ubuntu/) \
+              && sudo timeout -k 5 20 apt-get $net $slim update; }; } \
+            && mark "fetch" && timeout -k 5 60 tools/ci-gl-fetch.sh $pkgs \
+            && mark "install the fetched packages" \
+            && sudo timeout -k 5 30 apt-get $net install -y --no-download --no-install-recommends $pkgs \
             || { mark "fallback: install from the mirror" && sudo timeout -k 5 15 dpkg --configure -a \
               && sudo timeout -k 5 35 apt-get $net install -y --no-install-recommends $pkgs; } \
             || status=$?
