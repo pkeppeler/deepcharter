@@ -122,7 +122,7 @@ public class BandBiomeSourceTest {
         }
         for (Layer layer : c.layers()) {
             if (y >= layer.minY() && y < layer.minY() + layer.height()) {
-                return layer.biomes().get(Zones.index(layer.minY(), layer.height(), y));
+                return layer.biomes().get(Zones.index(layer.biomes().size(), layer.minY(), layer.height(), y));
             }
         }
         return unbuilt;

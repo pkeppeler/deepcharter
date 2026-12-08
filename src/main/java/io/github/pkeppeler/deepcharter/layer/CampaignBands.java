@@ -57,6 +57,15 @@ public final class CampaignBands {
         return Optional.empty();
     }
 
+    /** The layer number of {@code band}, counted from 1; the band must be one of {@link #LAYERS}. */
+    public static int layerOf(Band band) {
+        int index = LAYERS.indexOf(band);
+        if (index < 0) {
+            throw new IllegalArgumentException(band.name() + " is not a layer");
+        }
+        return index + 1;
+    }
+
     /** The band of layer {@code layer}, counted from 1. */
     public static Band layer(int layer) {
         return LAYERS.get(layer - 1);

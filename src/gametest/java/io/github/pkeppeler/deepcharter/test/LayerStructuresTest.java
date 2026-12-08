@@ -175,28 +175,30 @@ public class LayerStructuresTest {
 
     @GameTest
     public void zoneSpansPartitionTheLayer(GameTestHelper helper) {
-        for (int[] layer : new int[][] {{0, 256}, {-64, 384}, {0, 100}}) {
+        for (int[] layer : new int[][] {{0, 256, 3}, {-64, 384, 3}, {0, 100, 3}, {-1024, 256, 4}, {0, 101, 4}}) {
             int minY = layer[0];
             int height = layer[1];
+            int zones = layer[2];
             int covered = 0;
-            for (int index = 0; index < Zones.COUNT; index++) {
-                Zones.Span span = Zones.span(minY, height, index);
+            for (int index = 0; index < zones; index++) {
+                Zones.Span span = Zones.span(zones, minY, height, index);
                 covered += span.size();
                 for (int y = span.low(); y <= span.high(); y++) {
-                    if (Zones.index(minY, height, y) != index) {
+                    if (Zones.index(zones, minY, height, y) != index) {
                         throw failure(
                                 helper,
                                 "y=%d is in the span of zone %d but Zones.index says %d (minY %d, height %d)",
                                 y,
                                 index,
-                                Zones.index(minY, height, y),
+                                Zones.index(zones, minY, height, y),
                                 minY,
                                 height);
                     }
                 }
             }
             if (covered != height) {
-                throw failure(helper, "the three zone spans cover %d blocks of %d (minY %d)", covered, height, minY);
+                throw failure(
+                        helper, "the %d zone spans cover %d blocks of %d (minY %d)", zones, covered, height, minY);
             }
         }
         helper.succeed();
@@ -226,11 +228,7 @@ public class LayerStructuresTest {
                             throw failure(helper, "%s in cell (%d, %d) reaches out of it: %s", kind, cellX, cellZ, box);
                         }
                         for (int y = box.minY(); y <= box.maxY(); y++) {
-                            if (Zones.index(
-                                            TestLayers.band(level, layer).minY(),
-                                            TestLayers.band(level, layer).height(),
-                                            y)
-                                    != kind.zone()) {
+                            if (Zones.index(TestLayers.band(level, layer), y) != kind.zone()) {
                                 throw failure(
                                         helper,
                                         "%s in cell (%d, %d) at y=%d is in zone %d, not %d",
@@ -238,10 +236,7 @@ public class LayerStructuresTest {
                                         cellX,
                                         cellZ,
                                         y,
-                                        Zones.index(
-                                                TestLayers.band(level, layer).minY(),
-                                                TestLayers.band(level, layer).height(),
-                                                y),
+                                        Zones.index(TestLayers.band(level, layer), y),
                                         kind.zone());
                             }
                         }
@@ -458,6 +453,7 @@ public class LayerStructuresTest {
                 unmet.add(String.format("Notes %s, expected only N%02d", notes.keySet(), number));
             } else {
                 int zone = Zones.index(
+                        Zones.count(site.kind().layer()),
                         minY,
                         height,
                         Objects.requireNonNull(notes.get(number), "notes.get(number) is absent")

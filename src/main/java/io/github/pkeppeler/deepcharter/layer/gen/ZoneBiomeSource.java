@@ -31,9 +31,7 @@ import net.minecraft.world.level.biome.Climate;
 public final class ZoneBiomeSource extends BiomeSource implements BiomeResolver {
     public static final MapCodec<ZoneBiomeSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Codec.INT.fieldOf("min_y").forGetter(source -> source.minY),
-                    Codec.intRange(Zones.COUNT, Integer.MAX_VALUE)
-                            .fieldOf("height")
-                            .forGetter(source -> source.height),
+                    Codec.intRange(1, Integer.MAX_VALUE).fieldOf("height").forGetter(source -> source.height),
                     Biome.CODEC
                             .listOf()
                             .validate(ZoneBiomeSource::onePerZone)
@@ -57,10 +55,10 @@ public final class ZoneBiomeSource extends BiomeSource implements BiomeResolver 
     }
 
     private static DataResult<List<Holder<Biome>>> onePerZone(List<Holder<Biome>> biomes) {
-        return biomes.size() == Zones.COUNT
+        return biomes.size() >= 1 && biomes.size() <= Zones.MAX_COUNT
                 ? DataResult.success(biomes)
-                : DataResult.error(() ->
-                        "A layer has " + Zones.COUNT + " zones, so exactly that many biomes, got " + biomes.size());
+                : DataResult.error(
+                        () -> "A layer has 1 to " + Zones.MAX_COUNT + " zones, one biome each, got " + biomes.size());
     }
 
     @Override
@@ -81,6 +79,6 @@ public final class ZoneBiomeSource extends BiomeSource implements BiomeResolver 
     @Override
     public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ) {
         int y = Mth.clamp(QuartPos.toBlock(quartY) + 2, minY, minY + height - 1);
-        return biomes.get(Zones.index(minY, height, y));
+        return biomes.get(Zones.index(biomes.size(), minY, height, y));
     }
 }

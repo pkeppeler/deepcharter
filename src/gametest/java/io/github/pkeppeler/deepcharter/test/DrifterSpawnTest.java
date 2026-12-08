@@ -86,7 +86,7 @@ public class DrifterSpawnTest {
     }
 
     private static int topY(int minY, int height, int zone) {
-        Zones.Span span = Zones.span(minY, height, zone);
+        Zones.Span span = Zones.span(Zones.count(Drifters.LAYER), minY, height, zone);
         return (span.low() + span.high()) / 2;
     }
 
@@ -450,7 +450,7 @@ public class DrifterSpawnTest {
         CampaignBands.Band three = CampaignBands.LAYER_3;
         // Three blocks under layer 1's ceiling, and the top of layer 3's middle zone (its own: no other test uses it).
         int ceiling = one.minY() + one.height() - 4;
-        int edge = Zones.span(three.minY(), three.height(), 1).high() - 3;
+        int edge = Zones.span(three, 1).high() - 3;
         int[] ready = {0};
         boolean[] done = {false};
         List<BlockPos> columns = columns(ceiling);

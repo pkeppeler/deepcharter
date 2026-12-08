@@ -1373,7 +1373,7 @@ public class DesignTourScenario extends EvidenceScenario {
         private void layerThree() {
             hud(false);
             serverDo(server -> loadChunks(TestLayers.level(server, 3), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            for (int zone = 0; zone < Zones.count(3); zone++) {
                 int index = zone;
                 HollowsView spot = serverGet(server -> hollowsView(TestLayers.level(server, 3), index));
                 String prefix = "layer-3-" + spot.zone().replace('_', '-');
@@ -1416,7 +1416,7 @@ public class DesignTourScenario extends EvidenceScenario {
          */
         private static HollowsView hollowsView(ServerLevel level, int zone) {
             LayerChain.Band band = TestLayers.band(level, 3);
-            Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+            Zones.Span span = Zones.span(band, zone);
             String name = Zones.of(3, band.minY(), band.height(), span.low())
                     .orElseThrow()
                     .id()

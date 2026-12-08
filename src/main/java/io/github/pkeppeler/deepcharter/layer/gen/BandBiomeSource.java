@@ -40,7 +40,7 @@ public final class BandBiomeSource extends BiomeSource {
     public record Layer(int minY, int height, List<Holder<Biome>> biomes, FloorCrust floorCrust) {
         private static final Codec<Layer> CODEC = RecordCodecBuilder.<Layer>create(instance -> instance.group(
                                 Codec.INT.fieldOf("min_y").forGetter(Layer::minY),
-                                Codec.intRange(Zones.COUNT, Integer.MAX_VALUE)
+                                Codec.intRange(1, Integer.MAX_VALUE)
                                         .fieldOf("height")
                                         .forGetter(Layer::height),
                                 Biome.CODEC.listOf().fieldOf("biomes").forGetter(Layer::biomes),
@@ -55,10 +55,12 @@ public final class BandBiomeSource extends BiomeSource {
         }
 
         private static DataResult<Layer> onePerZone(Layer layer) {
-            return layer.biomes.size() == Zones.COUNT
+            return layer.biomes.size() >= 1
+                            && layer.biomes.size() <= Zones.MAX_COUNT
+                            && layer.height >= layer.biomes.size()
                     ? DataResult.success(layer)
-                    : DataResult.error(() -> "A layer has " + Zones.COUNT + " zones, so exactly that many biomes, got "
-                            + layer.biomes.size());
+                    : DataResult.error(() -> "A layer has 1 to " + Zones.MAX_COUNT
+                            + " zones, one biome each and at least a block each, got " + layer.biomes.size());
         }
 
         private boolean contains(int y) {
@@ -134,7 +136,7 @@ public final class BandBiomeSource extends BiomeSource {
     private Holder<Biome> bandBiome(int y) {
         for (Layer layer : layers) {
             if (layer.contains(y)) {
-                return layer.biomes.get(Zones.index(layer.minY, layer.height, y));
+                return layer.biomes.get(Zones.index(layer.biomes.size(), layer.minY, layer.height, y));
             }
         }
         return unbuilt;

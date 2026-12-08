@@ -344,8 +344,8 @@ public class CampaignTerrainTest {
         }
         for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
             Band layer = CampaignBands.layer(number);
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
-                Zones.Span span = Zones.span(layer.minY(), layer.height(), zone);
+            for (int zone = 0; zone < Zones.count(number); zone++) {
+                Zones.Span span = Zones.span(layer, zone);
                 // A cell is 4 blocks, judged by its middle, so a zone edge inside a cell is off by up to 2
                 // blocks (ZoneBiomeSource).
                 for (int y : new int[] {span.low() + 2, (span.low() + span.high()) / 2, span.high() - 2}) {

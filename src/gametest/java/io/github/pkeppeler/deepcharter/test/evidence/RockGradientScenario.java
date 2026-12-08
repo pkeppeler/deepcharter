@@ -121,7 +121,7 @@ public class RockGradientScenario extends EvidenceScenario {
     }
 
     private void walk(ClientGameTestContext context, CampaignBands.Band band, int bottom, int tier) {
-        int firstContact = Zones.span(band.minY(), band.height(), 0).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
+        int firstContact = Zones.span(band, 0).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
         int step = 0;
         for (int y = firstContact + START_OVER_CONTACT; y >= bottom; y -= STRIDE) {
             double target = y;

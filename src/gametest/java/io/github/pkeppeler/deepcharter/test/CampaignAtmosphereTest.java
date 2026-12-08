@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -247,7 +248,9 @@ public class CampaignAtmosphereTest {
                         name(attribute));
             }
             List<Holder<Biome>> layerBiomes = layerBiomes(level);
-            int zoneBiomes = CampaignBands.LAYERS.size() * Zones.COUNT;
+            int zoneBiomes = IntStream.rangeClosed(1, CampaignBands.LAYERS.size())
+                    .map(Zones::count)
+                    .sum();
             expect(
                     helper,
                     layerBiomes.size() == zoneBiomes,
@@ -583,8 +586,8 @@ public class CampaignAtmosphereTest {
         for (int layer = 1; layer <= CampaignBands.LAYERS.size(); layer++) {
             CampaignBands.Band band = CampaignBands.layer(layer);
             List<Holder<Biome>> named = source(level).layers().get(layer - 1).biomes();
-            for (int index = 0; index < Zones.COUNT; index++) {
-                Zones.Span span = Zones.span(band.minY(), band.height(), index);
+            for (int index = 0; index < Zones.count(layer); index++) {
+                Zones.Span span = Zones.span(band, index);
                 BlockPos middle = new BlockPos(0, (span.low() + span.high()) / 2, 0);
                 Identifier wanted = id(named.get(index));
                 expect(

@@ -1180,11 +1180,11 @@ public class EconomyAffordabilityTest {
         int height = EarlyRunModel.layerOneBlocks();
         double slabCells = Chassis.MOLE.slabCells();
         double refusedSlabs = 0;
-        for (int zone = 0; zone < Zones.COUNT; zone++) {
+        for (int zone = 0; zone < Zones.count(1); zone++) {
             String name = zone == 0 ? "topsoil_claims" : zone == 1 ? "stone_benches" : "deep_claim";
-            Zones.Span span = Zones.span(0, height, zone);
+            Zones.Span span = Zones.span(Zones.count(1), 0, height, zone);
             // Layer 1's crust (3 blocks) is bored by hand through the breach, not blasted.
-            int blocks = span.size() - (zone == Zones.COUNT - 1 ? 3 : 0);
+            int blocks = span.size() - (zone == Zones.count(1) - 1 ? 3 : 0);
             double slabs = blocks / 2.0;
             double refused = 1 - Math.pow(1 - EarlyRunModel.companyRockChance(name), slabCells);
             // A renewal count: each charge also clears the stretches under the refused one.

@@ -164,7 +164,7 @@ public class GiantFungiScenario extends EvidenceScenario {
                 closeAndFar(context, server, stage);
                 variety(context, server, stage);
                 topDown(context, server, stage);
-                for (int zone = 0; zone < Zones.COUNT; zone++) {
+                for (int zone = 0; zone < Zones.count(LAYER); zone++) {
                     GiantFungiSpots.MixView view = findMix(context, server, zone);
                     float[] look = lookFrom(view.feet(), view.target());
                     shootBoth(context, server, view.feet(), look[0], look[1], "mix-" + view.zone());

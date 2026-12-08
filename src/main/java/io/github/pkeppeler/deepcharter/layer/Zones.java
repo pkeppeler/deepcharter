@@ -9,17 +9,20 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 /**
- * The zones of a layer: three equal thirds by height, top to bottom, named in the lore canon (section 11). Each zone
- * is also a biome, {@code deepcharter:<name>}, which the layer's biome source places by the same rule.
+ * The zones of a layer: equal parts by height, top to bottom, named in the lore canon (section 11). Layers 1 to 3 have
+ * three and the Drowned Deep four (#2162), so every rule takes the layer's count ({@link #count}). Each zone is also a
+ * biome, {@code deepcharter:<name>}, which the layer's biome source places by the same rule.
  */
 public final class Zones {
-    public static final int COUNT = 3;
+    /** The most zones a layer has (SPEC section 3: 2 to 4). */
+    public static final int MAX_COUNT = 4;
 
     /** Zone names per layer (index 0 is layer 1), top to bottom. A layer with no entry has no zones yet. */
     private static final List<List<String>> NAMES = List.of(
             List.of("topsoil_claims", "stone_benches", "deep_claim"),
             List.of("upper_levels", "shift_change", "prospectors_run"),
-            List.of("garden", "spore_fields", "quiet"));
+            List.of("garden", "spore_fields", "quiet"),
+            List.of("seep", "drowned_road", "black_water", "basin"));
 
     private Zones() {}
 
@@ -60,17 +63,38 @@ public final class Zones {
         if (layer < 1 || layer > NAMES.size() || y < minY || y >= minY + height) {
             return Optional.empty();
         }
-        int index = index(minY, height, y);
+        int index = index(count(layer), minY, height, y);
         return Optional.of(new Zone(layer, index, biome(layer, index)));
     }
 
-    /** Which third of the {@code height} blocks from {@code minY} holds {@code y}: 0 for the top third, 2 for the bottom. */
-    public static int index(int minY, int height, int y) {
+    /** How many zones layer {@code layer} (counted from 1) has; the layer must have zones defined. */
+    public static int count(int layer) {
+        if (layer < 1 || layer > NAMES.size()) {
+            throw new IllegalStateException("Layer " + layer + " has no zones defined");
+        }
+        return NAMES.get(layer - 1).size();
+    }
+
+    /** Which zone of {@code band} holds {@code y}: 0 for the top one. */
+    public static int index(Band band, int y) {
+        return index(count(band.layer()), band.minY(), band.height(), y);
+    }
+
+    /** Which zone of the campaign layer {@code band} holds {@code y}: 0 for the top one. */
+    public static int index(CampaignBands.Band band, int y) {
+        return index(count(CampaignBands.layerOf(band)), band.minY(), band.height(), y);
+    }
+
+    /**
+     * Which of {@code zones} equal parts of the {@code height} blocks from {@code minY} holds {@code y}: 0 for the top
+     * part, {@code zones - 1} for the bottom.
+     */
+    public static int index(int zones, int minY, int height, int y) {
         if (y < minY || y >= minY + height) {
             throw new IllegalArgumentException(
                     "y=" + y + " is outside the layer's " + minY + ".." + (minY + height - 1));
         }
-        return COUNT - 1 - (int) ((long) (y - minY) * COUNT / height);
+        return zones - 1 - (int) ((long) (y - minY) * zones / height);
     }
 
     /**
@@ -85,21 +109,32 @@ public final class Zones {
         }
     }
 
-    /** The Y range of zone {@code index} (0 for the top third) of {@code height} blocks from {@code minY}: the Ys for which {@link #index} answers it. */
-    public static Span span(int minY, int height, int index) {
-        if (index < 0 || index >= COUNT) {
-            throw new IllegalArgumentException("A layer has zones 0 to " + (COUNT - 1) + ", not " + index);
+    /** The Y range of zone {@code index} (0 for the top one) of {@code band}. */
+    public static Span span(Band band, int index) {
+        return span(count(band.layer()), band.minY(), band.height(), index);
+    }
+
+    /** The Y range of zone {@code index} (0 for the top one) of the campaign layer {@code band}. */
+    public static Span span(CampaignBands.Band band, int index) {
+        return span(count(CampaignBands.layerOf(band)), band.minY(), band.height(), index);
+    }
+
+    /**
+     * The Y range of part {@code index} (0 for the top one) of {@code zones} equal parts of {@code height} blocks from
+     * {@code minY}: the Ys for which {@link #index} answers it.
+     */
+    public static Span span(int zones, int minY, int height, int index) {
+        if (index < 0 || index >= zones) {
+            throw new IllegalArgumentException("A layer has zones 0 to " + (zones - 1) + ", not " + index);
         }
-        int low = minY + Math.ceilDiv((COUNT - 1 - index) * height, COUNT);
-        int high = index == 0 ? minY + height - 1 : minY + Math.ceilDiv((COUNT - index) * height, COUNT) - 1;
+        int low = minY + Math.ceilDiv((zones - 1 - index) * height, zones);
+        int high = index == 0 ? minY + height - 1 : minY + Math.ceilDiv((zones - index) * height, zones) - 1;
         return new Span(low, high);
     }
 
     /** The biome of a zone; the layer must have zones defined. */
     private static Identifier biome(int layer, int index) {
-        if (layer < 1 || layer > NAMES.size()) {
-            throw new IllegalStateException("Layer " + layer + " has no zones defined");
-        }
+        count(layer);
         return Identifier.fromNamespaceAndPath(
                 DeepCharter.MOD_ID, NAMES.get(layer - 1).get(index));
     }

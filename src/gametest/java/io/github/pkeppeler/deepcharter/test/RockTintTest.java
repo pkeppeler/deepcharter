@@ -60,17 +60,17 @@ public class RockTintTest {
     }
 
     private static int contact(int zone) {
-        return Zones.span(LAYER.minY(), LAYER.height(), zone).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
+        return Zones.span(LAYER, zone).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
     }
 
     /** The lower edge of zone {@code zone} of {@code band}, where layers 2 and 3 centre their zone contacts. */
     private static int edge(CampaignBands.Band band, int zone) {
-        return Zones.span(band.minY(), band.height(), zone).low();
+        return Zones.span(band, zone).low();
     }
 
     /** The middle row of zone {@code zone} of {@code band}. */
     private static int middle(CampaignBands.Band band, int zone) {
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         return (span.low() + span.high()) / 2;
     }
 
@@ -166,7 +166,7 @@ public class RockTintTest {
                     RockTint.layerColour(layer, middle(band, 0)) == RockTint.home(rock),
                     "layer %s: its top zone is not its rock's home colour",
                     layer);
-            for (int zone = 0; zone + 1 < Zones.COUNT; zone++) {
+            for (int zone = 0; zone + 1 < Zones.count(layer); zone++) {
                 int upper = RockTint.layerColour(layer, middle(band, zone));
                 int lower = RockTint.layerColour(layer, middle(band, zone + 1));
                 expect(

@@ -78,7 +78,7 @@ public class EmptySurfaceTest {
 
     /** The middle of a zone of a layer: a Y in that zone's biome. */
     private static int zoneMiddle(Band layer, int zone) {
-        Zones.Span span = Zones.span(layer.minY(), layer.height(), zone);
+        Zones.Span span = Zones.span(layer, zone);
         return (span.low() + span.high()) / 2;
     }
 
@@ -99,7 +99,7 @@ public class EmptySurfaceTest {
             spots.put("surface floor", CampaignBands.SURFACE.minY() + 8);
             spots.put("unbuilt depth", -1000);
             for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
-                for (int zone = 0; zone < Zones.COUNT; zone++) {
+                for (int zone = 0; zone < Zones.count(number); zone++) {
                     String place = number <= RETAINED_LAYERS ? "retained layer" : "layer";
                     spots.put(
                             "%s %d zone %d".formatted(place, number, zone),

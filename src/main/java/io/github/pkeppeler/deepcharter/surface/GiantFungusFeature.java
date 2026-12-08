@@ -48,7 +48,9 @@ public record GiantFungusFeature(int layer, int zone, int rarity, Weights weight
                             Codec.intRange(1, Integer.MAX_VALUE)
                                     .fieldOf("layer")
                                     .forGetter(GiantFungusFeature::layer),
-                            Codec.intRange(0, Zones.COUNT - 1).fieldOf("zone").forGetter(GiantFungusFeature::zone),
+                            Codec.intRange(0, Zones.MAX_COUNT - 1)
+                                    .fieldOf("zone")
+                                    .forGetter(GiantFungusFeature::zone),
                             Codec.intRange(1, Integer.MAX_VALUE)
                                     .fieldOf("rarity")
                                     .forGetter(GiantFungusFeature::rarity),
@@ -166,7 +168,7 @@ public record GiantFungusFeature(int layer, int zone, int rarity, Weights weight
             return false;
         }
         LayerChain.Band band = LayerChain.layerBand(generator, level, layer, "A giant_fungus feature");
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         Sites sites = new Sites(level, chunk, span, random);
         // A site with no room for its form grows spires, which suit a low roof and uneven ground best.
         return switch (form(seed, chunk.x(), chunk.z())) {

@@ -359,7 +359,7 @@ public class OrePlacementTest {
             ScanArea area = ScannerTuning.DEFAULT.area(ScannerTuning.DEFAULT.findGlintTier());
             List<String> off = new ArrayList<>();
             for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
-                int layer = zone / Zones.COUNT + 1;
+                int layer = layerOfZone(zone);
                 Census counted = sample[zone];
                 int finds = 0;
                 for (FindKind kind : FindKind.values()) {
@@ -422,13 +422,23 @@ public class OrePlacementTest {
      */
     private static final Map<String, String> LAVA_DEPTH_EXCEPTIONS = Map.of();
 
+    /** The layer, from 1, of the zone at {@code position} in {@link #ZONE_NAMES}. */
+    private static int layerOfZone(int position) {
+        int layer = 1;
+        for (int left = position; left >= Zones.count(layer); layer++) {
+            left -= Zones.count(layer);
+        }
+        return layer;
+    }
+
     /** Zone names top to bottom through {@code layers} layers of the chain. */
     private static List<String> zoneNames(int layers) {
         List<String> names = new ArrayList<>();
         for (int layer = 1; layer <= layers; layer++) {
-            for (int index = 0; index < Zones.COUNT; index++) {
-                // A layer of Zones.COUNT blocks from y=0 has one block per zone: y=2 is the top zone.
-                names.add(Zones.of(layer, 0, Zones.COUNT, Zones.COUNT - 1 - index)
+            int zones = Zones.count(layer);
+            for (int index = 0; index < zones; index++) {
+                // A layer of one block a zone from y=0: its top block is the top zone.
+                names.add(Zones.of(layer, 0, zones, zones - 1 - index)
                         .orElseThrow(() -> new IllegalStateException("a layer of the chain has no zone names"))
                         .id()
                         .getPath());
@@ -1059,7 +1069,7 @@ public class OrePlacementTest {
         List<Map<Block, Integer>[]> found = new ArrayList<>();
         for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
             rows[layer] = rowsOf.apply(layer + 1);
-            found.add(newCounters(Zones.COUNT));
+            found.add(newCounters(Zones.count(layer + 1)));
         }
         List<FarChunks.At> chunks = new ArrayList<>();
         for (Rows layer : rows) {
@@ -1070,8 +1080,8 @@ public class OrePlacementTest {
             }
         }
         Census[] result = new Census[ZONE_NAMES.length];
-        int[][] blocks = new int[SAMPLED_LAYERS][Zones.COUNT];
-        int[][] candidates = new int[SAMPLED_LAYERS][Zones.COUNT];
+        int[][] blocks = new int[SAMPLED_LAYERS][Zones.MAX_COUNT];
+        int[][] candidates = new int[SAMPLED_LAYERS][Zones.MAX_COUNT];
         // Deep crates (#1653) whose state names another layer than the one they stand in, by layer: none should.
         List<List<String>> mislayered = new ArrayList<>();
         for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
@@ -1103,15 +1113,18 @@ public class OrePlacementTest {
                                 chunks.size(),
                                 SAMPLED_LAYERS,
                                 Math.round((System.nanoTime() - start[0]) / 1e6));
+                        int first = 0;
                         for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
-                            for (int index = 0; index < Zones.COUNT; index++) {
-                                // Zone 0 of a layer is its top third.
-                                result[layer * Zones.COUNT + index] = new Census(
+                            int zones = Zones.count(layer + 1);
+                            for (int index = 0; index < zones; index++) {
+                                // Zone 0 of a layer is its top one.
+                                result[first + index] = new Census(
                                         blocks[layer][index],
                                         candidates[layer][index],
                                         found.get(layer)[index],
                                         List.copyOf(mislayered.get(layer)));
                             }
+                            first += zones;
                         }
                         then.accept(result);
                     });
@@ -1132,7 +1145,7 @@ public class OrePlacementTest {
             for (int z = at.chunkZ() << 4; z < (at.chunkZ() << 4) + 16; z++) {
                 for (int y = rows.minY(); y < rows.minY() + rows.height(); y++) {
                     BlockState state = level.getBlockState(pos.set(x, y, z));
-                    int zone = Zones.index(rows.minY(), rows.height(), y);
+                    int zone = Zones.index(Zones.count(layer), rows.minY(), rows.height(), y);
                     blocks[zone]++;
                     if (state.is(LayerBlocks.CAVE_CRATE) && state.getValue(CaveCrateBlock.LAYER) != layer) {
                         mislayered.add(pos.toShortString());

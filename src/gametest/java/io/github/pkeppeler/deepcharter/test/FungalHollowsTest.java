@@ -95,11 +95,11 @@ public class FungalHollowsTest {
         whenSampleLoaded(helper, () -> {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
-            long[] open = new long[Zones.COUNT];
-            long[] cells = new long[Zones.COUNT];
+            long[] open = new long[Zones.count(LAYER)];
+            long[] cells = new long[Zones.count(LAYER)];
             for (BlockPos column : columns()) {
                 for (int y = band.minY(); y < band.minY() + band.height(); y++) {
-                    int zone = Zones.index(band.minY(), band.height(), y);
+                    int zone = Zones.index(band, y);
                     cells[zone]++;
                     if (AirFaceLiningFeature.isOpen(state(level, column.atY(y)))) {
                         open[zone]++;
@@ -108,7 +108,7 @@ public class FungalHollowsTest {
             }
             long allOpen = 0;
             long all = 0;
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            for (int zone = 0; zone < Zones.count(LAYER); zone++) {
                 LOGGER.info("[fungal-hollows] zone {}: {} of {} cells open", zone, open[zone], cells[zone]);
                 allOpen += open[zone];
                 all += cells[zone];
@@ -257,7 +257,7 @@ public class FungalHollowsTest {
         ServerLevel level = TestLayers.level(helper, LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
         Set<String> zones = new TreeSet<>();
-        for (int zone = 0; zone < Zones.COUNT; zone++) {
+        for (int zone = 0; zone < Zones.count(LAYER); zone++) {
             zones.add(zoneId(band, zone).toString());
         }
         Set<String> tagged = new TreeSet<>();
@@ -311,12 +311,12 @@ public class FungalHollowsTest {
         whenGlowcapSampleLoaded(helper, () -> {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
-            int[] found = new int[Zones.COUNT];
+            int[] found = new int[Zones.count(LAYER)];
             for (BlockPos column : grid(GLOWCAP_CHUNKS, 1)) {
                 for (int y = band.minY(); y < band.minY() + band.height(); y++) {
                     BlockPos pos = column.atY(y);
                     if (state(level, pos).is(LayerBlocks.GLOWCAP)) {
-                        found[Zones.index(band.minY(), band.height(), y)]++;
+                        found[Zones.index(band, y)]++;
                         expect(
                                 helper,
                                 state(level, pos).canSurvive(level, pos),
@@ -403,7 +403,7 @@ public class FungalHollowsTest {
         ServerLevel level = TestLayers.level(helper, LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
         List<Map<String, Integer>> found = new ArrayList<>();
-        for (int zone = 0; zone < Zones.COUNT; zone++) {
+        for (int zone = 0; zone < Zones.count(LAYER); zone++) {
             found.add(new TreeMap<>());
         }
         for (BlockPos column : grid(GLOWCAP_CHUNKS, 1)) {
@@ -411,7 +411,7 @@ public class FungalHollowsTest {
                 BlockPos pos = column.atY(y);
                 String form = giantForm(state(level, pos));
                 if (form != null) {
-                    found.get(Zones.index(band.minY(), band.height(), y)).merge(form, 1, Integer::sum);
+                    found.get(Zones.index(band, y)).merge(form, 1, Integer::sum);
                 }
             }
         }
@@ -468,7 +468,7 @@ public class FungalHollowsTest {
                 }
             }
         }
-        expect(helper, placed.size() == Zones.COUNT, "the giant fungus features are %s, not one a zone", placed);
+        expect(helper, placed.size() == Zones.count(LAYER), "the giant fungus features are %s, not one a zone", placed);
         helper.succeed();
     }
 
@@ -540,13 +540,13 @@ public class FungalHollowsTest {
         whenSampleLoaded(helper, () -> {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
-            long[] candidates = new long[Zones.COUNT];
-            long[] gas = new long[Zones.COUNT];
+            long[] candidates = new long[Zones.count(LAYER)];
+            long[] gas = new long[Zones.count(LAYER)];
             for (BlockPos column : allColumns()) {
                 // The crust rows at the floor are the material rule's, which the fill never sees.
                 for (int y = band.minY() + LayerTuning.DEFAULT.crustThickness(); y < band.minY() + band.height(); y++) {
                     BlockState state = state(level, column.atY(y));
-                    int zone = Zones.index(band.minY(), band.height(), y);
+                    int zone = Zones.index(band, y);
                     if (isCandidate(state)) {
                         candidates[zone]++;
                         if (state.is(HazardBlocks.GAS_POCKET)) {
@@ -555,8 +555,8 @@ public class FungalHollowsTest {
                     }
                 }
             }
-            double[] chances = new double[Zones.COUNT];
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            double[] chances = new double[Zones.count(LAYER)];
+            for (int zone = 0; zone < Zones.count(LAYER); zone++) {
                 JsonObject fill = fill(band, zone);
                 double ores = 0;
                 for (JsonElement ore : fill.getAsJsonArray("ores")) {
@@ -763,7 +763,7 @@ public class FungalHollowsTest {
     }
 
     private static Identifier zoneId(LayerChain.Band band, int zone) {
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         return Zones.of(LAYER, band.minY(), band.height(), span.low())
                 .orElseThrow()
                 .id();

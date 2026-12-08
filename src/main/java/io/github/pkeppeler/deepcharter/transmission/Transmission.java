@@ -182,7 +182,7 @@ public record Transmission(
          */
         record Zone(int layer, int zone, boolean lowerHalf) implements Trigger {
             public Zone {
-                if (layer < 1 || zone < 0 || zone >= Zones.COUNT) {
+                if (layer < 1 || zone < 0 || zone >= Zones.MAX_COUNT) {
                     throw new IllegalArgumentException("no such zone: layer " + layer + ", zone " + zone);
                 }
             }

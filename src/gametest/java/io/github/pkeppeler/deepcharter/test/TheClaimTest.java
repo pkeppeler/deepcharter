@@ -110,8 +110,8 @@ public class TheClaimTest {
 
     private static void cavesOpenUpWithDepthLoaded(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        long[] open = new long[Zones.COUNT + 1];
-        long[] all = new long[Zones.COUNT + 1];
+        long[] open = new long[Zones.count(1) + 1];
+        long[] all = new long[Zones.count(1) + 1];
         for (BlockPos column : columns(SAMPLE_CHUNKS)) {
             // sync-load: whenBlocksLoaded loaded the chunks
             ChunkAccess chunk = level.getChunk(column);
@@ -123,7 +123,7 @@ public class TheClaimTest {
             }
             int top = rockTop(chunk, column);
             for (int y = LAYER.minY() + LayerTuning.DEFAULT.crustThickness() + 12; y <= top - TOP_SKIN; y++) {
-                int zone = 1 + Zones.index(LAYER.minY(), LAYER.height(), y);
+                int zone = 1 + Zones.index(LAYER, y);
                 all[zone]++;
                 if (chunk.getBlockState(column.atY(y)).isAir()) {
                     open[zone]++;
@@ -150,7 +150,7 @@ public class TheClaimTest {
                 percent(share[3]),
                 percent(share[1]));
         expect(helper, share[2] > share[1], "Stone Benches should hold more cave than Topsoil Claims");
-        for (int zone = 1; zone <= Zones.COUNT; zone++) {
+        for (int zone = 1; zone <= Zones.count(1); zone++) {
             expect(
                     helper,
                     share[zone] <= 0.15,

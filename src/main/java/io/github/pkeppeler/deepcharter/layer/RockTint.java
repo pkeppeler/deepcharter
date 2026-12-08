@@ -74,14 +74,16 @@ public final class RockTint {
      */
     record Profile(Band band, List<Block> rocks, List<Integer> colours, List<Contact> contacts) {
         Profile {
-            if (colours.size() != Zones.COUNT || contacts.size() != Zones.COUNT - 1 || rocks.size() > Zones.COUNT) {
+            if (colours.size() > Zones.MAX_COUNT
+                    || contacts.size() != colours.size() - 1
+                    || rocks.size() > colours.size()) {
                 throw new IllegalArgumentException("a tint profile has one colour a zone and one contact between two");
             }
         }
 
         /** The row of contact {@code index}'s centre. */
         int centre(int index) {
-            return Zones.span(band.minY(), band.height(), index).low()
+            return Zones.span(colours.size(), band.minY(), band.height(), index).low()
                     - contacts.get(index).underEdge();
         }
 

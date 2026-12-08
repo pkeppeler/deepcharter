@@ -141,7 +141,7 @@ final class GiantFungiSpots {
      * {@code z}), or empty, with what it found in the log, if no candidate there has a focus.
      */
     static Optional<Spot> find(ServerLevel level, LayerChain.Band band, int zone, int x, int z) {
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         String name = Zones.of(3, band.minY(), band.height(), span.low())
                 .orElseThrow()
                 .id()
@@ -430,7 +430,7 @@ final class GiantFungiSpots {
      * sees. Empty if it sees none.
      */
     static Optional<MixView> mix(ServerLevel level, LayerChain.Band band, int zone, int x, int z) {
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         String name = Zones.of(3, band.minY(), band.height(), span.low())
                 .orElseThrow()
                 .id()
@@ -554,7 +554,7 @@ final class GiantFungiSpots {
      * them. Empty if no two such giants have a camera.
      */
     static Optional<MixView> pair(ServerLevel level, LayerChain.Band band, int zone, int x, int z) {
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         String name = Zones.of(3, band.minY(), band.height(), span.low())
                 .orElseThrow()
                 .id()

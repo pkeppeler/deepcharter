@@ -1126,7 +1126,7 @@ public class TransmissionsTest {
         MinecraftServer server = server(helper);
         ServerLevel one = TestLayers.level(server, 1);
         LayerChain.Band oneBand = TestLayers.band(one, 1);
-        Zones.Span benches = Zones.span(oneBand.minY(), oneBand.height(), 1);
+        Zones.Span benches = Zones.span(oneBand, 1);
         int upper = benches.high() - 2;
         int lower = benches.low() + 2;
         MockPlayer crew = MockPlayers.join(helper, "tx-half");

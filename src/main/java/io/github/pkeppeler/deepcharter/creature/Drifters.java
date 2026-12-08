@@ -47,6 +47,9 @@ public final class Drifters {
     public static final TagKey<Biome> FUNGAL_HOLLOWS =
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_hollows"));
 
+    /** The layer of the hollows, whose zones {@link DrifterTuning.Spawn}'s per-zone lists follow. */
+    public static final int LAYER = 3;
+
     /**
      * What makes a noise: a pod's drill, a person's steps, or an outpost's machine heard through its shell (ADR 0179).
      */

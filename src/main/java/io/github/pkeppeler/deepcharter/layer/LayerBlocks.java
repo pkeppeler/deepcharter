@@ -292,10 +292,10 @@ public final class LayerBlocks {
         if (band.layer() != 1) {
             return layerGround(band.layer());
         }
-        if (y >= Zones.span(band.minY(), band.height(), 0).low() - CLAIM_CONTACT_UNDER_EDGE) {
+        if (y >= Zones.span(band, 0).low() - CLAIM_CONTACT_UNDER_EDGE) {
             return HARDPAN;
         }
-        if (y >= Zones.span(band.minY(), band.height(), 1).low() - CLAIM_CONTACT_UNDER_EDGE) {
+        if (y >= Zones.span(band, 1).low() - CLAIM_CONTACT_UNDER_EDGE) {
             return PACKED_SHALE;
         }
         return y >= band.minY() + CLAIM_FLOOR_CONTACT_OVER_FLOOR ? BLACK_SHALE : GREEN_SHALE;

@@ -213,7 +213,7 @@ public class ClaimFeaturesTest {
         ServerLevel level = helper.getLevel();
         CaveOreFeature seams = (CaveOreFeature) feature(level, "claim_cave_ores");
         String[] fills = {"fill_topsoil_claims", "fill_stone_benches", "fill_deep_claim"};
-        for (int zone = 0; zone < Zones.COUNT; zone++) {
+        for (int zone = 0; zone < Zones.count(1); zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
             // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.
             // Buried scrap (#1959) is fill-only: a host the pod's drill breaks to scrap, sold for nothing, so no seam
@@ -268,7 +268,7 @@ public class ClaimFeaturesTest {
                     BlockState was = before[index];
                     BlockState now = chunk.getBlockState(at);
                     ores.add(now.getBlock());
-                    int zone = Zones.index(LAYER.minY(), LAYER.height(), at.getY());
+                    int zone = Zones.index(LAYER, at.getY());
                     boolean inTable = seams.zones().get(zone).stream().anyMatch(w -> w.ore() == now.getBlock());
                     boolean onFace = false;
                     for (Direction side : Direction.values()) {
@@ -398,15 +398,15 @@ public class ClaimFeaturesTest {
         LayerChain.Band band = TestLayers.band(level, 1);
         expect(
                 helper,
-                rule.contacts().size() == Zones.COUNT,
+                rule.contacts().size() == Zones.count(1),
                 "the rule has %s contacts",
                 rule.contacts().size());
         for (int contactIndex = 0; contactIndex < rule.contacts().size(); contactIndex++) {
             StrataRule.Contact contact = rule.contacts().get(contactIndex);
-            boolean floor = contactIndex == Zones.COUNT - 1;
+            boolean floor = contactIndex == Zones.count(1) - 1;
             int y = floor
                     ? band.minY() + LayerBlocks.CLAIM_FLOOR_CONTACT_OVER_FLOOR
-                    : Zones.span(band.minY(), band.height(), contactIndex).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
+                    : Zones.span(band, contactIndex).low() - LayerBlocks.CLAIM_CONTACT_UNDER_EDGE;
             expect(
                     helper,
                     contact.y() == y,
