@@ -11,6 +11,7 @@ src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyBlocks.java  a block 
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyEvents.java  LayerStructures registers a listener on it at init, not per chunk
 src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyTuning.java  StructureSite reads the Conduit radius, one int per site
 src/main/java/io/github/pkeppeler/deepcharter/handbook/NoteBlock.java  a block type: stateOf returns a note's state, and the plan sets it skipping onPlace
+src/main/java/io/github/pkeppeler/deepcharter/layer/CaveCrateBlock.java  a block type: the crate cave codec reads its deepest layer once at load, and in() sets two properties
 src/main/java/io/github/pkeppeler/deepcharter/layer/HandBreakTuning.java  hand-break values nested in LayerTuning; generation reads none of them
 src/main/java/io/github/pkeppeler/deepcharter/layer/LayerBlocks.java  the layer's block holder; its lookups (groundOf, stratum, layerGround) are a switch or a compare per call
 src/main/java/io/github/pkeppeler/deepcharter/layer/LightSync.java  LayerStructures.java:197 calls holdSendUntilLit, which only holds the drawn chunk's send until its light is done: when it reaches players, not what it costs to make
