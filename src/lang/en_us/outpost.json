@@ -22,7 +22,7 @@
   "message.deepcharter.outpost.has_one": "Your charter has an outpost in this layer already",
   "message.deepcharter.outpost.no_room_above": "No room above for the hall: the world ends too soon here",
   "message.deepcharter.outpost.not_floor": "This is not the floor: set the kit within %s m of the breach crust",
-  "message.deepcharter.outpost.not_here": "An outpost goes up at the floor of layer 1, or of layer %s or deeper",
+  "message.deepcharter.outpost.not_here": "The kit works at the floor of layer 1, or layer %s and down",
   "message.deepcharter.outpost.not_on_top": "Set the kit on the top of a floor block",
   "message.deepcharter.outpost.not_yours": "This terminal is not at your charter's outpost",
   "message.deepcharter.outpost.occupied": "%s is in the hall: clear it, and stand clear",
