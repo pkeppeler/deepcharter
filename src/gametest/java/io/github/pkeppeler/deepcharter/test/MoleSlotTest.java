@@ -77,6 +77,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -1028,11 +1029,7 @@ public class MoleSlotTest {
                         .isEmpty();
     }
 
-    /**
-     * Each guard on the write-off's charge (#1697): a first press only arms; a restore forgets it, so the same pod
-     * wrecked again inside the window needs two presses anew; a lapsed press arms again; and a press armed for one
-     * wreck never files the next.
-     */
+    /** Each guard on the write-off's $2,000 charge (#1697). */
     @GameTest(maxTicks = MAX_TICKS)
     public void eachWreckNeedsItsOwnTwoWriteOffPressesInsideTheWindow(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
@@ -1068,12 +1065,23 @@ public class MoleSlotTest {
                             armedOnly(helper, owner, console, funds),
                             "after a restore and a new wreck, a single press arms again instead of filing");
 
-                    // The window: a press after it lapses arms again.
-                    HangarTerminal.lapseArming(owner.player().getUUID());
-                    expectDone(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
-                            "a press after the window lapsed");
+                    // The window: a press after it lapses arms again. The overworld's game time is pinned past it
+                    // for this press alone and put back in the same tick, so no other test sees it move.
+                    ServerLevelData clock =
+                            (ServerLevelData) server(helper).overworld().getLevelData();
+                    long now = clock.getGameTime();
+                    int left = HangarTerminal.view(
+                                    server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console)
+                            .armedTicksLeft();
+                    try {
+                        clock.setGameTime(now + left + 1);
+                        expectDone(
+                                helper,
+                                act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                                "a press after the window lapsed");
+                    } finally {
+                        clock.setGameTime(now);
+                    }
                     expect(helper, armedOnly(helper, owner, console, funds), "a press after the window lapses re-arms");
 
                     // Armed(pod, at): a press armed for one wreck never files another, though the window is open.

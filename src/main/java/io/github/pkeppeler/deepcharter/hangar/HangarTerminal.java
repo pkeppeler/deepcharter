@@ -110,12 +110,6 @@ public final class HangarTerminal {
         ARMED.values().removeIf(armed -> armed.pod().equals(pod));
     }
 
-    /** Moves the player's first press on Write Off, if they made one, to just past its window, as if it had lapsed. */
-    // test-seam: the window is thirty seconds and a hangar test runs in one tick, inside a hangar record of its own
-    public static void lapseArming(UUID player) {
-        ARMED.computeIfPresent(player, (id, armed) -> new Armed(armed.pod(), armed.at() - ARM_WINDOW_TICKS - 1));
-    }
-
     static void register() {
         TerminalActions.register(TYPE, ASSEMBLE_MOLE, HangarTerminal::assembleMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);

@@ -129,10 +129,7 @@ public final class Wrecks {
                 .anyMatch(entry -> recipient(server, entry.pilot(), fallback).isEmpty());
     }
 
-    /**
-     * False when the wreck's saved pack is of a version this build cannot read: {@link #packHasNoRecipient} and
-     * {@link #returnPack} then see no stacks, though the pack may hold some. Logs once, never throws.
-     */
+    /** False when the wreck's saved pack is of a version this build cannot read. */
     public static boolean isPackReadable(PodEntity pod) {
         return Versioned.readable(pod, WreckRegistry.PACK).isPresent();
     }
