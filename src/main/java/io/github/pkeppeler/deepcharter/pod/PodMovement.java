@@ -52,10 +52,7 @@ public final class PodMovement {
         }
         PodSteering.noteTurnKey(pod, input);
         Vec3 facing = Vec3.directionFromRotation(0, pod.getYRot());
-        // Water drags the drive and the fall (#2163): the rotor's thrust is the same, so it climbs a little slower.
-        boolean wet = pod.isInWater();
-        PodWaterTuning water = PodWaterTuning.DEFAULT;
-        double throttle = pilot == null ? 0 : PodSteering.throttle(input, stats) * (wet ? water.driveShare() : 1.0);
+        double throttle = pilot == null ? 0 : PodSteering.throttle(input, stats);
         double vx = facing.x * throttle;
         double vz = facing.z * throttle;
 
@@ -67,8 +64,7 @@ public final class PodMovement {
             vy += thrust(stats, lift);
         }
         // No gravity drops only the gravity term: thrust, drag and the climb cap still apply.
-        double pull = pod.gravityPull(tuning.gravity());
-        vy = Math.min(wet ? (vy - pull) * water.verticalDrag() : tuning.fall(vy, pull), stats.maxClimbSpeed());
+        vy = Math.min(tuning.fall(vy, pod.gravityPull(tuning.gravity())), stats.maxClimbSpeed());
 
         pod.setFlying(thrusting);
         // A held rotor that cannot climb still labours, with or without lift left, so the pilot sees it try (#1963).

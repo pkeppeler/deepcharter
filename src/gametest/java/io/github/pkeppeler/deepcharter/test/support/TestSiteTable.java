@@ -506,6 +506,7 @@ final class TestSiteTable {
         claim("PodStatsTest", 2, 4061, 4067, 2997, 3003);
 
         claim("PodUnderWaterTest", 1, 21632, 21663, 27504, 27647);
+        claim("PodUnderWaterTest", 3, 21696, 21727, 27504, 27647);
         claim("PodUnderWaterTest", UNBUILT, 21760, 21791, 27504, 27647);
 
         claim("ProspectorChassisTest", 1, 3394, 3406, 2994, 3006);

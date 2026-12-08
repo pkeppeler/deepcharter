@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
@@ -15,7 +16,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -39,6 +40,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -58,6 +61,8 @@ public class PodUnderWaterTest {
     private static final int ROW = 24;
     /** The unbuilt depth's columns of the claim. */
     private static final int DEEP_X = 21776;
+    /** Layer 3's columns of the claim, chunk columns of their own. */
+    private static final int LAYER_3_X = 21704;
 
     private static final int FLOOR = TestLayers.worldY(1, 60);
     /** How high over the floor a pod is let go, so its fall reaches a steady sink in water. */
@@ -69,6 +74,15 @@ public class PodUnderWaterTest {
     private static final int JUMP_TICKS = 20;
     private static final int DRILL_TICKS = 200;
     private static final double EPSILON = 1e-3;
+    /**
+     * Blocks the wet and dry drill may differ by in {@link #DRILL_TICKS}: half a slab. Measured 3.9 against 3.8 on
+     * main; the slab timing makes the two differ by a fraction of a slab.
+     */
+    private static final double DRILL_MARGIN = 0.5;
+    /** The fewest ticks the sealed-air check must see the wet pilot's head under water, of the run's 330. */
+    private static final int SUBMERGED = 200;
+    /** Block update flags that wake no neighbour: clients told, no shape update, so still water stays still. */
+    private static final int STILL = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     /** What one pod of the pair did, step by step. */
     private static final class Run {
@@ -81,6 +95,7 @@ public class PodUnderWaterTest {
         double bored;
         float fuelSpent;
         int leastAir = Integer.MAX_VALUE;
+        int submerged;
         boolean lit;
 
         Run(PodEntity pod, MockPlayer pilot) {
@@ -172,6 +187,7 @@ public class PodUnderWaterTest {
                 Run run = both.get(i);
                 run.fastestSink = Math.max(run.fastestSink, -run.pod.getDeltaMovement().y);
                 run.leastAir = Math.min(run.leastAir, run.pilot.player().getAirSupply());
+                run.submerged += run.pilot.player().isUnderWater() ? 1 : 0;
                 if (t == land) {
                     // At rest on the floor, the whole box in the room's fill: no bore cell is open yet.
                     run.lit = lightInColumn(run.pod);
@@ -202,20 +218,19 @@ public class PodUnderWaterTest {
             DeepCharter.LOGGER.info("[pod-water] {}", wet.facts("wet"));
             DeepCharter.LOGGER.info("[pod-water] {}", dry.facts("dry"));
             PodWaterTuning water = PodWaterTuning.DEFAULT;
-            double sinkCap = PodTuning.DEFAULT.movement().gravity() * water.verticalDrag() / (1 - water.verticalDrag());
             expect(
                     helper,
-                    wet.fastestSink <= sinkCap + EPSILON && dry.fastestSink > sinkCap,
-                    "water caps the sink at %s, the wet pod sank at most %s and the dry one %s",
-                    sinkCap,
+                    Math.abs(wet.fastestSink - dry.fastestSink) < EPSILON,
+                    "water adds no buoyancy and no drag to the fall, the wet pod sank at most %s and the dry one %s",
                     wet.fastestSink,
                     dry.fastestSink);
             expect(
                     helper,
-                    wet.fastestSink < PodTuning.DEFAULT.movement().hardLandingSpeed()
-                            && wet.hullAfterLanding == wet.pod.maxHull(),
-                    "a drop into water never lands hard, the wet pod's hull is %s",
-                    wet.hullAfterLanding);
+                    wet.hullAfterLanding == wet.pod.maxHull() && dry.hullAfterLanding < dry.pod.maxHull(),
+                    "a drop into water never lands hard, as vanilla clears a fall in water: the wet pod's hull is %s,"
+                            + " the dry one's %s",
+                    wet.hullAfterLanding,
+                    dry.hullAfterLanding);
             expect(
                     helper,
                     dry.driven > 0 && Math.abs(wet.driven - dry.driven * water.driveShare()) < 0.05,
@@ -225,14 +240,15 @@ public class PodUnderWaterTest {
                     dry.driven);
             expect(
                     helper,
-                    wet.risen > 0 && wet.risen < dry.risen,
-                    "the rotor climbs in water, slower: it rose %s against %s",
+                    dry.risen > 0 && Math.abs(wet.risen - dry.risen) < EPSILON,
+                    "the rotor climbs in water as in air, it rose %s against %s",
                     wet.risen,
                     dry.risen);
             expect(
                     helper,
-                    dry.bored >= 2 && wet.bored > dry.bored - 1,
-                    "the drill keeps its pace under water, within the slower sink into one slab: it bored %s against %s",
+                    dry.bored >= 2 && Math.abs(wet.bored - dry.bored) <= DRILL_MARGIN,
+                    "the drill bores as deep under water, within %s block, it bored %s against %s",
+                    DRILL_MARGIN,
                     wet.bored,
                     dry.bored);
             expect(
@@ -250,11 +266,15 @@ public class PodUnderWaterTest {
             expect(
                     helper,
                     wet.pilot.player().isUnderWater()
+                            && wet.submerged > SUBMERGED
                             && wet.leastAir >= wet.pilot.player().getMaxAirSupply() - 1
                             && wet.pilot.player().getHealth()
                                     == wet.pilot.player().getMaxHealth(),
-                    "a sealed cab keeps a submerged pilot's air full, its least was %s",
-                    wet.leastAir);
+                    "a sealed cab keeps a submerged pilot's air full over more than %s ticks under water, its least was"
+                            + " %s in %s ticks",
+                    SUBMERGED,
+                    wet.leastAir,
+                    wet.submerged);
             for (Run run : both) {
                 run.pilot.leave();
                 run.pod.discard();
@@ -305,8 +325,9 @@ public class PodUnderWaterTest {
 
     /**
      * The unbuilt depth asks the highest pressure, past every hull a shipped chassis can fit: the cab leaks there, the
-     * depth named as its cause, and the line's fix is the hull tier that seals it. A fitted hull raises what the seals
-     * hold; no power is needed.
+     * depth named as its cause, and no fix a Prospector fits seals it. Where the depth asks pressure 3, the next a
+     * layer asks, the stock hull leaks and tier 3 is the fix; fitted, tier 3 seals that and still leaks here, so the
+     * air runs down. No power is needed, and a rider told of a hull leak is still told of the depth's.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aCabDeeperThanItsSealsLeaksAndABetterHullSealsDeeper(GameTestHelper helper) {
@@ -322,6 +343,7 @@ public class PodUnderWaterTest {
             PodEntity pod = seat(helper, level, PodRegistry.PROSPECTOR, at, pilot);
             PodComponents.register(pod, charter);
             int top = RatingTuning.DEFAULT.maxLevel();
+            int layerFour = PodWaterTuning.DEFAULT.seal(3);
             expect(
                     helper,
                     PodSeals.pressureAt(pod) == top && PodSeals.seal(pod) == PodWaterTuning.DEFAULT.seal(0),
@@ -333,23 +355,108 @@ public class PodUnderWaterTest {
             expect(
                     helper,
                     PodSeals.leak(pod) == PodSeals.Leak.DEPTH
-                            && PodSeals.tierSealingHere(pod) == ComponentTrack.HULL.maxTier(),
-                    "the cab leaks for the depth and the top hull seals it, got %s and tier %s",
+                            && PodSeals.fittableTierSealing(pod, top).isEmpty(),
+                    "the cab leaks for the depth, and no hull a Prospector fits seals it: got %s and %s",
                     PodSeals.leak(pod),
-                    PodSeals.tierSealingHere(pod));
+                    PodSeals.fittableTierSealing(pod, top));
+            expect(
+                    helper,
+                    PodSeals.leakAt(pod, layerFour) == PodSeals.Leak.DEPTH
+                            && PodSeals.fittableTierSealing(pod, layerFour).equals(OptionalInt.of(3)),
+                    "a stock hull leaks at pressure %s, and tier 3 is the fix a Prospector fits: got %s and %s",
+                    layerFour,
+                    PodSeals.leakAt(pod, layerFour),
+                    PodSeals.fittableTierSealing(pod, layerFour));
             PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.HULL, 3, charter));
             pod.setHull(pod.maxHull());
             expect(
                     helper,
-                    PodSeals.seal(pod) == PodWaterTuning.DEFAULT.seal(3)
-                            && PodSeals.seal(pod) > PodWaterTuning.DEFAULT.seal(0),
-                    "a Prospector's hull tier 3 seals %s, more than the stock hull, it seals %s",
-                    PodWaterTuning.DEFAULT.seal(3),
-                    PodSeals.seal(pod));
+                    PodSeals.leakAt(pod, layerFour) == PodSeals.Leak.SEALED
+                            && PodSeals.leak(pod) == PodSeals.Leak.DEPTH,
+                    "the tier 3 hull seals pressure %s and still leaks at the unbuilt depth's %s: got %s and %s",
+                    layerFour,
+                    top,
+                    PodSeals.leakAt(pod, layerFour),
+                    PodSeals.leak(pod));
+            // A rider already told of a hull leak is still told of the depth's: each cause has its own mark.
+            ReadMarks.mark(pilot.player(), PodSeals.FIRST_HULL_LEAK_MARK);
             pod.setStranded(true);
             seated[0] = pod;
         });
         expectAirFalls(helper, seated, List.of(pilot), "deepcharter.pod.first_leak_depth");
+    }
+
+    /**
+     * Layer 3 asks pressure 2, what the stock hull seals: a stock Mole's cab there holds, and its submerged pilot's air
+     * stays full. This pins the seal as holding its own level, not only the levels below it.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aStockCabSealsLayerThreesPressure(GameTestHelper helper) {
+        int layer = 3;
+        ServerLevel level = TestLayers.level(helper, layer);
+        int floor = TestLayers.worldY(layer, 60);
+        Vec3 at = new Vec3(LAYER_3_X + 0.5, floor, Z + 0.5);
+        MockPlayer pilot = MockPlayers.join(helper, "layer-3-pilot");
+        pilot.teleportTo(level, at, 0f, 0f);
+        PodEntity[] seated = new PodEntity[1];
+        FarChunks.awaitAllEntityTicking(helper, level, corners(LAYER_3_X, Z, floor), () -> {
+            room(level, LAYER_3_X, Z, floor, Blocks.WATER);
+            PodEntity pod = seat(helper, level, PodRegistry.POD, at, pilot);
+            expect(
+                    helper,
+                    PodSeals.pressureAt(pod) == PodSeals.seal(pod) && PodSeals.leak(pod) == PodSeals.Leak.SEALED,
+                    "layer 3 asks the stock hull's own pressure and its cab holds: it asks %s of %s, %s",
+                    PodSeals.pressureAt(pod),
+                    PodSeals.seal(pod),
+                    PodSeals.leak(pod));
+            seated[0] = pod;
+        });
+        int[] under = {0};
+        TestTicks.each(helper, () -> {
+            PodEntity pod = seated[0];
+            if (pod == null || !pilot.player().isUnderWater()) {
+                return;
+            }
+            under[0]++;
+            int air = pilot.player().getAirSupply();
+            expect(
+                    helper,
+                    air >= pilot.player().getMaxAirSupply() - 1,
+                    "a sealed cab in layer 3 keeps the pilot's air full, it is %s after %s ticks under water",
+                    air,
+                    under[0]);
+            if (under[0] >= SUBMERGED) {
+                pilot.leave();
+                pod.discard();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** The seal table is refused when it is short, when a better hull seals less, or when the top stops short. */
+    @GameTest
+    public void aSealTableThatIsShortFallsOrStopsShortIsRefused(GameTestHelper helper) {
+        int top = RatingTuning.DEFAULT.maxLevel();
+        List<List<Integer>> bad = List.of(
+                List.of(2, 2, 3, 3, 4, top),
+                List.of(2, 2, 3, 2, 4, 4, top),
+                List.of(2, 2, 2, 3, 3, 4, top - 1),
+                List.of(-1, 2, 2, 3, 3, 4, top));
+        for (List<Integer> table : bad) {
+            try {
+                new PodWaterTuning(table, 0.25f, 0.5f, 0.6f, 10);
+                throw failure(helper, "the seal table %s should be refused", table);
+            } catch (IllegalArgumentException expected) {
+                // Refused, as it should be.
+            }
+        }
+        try {
+            PodWaterTuning.DEFAULT.tierSealing(top + 1);
+            throw failure(helper, "a pressure past every seal should be refused");
+        } catch (IllegalArgumentException expected) {
+            // No tier seals it, and none is named.
+        }
+        helper.succeed();
     }
 
     /**
@@ -438,6 +545,120 @@ public class PodUnderWaterTest {
             throw failure(helper, "the pilot could not board the pod");
         }
         return pod;
+    }
+
+    /**
+     * A pod's light under water wakes no water (#2163): a lit pod moved slab by slab through a flooded room, past air
+     * pockets two cells from its column, leaves a waterlogged light in each cell it holds and puts a still source back
+     * in each cell it leaves. No pocket floods, and once the pod is gone the room holds as many water cells as before.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aLightUnderWaterIsWaterloggedAndWakesNoWater(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int z = Z + 3 * ROW;
+        int lightY = FLOOR + 1;
+        int steps = 4;
+        MockPlayer owner = MockPlayers.join(helper, "water-light");
+        owner.teleportTo(level, new Vec3(X + 0.5, FLOOR, z + 0.5), 0f, 0f);
+        CharterId charter = TestCharters.found(helper, level.getServer(), owner.player());
+        PodEntity[] made = new PodEntity[1];
+        int[] waterBefore = new int[1];
+        long[] carved = {-1};
+        FarChunks.awaitAllEntityTicking(helper, level, corners(X, z, FLOOR), () -> {
+            room(level, X, z, FLOOR, Blocks.WATER);
+            carved[0] = helper.getTick();
+        });
+        long[] start = {-1};
+        int stepTicks = 10;
+        int settle = 40;
+        // The carve schedules a fluid tick for each source it places: let them run out before the pockets are cut.
+        int fillSettles = 20;
+        TestTicks.each(helper, () -> {
+            if (carved[0] < 0 || helper.getTick() - carved[0] < fillSettles) {
+                return;
+            }
+            if (made[0] == null) {
+                for (int dz = 0; dz <= steps; dz++) {
+                    for (int y = lightY; y <= lightY + 1; y++) {
+                        // Two cells out: the water between is a source beside air, which a wake would send flowing.
+                        // Cut without waking it.
+                        level.setBlock(new BlockPos(X + 2, y, z + dz), Blocks.AIR.defaultBlockState(), STILL);
+                        level.setBlock(new BlockPos(X - 2, y, z + dz), Blocks.AIR.defaultBlockState(), STILL);
+                    }
+                }
+                waterBefore[0] = waterCells(level, z);
+                PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+                pod.setPos(new Vec3(X + 0.5, FLOOR, z + 0.5));
+                level.addFreshEntity(pod);
+                PodComponents.register(pod, charter);
+                PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.LIGHTS, 2, charter));
+                made[0] = pod;
+                start[0] = helper.getTick();
+                return;
+            }
+            PodEntity pod = made[0];
+            long t = helper.getTick() - start[0];
+            if (t > 0 && t % stepTicks == 0 && t <= (long) steps * stepTicks) {
+                BlockPos held = new BlockPos(X, lightY, pod.getBlockZ());
+                BlockState light = level.getBlockState(held);
+                expect(
+                        helper,
+                        light.is(Blocks.LIGHT) && light.getValue(LightBlock.WATERLOGGED),
+                        "the pod's light under water is a waterlogged light block, at %s it is %s",
+                        held,
+                        light);
+                if (t < (long) steps * stepTicks) {
+                    pod.setPos(pod.getX(), pod.getY(), pod.getZ() + 1);
+                } else {
+                    pod.discard();
+                }
+            }
+            if (t < (long) steps * stepTicks + settle) {
+                return;
+            }
+            for (int dz = 0; dz <= steps; dz++) {
+                BlockPos cell = new BlockPos(X, lightY, z + dz);
+                BlockState left = level.getBlockState(cell);
+                expect(
+                        helper,
+                        left.is(Blocks.WATER) && left.getFluidState().isSource(),
+                        "a cell the light left is a still water source again, %s is %s",
+                        cell,
+                        left);
+                for (int y = lightY; y <= lightY + 1; y++) {
+                    for (int x : new int[] {X - 2, X + 2}) {
+                        BlockPos pocket = new BlockPos(x, y, z + dz);
+                        expect(
+                                helper,
+                                level.getBlockState(pocket).isAir(),
+                                "the air pocket at %s stays dry, it holds %s",
+                                pocket,
+                                level.getBlockState(pocket));
+                    }
+                }
+            }
+            int waterAfter = waterCells(level, z);
+            expect(
+                    helper,
+                    waterAfter == waterBefore[0],
+                    "the room holds %s water cells after the pod, as before, it holds %s",
+                    waterBefore[0],
+                    waterAfter);
+            owner.leave();
+            helper.succeed();
+        });
+    }
+
+    /** The water blocks in {@link #room}'s fill at row {@code z}. */
+    private static int waterCells(ServerLevel level, int z) {
+        int count = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(
+                new BlockPos(X - 4, FLOOR, z - 4), new BlockPos(X + 4, FLOOR + DROP + 4, z + 12))) {
+            if (level.getBlockState(pos).is(Blocks.WATER)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Whether a light block stands in the pod's own column, inside its box. */

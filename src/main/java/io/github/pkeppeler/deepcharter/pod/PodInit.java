@@ -40,6 +40,7 @@ public final class PodInit {
         PodHeatShield.init();
         PodCoolant.init();
         PodSeals.init();
+        PodWaterDrag.init();
         PodTowing.init();
         PodRescueHint.init();
         PodTether.init();

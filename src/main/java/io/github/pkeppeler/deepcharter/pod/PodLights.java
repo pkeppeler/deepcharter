@@ -113,7 +113,8 @@ public final class PodLights {
         // Recorded first: a save between the two steps holds the entry and not the block, which the sweep reads as a
         // block already gone.
         ledger.record(lit.global());
-        // Under water (#2163) the light is waterlogged, sent to clients only: no neighbour wakes, so water stays still.
+        // Under water (#2163) the light is waterlogged, and no neighbour's shape is updated: a source beside air that
+        // the update reaches would flow.
         boolean wet = blocks.getBlockState(pos).is(Blocks.WATER);
         level.setBlock(
                 pos,
@@ -121,7 +122,7 @@ public final class PodLights {
                         .defaultBlockState()
                         .setValue(LightBlock.LEVEL, lightLevel)
                         .setValue(LightBlock.WATERLOGGED, wet),
-                wet ? Block.UPDATE_CLIENTS : Block.UPDATE_ALL);
+                wet ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL);
         LIT.put(pod, lit);
     }
 
@@ -173,8 +174,12 @@ public final class PodLights {
             return;
         }
         if (state.getValue(LightBlock.WATERLOGGED)) {
-            // The water it displaced comes back as still as it was: no fluid tick on place, no neighbour wakes.
-            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+            // The water it displaced comes back as still as it was: no fluid tick on place, no neighbour's shape
+            // updated.
+            level.setBlock(
+                    pos,
+                    Blocks.WATER.defaultBlockState(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE);
         } else {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
