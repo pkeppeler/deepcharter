@@ -76,13 +76,16 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
     private static final double TELEPORT_BACK = 24.0;
 
     /**
-     * How near the drawn pod must be to the place it glides to, {@link #SNAP_TICKS} ticks after the client takes a teleport of a pod
-     * still being driven: measured 0.2 to 0.9 with the snap held to arrival, 10.0 with a snap that ends once the moves that follow find the pod
-     * within {@code snapGap}, and 18.7 with no snap.
+     * How near the drawn pod must be to the place it glides to, {@link #SNAP_TICKS} ticks after the client takes a
+     * teleport of a pod still being driven: measured 0.2 to 0.9 with the snap held to arrival, 10.0 with a snap that
+     * ends once the moves that follow find the pod within {@code snapGap}, and 18.7 with no snap.
      */
     private static final double DRIVING_TELEPORT_TOLERANCE = 3.0;
 
-    /** Seconds to wait for the client to take a move: well inside {@link ClientTestWatchdog}'s limit, so a lost move fails by name. */
+    /**
+     * Seconds to wait for the client to take a move: well inside {@link ClientTestWatchdog}'s limit, so a lost move
+     * fails by name.
+     */
     private static final int MOVE_TAKEN_SECONDS = 30;
 
     /** Client ticks a held move is stalled for before the teleport arrives behind a coasting pod. */
@@ -267,11 +270,12 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A teleport of more than {@code snapGap} blocks while the pod is still being driven snaps, though the moves that follow it find the
-     * pod within {@code snapGap} of its place: the snap lasts until the pod arrives. Judged from the tick the client takes the teleport,
-     * by how near the drawn pod is to the place the client glides it to, {@link #SNAP_TICKS} ticks on: the latest move the server sent,
-     * which the server drives on from. Neither a late teleport nor a server that drives further per client tick than it should moves
-     * that place away from the drawn pod, as they move the server's own pod (#1590).
+     * A teleport of more than {@code snapGap} blocks while the pod is still being driven snaps, though the moves that
+     * follow it find the pod within {@code snapGap} of its place: the snap lasts until the pod arrives. Judged from the
+     * tick the client takes the teleport, by how near the drawn pod is to the place the client glides it to,
+     * {@link #SNAP_TICKS} ticks on: the latest move the server sent, which the server drives on from. Neither a late teleport
+     * nor a server that drives further per client tick than it should moves that place away from the drawn pod, as they
+     * move the server's own pod (#1590).
      */
     private static void expectTeleportWhileDrivingSnaps(ClientGameTestContext context, Rig rig) {
         returnToStart(context, rig);
@@ -327,9 +331,10 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Waits, for up to {@link #MOVE_TAKEN_SECONDS}, until the client takes the server's move of the pilot's pod from {@code from} to
-     * {@code to}: the place it glides the pod to lies nearer {@code to}. The checks count their ticks from here, not from the move, so a
-     * client that gets the move late (a slow runner) is not judged for it (#1590), and one that never gets it fails by name.
+     * Waits, for up to {@link #MOVE_TAKEN_SECONDS}, until the client takes the server's move of the pilot's pod from
+     * {@code from} to {@code to}: the place it glides the pod to lies nearer {@code to}. The checks count their ticks
+     * from here, not from the move, so a client that gets the move late (a slow runner) is not judged for it (#1590),
+     * and one that never gets it fails by name.
      */
     private static void awaitMoveTaken(ClientGameTestContext context, Rig rig, Vec3 from, Vec3 to, String what) {
         ClientWait.until(
@@ -348,8 +353,8 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The place the client glides the pod to: the latest move the server sent it. A glide that has ended has no target and draws the
-     * pod on that move.
+     * The place the client glides the pod to: the latest move the server sent it. A glide that has ended has no target
+     * and draws the pod on that move.
      */
     private static Vec3 target(Minecraft client, int podId) {
         Entity pod = TestEntities.require(ClientLight.clientLevel(client), podId);
