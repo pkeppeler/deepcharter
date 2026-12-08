@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.TicketStorageAccess;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -138,15 +139,18 @@ public final class ClientWait {
 
     /**
      * Call between a far teleport and seating a pod (#1345): the chunk must hold the player's own ticket, and the
-     * client must have it, first.
+     * client must have it, first. The player is this client's own, found by its UUID: on a server with a mock the
+     * first in the player list can be the mock, whose chunk is not the one the client needs (#1402).
      */
     public static void arrived(ClientGameTestContext context, TestServerContext server) {
+        UUID self =
+                context.computeOnClient(client -> ClientSession.player(client).getUUID());
         until(
                 context,
                 "the player's chunk to tick entities on the server",
-                () -> server.computeOnServer(srv -> arrivalIn(firstPlayer(srv)) == null),
-                () -> server.computeOnServer(srv -> String.valueOf(arrivalIn(firstPlayer(srv)))));
-        BlockPos at = server.computeOnServer(srv -> firstPlayer(srv).blockPosition());
+                () -> server.computeOnServer(srv -> arrivalIn(player(srv, self)) == null),
+                () -> server.computeOnServer(srv -> String.valueOf(arrivalIn(player(srv, self)))));
+        BlockPos at = server.computeOnServer(srv -> player(srv, self).blockPosition());
         chunksAround(context, at.getX(), at.getZ(), 0);
     }
 
@@ -197,8 +201,12 @@ public final class ClientWait {
                 + ", tickets " + (tickets == null ? "none" : tickets);
     }
 
-    private static ServerPlayer firstPlayer(MinecraftServer server) {
-        return server.getPlayerList().getPlayers().getFirst();
+    private static ServerPlayer player(MinecraftServer server, UUID id) {
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player == null) {
+            throw new AssertionError("no player " + id + " on the server");
+        }
+        return player;
     }
 
     /** What the server still owes the player's arrival, or null once the chunk ticks entities and is not queued. */

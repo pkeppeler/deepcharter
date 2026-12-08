@@ -68,7 +68,7 @@ final class TowStage {
 
     /**
      * Puts the mock pilot at {@code at}, facing south, where {@link #pair} seats it. Between the two, the caller calls
-     * ClientWait.arrived and ClientWait.entityTicking on the pods' spots: arrived reads the real player, not the mock.
+     * ClientWait.arrived and ClientWait.entityTicking on the pods' spots: arrived waits on the client's chunk only.
      */
     static void placePilot(ServerLevel level, TwoPlayerServer two, Vec3 at) {
         two.mock().teleportTo(level, at, SOUTH, 0);
