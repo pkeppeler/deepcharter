@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
@@ -16,16 +17,19 @@ import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodLooseOre;
+import io.github.pkeppeler.deepcharter.pod.PodSeals;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSounder;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -194,6 +198,64 @@ public final class PodStatusHud {
     public static Optional<Component> looseLine(PodEntity pod) {
         return PodLooseOre.of(pod).any()
                 ? Optional.of(Component.translatable("hud.deepcharter.pod.loose"))
+                : Optional.empty();
+    }
+
+    /** The warning line while a rider's head is under water and the cab leaks (#2163): the cause and its fix. */
+    public static Optional<Component> leakLine(PodEntity pod) {
+        if (!PodSeals.riderUnderWater(pod)) {
+            return Optional.empty();
+        }
+        return switch (PodSeals.leak(pod)) {
+            case SEALED -> Optional.empty();
+            case DEPTH -> Optional.of(depthLeakLine(pod, PodSeals.pressureAt(pod)));
+            case HULL ->
+                Optional.of(Component.translatable(
+                        "hud.deepcharter.pod.leak_hull", Math.round(PodWaterTuning.DEFAULT.leakHullShare() * 100)));
+        };
+    }
+
+    /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
+    public static Component depthLeakLine(PodEntity pod, int pressure) {
+        OptionalInt tier = PodSeals.fittableTierSealing(pod, pressure);
+        return tier.isPresent()
+                ? Component.translatable("hud.deepcharter.pod.leak_depth", tier.getAsInt())
+                : Component.translatable("hud.deepcharter.pod.leak_too_deep");
+    }
+
+    /** The air clock under a leak (#2163): the cockpit hides vanilla's bubbles, so seconds left, then DROWNING. */
+    public static Optional<Component> airLine(LocalPlayer player, PodEntity pod) {
+        if (leakLine(pod).isEmpty() || !player.isUnderWater()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                player.getAirSupply() <= 0
+                        ? Component.translatable("hud.deepcharter.pod.drowning")
+                        : Component.translatable("hud.deepcharter.pod.air_left", airSeconds(player)));
+    }
+
+    /** The seconds of air {@code player} has left at a leaking cab's rate, rounded up. */
+    private static int airSeconds(LocalPlayer player) {
+        return (int) Math.ceil(player.getAirSupply() / PodWaterTuning.DEFAULT.leakAirShare() / 20.0);
+    }
+
+    /** Amber, red at and under {@link PodWaterTuning#urgentAirSeconds}, and blinking red for DROWNING. */
+    private static int airColor(LocalPlayer player, HudLook look) {
+        if (player.getAirSupply() <= 0) {
+            return (player.tickCount / SuitLook.current().blinkTicks()) % 2 == 0
+                    ? look.podBurningColor()
+                    : look.podStatusColor();
+        }
+        return airSeconds(player) <= PodWaterTuning.DEFAULT.urgentAirSeconds()
+                ? look.podBurningColor()
+                : look.podHardLandingColor();
+    }
+
+    /** The line shown while the pod is in water (#2163): water drags the drive, so the pilot sees why it is slow. */
+    public static Optional<Component> waterLine(PodEntity pod) {
+        return pod.isInWater()
+                ? Optional.of(Component.translatable(
+                        "hud.deepcharter.pod.water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)))
                 : Optional.empty();
     }
 
@@ -381,11 +443,17 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot_limp", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
             Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.leak_depth", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.leak_hull", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.leak_too_deep", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.air_left", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.drowning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_spent", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
@@ -437,10 +505,13 @@ public final class PodStatusHud {
         burningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         drifterAlarmLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         linerLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
+        waterLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
         coolantLine(pod)
                 .ifPresent(line -> readout.add(new Line(
                         line, new Line(line, 0).kind() == Kind.ALERT ? look.podBurningColor() : look.podLinerColor())));
