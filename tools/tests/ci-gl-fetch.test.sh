@@ -36,7 +36,6 @@ host=$(cut -d/ -f3 <<<"$url")
 echo "$host" >>"$STUB_LOG"
 src=$STUB_SRV/pool/${url#*/pool/}
 [[ -z ${STUB_CURL_FAIL:-} ]] || exit 7
-[[ -f $src ]] || exit 22
 have=$(stat -c %s "$out" 2>/dev/null || echo 0)
 left=$(($(stat -c %s "$src") - have))
 case $host in
@@ -194,11 +193,7 @@ for p in "${pkgs[@]}"; do
   deb=${p}_$best.deb
   src=$STUB_SRV/pool/$deb
   if [[ -n $print ]]; then
-    if [[ -f $src ]]; then
-      echo "'$from/pool/$deb' $deb $(stat -c %s "$src") SHA256:$(sha256sum <"$src" | cut -d' ' -f1)"
-    else
-      echo "'$from/pool/$deb' $deb 1 SHA256:00"
-    fi
+    echo "'$from/pool/$deb' $deb $(stat -c %s "$src") SHA256:$(sha256sum <"$src" | cut -d' ' -f1)"
   elif [[ -n $nodl ]]; then
     [[ -f $STUB_ARCHIVES/$deb ]] || { echo "E: $deb is not in the archives (--no-download)"; exit 100; }
   else
@@ -243,7 +238,7 @@ check "the fetch and the install read the archive's -updates list beside the ima
   "apt-get update mirror resolute-updates|apt-get update archive.ubuntu.com resolute-updates|apt-get install --print-uris|apt-get install --no-download"
 check "the fresh mesa and the release suite's libegl1 were staged" \
   bash -c "[ -f '$c/archives/libegl-mesa0_2.deb' ] && [ -f '$c/archives/libegl1_1.deb' ]"
-check "the second update is logged as a phase" grep -q "apt phase: update from archive.ubuntu.com" "$work/chain/out"
+check "the second update is logged as a phase" grep -q "apt phase: update from archive.ubuntu.com" "$c/out"
 
 status=$(install "" fail)
 check "a failed fetch falls back to the mirror install, on the fresh index" [ "$status" = 0 ]
