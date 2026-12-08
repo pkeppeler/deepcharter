@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.pod.TowChainRenderer;
@@ -169,9 +170,8 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
             ServerPlayer real = real(level, two);
             PodEntity target = TestEntities.require(level, pod, PodEntity.class);
             Vec3 toward = target.getBoundingBox().getCenter().subtract(real.getEyePosition());
-            float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-            float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
-            real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), yaw, pitch, true);
+            Aim aim = Aim.along(toward);
+            real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         context.waitTicks(5);
     }

@@ -57,6 +57,11 @@ public class SuitTimerScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -81,8 +86,7 @@ public class SuitTimerScenario extends EvidenceScenario {
                             .filter(gauge -> gauge.label().getString().equals("SUIT REFILLING"))
                             .isPresent());
             settle(context);
-            hold(context);
-            screenshot(context, "suit-1-refilling-in-a-sound-hall");
+            still(context, "suit-1-refilling-in-a-sound-hall");
 
             // An uninhabitable hall in the unbuilt depth; the first drain says what is short once the hall is drawn.
             BlockPos hallFloor = SuitScenes.unbuiltHallFloor(HALL_X, HALL_Z);
@@ -133,8 +137,7 @@ public class SuitTimerScenario extends EvidenceScenario {
                             .computeOnServer(
                                     server -> SuitScenes.state(first(server)).explained()),
                     () -> "not said yet");
-            hold(context);
-            screenshot(context, "suit-2-leaking-hall-first-line");
+            still(context, "suit-2-leaking-hall-first-line");
 
             singleplayer.getServer().runOnServer(server -> SuitScenes.setReserve(first(server), 70f, true));
             ClientWait.until(
@@ -143,8 +146,7 @@ public class SuitTimerScenario extends EvidenceScenario {
                     client -> SuitGaugeHud.gauge(client)
                             .filter(gauge -> gauge.tone() == Tone.AMBER)
                             .isPresent());
-            hold(context);
-            screenshot(context, "suit-3-leaking-hall-amber");
+            still(context, "suit-3-leaking-hall-amber");
 
             openTerminal(context, hallFloor.offset(-2, 1, -4), FuelPumpScreen.class);
             screenshot(context, "suit-4-pump-risk-line");
@@ -170,8 +172,7 @@ public class SuitTimerScenario extends EvidenceScenario {
                                     && gauge.axes().getString().contains("HEAT"))
                             .isPresent());
             settle(context);
-            hold(context);
-            screenshot(context, "suit-6-exposed-outside");
+            still(context, "suit-6-exposed-outside");
             singleplayer.getServer().runOnServer(server -> SuitScenes.setReserve(first(server), 6f, true));
             ClientWait.until(
                     context,
@@ -179,8 +180,7 @@ public class SuitTimerScenario extends EvidenceScenario {
                     client -> SuitGaugeHud.gauge(client)
                             .filter(gauge -> gauge.label().getString().equals("SUIT BREACHED"))
                             .isPresent());
-            hold(context);
-            screenshot(context, "suit-7-breached");
+            still(context, "suit-7-breached");
         }
     }
 
@@ -191,17 +191,10 @@ public class SuitTimerScenario extends EvidenceScenario {
     private void openTerminal(ClientGameTestContext context, BlockPos at, Class<? extends Screen> screen) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
         ClientWait.screen(context, screen);
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(client -> {
+        typeOut(context, () -> context.computeOnClient(client -> {
                 return ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
                         && view.typewriter().done();
-            });
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+            }));
         hold(context);
     }
 

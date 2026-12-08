@@ -35,6 +35,11 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TerminalPodSwitchClientTest.Scene scene =
@@ -45,10 +50,7 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
             TerminalPodSwitchClientTest.awaitSwitch(context, first);
             FuelPumpScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
+            typeOut(context, () -> screen.typewriter().done());
             hold(context);
             screenshot(context, "switch-own-pod");
 

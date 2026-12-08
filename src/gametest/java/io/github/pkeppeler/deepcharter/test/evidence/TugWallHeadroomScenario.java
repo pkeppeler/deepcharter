@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -141,15 +142,14 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
         Vec3 look = new Vec3(BORE_LOW + BORE_WIDTH / 2.0, FLOOR_Y, BORE_LOW)
                 .add(SIDE_TARGET)
                 .subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-look.y, Math.hypot(look.x, look.z)));
+        Aim aim = Aim.along(look);
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
             player.setGameMode(GameType.SPECTATOR);
             // arrived-ok: the side room was carved, lit and loaded with the bore, a few blocks from the tug
-            player.teleportTo(one, eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+            player.teleportTo(one, eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
             pilot[0] = MockPlayers.join(server, "Pilot", one, tug.position(), SOUTH);
             if (!pilot[0].player().startRiding(tug)) {
                 throw new AssertionError("the mock pilot could not board the tug");

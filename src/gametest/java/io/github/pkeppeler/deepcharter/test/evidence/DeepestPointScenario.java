@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
@@ -56,6 +57,11 @@ public class DeepestPointScenario extends EvidenceScenario {
     @Override
     protected String name() {
         return "deepest-point";
+    }
+
+    @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, 8);
     }
 
     @Override
@@ -135,24 +141,19 @@ public class DeepestPointScenario extends EvidenceScenario {
         ClientWait.screen(context, OreProcessorScreen.class);
         OreProcessorScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         return screen.orderLines().size();
     }
 
     /** Puts the player on the ground at {@code at} in the overworld, looking at {@code target}. */
     private static void stand(TestServerContext server, Vec3 at, Vec3 target) {
         Vec3 eye = at.add(0, 1.62, 0);
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         server.runOnServer(minecraftServer -> minecraftServer
                 .getPlayerList()
                 .getPlayers()
                 .getFirst()
-                .teleportTo(minecraftServer.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
+                .teleportTo(minecraftServer.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     /**

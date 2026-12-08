@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.CompanyRockBlock;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -241,8 +242,7 @@ public class CompanyRockScenario extends EvidenceScenario {
         if (!player.startRiding(pod)) {
             throw new AssertionError("the player could not mount the pod");
         }
-        double pitch = Math.toDegrees(Math.atan2(at.y + 1.4 - target.y, Math.hypot(target.x - at.x, target.z - at.z)));
-        player.setXRot((float) pitch);
+        player.setXRot(Aim.from(at.add(0, 1.4, 0), target).pitch());
     }
 
     private static void dismount(MinecraftServer server) {

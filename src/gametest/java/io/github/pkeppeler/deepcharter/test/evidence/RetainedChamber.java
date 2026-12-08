@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -119,13 +120,11 @@ final class RetainedChamber {
 
     /** Puts the camera (a creative flier that nothing can hurt) at {@code eye}, looking at {@code target}. */
     void look(Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         serverDo(server -> server.getPlayerList()
                 .getPlayers()
                 .getFirst()
-                .teleportTo(layer(server), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true));
+                .teleportTo(layer(server), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     /**

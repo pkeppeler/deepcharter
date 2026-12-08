@@ -67,6 +67,11 @@ public class OutpostShellScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -128,8 +133,7 @@ public class OutpostShellScenario extends EvidenceScenario {
                     "the placement readout gone",
                     client -> PlacementReadoutHud.shown().isEmpty());
             context.runOnClient(client -> TransmissionOverlay.reset());
-            hold(context);
-            screenshot(context, "shell-6-empty-hand");
+            still(context, "shell-6-empty-hand");
         }
     }
 
@@ -166,16 +170,9 @@ public class OutpostShellScenario extends EvidenceScenario {
     private void openPump(ClientGameTestContext context, Scene scene) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(
+        typeOut(context, () -> context.computeOnClient(
                     client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done());
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+                            && view.typewriter().done()));
         hold(context);
     }
 

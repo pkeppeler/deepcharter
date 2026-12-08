@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -1793,11 +1794,10 @@ public class M2SliceScenario extends EvidenceScenario {
 
         private void standInLayer(int layer, Vec3 feet, Vec3 target) {
             Vec3 d = target.subtract(feet.add(0, 1.62, 0));
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.along(d);
             onServer(server -> {
                 ServerPlayer real = real(server);
-                real.teleportTo(TestLayers.level(server, layer), feet.x, feet.y, feet.z, Set.of(), yaw, pitch, true);
+                real.teleportTo(TestLayers.level(server, layer), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true);
                 return null;
             });
             ClientWait.until(
@@ -1854,7 +1854,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private static float yawToward(Vec3 from, Vec3 to) {
-            return (float) Math.toDegrees(Math.atan2(-(to.x - from.x), to.z - from.z));
+            return Aim.from(from, to).yaw();
         }
 
         /** The room in the Deep Claim: crust, a row of stone with ore in it, an airy room, lamps and ore in the walls. */

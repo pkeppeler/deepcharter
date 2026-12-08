@@ -72,6 +72,11 @@ public class FeltCurtainScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -117,8 +122,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X + LENGTH / 2, Z, LENGTH / 2 + 4);
             ClientWait.arrived(context, singleplayer.getServer());
             settle(context);
-            hold(context);
-            screenshot(context, "felt-3-curtain");
+            still(context, "felt-3-curtain");
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -143,8 +147,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
                 TransmissionOverlay.reset();
             });
             settle(context);
-            hold(context);
-            screenshot(context, "felt-4-seated");
+            still(context, "felt-4-seated");
 
             int curtain = feltLeft(singleplayer);
             context.getInput().holdKey(options -> options.keyUp);
@@ -166,8 +169,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
             if (podX(singleplayer) < X + CURTAIN + 6) {
                 throw new AssertionError("the pod did not get through the curtain: x " + podX(singleplayer));
             }
-            hold(context);
-            screenshot(context, "felt-6-through");
+            still(context, "felt-6-through");
             if (feltLeft(singleplayer) != curtain) {
                 throw new AssertionError(
                         "the curtain lost felt: " + feltLeft(singleplayer) + " of " + curtain + " blocks left");
@@ -234,16 +236,9 @@ public class FeltCurtainScenario extends EvidenceScenario {
     private void openPump(ClientGameTestContext context, Scene scene) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(
+        typeOut(context, () -> context.computeOnClient(
                     client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done());
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+                            && view.typewriter().done()));
         hold(context);
     }
 

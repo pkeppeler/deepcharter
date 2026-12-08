@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -176,15 +177,13 @@ public class GlowBeamsScenario extends EvidenceScenario {
     }
 
     private static void view(TestSingleplayerContext singleplayer, Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), eye.x, eye.y - 1.62, eye.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     /** A stone box whose floor is at {@code floor}, the sky cannot reach inside it, with its long axis along z. */

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
@@ -158,9 +159,9 @@ public class NavigatorSonarScenario extends EvidenceScenario {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the ping returned no ore echo"))
                 .pos();
-        Vec3 to = Vec3.atCenterOf(echo).subtract(player.getEyePosition());
-        player.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))));
+        Aim aim = Aim.from(player.getEyePosition(), Vec3.atCenterOf(echo));
+        player.setYRot(aim.yaw());
+        player.setXRot(aim.pitch());
     }
 
     /** Clears the toasts (chat cannot be verified, social interactions) and the join line that a second player brings, which no frame should carry. */

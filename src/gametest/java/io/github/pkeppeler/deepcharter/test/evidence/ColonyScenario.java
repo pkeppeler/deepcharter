@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -100,14 +101,12 @@ public class ColonyScenario extends EvidenceScenario {
 
     /** Puts the player at {@code at} in the overworld, looking at {@code target}. */
     private static void fly(TestSingleplayerContext singleplayer, Vec3 at, Vec3 target) {
-        Vec3 d = target.subtract(at);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(at, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 }

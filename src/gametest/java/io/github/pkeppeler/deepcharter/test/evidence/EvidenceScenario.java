@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -21,6 +22,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -82,6 +84,9 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
 
     /** Pass as {@code ticksPerFrame} to {@link #mineBlock} to mine without recording a frame. */
     protected static final int NO_FRAMES = 0;
+
+    /** The pace most terminal scenarios record at: see {@link #pacing}. */
+    private static final Pacing TERMINAL_PACING = new Pacing(3, 45, 8);
 
     /** The scenario name: also the output directory name and the argument to record-evidence.sh. */
     protected abstract String name();
@@ -152,15 +157,13 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
      * Puts the first player's feet at {@code feet} in the overworld, turned to look from {@code eye} at {@code target}.
      */
     protected static void teleportLooking(TestSingleplayerContext singleplayer, Vec3 feet, Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     /**
@@ -291,6 +294,36 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     /** Take a named still screenshot. */
     protected final void screenshot(ClientGameTestContext context, String screenshotName) {
         shoot(context, screenshotName, screenshotsDir());
+    }
+
+    /**
+     * How {@link #typeOut} and {@link #still} pace their frames: ticks between two frames, the most frames a screen's
+     * typing may take, and the frames held before a still.
+     */
+    protected record Pacing(int ticksPerFrame, int typingFrames, int holdFrames) {}
+
+    /** The pace of {@link #typeOut} and {@link #still}; a scenario that records at another pace overrides it. */
+    protected Pacing pacing() {
+        return TERMINAL_PACING;
+    }
+
+    /** Records a frame every {@link Pacing#ticksPerFrame} ticks until {@code done}, for at most {@link Pacing#typingFrames}. */
+    protected final void typeOut(ClientGameTestContext context, BooleanSupplier done) {
+        Pacing pacing = pacing();
+        for (int i = 0; i < pacing.typingFrames() && !done.getAsBoolean(); i++) {
+            context.waitTicks(pacing.ticksPerFrame());
+            frame(context);
+        }
+    }
+
+    /** Holds the picture for {@link Pacing#holdFrames} frames, then takes the still {@code screenshotName}. */
+    protected final void still(ClientGameTestContext context, String screenshotName) {
+        Pacing pacing = pacing();
+        for (int i = 0; i < pacing.holdFrames(); i++) {
+            context.waitTicks(pacing.ticksPerFrame());
+            frame(context);
+        }
+        screenshot(context, screenshotName);
     }
 
     /**

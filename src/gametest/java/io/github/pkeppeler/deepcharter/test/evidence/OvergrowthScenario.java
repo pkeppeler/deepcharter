@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
@@ -274,9 +275,7 @@ public class OvergrowthScenario extends EvidenceScenario {
 
     /** The spectator's eye at {@code eye} in layer 1, turned to look at {@code target}. */
     private static void lookFrom(TestSingleplayerContext singleplayer, Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
@@ -288,8 +287,8 @@ public class OvergrowthScenario extends EvidenceScenario {
                                 eye.y - EYE_HEIGHT,
                                 eye.z,
                                 Set.of(),
-                                yaw,
-                                pitch,
+                                aim.yaw(),
+                                aim.pitch(),
                                 true));
     }
 

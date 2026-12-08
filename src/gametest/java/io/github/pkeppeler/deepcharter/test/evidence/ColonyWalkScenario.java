@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -206,18 +207,17 @@ public class ColonyWalkScenario extends EvidenceScenario {
             Vec3 feet = Vec3.atLowerCornerOf(centre).add(x, 1, z);
             Vec3 target = Vec3.atLowerCornerOf(centre).add(look);
             Vec3 d = target.subtract(feet.add(0, EYE, 0));
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.along(d);
             serverDo(server ->
-                    player(server).teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), yaw, pitch, true));
+                    player(server).teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
             ClientWait.until(
                     ctx,
                     "the camera at " + feet,
                     client -> ClientSession.player(client).distanceToSqr(feet.x, feet.y, feet.z) < 0.0001
                             && Math.abs(Mth.wrapDegrees(
-                                            ClientSession.player(client).getYRot() - yaw))
+                                            ClientSession.player(client).getYRot() - aim.yaw()))
                                     < 0.01f
-                            && Math.abs(ClientSession.player(client).getXRot() - pitch) < 0.01f);
+                            && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f);
         }
 
         /**

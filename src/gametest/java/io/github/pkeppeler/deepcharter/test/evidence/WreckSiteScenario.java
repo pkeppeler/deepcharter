@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -307,7 +308,7 @@ public class WreckSiteScenario extends EvidenceScenario {
             Vec3 ahead = at(site, 1, 0, -6).subtract(spot);
             mole.setPos(spot.x, Math.floor(spot.y), spot.z);
             // Facing the camp, so its headlamps fall on it.
-            mole.setYRot((float) Math.toDegrees(Math.atan2(-ahead.x, ahead.z)));
+            mole.setYRot(Aim.along(ahead).yaw());
             level.addFreshEntity(mole);
             PodComponents.register(mole, charter);
             PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));

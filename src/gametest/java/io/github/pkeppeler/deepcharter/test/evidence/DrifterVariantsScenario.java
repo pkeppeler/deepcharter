@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterVariant;
@@ -185,20 +186,18 @@ public class DrifterVariantsScenario extends EvidenceScenario {
      * there and the frame to settle.
      */
     private void look(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 eye, Vec3 target) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         Vec3 feet = eye.subtract(0, EYE_BLOCKS, 0);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.teleportTo(TestLayers.level(server, 1), feet.x, feet.y, feet.z, Set.of(), yaw, pitch, true);
+            player.teleportTo(TestLayers.level(server, 1), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.until(
                 context,
                 "the camera at " + eye,
                 client -> client.player != null
                         && client.player.position().distanceToSqr(feet) < 0.01
-                        && Math.abs(client.player.getXRot() - pitch) < 0.5f
+                        && Math.abs(client.player.getXRot() - aim.pitch()) < 0.5f
                         && client.levelRenderer.hasRenderedAllSections());
         context.waitTicks(6); // tick-wait: the light of the lamp, the fog and the dust motes settle in the frame
     }

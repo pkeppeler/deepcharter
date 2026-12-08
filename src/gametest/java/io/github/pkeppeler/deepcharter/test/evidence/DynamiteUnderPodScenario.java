@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -150,17 +151,15 @@ public class DynamiteUnderPodScenario extends EvidenceScenario {
             player.setGameMode(GameType.SPECTATOR);
             Vec3 eye = new Vec3(X + 0.5, FLOOR_Y + 0.8, Z + TRENCH + 0.5);
             Vec3 target = new Vec3(X, FLOOR_Y - 0.5, Z);
-            Vec3 d = target.subtract(eye);
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.from(eye, target);
             player.teleportTo(
                     TestLayers.level(server, 1),
                     eye.x,
                     eye.y - player.getEyeHeight(),
                     eye.z,
                     Set.of(),
-                    yaw,
-                    pitch,
+                    aim.yaw(),
+                    aim.pitch(),
                     true);
         });
     }

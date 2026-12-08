@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
@@ -186,15 +187,15 @@ public class FindSetScenario extends EvidenceScenario {
             if (level == null) {
                 throw new AssertionError("no level " + door.dimension());
             }
-            Vec3 d = doorAt.subtract(eye);
+            Aim aim = Aim.from(eye, doorAt);
             player.teleportTo(
                     level,
                     eye.x,
                     eye.y - EYE,
                     eye.z,
                     Set.of(),
-                    (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
-                    (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))),
+                    aim.yaw(),
+                    aim.pitch(),
                     true);
         });
         ClientWait.until(

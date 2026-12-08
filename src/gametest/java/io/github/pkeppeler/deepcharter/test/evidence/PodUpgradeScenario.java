@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -203,15 +204,15 @@ public class PodUpgradeScenario extends EvidenceScenario {
     /** The player stands east and south of {@code pod}, looking at its middle. */
     private static void lookAt(ServerPlayer player, Vec3 pod) {
         Vec3 eye = pod.add(CAMERA_OFFSET);
-        Vec3 d = pod.add(0, POD_MIDDLE, 0).subtract(eye.add(0, 1.62, 0));
+        Aim aim = Aim.from(eye.add(0, 1.62, 0), pod.add(0, POD_MIDDLE, 0));
         player.teleportTo(
                 player.level(),
                 eye.x,
                 eye.y,
                 eye.z,
                 Set.of(),
-                (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
-                (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))),
+                aim.yaw(),
+                aim.pitch(),
                 true);
     }
 

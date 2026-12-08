@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
@@ -360,16 +361,14 @@ public class ProspectorChassisScenario extends EvidenceScenario {
 
     /** Puts the player at {@code at} in the site's layer, looking at {@code target}. */
     private static void fly(TestSingleplayerContext singleplayer, StructureSite site, Vec3 at, Vec3 target) {
-        Vec3 d = target.subtract(at);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(at, target);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setNoGravity(true);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
             player.teleportTo(
-                    TestLayers.level(server, site.kind().layer()), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+                    TestLayers.level(server, site.kind().layer()), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
     }
 }

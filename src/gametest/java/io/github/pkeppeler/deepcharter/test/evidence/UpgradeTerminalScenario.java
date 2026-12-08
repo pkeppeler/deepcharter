@@ -30,6 +30,11 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             UpgradeTerminalClientTest.Scene scene =
@@ -38,16 +43,11 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);
             UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "upgrade-terminal");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "upgrade-terminal");
 
             context.clickScreenButton("HULL  T0");
-            hold(context);
-            screenshot(context, "hull-prices");
+            still(context, "hull-prices");
 
             // The crafted tier 1 hull goes in, as its unit would, and the terminal reopens on the new view.
             singleplayer.getServer().runOnServer(server -> {
@@ -70,8 +70,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
                     client -> fitted.typewriter().done(),
                     client -> "typewriter text '" + fitted.typewriter().text() + "'");
             context.clickScreenButton("HULL  T1");
-            hold(context);
-            screenshot(context, "hull-fitted");
+            still(context, "hull-fitted");
 
             context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
             ClientWait.until(
@@ -79,16 +78,9 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
                     "a hull installed at tier 2",
                     client -> fitted.upgrade().orElseThrow().pod().orElseThrow().slots().stream()
                             .anyMatch(slot -> slot.track() == ComponentTrack.HULL && slot.installed() == 2));
-            hold(context);
-            screenshot(context, "hull-traded-in");
+            still(context, "hull-traded-in");
             context.setScreen(() -> null);
         }
     }
 
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-    }
 }

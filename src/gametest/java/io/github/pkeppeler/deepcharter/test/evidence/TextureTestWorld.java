@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -582,21 +583,19 @@ final class TextureTestWorld {
 
     /** Puts the camera at {@code eye} in {@code layer}, looking at {@code target}, then waits {@code wait} ticks. */
     void view(int layer, Vec3 eye, Vec3 target, int wait) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         serverDo(server -> {
             ServerPlayer player = player(server);
             player.setNoGravity(true);
-            player.teleportTo(TestLayers.level(server, layer), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+            player.teleportTo(TestLayers.level(server, layer), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.until(
                 ctx,
                 "the camera at " + eye + " in layer " + layer,
                 client -> TestLayers.clientIsIn(client, layer)
                         && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
-                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - yaw)) < 0.01f
-                        && Math.abs(ClientSession.player(client).getXRot() - pitch) < 0.01f);
+                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - aim.yaw())) < 0.01f
+                        && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f);
         ctx.waitTicks(wait);
     }
 

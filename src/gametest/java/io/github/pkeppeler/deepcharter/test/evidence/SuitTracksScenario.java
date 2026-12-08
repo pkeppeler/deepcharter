@@ -49,6 +49,11 @@ public class SuitTracksScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -65,8 +70,7 @@ public class SuitTracksScenario extends EvidenceScenario {
             ClientWait.screen(context, RepairStationScreen.class);
             typeOut(context);
             scrollSuitRowsIntoView(context);
-            hold(context);
-            screenshot(context, "suit-tracks-1-repair-station-rows");
+            still(context, "suit-tracks-1-repair-station-rows");
 
             RepairStationClientTest.clickRow(context, "SUIT HEAT T1 $450");
             ClientWait.until(
@@ -80,8 +84,7 @@ public class SuitTracksScenario extends EvidenceScenario {
             // The server's answer rebuilds the list; let it land before the still.
             context.waitTicks(TICKS_PER_FRAME);
             scrollSuitRowsIntoView(context);
-            hold(context);
-            screenshot(context, "suit-tracks-2-heat-tier-1-bought");
+            still(context, "suit-tracks-2-heat-tier-1-bought");
             context.setScreen(() -> null);
 
             // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat
@@ -142,16 +145,9 @@ public class SuitTracksScenario extends EvidenceScenario {
     }
 
     private void typeOut(ClientGameTestContext context) {
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(
+        typeOut(context, () -> context.computeOnClient(
                     client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done());
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+                            && view.typewriter().done()));
     }
 
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
@@ -173,10 +169,4 @@ public class SuitTracksScenario extends EvidenceScenario {
                 context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
     }
 
-    private void hold(ClientGameTestContext context) {
-        for (int i = 0; i < HOLD_FRAMES; i++) {
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
-    }
 }

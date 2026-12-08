@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.requireNavigator;
 
@@ -133,9 +134,9 @@ public class SonarHudClientTest implements FabricClientGameTest {
             // screen, where it looks.
             context.runOnClient(client -> {
                 LocalPlayer player = ClientSession.player(client);
-                Vec3 to = Vec3.atCenterOf(ore.get().pos()).subtract(player.getEyePosition());
-                player.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
-                player.setXRot((float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))));
+                Aim aim = Aim.from(player.getEyePosition(), Vec3.atCenterOf(ore.get().pos()));
+                player.setYRot(aim.yaw());
+                player.setXRot(aim.pitch());
             });
             context.getInput().pressKey(SonarKeys.MARK);
             ClientWait.until(

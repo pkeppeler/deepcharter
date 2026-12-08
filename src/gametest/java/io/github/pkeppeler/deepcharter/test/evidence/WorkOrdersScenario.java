@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -41,6 +42,11 @@ public class WorkOrdersScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -79,12 +85,8 @@ public class WorkOrdersScenario extends EvidenceScenario {
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "work-order-on-the-terminal");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "work-order-on-the-terminal");
 
             give(singleplayer, 4);
             context.clickScreenButton("DELIVER BRONZIUM");
@@ -93,8 +95,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
                     "the last order line " + FIRST_DELIVERY,
                     client -> screen.orderLines().getLast().equals(FIRST_DELIVERY),
                     client -> "the order lines " + screen.orderLines());
-            hold(context);
-            screenshot(context, "partial-delivery");
+            still(context, "partial-delivery");
 
             give(singleplayer, 6);
             context.clickScreenButton("DELIVER BRONZIUM");
@@ -103,8 +104,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
                     "the last order line ending DONE",
                     client -> screen.orderLines().getLast().endsWith("DONE"),
                     client -> "the order lines " + screen.orderLines());
-            hold(context);
-            screenshot(context, "order-done");
+            still(context, "order-done");
             context.setScreen(() -> null);
 
             stand(singleplayer, statueViewpoint, hands);
@@ -132,14 +132,12 @@ public class WorkOrdersScenario extends EvidenceScenario {
     /** Puts the player on the ground at {@code at} in the overworld, looking at {@code target}. */
     private static void stand(TestSingleplayerContext singleplayer, Vec3 at, Vec3 target) {
         Vec3 eye = at.add(0, 1.62, 0);
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()
                         .getPlayers()
                         .getFirst()
-                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
+                        .teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 }

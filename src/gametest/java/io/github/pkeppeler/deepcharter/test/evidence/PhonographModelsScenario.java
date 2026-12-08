@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -365,16 +366,14 @@ public class PhonographModelsScenario extends EvidenceScenario {
         System.out.println("[phonograph-models] " + name + " target=" + block.toShortString() + " eye="
                 + String.format("%.2f,%.2f,%.2f", eye.x, eye.y, eye.z) + " dist="
                 + String.format("%.2f", eye.distanceTo(target)) + " fallback=" + (eyes.indexOf(eye) > 0));
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setNoGravity(true);
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
             player.teleportTo(
-                    ClientLight.serverLevel(server, dimension), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+                    ClientLight.serverLevel(server, dimension), eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         // The camera must be where the still says and looking where it says.
         ClientWait.until(
@@ -384,8 +383,8 @@ public class PhonographModelsScenario extends EvidenceScenario {
                         && client.level.dimension().equals(dimension)
                         && client.player != null
                         && client.player.distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
-                        && Math.abs(Mth.wrapDegrees(client.player.getYRot() - yaw)) < 0.01f
-                        && Math.abs(client.player.getXRot() - pitch) < 0.01f,
+                        && Math.abs(Mth.wrapDegrees(client.player.getYRot() - aim.yaw())) < 0.01f
+                        && Math.abs(client.player.getXRot() - aim.pitch()) < 0.01f,
                 client -> "the player at " + (client.player == null ? "nowhere" : client.player.position()));
         context.waitTicks(SETTLE_TICKS);
         screenshot(context, name);
