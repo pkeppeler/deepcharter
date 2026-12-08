@@ -1,5 +1,5 @@
-"""Tests the world-clock gate in gradle/gametest.gradle.kts: a clock write (setTotalTicks, setPaused, addTicks, setRate) in a server test fails
-the build unless it goes through TestClocks or a `// world-clock: <reason>` marker with a reason sits on its line or the one above.
+"""Tests the world-clock gate in gradle/gametest.gradle.kts: a clock write (setTotalTicks, setPaused, addTicks, setRate) or a game-time or
+day-time write (setGameTime, setDayTime) in a server test fails the build unless it goes through TestClocks or a `// world-clock: <reason>` marker with a reason sits on its line or the one above.
 Client tests and evidence scenarios are exempt.
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
@@ -33,6 +33,8 @@ public class ClockClientTest implements FabricClientGameTest {
     void pin(MinecraftServer server) {
         server.clockManager().addTicks(sky, 5);
         server.clockManager().setRate(sky, 2f);
+        data.setGameTime(5);
+        data.setDayTime(5);
     }
 }
 """,
@@ -46,6 +48,17 @@ public final class TestClocks {
             server.clockManager().setPaused(sky, false);
         }
     }
+
+    static void atGameTime(ServerLevel level, long ticks, Runnable body) {
+        ServerLevelData data = (ServerLevelData) level.getLevelData();
+        long original = data.getGameTime();
+        try {
+            data.setGameTime(ticks);
+            body.run();
+        } finally {
+            data.setGameTime(original);
+        }
+    }
 }
 """,
     "UsesTheHelperTest.java": """
@@ -53,6 +66,7 @@ public class UsesTheHelperTest {
     @GameTest
     public void passes(GameTestHelper helper) {
         TestClocks.paused(server, sky, 5, () -> { });
+        TestClocks.atGameTime(level, 5, () -> { });
     }
 }
 """,
@@ -70,6 +84,7 @@ public class MarkedSameLineTest {
     @GameTest
     public void passes(GameTestHelper helper) {
         server.clockManager().setTotalTicks(sky, 5); // world-clock: same-line reason
+        data.setGameTime(5); // world-clock: the test owns a dedicated world
     }
 }
 """,
@@ -89,6 +104,8 @@ WRITES = {
     "setPaused": ("server.clockManager().setPaused(sky, true);", 5),
     "addTicks": ("server.clockManager().addTicks(sky, 5);", 5),
     "setRate": ("server.clockManager().setRate(sky, 2f);", 5),
+    "setGameTime": ("((ServerLevelData) level.getLevelData()).setGameTime(5);", 5),
+    "setDayTime": ("data.setDayTime(5);", 5),
     "spaced": ("clock\n            .setRate (sky, 2f);", 6),
 }
 TWO_ABOVE = "// world-clock: too far above\n        int gap = 0;\n        server.clockManager().setPaused(sky, true);"
