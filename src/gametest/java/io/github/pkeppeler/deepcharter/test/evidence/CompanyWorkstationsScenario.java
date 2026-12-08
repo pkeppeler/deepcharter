@@ -43,13 +43,15 @@ import net.minecraft.world.phys.Vec3;
  *       screen's slots.
  * </ul>
  *
- * The five ride in the hotbar, so every screen shows their item icons.
+ * The five ride in the hotbar, so every screen shows their item icons. The GIF holds on the anvils, then on the set.
  */
 public class CompanyWorkstationsScenario extends EvidenceScenario {
     /** The blocks of the set stand this far apart, west to east: chest, furnace, workbench, press, anvil. */
     private static final int APART = 3;
-    /** The anvils' row stands this far south of the set, its three stages one block apart west to east. */
+    /** The anvils' row stands this far south of the set, its three stages this far apart west to east. */
     private static final int ANVILS_SOUTH = 4;
+
+    private static final int ANVILS_APART = 2;
     /** The neighbours pair stands this far west of the chest. */
     private static final int PAIR_WEST = 4;
     /** The item frames hang on a wall this far north of the set's middle, one block apart west to east. */
@@ -73,6 +75,8 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
     private static final double EYE = 1.1;
     private static final double AIM = 0.45;
     private static final int SETTLE_TICKS = 10;
+    /** The GIF holds on the anvils' row and on the set this many frames each. */
+    private static final int HOLD_FRAMES = 20;
 
     /** The plain is dark under the night sky: an unseen lamp of this level hangs over each block, this high. */
     private static final int LAMP = 12;
@@ -83,7 +87,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
 
     private static final int PAD_EAST = APART * 2 + 3;
     private static final int PAD_NORTH = FRAMES_NORTH + 1;
-    private static final int PAD_SOUTH = ANVILS_SOUTH + 4;
+    private static final int PAD_SOUTH = ANVILS_SOUTH + 5;
     /** How far down a pad column is filled, so the pad's edge never hangs over a dip. */
     private static final int PAD_FOOTING = 4;
 
@@ -107,15 +111,17 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
             front(world, press, "press-front");
             quarter(world, press, "press-34");
             for (int i = 0; i < ANVILS.size(); i++) {
-                quarter(world, anvils.east(i - 1), ANVIL_STILLS.get(i));
+                quarter(world, anvils.east((i - 1) * ANVILS_APART), ANVIL_STILLS.get(i));
             }
             Vec3 row = Vec3.atBottomCenterOf(anvils);
-            world.view(0, row.add(0.8, EYE + 0.9, FRONT + 0.6), row.add(0, AIM, 0), SETTLE_TICKS);
+            world.view(0, row.add(0, EYE + 0.9, FRONT + 1.6), row.add(0, AIM, 0), SETTLE_TICKS);
             world.still("anvils");
+            tickFrames(context, HOLD_FRAMES);
 
             Vec3 set = Vec3.atBottomCenterOf(bench);
             world.view(0, set.add(0.4, EYE + 1.6, FRONT + 4.6), set.add(0, AIM, 0), SETTLE_TICKS);
             world.still("set");
+            tickFrames(context, HOLD_FRAMES);
             Vec3 pair = Vec3.atBottomCenterOf(bench.west(APART * 2 + PAIR_WEST)).add(0.5, 0, 0);
             world.view(0, pair.add(QUARTER_EAST, EYE + 0.9, QUARTER_SOUTH + 0.8), pair.add(0, AIM, 0), SETTLE_TICKS);
             world.still("neighbours");
@@ -138,9 +144,14 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         });
     }
 
-    /** Opens the block's screen; for the anvil, an item in its first slot, so its name field takes the item's name. */
+    /**
+     * Opens the block's screen from in front of it, since vanilla closes a workstation's menu beyond reach; for the
+     * anvil, an item in its first slot, so its name field takes the item's name.
+     */
     private static void screen(
             TextureTestWorld world, ClientGameTestContext context, BlockPos at, String still, boolean withItem) {
+        Vec3 foot = Vec3.atBottomCenterOf(at);
+        world.view(0, foot.add(0, EYE, FRONT), foot.add(0, AIM, 0), SETTLE_TICKS);
         world.serverDo(server -> {
             open(server, at);
             if (withItem) {
@@ -201,7 +212,16 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         BlockPos anvil = press.east(APART);
         BlockPos pair = chest.west(PAIR_WEST);
         for (BlockPos at : new BlockPos[] {
-            chest, furnace, bench, press, anvil, pair, pair.east(), anvils.west(), anvils, anvils.east()
+            chest,
+            furnace,
+            bench,
+            press,
+            anvil,
+            pair,
+            pair.east(),
+            anvils.west(ANVILS_APART),
+            anvils,
+            anvils.east(ANVILS_APART)
         }) {
             level.setBlock(at.above(LAMP_HEIGHT), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
         }
@@ -215,7 +235,7 @@ public class CompanyWorkstationsScenario extends EvidenceScenario {
         level.setBlock(press, Blocks.SMITHING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(anvil, anvil(Blocks.ANVIL), Block.UPDATE_ALL);
         for (int i = 0; i < ANVILS.size(); i++) {
-            level.setBlock(anvils.east(i - 1), anvil(ANVILS.get(i)), Block.UPDATE_ALL);
+            level.setBlock(anvils.east((i - 1) * ANVILS_APART), anvil(ANVILS.get(i)), Block.UPDATE_ALL);
         }
         level.setBlock(pair, Blocks.CRAFTING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(pair.east(), Blocks.SMITHING_TABLE.defaultBlockState(), Block.UPDATE_ALL);

@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Company firebox, kiln and boiler, and the crafting table and smithing table as the workbench and press, shaped models
  * smaller than their block, so none hides a face of a block beside it, or the world would show through the gap.
  * Everything else stays vanilla's: each still stops light as a solid block does, still has a whole block's collision and
- * still conducts redstone. The fletching table, which vanilla builds on the crafting table, keeps its whole occlusion.
+ * still conducts redstone. The fletching and cartography tables, whole cubes still, keep their whole occlusion.
  */
 public class CompanyFurnaceTest {
     private static final int SOLID_LIGHT_DAMPENING = 15;
