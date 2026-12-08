@@ -49,29 +49,32 @@ public final class OutpostHabitability {
      * ({@link #requiredAt} for its own, empty for a depth with no rated material). Reads blocks and changes none.
      */
     public static Status of(BlockGetter level, Outpost outpost, Optional<Ratings> required) {
-        Set<RatingAxis> shortOn = EnumSet.noneOf(RatingAxis.class);
-        int[] blocks = {0};
-        List<BlockPos> unrated = shortBlocks(level, outpost, required, shortOn, () -> blocks[0]++);
-        return new Status(required.isPresent() && unrated.isEmpty(), blocks[0], unrated.size(), Set.copyOf(shortOn));
+        Walk walk = walk(level, outpost, required);
+        return new Status(
+                required.isPresent() && walk.unrated().isEmpty(),
+                walk.blocks(),
+                walk.unrated().size(),
+                Set.copyOf(walk.shortOn()));
     }
 
     /**
      * The blocks of {@code outpost}'s shell below {@code required} on one of {@link #AXES}: what a crew must replace.
      */
     public static List<BlockPos> shortBlocks(BlockGetter level, Outpost outpost, Ratings required) {
-        return shortBlocks(level, outpost, Optional.of(required), EnumSet.noneOf(RatingAxis.class), () -> {});
+        return walk(level, outpost, Optional.of(required)).unrated();
     }
 
-    /**
-     * Walks the shell: counts each block in it with {@code counted}, adds the axes it falls short on to {@code
-     * shortOn}, and returns the short ones (every block, with no ratings for the depth).
-     */
-    private static List<BlockPos> shortBlocks(
-            BlockGetter level, Outpost outpost, Optional<Ratings> required, Set<RatingAxis> shortOn, Runnable counted) {
+    /** What one walk of a shell found: its block count, the short blocks and the axes they are short on. */
+    private record Walk(int blocks, List<BlockPos> unrated, Set<RatingAxis> shortOn) {}
+
+    /** Walks the shell, counting each block in it; the short ones are every block, with no ratings for the depth. */
+    private static Walk walk(BlockGetter level, Outpost outpost, Optional<Ratings> required) {
         BlockPos centre = outpost.centre();
         int edge = OutpostBuilder.EDGE;
         int top = OutpostBuilder.HEIGHT + 1;
+        Set<RatingAxis> shortOn = EnumSet.noneOf(RatingAxis.class);
         List<BlockPos> unrated = new ArrayList<>();
+        int blocks = 0;
         for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-edge, 0, -edge), centre.offset(edge, top, edge))) {
             if (outpost.encloses(pos)) {
                 continue;
@@ -80,7 +83,7 @@ public final class OutpostHabitability {
             if (state.isAir() || !state.getFluidState().isEmpty()) {
                 continue;
             }
-            counted.run();
+            blocks++;
             if (required.isEmpty()) {
                 unrated.add(pos.immutable());
                 continue;
@@ -93,6 +96,6 @@ public final class OutpostHabitability {
                 shortOn.addAll(leaks);
             }
         }
-        return unrated;
+        return new Walk(blocks, unrated, shortOn);
     }
 }
