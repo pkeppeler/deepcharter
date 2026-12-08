@@ -198,7 +198,16 @@ public class UpgradeTerminalTest {
                 expectSame(
                         helper,
                         UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 4),
-                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 2, 4)),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.over_cap",
+                                2,
+                                4,
+                                Component.translatable("deepcharter.chassis.badger"))),
+                        "the reason for tier 4 names the Badger, the smallest chassis that takes it");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 5),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 2, 5)),
                         "the reason for a tier no shipped chassis takes");
                 expectEqual(helper, "nothing was charged", before, balance(helper, scene));
                 expectEqual(
@@ -282,7 +291,7 @@ public class UpgradeTerminalTest {
         return TierRefusal.of(track, tier, held, cap).map(TierRefusal::kind);
     }
 
-    /** #1672: on a Prospector (cap 3) the same tier 3 engine is sold, over tier 2. */
+    /** #1672: on a Prospector (cap 3) the same tier 3 engine is sold, over tier 2; tier 4 needs a Badger (#2164). */
     @GameTest
     public void aProspectorBuysTheTierAMoleIsRefused(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
@@ -304,8 +313,22 @@ public class UpgradeTerminalTest {
                                 scene.terminal(),
                                 ComponentTrack.ENGINE,
                                 4),
-                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 4)),
-                        "tier 4 is above every shipped chassis");
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.over_cap",
+                                3,
+                                4,
+                                Component.translatable("deepcharter.chassis.badger"))),
+                        "tier 4 needs a Badger");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(
+                                helper.getLevel().getServer(),
+                                scene.player(),
+                                scene.terminal(),
+                                ComponentTrack.ENGINE,
+                                5),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 5)),
+                        "tier 5 is above every shipped chassis");
                 helper.succeed();
             } finally {
                 clean(helper, scene);

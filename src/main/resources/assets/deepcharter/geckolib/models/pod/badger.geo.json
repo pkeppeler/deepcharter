@@ -119,7 +119,7 @@
 					]
 				},
 				{
-					"name": "prow",
+					"name": "hull_prow",
 					"parent": "body",
 					"pivot": [0, 0, 0],
 					"cubes": [
@@ -186,7 +186,7 @@
 					]
 				},
 				{
-					"name": "engine",
+					"name": "hull_engine",
 					"parent": "body",
 					"pivot": [0, 0, 0],
 					"cubes": [

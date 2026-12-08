@@ -141,7 +141,7 @@ class Pods(unittest.TestCase):
         self.assertEqual((32, 46.4), (badger.bore, badger.height))
         names = [bone.name for bone in badger.bones]
         self.assertEqual(["seat_pilot", "seat_navigator", "seat_operator"], [name for name in names if name.startswith("seat_")])
-        self.assertIn("prow", names)
+        self.assertIn("hull_prow", names)
         self.assertEqual(3, len(next(bone for bone in badger.bones if bone.name == "hatch").cubes))
         for variant in pc.CUTTERS:
             _, _, prospector_width, _ = pc.cone_figures(prospector, variant)

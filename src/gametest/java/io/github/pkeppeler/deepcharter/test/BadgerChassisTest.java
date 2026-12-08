@@ -200,19 +200,28 @@ public class BadgerChassisTest {
         Bore prospector = new Bore(level, PodRegistry.PROSPECTOR, PROSPECTOR_BORE_X, prospectorPilot);
         badger.carve();
         prospector.carve();
-        FarChunks.awaitEntityTicking(helper, level, new BlockPos(BORE_X, BORE_FLOOR, BORE_Z), () -> {
-            badger.start(helper);
-            prospector.start(helper);
-            float badgerTicks = PodStats.of(badger.pod).ticksPerHardness();
-            float prospectorTicks = PodStats.of(prospector.pod).ticksPerHardness();
-            expect(
-                    helper,
-                    Math.abs(badgerTicks - share * prospectorTicks) < 1e-4,
-                    "a Badger's drill takes %s of a Prospector's time per hardness: %s against %s",
-                    share,
-                    badgerTicks,
-                    prospectorTicks);
-        });
+        // Both rooms tick before either pod starts, so neither is timed while its chunk waits.
+        int[] ready = {0};
+        FarChunks.awaitEntityTicking(
+                helper,
+                level,
+                List.of(new BlockPos(BORE_X, BORE_FLOOR, BORE_Z), new BlockPos(PROSPECTOR_BORE_X, BORE_FLOOR, BORE_Z)),
+                column -> {
+                    if (++ready[0] < 2) {
+                        return;
+                    }
+                    badger.start(helper);
+                    prospector.start(helper);
+                    float badgerTicks = PodStats.of(badger.pod).ticksPerHardness();
+                    float prospectorTicks = PodStats.of(prospector.pod).ticksPerHardness();
+                    expect(
+                            helper,
+                            Math.abs(badgerTicks - share * prospectorTicks) < 1e-4,
+                            "a Badger's drill takes %s of a Prospector's time per hardness: %s against %s",
+                            share,
+                            badgerTicks,
+                            prospectorTicks);
+                });
         TestTicks.each(helper, () -> {
             badger.check(helper);
             prospector.check(helper);

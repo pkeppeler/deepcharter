@@ -1780,7 +1780,7 @@ def badger_body(m):
     for x, _ in BADGER_SEATS:
         hatch.box(x - 3, deck + 6, 10.5, x + 3, deck + 7, 15.5, "brass")
     # The prow: an armoured nose ahead of the cab, under the windscreen's sill, that carries the yoke; a hazard band across its brow.
-    prow = m.bone("prow", "body")
+    prow = m.bone("hull_prow", "body")
     bevelled_box(prow, -20, 9, -7, 20, 18, front + 1, 2)
     prow.box(-20.5, 17, -7.5, 20.5, 18, -5.5, "hazard")
     prow.box(-14, 10, -7.5, 14, 14, -6.5, "grille")
@@ -1795,7 +1795,7 @@ def badger_body(m):
         tank.box(x0, 11, front + 6, x1, 16, back - 5, "tank")
         tank.box(x0 + 0.5, 12, front + 5, x1 - 0.5, 15, front + 6, "brass")
     # The engine deck behind the cab, its grille facing back, and two stacks on it: a tall one and a short one.
-    engine = m.bone("engine", "body")
+    engine = m.bone("hull_engine", "body")
     bevelled_box(engine, -half + 2, 9, back, half - 2, 26, 31, 2)
     engine.box(-16, 13, 31, 16, 23, 32, "grille")
     exhaust = m.bone("exhaust", "body")

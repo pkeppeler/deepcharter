@@ -120,8 +120,18 @@ final class Consumables {
         ServerLevel level = (ServerLevel) pod.level();
         PodFootprint foot = PodFootprint.of(pod);
         BlockPos middle = foot.feetMiddle();
-        BlockPos low = middle.offset(-radius, -radius, -radius);
-        BlockPos high = middle.offset(radius, radius, radius);
+        // The cube round the feet's middle, and never less than the footprint: a Badger's 4 x 4 is wider than
+        // dynamite's 3 x 3 (#2164), and a strip left under it would hold the gas the charge was used on.
+        int highX = foot.lowX() + foot.width() - 1;
+        int highZ = foot.lowZ() + foot.width() - 1;
+        BlockPos low = new BlockPos(
+                Math.min(middle.getX() - radius, foot.lowX()),
+                middle.getY() - radius,
+                Math.min(middle.getZ() - radius, foot.lowZ()));
+        BlockPos high = new BlockPos(
+                Math.max(middle.getX() + radius, highX),
+                middle.getY() + radius,
+                Math.max(middle.getZ() + radius, highZ));
         for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
             if (level.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)) {
                 level.destroyBlock(cell.immutable(), false);

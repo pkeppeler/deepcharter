@@ -1095,7 +1095,16 @@ public class ObtainableItemsTest {
             List.of(),
             // Carves a crate cave and sets our deep crates on its floor (#1653), in every layer.
             "deepcharter:crate_cave",
-            List.of(LayerBlocks.CAVE_CRATE));
+            List.of(LayerBlocks.CAVE_CRATE),
+            // The Badger's shrine (#2164), once in layer 3's Quiet: the kneeling shapes, the prayer cards, glowcaps,
+            // and
+            // the offering of the restore's catalyst ore.
+            "deepcharter:badger_shrine",
+            List.of(
+                    LayerBlocks.KNEELING_SHAPE,
+                    LayerBlocks.PRAYER_CARD,
+                    LayerBlocks.GLOWCAP,
+                    BadgerShrine.offering().getBlock()));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by
