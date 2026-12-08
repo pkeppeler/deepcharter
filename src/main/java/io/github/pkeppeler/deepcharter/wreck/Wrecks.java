@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -127,6 +128,14 @@ public final class Wrecks {
         return Versioned.readable(pod, WreckRegistry.PACK).stream()
                 .flatMap(pack -> pack.entries().stream())
                 .anyMatch(entry -> recipient(server, entry.pilot(), fallback).isEmpty());
+    }
+
+    /**
+     * True when the wreck holds a hold, strongbox or pack of a version this build cannot read. Whatever ends a wreck
+     * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
+     */
+    public static boolean holdsUnreadable(PodEntity pod) {
+        return !pod.cargo().isReadable() || PodStrongbox.readable(pod).isEmpty() || !isPackReadable(pod);
     }
 
     /** False when the wreck's saved pack is of a version this build cannot read. */

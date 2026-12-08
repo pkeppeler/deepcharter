@@ -540,7 +540,7 @@ public final class HangarTerminal {
             return refuse("not_your_place");
         }
         // The scrap ends the wreck with whatever it still holds, so a hold, strongbox or pack it cannot read waits.
-        if (Hangar.holdsUnreadable(wreck)) {
+        if (Wrecks.holdsUnreadable(wreck)) {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.
@@ -578,7 +578,8 @@ public final class HangarTerminal {
      * void). It costs {@link HangarTuning#writeOffCost} from the charter's account now. One in-game day later the place
      * is free and the wreck is destroyed with its parts and cargo ({@code Hangar.settleWriteOffs}). Only a recorded
      * wreck can be written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way
-     * home.
+     * home. A loaded wreck that holds data this build cannot read is refused (#2118); one that is not loaded files, and
+     * a due write-off waits while its wreck is found unreadable ({@code Hangar.settleWriteOffs}).
      */
     private static Optional<Component> writeOff(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -601,7 +602,7 @@ public final class HangarTerminal {
         }
         // A write-off destroys what the wreck holds, so one it cannot read is refused before the arming press.
         if (Hangar.podOf(server, held.get().pod())
-                .filter(Hangar::holdsUnreadable)
+                .filter(Wrecks::holdsUnreadable)
                 .isPresent()) {
             return refuse("wreck_unreadable");
         }

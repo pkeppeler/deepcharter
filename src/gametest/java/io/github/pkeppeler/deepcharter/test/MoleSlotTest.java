@@ -1183,10 +1183,39 @@ public class MoleSlotTest {
                             "the held-back write-off is logged once, though checked six times: %s",
                             log.warnings());
 
+                    // Held back, then unloaded: the hold is saved, so the place stays held without the wreck in the
+                    // world and through a save and load of the hangar's records.
+                    WreckStore.PACK.spoil(helper, mole);
                     Hangar.settleWriteOffs(server, due);
+                    mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    Hangar.settleWriteOffs(server, due + 1);
+                    HangarData.Slot held =
+                            data(helper).slotOf(owner.player().getUUID()).orElseThrow();
+                    HangarData reloaded = HangarData.CODEC
+                            .parse(
+                                    NbtOps.INSTANCE,
+                                    HangarData.CODEC
+                                            .encodeStart(NbtOps.INSTANCE, data(helper))
+                                            .getOrThrow())
+                            .getOrThrow();
                     expect(
                             helper,
-                            mole.isRemoved()
+                            held.writeOff().orElseThrow().heldBack()
+                                    && !data(helper).state().condemned().contains(mole.getUUID())
+                                    && reloaded.slotOf(owner.player().getUUID()).equals(Optional.of(held)),
+                            "a held-back write-off keeps the place while its wreck is unloaded, and is saved: %s",
+                            held);
+
+                    // It loads again readable, as under a build that reads it: the due write-off is settled as before.
+                    PodEntity back =
+                            TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
+                    back.setUUID(mole.getUUID());
+                    back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    helper.getLevel().addFreshEntity(back);
+                    Hangar.settleWriteOffs(server, due + 2);
+                    expect(
+                            helper,
+                            back.isRemoved()
                                     && data(helper)
                                             .slotOf(owner.player().getUUID())
                                             .isEmpty(),
@@ -1209,8 +1238,17 @@ public class MoleSlotTest {
                     deposit(helper, owner, RICH);
                     PodEntity mole = assemble(helper, before, owner, console, "the Mole");
                     mole.damageHull(mole.maxHull());
-                    fileWriteOff(helper, owner, console);
+                    // Saved by a later build and not loaded: the console cannot read a wreck it does not see, so the
+                    // write-off files and is charged, and the build that reads the wreck finishes it.
+                    WreckStore.PACK.spoil(helper, mole);
                     mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    long funds = balance(helper, owner);
+                    long cost = HangarTuning.DEFAULT.writeOffCost();
+                    fileWriteOff(helper, owner, console);
+                    expect(
+                            helper,
+                            funds - balance(helper, owner) == cost && writeOffFiled(helper, owner),
+                            "a wreck that is not loaded files and pays, readable or not");
                     UUID pod = mole.getUUID();
                     long due = data(helper)
                             .slotOf(owner.player().getUUID())
@@ -1256,8 +1294,10 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             back.isRemoved()
-                                    && !data(helper).state().condemned().contains(pod),
-                            "once it loads readable, the condemned wreck is destroyed and forgotten");
+                                    && !data(helper).state().condemned().contains(pod)
+                                    && funds - balance(helper, owner) == cost,
+                            "once it loads readable, the condemned wreck is destroyed and forgotten, and the charge"
+                                    + " stands");
                     clearFloor(helper);
                     finish(helper, told);
                 }));
@@ -1398,6 +1438,39 @@ public class MoleSlotTest {
                         .orElseThrow()
                         .equals(read),
                 "it is saved in the current shape and reads back the same");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWriteOffOfTheThirdVersionReadsAsNotHeldBack(GameTestHelper helper) {
+        UUID player = UUID.randomUUID();
+        CompoundTag writeOff = new CompoundTag();
+        writeOff.putLong("due", 4_242L);
+        writeOff.putLong("paid", 2_000L);
+        CompoundTag slot = new CompoundTag();
+        slot.put("player", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
+        slot.put(
+                "pod",
+                UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, UUID.randomUUID()).getOrThrow());
+        slot.putBoolean("wrecked", true);
+        slot.put("write_off", writeOff);
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.putInt("version", 3);
+        ListTag moles = new ListTag();
+        moles.add(slot);
+        saved.put("moles", moles);
+        HangarData old = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                old.isReadable()
+                        && old.slotOf(player)
+                                .flatMap(HangarData.Slot::writeOff)
+                                .equals(Optional.of(new HangarData.WriteOff(4_242L, Optional.empty(), 2_000L, false))),
+                "a write-off saved before #2118 reads as filed and not held back, it read %s",
+                old.slotOf(player));
         helper.succeed();
     }
 
