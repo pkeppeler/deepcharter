@@ -539,7 +539,8 @@ public final class HangarTerminal {
         if (wreck == null) {
             return refuse("not_your_place");
         }
-        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty()) {
+        // The scrap ends the wreck with whatever it still holds, so a hold, strongbox or pack it cannot read waits.
+        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty() || !Wrecks.isPackReadable(wreck)) {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.

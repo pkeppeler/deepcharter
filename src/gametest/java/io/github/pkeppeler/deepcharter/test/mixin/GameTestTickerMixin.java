@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.EntityTickingGate;
 import io.github.pkeppeler.deepcharter.test.support.PendingWork;
 import java.util.Collection;
@@ -14,13 +15,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Releases a done test's pending work however it finished ({@code GameTestInfo.tick} returns early for a test finished
- * outside it), and scans the running tests with {@code EntityTickingGate}.
+ * outside it), and scans the running tests with {@code EntityTickingGate}. Gives {@code AbsoluteWrites} the running
+ * tests.
  */
 @Mixin(value = GameTestTicker.class, remap = false)
-public abstract class GameTestTickerMixin {
+public abstract class GameTestTickerMixin implements AbsoluteWrites.Running {
     @Shadow
     @Final
     private Collection<GameTestInfo> testInfos;
+
+    @Override
+    public Collection<GameTestInfo> deepcharter$running() {
+        return testInfos;
+    }
 
     // After every info has ticked, so nothing clears a collection the info is iterating. The ticker drops done
     // infos next.

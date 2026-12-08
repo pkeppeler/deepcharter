@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,7 +32,8 @@ import org.jspecify.annotations.Nullable;
  * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
  * claims, a level the tests do not share, a terminal's look) has a case it keeps quiet and one just past it that is
- * still named. Every case puts the world back as it found it, so the test itself passes.
+ * still named. A block set in a running neighbour's structure fails the writer, put back or not (#1733). Every case
+ * puts the world back as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
     /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
@@ -285,6 +287,74 @@ public class AbsoluteWritesTest {
                 past,
                 before);
         helper.succeed();
+    }
+
+    /**
+     * A block set in another running test's structure fails the writer though it is put back in the same tick, naming
+     * the other test (#1733): the runner lays a batch's tests side by side. Caught: the write into a neighbour's
+     * structure not recorded, or {@code settle} not reporting it.
+     */
+    @GameTest
+    public void aBlockSetInARunningNeighboursStructureFailsTheTest(GameTestHelper helper) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        BlockPos inside = standInCell(helper);
+        setAndPutBack(helper, inside);
+        Optional<GameTestException> failure = AbsoluteWrites.settle(info);
+        expectNamed(
+                helper, inside, failure.map(f -> f.getDescription().getString()).orElse("nothing"));
+        helper.succeed();
+    }
+
+    /**
+     * A test that writes into a running neighbour's structure in a later tick, still running, fails at the end of that
+     * tick, not only when it ends, so it fails before the neighbour it damaged. The case runs the guard's after-tick
+     * hook itself, as the cases above run {@code judge}, then takes the failure back. Caught: {@code afterTick} failing
+     * a running test only once it is done.
+     */
+    @GameTest
+    public void aRunningTestFailsInTheTickItWritesIntoANeighbour(GameTestHelper helper) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        BlockPos inside = standInCell(helper);
+        helper.runAfterDelay(1, () -> {
+            setAndPutBack(helper, inside);
+            AbsoluteWrites.afterTick(info);
+            @Nullable GameTestException failed = info.getError();
+            ((GameTestInfoErrorAccess) info).deepcharter$setError(null);
+            // Ends the watch, so the runner's own after-tick hook does not fail the case for the same write.
+            AbsoluteWrites.settle(info);
+            expectNamed(
+                    helper,
+                    inside,
+                    failed == null ? "nothing" : failed.getDescription().getString());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A cell 40 rows above this test's structure, above every test structure (the tallest, StalkCollapseTest's, has
+     * 33 rows), made a stand-in for a running neighbour's structure: no real test stands there.
+     */
+    private static BlockPos standInCell(GameTestHelper helper) {
+        BlockPos cell = helper.absolutePos(new BlockPos(0, 40, 0));
+        AbsoluteWrites.standIn(helper, new AABB(cell));
+        return cell;
+    }
+
+    private static void setAndPutBack(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        BlockState before = level.getBlockState(pos);
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(pos, before, Block.UPDATE_CLIENTS);
+    }
+
+    private static void expectNamed(GameTestHelper helper, BlockPos inside, String said) {
+        expect(
+                helper,
+                said.contains(place(inside)) && said.contains("a stand-in set by") && said.contains("#1733"),
+                "a stone set and put back at %s, in a running neighbour's structure, should fail this test naming the"
+                        + " block and the neighbour; it failed with %s",
+                place(inside),
+                said);
     }
 
     /**

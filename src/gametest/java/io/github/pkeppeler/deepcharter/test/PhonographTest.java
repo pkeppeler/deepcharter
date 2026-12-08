@@ -299,7 +299,9 @@ public class PhonographTest {
         // A stop names no place, so the recording must be one no neighbour plays (see the far-player test).
         PhonographBlockEntity mine = place(helper);
         ServerLevel level = helper.getLevel();
-        BlockPos otherPos = helper.absolutePos(PLACE).offset(60, 0, 0);
+        // Far enough that neither listener hears the other, and 40 rows up, above every test structure (the tallest is
+        // StalkCollapseTest's, 33 rows): 60 blocks east at its own height is inside a neighbour's (#1733).
+        BlockPos otherPos = helper.absolutePos(PLACE).offset(60, 40, 0);
         FarChunks.whenBlocksLoaded(
                 helper,
                 FarChunks.overBlocks(level, otherPos.getX(), otherPos.getZ(), otherPos.getX(), otherPos.getZ()),
