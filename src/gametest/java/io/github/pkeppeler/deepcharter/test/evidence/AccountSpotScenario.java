@@ -155,6 +155,7 @@ public class AccountSpotScenario extends EvidenceScenario {
                 }
             } else {
                 player.stopRiding();
+                // arrived-ok: four blocks from the pod the player just left, in the chamber it already stands in
                 player.teleportTo(X + 0.5, FLOOR_Y, Z + 4.5);
             }
         });

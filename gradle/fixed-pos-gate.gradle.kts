@@ -6,10 +6,15 @@
 // TestLayers for a level (a layer's own key is TestLayers.dimension).
 //
 // What it flags, on code with comments and string literals blanked:
-//   - a constant named Y or *_Y set to a numeric literal (FLOOR_Y = 4); one derived from it (FLOOR_Y - 4) is not;
+//   - a constant named Y or *_Y set to a numeric literal (FLOOR_Y = 4); one derived from it (FLOOR_Y - 4) is not. A GUI pixel passes (#1488): a
+//     constant that is private, used, and whose every use is a whole top-level argument, NAME or NAME plus or minus a literal, of an unqualified
+//     ClientCursor.moveTo or zoomStill. Limits, all failing closed: the scan reads one file, so a constant that is not private stays a world Y; any
+//     other use (inside a larger expression, through a local, qualified as this.NAME or Owner.NAME) keeps it one; and `private` is read on the
+//     declaration's own line, so a declaration wrapped below its modifiers stays one;
 //   - a literal Y, of any size, in new BlockPos(x, y, z), BlockPos.containing, new Vec3 or new Vec3i when X and Z are literals of 100 or more in
 //     magnitude too: an absolute place (new BlockPos(3616, 40, 3616));
-//   - a literal Y in teleportTo, setPos, setPosRaw, moveTo, snapTo, absMoveTo or atY;
+//   - a literal Y in teleportTo, setPos, setPosRaw, moveTo, snapTo, absMoveTo or atY, except an unqualified ClientCursor.moveTo(context, guiX, guiY),
+//     which moves the test's cursor by GUI pixels (a qualified one, a.ClientCursor.moveTo, fails closed);
 //   - an int or long local or field whose name ends in floor, ceiling or roomY (floor, shallowFloor, LOCAL_FLOOR, ROOM_Y) set to a numeric literal: in a
 //     layer test a bare `int floor = 60` stages in the surface band and passes, so the Y comes from TestLayers.worldY or a band read. A name that is an
 //     offset or a size (GALLERY_FLOOR, a pad's FLOOR) takes the marker.
@@ -32,10 +37,14 @@
 object FixedPosGate {
 	private val NUMBER = Regex("""[-+]?\d[\d_]*(?:\.\d+)?[dDfFlL]?""")
 	private val MARKER = Regex("""//\s*fixed-pos:\s*\S""")
-	private val CONSTANT = Regex("""\b(?:int|long|float|double)\s+(?:[A-Z0-9]+_)*Y\s*=\s*${NUMBER.pattern}\s*;""")
+	private val CONSTANT = Regex("""\b(?:int|long|float|double)\s+((?:[A-Z0-9]+_)*Y)\s*=\s*${NUMBER.pattern}\s*;""")
 	private val BAND_Y = Regex("""\b(?:int|long)\s+\w*(?:[Ff]loor|FLOOR|[Cc]eiling|CEILING|[Rr]oomY|ROOM_Y)\s*=\s*${NUMBER.pattern}\s*;""")
 	private val POSITION = Regex("""\b(?:new\s+(?:BlockPos|Vec3i|Vec3)|BlockPos\s*\.\s*containing)\s*\(""")
-	private val MOVE = Regex("""\.\s*(teleportTo|setPosRaw|setPos|moveTo|snapTo|absMoveTo|atY)\s*\(""")
+	private val MOVE = Regex("""(\w*)\s*\.\s*(teleportTo|setPosRaw|setPos|moveTo|snapTo|absMoveTo|atY)\s*\(""")
+	// Calls whose arguments are GUI pixels, not world places: the test cursor (ClientCursor.moveTo(context, guiX, guiY)) and a still's close-up cut
+	// (EvidenceScenario.zoomStill(context, still, zoom, x, y, width, height)).
+	private val GUI_CALL = Regex("""(?<![\w.])(?:ClientCursor\s*\.\s*moveTo|zoomStill)\s*\(""")
+	private val PRIVATE = Regex("""\bprivate\b[^;{}()]*$""")
 	private val LAYER_DIMENSION = Regex("""\bLayerChain\s*\.\s*dimension\s*\(""")
 	private val LEVEL_HEIGHT_MARKER = Regex("""//\s*level-height:\s*\S""")
 	private val LEVEL_EDGE = Regex("""\.\s*(?:getMinY|getMaxY|getMinBuildHeight|getMaxBuildHeight)\s*\(\s*\)""")
@@ -49,27 +58,44 @@ object FixedPosGate {
 
 	private fun magnitude(argument: String): Double = Math.abs(argument.replace("_", "").trimEnd('d', 'D', 'f', 'F', 'l', 'L').toDouble())
 
-	/** The top-level arguments of the call whose opening parenthesis ends just before {@code from}. */
-	private fun arguments(code: String, from: Int): List<String> {
-		val found = mutableListOf<String>()
-		val current = StringBuilder()
-		var depth = 1
+	/** The ranges of the top-level arguments, trimmed, of the call whose opening parenthesis ends just before {@code from}. */
+	private fun argumentRanges(code: String, from: Int): List<IntRange> {
+		val found = mutableListOf<IntRange>()
+		var depth = 0
+		var start = from
 		var i = from
-		while (i < code.length && depth > 0) {
-			val c = code[i]
+		while (true) {
+			val c = if (i < code.length) code[i] else ')'
 			if (c == '(' || c == '[' || c == '{') depth++
 			if (c == ')' || c == ']' || c == '}') depth--
-			if (depth == 0) break
-			if (c == ',' && depth == 1) {
-				found.add(current.toString().trim())
-				current.setLength(0)
-			} else {
-				current.append(c)
+			if ((c == ',' && depth == 0) || depth < 0) {
+				var a = start
+				var b = i - 1
+				while (a <= b && code[a].isWhitespace()) a++
+				while (b >= a && code[b].isWhitespace()) b--
+				found.add(a..b)
+				if (depth < 0) return found
+				start = i + 1
 			}
 			i++
 		}
-		found.add(current.toString().trim())
-		return found
+	}
+
+	/** The top-level arguments of the call whose opening parenthesis ends just before {@code from}. */
+	private fun arguments(code: String, from: Int): List<String> = argumentRanges(code, from).map { code.substring(it.first, it.last + 1) }
+
+	/**
+	 * Whether the constant {@code match} names is a GUI pixel: it is private, so the scan sees every use; it is used; and every use, qualified or not,
+	 * is a whole GUI argument, the bare name or the name plus or minus a literal. Any other use keeps it a world Y.
+	 */
+	private fun guiOnly(code: String, match: MatchResult, guiArguments: List<IntRange>): Boolean {
+		if (!PRIVATE.containsMatchIn(code.substring(code.lastIndexOf('\n', match.range.first) + 1, match.range.first))) return false
+		val name = match.groups[1]!!
+		val whole = Regex("""${name.value}(?:\s*[-+]\s*${NUMBER.pattern})?""")
+		val uses = Regex("""\b${name.value}\b""").findAll(code).filter { it.range.first != name.range.first }.toList()
+		return uses.isNotEmpty() && uses.all { use ->
+			guiArguments.any { it.first == use.range.first && whole.matches(code.substring(it.first, it.last + 1)) }
+		}
 	}
 
 	/** Lines (1-based) of {@code text}, already passed through blankLiterals, with a literal world Y or a LayerChain.dimension call and no marker on their statement or the comment lines above it. */
@@ -77,7 +103,9 @@ object FixedPosGate {
 		val code = COMMENT.replace(text) { it.value.replace(notNewline, " ") }
 		val lines = text.reader().readLines()
 		val starts = mutableListOf<Int>()
-		CONSTANT.findAll(code).forEach { starts.add(it.range.first) }
+		val guiCalls = GUI_CALL.findAll(code).toList()
+		val guiArguments = guiCalls.flatMap { argumentRanges(code, it.range.last + 1) }
+		CONSTANT.findAll(code).filter { !guiOnly(code, it, guiArguments) }.forEach { starts.add(it.range.first) }
 		BAND_Y.findAll(code).forEach { starts.add(it.range.first) }
 		POSITION.findAll(code).forEach { match ->
 			val args = arguments(code, match.range.last + 1)
@@ -85,13 +113,15 @@ object FixedPosGate {
 		}
 		MOVE.findAll(code).forEach { match ->
 			val args = arguments(code, match.range.last + 1)
-			val y = when (match.groupValues[1]) {
+			// An unqualified ClientCursor.moveTo(context, guiX, guiY) moves the test's cursor by GUI pixels: a moveTo on any other receiver is a world move.
+			if (guiCalls.any { it.range.first == match.range.first }) return@forEach
+			val y = when (match.groupValues[2]) {
 				"atY" -> args.firstOrNull()
 				// teleportTo(level, x, y, z, relatives, yaw, pitch, ...) against teleportTo(x, y, z) and teleportTo(level, pos, yaw, pitch).
 				"teleportTo" -> if (args.size >= 5) args[2] else if (args.size == 3) args[1] else null
 				else -> if (args.size >= 3) args[1] else null
 			}
-			if (isNumber(y)) starts.add(match.range.first)
+			if (isNumber(y)) starts.add(match.groups[2]!!.range.first)
 		}
 		LAYER_DIMENSION.findAll(code).forEach { starts.add(it.range.first) }
 		return starts.map { code.substring(0, it).count { c -> c == '\n' } }.distinct().sorted()

@@ -147,11 +147,13 @@ carried_from=
 has_label review-passed || review_pass_refusal="lacks the review-passed label"
 if [[ -z $review_pass_refusal ]]; then
   # Only the trusted account's comments, and only a comment's first line: the cloud proxy appends a footer to every
-  # comment it posts.
-  gh api "repos/$repo/issues/$pr/comments?per_page=100" --paginate \
-    --jq ".[] | select(.user.login == \"$TRUSTED_LOGIN\") | .body | split(\"\\n\")[0] | @json" | grep -qxF "\"review-passed $sha\"" \
-    || carry_review_pass "$sha" \
-    || review_pass_refusal="has no 'review-passed $sha' comment for the current head (re-run tools/mark-review-passed.sh)" # pipe-grep-q: fail-closed — a missed match (SIGPIPE) only refuses the merge
+  # comment it posts. A listing that cannot be read refuses with gh's error, not as a missing pass.
+  if ! gh_list pass_lines "repos/$repo/issues/$pr/comments?per_page=100" \
+    ".[] | select(.user.login == \"$TRUSTED_LOGIN\") | .body | split(\"\\n\")[0] | @json"; then
+    review_pass_refusal="could not read its comments: $gh_list_err"
+  elif ! grep -qxF "\"review-passed $sha\"" <<<"$pass_lines" && ! carry_review_pass "$sha"; then
+    review_pass_refusal="has no 'review-passed $sha' comment for the current head (re-run tools/mark-review-passed.sh)"
+  fi
   [[ -z $carried_from ]] || review_pass_note=" (carried from ${carried_from:0:9} across: $carried_kinds)"
 fi
 if [[ $gate_only -eq 1 ]]; then

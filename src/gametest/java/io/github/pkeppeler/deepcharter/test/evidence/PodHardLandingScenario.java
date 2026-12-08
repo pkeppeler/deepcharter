@@ -84,6 +84,7 @@ public class PodHardLandingScenario extends EvidenceScenario {
                     context,
                     "the player in layer 1",
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
+            ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(30);
 
             // Braked: the pilot taps the rotor whenever the sink passes BRAKE_ABOVE_SINK.
@@ -134,6 +135,7 @@ public class PodHardLandingScenario extends EvidenceScenario {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 TestEntities.vehicle(player).discard();
                 player.setLastClientInput(Input.EMPTY);
+                // arrived-ok: back up the same shaft, in the chunk the player has held since the arrived wait above
                 player.teleportTo(
                         TestLayers.level(server, 1),
                         X + 0.5,
