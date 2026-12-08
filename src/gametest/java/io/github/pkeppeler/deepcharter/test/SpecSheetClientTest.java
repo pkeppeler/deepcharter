@@ -180,28 +180,45 @@ public class SpecSheetClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The thrown charge's CLEARS and FUSE rows (#1119) are drawn whole at every size, the smallest GUI included: a
-     * row past the glass's bottom is left out and a label with no room is cut short, and either fails here by name.
+     * Each thrown kit's own rows, the charge's CLEARS and FUSE (#1119), the flare's BURNS and KEEPS OFF and the decoy's
+     * RINGS and PULLS (#2130), are drawn whole at every size, the smallest GUI included: a row past the glass's bottom
+     * is left out and a label or figure with no room is cut short, and either fails here by name. The figures are the
+     * default tuning's, written out.
      */
-    private static void theThrownChargesBlastRowsAreDrawnWhole() {
-        Item thrownCharge = RepairRegistry.item(Consumable.THROWN_CHARGE);
-        List<String> rows = List.of(
-                Component.translatable("deepcharter.spec.rating.clears").getString(),
-                Component.translatable("deepcharter.spec.unit.face_deep_one", 3, 3)
-                        .getString(),
-                Component.translatable("deepcharter.spec.rating.fuse").getString(),
-                Component.translatable("deepcharter.spec.unit.seconds", "3").getString());
-        for (int[] size : SIZES) {
-            List<String> texts = drawnBySheetScreen(thrownCharge, size[0], size[1], new ArrayList<>()).stream()
-                    .map(Drawn::text)
-                    .toList();
-            for (String row : rows) {
-                require(
-                        texts.contains(row),
-                        "the thrown charge's sheet at " + size[0] + " by " + size[1] + " draws '" + row
-                                + "' whole, it draws " + texts);
+    private static void theThrownKitsOwnRowsAreDrawnWhole() {
+        Map<Consumable, List<Component>> rowsOf = Map.of(
+                Consumable.THROWN_CHARGE,
+                List.of(
+                        Component.translatable("deepcharter.spec.rating.clears"),
+                        Component.translatable("deepcharter.spec.unit.face_deep_one", 3, 3),
+                        Component.translatable("deepcharter.spec.rating.fuse"),
+                        Component.translatable("deepcharter.spec.unit.seconds", "3")),
+                Consumable.THROWN_FLARE,
+                List.of(
+                        Component.translatable("deepcharter.spec.rating.burns"),
+                        Component.translatable("deepcharter.spec.unit.seconds_from_landing", "90"),
+                        Component.translatable("deepcharter.spec.rating.keeps_off"),
+                        Component.translatable("deepcharter.spec.unit.block_radius", "10")),
+                Consumable.THROWN_DECOY,
+                List.of(
+                        Component.translatable("deepcharter.spec.rating.rings"),
+                        Component.translatable("deepcharter.spec.unit.seconds_from_landing", "45"),
+                        Component.translatable("deepcharter.spec.rating.pulls"),
+                        Component.translatable("deepcharter.spec.unit.block_radius", "40")));
+        rowsOf.forEach((kit, rows) -> {
+            Item item = RepairRegistry.item(kit);
+            for (int[] size : SIZES) {
+                List<String> texts = drawnBySheetScreen(item, size[0], size[1], new ArrayList<>()).stream()
+                        .map(Drawn::text)
+                        .toList();
+                for (Component row : rows) {
+                    require(
+                            texts.contains(row.getString()),
+                            kit + "'s sheet at " + size[0] + " by " + size[1] + " draws '" + row.getString()
+                                    + "' whole, it draws " + texts);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -340,7 +357,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
             // Item components are bound only once a world is loaded, so a sheet cannot be built before it.
             context.runOnClient(client -> {
                 everySheetLiesInsideItsGlass(client);
-                theThrownChargesBlastRowsAreDrawnWhole();
+                theThrownKitsOwnRowsAreDrawnWhole();
                 theRatingsAreTheGamesOwnNumbers();
                 everyCompanyItemSpeaksInTheCompanysVoice();
             });

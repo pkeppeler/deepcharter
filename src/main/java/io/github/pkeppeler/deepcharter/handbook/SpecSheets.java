@@ -171,7 +171,19 @@ public final class SpecSheets {
                                 : rating("clears", "face_deep", across, across, charge.depth()));
                 ratings.add(rating("fuse", "seconds", number(charge.fuseTicks() / 20f)));
             }
-            case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, BOLT_DRIVER, BOLT -> {}
+            case THROWN_FLARE -> {
+                // The burn runs from landing, where the flare stands its light; the reach is a radius round it.
+                ThrownKitTuning.Flare flare = ThrownKitTuning.DEFAULT.flare();
+                ratings.add(rating("burns", "seconds_from_landing", number(flare.burnTicks() / 20f)));
+                ratings.add(rating("keeps_off", "block_radius", number((float) flare.keepOffBlocks())));
+            }
+            case THROWN_DECOY -> {
+                // The noise runs from landing; the pull is a radius round where the decoy lies.
+                ThrownKitTuning.Decoy decoy = ThrownKitTuning.DEFAULT.decoy();
+                ratings.add(rating("rings", "seconds_from_landing", number(decoy.noiseTicks() / 20f)));
+                ratings.add(rating("pulls", "block_radius", number((float) decoy.pullBlocks())));
+            }
+            case MATTER_TRANSMITTER, TETHER, BOLT_DRIVER, BOLT -> {}
         }
     }
 
