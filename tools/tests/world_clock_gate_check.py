@@ -85,6 +85,8 @@ public class MarkedSameLineTest {
     public void passes(GameTestHelper helper) {
         server.clockManager().setTotalTicks(sky, 5); // world-clock: same-line reason
         data.setGameTime(5); // world-clock: the test owns a dedicated world
+        // world-clock: the test owns a dedicated world
+        data.setDayTime(5);
     }
 }
 """,
@@ -162,6 +164,7 @@ class WorldClockGateTest(unittest.TestCase):
         self.assertFalse(result.ok, f"the gate should fail the build for {label}")
         self.assertIn(f"WritesClockTest:{line} writes a world clock in a server test", result.message)
         self.assertIn("TestClocks.paused", result.message)
+        self.assertIn("TestClocks.atGameTime", result.message)
         self.assertIn("// world-clock: <reason>", result.message)
         self.assertIn("not the receiver", result.message)
         for exempt in ("ClockClientTest", "FixtureScenario", "TestClocks:", "UsesTheHelperTest", "MarkedAboveTest", "MarkedSameLineTest", "MentionsTest"):
