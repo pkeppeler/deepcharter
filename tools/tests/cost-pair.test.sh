@@ -8,8 +8,12 @@
 # after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
 # once, and a reused or planted (dangling symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
 # resumes with pairs 1 and 2 kept, the half-finished pair 3 dropped from both pools and measured again with pair 4, and
-# the usual body line; a torn ledger line is ignored; a resume whose branch sha or N differs, of a dirty tree, of a dir
-# with no run record or of a run still alive is refused and leaves <dir> as it was. It runs in a temp git repo whose
+# the usual body line, over a leftover plain base-tree directory; a ledger line torn to three fields is ignored; a
+# resume is refused, leaving <dir> as it was and its lock released, when any recorded key differs (base and branch
+# sha, clean, N, R, worlds), for a dirty tree, a held lock, a run still alive or a live PID ps cannot name, no run
+# record, pools shorter than the ledger, a ledger longer than N, garbled or not growing, and a planted symlink at pairs
+# or base-tree; temps never follow a planted link; a resume that cannot fetch its ref goes on, and an ended run
+# resumed is judged again. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -214,21 +218,35 @@ git -C "$repo" worktree prune
 STUB_KILL_AT=5 run 0 --pairs 4
 same "the killed run ends with the KILL's status" "$status" 137
 same "the run record holds what makes it resumable" "$(tr '\n' '|' <"$work/pools/run")" \
-  "base $base_sha|branch $branch_sha|pairs 4|rounds 6|worlds $(sed -n 3p "$work/log" | cut -d' ' -f3-12)|"
+  "base $base_sha|branch $branch_sha|clean 1|pairs 4|rounds 6|worlds $(sed -n 3p "$work/log" | cut -d' ' -f3-12)|"
 same "the ledger lists the two whole pairs" "$(tr '\n' '|' <"$work/pools/pairs")" "1 1 1|2 2 2|"
-printf '3 3' >>"$work/pools/pairs"
-resume() { # resume <args...>: --resume the pools dir as it stands; sets status
+# A write torn to three fields (`3 3 13` cut short) has no newline: ignored, not read as pair 3.
+printf '3 3 1' >>"$work/pools/pairs"
+# A leftover plain directory where the worktree was, as a fresh container leaves it.
+git -C "$repo" worktree remove --force "$work/pools/base-tree"
+mkdir -p "$work/pools/base-tree"
+echo stale >"$work/pools/base-tree/stale"
+resume() { # resume <args...>: --resume the pools dir (or $dir) as it stands, against $ref (default later); sets status
   status=0
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --resume "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base "${ref:-later}" --resume "${dir:-$work/pools}" "$@" \
+    >"$work/out" 2>&1 || status=$?
 }
+snapshot() { cat "$1/base.tsv" "$1/branch.tsv" "$1/status" "$1/pairs" | cksum; }
 refused() { # refused <description> <text the refusal names>: the last resume refused, and the pools are as they were
   same "$1: refused" "$status" 2
   has "$1: names it" "$2"
-  same "$1: the pools are untouched" "$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)" "$kept"
+  same "$1: the pools are untouched" "$(snapshot "${dir:-$work/pools}")" "$kept"
+  if [[ -e ${dir:-$work/pools}/.lock ]]; then check "$1: the lock is released" 1; else check "$1: the lock is released" 0; fi
 }
-kept=$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)
+kept=$(snapshot "$work/pools")
 resume --pairs 6
 refused "a resume with another N" "pairs was '4', this command's is '6'"
+resume --pairs 4 --rounds 4
+refused "a resume with another R" "rounds was '6', this command's is '4'"
+resume --pairs 4 campaign_layer_1 campaign_layer_1_floor
+refused "a resume with other worlds" "worlds was 'campaign_surface"
+ref=branch resume --pairs 4
+refused "a resume against another base sha" "base was '$base_sha', this command's is '$branch_sha'"
 gitc commit --quiet --allow-empty -m moved
 resume --pairs 4
 refused "a resume on another branch sha" "branch was '$branch_sha'"
@@ -237,24 +255,77 @@ echo dirty >"$repo/side"
 resume --pairs 4
 refused "a resume of a dirty tree" "uncommitted changes"
 echo branch >"$repo/side"
+sed -i.bak 's/^clean 1$/clean 0/' "$work/pools/run"
+resume --pairs 4
+refused "a clean resume of a run started on a dirty tree" "clean was '0', this command's is '1'"
+mv "$work/pools/run.bak" "$work/pools/run"
+mkdir "$work/pools/.lock"
+resume --pairs 4
+same "a resume while another holds the lock: refused" "$status" 2
+has "and names the lock" "another resume holds $work/pools/.lock"
+rmdir "$work/pools/.lock"
 bash -c 'sleep 30; :' cost-pair.sh &
 live=$!
 cp "$work/pools/status" "$work/status.died"
 echo "running $live 2026-12-08T00:00:00Z" >"$work/pools/status"
-kept=$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)
+kept=$(snapshot "$work/pools")
 resume --pairs 4
 refused "a resume of a run still alive" "still going (PID $live"
+mkdir -p "$work/nops"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$work/nops/ps"
+chmod +x "$work/nops/ps"
+PATH=$work/nops:$PATH resume --pairs 4
+refused "a live PID that ps cannot name" "PID $live is alive and ps cannot say"
 kill "$live"
 wait "$live" 2>/dev/null || true
 mv "$work/status.died" "$work/pools/status"
+kept=$(snapshot "$work/pools")
 mkdir -p "$work/norecord"
-status=0
-STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --resume "$work/norecord" --pairs 4 >"$work/out" 2>&1 || status=$?
+dir=$work/norecord resume --pairs 4
 same "a dir with no run record is refused" "$status" 2
 has "and says so" "holds no run record"
 status=0
 STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --out "$work/pools" --resume "$work/pools" >"$work/out" 2>&1 || status=$?
 same "--out with --resume is a usage error" "$status" 2
+
+# Damaged copies of the pools dir, each refused without a change.
+damaged() { # damaged <name>: a copy of the pools dir, without its base-tree, at $work/<name>; sets dir and kept
+  rm -rf "${work:?}/$1"
+  mkdir "$work/$1"
+  cp "$work/pools/run" "$work/pools/pairs" "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" "$work/$1/"
+  dir=$work/$1
+}
+damaged shrunk
+head -n 1 "$dir/base.tsv" >"$dir/b" && mv "$dir/b" "$dir/base.tsv"
+kept=$(snapshot "$dir")
+resume --pairs 4
+refused "pools shorter than the ledger" "the pools hold 1 and 2 lines, fewer than pair 2 left (2 and 2)"
+damaged long
+printf '1 1 1\n2 2 2\n3 3 3\n4 4 4\n5 5 5\n' >"$dir/pairs"
+kept=$(snapshot "$dir")
+resume --pairs 4
+refused "a ledger longer than N" "its ledger lists 5 pairs, more than 4"
+damaged flat
+printf '1 1 1\n2 1 2\n' >"$dir/pairs"
+kept=$(snapshot "$dir")
+resume --pairs 4
+refused "a ledger whose pool lengths do not grow" "do not grow at pair 2 ('2 1 2' after 1 1)"
+damaged garbled
+printf '1 1 1\nx\n' >"$dir/pairs"
+kept=$(snapshot "$dir")
+resume --pairs 4
+refused "a garbled ledger line" "line 2 reads 'x'"
+for f in pairs base-tree; do
+  damaged "link-$f"
+  rm -rf "${dir:?}/$f"
+  ln -s "$work/escaped" "$dir/$f"
+  kept=$(cat "$dir/base.tsv" "$dir/branch.tsv" "$dir/status" | cksum)
+  resume --pairs 4
+  same "a dangling symlink at $f: refused" "$status" 2
+  has "and named" "$f is a symlink"
+  if [[ -e $work/escaped ]]; then check "and nothing is written through it" 1; rm -rf "$work/escaped"; else check "and nothing is written through it" 0; fi
+done
+dir=
 
 before=$(wc -l <"$work/log")
 resume --pairs 4
@@ -266,15 +337,30 @@ same "both trees build again, then only pairs 3 and 4 run, in A B B A order" \
 same "the half pair's reading is gone and both pools hold four whole pairs" \
   "$(tr '\n' ' ' <"$work/pools/base.tsv")|$(tr '\n' ' ' <"$work/pools/branch.tsv")" \
   "reading 1 reading 4 reading 6 reading 9 |reading 2 reading 3 reading 7 reading 8 "
-same "the ledger lists four pairs, the torn line gone" "$(cut -d' ' -f1 "$work/pools/pairs" | tr '\n' ' ')" "1 2 3 4 "
+same "the ledger lists four pairs, the torn line gone" "$(tr '\n' '|' <"$work/pools/pairs")" "1 1 1|2 2 2|3 3 3|4 4 4|"
 has "it ends with the usual body line" \
   "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs against ${base_sha:0:12}"
 same "and the status says 0" "$(ended)" 0
 same "and the worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+if [[ -e $work/pools/.lock ]]; then check "and the lock is gone" 1; else check "and the lock is gone" 0; fi
+
+# Links planted at the temp names an older version wrote through are never followed: temps are mktemp names.
+for f in pairs.tmp base.tsv.tmp branch.tsv.tmp run.tmp; do ln -s "$work/escaped-$f" "$work/pools/$f"; done
+# An unreachable origin: a fresh run refuses, a resume warns and checks the record against the local ref.
+git -C "$repo" update-ref refs/remotes/origin/later later
+status=0
+STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base origin/later --out "$work/other" >"$work/out" 2>&1 || status=$?
+same "a fresh run that cannot fetch its ref refuses" "$status" 2
 before=$(wc -l <"$work/log")
-resume --pairs 4
-same "a resume of an ended run judges it again" "$status" 0
+ref=origin/later resume --pairs 4
+same "a resume that cannot fetch its ref goes on" "$status" 0
+has "and says so" "cannot fetch origin/later; resuming against the local ref"
+has "a resume of an ended run says nothing was dropped" "pairs 1 to 4 kept; no half-finished pair"
 same "and runs nothing" "$(tail -n +$((before + 1)) "$work/log" | grep -vc '^build')" 0
+has "and judges it again, to the same line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs"
+escaped=$(find "$work" -maxdepth 1 -name 'escaped-*' | wc -l | tr -d ' ')
+same "nothing is written through a planted temp-name link" "$escaped" 0
+rm -f "$work"/pools/*.tmp
 
 echo dirty >"$repo/side"
 run 0 --pairs 2

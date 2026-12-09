@@ -36,15 +36,21 @@
 # A HUP, INT or TERM ends the script at once: each build and run is in a process group of its own, which it stops.
 #
 # Resume (#2180): a run takes hours, and a lost container ends it. At its start a run writes <dir>/run (the base and
-# branch shas, N, R and the worlds), and after each whole pair <dir>/pairs gains `<pair> <base lines> <branch lines>`,
-# the two pools' lengths then. `--resume <dir>` in place of `--out <dir>`, with the rest of the command as before,
+# branch shas, whether the tree was clean, N, R and the worlds), and after each whole pair <dir>/pairs gains
+# `<pair> <base lines> <branch lines>`, the two pools' lengths then. `--resume <dir>` in place of `--out <dir>`, with
+# the rest of the command as before,
 # keeps the pairs <dir>/pairs lists, cuts both pools back to that pair's lengths (a half-finished pair, one tree's run
 # written and the other's not, is dropped from both and measured again), rebuilds both trees and runs the missing
 # pairs from the next one, in the same A B B A order. It refuses, naming what differs, when any recorded value is not
-# this command's, and refuses a dirty tree, a <dir> without a run record, and a run whose PID is still a live
-# cost-pair.sh. A run that already ended resumes too: with every pair kept it is judged again. The judge still sees N
+# this command's, and refuses a dirty tree, a <dir> without a run record, a planted symlink, a ledger whose pool
+# lengths do not grow, and a run whose PID is alive and still a cost-pair.sh (or alive where ps cannot say). A ledger
+# line with no newline is a torn write and is ignored. A mkdir lock, <dir>/.lock, holds from that check to the status
+# write, so two resumes cannot both pass it. A run that already ended resumes too: with every pair kept it is judged
+# again. On resume a failed fetch of <ref> is a warning: the local ref still names the base the record is checked
+# against. The PID check covers a lost container, where the whole tree died: a kill of this script alone (the OOM
+# killer) can leave its cost-run.sh and JVM appending to a pool, so stop them before a resume. The judge still sees N
 # whole pairs from one base sha and one branch sha, so the verdict means what it did; only a pair's two runs need be
-# minutes apart, so the pairs on either side of the break may come from two containers.
+# minutes apart, so the pairs on either side of the break may come from two containers (ADR 0124).
 set -euo pipefail
 
 usage() {
@@ -86,35 +92,47 @@ if [[ ${#worlds[@]} -eq 0 ]]; then
     campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor)
 fi
 cd "$here"
-if [[ $base_ref == origin/* ]]; then
-  git fetch --quiet origin "${base_ref#origin/}" || { echo "cost-pair.sh: cannot fetch $base_ref" >&2; exit 2; }
+if [[ $base_ref == origin/* ]] && ! git fetch --quiet origin "${base_ref#origin/}"; then
+  [[ -n $resume ]] || { echo "cost-pair.sh: cannot fetch $base_ref" >&2; exit 2; }
+  echo "[cost-pair] cannot fetch $base_ref; resuming against the local ref" >&2
 fi
 tip=$(git rev-parse --verify "$base_ref^{commit}") || { echo "cost-pair.sh: no commit $base_ref" >&2; exit 2; }
 sha=$(git merge-base HEAD "$tip") || { echo "cost-pair.sh: HEAD and $base_ref share no commit" >&2; exit 2; }
 branch_sha=$(git rev-parse HEAD)
 clean=1
-[[ -z $(git status --porcelain --untracked-files=no) ]] || clean=
+[[ -z $(git status --porcelain --untracked-files=no) ]] || clean=0
 # What makes a run resumable, one `<key> <value>` line each; a resume compares it line by line.
 record() {
-  printf 'base %s\nbranch %s\npairs %s\nrounds %s\nworlds %s\n' "$sha" "$branch_sha" "$pairs" "$rounds" "${worlds[*]}"
+  printf 'base %s\nbranch %s\nclean %s\npairs %s\nrounds %s\nworlds %s\n' \
+    "$sha" "$branch_sha" "$clean" "$pairs" "$rounds" "${worlds[*]}"
 }
+lock=
 refuse() { echo "cost-pair.sh: cannot resume $out: $1" >&2; exit 2; }
 lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
+# put <file>: stdin to a temp file in <dir> renamed over <file>, so a planted link is replaced, never followed.
+put() {
+  local tmp
+  tmp=$(mktemp "$out/.put.XXXXXX")
+  cat >"$tmp"
+  mv -f "$tmp" "$1"
+}
 # cut_to <file> <lines>: drops what a run appended after the file had <lines> lines.
 cut_to() {
   [[ -e $1 ]] || return 0
-  head -n "$2" "$1" >"$1.tmp"
-  mv "$1.tmp" "$1"
+  head -n "$2" "$1" | put "$1"
 }
 done_pairs=0
 if [[ -n $resume ]]; then
   [[ -d $resume ]] || { echo "cost-pair.sh: --resume $resume is not a directory" >&2; exit 2; }
   out=$(cd "$resume" && pwd)
-  for f in run pairs base.tsv branch.tsv status; do
+  mkdir "$out/.lock" 2>/dev/null || refuse "another resume holds $out/.lock (remove it if none is running)"
+  lock=$out/.lock
+  trap 'rmdir "$lock"' EXIT
+  for f in run pairs base.tsv branch.tsv status base-tree; do
     [[ ! -L $out/$f ]] || refuse "$f is a symlink"
   done
   [[ -f $out/run ]] || refuse "it holds no run record (run); only a run started by a cost-pair.sh that writes one resumes"
-  [[ -n $clean ]] || refuse "the branch tree has uncommitted changes, so its runs could not be told from the earlier ones"
+  [[ $clean == 1 ]] || refuse "the branch tree has uncommitted changes, so its runs could not be told from the earlier ones"
   mismatch=
   while read -r key want; do
     had=$(sed -n "s/^$key //p" "$out/run")
@@ -122,16 +140,26 @@ if [[ -n $resume ]]; then
   done < <(record)
   [[ -z $mismatch ]] || refuse "the recorded run differs${mismatch}"
   read -r word pid _ <"$out/status" 2>/dev/null || word=
-  if [[ $word == running && $pid =~ ^[0-9]+$ ]]; then
+  if [[ $word == running && $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
     args=$(ps -o args= -p "$pid" 2>/dev/null) || args=
+    [[ -n $args ]] || refuse "its run's PID $pid is alive and ps cannot say whether it is still this run"
     [[ $args != *cost-pair.sh* ]] || refuse "its run is still going (PID $pid: $args)"
   fi
-  # The last of the leading ledger lines that count up from pair 1; anything after it is a torn write.
-  ledger=$(awk '$0 !~ /^[0-9]+ [0-9]+ [0-9]+$/ || $1 != NR { exit } { print }' "$out/pairs" 2>/dev/null) || ledger=
+  # The ledger, every line checked. A plain read skips a last line with no newline: a torn write, ignored.
+  ledger=
   base_keep=0
   branch_keep=0
-  if [[ -n $ledger ]]; then
-    read -r done_pairs base_keep branch_keep <<<"$(tail -n 1 <<<"$ledger")"
+  if [[ -e $out/pairs ]]; then
+    while read -r row; do
+      [[ $row =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ && ${BASH_REMATCH[1]} -eq $((done_pairs + 1)) ]] \
+        || refuse "its ledger's line $((done_pairs + 1)) reads '$row', not '<pair> <base lines> <branch lines>'"
+      ((BASH_REMATCH[2] > base_keep && BASH_REMATCH[3] > branch_keep)) \
+        || refuse "its ledger's pool lengths do not grow at pair ${BASH_REMATCH[1]} ('$row' after $base_keep $branch_keep)"
+      done_pairs=${BASH_REMATCH[1]}
+      base_keep=${BASH_REMATCH[2]}
+      branch_keep=${BASH_REMATCH[3]}
+      ledger+="$row"$'\n'
+    done <"$out/pairs"
   fi
   ((done_pairs <= pairs)) || refuse "its ledger lists $done_pairs pairs, more than $pairs"
   base_had=$(lines "$out/base.tsv")
@@ -141,9 +169,10 @@ if [[ -n $resume ]]; then
   fi
   cut_to "$out/base.tsv" "$base_keep"
   cut_to "$out/branch.tsv" "$branch_keep"
-  if [[ -n $ledger ]]; then echo "$ledger" >"$out/pairs.tmp"; else : >"$out/pairs.tmp"; fi
-  mv -f "$out/pairs.tmp" "$out/pairs"
-  echo "[cost-pair] resuming $out: pairs 1 to $done_pairs kept; dropped $((base_had - base_keep)) base and $((branch_had - branch_keep)) branch lines of a half-finished pair"
+  printf '%s' "$ledger" | put "$out/pairs"
+  dropped="dropped $((base_had - base_keep)) base and $((branch_had - branch_keep)) branch lines of a half-finished pair"
+  ((base_had > base_keep || branch_had > branch_keep)) || dropped="no half-finished pair"
+  echo "[cost-pair] resuming $out: pairs 1 to $done_pairs kept; $dropped"
 else
   if [[ -z $out ]]; then
     out=$(mktemp -d)
@@ -173,6 +202,7 @@ finish() {
   stop_child
   git -C "$here" worktree remove --force "$tree" 2>/dev/null || true
   put_status "$status"
+  [[ -z $lock ]] || rmdir "$lock" 2>/dev/null || true
 }
 trap finish EXIT
 # Bash runs the EXIT trap with $? 0 after a fatal signal, so each one exits with its own code first.
@@ -185,9 +215,11 @@ if [[ -n $resume ]]; then
   git worktree remove --force "$tree" 2>/dev/null || true
   git worktree prune
   rm -rf "$tree"
+  # The status now names this live run, which a second resume's PID check refuses, so the lock has done its work.
+  rmdir "$lock"
+  lock=
 else
-  record >"$out/run.tmp"
-  mv -f "$out/run.tmp" "$out/run"
+  record | put "$out/run"
 fi
 git worktree add --quiet --detach "$tree" "$sha"
 echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
@@ -249,7 +281,7 @@ done
 status=0
 "$here/tools/py" "$here/tools/cost_pair.py" "$out/base.tsv" "$out/branch.tsv" || status=$?
 echo "[cost-pair] pools kept in $out"
-if [[ -z $clean ]]; then
+if [[ $clean == 0 ]]; then
   echo "[cost-pair] the branch tree has uncommitted changes, so there is no body line"
 elif [[ $status -eq 0 ]]; then
   echo "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, $pairs pairs against ${sha:0:12}"
