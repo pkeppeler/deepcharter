@@ -109,7 +109,7 @@ public final class BadgerWreck {
 
     /** The clearing's floor in {@code chunk}: the row over the offering, read in the Quiet's rows of {@code band}. */
     public static OptionalInt floor(LevelChunk chunk, Band band) {
-        Zones.Span quiet = Zones.span(band.minY(), band.height(), BadgerShrine.ZONE);
+        Zones.Span quiet = Zones.span(band, BadgerShrine.ZONE);
         ChunkPos pos = chunk.getPos();
         for (int y = quiet.low(); y <= quiet.high(); y++) {
             BlockPos at = BadgerShrine.at(pos, BadgerShrine.OFFERING_U, y, BadgerShrine.OFFERING_V);

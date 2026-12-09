@@ -97,7 +97,7 @@ public record BadgerShrineFeature() implements Feature {
         if (band.isEmpty()) {
             return false;
         }
-        Zones.Span quiet = Zones.span(band.get().minY(), band.get().height(), BadgerShrine.ZONE);
+        Zones.Span quiet = Zones.span(band.get(), BadgerShrine.ZONE);
         build(chunk, band.get(), floor(chunk, quiet));
         return true;
     }

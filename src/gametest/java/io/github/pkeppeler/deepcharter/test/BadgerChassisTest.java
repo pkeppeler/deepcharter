@@ -309,7 +309,7 @@ public class BadgerChassisTest {
     public void theShrineStandsOnceInTheQuietWithItsKneelingShapesOfferingAndWreck(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, BadgerShrine.LAYER);
         LayerChain.Band band = TestLayers.band(level, BadgerShrine.LAYER);
-        Zones.Span quiet = Zones.span(band.minY(), band.height(), BadgerShrine.ZONE);
+        Zones.Span quiet = Zones.span(band, BadgerShrine.ZONE);
         long seed = level.getSeed();
         ChunkPos site = BadgerShrine.chunk(seed);
         int sites = 0;
@@ -461,7 +461,7 @@ public class BadgerChassisTest {
 
     /** The pods in the Quiet's rows of the shrine's chunk. */
     private static List<PodEntity> podsOn(ServerLevel level, ChunkPos site, LayerChain.Band band) {
-        Zones.Span quiet = Zones.span(band.minY(), band.height(), BadgerShrine.ZONE);
+        Zones.Span quiet = Zones.span(band, BadgerShrine.ZONE);
         return level.getEntitiesOfClass(
                 PodEntity.class,
                 new AABB(
