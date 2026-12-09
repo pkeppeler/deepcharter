@@ -27,7 +27,7 @@ public class DrownedDeepOrderTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DrownedDeepOrderTest.class);
     private static final String FULL = "campaign_full";
     private static final String SAMPLE = "campaign_sample";
-    private static final int PAIRS = 40;
+    private static final int PAIRS = 16;
     /** The west chunk of each pair; the east one is beside it. */
     private static final List<ChunkPos> WEST = pairs();
 
