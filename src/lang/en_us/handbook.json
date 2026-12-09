@@ -295,7 +295,7 @@
   "deepcharter.handbook.waits_on_a_charter": "Sign on at the contract terminal first: Directives wait on it.",
   "deepcharter.spec.item.air_canister": "Sixty suit-seconds, bottled. For layer 3 and below.",
   "deepcharter.spec.item.basalt_core": "Basalt, a layer 3 rock. Dark, dense and very patient.",
-  "deepcharter.spec.item.siltstone": "Siltstone, a layer 4 rock. Laid down by water, and still damp. Holds pressure 3, its own layer's.",
+  "deepcharter.spec.item.siltstone": "Siltstone, a layer 4 rock, still damp. Holds its own layer's pressure.",
   "deepcharter.spec.item.basalt_outcrop": "Natural basalt, left exactly as found. Hard to move, so please don't.",
   "deepcharter.spec.item.biofuel": "Three stalk mash, fermented. Burns in any Company pod, little soot.",
   "deepcharter.spec.item.black_shale": "Black shale, a deep rock. Dark, but on the whole well-behaved.",
