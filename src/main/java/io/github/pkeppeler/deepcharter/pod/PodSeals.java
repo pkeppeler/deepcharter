@@ -2,12 +2,15 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.WeakHashMap;
 import net.minecraft.network.chat.Component;
@@ -29,6 +32,19 @@ public final class PodSeals {
     /** The mark of the chat line that says, the first time a rider's cab leaks for its hull, why and what fixes it. */
     public static final Identifier FIRST_HULL_LEAK_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_cab_leak_hull");
+
+    /**
+     * The mark of the chat line that warns, the first time a rider's pod reaches the floor zone of the layer over the
+     * flooded one, that this cab will leak under the water below and which hull seals it (#2162).
+     */
+    public static final Identifier FLOODED_BELOW_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/flooded_below");
+
+    /** The flooded layer, the Drowned Deep: its caverns are water (#2162), so the layer over it warns of it. */
+    public static final int FLOODED_LAYER = 4;
+
+    /** Ticks between two looks at where a pod is, for the warning. */
+    private static final int WARN_TICKS = 20;
 
     /** The pods whose cab leaked on a submerged rider last tick, so the hiss plays once per leak. Server only. */
     private static final Map<PodEntity, Boolean> LEAKING = new WeakHashMap<>();
@@ -94,6 +110,9 @@ public final class PodSeals {
 
     /** The pod ticks before its riders, whose tick then takes a breath: top up, or give back the unleaked share. */
     private static void afterTick(PodEntity pod) {
+        if (pod.tickCount % WARN_TICKS == 0) {
+            warnOfTheFloodBelow(pod);
+        }
         Leak leak = riderUnderWater(pod) ? leak(pod) : Leak.SEALED;
         boolean leaking = leak != Leak.SEALED;
         if (leaking && !LEAKING.getOrDefault(pod, false)) {
@@ -121,6 +140,42 @@ public final class PodSeals {
             if (rider instanceof ServerPlayer player) {
                 explainFirstLeak(player, leak);
             }
+        }
+    }
+
+    /**
+     * Tells each rider, once ever, in the floor zone of the layer over the flooded one, that the water below leaks this
+     * cab and which hull tier seals it, before they meet it. Said only when it would leak there; unreadable marks say
+     * nothing.
+     */
+    private static void warnOfTheFloodBelow(PodEntity pod) {
+        Optional<LayerChain.Band> band = LayerChain.layerAt(pod.level(), pod.getBlockY());
+        if (band.isEmpty()
+                || band.get().layer() != FLOODED_LAYER - 1
+                || pod.getBlockY() < band.get().minY()
+                || pod.getBlockY() > band.get().maxY()
+                || Zones.index(band.get(), pod.getBlockY())
+                        != Zones.count(band.get().layer()) - 1) {
+            return;
+        }
+        int pressure = DepthRatings.forLayer(FLOODED_LAYER)
+                .map(row -> row.of(RatingAxis.PRESSURE))
+                .orElse(RatingTuning.DEFAULT.maxLevel());
+        if (pressure <= seal(pod)) {
+            return;
+        }
+        OptionalInt tier = fittableTierSealing(pod, pressure);
+        for (Entity passenger : pod.getPassengers()) {
+            if (!(passenger instanceof ServerPlayer player)
+                    || !ReadMarks.isReadable(player)
+                    || ReadMarks.isRead(player, FLOODED_BELOW_MARK)) {
+                continue;
+            }
+            ReadMarks.mark(player, FLOODED_BELOW_MARK);
+            player.sendSystemMessage(
+                    tier.isPresent()
+                            ? Component.translatable("deepcharter.pod.flooded_below", tier.getAsInt())
+                            : Component.translatable("deepcharter.pod.flooded_below_too_deep"));
         }
     }
 

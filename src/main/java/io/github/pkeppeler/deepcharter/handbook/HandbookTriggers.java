@@ -103,8 +103,6 @@ public final class HandbookTriggers {
     private static final int THE_CLAIM = 1;
 
     private static final int THE_OLD_WORKINGS = 2;
-    /** The zone at the bottom of a layer: the Deep Claim in layer 1, Prospector's Run in layer 2. */
-    private static final int FLOOR_ZONE = Zones.COUNT - 1;
 
     /**
      * The deepest layer a player can reach once they have done a step, for the steps that open one: a boarded Mole digs
@@ -225,7 +223,8 @@ public final class HandbookTriggers {
             return;
         }
         Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
-        boolean onTheFloor = zone.get().index() == FLOOR_ZONE;
+        // The zone at the bottom of a layer: the Deep Claim in layer 1, Prospector's Run in layer 2.
+        boolean onTheFloor = zone.get().index() == Zones.count(zone.get().layer()) - 1;
         fireOnce(player, done, REACH_DEEP_CLAIM, onTheFloor && zone.get().layer() == THE_CLAIM);
         fireOnce(
                 player,

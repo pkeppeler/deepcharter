@@ -69,7 +69,7 @@ public record CaveOreFeature(int layer, List<List<Weighted>> zones, int minSize,
                                             .forGetter(CaveOreFeature::layer),
                                     Weighted.CODEC
                                             .listOf(1, Integer.MAX_VALUE)
-                                            .listOf(Zones.COUNT, Zones.COUNT)
+                                            .listOf(1, Zones.MAX_COUNT)
                                             .fieldOf("zones")
                                             .forGetter(CaveOreFeature::zones),
                                     Codec.intRange(1, MAX_SEAM)
@@ -79,9 +79,9 @@ public record CaveOreFeature(int layer, List<List<Weighted>> zones, int minSize,
                                             .fieldOf("max_size")
                                             .forGetter(CaveOreFeature::maxSize))
                             .apply(instance, CaveOreFeature::new))
-            .validate(feature -> feature.minSize <= feature.maxSize
-                    ? DataResult.success(feature)
-                    : DataResult.error(() -> "min_size " + feature.minSize + " is over max_size " + feature.maxSize));
+            .validate(feature -> feature.minSize > feature.maxSize
+                    ? DataResult.error(() -> "min_size " + feature.minSize + " is over max_size " + feature.maxSize)
+                    : Zones.requireZones(feature.layer, feature.zones.size()).map(zones -> feature));
 
     /** Rows up and down from the origin that it looks for a face. */
     private static final int SEARCH = 8;
@@ -118,7 +118,7 @@ public record CaveOreFeature(int layer, List<List<Weighted>> zones, int minSize,
         if (face == null) {
             return false;
         }
-        int zone = Zones.index(band.minY(), band.height(), face.getY());
+        int zone = Zones.index(band, face.getY());
         OreBlock ore = pick(zones.get(zone), random);
         int size = random.nextIntBetweenInclusive(minSize, maxSize);
         List<BlockPos> seam = new ArrayList<>(List.of(face));

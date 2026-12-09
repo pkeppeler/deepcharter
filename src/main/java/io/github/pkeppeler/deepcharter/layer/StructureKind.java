@@ -179,7 +179,7 @@ public enum StructureKind {
 
     /**
      * @param layer       the layer it stands in, counted from 1
-     * @param zone        the zone it stands in, 0 for the top third
+     * @param zone        the zone it stands in, 0 for the top one
      * @param halfU       blocks from the centre to the edge along its long axis
      * @param halfV       blocks from the centre to the edge across it
      * @param fixedHeight blocks of hollow; empty for a structure that fills the usable height of its zone

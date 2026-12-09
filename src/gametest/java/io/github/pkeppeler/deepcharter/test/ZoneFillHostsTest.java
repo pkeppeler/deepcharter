@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.ore.ZoneFillHosts;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -90,7 +91,7 @@ public class ZoneFillHostsTest {
         ServerLevel level = helper.getLevel();
         // sync-load: whenBlocksLoaded loaded the chunk
         ChunkAccess chunk = level.getChunk(CHUNK, CHUNK);
-        Zones.Span zone = Zones.span(LAYER.minY(), LAYER.height(), 0);
+        Zones.Span zone = TestLayers.zoneSpan(LAYER, 0);
         int low = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(zone.low() + 15));
         expect(helper, low + 15 <= zone.high(), "no whole section in the top zone's rows %s", zone);
         BlockPos corner = chunk.getPos().getWorldPosition().atY(low);

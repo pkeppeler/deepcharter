@@ -228,7 +228,7 @@ public class OpenedLavaFlowsTest {
     private static Optional<Target> find(ServerLevel level, LayerChain.Band band, BlockPos corner) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int y = band.minY() + 1; y < band.maxY(); y++) {
-            if (Zones.index(band.minY(), band.height(), y) != ZONE) {
+            if (Zones.index(band, y) != ZONE) {
                 continue;
             }
             for (int dx = EDGE; dx < 16 - EDGE; dx++) {

@@ -119,6 +119,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -142,10 +144,11 @@ import org.jspecify.annotations.Nullable;
  * what moves on client ticks (lava, light flicker, the HUD vignette, the rider's arm, entity animation), and the charter has a fixed
  * id so that the pods are painted the same colour. See .claude/skills/deepcharter-conventions/evidence.md for what still differs.
  *
- * <p>The order: handbook and item gallery, the surface by day, dusk and night, the colony, the terminal screens, the pods by day,
- * a dark room (pods lit and unlit, the lampless figure), the HUDs, layer 1, the breach into layer 2, layer 2 and its structures, the
- * last transmissions, then layer 3: a cavern of each zone. Layer 3 comes last, so its chunks generate after every other still is
- * taken and no earlier still changes for it. {@link HollowsTourScenario} shoots the layer 3 stops alone.
+ * <p>The order: handbook and item gallery, the surface by day, dusk and night, the colony, the terminal screens, the
+ * pods by day, a dark room (pods lit and unlit, the lampless figure), the HUDs, layer 1, the breach into layer 2, layer
+ * 2 and its structures, the last transmissions, then layers 3 and 4: a cavern of each zone, layer 4's under water. The
+ * caverns come last, so their chunks generate after every other still is taken and no earlier still changes for them.
+ * {@link HollowsTourScenario} shoots the layer 3 stops alone, {@link DrownedTourScenario} layer 4's.
  */
 public class DesignTourScenario extends EvidenceScenario {
     private static final int ORBIT_FRAMES = 26;
@@ -163,6 +166,8 @@ public class DesignTourScenario extends EvidenceScenario {
     private static final int HOLLOWS_CHUNKS = 3;
 
     private static final int HOLLOWS_RUN = 32;
+    /** Rows of rock the tour cuts through over the flood in Black Water, and the height of its dry shaft (#2162). */
+    private static final int CUT_ROWS = 6;
     /** A layer 3 view looks this many blocks ahead, and this much down for each block ahead. */
     private static final int HOLLOWS_LOOK = 16;
 
@@ -187,7 +192,7 @@ public class DesignTourScenario extends EvidenceScenario {
     /** A room carved by the tour, in its dimension. */
     private record LitRoom(ResourceKey<Level> dimension, Box box) {}
 
-    /** A view of a zone of layer 3: the zone's name, and where the camera stands and looks. */
+    /** A view of a zone of a cavern layer (3 or 4): the zone's name, and where the camera stands and looks. */
     private record HollowsView(String zone, Vec3 eye, Vec3 target) {}
 
     private final Arrival<CharterId> charter = new Arrival<>("charter", "setUpCamera() founds it");
@@ -205,7 +210,9 @@ public class DesignTourScenario extends EvidenceScenario {
     enum Stops {
         ALL,
         /** Only layer 3's caverns, after the world, the colony and the camera are set up as for the whole tour. */
-        LAYER_THREE
+        LAYER_THREE,
+        /** Only layer 4's flooded caverns (#2162), set up the same way. */
+        LAYER_FOUR
     }
 
     @Override
@@ -267,10 +274,10 @@ public class DesignTourScenario extends EvidenceScenario {
 
         private void play() {
             EvidenceWorld.pin(ctx, sp);
-            if (stops == Stops.LAYER_THREE) {
+            if (stops != Stops.ALL) {
                 pinTheClient();
                 setUpCamera();
-                layerThree();
+                caverns(stops == Stops.LAYER_THREE ? 3 : 4);
                 return;
             }
             // The handbook and item stills have the HUD under their screen; it is hidden from setUpCamera on.
@@ -291,7 +298,8 @@ public class DesignTourScenario extends EvidenceScenario {
             breachToLayerTwo();
             layerTwo();
             remainingTransmissions();
-            layerThree();
+            caverns(3);
+            caverns(4);
         }
 
         /**
@@ -1367,33 +1375,217 @@ public class DesignTourScenario extends EvidenceScenario {
         // ------------------------------------------------------------------------------------------------ layer 3
 
         /**
-         * A cavern of each zone of layer 3, the Fungal Hollows (#972): from a floor in the zone, across the longest open run, as it is
-         * played and with night vision. In {@link Stops#LAYER_THREE} each still is a frame too, since nothing else frames that run, and each
-         * zone has an air still as well.
+         * A cavern of each zone of {@code layer}: layer 3, the Fungal Hollows (#972), or layer 4, the Drowned Deep
+         * (#2162), whose caverns are under water. From a floor in the zone, across the longest open run, as it is
+         * played and with night vision. In a run of one layer's stops each still is a frame too, since nothing else
+         * frames that run, and each zone has an air still as well.
          */
-        private void layerThree() {
+        private void caverns(int layer) {
             hud(false);
-            serverDo(server -> loadChunks(TestLayers.level(server, 3), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            serverDo(server -> loadChunks(TestLayers.level(server, layer), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
+            for (int zone = 0; zone < Zones.count(layer); zone++) {
                 int index = zone;
-                HollowsView spot = serverGet(server -> hollowsView(TestLayers.level(server, 3), index));
-                String prefix = "layer-3-" + spot.zone().replace('_', '-');
+                HollowsView spot = serverGet(server -> hollowsView(TestLayers.level(server, layer), layer, index));
+                String prefix = "layer-" + layer + "-" + spot.zone().replace('_', '-');
                 serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
-                view(3, spot.eye(), spot.target(), 120);
+                view(layer, spot.eye(), spot.target(), 120);
                 hollowsStill(prefix + "-as-played-no-light");
-                if (stops == Stops.LAYER_THREE) {
+                if (stops != Stops.ALL) {
                     airStill(prefix + "-air");
                 }
                 nightVision();
-                view(3, spot.eye(), spot.target(), 20);
+                view(layer, spot.eye(), spot.target(), 20);
                 hollowsStill(prefix);
+                if (layer == 4 && stops != Stops.ALL) {
+                    podInTheWater(spot, prefix, zone == 2);
+                }
+            }
+            if (layer == 4) {
+                cut();
+                if (stops != Stops.ALL) {
+                    crateCave();
+                    quietWarning();
+                }
             }
         }
 
         /**
-         * The view as played once the zone's ambient particles have had {@value #HOLLOWS_AIR_TICKS} ticks to fill it: the Spore Fields'
-         * haze (#972). Settle clears the particles before every still, so the other stills never show them. Only the layer 3 stops shoot
-         * it, so the whole tour's stills stay as they were.
+         * A pod in the flood as played (#2162): no night vision, a Prospector four blocks ahead in the water, unlit
+         * then with its lights part, so the stills show how far a pod's own light reaches under each zone's water fog.
+         * In Black Water ({@code cab}), the player then sits in a stock one: the cab leaks, the HUD says so and the
+         * chat line names the fix; then with a tier 3 hull it seals.
+         */
+        private void podInTheWater(HollowsView spot, String prefix, boolean cab) {
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+            Vec3 ahead = spot.target().subtract(spot.eye()).normalize().scale(4);
+            Vec3 base = spot.eye().add(ahead.x, -1.2, ahead.z);
+            PodEntity dark = spawnPod(PodRegistry.PROSPECTOR, 4, base, 0f, false);
+            serverDo(server -> dark.setNoGravity(true));
+            view(4, spot.eye(), base.add(0, 1, 0), 40);
+            still(prefix + "-pod-dark");
+            serverDo(server -> dark.discard());
+            PodEntity lit = spawnPod(PodRegistry.PROSPECTOR, 4, base, 0f, true);
+            serverDo(server -> lit.setNoGravity(true));
+            awaitLight(lit, 4);
+            view(4, spot.eye(), base.add(0, 1, 0), 30);
+            still(prefix + "-pod-lit");
+            serverDo(server -> lit.discard());
+            if (!cab) {
+                return;
+            }
+            PodEntity stock = spawnPod(PodRegistry.PROSPECTOR, 4, spot.eye().add(0, -1.2, 0), 0f, true);
+            serverDo(server -> {
+                stock.setNoGravity(true);
+                if (!player(server).startRiding(stock)) {
+                    throw new AssertionError("the player could not sit in the stock Prospector");
+                }
+            });
+            hud(true);
+            // tick-wait: the cab's leak, its hiss and its chat line come on the pod's own tick once the rider's head
+            // is under water; nothing reports that the HUD has drawn it
+            ctx.waitTicks(60);
+            chatStill("layer-4-black-water-stock-cab-leaking");
+            serverDo(server ->
+                    PodComponents.install(stock, ComponentItems.mint(server, ComponentTrack.HULL, 3, charter.get())));
+            // tick-wait: the HUD reads the hull's tier on its next sync
+            ctx.waitTicks(40);
+            still("layer-4-black-water-tier-3-hull-sealed");
+            serverDo(server -> {
+                player(server).stopRiding();
+                stock.discard();
+            });
+            hud(false);
+        }
+
+        /**
+         * A crate cave in layer 4 (#2162): the nearest cave crate of layer 4 to the start column, seen from the cave's
+         * own air, with night vision. A cave is carved only in solid rock, so it is a dry room in the drowned rock.
+         */
+        private void crateCave() {
+            Vec3[] view = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 4);
+                int reach = HOLLOWS_CHUNKS * 16 - 4;
+                LayerChain.Band band = TestLayers.band(level, 4);
+                for (int y = band.maxY(); y >= band.minY(); y--) {
+                    for (int x = LAYER_X - reach; x <= LAYER_X + reach; x++) {
+                        for (int z = LAYER_Z - reach; z <= LAYER_Z + reach; z++) {
+                            BlockPos crate = new BlockPos(x, y, z);
+                            if (!level.getBlockState(crate).is(LayerBlocks.CAVE_CRATE)) {
+                                continue;
+                            }
+                            for (Direction side : Direction.Plane.HORIZONTAL) {
+                                BlockPos eye = crate.relative(side, 2).above();
+                                if (level.getBlockState(eye).isAir()
+                                        && level.getBlockState(
+                                                        crate.relative(side).above())
+                                                .isAir()) {
+                                    return new Vec3[] {Vec3.atCenterOf(eye), Vec3.atCenterOf(crate)};
+                                }
+                            }
+                        }
+                    }
+                }
+                throw new AssertionError("no crate cave of layer 4 in reach of the start column");
+            });
+            nightVision();
+            view(4, view[0], view[1], 40);
+            still("layer-4-crate-cave");
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+        }
+
+        /**
+         * The warning before the flood (#2162): the player sits in a stock Prospector in the Quiet, layer 3's floor
+         * zone, and the chat line says the caverns below are flooded and which hull seals this cab there.
+         */
+        private void quietWarning() {
+            serverDo(server -> loadChunks(TestLayers.level(server, 3), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
+            HollowsView quiet = serverGet(server -> hollowsView(TestLayers.level(server, 3), 3, 2));
+            view(3, quiet.eye(), quiet.target(), 40);
+            PodEntity pod = spawnPod(PodRegistry.PROSPECTOR, 3, quiet.eye().add(0, -1.2, 0), 0f, true);
+            serverDo(server -> {
+                if (!player(server).startRiding(pod)) {
+                    throw new AssertionError("the player could not sit in the Prospector in the Quiet");
+                }
+            });
+            hud(true);
+            // tick-wait: the warning comes on one of the pod's looks, every 20 ticks; nothing reports the chat line
+            ctx.waitTicks(50);
+            chatStill("layer-3-quiet-flood-warning");
+            serverDo(server -> {
+                player(server).stopRiding();
+                pod.discard();
+            });
+            hud(false);
+        }
+
+        /** A named still that keeps the chat, for a still whose subject is a chat line. */
+        private void chatStill(String stillName) {
+            ctx.runOnClient(client -> client.gui.toastManager().clear());
+            clearTransmissions();
+            settle(stillName);
+            owner.screenshot(ctx, stillName);
+            owner.frame(ctx);
+        }
+
+        /**
+         * A bore's view of the flood (#2162): a dry shaft a block wide cut down through a cavern's roof in Black Water,
+         * as a drill cuts one, looking down at the still water from the air, with night vision. Under water the views
+         * above see only its fog; here the zone's water tint shows on the surface, and the shaft stays dry over it.
+         */
+        private void cut() {
+            BlockPos surface = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 4);
+                BlockPos water = roofedWater(level, Zones.span(TestLayers.band(level, 4), 2));
+                // The shaft's air, block by block with every neighbour told, as a drill breaks it: no shell is sealed,
+                // so the water under it stays. Its shell is rock with no fluid in it (roofedWater).
+                for (BlockPos pos : BlockPos.betweenClosed(water.above(), water.above(CUT_ROWS))) {
+                    // room-carver: a drill's cut down to the flood; a sealed shell would turn its water to rock
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+                return water;
+            });
+            Vec3 eye = Vec3.atCenterOf(surface).add(0, CUT_ROWS - 1.5, 0);
+            nightVision();
+            view(4, eye, Vec3.atCenterOf(surface).add(0, 0.5, 0.2), 40);
+            hollowsStill("layer-4-cut");
+        }
+
+        /**
+         * A water cell of {@code span} near the layer's start column with {@link #CUT_ROWS} rows of rock over it, the
+         * cut, and no air or fluid in the shell round it. Throws when there is none in reach.
+         */
+        private static BlockPos roofedWater(ServerLevel level, Zones.Span span) {
+            int reach = HOLLOWS_CHUNKS * 16 - 4;
+            for (int y = span.high() - CUT_ROWS; y >= span.low(); y--) {
+                for (int x = LAYER_X - reach; x <= LAYER_X + reach; x++) {
+                    for (int z = LAYER_Z - reach; z <= LAYER_Z + reach; z++) {
+                        BlockPos water = new BlockPos(x, y, z);
+                        FluidState fluid = level.getBlockState(water).getFluidState();
+                        if (!fluid.is(Fluids.WATER) || !fluid.isSource()) {
+                            continue;
+                        }
+                        boolean roofed = true;
+                        for (BlockPos pos :
+                                BlockPos.betweenClosed(water.offset(-1, 1, -1), water.offset(1, CUT_ROWS + 1, 1))) {
+                            BlockState state = level.getBlockState(pos);
+                            if (state.isAir() || !state.getFluidState().isEmpty()) {
+                                roofed = false;
+                                break;
+                            }
+                        }
+                        if (roofed) {
+                            return water;
+                        }
+                    }
+                }
+            }
+            throw new AssertionError("Black Water has no roofed water within " + reach + " blocks of the start column");
+        }
+
+        /**
+         * The view as played once the zone's ambient particles have had {@value #HOLLOWS_AIR_TICKS} ticks to fill it:
+         * the Spore Fields' haze (#972). Settle clears the particles before every still, so the other stills never show
+         * them. Only a run of one layer's stops shoots it, so the whole tour's stills stay as they were.
          */
         private void airStill(String stillName) {
             settle(stillName);
@@ -1406,19 +1598,20 @@ public class DesignTourScenario extends EvidenceScenario {
 
         private void hollowsStill(String stillName) {
             still(stillName);
-            if (stops == Stops.LAYER_THREE) {
+            if (stops != Stops.ALL) {
                 owner.frame(ctx);
             }
         }
 
         /**
-         * The view of zone {@code zone} of layer 3: from the floor cell near the layer's start column with the longest run of open cells
-         * along an axis at eye height, looking along it and a little down. Throws, naming the zone, when the zone has no floor in reach.
+         * The view of zone {@code zone} of {@code layer}: from the floor cell near the layer's start column with the
+         * longest run of open cells along an axis at eye height, looking along it and a little down. Throws, naming the
+         * zone, when the zone has no floor in reach.
          */
-        private static HollowsView hollowsView(ServerLevel level, int zone) {
-            LayerChain.Band band = TestLayers.band(level, 3);
-            Zones.Span span = Zones.span(band.minY(), band.height(), zone);
-            String name = Zones.of(3, band.minY(), band.height(), span.low())
+        private static HollowsView hollowsView(ServerLevel level, int layer, int zone) {
+            LayerChain.Band band = TestLayers.band(level, layer);
+            Zones.Span span = Zones.span(band, zone);
+            String name = Zones.of(layer, band.minY(), band.height(), span.low())
                     .orElseThrow()
                     .id()
                     .getPath();
@@ -1452,15 +1645,15 @@ public class DesignTourScenario extends EvidenceScenario {
                 }
             }
             if (best == null) {
-                throw new AssertionError("layer 3 has no floor in zone " + name + " within " + reach + " blocks of "
-                        + LAYER_X + ", " + LAYER_Z);
+                throw new AssertionError("layer " + layer + " has no floor in zone " + name + " within " + reach
+                        + " blocks of " + LAYER_X + ", " + LAYER_Z);
             }
             Vec3 eye = Vec3.atBottomCenterOf(best).add(0, EYE, 0);
             Vec3 ahead = Vec3.atLowerCornerOf(bestDirection.getUnitVec3i()).scale(HOLLOWS_LOOK);
             return new HollowsView(name, eye, eye.add(ahead).add(0, -HOLLOWS_LOOK * HOLLOWS_DROP, 0));
         }
 
-        /** Nothing to collide with: air, a glowcap, a stalk's cap the camera passes through. */
+        /** Nothing to collide with: air, water, a glowcap, a stalk's cap the camera passes through. */
         private static boolean passable(ServerLevel level, BlockPos pos) {
             return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
         }
@@ -1571,9 +1764,14 @@ public class DesignTourScenario extends EvidenceScenario {
          * there on a tick of its own, and takes the one of a pod that stood in the same place before, so it is not there at once.
          */
         private void awaitLight(PodEntity pod) {
+            awaitLight(pod, 0);
+        }
+
+        /** As {@link #awaitLight(PodEntity)}, for a pod in {@code layer}. */
+        private void awaitLight(PodEntity pod, int layer) {
             long deadline = System.nanoTime() + SETTLE_LIMIT_NANOS;
             while (!serverGet(server -> {
-                ServerLevel level = TestLayers.level(server, 0);
+                ServerLevel level = TestLayers.level(server, layer);
                 return BlockPos.betweenClosedStream(
                                 BlockPos.containing(pod.getX(), pod.getBoundingBox().minY, pod.getZ()),
                                 BlockPos.containing(pod.getX(), pod.getBoundingBox().maxY, pod.getZ()))

@@ -30,6 +30,8 @@
     "einsteinium_look": ["#04201c", "#0b5248", "#169480", "#36ccae", "#8af4da", "#e8fff8"],
     "fermium_look": ["#2a0618", "#6e1240", "#b8246c", "#f04a9a", "#ff9ccc", "#fff2f8"],
     "mendelevium_look": ["#142004", "#3a5a08", "#6aa012", "#a6e030", "#d8ff70", "#fbffe6"],
+    "nobelium_look": ["#1a0630", "#4a1488", "#7a32d8", "#a868ff", "#d6b4ff", "#fbf4ff"],
+    "lawrencium_look": ["#2a0804", "#7a1e0c", "#c8401c", "#ff6e3a", "#ffae86", "#fff2ea"],
     "cicatrium_look": ["#24060a", "#5a0f16", "#8a1c26", "#b8404a", "#e0a08e", "#ffd8c8"],
     "crust": ["#130b0a", "#21120f", "#321b15", "#45251b", "#5c3124", "#77412d"],
     "shale1": ["#140b08", "#23140d", "#38211a", "#4f3022", "#6a4430", "#8a5e42"],
@@ -65,6 +67,8 @@
     "platinium": ["#241f26", "#6b6470", "#aba3b2", "#d4cddc", "#ffffff"],
     "einsteinium": ["#04201c", "#0b5248", "#169480", "#36ccae", "#e8fff8"],
     "mendelevium": ["#142004", "#3a5a08", "#6aa012", "#a6e030", "#fbffe6"],
+    "nobelium": ["#1a0630", "#4a1488", "#7a32d8", "#a868ff", "#fbf4ff"],
+    "lawrencium": ["#2a0804", "#7a1e0c", "#c8401c", "#ff6e3a", "#fff2ea"],
     "fermium": ["#2a0618", "#6e1240", "#b8246c", "#f04a9a", "#fff2f8"],
     "cobaltium": ["#060c2a", "#14287e", "#2448c8", "#4a78ff", "#eef4ff"],
     "cicatrium": ["#24060a", "#5a0f16", "#8a1c26", "#b8404a", "#ffd8c8"]

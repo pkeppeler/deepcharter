@@ -951,6 +951,17 @@
                 "deepcharter:quiet"
               ]
             }
+         ,
+            {
+              "min_y": -1024,
+              "height": 256,
+              "biomes": [
+                "deepcharter:seep",
+                "deepcharter:drowned_road",
+                "deepcharter:black_water",
+                "deepcharter:basin"
+              ]
+            }
           ],
           "unbuilt": "deepcharter:unbuilt_depth"
         },
@@ -1298,6 +1309,14 @@
     "deepcharter:campaign_layer_3_floor": {
       "$from": "minecraft:overworld",
       "type": "deepcharter:campaign_layer_3_floor"
+    },
+    "deepcharter:campaign_layer_4": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_4"
+    },
+    "deepcharter:campaign_layer_4_floor": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_4_floor"
     },
     "deepcharter:tall_layer_floor": {
       "type": "deepcharter:tall_layer_floor",

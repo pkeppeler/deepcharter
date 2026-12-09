@@ -159,6 +159,38 @@
       {
         "model": "deepcharter:block/buried_scrap_black_shale_9"
       }
+    ],
+    "host=siltstone": [
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_0"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_1"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_2"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_3"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_4"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_5"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_6"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_7"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_8"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_siltstone_9"
+      }
     ]
   }
 }

@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -44,6 +45,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -89,7 +91,10 @@ public class CampaignContentTest {
      * What the shipped biomes hold to check: the surface stalks' height range, the cave stalks' layer rows, and a zone fill for each zone of
      * each layer. A feature a PR removes lowers it on purpose.
      */
-    private static final int MIN_RANGES_CHECKED = 2 + CampaignBands.LAYERS.size() * Zones.COUNT;
+    private static final int MIN_RANGES_CHECKED = 2
+            + IntStream.rangeClosed(1, CampaignBands.LAYERS.size())
+                    .map(Zones::count)
+                    .sum();
     /**
      * The zone biomes' features that pick layer rows and then check the biome, whose rows are checked against the zones
      * that list them (measured at #1453). A feature a PR removes lowers it on purpose.
@@ -178,7 +183,7 @@ public class CampaignContentTest {
                                     where);
                             continue;
                         }
-                        Zones.Span zone = Zones.span(band.minY(), band.height(), kind.zone());
+                        Zones.Span zone = TestLayers.zoneSpan(band, kind.zone());
                         expect(
                                 helper,
                                 box.minY() >= band.minY() + tuning.structureFloorMargin()
@@ -267,8 +272,7 @@ public class CampaignContentTest {
         expect(
                 helper,
                 famous.origin().getY()
-                        >= Zones.span(band.minY(), band.height(), StructureKind.WRECK.zone())
-                                .low(),
+                        >= TestLayers.zoneSpan(band, StructureKind.WRECK.zone()).low(),
                 "the Prospector's site at %s is outside Prospector's Run",
                 famous.origin().toShortString());
         for (StructureSite site : List.of(famous, ordinary)) {
@@ -413,7 +417,7 @@ public class CampaignContentTest {
         bandOfBiome.put(UNBUILT_BIOME, CampaignBands.UNBUILT);
         for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
             Band band = CampaignBands.layer(number);
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            for (int zone = 0; zone < Zones.count(number); zone++) {
                 String id = zoneBiomeId(number, zone);
                 bandOfBiome.put(id, band);
                 zoneOfBiome.put(id, new int[] {number, zone});
@@ -437,7 +441,7 @@ public class CampaignContentTest {
                         zoneFeatures
                                 .computeIfAbsent(id, key -> new ZoneFeature(placed, new ArrayList<>()))
                                 .zones()
-                                .add(Zones.span(band.minY(), band.height(), home[1]));
+                                .add(TestLayers.zoneSpan(band, home[1]));
                     }
                     JsonObject feature = read(
                                     helper,
@@ -616,8 +620,8 @@ public class CampaignContentTest {
         ServerLevel level = helper.getLevel();
         FarChunks.whenBlocksLoaded(helper, BlockSurvey.area(level, STALK_CHUNKS), () -> {
             Band layer = CampaignBands.LAYER_1;
-            Zones.Span zone = Zones.span(layer.minY(), layer.height(), 0);
-            Zones.Span garden = Zones.span(CampaignBands.LAYER_3.minY(), CampaignBands.LAYER_3.height(), 0);
+            Zones.Span zone = TestLayers.zoneSpan(layer, 0);
+            Zones.Span garden = TestLayers.zoneSpan(CampaignBands.LAYER_3, 0);
             TreeSet<Integer> rows = new TreeSet<>();
             Set<BlockPos> blocks = new HashSet<>();
             for (BlockPos stalk : BlockSurvey.find(level, STALK_CHUNKS, ours("fungal_stalk"))) {
@@ -690,7 +694,7 @@ public class CampaignContentTest {
     @GameTest(environment = CampaignEnvironments.B, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theLamplessFigureSpawnsInTheZonesOfLayers1And2AndNowhereElse(GameTestHelper helper) throws IOException {
         for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
+            for (int zone = 0; zone < Zones.count(number); zone++) {
                 String id = zoneBiomeId(number, zone);
                 boolean figure = number <= FIGURE_LAYERS;
                 expect(
@@ -713,7 +717,7 @@ public class CampaignContentTest {
                         number,
                         band.minY(),
                         band.height(),
-                        Zones.span(band.minY(), band.height(), zone).low())
+                        TestLayers.zoneSpan(band, zone).low())
                 .orElseThrow()
                 .id()
                 .toString();

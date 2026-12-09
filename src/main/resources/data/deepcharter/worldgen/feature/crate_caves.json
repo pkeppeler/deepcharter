@@ -55,6 +55,50 @@
       "tries": 64,
       "half_width": 2,
       "half_height": 1
+    },
+    {
+      "layer": 4,
+      "min_row": 8,
+      "max_row": 60,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.8,
+      "tries": 24,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 4,
+      "min_row": 66,
+      "max_row": 124,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.6,
+      "tries": 16,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 4,
+      "min_row": 130,
+      "max_row": 188,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.4,
+      "tries": 5,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 4,
+      "min_row": 194,
+      "max_row": 247,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.5,
+      "tries": 6,
+      "half_width": 2,
+      "half_height": 1
     }
   ]
 }

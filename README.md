@@ -10,7 +10,7 @@ The game wants you to feel two things. The first is the pull of the upgrade loop
 
 It is a Fabric mod for Minecraft 26.3, for 2 to 4 friends (up to about 8). The plan is in [docs/SPEC.md](docs/SPEC.md).
 
-**Status.** This is an early friends build. It has the colony, layers 1 to 3 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at night": a rust-red world under a held night sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
+**Status.** This is an early friends build. It has the colony, layers 1 to 4 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at night": a rust-red world under a held night sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
 
 ## Feature map
 
@@ -174,7 +174,7 @@ Press H for the Employee Handbook. Its chapters are directives that tick off as 
 
 ![A cavern of layer 3, the Fungal Hollows: basalt columns, and glowcaps along a ledge](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/hollows-garden.png?raw=true)
 
-The surface and the layers are bands of one tall world, each with its own light and fog ([ADR 0029](docs/adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md)). Layer 3 is the Fungal Hollows: huge caverns held up by basalt columns, in three levels, the Garden, the Spore Fields and the Quiet. Cold glowcaps are its only light. (This picture uses night vision.)
+The surface and the layers are bands of one tall world, each with its own light and fog ([ADR 0029](docs/adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md)). Layer 3 is the Fungal Hollows: huge caverns held up by basalt columns, in three levels, the Garden, the Spore Fields and the Quiet. Cold glowcaps are its only light. (This picture uses night vision.) Under it, layer 4 is the Drowned Deep: damp siltstone whose caverns are flooded with still, black water, in four zones down to the Basin, where the breach lies under the water.
 
 ### 16. On foot
 

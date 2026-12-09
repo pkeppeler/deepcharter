@@ -54,6 +54,14 @@ public final class RockTint {
     static final int SPORE_FIELDS = 0x70C8A8;
     /** The Quiet: drained of colour, a grey with a cold violet edge. */
     static final int QUIET = 0x8C8CA4;
+    /** The Seep's siltstone: a wet mud grey-brown, where the water first comes through; the siltstone's home colour. */
+    static final int SEEP = 0x8A7E62;
+    /** The Drowned Road: a dim grey-teal, the silt the convoy's road was cut through. */
+    static final int DROWNED_ROAD = 0x6A8480;
+    /** Black Water: a cold steel blue, the look the ore was approved on (docs/design/ore-looks/). */
+    static final int BLACK_WATER = 0x56708C;
+    /** The Basin: a drowned grey-green, as approved with Lawrencium. */
+    static final int BASIN = 0x7C8C70;
 
     /**
      * One zone contact of a layer's tint: its style, the rows it spans ({@code 0} for a sharp one) and its centre's
@@ -74,14 +82,16 @@ public final class RockTint {
      */
     record Profile(Band band, List<Block> rocks, List<Integer> colours, List<Contact> contacts) {
         Profile {
-            if (colours.size() != Zones.COUNT || contacts.size() != Zones.COUNT - 1 || rocks.size() > Zones.COUNT) {
+            if (colours.size() > Zones.MAX_COUNT
+                    || contacts.size() != colours.size() - 1
+                    || rocks.size() > colours.size()) {
                 throw new IllegalArgumentException("a tint profile has one colour a zone and one contact between two");
             }
         }
 
         /** The row of contact {@code index}'s centre. */
         int centre(int index) {
-            return Zones.span(band.minY(), band.height(), index).low()
+            return Zones.span(colours.size(), band.minY(), band.height(), index).low()
                     - contacts.get(index).underEdge();
         }
 
@@ -118,7 +128,8 @@ public final class RockTint {
     /**
      * The tint of every layer that has one, top first, layer 1 at index 0. Layer 1's contacts are its strata rule's
      * ({@code claim_strata.json}, a test holds them equal); layers 2 and 3 have one rock each and their contacts lie on
-     * their zones' edges, so layer 3's interbedding falls across the rock shelf between its top two halls.
+     * their zones' edges, so layer 3's interbedding falls across the rock shelf between its top two halls. Layer 4 has
+     * four zones, so four colours and three contacts.
      */
     private static final List<Profile> PROFILES = List.of(
             new Profile(
@@ -143,7 +154,15 @@ public final class RockTint {
                     CampaignBands.LAYER_3,
                     List.of(LayerBlocks.BASALT_CORE),
                     List.of(GARDEN, SPORE_FIELDS, QUIET),
-                    List.of(new Contact(Style.INTERBEDDED, 24, 0), new Contact(Style.LONG_GRADIENT, 64, 0))));
+                    List.of(new Contact(Style.INTERBEDDED, 24, 0), new Contact(Style.LONG_GRADIENT, 64, 0))),
+            new Profile(
+                    CampaignBands.LAYER_4,
+                    List.of(LayerBlocks.SILTSTONE),
+                    List.of(SEEP, DROWNED_ROAD, BLACK_WATER, BASIN),
+                    List.of(
+                            new Contact(Style.SHORT_GRADIENT, 16, 0),
+                            new Contact(Style.INTERBEDDED, 24, 0),
+                            new Contact(Style.SHORT_GRADIENT, 16, 0))));
 
     private RockTint() {}
 

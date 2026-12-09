@@ -98,7 +98,7 @@ public final class TransmissionTriggers {
                 LayerChain.layerAt(player.level(), y)
                         .ifPresent(band -> Zones.of(band.layer(), band.minY(), band.height(), y)
                                 .ifPresent(zone -> {
-                                    Zones.Span span = Zones.span(band.minY(), band.height(), zone.index());
+                                    Zones.Span span = Zones.span(band, zone.index());
                                     boolean lowerHalf = y < span.low() + span.size() / 2;
                                     TransmissionCatalog.forZone(zone.layer(), zone.index(), lowerHalf)
                                             .forEach(transmission ->

@@ -159,6 +159,38 @@
       {
         "model": "deepcharter:block/claim_tools_find_black_shale_9"
       }
+    ],
+    "host=siltstone": [
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_0"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_1"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_2"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_3"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_4"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_5"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_6"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_7"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_8"
+      },
+      {
+        "model": "deepcharter:block/claim_tools_find_siltstone_9"
+      }
     ]
   }
 }

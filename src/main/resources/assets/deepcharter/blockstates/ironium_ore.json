@@ -159,6 +159,38 @@
       {
         "model": "deepcharter:block/ironium_ore_black_shale_9"
       }
+    ],
+    "host=siltstone": [
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_0"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_1"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_2"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_3"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_4"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_5"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_6"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_7"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_8"
+      },
+      {
+        "model": "deepcharter:block/ironium_ore_siltstone_9"
+      }
     ]
   }
 }

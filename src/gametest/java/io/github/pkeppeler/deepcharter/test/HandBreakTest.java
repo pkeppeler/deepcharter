@@ -193,7 +193,7 @@ public class HandBreakTest {
      */
     @GameTest
     public void noVanillaPickBreaksAPodOnlyBlockInAnyLayer(GameTestHelper helper) {
-        for (int layer = 1; layer <= 3; layer++) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             Rig rig = rig(helper, layer, X_KINDS, "hb-kinds-" + layer);
             BlockPos pos = rig.cell(0);
             List<ItemStack> tools = new ArrayList<>();

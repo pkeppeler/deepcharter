@@ -406,7 +406,7 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
                 set(nx + along.getStepX() * a, y + 1, nz + along.getStepZ() * a, AIR);
             }
             set(nx, y, nz, stub());
-            double card = PRAYER_CARD[Zones.index(band.minY(), band.height(), y)];
+            double card = PRAYER_CARD[Zones.index(band, y)];
             set(
                     nx + along.getStepX(),
                     y,

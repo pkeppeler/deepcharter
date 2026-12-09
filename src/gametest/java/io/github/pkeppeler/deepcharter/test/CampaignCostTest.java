@@ -97,7 +97,8 @@ public class CampaignCostTest {
             new Window(CampaignBands.SURFACE, "campaign_surface", "campaign_surface_floor"),
             new Window(CampaignBands.LAYER_1, "campaign_layer_1", "campaign_layer_1_floor"),
             new Window(CampaignBands.LAYER_2, "campaign_layer_2", "campaign_layer_2_floor"),
-            new Window(CampaignBands.LAYER_3, "campaign_layer_3", "campaign_layer_3_floor"));
+            new Window(CampaignBands.LAYER_3, "campaign_layer_3", "campaign_layer_3_floor"),
+            new Window(CampaignBands.LAYER_4, "campaign_layer_4", "campaign_layer_4_floor"));
 
     /**
      * The bands still over the bar (ADR 0086), each at its measured ratio. Layer 1 had one until #1160 (ADR 0090) took it under.
@@ -117,8 +118,8 @@ public class CampaignCostTest {
     private static final List<String> ALL_WORLDS =
             Stream.concat(Stream.of(BASELINE, CAMPAIGN), GATED.stream()).toList();
     /** The worlds whose zone fill has rock to work on. */
-    private static final List<String> FILLED_WORLDS =
-            List.of(REFERENCE, CAMPAIGN, "campaign_layer_1", "campaign_layer_2", "campaign_layer_3");
+    private static final List<String> FILLED_WORLDS = List.of(
+            REFERENCE, CAMPAIGN, "campaign_layer_1", "campaign_layer_2", "campaign_layer_3", "campaign_layer_4");
 
     private static final List<String> WORLDS =
             REQUESTED_WORLD == null ? ALL_WORLDS : List.of(REQUESTED_WORLD.split(","));

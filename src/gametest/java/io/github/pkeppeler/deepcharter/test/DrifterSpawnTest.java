@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -86,7 +87,7 @@ public class DrifterSpawnTest {
     }
 
     private static int topY(int minY, int height, int zone) {
-        Zones.Span span = Zones.span(minY, height, zone);
+        Zones.Span span = Zones.span(Zones.count(Drifters.LAYER), minY, height, zone);
         return (span.low() + span.high()) / 2;
     }
 
@@ -450,7 +451,7 @@ public class DrifterSpawnTest {
         CampaignBands.Band three = CampaignBands.LAYER_3;
         // Three blocks under layer 1's ceiling, and the top of layer 3's middle zone (its own: no other test uses it).
         int ceiling = one.minY() + one.height() - 4;
-        int edge = Zones.span(three.minY(), three.height(), 1).high() - 3;
+        int edge = TestLayers.zoneSpan(three, 1).high() - 3;
         int[] ready = {0};
         boolean[] done = {false};
         List<BlockPos> columns = columns(ceiling);

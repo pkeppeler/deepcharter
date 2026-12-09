@@ -110,8 +110,8 @@ public class ClaimScannerDescentScenario extends EvidenceScenario {
         CampaignBands.Band band = CampaignBands.LAYER_1;
         // A still in each zone: under Topsoil Claims' hardpan, in the middle of Stone Benches, and at the last live row
         // of the Deep Claim.
-        int topsoil = Zones.span(band.minY(), band.height(), 0).low() + 14;
-        Zones.Span benches = Zones.span(band.minY(), band.height(), 1);
+        int topsoil = TestLayers.zoneSpan(band, 0).low() + 14;
+        Zones.Span benches = TestLayers.zoneSpan(band, 1);
         int[] stills = {topsoil, (benches.low() + benches.high()) / 2, bottom};
         String[] names = {"scanner-topsoil-claims", "scanner-stone-benches", "scanner-deep-claim"};
         for (int y = top; y >= bottom; y -= STEP) {
