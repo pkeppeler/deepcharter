@@ -30,6 +30,10 @@ final class TestSiteTable {
         claim("AmbiencePlacesTest", 0, 40960, 41071, 40960, 41071);
         claim("AmbiencePlacesTest", 0, 41952, 42063, 41952, 42063);
 
+        claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
+        // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.
+        claim("BadgerChassisTest", 3, -208, 207, -208, 207);
+
         claim("BandFiguresTest", 0, 24059, 24069, 23995, 24005);
         claim("BandFiguresTest", 0, 24255, 24257, 23999, 24001);
         row("BandFiguresTest", 1, 23995, 24005, 128, 3, 23995, 24005);
@@ -588,6 +592,7 @@ final class TestSiteTable {
 
         row("ChassisChecks", 1, 10992, 11008, 48, 10, 8992, 9008);
         row("ChassisChecks", 1, 11992, 12008, 48, 10, 8992, 9008);
+        row("ChassisChecks", 1, 12992, 13008, 48, 10, 8992, 9008);
 
         claim("StructureLightBorderTest", 1, 15456, 15503, 15456, 15519);
         claim("StructureLightBorderTest", 1, 18464, 18527, 15584, 15647);

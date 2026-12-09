@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "deepcharter:block/kneeling_shape"
+    },
+    "facing=east": {
+      "model": "deepcharter:block/kneeling_shape",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "deepcharter:block/kneeling_shape",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "deepcharter:block/kneeling_shape",
+      "y": 270
+    }
+  }
+}

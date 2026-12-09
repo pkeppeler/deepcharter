@@ -199,7 +199,7 @@ public final class LayerStructures {
      * The layers a level holds: the one layer of a layer dimension, every layer of a campaign world (#743) inside its height
      * ({@link LayerChain#campaignLayersIn}), or none for the surface and any other level.
      */
-    private static List<Band> layerBands(ServerLevel level) {
+    static List<Band> layerBands(ServerLevel level) {
         if (!LayerChain.campaignLayers(level).isEmpty()) {
             return LayerChain.campaignLayersIn(level);
         }

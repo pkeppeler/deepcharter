@@ -35,14 +35,14 @@ public class PartLiftTooltipTest {
                 .orElse(null);
     }
 
-    /** Each tier a Prospector takes: the part's tooltip shows what the climb limit of a pod with that part is. */
+    /** Each tier a Badger takes, the best cap: the part's tooltip shows what the climb limit of a pod with it is. */
     @GameTest
     public void eachEngineTierShowsTheClimbLimitOfAPodFittedWithIt(GameTestHelper helper) {
-        PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(0.5, 1, 0.5));
+        PodEntity pod = helper.spawn(PodRegistry.BADGER, new Vec3(0.5, 1, 0.5));
         CharterId owner = CharterId.random();
         PodComponents.register(pod, owner);
         int previous = OreEncumbrance.tenths(PodLoad.of(pod).climbLimit());
-        for (int tier = 1; tier <= Chassis.PROSPECTOR.tierCap(); tier++) {
+        for (int tier = 1; tier <= Chassis.BADGER.tierCap(); tier++) {
             ItemStack part = ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.ENGINE, tier, owner);
             PodComponents.install(pod, part);
             int tenths = OreEncumbrance.tenths(PodLoad.of(pod).climbLimit());
@@ -76,7 +76,7 @@ public class PartLiftTooltipTest {
     public void theTiersNoPodTakesShowWhatThrustPaysAgainstGravity(GameTestHelper helper) {
         PodTuning.Movement movement = PodTuning.DEFAULT.movement();
         double share = 1.0 - (double) movement.gravity() / movement.thrustAcceleration();
-        for (int tier = Chassis.PROSPECTOR.tierCap() + 1; tier <= ComponentTrack.ENGINE.maxTier(); tier++) {
+        for (int tier = Chassis.BADGER.tierCap() + 1; tier <= ComponentTrack.ENGINE.maxTier(); tier++) {
             ItemStack part = ComponentItems.stackOf(
                     ComponentTrack.ENGINE, new PartLabel(tier, CharterId.random(), "ENGINE-" + tier));
             float power = PodStats.base().enginePower() * UpgradeTuning.DEFAULT.ratio(ComponentTrack.ENGINE, tier);

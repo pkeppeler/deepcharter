@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.surface.GiantLayout.Fit;
@@ -162,7 +163,9 @@ public record GiantFungusFeature(int layer, int zone, int rarity, Weights weight
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         ChunkPos chunk = ChunkPos.containing(origin);
         long seed = level.getSeed();
-        if (!site(seed, chunk.x(), chunk.z())) {
+        // The Badger's shrine clears its own floor in the Quiet, and a giant cut in half there would float (#2164).
+        if (!site(seed, chunk.x(), chunk.z())
+                || (layer == BadgerShrine.LAYER && zone == BadgerShrine.ZONE && BadgerShrine.isSite(seed, chunk))) {
             return false;
         }
         LayerChain.Band band = LayerChain.layerBand(generator, level, layer, "A giant_fungus feature");

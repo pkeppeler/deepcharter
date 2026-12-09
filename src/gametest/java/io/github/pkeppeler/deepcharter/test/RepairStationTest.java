@@ -909,6 +909,82 @@ public class RepairStationTest {
         });
     }
 
+    /**
+     * The row a stick of dynamite clears under each chassis, as a 6 x 6 patch round the footprint from one block out
+     * on the low side ({@code #} cleared, {@code .} left), and the row under it left whole. The Mole's 3 x 3 cube has
+     * its extra column on the +x and +z side; the Prospector's is its footprint; the Badger's 4 x 4 footprint is wider
+     * than the cube, and the cube grows to it (#2164).
+     */
+    private static final Map<Chassis, List<String>> DYNAMITE_ROW = Map.of(
+            Chassis.MOLE, List.of("......", ".###..", ".###..", ".###..", "......", "......"),
+            Chassis.PROSPECTOR, List.of("......", ".###..", ".###..", ".###..", "......", "......"),
+            Chassis.BADGER, List.of("......", ".####.", ".####.", ".####.", ".####.", "......"));
+
+    @GameTest
+    public void dynamiteClearsTheRowUnderEachChassisCellForCell(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
+        withStation(helper, mole -> {
+            ServerLevel level = helper.getLevel();
+            for (Chassis chassis : List.of(Chassis.MOLE, Chassis.PROSPECTOR, Chassis.BADGER)) {
+                int width = chassis.boreWidth();
+                BlockPos corner = helper.absolutePos(new BlockPos(-1, 12, 7));
+                fillArena(helper, corner);
+                for (int x = 0; x < width; x++) {
+                    for (int z = 0; z < width; z++) {
+                        for (int y = 0; y <= ARENA; y++) {
+                            // room-carver: the pod's bore in stone this test placed in the overworld test structure
+                            level.setBlock(corner.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                PodEntity pod = helper.spawn(PodRegistry.typeOf(chassis), new Vec3(3.5, 1, 0.5));
+                pod.setPos(corner.getX() + width / 2.0, corner.getY(), corner.getZ() + width / 2.0);
+                pod.setOnGround(true);
+                PodComponents.register(pod, mole.charter().id());
+                Station station = new Station(mole.pos(), mole.pilot(), mole.charter(), pod);
+                try {
+                    board(helper, station);
+                    expect(
+                            helper,
+                            useFromHotbar(station, Consumable.DYNAMITE).consumesAction(),
+                            "dynamite should work in a %s",
+                            chassis.id());
+                    List<String> cleared = new ArrayList<>();
+                    List<String> under = new ArrayList<>();
+                    for (int z = -1; z <= 4; z++) {
+                        StringBuilder row = new StringBuilder();
+                        StringBuilder below = new StringBuilder();
+                        for (int x = -1; x <= 4; x++) {
+                            row.append(
+                                    level.getBlockState(corner.offset(x, -1, z)).isAir() ? '#' : '.');
+                            below.append(
+                                    level.getBlockState(corner.offset(x, -2, z)).isAir() ? '#' : '.');
+                        }
+                        cleared.add(row.toString());
+                        under.add(below.toString());
+                    }
+                    expect(
+                            helper,
+                            cleared.equals(DYNAMITE_ROW.get(chassis)),
+                            "dynamite in a %s should clear %s under its feet, it cleared %s",
+                            chassis.id(),
+                            DYNAMITE_ROW.get(chassis),
+                            cleared);
+                    expect(
+                            helper,
+                            under.stream().allMatch(row -> row.equals("......")),
+                            "dynamite in a %s should leave the second row under it whole, it cleared %s",
+                            chassis.id(),
+                            under);
+                } finally {
+                    mole.pilot().player().stopRiding();
+                    pod.discard();
+                }
+            }
+            helper.succeed();
+        });
+    }
+
     @GameTest
     public void dynamiteClearsTheGasInTheSlabUnderEveryChassis(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);

@@ -196,6 +196,69 @@ public class MovePartsTest {
     }
 
     /**
+     * #2164: a Prospector's parts move up to a Badger, whose cap is 4. A tier 4 drill that worked at 3 on the
+     * Prospector works at 4 on the Badger, a tier 5 hull is held to 4 there, and the Prospector flies on stock parts.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aProspectorsPartsMoveUpToABadgerWhereATierFourWorksInFull(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            repairTheConsole(helper);
+            MockPlayer pilot = member(helper, "BadgerMover");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity badger = podOf(helper, PodRegistry.BADGER, new Vec3(9, 2, 7), Optional.of(charter));
+            PartLabel drill = fit(helper, prospector, ComponentTrack.DRILL, 4, charter);
+            PartLabel hull = fit(helper, prospector, ComponentTrack.HULL, 5, charter);
+            PartLabel engine = fit(helper, prospector, ComponentTrack.ENGINE, 3, charter);
+            expect(
+                    helper,
+                    PodComponents.effectiveTier(prospector, ComponentTrack.DRILL) == 3,
+                    "a tier 4 drill works at tier 3 on the Prospector, at %s",
+                    PodComponents.effectiveTier(prospector, ComponentTrack.DRILL));
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the parts");
+
+            Map<ComponentTrack, PartLabel> onBadger = partsOf(badger);
+            expect(
+                    helper,
+                    drill.equals(onBadger.get(ComponentTrack.DRILL))
+                            && hull.equals(onBadger.get(ComponentTrack.HULL))
+                            && engine.equals(onBadger.get(ComponentTrack.ENGINE)),
+                    "the drill, hull and engine move to the Badger with their charter and serials, it holds %s",
+                    onBadger);
+            expect(
+                    helper,
+                    PodComponents.effectiveTier(badger, ComponentTrack.DRILL) == 4
+                            && PodComponents.effectiveTier(badger, ComponentTrack.HULL) == 4
+                            && PodComponents.effectiveTier(badger, ComponentTrack.ENGINE) == 3,
+                    "on the Badger the drill works at 4, the tier 5 hull at its cap of 4 and the engine at 3:"
+                            + " drill %s, hull %s, engine %s",
+                    PodComponents.effectiveTier(badger, ComponentTrack.DRILL),
+                    PodComponents.effectiveTier(badger, ComponentTrack.HULL),
+                    PodComponents.effectiveTier(badger, ComponentTrack.ENGINE));
+            expect(
+                    helper,
+                    partsOf(prospector).isEmpty(),
+                    "the Prospector keeps its stock parts, it holds %s",
+                    partsOf(prospector));
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                expect(
+                        helper,
+                        told(pilot, "deepcharter.hangar.moved")
+                                && firstArgument(pilot, "deepcharter.hangar.moved.capped")
+                                        .equals(Optional.of(1L)),
+                        "the console says the parts moved and one (the hull) is held to the cap; the pilot was told %s",
+                        pilot.actionBarMessages());
+                prospector.discard();
+                badger.discard();
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
      * #1878: the strongbox moves as a part, but what is in its slots stays in the pod it left, and the console says so
      * in chat, naming that pod.
      */

@@ -81,8 +81,8 @@ public class ScannerDescentClientTest implements FabricClientGameTest {
     private static final int RGB = 0xFFFFFF;
 
     /**
-     * A cockpit window smaller than the tier 1 slice, at the GUI's top left: no chassis takes the tier 4 scanner whose
-     * slice overflows the real window, so this window makes the slice overflow it the same way, on every side.
+     * A cockpit window smaller than the tier 1 slice, at the GUI's top left: it makes the slice overflow it on every
+     * side, as the tier 4 scanner's overflows the real window.
      */
     private static final Decal NARROW_WINDOW = new Decal(30, 36, 0, 0, 10, 10);
 

@@ -29,7 +29,7 @@ public class ActionBarFitScenario extends EvidenceScenario {
             new Line(
                     "missing-catalyst",
                     Component.translatable(
-                            "deepcharter.hangar.refusal.missing_catalyst",
+                            "deepcharter.hangar.refusal.missing_catalyst.prospector",
                             1,
                             Component.translatable("item.deepcharter.einsteinium"))),
             new Line(
