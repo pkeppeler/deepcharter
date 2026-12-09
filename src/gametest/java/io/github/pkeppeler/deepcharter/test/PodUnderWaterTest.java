@@ -63,6 +63,8 @@ public class PodUnderWaterTest {
     private static final int DEEP_X = 21776;
     /** Layer 3's columns of the claim, chunk columns of their own. */
     private static final int LAYER_3_X = 21704;
+    /** The column of the room in the Quiet that warns of the flood below, inside layer 3's claim beside the other. */
+    private static final int WARN_X = 21720;
 
     private static final int FLOOR = TestLayers.worldY(1, 60);
     /** How high over the floor a pod is let go, so its fall reaches a steady sink in water. */
@@ -431,6 +433,66 @@ public class PodUnderWaterTest {
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * Before the flooded layer, its warning (#2162): a rider whose pod reaches the Quiet, the floor zone over the
+     * Drowned Deep, and whose cab would leak under its water is told once, in chat, which hull tier seals it. A rider
+     * whose hull already seals it is told nothing.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void theQuietWarnsOfTheFloodBelowAndTheHullThatSealsIt(GameTestHelper helper) {
+        int layer = 3;
+        ServerLevel level = TestLayers.level(helper, layer);
+        int floor = TestLayers.worldY(layer, 30);
+        Vec3 stockAt = new Vec3(WARN_X - 2 + 0.5, floor, Z + 0.5);
+        Vec3 sealedAt = new Vec3(WARN_X + 2 + 0.5, floor, Z + 0.5);
+        MockPlayer stockPilot = MockPlayers.join(helper, "quiet-stock-pilot");
+        stockPilot.teleportTo(level, stockAt, 0f, 0f);
+        MockPlayer sealedPilot = MockPlayers.join(helper, "quiet-sealed-pilot");
+        sealedPilot.teleportTo(level, sealedAt, 0f, 0f);
+        CharterId charter = TestCharters.found(helper, level.getServer(), sealedPilot.player());
+        PodEntity[] pods = new PodEntity[2];
+        long[] since = {-1};
+        FarChunks.awaitAllEntityTicking(helper, level, corners(WARN_X, Z, floor), () -> {
+            room(level, WARN_X, Z, floor, Blocks.AIR);
+            pods[0] = seat(helper, level, PodRegistry.PROSPECTOR, stockAt, stockPilot);
+            pods[1] = seat(helper, level, PodRegistry.PROSPECTOR, sealedAt, sealedPilot);
+            PodComponents.register(pods[1], charter);
+            PodComponents.install(pods[1], ComponentItems.mint(level.getServer(), ComponentTrack.HULL, 3, charter));
+            since[0] = helper.getTick();
+        });
+        TestTicks.each(helper, () -> {
+            if (since[0] < 0 || helper.getTick() - since[0] < 3 * 20 + 1) {
+                return;
+            }
+            List<String> stock = keys(stockPilot);
+            expect(
+                    helper,
+                    stock.stream()
+                                    .filter("deepcharter.pod.flooded_below"::equals)
+                                    .count()
+                            == 1,
+                    "a stock Prospector's pilot in the Quiet should be told once of the flood below, got %s",
+                    stock);
+            expect(
+                    helper,
+                    !keys(sealedPilot).contains("deepcharter.pod.flooded_below"),
+                    "a pilot whose tier 3 hull seals the flood below was warned of it: %s",
+                    keys(sealedPilot));
+            stockPilot.leave();
+            sealedPilot.leave();
+            pods[0].discard();
+            pods[1].discard();
+            helper.succeed();
+        });
+    }
+
+    /** The translation keys of every chat line {@code rider} was sent. */
+    private static List<String> keys(MockPlayer rider) {
+        return rider.chatMessages().stream()
+                .map(message -> message.getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .toList();
     }
 
     /** The seal table is refused when it is short, when a better hull seals less, or when the top stops short. */

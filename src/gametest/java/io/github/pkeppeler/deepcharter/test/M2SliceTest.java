@@ -181,7 +181,7 @@ public class M2SliceTest {
 
     private static double zoneY(ServerLevel level, int layer, int index) {
         LayerChain.Band band = TestLayers.band(level, layer);
-        Zones.Span span = Zones.span(band.minY(), band.height(), index);
+        Zones.Span span = Zones.span(band, index);
         return span.low() + span.size() / 2.0;
     }
 

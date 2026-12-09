@@ -5,7 +5,8 @@
     "green_shale": "green_shale",
     "basalt_core": "basalt_core",
     "hardpan": "hardpan",
-    "black_shale": "black_shale"
+    "black_shale": "black_shale",
+    "siltstone": "siltstone"
   },
   "variants": 10,
   "ends": 4,
@@ -20,6 +21,8 @@
     "einsteinium_ore",
     "fermium_ore",
     "mendelevium_ore",
+    "nobelium_ore",
+    "lawrencium_ore",
     "cicatrium_ore",
     "claim_tools_find",
     "colony_relics_find",

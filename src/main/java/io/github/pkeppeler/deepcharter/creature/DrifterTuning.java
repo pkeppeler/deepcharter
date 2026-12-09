@@ -136,8 +136,8 @@ public record DrifterTuning(
             zoneCap = List.copyOf(zoneCap);
             variantWeights = List.copyOf(variantWeights);
             if (checkTicks < 1
-                    || perMinute.size() != Zones.COUNT
-                    || zoneCap.size() != Zones.COUNT
+                    || perMinute.size() != Zones.count(Drifters.LAYER)
+                    || zoneCap.size() != Zones.count(Drifters.LAYER)
                     || perMinute.stream().anyMatch(rate -> !(rate > 0))
                     || zoneCap.stream().anyMatch(cap -> cap < 1)
                     || perSource < 1

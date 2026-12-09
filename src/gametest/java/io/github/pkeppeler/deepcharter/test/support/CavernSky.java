@@ -148,7 +148,7 @@ public final class CavernSky {
         return server.computeOnServer(s -> {
             ServerLevel level = layer(s);
             LayerChain.Band band = TestLayers.band(level, 1);
-            Zones.Span zone = Zones.span(band.minY(), band.height(), ZONE);
+            Zones.Span zone = Zones.span(band, ZONE);
             BlockPos floor = new BlockPos(HALL_X, zone.low() + FLOOR_ABOVE_ZONE_BOTTOM, HALL_Z);
             RoomCarver.carve(
                     level,

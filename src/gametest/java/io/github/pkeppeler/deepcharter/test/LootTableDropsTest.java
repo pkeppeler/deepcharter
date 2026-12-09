@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -64,6 +65,8 @@ public class LootTableDropsTest {
             Map.entry("fungal_stalk", "fungal_stalk"),
             Map.entry("goldium_ore", "goldium"),
             Map.entry("mendelevium_ore", "mendelevium"),
+            Map.entry("nobelium_ore", "nobelium"),
+            Map.entry("lawrencium_ore", "lawrencium"),
             Map.entry("great_stalk", "fungal_stalk"),
             Map.entry("great_stalk_cap", "fungal_stalk"),
             Map.entry("ironium_ore", "ironium"),
@@ -87,6 +90,7 @@ public class LootTableDropsTest {
             Map.entry("green_shale", "green_shale"),
             Map.entry("green_shale_rubble", "green_shale_rubble"),
             Map.entry("basalt_core", "basalt_core"),
+            Map.entry("siltstone", "siltstone"),
             Map.entry("columnar_basalt", "columnar_basalt"),
             Map.entry("glowcap", "glowcap"),
             Map.entry("parasol_stem", "fungal_stalk"),
@@ -138,7 +142,7 @@ public class LootTableDropsTest {
         covered.add("blocks/cave_crate");
         covered.add("blocks/" + BuriedScrap.ID.getPath());
         covered.add(TIER_2_UNIT);
-        for (int layer = 1; layer <= 3; layer++) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             covered.add("crates/deep_layer_" + layer);
         }
         if (!shipped.equals(covered)) {
@@ -568,6 +572,15 @@ public class LootTableDropsTest {
                     "deepcharter:shaped_charge",
                     "deepcharter:hull_nanobots",
                     "deepcharter:thrown_decoy",
+                    "deepcharter:bolt"),
+            4,
+            crateItems(
+                    "deepcharter:scrap_iron",
+                    "deepcharter:scrap_copper",
+                    "deepcharter:air_canister",
+                    "deepcharter:shaped_charge",
+                    "deepcharter:hull_nanobots",
+                    "deepcharter:thrown_decoy",
                     "deepcharter:bolt"));
 
     /** A layer's filler, and what every crate table can add: a survey slip, a part unit and a wax cylinder. */
@@ -582,8 +595,19 @@ public class LootTableDropsTest {
     }
 
     /** The share of a layer's crates that hold a survey slip, and one that holds a part unit, as the tables say. */
-    private static final Map<Integer, double[]> CRATE_SHARES =
-            Map.of(1, new double[] {0.35, 0.06}, 2, new double[] {0.4, 0.08}, 3, new double[] {0.45, 0.1});
+    private static final Map<Integer, double[]> CRATE_SHARES = Map.of(
+            1, new double[] {0.35, 0.06},
+            2, new double[] {0.4, 0.08},
+            3, new double[] {0.45, 0.1},
+            4, new double[] {0.5, 0.12});
+
+    /** The highest tier a part unit comes in (#1653): the ladders of the six unit tracks reach tier 3. */
+    private static final int TOP_UNIT_TIER = 3;
+
+    /** The tier of a layer's crate's unit: its layer's, up to {@link #TOP_UNIT_TIER} (layer 4's are tier 3, #2162). */
+    private static int unitTierOf(int layer) {
+        return Math.min(layer, TOP_UNIT_TIER);
+    }
 
     private static final int CRATE_SEEDS = 3000;
 
@@ -602,7 +626,7 @@ public class LootTableDropsTest {
     @GameTest(maxTicks = 400)
     public void eachLayersCrateHoldsItsFillerSlipsAndUnitsOfItsTier(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        for (int layer = 1; layer <= 3; layer++) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             int slips = 0;
             int units = 0;
             for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
@@ -616,14 +640,14 @@ public class LootTableDropsTest {
                     }
                     if (PartUnits.trackOf(stack).isPresent()) {
                         units++;
-                        if (PartUnits.tierOf(stack) != layer) {
+                        if (PartUnits.tierOf(stack) != unitTierOf(layer)) {
                             throw helper.assertionException(
                                     "a layer %d crate holds a tier %d unit", layer, PartUnits.tierOf(stack));
                         }
                         // The tier shows in the inventory, not only in the tooltip.
                         String name = stack.getHoverName().getString();
-                        if (layer > 1 && !name.endsWith("Tier " + layer)) {
-                            throw helper.assertionException("a tier %d unit is named '%s'", layer, name);
+                        if (layer > 1 && !name.endsWith("Tier " + unitTierOf(layer))) {
+                            throw helper.assertionException("a tier %d unit is named '%s'", unitTierOf(layer), name);
                         }
                     }
                 }
@@ -671,7 +695,7 @@ public class LootTableDropsTest {
     @GameTest
     public void aDeepCrateRollsTheTableOfItsLayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        for (int layer = 1; layer <= 3; layer++) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             BlockState crate = LayerBlocks.CAVE_CRATE.in(layer, Direction.NORTH);
             for (long seed = 1; seed <= SEEDS; seed++) {
                 LootParams params = new LootParams.Builder(level)

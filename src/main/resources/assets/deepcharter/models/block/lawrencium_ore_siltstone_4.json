@@ -1,0 +1,8 @@
+{
+  "parent": "deepcharter:block/ore_overlay",
+  "textures": {
+    "side": "deepcharter:block/siltstone_4",
+    "end": "deepcharter:block/siltstone_end_0",
+    "overlay": "deepcharter:block/lawrencium_ore_overlay_0"
+  }
+}

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -155,5 +156,24 @@ public final class TestLayers {
     /** The world position, with fractions, of ({@code x}, {@code localY}, {@code z}) in {@code layer}. */
     public static Vec3 vec(int layer, double x, double localY, double z) {
         return new Vec3(x, worldY(layer, localY), z);
+    }
+
+    /** Which zone of the campaign layer {@code band} holds {@code y}: 0 for the top one. */
+    public static int zoneIndex(CampaignBands.Band band, int y) {
+        return Zones.index(Zones.count(layerOf(band)), band.minY(), band.height(), y);
+    }
+
+    /** The Y range of zone {@code index} (0 for the top one) of the campaign layer {@code band}. */
+    public static Zones.Span zoneSpan(CampaignBands.Band band, int index) {
+        return Zones.span(Zones.count(layerOf(band)), band.minY(), band.height(), index);
+    }
+
+    /** The layer number of {@code band}, counted from 1; the band must be one of {@link CampaignBands#LAYERS}. */
+    public static int layerOf(CampaignBands.Band band) {
+        int index = CampaignBands.LAYERS.indexOf(band);
+        if (index < 0) {
+            throw new IllegalArgumentException(band.name() + " is not a layer");
+        }
+        return index + 1;
     }
 }

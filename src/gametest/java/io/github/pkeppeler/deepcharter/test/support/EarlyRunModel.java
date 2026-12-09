@@ -212,9 +212,10 @@ public final class EarlyRunModel {
     /** The zone names of {@code layer}, top to bottom: the names of their fill files ({@code fill_<name>.json}). */
     public static List<String> zoneNames(int layer) {
         List<String> names = new ArrayList<>();
-        for (int index = 0; index < Zones.COUNT; index++) {
-            // A layer of Zones.COUNT blocks from y=0 has one block per zone: y=2 is the top zone.
-            names.add(Zones.of(layer, 0, Zones.COUNT, Zones.COUNT - 1 - index)
+        int zones = Zones.count(layer);
+        for (int index = 0; index < zones; index++) {
+            // A layer of one block a zone from y=0: its top block is the top zone.
+            names.add(Zones.of(layer, 0, zones, zones - 1 - index)
                     .orElseThrow(() -> new IllegalStateException("layer " + layer + " has no zone names"))
                     .id()
                     .getPath());

@@ -44,12 +44,12 @@ public class DrifterPacingTest {
     @GameTest
     public void aRunMeetsAboutOneDrifterAtTheTopAndAFewMoreAtTheBottomAndTheAlarmTriplesIt(GameTestHelper helper) {
         RandomSource random = RandomSource.create(SEED);
-        double[] quiet = new double[Zones.COUNT];
-        double[] alarmed = new double[Zones.COUNT];
+        double[] quiet = new double[Zones.count(Drifters.LAYER)];
+        double[] alarmed = new double[Zones.count(Drifters.LAYER)];
         LOGGER.info(
                 "[drifter-pacing] a pod drilling for {} minutes: placements a run, and the wait between two",
                 RUN_MINUTES);
-        for (int zone = 0; zone < Zones.COUNT; zone++) {
+        for (int zone = 0; zone < Zones.count(Drifters.LAYER); zone++) {
             quiet[zone] = sampledPerRun(zone, false, random);
             alarmed[zone] = sampledPerRun(zone, true, random);
             double expected = TUNING.spawn().perMinute().get(zone) * RUN_MINUTES;

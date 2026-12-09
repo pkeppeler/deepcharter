@@ -89,6 +89,8 @@
   "hud.deepcharter.pod.air_left": "AIR %s S: LEAVE THE WATER",
   "hud.deepcharter.pod.drowning": "DROWNING: LEAVE THE WATER",
   "deepcharter.pod.first_leak_depth": "Cab leaking: your hull's seals don't hold this deep. Leave the water; a better hull seals deeper.",
+  "deepcharter.pod.flooded_below": "Below the Quiet the caverns are flooded, and this cab leaks under that water: a tier %s hull seals it.",
+  "deepcharter.pod.flooded_below_too_deep": "Below the Quiet the caverns are flooded, and this cab leaks under that water: no hull this pod takes seals it.",
   "deepcharter.pod.first_leak_hull": "Cab leaking: under %s%% hull the seals give. Leave the water, then repair it at the colony.",
   "deepcharter.pod.overloaded_loose": "Over LOAD with pack ore: rack it in the hold (%s)",
   "deepcharter.pod.paint.sand": "sand",

@@ -99,7 +99,9 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
             int halfWidth,
             int halfHeight) {
         static final Codec<Cave> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Codec.intRange(1, 3).fieldOf("layer").forGetter(Cave::layer),
+                        Codec.intRange(1, CaveCrateBlock.DEEPEST_LAYER)
+                                .fieldOf("layer")
+                                .forGetter(Cave::layer),
                         Codec.intRange(0, Integer.MAX_VALUE).fieldOf("min_row").forGetter(Cave::minRow),
                         Codec.intRange(0, Integer.MAX_VALUE).fieldOf("max_row").forGetter(Cave::maxRow),
                         Codec.intRange(1, 6).fieldOf("min_crates").forGetter(Cave::minCrates),

@@ -33,7 +33,7 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
         if (kind == StructureKind.KELLS_SHAFT) {
             return shaftOf(in(worldSeed, StructureKind.RAILS, minY, levelHeight, cellX, cellZ, conduit), minY);
         }
-        Zones.Span zone = Zones.span(minY, levelHeight, kind.zone());
+        Zones.Span zone = Zones.span(Zones.count(kind.layer()), minY, levelHeight, kind.zone());
         Zones.Span usable = new Zones.Span(
                 Math.max(zone.low(), minY + tuning.structureFloorMargin()),
                 Math.min(zone.high(), minY + levelHeight - 1 - tuning.structureCeilingMargin()));

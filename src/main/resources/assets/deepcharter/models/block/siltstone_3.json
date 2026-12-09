@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/tinted_cube_column",
+  "textures": {
+    "side": "deepcharter:block/siltstone_3",
+    "end": "deepcharter:block/siltstone_end_3"
+  }
+}

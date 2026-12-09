@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.layer.gen;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -15,17 +17,17 @@ import net.minecraft.world.level.levelgen.material.rule.SequenceRule;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What the campaign's noise fill writes in layer 1's rows instead of its default block (#1472): the strata's rock for a
- * column with unmoved contacts, at each block's own position so a gradient's dither is guessed as it will be laid
- * (#1551). The material rule writes a block over every solid block of layer 1 (the strata, and the breach crust under
- * them), so the fill's choice never reaches the world; a good guess only makes most of those writes a block over the
- * same block, which {@code SurfaceWrites} skips. A row the guess gets wrong (near a moved contact) is written as
- * before. Why and the target: ADR 0108.
+ * What the campaign's noise fill writes in the rows of each layer whose material rule lays strata, instead of its
+ * default block: layer 1's strata (#1472), and layer 3's and layer 4's rock under the beds of the layer above (#2162).
+ * The guess is the strata's rock for a column with unmoved contacts, at each block's own position so a gradient's
+ * dither is guessed as it will be laid (#1551). The material rule writes a block over every solid block of such a band
+ * (the strata, and the breach crust under them), so the fill's choice never reaches the world; a good guess only makes
+ * most of those writes a block over the same block, which {@code SurfaceWrites} skips. A row the guess gets wrong (near
+ * a moved contact) is written as before. Why and the target: ADR 0108.
  */
 public final class StrataPrefill {
     private static final ResourceKey<NoiseGeneratorSettings> CAMPAIGN = ResourceKey.create(
             Registries.NOISE_SETTINGS, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "campaign"));
-    private static final CampaignBands.Band BAND = CampaignBands.LAYER_1;
 
     /** A generator's settings and their prefill, null when they have none. */
     private record Known(
@@ -41,16 +43,20 @@ public final class StrataPrefill {
      */
     private static volatile Known[] known = new Known[0];
 
-    private final StrataRule strata;
-    /** The guess for each row of the band, bottom first; null for a row the guess depends on the position in. */
-    private final @Nullable BlockState[] rows;
+    /** The lowest row any band that prefills covers. */
+    private final int lowest;
+    /**
+     * For each row from {@link #lowest} up through the highest band that prefills, the strata rule of the band the row
+     * is in, or null for a row of no such band (layer 2's): one array read a block, not a walk of the bands.
+     */
+    private final @Nullable StrataRule[] strataOf;
+    /** The guess for each of those rows; null where the guess depends on the position, or where no band prefills. */
+    private final @Nullable BlockState[] uniform;
 
-    private StrataPrefill(StrataRule strata) {
-        this.strata = strata;
-        rows = new BlockState[BAND.height()];
-        for (int i = 0; i < rows.length; i++) {
-            rows[i] = strata.uniformAt(BAND.minY() + i);
-        }
+    private StrataPrefill(int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform) {
+        this.lowest = lowest;
+        this.strataOf = strataOf;
+        this.uniform = uniform;
     }
 
     /** The prefill of a generator's settings: the campaign's, when its material rule holds strata; null otherwise. */
@@ -76,18 +82,40 @@ public final class StrataPrefill {
         if (!settings.is(CAMPAIGN)) {
             return null;
         }
-        StrataRule strata = find(settings.value().materialRule().value());
-        return strata == null ? null : new StrataPrefill(strata);
+        List<CampaignBands.Band> bands = new ArrayList<>();
+        List<StrataRule> rules = new ArrayList<>();
+        for (CampaignBands.Band band : CampaignBands.LAYERS) {
+            StrataRule strata = find(settings.value().materialRule().value(), band);
+            if (strata != null) {
+                bands.add(band);
+                rules.add(strata);
+            }
+        }
+        if (bands.isEmpty()) {
+            return null;
+        }
+        int lowest = bands.stream().mapToInt(CampaignBands.Band::minY).min().orElseThrow();
+        int highest = bands.stream().mapToInt(CampaignBands.Band::maxY).max().orElseThrow();
+        @Nullable StrataRule[] strataOf = new StrataRule[highest - lowest + 1];
+        @Nullable BlockState[] uniform = new BlockState[strataOf.length];
+        for (int i = 0; i < bands.size(); i++) {
+            CampaignBands.Band band = bands.get(i);
+            for (int y = band.minY(); y <= band.maxY(); y++) {
+                strataOf[y - lowest] = rules.get(i);
+                uniform[y - lowest] = rules.get(i).uniformAt(y);
+            }
+        }
+        return new StrataPrefill(lowest, strataOf, uniform);
     }
 
-    private static @Nullable StrataRule find(MaterialRule rule) {
+    private static @Nullable StrataRule find(MaterialRule rule, CampaignBands.Band band) {
         return switch (rule) {
-            case StrataRule strata -> startsIn(strata) ? strata : null;
-            case MaterialRule.HolderHolder holder -> find(holder.holder().value());
-            case ConditionRule condition -> find(condition.thenRun());
+            case StrataRule strata -> startsIn(strata, band) ? strata : null;
+            case MaterialRule.HolderHolder holder -> find(holder.holder().value(), band);
+            case ConditionRule condition -> find(condition.thenRun(), band);
             case SequenceRule sequence -> {
                 for (MaterialRule each : sequence.sequence()) {
-                    StrataRule found = find(each);
+                    StrataRule found = find(each, band);
                     if (found != null) {
                         yield found;
                     }
@@ -99,24 +127,28 @@ public final class StrataPrefill {
     }
 
     /**
-     * Whether {@code strata} is layer 1's: the campaign has one rule for each layer that has strata, and each starts in
-     * its own band.
+     * Whether {@code strata} is {@code band}'s: the campaign has one rule for each layer that has strata, and each
+     * starts in its own band.
      */
-    private static boolean startsIn(StrataRule strata) {
+    private static boolean startsIn(StrataRule strata, CampaignBands.Band band) {
         int top = strata.contacts().getFirst().y();
-        return top >= BAND.minY() && top <= BAND.maxY();
+        return top >= band.minY() && top <= band.maxY();
     }
 
     /**
-     * The block for a solid block at ({@code x}, {@code y}, {@code z}), or null outside the band, where the fill keeps
-     * its default.
+     * The block for a solid block at ({@code x}, {@code y}, {@code z}), or null outside the bands that prefill, where
+     * the fill keeps its default.
      */
     public @Nullable BlockState at(int x, int y, int z) {
-        int row = y - BAND.minY();
-        if (row < 0 || row >= rows.length) {
+        int row = y - lowest;
+        if (row < 0 || row >= strataOf.length) {
             return null;
         }
-        BlockState uniform = rows[row];
-        return uniform != null ? uniform : strata.rockAt(x, y, z, 0);
+        StrataRule strata = strataOf[row];
+        if (strata == null) {
+            return null;
+        }
+        BlockState guess = uniform[row];
+        return guess != null ? guess : strata.rockAt(x, y, z, 0);
     }
 }

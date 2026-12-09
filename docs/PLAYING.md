@@ -4,7 +4,7 @@ Deep Charter is a co-op Minecraft mod in the spirit of Motherload: drive a pod d
 
 You get two files from the host: `deepcharter-friends-{{VERSION}}.mrpack` (the client) and an address to join. The host also runs `deepcharter-server-{{VERSION}}.zip`.
 
-**Start a new world for this version.** The overworld is one tall campaign world: the surface and layers 1 to 3 are bands of one dimension, and a breach is a dig with no teleport. A world made by an earlier version is not opened: see [Old worlds](#old-worlds).
+**Start a new world for this version.** The overworld is one tall campaign world: the surface and layers 1 to 4 are bands of one dimension, and a breach is a dig with no teleport. A world made by an earlier version is not opened: see [Old worlds](#old-worlds).
 
 ## Old worlds
 
@@ -90,7 +90,7 @@ Host only: with the extracted originals in `original_flash_game/extracted/sounds
 
 ## Known issues
 
-- Content is partial: only the surface and layers 1 to 3 exist, with placeholder text, sounds and models. The lore and the creatures are unfinished.
+- Content is partial: only the surface and layers 1 to 4 exist, with placeholder text, sounds and models. The lore and the creatures are unfinished.
 - Sodium and Lithium are speed mods and are not ours. If something looks wrong, remove them from the instance (**Edit, Mods**) and check whether the problem goes away. Say so in your report.
 - Do not add other mods, except the optional one above. Old Sodium add-ons are blocked by it. Iris 1.11.7 now supports Sodium 0.9.2, but only as a dev opt-in, not for friends: see [iris-audit.md](tooling/iris-audit.md).
 - Back up your world before updating the build.

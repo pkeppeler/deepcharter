@@ -40,11 +40,11 @@ public final class DrifterAlarm {
     private static final int TICKS_PER_SECOND = 20;
 
     /**
-     * A third of a layer of a level: the key of one alarm.
+     * A zone of a layer of a level: the key of one alarm.
      *
      * @param dimension the level
      * @param layer     the layer of the band, from 1
-     * @param index     0 for the top third, 2 for the bottom
+     * @param index     0 for the top zone
      */
     public record Zone(ResourceKey<Level> dimension, int layer, int index) {
         /** The zone at {@code y} in {@code level}; empty on the surface and in unbuilt depth. */
@@ -53,10 +53,7 @@ public final class DrifterAlarm {
             if (band.isEmpty() || y < band.get().minY() || y > band.get().maxY()) {
                 return Optional.empty();
             }
-            return Optional.of(new Zone(
-                    level.dimension(),
-                    band.get().layer(),
-                    Zones.index(band.get().minY(), band.get().height(), y)));
+            return Optional.of(new Zone(level.dimension(), band.get().layer(), Zones.index(band.get(), y)));
         }
     }
 

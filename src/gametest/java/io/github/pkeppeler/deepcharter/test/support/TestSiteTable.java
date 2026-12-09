@@ -48,6 +48,8 @@ final class TestSiteTable {
         claim("BandReadersTest", 1, 23511, 23513, 22999, 23001);
         claim("BandReadersTest", 2, 23347, 23357, 22995, 23005);
         claim("BandReadersTest", LAST, 22997, 23003, 22997, 23003);
+        // goto cuts its sealed pocket where the last layer, flooded (#2162), has no dry place to stand.
+        claim("BandReadersTest", LAST, 199998, 200002, 199998, 200002);
 
         row("BlastingChargeTest", 1, 2993, 3023, 64, 7, 5185, 5215);
         claim("BlastingChargeTest", 1, 3441, 3471, 5185, 5215);
@@ -79,7 +81,9 @@ final class TestSiteTable {
         row("BreachCrustMoversTest", 2, 31040, 31056, 32, 10, 31104, 31120);
         row("BreachCrustMoversTest", 3, 31040, 31056, 32, 10, 31136, 31152);
         claim("BreachCrustMoversTest", 3, 31302, 31306, 31110, 31114);
-        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31142, 31146);
+        claim("BreachCrustMoversTest", 4, 31302, 31306, 31142, 31146);
+        row("BreachCrustMoversTest", 4, 31040, 31056, 32, 10, 31168, 31184);
+        claim("BreachCrustMoversTest", UNBUILT, 31302, 31306, 31174, 31178);
 
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
@@ -137,6 +141,9 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9792, 9808);
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
+        claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
+
+        claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
@@ -158,6 +165,7 @@ final class TestSiteTable {
         claim("FarChunksTest", 0, 64000, 64015, 64000, 64015);
         claim("FarChunksTest", 0, 64080, 64095, 64080, 64095);
         claim("FarChunksTest", 0, 64160, 64175, 64160, 64175);
+
         claim("FarChunksTest", 0, 64320, 64335, 64320, 64335);
 
         claim("FeltTest", 1, 11195, 11215, 11195, 11205);
@@ -174,6 +182,7 @@ final class TestSiteTable {
         claim("HandBreakTest", 1, 7696, 10414, 7695, 7705);
         claim("HandBreakTest", 2, 7816, 10633, 7695, 7705);
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
+        claim("HandBreakTest", 4, 7836, 10416, 7695, 7705);
 
         claim("HandDepthTest", 1, 41296, 41307, 41295, 41305);
         claim("HandDepthTest", 1, 41396, 41407, 41295, 41305);
@@ -348,9 +357,10 @@ final class TestSiteTable {
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
-        claim("OreHostTest", 1, 7399, 7412, 3007, 3009);
-        claim("OreHostTest", 2, 7399, 7412, 3015, 3017);
-        claim("OreHostTest", 3, 7399, 7412, 3023, 3025);
+        claim("OreHostTest", 1, 7399, 7414, 3007, 3009);
+        claim("OreHostTest", 2, 7399, 7414, 3015, 3017);
+        claim("OreHostTest", 3, 7399, 7414, 3023, 3025);
+        claim("OreHostTest", 4, 7399, 7414, 3031, 3033);
         claim("OreHostTest", 1, 7024, 7135, 7040, 7135);
 
         claim("OrePlacementTest", 1, 7088, 7103, 2992, 3007);

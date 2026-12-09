@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -72,6 +73,7 @@ public class CampaignTerrainTest {
     private static final String PACKED_SHALE = "deepcharter:packed_shale";
     private static final String GREEN_SHALE = "deepcharter:green_shale";
     private static final String BASALT_CORE = "deepcharter:basalt_core";
+    private static final String SILTSTONE = "deepcharter:siltstone";
     private static final String COLUMNAR_BASALT = "deepcharter:columnar_basalt";
     /** The surface band's blocks: the material rule's, and what the surface's features (#245) place on the ground. */
     private static final Set<String> SURFACE_BLOCKS = Set.of(
@@ -136,7 +138,8 @@ public class CampaignTerrainTest {
         expect(helper, CampaignBands.LAYER_1.minY() == -256 && CampaignBands.LAYER_1.maxY() == -65, "layer 1");
         expect(helper, CampaignBands.LAYER_2.minY() == -512 && CampaignBands.LAYER_2.maxY() == -257, "layer 2");
         expect(helper, CampaignBands.LAYER_3.minY() == -768 && CampaignBands.LAYER_3.maxY() == -513, "layer 3");
-        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -769, "unbuilt depth");
+        expect(helper, CampaignBands.LAYER_4.minY() == -1024 && CampaignBands.LAYER_4.maxY() == -769, "layer 4");
+        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -1025, "unbuilt depth");
         for (int i = 0; i < CampaignBands.ALL.size(); i++) {
             Band band = CampaignBands.ALL.get(i);
             expect(helper, Math.floorMod(band.minY(), 16) == 0, "%s starts on a section edge", band.name());
@@ -284,6 +287,8 @@ public class CampaignTerrainTest {
         expectOnly(helper, found, CampaignBands.LAYER_1, layer1);
         expectOnly(helper, found, CampaignBands.LAYER_2, Set.of(GREEN_SHALE));
         expectOnly(helper, found, CampaignBands.LAYER_3, LAYER_3_BLOCKS);
+        // Layer 4 (#2162): siltstone, layer 3's basalt in its top beds, and the water of its flooded caverns.
+        expectOnly(helper, found, CampaignBands.LAYER_4, Set.of(SILTSTONE, BASALT_CORE, "minecraft:water"));
         // Unbuilt depth is plain rock, the rock of the last layer.
         expectOnly(helper, found, CampaignBands.UNBUILT, Set.of(GREEN_SHALE));
         expect(
@@ -300,6 +305,12 @@ public class CampaignTerrainTest {
                         .containsAll(Set.of(BASALT_CORE, COLUMNAR_BASALT)),
                 "layer 3 has no basalt core or no columns: %s",
                 found.get(CampaignBands.LAYER_3.name()));
+        expect(
+                helper,
+                found.getOrDefault(CampaignBands.LAYER_4.name(), Set.of())
+                        .containsAll(Set.of(SILTSTONE, "minecraft:water")),
+                "layer 4 has no siltstone or no water: %s",
+                found.get(CampaignBands.LAYER_4.name()));
         expect(
                 helper,
                 found.getOrDefault(CampaignBands.SURFACE.name(), Set.of()).contains("deepcharter:regolith"),
@@ -344,8 +355,8 @@ public class CampaignTerrainTest {
         }
         for (int number = 1; number <= CampaignBands.LAYERS.size(); number++) {
             Band layer = CampaignBands.layer(number);
-            for (int zone = 0; zone < Zones.COUNT; zone++) {
-                Zones.Span span = Zones.span(layer.minY(), layer.height(), zone);
+            for (int zone = 0; zone < Zones.count(number); zone++) {
+                Zones.Span span = TestLayers.zoneSpan(layer, zone);
                 // A cell is 4 blocks, judged by its middle, so a zone edge inside a cell is off by up to 2
                 // blocks (ZoneBiomeSource).
                 for (int y : new int[] {span.low() + 2, (span.low() + span.high()) / 2, span.high() - 2}) {
@@ -365,7 +376,7 @@ public class CampaignTerrainTest {
                 }
             }
         }
-        for (int y : new int[] {CampaignBands.UNBUILT.minY(), -1000, CampaignBands.UNBUILT.maxY()}) {
+        for (int y : new int[] {CampaignBands.UNBUILT.minY(), -1500, CampaignBands.UNBUILT.maxY()}) {
             expect(
                     helper,
                     biomeAt(level, column.atY(y)).equals("deepcharter:unbuilt_depth"),
@@ -393,14 +404,18 @@ public class CampaignTerrainTest {
                 ChunkAccess chunk = level.getChunk(chunkX, chunkZ);
                 for (int index = 0; index < chunk.getSectionsCount(); index++) {
                     var section = chunk.getSection(index);
-                    // Layer 1's shafts are the one place a vanilla block (their ladders and candle stubs) is generated.
-                    boolean claim = bandOf(chunk.getSectionYFromSectionIndex(index) << 4) == CampaignBands.LAYER_1;
+                    // Layer 1's shafts are the one place a vanilla block (their ladders and candle stubs) is generated,
+                    // and layer 4's caverns the one place water is (#2162).
+                    Band sectionBand = bandOf(chunk.getSectionYFromSectionIndex(index) << 4);
+                    boolean claim = sectionBand == CampaignBands.LAYER_1;
+                    boolean drowned = sectionBand == CampaignBands.LAYER_4;
                     section.maybeHas(state -> {
                         String id =
                                 BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                         if (id.startsWith("minecraft:")
                                 && !FLUIDS_AND_AIR.contains(id)
-                                && !(claim && CLAIM_SHAFT_BLOCKS.contains(id))) {
+                                && !(claim && CLAIM_SHAFT_BLOCKS.contains(id))
+                                && !(drowned && id.equals("minecraft:water"))) {
                             vanilla.add(id);
                         }
                         return false;
@@ -442,9 +457,13 @@ public class CampaignTerrainTest {
         JsonElement density = settings.getAsJsonObject("noise_router").get("final_density");
         List<String> ranges = new ArrayList<>();
         collectRanges(density, ranges);
+        // Layers 1 and 2 each have a layer dimension; the deeper layers do not.
+        int withDimensions = 2;
         // The layers' terms are evaluated only below the surface band's floor (range_choice picks one branch), so a
         // column of the surface band pays for none of their noise. Below it the density picks layers 1 and 2's shared
-        // profile above layer 3's top and layer 3's own below (#972); the three after that pick between layers 1 and 2.
+        // profile above layer 3's top and the deeper bands' own below (#972); the three after that pick between layers
+        // 1 and 2. Below layer 3's top each band's term is a y_band of its own rows (#2162, ADR 0136): layer 3's, layer
+        // 4's and unbuilt depth's.
         List<String> expectedRanges = new ArrayList<>();
         expectedRanges.add(CampaignBands.UNBUILT.minY() + ".." + CampaignBands.SURFACE.minY());
         expectedRanges.add(CampaignBands.LAYER_3.topExclusive() + ".." + CampaignBands.SURFACE.minY());
@@ -455,16 +474,31 @@ public class CampaignTerrainTest {
                 "the density picks between the layers by %s, found %s",
                 expectedRanges,
                 ranges);
+        List<String> bands = new ArrayList<>();
+        collectYBands(density, bands);
+        List<String> expectedBands = new ArrayList<>();
+        for (int number = withDimensions + 1; number <= CampaignBands.lastLayer(); number++) {
+            expectedBands.add(range(CampaignBands.layer(number)));
+        }
+        expectedBands.add(CampaignBands.UNBUILT.minY() + ".." + CampaignBands.UNBUILT.topExclusive());
+        expect(
+                helper,
+                new TreeSet<>(bands).equals(new TreeSet<>(expectedBands)),
+                "the deep bands' terms are gated by y_band to %s, found %s",
+                expectedBands,
+                bands);
         Set<Integer> gradients = new TreeSet<>();
         collectGradientCoordinates(density, gradients);
         Set<Integer> expectedGradients =
                 new TreeSet<>(List.of(CampaignBands.SURFACE.minY() - 4, CampaignBands.SURFACE.minY()));
-        // Layers 1 and 2 each have a layer dimension, whose noise settings hold the profile the band moves. Layer 3
-        // has its profile only in the campaign world (#972): its gradients must lie in its band.
-        int withDimensions = 2;
+        // Layers 1 and 2 each have a layer dimension, whose noise settings hold the profile the band moves. Layers 3
+        // and 4 have their profiles only in the campaign world (#972, #2162): their gradients must lie in their bands.
         for (int y : gradients) {
-            if (y >= CampaignBands.LAYER_3.minY() && y < CampaignBands.LAYER_3.topExclusive()) {
-                expectedGradients.add(y);
+            for (int number = withDimensions + 1; number <= CampaignBands.lastLayer(); number++) {
+                Band band = CampaignBands.layer(number);
+                if (y >= band.minY() && y < band.topExclusive()) {
+                    expectedGradients.add(y);
+                }
             }
         }
         for (int number = 1; number <= withDimensions; number++) {
@@ -675,6 +709,24 @@ public class CampaignTerrainTest {
             object.entrySet().forEach(entry -> collectRanges(entry.getValue(), out));
         } else if (node.isJsonArray()) {
             node.getAsJsonArray().forEach(element -> collectRanges(element, out));
+        }
+    }
+
+    /**
+     * The rows of every outermost {@code deepcharter:y_band} in a density function, as {@code min..max_exclusive}: a
+     * band's own gates inside it (layer 4's zones) are its business, not the band table's.
+     */
+    private static void collectYBands(JsonElement node, List<String> out) {
+        if (node.isJsonObject()) {
+            JsonObject object = node.getAsJsonObject();
+            if (object.has("type") && object.get("type").getAsString().equals("deepcharter:y_band")) {
+                out.add(object.get("min_inclusive").getAsInt() + ".."
+                        + object.get("max_exclusive").getAsInt());
+                return;
+            }
+            object.entrySet().forEach(entry -> collectYBands(entry.getValue(), out));
+        } else if (node.isJsonArray()) {
+            node.getAsJsonArray().forEach(element -> collectYBands(element, out));
         }
     }
 

@@ -23,7 +23,8 @@ public final class OreBlock extends Block {
         GREEN_SHALE(LayerBlocks.GREEN_SHALE),
         BASALT_CORE(LayerBlocks.BASALT_CORE),
         HARDPAN(LayerBlocks.HARDPAN),
-        BLACK_SHALE(LayerBlocks.BLACK_SHALE);
+        BLACK_SHALE(LayerBlocks.BLACK_SHALE),
+        SILTSTONE(LayerBlocks.SILTSTONE);
 
         private static final Host[] VALUES = values();
 
