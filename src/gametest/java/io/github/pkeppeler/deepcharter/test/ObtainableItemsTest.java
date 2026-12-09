@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -493,9 +494,15 @@ public class ObtainableItemsTest {
         Set<Identifier> unknownSteps = new TreeSet<>(HandbookTriggers.OPENS_LAYER.keySet());
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
-        // Where each chassis is first met: the hangar console issues a Mole in the colony, and a Prospector lies
-        // wrecked at its site.
-        Map<String, Integer> met = Map.of(Chassis.MOLE.id(), colony, Chassis.PROSPECTOR.id(), prospectorLayer);
+        // Where each chassis is first met: the hangar console issues a Mole in the colony, a Prospector lies wrecked
+        // at its site, and the Badger at its shrine in the Quiet.
+        Map<String, Integer> met = Map.of(
+                Chassis.MOLE.id(),
+                colony,
+                Chassis.PROSPECTOR.id(),
+                prospectorLayer,
+                Chassis.BADGER.id(),
+                BadgerShrine.LAYER);
         restores.forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
             Integer layer = met.get(chassis);
             expect(
@@ -1090,7 +1097,15 @@ public class ObtainableItemsTest {
             List.of(),
             // Carves a crate cave and sets our deep crates on its floor (#1653), in every layer.
             "deepcharter:crate_cave",
-            List.of(LayerBlocks.CAVE_CRATE));
+            List.of(LayerBlocks.CAVE_CRATE),
+            // The Badger's shrine (#2164), once in layer 3's Quiet: the kneeling shapes, the prayer cards, the
+            // glowcaps and the offering of the restore's catalyst ore.
+            "deepcharter:badger_shrine",
+            List.of(
+                    LayerBlocks.KNEELING_SHAPE,
+                    LayerBlocks.PRAYER_CARD,
+                    LayerBlocks.GLOWCAP,
+                    BadgerShrine.offering().getBlock()));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by

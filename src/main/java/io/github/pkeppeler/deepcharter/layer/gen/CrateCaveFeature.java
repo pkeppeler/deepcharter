@@ -169,7 +169,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
      * The band of {@code layer} in this level: a band of a campaign world, or the whole of a layer dimension that is
      * that layer; empty where the level has no such layer.
      */
-    private static Optional<Band> bandOf(WorldGenLevel level, ChunkGenerator generator, int layer) {
+    static Optional<Band> bandOf(WorldGenLevel level, ChunkGenerator generator, int layer) {
         if (generator.getBiomeSource() instanceof BandBiomeSource source) {
             return layer <= source.layers().size()
                     ? Optional.of(LayerChain.layerBand(generator, level, layer, "A crate cave"))

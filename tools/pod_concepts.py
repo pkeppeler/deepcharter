@@ -1714,6 +1714,129 @@ def prospector():
     return m
 
 
+# The Badger (#2164): the third rung, 3.9 blocks wide and 2.9 tall, a 4 x 3 bore. Heavier and more like a locomotive than the Prospector
+# (art direction, section 3): a long low hull on five-wheeled treads, an armoured prow ahead of the cab that carries the drill's yoke, so
+# the drill leads the pod, an engine deck behind the cab with a tall stack and a short one, and one wide cab for three. The pilot sits on
+# the left, the navigator on the right and the operator between them, each a rider's shoulders apart (BADGER_SEATS, the pilot's first;
+# PodRegistry has the same numbers). Its cones are scaled to the wider bore, each as far as a cone and the one-block lead allow.
+BADGER_BORE = 32
+BADGER_HEIGHT = 46.4
+BADGER_HALF = 26
+BADGER_SILL = 17
+BADGER_DECK = 33
+BADGER_SEATS = ((16, 14), (-16, 14), (0, 14))
+BADGER_RIG = Rig(-48, axis_y=22, back_z=-10, yoke_x=18)
+BADGER_SCALES = {"tricone": (1.5, 1.6), "stacked": (1.5, 1.6), "fluted": (1.4, 1.4), "cluster": (1.5, 1.5)}
+
+
+def badger_body(m):
+    """The Badger's hull: a bevelled lower hull to the cab's floor, the tub's dash, rim and back to the sill, one glazed cab across three
+    seats with a pillar between each two and two side windows a side, a deck and a roof with a hatch over each seat, the prow ahead of the
+    cab that the yoke hangs from, side tanks, an engine deck behind the cab with two stacks, a rotor on a mast, brow lamps on arms, and
+    treads with five wheels a side under fenders."""
+    half, sill, deck = BADGER_HALF, BADGER_SILL, BADGER_DECK
+    front, back = 0, 25
+    body = m.bone("body")
+    bevelled_box(body, -half, 9, front, half, 16, back, 3, core_top=CAB_FLOOR)
+    # The dash, the rim down each side and the back of the tub.
+    body.box(-half, CAB_FLOOR, front + 3, half, sill, front + 5, "paint")
+    body.box(-half, 16, front, half, sill, front + 3, "paint")
+    for x0, x1 in ((-half, -half + 1), (half - 1, half)):
+        body.box(x0, CAB_FLOOR, front + 5, x1, sill, back - 6, "paint")
+    body.box(-half, CAB_FLOOR, back - 6, half, sill, back - 3, "paint")
+    body.box(-half, 16, back - 3, half, sill, back, "paint")
+    body.box(-half - 0.5, 14, front - 0.5, half + 0.5, 15, front + 5.5, "trim")
+    for x0, x1 in ((-half - 0.5, -half + 0.5), (half - 0.5, half + 0.5)):
+        body.box(x0, 14, front + 5.5, x1, 15, back - 5.5, "trim")
+    body.box(-half - 0.5, 14, back - 5.5, half + 0.5, 15, back + 0.5, "trim")
+    # The back wall, a seat back for each seat, the deck and the roof.
+    body.box(-half, sill, back - 2, half, deck, back, "paint")
+    for x, z in BADGER_SEATS:
+        seat_back(body, x, z, 8)
+    body.box(-half - 1, deck, front - 1, half + 1, deck + 1, back + 1, "trim")
+    bevelled_box(body, -half + 4, deck + 1, front + 3, half - 4, deck + 6, back - 3, 2)
+    body.box(-half + 2, 8, front + 2, half - 2, 9, back - 2, "iron")
+    canopy = m.bone("canopy", "body")
+    # The windscreen across the three seats, a pillar between each two; two windows a side, a pillar between them.
+    canopy.box(-half + 2, sill, front - 1, half - 2, deck - 1, front, "pane")
+    canopy.box(-half + 2, deck - 1, front - 1.5, half - 2, deck, front + 0.5, "brass")
+    canopy.box(-half + 2, sill - 1, front - 1.5, half - 2, sill, front + 0.5, "brass")
+    for x in (-8.5, 7.5):
+        canopy.box(x, sill, front - 1.5, x + 1, deck - 1, front - 0.5, "brass")
+    for sx in (-1, 1):
+        x0, x1 = (half, half + 1) if sx > 0 else (-half - 1, -half)
+        for z0, z1 in ((front + 4, front + 11), (front + 15, back - 3)):
+            canopy.box(x0, sill, z0, x1, deck - 1, z1, "pane")
+        canopy.box(x0 - 0.5, deck - 1, front + 3.5, x1 + 0.5, deck, back - 2.5, "brass")
+        canopy.box(x0 - 0.5, sill - 1, front + 3.5, x1 + 0.5, sill, back - 2.5, "brass")
+        canopy.box(x0 - 0.5, sill, front + 11, x1 + 0.5, deck - 1, front + 15, "brass")
+        canopy.box(x0 - 0.5, sill, front + 3.5, x1 + 0.5, deck - 1, front + 4.5, "brass")
+        canopy.box(x0 - 0.5, sill, back - 3.5, x1 + 0.5, deck - 1, back - 2.5, "brass")
+        # The front corner of the cab, solid plate between the windscreen and the first side window.
+        body.box(x0, sill, front, x1, deck, front + 3, "paint")
+    for (x, z), seat in zip(BADGER_SEATS, ("seat_pilot", "seat_navigator", "seat_operator")):
+        m.bone(seat, "body", (x, SEAT_FEET, z))
+    hatch = m.bone("hatch", "body")
+    for x, _ in BADGER_SEATS:
+        hatch.box(x - 3, deck + 6, 10.5, x + 3, deck + 7, 15.5, "brass")
+    # The prow: an armoured nose ahead of the cab, under the windscreen's sill, that carries the yoke; a hazard band across its brow.
+    prow = m.bone("hull_prow", "body")
+    bevelled_box(prow, -20, 9, -7, 20, 18, front + 1, 2)
+    prow.box(-20.5, 17, -7.5, 20.5, 18, -5.5, "hazard")
+    prow.box(-14, 10, -7.5, 14, 14, -6.5, "grille")
+    lamps = m.bone("lamps", "body")
+    for sx in (-1, 1):
+        # An arm bolted to the cab's front corner, and a post on its end that carries the lamp, outboard of the cone.
+        lamps.box(min(sx * half, sx * 29), 27, front + 1, max(sx * half, sx * 29), 29, front + 3, "frame")
+        lamps.box(sx * 28 - 1, 29, front + 1, sx * 28 + 1, 35, front + 3, "frame")
+        caged_lamp(lamps, sx * 28, 38.5, front)
+    for side, x0, x1 in (("l", half, half + 4), ("r", -half - 4, -half)):
+        tank = m.bone(f"tank_{side}", "body")
+        tank.box(x0, 11, front + 6, x1, 16, back - 5, "tank")
+        tank.box(x0 + 0.5, 12, front + 5, x1 - 0.5, 15, front + 6, "brass")
+    # The engine deck behind the cab, its grille facing back, and two stacks on it: a tall one and a short one.
+    engine = m.bone("hull_engine", "body")
+    bevelled_box(engine, -half + 2, 9, back, half - 2, 26, 31, 2)
+    engine.box(-16, 13, 31, 16, 23, 32, "grille")
+    exhaust = m.bone("exhaust", "body")
+    exhaust.box(-18, 26, 26, -13, deck + 9, 31, "exhaust")
+    exhaust.box(-18.5, deck + 9, 25.5, -12.5, deck + 10, 31.5, "frame")
+    exhaust.box(13, 26, 26, 18, deck + 6, 31, "exhaust")
+    exhaust.box(12.5, deck + 6, 25.5, 18.5, deck + 7, 31.5, "frame")
+    for x in (-5, 4):
+        exhaust.box(x, deck + 6, 22, x + 1, deck + 8, 23, "frame")
+        exhaust.box(x - 0.5, deck + 8, 21.5, x + 1.5, deck + 9, 23.5, "trim")
+    mast = m.bone("mast", "body")
+    mast.box(-1, deck + 6, 17, 1, deck + 10, 19, "frame")
+    hub = deck + 11
+    rotor = m.bone("rotor", "mast", (0, hub, 18))
+    rotor.box(-1.5, hub - 1, 16.5, 1.5, hub + 1, 19.5, "brass")
+    blade_l = m.bone("blade_l", "rotor", (2, hub, 18))
+    blade_l.box(2, hub - 0.5, 17, 22, hub + 0.5, 19, "paint")
+    blade_l.box(22, hub - 0.5, 17, 25, hub + 0.5, 19, "trim")
+    blade_r = m.bone("blade_r", "rotor", (-2, hub, 18))
+    blade_r.box(-22, hub - 0.5, 17, -2, hub + 0.5, 19, "paint")
+    blade_r.box(-25, hub - 0.5, 17, -22, hub + 0.5, 19, "trim")
+    wheels = ((-3, 6), (5, 6), (13, 5), (21, 5), (29, 6))
+    track(m, "l", "body", half, 31, -8, 32, 9, wheels)
+    track(m, "r", "body", -31, -half, -8, 32, 9, wheels)
+    fender = m.bone("fender", "body")
+    fender.box(half - 1, 9, -9, 31, 10, 32, "paint")
+    fender.box(-31, 9, -9, -half + 1, 10, 32, "paint")
+    fender.box(30, 10, -9, 31, 11, 32, "trim")
+    fender.box(-31, 10, -9, -30, 11, 32, "trim")
+
+
+def badger():
+    """The Badger: wider and heavier than the Prospector, three seats abreast, an armoured prow and the widest cutter head."""
+    m = Model("badger", bore=BADGER_BORE, height=BADGER_HEIGHT, texture=512)
+    badger_body(m)
+    cone_mount(m, BADGER_RIG)
+    for name, build_cutter in CUTTERS.items():
+        build_cutter(m, BADGER_RIG.scaled(*BADGER_SCALES[name]), "_" + name)
+    return m
+
+
 # The rescue tug (#1627): one block wide and two long, 1.9 tall, for one seated pilot and no drill. Its hitbox is square, 0.95 blocks a
 # side (an entity's box does not turn with it), so the nose and the tail stand half a block past it; the model keeps within the 1 x 2
 # footprint. An open tub: the pilot's head rises over the roll bar, as a rider's does in a boat.
@@ -1778,7 +1901,7 @@ def tug():
     return m
 
 
-PODS = {"mole": mole, "prospector": prospector, "tug": tug}
+PODS = {"mole": mole, "prospector": prospector, "badger": badger, "tug": tug}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1787,6 +1910,18 @@ PODS = {"mole": mole, "prospector": prospector, "tug": tug}
 
 SOOT = (22, 20, 19)
 EMBER = (104, 60, 28)
+# The Badger's wreck has grown into a shrine in the Quiet (#2164): drained of colour to the zone's grey with its cold violet edge, and grown
+# over from the ground up with a pale growth that carries the Quiet's cold glints.
+QUIET_GREY = (64, 62, 72)
+GROWTH = (132, 140, 122)
+GROWTH_GLOW = (120, 224, 214)
+# How each pod's wreck is worn: the Mole's is derelict, the Badger's overgrown, every other scorched.
+WEAR = {"mole": "derelict", "badger": "overgrown"}
+
+
+def wear_of(name):
+    """How the wreck of the pod called name is weathered."""
+    return WEAR.get(name, "scorched")
 
 
 def wear_face(canvas, face, rng, kind):
@@ -1803,6 +1938,10 @@ def wear_face(canvas, face, rng, kind):
                 rgb = tuple(round(c * 0.72) for c in rgb)
                 if rng.random() < 0.1 or (face.side and (face.x + i) % 7 == 0 and low > 0.4):
                     rgb = mix(rgb, RUST, 0.5)
+            elif kind == "overgrown":
+                rgb = mix(rgb, QUIET_GREY, 0.6)
+                if rng.random() < 0.12 + 0.5 * low * low:
+                    rgb = mix(rgb, GROWTH, 0.55 + 0.25 * rng.random())
             else:
                 rgb = mix(rgb, SOOT, 0.5 + 0.3 * low)
                 if rng.random() < 0.05:
@@ -1811,9 +1950,21 @@ def wear_face(canvas, face, rng, kind):
 
 
 def wreck_glow(model, glow, kind):
-    """A derelict pod is dark. A scorched one has one lamp still lit: the first lens, and nothing else."""
+    """A derelict pod is dark. A scorched one has one lamp still lit: the first lens, and nothing else. An overgrown one has no lamp
+    lit, only the cold glints of the growth on its painted plates."""
     wreck = Canvas(model.texture)
     if kind == "derelict":
+        return wreck
+    if kind == "overgrown":
+        rng = random.Random(f"glints:{model.name}")
+        for _, cube in model.cubes():
+            if cube.material != "paint":
+                continue
+            for face in faces_of(cube):
+                for j in range(face.h):
+                    for i in range(face.w):
+                        if rng.random() < 0.015:
+                            wreck.set(face.x + i, face.y + j, GROWTH_GLOW, 190)
         return wreck
     lens_cubes = [cube for bone, cube in model.cubes() if cube.material == "lens"]
     if not lens_cubes:
@@ -1907,7 +2058,7 @@ def build(name, model_dir, texture_dir):
         texture_dir / f"{name}_glowmask.png": glow.png(),
     }
     if name in PODS:
-        kind = "derelict" if name == "mole" else "scorched"
+        kind = wear_of(name)
         worn, _ = paint_model(model, kind)
         files[texture_dir / f"{name}_paint.png"] = paint_mask(model, base).png()
         files[texture_dir / f"{name}_hot.png"] = hot_mask(model, base).png()

@@ -18,6 +18,11 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     public static final Chassis MOLE = new Chassis("mole", 1, 2, 1.9f, 2.9f);
     // 2.9 x 2.9 so that a 3 x 3 bore clears it. The pilot's seat, then the navigator's.
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
+    /**
+     * The Badger (#2164): 3.9 wide and 2.9 tall, so a 4 x 3 bore, the next rung of the bore-width ladder (ADR 0043)
+     * and under the colony's 4 x 4 doors. The pilot's seat, the navigator's, then the operator's.
+     */
+    public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f);
 
     /**
      * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
@@ -27,8 +32,8 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
      */
     public static final Chassis TUG = new Chassis("tug", 1, 3, 0.95f, 1.9f);
 
-    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR);
-    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, TUG);
+    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER);
+    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, TUG);
 
     /**
      * Every working chassis the game ships: the ones with a hangar price and a place in the handbook. The rescue tug

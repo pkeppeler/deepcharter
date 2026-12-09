@@ -212,8 +212,10 @@ message.deepcharter.terminal.in_reach.closer  Ore Processor, Repair Station | Fu
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
-deepcharter.hangar.refusal.missing_catalyst  1 | @item.deepcharter.einsteinium
-deepcharter.hangar.refusal.missing_money_and_catalyst  2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
+deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.crewmate_held  WWWWWWWWWWWWWWWW
 deepcharter.hangar.refusal.mole_writing_off  20
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2

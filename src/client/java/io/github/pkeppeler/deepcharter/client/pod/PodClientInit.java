@@ -23,6 +23,7 @@ public final class PodClientInit {
         SonarKeys.register();
         LooseOreTooltip.init();
         SonarHud.init();
+        OperatorHud.init();
         SonarMarksHud.init();
     }
 }

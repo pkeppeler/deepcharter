@@ -18,11 +18,15 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -34,6 +38,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The online screen of the hangar console: assemble the player's one Mole from four parts, restore or scrap the wreck
@@ -157,15 +163,17 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
         HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
+        HangarTuning.RestoreCost badger = tuning.restoreCost(Chassis.BADGER);
+        HangarTuning.Catalyst badgerCatalyst = badger.catalyst().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(mole.money()),
                         Money.format(prospector.money()),
                         catalyst.count(),
-                        OreRegistry.stack(catalyst.ore())
-                                .getHoverName()
-                                .getString()
-                                .toUpperCase(Locale.ROOT))
+                        oreName(catalyst),
+                        Money.format(badger.money()),
+                        badgerCatalyst.count(),
+                        oreName(badgerCatalyst))
                 .getString();
         HangarView hangar = view.feature(HangarView.class).orElse(HangarView.noMole(HangarView.PaintOffer.NO_POD));
         Optional<HangarView.Crewmate> target = target(hangar);
@@ -241,7 +249,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_HEIGHT,
                         restore,
                         button -> send(HangarTerminal.RESTORE_WRECK))
-                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK))));
+                .about(restoreAbout()));
         addRenderableWidget(new CrtButton(
                         left + assembleWidth + restoreWidth + 2 * GAP,
                         upperY,
@@ -479,5 +487,48 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+    }
+
+    /** A catalyst ore's name as the price line writes it, in capitals. */
+    private static String oreName(HangarTuning.Catalyst catalyst) {
+        return OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * The restore button's tooltip: what it does, and when the wreck the console would restore is a Badger, what a
+     * Badger is (#2164), since no other screen says. The nearest wreck in the console's reach is the one the server
+     * restores; the client finds it among the pods it has loaded, and the line is left out when it finds none.
+     */
+    private Component restoreAbout() {
+        Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
+        if (minecraft == null || minecraft.level == null) {
+            return about;
+        }
+        Vec3 console = Vec3.atCenterOf(view.pos());
+        double reach = HangarTuning.DEFAULT.wreckRadius();
+        // entity-query: a tooltip line; the console's reach is in the chunks round the player at it, and a miss only
+        // leaves the line out
+        Optional<PodEntity> nearest = minecraft
+                .level
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        new AABB(view.pos()).inflate(reach),
+                        pod -> Wrecks.isWreck(pod) && pod.position().distanceTo(console) <= reach)
+                .stream()
+                .min(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)));
+        if (nearest.isEmpty() || !nearest.get().chassis().equals(Chassis.BADGER)) {
+            return about;
+        }
+        Chassis badger = Chassis.BADGER;
+        int faster = Math.round((1f - BadgerTuning.DEFAULT.drillTimeShare()) * 100);
+        return Component.empty()
+                .append(about)
+                .append(" ")
+                .append(Component.translatable(
+                        "screen.deepcharter.hangar.about.restore_badger",
+                        badger.seats(),
+                        badger.tierCap(),
+                        badger.boreWidth(),
+                        faster));
     }
 }

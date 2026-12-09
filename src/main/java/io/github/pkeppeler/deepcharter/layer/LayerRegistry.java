@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.BadgerShrineFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.CaveOreFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
@@ -49,6 +50,7 @@ public final class LayerRegistry {
         ClaimShaftFeature.register();
         CaveOreFeature.register();
         CrateCaveFeature.register();
+        BadgerShrineFeature.register();
         StrataRule.register();
         NarrowCaveFunction.register();
         YBandFunction.register();
