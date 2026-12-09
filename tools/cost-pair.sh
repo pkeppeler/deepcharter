@@ -187,13 +187,7 @@ else
   done
 fi
 tree=$out/base-tree
-# put_status <text>: a temp file renamed into place, so a reader never sees it empty and a planted link is replaced.
-put_status() {
-  local tmp
-  tmp=$(mktemp "$out/status.XXXXXX")
-  echo "$1" >"$tmp"
-  mv -f "$tmp" "$out/status"
-}
+put_status() { echo "$1" | put "$out/status"; } # a reader never sees the status empty
 # shellcheck source=lib/child-group.sh
 source "$here/tools/lib/child-group.sh"
 # shellcheck disable=SC2329 # the EXIT trap runs it; shellcheck misses that past the final exit
