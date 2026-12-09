@@ -6,7 +6,10 @@
 # the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
 # script's PID, then the exit code from the EXIT trap, a signal's code after TERM, `running` left with a dead PID
 # after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
-# once, and a reused or planted (dangling symlink) status or pool file refused. It runs in a temp git repo whose
+# once, and a reused or planted (dangling symlink) status or pool file refused. Resume (#2180): a run killed in pair 3
+# resumes with pairs 1 and 2 kept, the half-finished pair 3 dropped from both pools and measured again with pair 4, and
+# the usual body line; a torn ledger line is ignored; a resume whose branch sha or N differs, of a dirty tree, of a dir
+# with no run record or of a run still alive is refused and leaves <dir> as it was. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -39,6 +42,7 @@ cp "$tools/../.python-version" "$repo/"
 # pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing. STUB_LOADED
 # lists the run numbers (1 = the first run of the session) whose cost-run line says LOADED. STUB_STATUS_SEEN names a
 # file the first run writes its parent's PID and the status file to; STUB_SIGNAL sends that signal to the parent.
+# STUB_KILL_AT names a run number that KILLs the parent once its reading is written, as a lost container would.
 # STUB_SLEEP makes the run sleep that many seconds in a child of its own, whose PID goes to STUB_SLEEP_PID.
 cat >"$repo/tools/cost-run.sh" <<'S'
 #!/usr/bin/env bash
@@ -60,6 +64,7 @@ verdict=quiet
 echo "[cost-run] worlds: $2 rounds, run 1 of 1, foreign CPU peak 1% ($verdict), exit 0"
 [[ ${STUB_NO_READINGS:-} == "$side" ]] && exit 4
 echo "reading $n" >> "$DEEPCHARTER_CAMPAIGN_COST_POOL"
+[[ ${STUB_KILL_AT:-} == "$n" ]] && kill -KILL "$PPID"
 [[ ${STUB_FAIL_TREE:-} == "$side" ]] && exit 1
 exit 0
 S
@@ -204,6 +209,72 @@ if kill -0 "$parent" 2>/dev/null; then check "and that PID is gone: the run died
 rm -f "$work/seen"
 git -C "$repo" worktree remove --force "$work/pools/base-tree" 2>/dev/null || true
 git -C "$repo" worktree prune
+
+# Resume: run 5 (pair 3's base run) writes its reading and the script dies, so pair 3 is half finished.
+STUB_KILL_AT=5 run 0 --pairs 4
+same "the killed run ends with the KILL's status" "$status" 137
+same "the run record holds what makes it resumable" "$(tr '\n' '|' <"$work/pools/run")" \
+  "base $base_sha|branch $branch_sha|pairs 4|rounds 6|worlds $(sed -n 3p "$work/log" | cut -d' ' -f3-12)|"
+same "the ledger lists the two whole pairs" "$(tr '\n' '|' <"$work/pools/pairs")" "1 1 1|2 2 2|"
+printf '3 3' >>"$work/pools/pairs"
+resume() { # resume <args...>: --resume the pools dir as it stands; sets status
+  status=0
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --resume "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
+}
+refused() { # refused <description> <text the refusal names>: the last resume refused, and the pools are as they were
+  same "$1: refused" "$status" 2
+  has "$1: names it" "$2"
+  same "$1: the pools are untouched" "$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)" "$kept"
+}
+kept=$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)
+resume --pairs 6
+refused "a resume with another N" "pairs was '4', this command's is '6'"
+gitc commit --quiet --allow-empty -m moved
+resume --pairs 4
+refused "a resume on another branch sha" "branch was '$branch_sha'"
+gitc reset --quiet --hard HEAD~1
+echo dirty >"$repo/side"
+resume --pairs 4
+refused "a resume of a dirty tree" "uncommitted changes"
+echo branch >"$repo/side"
+bash -c 'sleep 30; :' cost-pair.sh &
+live=$!
+cp "$work/pools/status" "$work/status.died"
+echo "running $live 2026-12-08T00:00:00Z" >"$work/pools/status"
+kept=$(cat "$work/pools/base.tsv" "$work/pools/branch.tsv" "$work/pools/status" | cksum)
+resume --pairs 4
+refused "a resume of a run still alive" "still going (PID $live"
+kill "$live"
+wait "$live" 2>/dev/null || true
+mv "$work/status.died" "$work/pools/status"
+mkdir -p "$work/norecord"
+status=0
+STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --resume "$work/norecord" --pairs 4 >"$work/out" 2>&1 || status=$?
+same "a dir with no run record is refused" "$status" 2
+has "and says so" "holds no run record"
+status=0
+STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --out "$work/pools" --resume "$work/pools" >"$work/out" 2>&1 || status=$?
+same "--out with --resume is a usage error" "$status" 2
+
+before=$(wc -l <"$work/log")
+resume --pairs 4
+same "the resume ends within" "$status" 0
+has "it keeps pairs 1 and 2 and drops the half pair's base line" \
+  "pairs 1 to 2 kept; dropped 1 base and 0 branch lines of a half-finished pair"
+same "both trees build again, then only pairs 3 and 4 run, in A B B A order" \
+  "$(tail -n +$((before + 1)) "$work/log" | cut -d' ' -f1 | tr '\n' ' ')" "build build base branch branch base "
+same "the half pair's reading is gone and both pools hold four whole pairs" \
+  "$(tr '\n' ' ' <"$work/pools/base.tsv")|$(tr '\n' ' ' <"$work/pools/branch.tsv")" \
+  "reading 1 reading 4 reading 6 reading 9 |reading 2 reading 3 reading 7 reading 8 "
+same "the ledger lists four pairs, the torn line gone" "$(cut -d' ' -f1 "$work/pools/pairs" | tr '\n' ' ')" "1 2 3 4 "
+has "it ends with the usual body line" \
+  "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, 4 pairs against ${base_sha:0:12}"
+same "and the status says 0" "$(ended)" 0
+same "and the worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+before=$(wc -l <"$work/log")
+resume --pairs 4
+same "a resume of an ended run judges it again" "$status" 0
+same "and runs nothing" "$(tail -n +$((before + 1)) "$work/log" | grep -vc '^build')" 0
 
 echo dirty >"$repo/side"
 run 0 --pairs 2

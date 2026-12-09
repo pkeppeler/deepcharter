@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir>] [<world>...]
+# Usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir> | --resume <dir>] [<world>...]
 #
 # The campaign cost gate (ADR 0124, amending ADR 0086): measures this checkout (the branch) and its merge base with <ref>
 # (default origin/main, fetched first) in one session on this machine, and judges each band of the branch against the
@@ -34,10 +34,22 @@
 # three states apart: ended (a number), running (`running` and the PID alive), and died (`running` and the PID gone,
 # as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
 # A HUP, INT or TERM ends the script at once: each build and run is in a process group of its own, which it stops.
+#
+# Resume (#2180): a run takes hours, and a lost container ends it. At its start a run writes <dir>/run (the base and
+# branch shas, N, R and the worlds), and after each whole pair <dir>/pairs gains `<pair> <base lines> <branch lines>`,
+# the two pools' lengths then. `--resume <dir>` in place of `--out <dir>`, with the rest of the command as before,
+# keeps the pairs <dir>/pairs lists, cuts both pools back to that pair's lengths (a half-finished pair, one tree's run
+# written and the other's not, is dropped from both and measured again), rebuilds both trees and runs the missing
+# pairs from the next one, in the same A B B A order. It refuses, naming what differs, when any recorded value is not
+# this command's, and refuses a dirty tree, a <dir> without a run record, and a run whose PID is still a live
+# cost-pair.sh. A run that already ended resumes too: with every pair kept it is judged again. The judge still sees N
+# whole pairs from one base sha and one branch sha, so the verdict means what it did; only a pair's two runs need be
+# minutes apart, so the pairs on either side of the break may come from two containers.
 set -euo pipefail
 
 usage() {
-  echo "usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir>] [<world>...]" >&2
+  echo "usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir> | --resume <dir>] [<world>...]" >&2
+  echo "  --resume <dir>: continue a run that died in <dir>; give the rest of its command line unchanged" >&2
   exit 2
 }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -45,6 +57,7 @@ pairs=
 rounds=6
 base_ref=origin/main
 out=
+resume=
 while [[ ${1-} == --* ]]; do
   case $1 in
     --pairs | --rounds)
@@ -53,10 +66,12 @@ while [[ ${1-} == --* ]]; do
       ;;
     --base) [[ -n ${2-} ]] || usage; base_ref=$2 ;;
     --out) [[ -n ${2-} ]] || usage; out=$2 ;;
+    --resume) [[ -n ${2-} ]] || usage; resume=$2 ;;
     *) usage ;;
   esac
   shift 2
 done
+[[ -z $out || -z $resume ]] || usage
 if [[ -z $pairs ]]; then
   pairs=$("$here/tools/py" -c 'import sys; sys.path.insert(0, sys.argv[1]); import cost_pair; print(cost_pair.PAIRS)' \
     "$here/tools")
@@ -79,17 +94,69 @@ sha=$(git merge-base HEAD "$tip") || { echo "cost-pair.sh: HEAD and $base_ref sh
 branch_sha=$(git rev-parse HEAD)
 clean=1
 [[ -z $(git status --porcelain --untracked-files=no) ]] || clean=
-if [[ -z $out ]]; then
-  out=$(mktemp -d)
-fi
-mkdir -p "$out"
-out=$(cd "$out" && pwd)
-for f in base.tsv branch.tsv status; do
-  if [[ -e $out/$f || -L $out/$f ]]; then
-    echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out" >&2
-    exit 2
+# What makes a run resumable, one `<key> <value>` line each; a resume compares it line by line.
+record() {
+  printf 'base %s\nbranch %s\npairs %s\nrounds %s\nworlds %s\n' "$sha" "$branch_sha" "$pairs" "$rounds" "${worlds[*]}"
+}
+refuse() { echo "cost-pair.sh: cannot resume $out: $1" >&2; exit 2; }
+lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
+# cut_to <file> <lines>: drops what a run appended after the file had <lines> lines.
+cut_to() {
+  [[ -e $1 ]] || return 0
+  head -n "$2" "$1" >"$1.tmp"
+  mv "$1.tmp" "$1"
+}
+done_pairs=0
+if [[ -n $resume ]]; then
+  [[ -d $resume ]] || { echo "cost-pair.sh: --resume $resume is not a directory" >&2; exit 2; }
+  out=$(cd "$resume" && pwd)
+  for f in run pairs base.tsv branch.tsv status; do
+    [[ ! -L $out/$f ]] || refuse "$f is a symlink"
+  done
+  [[ -f $out/run ]] || refuse "it holds no run record (run); only a run started by a cost-pair.sh that writes one resumes"
+  [[ -n $clean ]] || refuse "the branch tree has uncommitted changes, so its runs could not be told from the earlier ones"
+  mismatch=
+  while read -r key want; do
+    had=$(sed -n "s/^$key //p" "$out/run")
+    [[ $had == "$want" ]] || mismatch+="; $key was '$had', this command's is '$want'"
+  done < <(record)
+  [[ -z $mismatch ]] || refuse "the recorded run differs${mismatch}"
+  read -r word pid _ <"$out/status" 2>/dev/null || word=
+  if [[ $word == running && $pid =~ ^[0-9]+$ ]]; then
+    args=$(ps -o args= -p "$pid" 2>/dev/null) || args=
+    [[ $args != *cost-pair.sh* ]] || refuse "its run is still going (PID $pid: $args)"
   fi
-done
+  # The last of the leading ledger lines that count up from pair 1; anything after it is a torn write.
+  ledger=$(awk '$0 !~ /^[0-9]+ [0-9]+ [0-9]+$/ || $1 != NR { exit } { print }' "$out/pairs" 2>/dev/null) || ledger=
+  base_keep=0
+  branch_keep=0
+  if [[ -n $ledger ]]; then
+    read -r done_pairs base_keep branch_keep <<<"$(tail -n 1 <<<"$ledger")"
+  fi
+  ((done_pairs <= pairs)) || refuse "its ledger lists $done_pairs pairs, more than $pairs"
+  base_had=$(lines "$out/base.tsv")
+  branch_had=$(lines "$out/branch.tsv")
+  if ((base_had < base_keep || branch_had < branch_keep)); then
+    refuse "the pools hold $base_had and $branch_had lines, fewer than pair $done_pairs left ($base_keep and $branch_keep)"
+  fi
+  cut_to "$out/base.tsv" "$base_keep"
+  cut_to "$out/branch.tsv" "$branch_keep"
+  if [[ -n $ledger ]]; then echo "$ledger" >"$out/pairs.tmp"; else : >"$out/pairs.tmp"; fi
+  mv -f "$out/pairs.tmp" "$out/pairs"
+  echo "[cost-pair] resuming $out: pairs 1 to $done_pairs kept; dropped $((base_had - base_keep)) base and $((branch_had - branch_keep)) branch lines of a half-finished pair"
+else
+  if [[ -z $out ]]; then
+    out=$(mktemp -d)
+  fi
+  mkdir -p "$out"
+  out=$(cd "$out" && pwd)
+  for f in base.tsv branch.tsv status run pairs; do
+    if [[ -e $out/$f || -L $out/$f ]]; then
+      echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out (or --resume a run that died)" >&2
+      exit 2
+    fi
+  done
+fi
 tree=$out/base-tree
 # put_status <text>: a temp file renamed into place, so a reader never sees it empty and a planted link is replaced.
 put_status() {
@@ -113,6 +180,15 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 put_status "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+if [[ -n $resume ]]; then
+  # A worktree a died run left, registered or (after a lost container) only a directory.
+  git worktree remove --force "$tree" 2>/dev/null || true
+  git worktree prune
+  rm -rf "$tree"
+else
+  record >"$out/run.tmp"
+  mv -f "$out/run.tmp" "$out/run"
+fi
 git worktree add --quiet --detach "$tree" "$sha"
 echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
 
@@ -122,14 +198,6 @@ for dir in "$tree" "$here"; do
   run_child ./gradlew --quiet --no-daemon runGameTest -x runGameTest || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
 done
 cd "$here"
-
-lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
-# cut_to <file> <lines>: drops what a run appended after the file had <lines> lines.
-cut_to() {
-  [[ -e $1 ]] || return 0
-  head -n "$2" "$1" >"$1.tmp"
-  mv "$1.tmp" "$1"
-}
 
 loaded=
 run_one() { # run_one <side> <tree dir> <pool file>: sets $loaded when cost-run.sh marked the run LOADED
@@ -155,7 +223,7 @@ run_one() { # run_one <side> <tree dir> <pool file>: sets $loaded when cost-run.
   fi
 }
 
-for ((pair = 1; pair <= pairs; pair++)); do
+for ((pair = done_pairs + 1; pair <= pairs; pair++)); do
   if ((pair % 2 == 1)); then order="base branch"; else order="branch base"; fi
   for attempt in 1 2 3; do
     base_lines=$(lines "$out/base.tsv")
@@ -165,7 +233,10 @@ for ((pair = 1; pair <= pairs; pair++)); do
       echo "[cost-pair] pair $pair of $pairs, attempt $attempt: $side"
       if [[ $side == base ]]; then run_one base "$tree" "$out/base.tsv"; else run_one branch "$here" "$out/branch.tsv"; fi
     done
-    [[ -n $loaded ]] || break
+    if [[ -z $loaded ]]; then
+      echo "$pair $(lines "$out/base.tsv") $(lines "$out/branch.tsv")" >>"$out/pairs"
+      break
+    fi
     cut_to "$out/base.tsv" "$base_lines"
     cut_to "$out/branch.tsv" "$branch_lines"
     if [[ $attempt -eq 3 ]]; then
