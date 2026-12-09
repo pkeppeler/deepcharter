@@ -16,13 +16,15 @@ public class ShippedChassisTest {
     private static final ChassisChecks MOLE = new ChassisChecks(Chassis.MOLE, PodRegistry.typeOf(Chassis.MOLE), 2000);
     private static final ChassisChecks PROSPECTOR =
             new ChassisChecks(Chassis.PROSPECTOR, PodRegistry.typeOf(Chassis.PROSPECTOR), 3000);
+    private static final ChassisChecks BADGER =
+            new ChassisChecks(Chassis.BADGER, PodRegistry.typeOf(Chassis.BADGER), 4000);
 
     /**
      * The sizes are literals, so a change to one is a change to this test and to the table in mechanics.md. The ladder (ADR 0043): each
      * chassis of {@link Chassis#all()} is wider than the one before it, and so has more cells in a slab and in the bore a sideways step cuts.
      */
     @GameTest
-    public void theMoleAndTheProspectorHaveTheSizesOfTheLadder(GameTestHelper helper) {
+    public void theMoleTheProspectorAndTheBadgerHaveTheSizesOfTheLadder(GameTestHelper helper) {
         if (Chassis.MOLE.width() != 1.9f || Chassis.MOLE.height() != 2.9f) {
             throw failure(helper, "the Mole is %s x %s, not 1.9 x 2.9", Chassis.MOLE.width(), Chassis.MOLE.height());
         }
@@ -32,6 +34,17 @@ public class ShippedChassisTest {
                     "the Prospector is %s x %s, not 2.9 x 2.9",
                     Chassis.PROSPECTOR.width(),
                     Chassis.PROSPECTOR.height());
+        }
+        if (Chassis.BADGER.width() != 3.9f || Chassis.BADGER.height() != 2.9f) {
+            throw failure(
+                    helper, "the Badger is %s x %s, not 3.9 x 2.9", Chassis.BADGER.width(), Chassis.BADGER.height());
+        }
+        if (Chassis.BADGER.boreWidth() != 4 || Chassis.BADGER.boreHeight() != 3) {
+            throw failure(
+                    helper,
+                    "the Badger's bore should be 4 x 3, it is %s x %s",
+                    Chassis.BADGER.boreWidth(),
+                    Chassis.BADGER.boreHeight());
         }
         if (Chassis.MOLE.boreWidth() != 2
                 || Chassis.MOLE.boreHeight() != 3
@@ -173,5 +186,60 @@ public class ShippedChassisTest {
     @GameTest(maxTicks = ChassisChecks.TICKS)
     public void aProspectorBayParksInPlacesThatFitAndNeverOverlap(GameTestHelper helper) {
         PROSPECTOR.parksInBayPlacesThatFitAndNeverOverlap(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerBoresDownTheWholeOfItsFootprintAndNothingMore(GameTestHelper helper) {
+        BADGER.boresDownTheWholeFootprintAndNothingMore(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerBoresSidewaysTheWholeOfItsHeightAndWidth(GameTestHelper helper) {
+        BADGER.boresSidewaysTheWholeHeightAndWidth(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS + 1500)
+    public void aBadgerLinesTheRingOfItsWholeFootprintAndBoxHeight(GameTestHelper helper) {
+        BADGER.linesTheRingOfTheWholeFootprintAndBoxHeight(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerSounderHearsAPocketInTheFarCornerOfItsFootprint(GameTestHelper helper) {
+        BADGER.soundsAPocketInTheFarCornerOfTheFootprint(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerSounderMarksTheSideOfAPocketAtTheTopOfItsBox(GameTestHelper helper) {
+        BADGER.soundsTheSideOfAPocketAtTheTopOfTheBox(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerThermalScannerMarksLavaAMarginBeyondItsWholeBore(GameTestHelper helper) {
+        BADGER.scansLavaAMarginBeyondTheWholeBore(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerLandsHardBySinkSpeedAndTheHullTakesIt(GameTestHelper helper) {
+        BADGER.landsHardBySinkSpeedAndTheHullTakesIt(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerTowedByAnotherTrailsWithoutTheTwoHullsOverlapping(GameTestHelper helper) {
+        BADGER.trailsTowedWithoutTheTwoHullsOverlapping(helper);
+    }
+
+    @GameTest
+    public void aBadgerBoreHoldsOreInProportionToTheCellsOfItsSlab(GameTestHelper helper) {
+        BADGER.holdsOreInProportionToTheCellsOfASlab(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerWreckKeepsItsBoxAndTheBayParksClearOfIt(GameTestHelper helper) {
+        BADGER.wreckKeepsItsBoxAndTheBayParksClearOfIt(helper);
+    }
+
+    @GameTest(maxTicks = ChassisChecks.TICKS)
+    public void aBadgerBayParksInPlacesThatFitAndNeverOverlap(GameTestHelper helper) {
+        BADGER.parksInBayPlacesThatFitAndNeverOverlap(helper);
     }
 }

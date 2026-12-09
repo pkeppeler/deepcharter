@@ -55,7 +55,8 @@
     ],
     [],
     [
-      "deepcharter:crate_caves"
+      "deepcharter:crate_caves",
+      "deepcharter:badger_shrine"
     ]
   ],
   "has_precipitation": false,

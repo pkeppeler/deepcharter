@@ -395,7 +395,9 @@ public class NotesTest {
                 "deepcharter:note/n08",
                 "deepcharter:note/n09",
                 "deepcharter:note/n10",
-                "deepcharter:note/n11");
+                "deepcharter:note/n11",
+                "deepcharter:note/n14",
+                "deepcharter:note/n15");
         if (!Notes.id(1).toString().equals("deepcharter:note/n01")
                 || !Notes.id(11).toString().equals("deepcharter:note/n11")) {
             throw failure(helper, "Notes.id(1) and Notes.id(11) changed: %s, %s", Notes.id(1), Notes.id(11));
@@ -421,8 +423,9 @@ public class NotesTest {
     @GameTest
     public void everyShippedNoteHasATitleAndATextInTheLanguageFile(GameTestHelper helper) {
         List<Identifier> all = ShippedNotes.ids();
-        if (all.size() != 11) {
-            throw failure(helper, "N01 to N11 ship in M2, found %s notes", all.size());
+        if (all.size() != 13) {
+            throw failure(
+                    helper, "N01 to N11 ship in M2, and the Quiet's N14 and N15 (#2164), found %s notes", all.size());
         }
         for (Identifier note : all) {
             String title = Notes.titleKey(note);

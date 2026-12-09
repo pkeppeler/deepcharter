@@ -77,11 +77,14 @@ public class PodSeatsClientTest implements FabricClientGameTest {
      * of the seat. A literal, so a change to a seat is a change to this test. Every seat is 0.6 above the rider's feet,
      * which is how far a rider hangs below its seat, and the feet are 2.5 pixels up, so the hips rest on the cab's
      * floor. The Mole's pilot sits 9 pixels back of its middle; the Prospector's two sit 10 back, the pilot 7.5 pixels
-     * to the left and the navigator 7.5 to the right.
+     * to the left and the navigator 7.5 to the right; the Badger's three sit 14 back, the pilot 16 to the left, the
+     * navigator 16 to the right and the operator between them.
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),
             Chassis.PROSPECTOR, List.of(new Vec3(0.46875, 0.75625, -0.625), new Vec3(-0.46875, 0.75625, -0.625)),
+            Chassis.BADGER,
+                    List.of(new Vec3(1, 0.75625, -0.875), new Vec3(-1, 0.75625, -0.875), new Vec3(0, 0.75625, -0.875)),
             Chassis.TUG, List.of(new Vec3(0, 0.75625, -0.375)));
 
     @Override
@@ -108,8 +111,8 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                 "the Prospector's pilot sits on the left and its navigator beside it on the right: " + seats);
 
         int[] pod = {0};
-        MockPlayer[] navigator = {null};
-        singleplayer.getServer().runOnServer(server -> pod[0] = board(server, chassis, navigator));
+        MockPlayer[] crew = {null, null};
+        singleplayer.getServer().runOnServer(server -> pod[0] = board(server, chassis, crew));
         ClientWait.until(
                 context,
                 "the " + chassis.id() + " with " + chassis.seats() + " riders on the client",
@@ -132,9 +135,11 @@ public class PodSeatsClientTest implements FabricClientGameTest {
 
         singleplayer.getServer().runOnServer(server -> {
             server.getPlayerList().getPlayers().getFirst().stopRiding();
-            if (navigator[0] != null) {
-                navigator[0].player().stopRiding();
-                navigator[0].leave();
+            for (MockPlayer mate : crew) {
+                if (mate != null) {
+                    mate.player().stopRiding();
+                    mate.leave();
+                }
             }
             TestEntities.require(server.overworld(), pod[0]).discard();
         });
@@ -145,8 +150,11 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                         && ClientSession.player(client).getVehicle() == null);
     }
 
-    /** A pod of {@code chassis} facing +z beside the player, with the player aboard and, for a second seat, a mock navigator: the pod's id. */
-    private static int board(MinecraftServer server, Chassis chassis, MockPlayer[] navigator) {
+    /**
+     * A pod of {@code chassis} facing +z beside the player, with the player aboard and, for a second and a third seat,
+     * a mock navigator and a mock operator, kept in {@code crew}: the pod's id.
+     */
+    private static int board(MinecraftServer server, Chassis chassis, MockPlayer[] crew) {
         ServerLevel level = server.overworld();
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
@@ -154,9 +162,11 @@ public class PodSeatsClientTest implements FabricClientGameTest {
         pod.setYRot(0f);
         level.addFreshEntity(pod);
         require(player.startRiding(pod), "the player could not board the " + chassis.id());
-        if (chassis.seats() > 1) {
-            navigator[0] = MockPlayers.join(server, "Navigator", level, pod.position());
-            require(navigator[0].player().startRiding(pod), "the navigator could not board the " + chassis.id());
+        String[] names = {"Navigator", "Operator"};
+        for (int seat = 1; seat < chassis.seats(); seat++) {
+            MockPlayer mate = MockPlayers.join(server, names[seat - 1], level, pod.position());
+            crew[seat - 1] = mate;
+            require(mate.player().startRiding(pod), "the " + names[seat - 1] + " could not board the " + chassis.id());
         }
         return pod.getId();
     }
@@ -220,7 +230,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
         }
         for (int i = 0; i < seats.size(); i++) {
             Entity rider = pod.getPassengers().get(i);
-            String who = chassis.id() + "'s " + (i == 0 ? "pilot" : "navigator");
+            String who = chassis.id() + "'s " + (i == 0 ? "pilot" : i == 1 ? "navigator" : "operator");
             // The rider stands on the pod's floor: its feet are not below the pod's.
             require(
                     rider.position().y >= pod.position().y - TOLERANCE,

@@ -18,6 +18,7 @@ public final class LayerInit {
         LayerReadouts.init();
         Zones.init();
         LayerStructures.init();
+        BadgerWreck.init();
         LavaHazard.init();
         GrainedCrust.init();
         Overgrowth.init();

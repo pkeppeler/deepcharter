@@ -804,9 +804,13 @@ public final class HangarTerminal {
         boolean catalystShort = catalyst.isPresent()
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
                         < catalyst.get().count();
+        // Each wreck says where its own free catalyst lies: the Prospector's bay's locker, the Badger's shrine (#2164).
+        boolean shrine = wreck.chassis().equals(Chassis.BADGER);
         if (moneyShort && catalystShort) {
             return Optional.of(Component.translatable(
-                    "deepcharter.hangar.refusal.missing_money_and_catalyst",
+                    shrine
+                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                            : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(cost.money()),
                     catalyst.get().count(),
                     oreName(catalyst.get())));
@@ -815,7 +819,10 @@ public final class HangarTerminal {
             return refuseFunds(cost.money());
         }
         if (catalystShort) {
-            return refuse("missing_catalyst", catalyst.get().count(), oreName(catalyst.get()));
+            return refuse(
+                    shrine ? "missing_catalyst.badger" : "missing_catalyst.prospector",
+                    catalyst.get().count(),
+                    oreName(catalyst.get()));
         }
         // A restore ends the wreck: a pack stack goes to its pilot or the holder, so wait for one of them.
         if (Wrecks.packHasNoRecipient(

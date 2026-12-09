@@ -136,6 +136,21 @@ class Pods(unittest.TestCase):
         hulls = [pc.rest_bounds(model, cutter=False) for model in (mole, prospector)]
         self.assertGreater(hulls[1][1][2] - hulls[1][0][2], 1.3 * (hulls[0][1][2] - hulls[0][0][2]))
 
+    def test_the_badger_is_wider_than_the_prospector_with_three_seats_three_hatches_and_a_prow(self):
+        prospector, badger = pc.prospector(), pc.badger()
+        self.assertEqual((32, 46.4), (badger.bore, badger.height))
+        names = [bone.name for bone in badger.bones]
+        self.assertEqual(["seat_pilot", "seat_navigator", "seat_operator"], [name for name in names if name.startswith("seat_")])
+        self.assertIn("hull_prow", names)
+        self.assertEqual(3, len(next(bone for bone in badger.bones if bone.name == "hatch").cubes))
+        for variant in pc.CUTTERS:
+            _, _, prospector_width, _ = pc.cone_figures(prospector, variant)
+            _, _, badger_width, _ = pc.cone_figures(badger, variant)
+            self.assertGreater(badger_width, prospector_width, f"the Badger's {variant} should be wider than the Prospector's")
+        hulls = [pc.rest_bounds(model, cutter=False) for model in (prospector, badger)]
+        self.assertGreater(hulls[1][1][0] - hulls[1][0][0], hulls[0][1][0] - hulls[0][0][0])
+        self.assertGreater(hulls[1][1][2] - hulls[1][0][2], hulls[0][1][2] - hulls[0][0][2])
+
     def test_the_cone_builders_at_scale_one_draw_the_picked_cones(self):
         # A cutter built for a pod in place of a concept's is the same cubes, at the same places: the cone the user picked.
         for name in pc.CONES:
@@ -185,7 +200,7 @@ class Cabs(unittest.TestCase):
         for name, make in pc.PODS.items():
             model = make()
             pc.pack(model)
-            worn, _ = pc.paint_model(model, "derelict" if name == "mole" else "scorched")
+            worn, _ = pc.paint_model(model, pc.wear_of(name))
             for _, cube in model.cubes():
                 if cube.material != "pane":
                     continue
@@ -243,6 +258,18 @@ class Wrecks(unittest.TestCase):
 
 
 class Limits(unittest.TestCase):
+    def test_the_overgrown_badger_has_no_lamp_lit_and_glints_on_its_plates(self):
+        badger = pc.badger()
+        pc.pack(badger)
+        _, glow = pc.paint_model(badger)
+        grown = pc.wreck_glow(badger, glow, "overgrown")
+        self.assertEqual("overgrown", pc.wear_of("badger"))
+        for _, cube in badger.cubes():
+            if cube.material == "lens":
+                for face in pc.faces_of(cube):
+                    self.assertTrue(all(grown.get(face.x + i, face.y + j)[3] == 0 for j in range(face.h) for i in range(face.w)), "a lamp is lit")
+        self.assertGreater(sum(1 for i in range(3, len(grown.pixels), 4) if grown.pixels[i]), 0, "the growth has no glints")
+
     def test_a_cube_past_the_bore_fails(self):
         model = pc.Model("wide")
         model.bone("body").box(-17, 0, -4, 0, 8, 4, "paint")

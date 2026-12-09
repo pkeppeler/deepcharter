@@ -8,6 +8,7 @@ src/main/resources/data/*/worldgen/*
 src/main/resources/data/*/dimension/*
 src/main/resources/data/*/dimension_type/*
 src/main/resources/data/*/structure/*
+src/main/java/io/github/pkeppeler/deepcharter/layer/BadgerShrine.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CampaignBands.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CrustBoundaries.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/FloorCrust.java

@@ -1,0 +1,66 @@
+{
+  "recipes": {
+    "block/kneeling_shape": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "basalt.3",
+            "basalt.4",
+            "basalt.4",
+            "basalt.5",
+            "mold.1",
+            "mold.2"
+          ],
+          "seed": 2164,
+          "cell": 4,
+          "octaves": 2,
+          "dither": 0.8
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "basalt.2"
+          ],
+          "density": 0.06,
+          "seed": 2165
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "mold.2",
+            "mold.3",
+            "mold.4"
+          ],
+          "density": 0.18,
+          "seed": 2166
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "mold.3",
+            "mold.4",
+            "mold.5"
+          ],
+          "density": 0.35,
+          "seed": 2167,
+          "rect": [
+            0,
+            11,
+            16,
+            5
+          ]
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "mold.5"
+          ],
+          "density": 0.03,
+          "seed": 2168
+        }
+      ]
+    }
+  }
+}
