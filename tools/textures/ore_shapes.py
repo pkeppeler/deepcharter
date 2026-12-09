@@ -465,7 +465,6 @@ def scrap(t, v):  # Buried scrap (#1959): a bent strap and a nut, rusted, and a 
             t.rim(p[0] + 1, p[1] + 1, t.dark)
 
 
-
 # The approved looks of the layer 4 ores (docs/design/ore-looks/data.json, 2026-12-04), drawn as the reference drew them: a row per
 # pixel row, `.` clear, a digit that shade of the ore's ramp and `d` the dark rim. A pixel on the block edge is a drip's or a
 # branch's run off it, a vein.
@@ -635,6 +634,7 @@ def drips(t, v):  # Nobelium: violet liquid metal seeping down from the top edge
 
 def coral(t, v):  # Lawrencium: a branching red-orange coral with a lit knob at every tip
     _approved(t, CORAL[v % 4])
+
 
 SHAPES = {
     "flecks": flecks,

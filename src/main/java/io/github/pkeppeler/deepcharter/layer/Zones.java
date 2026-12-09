@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import com.mojang.serialization.DataResult;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import java.util.List;
@@ -30,7 +31,7 @@ public final class Zones {
      * One zone of one layer.
      *
      * @param layer the layer, counted from 1
-     * @param index 0 for the top third, 2 for the bottom
+     * @param index 0 for the top zone, {@code count(layer) - 1} for the bottom
      * @param id    the biome of the zone, {@code deepcharter:<name>}
      */
     public record Zone(int layer, int index, Identifier id) {}
@@ -65,6 +66,30 @@ public final class Zones {
         }
         int index = index(count(layer), minY, height, y);
         return Optional.of(new Zone(layer, index, biome(layer, index)));
+    }
+
+    /**
+     * {@code zone} when layer {@code layer} (counted from 1) has zones named and that is one of them, else an error a
+     * codec reports: the one check every piece of data that names a zone makes.
+     */
+    public static DataResult<Integer> requireZone(int layer, int zone) {
+        if (layer < 1 || layer > NAMES.size()) {
+            return DataResult.error(() -> "layer " + layer + " has no zones named");
+        }
+        return zone >= 0 && zone < count(layer)
+                ? DataResult.success(zone)
+                : DataResult.error(
+                        () -> "layer " + layer + " has no zone " + zone + ", only 0 to " + (count(layer) - 1));
+    }
+
+    /** {@code zones} when layer {@code layer} has that many zones, else an error a codec reports. */
+    public static DataResult<Integer> requireZones(int layer, int zones) {
+        if (layer < 1 || layer > NAMES.size()) {
+            return DataResult.error(() -> "layer " + layer + " has no zones named");
+        }
+        return zones == count(layer)
+                ? DataResult.success(zones)
+                : DataResult.error(() -> "layer " + layer + " has " + count(layer) + " zones, not " + zones);
     }
 
     /** How many zones layer {@code layer} (counted from 1) has; the layer must have zones defined. */

@@ -103,6 +103,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     !context.computeOnClient(client -> screen.pricesInline()),
                     "the price list of " + prices.size() + " ores fits beside the buttons again: list it there,"
                             + " and drop this check");
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            context.waitTicks(5);
+            context.takeScreenshot("processor-default");
             context.clickScreenButton("PRICES");
             require(
                     context.computeOnClient(client -> screen.showingPrices() && screen.priceSheetFits()),

@@ -50,13 +50,13 @@ MIN_FLECK_CLEAR_SHARE = 0.9
 # matte flecks with no glint, so it stands out of the rock less than any other ore by design (measured 32.4 in black shale
 # and 34.1 in green shale): its floor is 30.
 QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
-# Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
-# layer 1, whose rocks include packed shale (measured 37.7 there). Fossils (#1659) place in layer 3 only, never in layer 1's
-# hardpan (measured 36.9). test_never_hosted_pairs_are_never_placed asserts both.
 # The home tint of the rocks whose art is not tools/layer_concepts/make.py's (make.HOME_TINT holds those): layer 4's siltstone, drawn
 # from the stand-in rock of docs/design/ore-looks (#2162). RockTint.java's SEEP holds the same number, and a test holds the two equal.
 OTHER_HOME_TINT = {"siltstone": 0x8A7E62}
 ROCK_TINT_JAVA = texgen.ROOT / "src/main/java/io/github/pkeppeler/deepcharter/layer/RockTint.java"
+# Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
+# layer 1, whose rocks include packed shale (measured 37.7 there). Fossils (#1659) place in layer 3 only, never in layer 1's
+# hardpan (measured 36.9). test_never_hosted_pairs_are_never_placed asserts both.
 NEVER_HOSTED = {("cicatrium_ore", "packed_shale"), ("fossils_find", "hardpan")}
 # The layer whose fills would place each NEVER_HOSTED pair: packed shale and hardpan are layer 1's rocks.
 NEVER_HOSTED_LAYER = {"packed_shale": 1, "hardpan": 1}

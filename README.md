@@ -10,7 +10,7 @@ The game wants you to feel two things. The first is the pull of the upgrade loop
 
 It is a Fabric mod for Minecraft 26.3, for 2 to 4 friends (up to about 8). The plan is in [docs/SPEC.md](docs/SPEC.md).
 
-**Status.** This is an early friends build. It has the colony, layers 1 to 3 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at night": a rust-red world under a held night sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
+**Status.** This is an early friends build. It has the colony, layers 1 to 4 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at night": a rust-red world under a held night sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
 
 ## Feature map
 

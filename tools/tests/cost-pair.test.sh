@@ -78,9 +78,15 @@ S
 # The base's cost test has no layer 4 window; the branch's adds it (a PR that adds a band).
 cost_test=$repo/src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
 mkdir -p "$(dirname "$cost_test")"
-for w in campaign_surface campaign_layer_1 campaign_layer_2 campaign_layer_3 tall_layer; do
-  printf '"%s" "%s_floor"\n' "$w" "$w"
-done >"$cost_test"
+{
+  for w in campaign_surface campaign_layer_1 campaign_layer_2 campaign_layer_3; do
+    printf '            new Window(BAND, "%s", "%s_floor"),\n' "$w" "$w"
+  done
+  echo '    private static final String REFERENCE = "tall_layer";'
+  echo '    private static final String REFERENCE_FLOOR = "tall_layer_floor";'
+  # A name in a comment is not a window: the base must not run layer 4's.
+  echo '    // campaign_layer_4 "campaign_layer_4" "campaign_layer_4_floor" comes with layer 4'
+} >"$cost_test"
 echo base >"$repo/side"
 chmod +x "$repo/tools/cost-run.sh" "$repo/gradlew" "$repo/tools/cost-pair.sh"
 gitc() { git -C "$repo" -c user.email=t@t -c user.name=t "$@"; }
@@ -96,7 +102,7 @@ gitc commit --quiet -m later
 gitc checkout --quiet base
 gitc checkout --quiet -b branch
 echo branch >"$repo/side"
-echo '"campaign_layer_4" "campaign_layer_4_floor"' >>"$cost_test"
+echo '            new Window(BAND, "campaign_layer_4", "campaign_layer_4_floor"));' >>"$cost_test"
 gitc commit --quiet -am branch
 base_sha=$(git -C "$repo" rev-parse base)
 branch_sha=$(git -C "$repo" rev-parse HEAD)

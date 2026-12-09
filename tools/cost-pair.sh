@@ -133,15 +133,20 @@ cut_to() {
   mv "$1.tmp" "$1"
 }
 
-# tree_worlds <tree dir>: sets $run_worlds to the worlds of this session that the tree's CampaignCostTest names, so
-# the base of a PR that adds a band runs without the new band's window (the judge holds a band only the branch has to
-# the new-band bar). A tree with no CampaignCostTest (a test repo) takes every world.
+# tree_worlds <tree dir>: sets $run_worlds to the worlds of this session that the tree's CampaignCostTest declares, as a
+# window (`new Window(<band>, "<world>", "<floor>")`) or a world-name constant (`String <NAME> = "<world>";`), so the
+# base of a PR that adds a band runs without the new band's window (the judge holds a band only the branch has to the
+# new-band bar). A name in a comment or elsewhere does not count. A tree with no CampaignCostTest (a test repo) takes
+# every world.
 cost_test=src/gametest/java/io/github/pkeppeler/deepcharter/test/CampaignCostTest.java
 tree_worlds() {
-  local w
+  local w declared=
   run_worlds=()
+  if [[ -e $1/$cost_test ]]; then
+    declared=$(grep -E '^[[:space:]]*new Window\(|static final String [A-Z_]+ = "' "$1/$cost_test" || true)
+  fi
   for w in "${worlds[@]}"; do
-    if [[ ! -e $1/$cost_test || $(<"$1/$cost_test") == *"\"$w\""* ]]; then run_worlds+=("$w"); fi
+    if [[ ! -e $1/$cost_test || $declared == *"\"$w\""* ]]; then run_worlds+=("$w"); fi
   done
 }
 

@@ -118,8 +118,8 @@ public class CampaignCostTest {
     private static final List<String> ALL_WORLDS =
             Stream.concat(Stream.of(BASELINE, CAMPAIGN), GATED.stream()).toList();
     /** The worlds whose zone fill has rock to work on. */
-    private static final List<String> FILLED_WORLDS =
-            List.of(REFERENCE, CAMPAIGN, "campaign_layer_1", "campaign_layer_2", "campaign_layer_3");
+    private static final List<String> FILLED_WORLDS = List.of(
+            REFERENCE, CAMPAIGN, "campaign_layer_1", "campaign_layer_2", "campaign_layer_3", "campaign_layer_4");
 
     private static final List<String> WORLDS =
             REQUESTED_WORLD == null ? ALL_WORLDS : List.of(REQUESTED_WORLD.split(","));

@@ -1396,10 +1396,135 @@ public class DesignTourScenario extends EvidenceScenario {
                 nightVision();
                 view(layer, spot.eye(), spot.target(), 20);
                 hollowsStill(prefix);
+                if (layer == 4 && stops != Stops.ALL) {
+                    podInTheWater(spot, prefix, zone == 2);
+                }
             }
             if (layer == 4) {
                 cut();
+                if (stops != Stops.ALL) {
+                    crateCave();
+                    quietWarning();
+                }
             }
+        }
+
+        /**
+         * A pod in the flood as played (#2162): no night vision, a Prospector four blocks ahead in the water, unlit
+         * then with its lights part, so the stills show how far a pod's own light reaches under each zone's water fog.
+         * In Black Water ({@code cab}), the player then sits in a stock one: the cab leaks, the HUD says so and the
+         * chat line names the fix; then with a tier 3 hull it seals.
+         */
+        private void podInTheWater(HollowsView spot, String prefix, boolean cab) {
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+            Vec3 ahead = spot.target().subtract(spot.eye()).normalize().scale(4);
+            Vec3 base = spot.eye().add(ahead.x, -1.2, ahead.z);
+            PodEntity dark = spawnPod(PodRegistry.PROSPECTOR, 4, base, 0f, false);
+            serverDo(server -> dark.setNoGravity(true));
+            view(4, spot.eye(), base.add(0, 1, 0), 40);
+            still(prefix + "-pod-dark");
+            serverDo(server -> dark.discard());
+            PodEntity lit = spawnPod(PodRegistry.PROSPECTOR, 4, base, 0f, true);
+            serverDo(server -> lit.setNoGravity(true));
+            awaitLight(lit, 4);
+            view(4, spot.eye(), base.add(0, 1, 0), 30);
+            still(prefix + "-pod-lit");
+            serverDo(server -> lit.discard());
+            if (!cab) {
+                return;
+            }
+            PodEntity stock = spawnPod(PodRegistry.PROSPECTOR, 4, spot.eye().add(0, -1.2, 0), 0f, true);
+            serverDo(server -> {
+                stock.setNoGravity(true);
+                if (!player(server).startRiding(stock)) {
+                    throw new AssertionError("the player could not sit in the stock Prospector");
+                }
+            });
+            hud(true);
+            // tick-wait: the cab's leak, its hiss and its chat line come on the pod's own tick once the rider's head
+            // is under water; nothing reports that the HUD has drawn it
+            ctx.waitTicks(60);
+            chatStill("layer-4-black-water-stock-cab-leaking");
+            serverDo(server ->
+                    PodComponents.install(stock, ComponentItems.mint(server, ComponentTrack.HULL, 3, charter.get())));
+            // tick-wait: the HUD reads the hull's tier on its next sync
+            ctx.waitTicks(40);
+            still("layer-4-black-water-tier-3-hull-sealed");
+            serverDo(server -> {
+                player(server).stopRiding();
+                stock.discard();
+            });
+            hud(false);
+        }
+
+        /**
+         * A crate cave in layer 4 (#2162): the nearest cave crate of layer 4 to the start column, seen from the cave's
+         * own air, with night vision. A cave is carved only in solid rock, so it is a dry room in the drowned rock.
+         */
+        private void crateCave() {
+            Vec3[] view = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 4);
+                int reach = HOLLOWS_CHUNKS * 16 - 4;
+                LayerChain.Band band = TestLayers.band(level, 4);
+                for (int y = band.maxY(); y >= band.minY(); y--) {
+                    for (int x = LAYER_X - reach; x <= LAYER_X + reach; x++) {
+                        for (int z = LAYER_Z - reach; z <= LAYER_Z + reach; z++) {
+                            BlockPos crate = new BlockPos(x, y, z);
+                            if (!level.getBlockState(crate).is(LayerBlocks.CAVE_CRATE)) {
+                                continue;
+                            }
+                            for (Direction side : Direction.Plane.HORIZONTAL) {
+                                BlockPos eye = crate.relative(side, 2).above();
+                                if (level.getBlockState(eye).isAir()
+                                        && level.getBlockState(
+                                                        crate.relative(side).above())
+                                                .isAir()) {
+                                    return new Vec3[] {Vec3.atCenterOf(eye), Vec3.atCenterOf(crate)};
+                                }
+                            }
+                        }
+                    }
+                }
+                throw new AssertionError("no crate cave of layer 4 in reach of the start column");
+            });
+            nightVision();
+            view(4, view[0], view[1], 40);
+            still("layer-4-crate-cave");
+            serverDo(server -> player(server).removeEffect(MobEffects.NIGHT_VISION));
+        }
+
+        /**
+         * The warning before the flood (#2162): the player sits in a stock Prospector in the Quiet, layer 3's floor
+         * zone, and the chat line says the caverns below are flooded and which hull seals this cab there.
+         */
+        private void quietWarning() {
+            serverDo(server -> loadChunks(TestLayers.level(server, 3), LAYER_X, LAYER_Z, HOLLOWS_CHUNKS));
+            HollowsView quiet = serverGet(server -> hollowsView(TestLayers.level(server, 3), 3, 2));
+            view(3, quiet.eye(), quiet.target(), 40);
+            PodEntity pod = spawnPod(PodRegistry.PROSPECTOR, 3, quiet.eye().add(0, -1.2, 0), 0f, true);
+            serverDo(server -> {
+                if (!player(server).startRiding(pod)) {
+                    throw new AssertionError("the player could not sit in the Prospector in the Quiet");
+                }
+            });
+            hud(true);
+            // tick-wait: the warning comes on one of the pod's looks, every 20 ticks; nothing reports the chat line
+            ctx.waitTicks(50);
+            chatStill("layer-3-quiet-flood-warning");
+            serverDo(server -> {
+                player(server).stopRiding();
+                pod.discard();
+            });
+            hud(false);
+        }
+
+        /** A named still that keeps the chat, for a still whose subject is a chat line. */
+        private void chatStill(String stillName) {
+            ctx.runOnClient(client -> client.gui.toastManager().clear());
+            clearTransmissions();
+            settle(stillName);
+            owner.screenshot(ctx, stillName);
+            owner.frame(ctx);
         }
 
         /**
@@ -1639,9 +1764,14 @@ public class DesignTourScenario extends EvidenceScenario {
          * there on a tick of its own, and takes the one of a pod that stood in the same place before, so it is not there at once.
          */
         private void awaitLight(PodEntity pod) {
+            awaitLight(pod, 0);
+        }
+
+        /** As {@link #awaitLight(PodEntity)}, for a pod in {@code layer}. */
+        private void awaitLight(PodEntity pod, int layer) {
             long deadline = System.nanoTime() + SETTLE_LIMIT_NANOS;
             while (!serverGet(server -> {
-                ServerLevel level = TestLayers.level(server, 0);
+                ServerLevel level = TestLayers.level(server, layer);
                 return BlockPos.betweenClosedStream(
                                 BlockPos.containing(pod.getX(), pod.getBoundingBox().minY, pod.getZ()),
                                 BlockPos.containing(pod.getX(), pod.getBoundingBox().maxY, pod.getZ()))

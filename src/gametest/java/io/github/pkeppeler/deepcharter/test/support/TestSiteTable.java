@@ -137,6 +137,9 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9792, 9808);
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
+        claim("DrifterTest", 4, 25992, 26015, 25992, 26015);
+
+        claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
@@ -158,7 +161,6 @@ final class TestSiteTable {
         claim("FarChunksTest", 0, 64000, 64015, 64000, 64015);
         claim("FarChunksTest", 0, 64080, 64095, 64080, 64095);
         claim("FarChunksTest", 0, 64160, 64175, 64160, 64175);
-        claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
 
         claim("FarChunksTest", 0, 64320, 64335, 64320, 64335);
 

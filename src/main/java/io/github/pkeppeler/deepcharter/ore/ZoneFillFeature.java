@@ -42,7 +42,7 @@ import org.jspecify.annotations.Nullable;
  * generator's biome source is a {@link BandBiomeSource}) it is a band of the level, so the fill finds its rows there (#743).
  *
  * @param layer   the layer the zone is in, counted from 1
- * @param zone    0 for the top third of the layer, 2 for the bottom
+ * @param zone    0 for the top zone of the layer, {@code Zones.count(layer) - 1} for the bottom
  * @param ores    ore blocks and the chance of each for a block of stone
  * @param hazards hazard blocks and the chance of each for a block of stone that is not ore
  */
@@ -83,9 +83,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
             .validate(feature -> !within(feature.ores) || !within(feature.hazards)
                     ? DataResult.error(() ->
                             "The chances of a zone fill's ores, and of its hazards, must each add up to at most 1")
-                    : feature.zone >= Zones.count(feature.layer)
-                            ? DataResult.error(() -> "layer " + feature.layer + " has no zone " + feature.zone)
-                            : DataResult.success(feature));
+                    : Zones.requireZone(feature.layer, feature.zone).map(zone -> feature));
 
     private static boolean within(List<? extends Entry<?>> entries) {
         return entries.stream().mapToDouble(Entry::chance).sum() <= 1.0 + 1e-9;
@@ -210,9 +208,11 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                 continue;
             }
             BlockState there = edge ? level.getBlockState(next) : chunk.getBlockState(next);
-            // A fluid beside it is no way out: lava does not flow into lava, and a liquid block counts as replaceable.
-            if (there.getFluidState().isEmpty()
-                    && (there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType()))) {
+            // An open cell is a way out whatever the order its chunk was filled in: a neighbour's flood water (#2162)
+            // reads as the air it replaced. Any other fluid beside it is no way out: lava does not flow into lava,
+            // and a liquid block counts as replaceable.
+            if (there.is(AirFaceLiningFeature.OPEN)
+                    || (there.getFluidState().isEmpty() && there.canBeReplaced(fluid.getType()))) {
                 return true;
             }
         }

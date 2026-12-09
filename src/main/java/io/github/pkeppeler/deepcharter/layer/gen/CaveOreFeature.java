@@ -81,10 +81,7 @@ public record CaveOreFeature(int layer, List<List<Weighted>> zones, int minSize,
                             .apply(instance, CaveOreFeature::new))
             .validate(feature -> feature.minSize > feature.maxSize
                     ? DataResult.error(() -> "min_size " + feature.minSize + " is over max_size " + feature.maxSize)
-                    : feature.zones.size() != Zones.count(feature.layer)
-                            ? DataResult.error(() -> "layer " + feature.layer + " has " + Zones.count(feature.layer)
-                                    + " zones, not " + feature.zones.size())
-                            : DataResult.success(feature));
+                    : Zones.requireZones(feature.layer, feature.zones.size()).map(zones -> feature));
 
     /** Rows up and down from the origin that it looks for a face. */
     private static final int SEARCH = 8;

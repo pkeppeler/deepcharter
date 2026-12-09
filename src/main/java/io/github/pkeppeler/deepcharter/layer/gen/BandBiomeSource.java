@@ -98,6 +98,14 @@ public final class BandBiomeSource extends BiomeSource {
     }
 
     private static DataResult<BandBiomeSource> layersBelowTheSurface(BandBiomeSource source) {
+        // The layers are listed top first, layer 1 first, and each has one biome per zone its layer has.
+        for (int index = 0; index < source.layers.size(); index++) {
+            DataResult<Integer> zones = Zones.requireZones(
+                    index + 1, source.layers.get(index).biomes.size());
+            if (zones.isError()) {
+                return zones.map(count -> source);
+            }
+        }
         for (Layer layer : source.layers) {
             if (layer.minY + layer.height > source.surfaceMinY) {
                 return DataResult.error(() -> "A layer must end at or below surface_min_y " + source.surfaceMinY);

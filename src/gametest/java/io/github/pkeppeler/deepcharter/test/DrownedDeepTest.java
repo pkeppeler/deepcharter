@@ -127,7 +127,7 @@ public class DrownedDeepTest {
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void theFloodWaitsWithNoTick(GameTestHelper helper) {
-        whenSampleLoaded(helper, () -> {
+        whenSampleTicking(helper, () -> {
             ServerLevel level = TestLayers.level(helper, LAYER);
             List<BlockPos> water = waterOf(level);
             expect(helper, !water.isEmpty(), "the sample of layer 4 holds no water");
@@ -229,7 +229,7 @@ public class DrownedDeepTest {
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aBoreDownIntoACavernLeavesTheShaftAboveDry(GameTestHelper helper) {
-        whenSampleLoaded(helper, () -> {
+        whenSampleTicking(helper, () -> {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
             Zones.Span blackWater = Zones.span(band, 2);
@@ -264,7 +264,141 @@ public class DrownedDeepTest {
         });
     }
 
-    /** The highest water cell in {@code span} with six rows of rock over it, on the sample's middle columns. */
+    /**
+     * A tunnel cut sideways into a cavern's wall lets the water in at the entry's row and never above it (#2162): a
+     * tunnel {@value #TUNNEL} blocks long is broken into a cavern's wall from the rock, a block at a time with every
+     * neighbour told, as a drill breaks it, then a shaft {@value #TUNNEL} blocks up from its far end. The water runs
+     * along the tunnel; the shaft stays dry. The pod's liner has a lava path and no water one: water's answer is the
+     * cab's seal (#2163), not a lining.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aTunnelIntoACavernWallTakesWaterOnlyAtItsRow(GameTestHelper helper) {
+        whenSampleTicking(helper, () -> {
+            ServerLevel level = TestLayers.level(helper, LAYER);
+            LayerChain.Band band = TestLayers.band(level, LAYER);
+            @Nullable Tunnel found = null;
+            for (int zone = 0; zone < Zones.count(LAYER) && found == null; zone++) {
+                found = wallTunnel(level, Zones.span(band, zone));
+            }
+            if (found == null) {
+                throw failure(helper, "no cavern of the sample has a wall with %s blocks of rock beside it", TUNNEL);
+            }
+            Tunnel tunnel = found;
+            for (int k = 1; k <= TUNNEL; k++) {
+                level.destroyBlock(tunnel.entry().relative(tunnel.into(), k), false);
+            }
+            BlockPos end = tunnel.entry().relative(tunnel.into(), TUNNEL);
+            for (int up = 1; up <= TUNNEL; up++) {
+                level.destroyBlock(end.above(up), false);
+            }
+            helper.startSequence()
+                    .thenIdle(WATCH_TICKS)
+                    .thenExecute(() -> {
+                        BlockPos first = tunnel.entry().relative(tunnel.into());
+                        expect(
+                                helper,
+                                state(level, first).getFluidState().getType().isSame(Fluids.WATER),
+                                "the tunnel's first cell %s holds %s: the water did not come in",
+                                first.toShortString(),
+                                state(level, first));
+                        for (int up = 1; up <= TUNNEL; up++) {
+                            BlockPos pos = end.above(up);
+                            expect(
+                                    helper,
+                                    state(level, pos).getFluidState().isEmpty(),
+                                    "the shaft at %s holds %s: the water rose above the tunnel's row",
+                                    pos.toShortString(),
+                                    state(level, pos));
+                        }
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    /** Blocks a wall tunnel runs into the rock, and its shaft rises. */
+    private static final int TUNNEL = 4;
+
+    /** A cavern's water cell {@code entry} on the wall, and the side the tunnel runs into the rock from it. */
+    private record Tunnel(BlockPos entry, Direction into) {}
+
+    /**
+     * The highest water source in {@code span} on the sample's middle columns with solid rock for the whole tunnel and
+     * shaft: the tunnel's cells and the row over them, and the shaft's cells, its sides and its cap, so no other water
+     * can reach the shaft.
+     */
+    private static @Nullable Tunnel wallTunnel(ServerLevel level, Zones.Span span) {
+        int margin = 8;
+        for (int y = span.high() - TUNNEL - 2; y >= span.low(); y--) {
+            for (int x = (SAMPLE_CHUNK << 4) + margin; x < ((SAMPLE_CHUNK + SAMPLE_CHUNKS) << 4) - margin; x++) {
+                for (int z = (SAMPLE_CHUNK << 4) + margin; z < ((SAMPLE_CHUNK + SAMPLE_CHUNKS) << 4) - margin; z++) {
+                    BlockPos entry = new BlockPos(x, y, z);
+                    if (!state(level, entry).getFluidState().isSource()) {
+                        continue;
+                    }
+                    for (Direction into : Direction.Plane.HORIZONTAL) {
+                        if (solidFor(level, entry, into)) {
+                            return new Tunnel(entry, into);
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean solidFor(ServerLevel level, BlockPos entry, Direction into) {
+        for (int k = 1; k <= TUNNEL; k++) {
+            BlockPos cell = entry.relative(into, k);
+            if (!rock(level, cell) || !rock(level, cell.above()) || lavaBeside(level, cell)) {
+                return false;
+            }
+        }
+        BlockPos end = entry.relative(into, TUNNEL);
+        for (int up = 1; up <= TUNNEL + 1; up++) {
+            BlockPos cell = end.above(up);
+            if (!rock(level, cell) || lavaBeside(level, cell)) {
+                return false;
+            }
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                if (!rock(level, cell.relative(side))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether a fluid other than {@code surface} stands beside {@code pos}, which a cut there would let in. */
+    private static boolean fluidBeside(ServerLevel level, BlockPos pos, BlockPos surface) {
+        for (Direction side : Direction.values()) {
+            BlockPos next = pos.relative(side);
+            if (!next.equals(surface) && !state(level, next).getFluidState().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether lava stands beside {@code pos}: a cut there would open it, which is lava's hazard, not water's. */
+    private static boolean lavaBeside(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            if (state(level, pos.relative(side)).getFluidState().is(Fluids.LAVA)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Solid ground with no fluid: the layer's rock, or ore or a hazard the fill put in it. */
+    private static boolean rock(ServerLevel level, BlockPos pos) {
+        BlockState there = state(level, pos);
+        return !there.isAir() && !there.canBeReplaced() && there.getFluidState().isEmpty();
+    }
+
+    /**
+     * The highest water cell in {@code span} with six rows of rock over it and no other fluid beside them, on the
+     * sample's middle columns.
+     */
     private static @Nullable BlockPos cavernSurface(ServerLevel level, Zones.Span span) {
         int margin = 8;
         for (int y = span.high() - 6; y >= span.low(); y--) {
@@ -276,7 +410,8 @@ public class DrownedDeepTest {
                     }
                     boolean roofed = true;
                     for (int up = 1; up <= 6 && roofed; up++) {
-                        roofed = state(level, pos.above(up)).is(LayerBlocks.GROUND);
+                        BlockPos cell = pos.above(up);
+                        roofed = state(level, cell).is(LayerBlocks.GROUND) && !fluidBeside(level, cell, pos);
                     }
                     if (roofed) {
                         return pos;
@@ -339,8 +474,24 @@ public class DrownedDeepTest {
                 body);
     }
 
+    /**
+     * Runs {@code body} once every chunk of the sample is entity-ticking, so a fluid there gets its ticks: a test that
+     * watches water move, or not, waits for this, not for the blocks alone.
+     */
+    private static void whenSampleTicking(GameTestHelper helper, Runnable body) {
+        ServerLevel level = TestLayers.level(helper, LAYER);
+        int y = TestLayers.band(level, LAYER).minY() + 128;
+        List<BlockPos> centres = new ArrayList<>();
+        for (int cx = SAMPLE_CHUNK; cx < SAMPLE_CHUNK + SAMPLE_CHUNKS; cx++) {
+            for (int cz = SAMPLE_CHUNK; cz < SAMPLE_CHUNK + SAMPLE_CHUNKS; cz++) {
+                centres.add(new BlockPos((cx << 4) + 8, y, (cz << 4) + 8));
+            }
+        }
+        FarChunks.awaitAllEntityTicking(helper, level, centres, body);
+    }
+
     private static BlockState state(ServerLevel level, BlockPos pos) {
-        // sync-load: every caller waited with whenSampleLoaded
+        // sync-load: every caller waited with whenSampleLoaded or whenSampleTicking
         return level.getChunk(pos).getBlockState(pos);
     }
 }

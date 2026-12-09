@@ -148,21 +148,29 @@ public final class Drifters {
             look(level);
         }
         if (now % tuning.spawn().checkTicks() == 0 && mayPlace(level)) {
-            List<Source> sources = sources(level);
-            for (Source source : sources) {
-                Optional<DrifterAlarm.Zone> zone = zoneOf(level, source);
-                RandomSource random = zone.map(SEEDED::get).orElse(level.getRandom());
-                if (zone.isPresent()
-                        && rolls(
-                                zone.get().index(),
-                                DrifterAlarm.isRinging(
-                                        level, BlockPos.containing(source.pos()).getY()),
-                                random)) {
-                    int inZone = (int) sources.stream()
-                            .filter(other -> zoneOf(level, other).equals(zone))
-                            .count();
-                    spawnFor(level, source, inZone, random);
-                }
+            check(level, sources(level));
+        }
+    }
+
+    /**
+     * One spawn check: each of {@code sources} in a zone the spawn tuning has a row for rolls its zone's chance, and a
+     * roll that comes up places a drifter for it (where the hollows' tag allows). A source outside the layers, or in a
+     * zone with no row, rolls nothing.
+     */
+    public static void check(ServerLevel level, List<Source> sources) {
+        for (Source source : sources) {
+            Optional<DrifterAlarm.Zone> zone = zoneOf(level, source).filter(Drifters::hasRow);
+            RandomSource random = zone.map(SEEDED::get).orElse(level.getRandom());
+            if (zone.isPresent()
+                    && rolls(
+                            zone.get().index(),
+                            DrifterAlarm.isRinging(
+                                    level, BlockPos.containing(source.pos()).getY()),
+                            random)) {
+                int inZone = (int) sources.stream()
+                        .filter(other -> zoneOf(level, other).equals(zone))
+                        .count();
+                spawnFor(level, source, inZone, random);
             }
         }
     }
@@ -174,6 +182,14 @@ public final class Drifters {
 
     private static Optional<DrifterAlarm.Zone> zoneOf(ServerLevel level, Source source) {
         return DrifterAlarm.Zone.at(level, BlockPos.containing(source.pos()).getY());
+    }
+
+    /**
+     * Whether the spawn tuning has a row for {@code zone}: it has one per zone of the drifters' layer ({@link #LAYER}),
+     * so a zone past those, layer 4's Basin (its fourth, #2162), has none and rolls nothing.
+     */
+    private static boolean hasRow(DrifterAlarm.Zone zone) {
+        return zone.index() < DrifterTuning.DEFAULT.spawn().perMinute().size();
     }
 
     /**

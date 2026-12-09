@@ -177,14 +177,12 @@ public record Transmission(
         }
 
         /**
-         * A charter member stands in the zone: {@code zone} is 0 for the top third of the layer, 2 for the bottom. With
-         * {@code lowerHalf}, only the lower half of the zone counts.
+         * A charter member stands in the zone: {@code zone} is 0 for the top zone of the layer, {@code
+         * Zones.count(layer) - 1} for the bottom. With {@code lowerHalf}, only the lower half of the zone counts.
          */
         record Zone(int layer, int zone, boolean lowerHalf) implements Trigger {
             public Zone {
-                if (layer < 1 || zone < 0 || zone >= Zones.MAX_COUNT) {
-                    throw new IllegalArgumentException("no such zone: layer " + layer + ", zone " + zone);
-                }
+                Zones.requireZone(layer, zone).getOrThrow(IllegalArgumentException::new);
             }
 
             @Override

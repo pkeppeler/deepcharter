@@ -20,8 +20,9 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 
 /**
- * Places a layer's zone biomes by height: the top third of the layer gets the first biome, the middle third the
- * second, the bottom third the third (see {@link Zones}). It reads no noise, so a layer's zones are the same
+ * Places a layer's zone biomes by height, one biome a zone in equal parts, top to bottom (see {@link Zones}). Its data
+ * names no layer, so it cannot check the count against the layer's own: the campaign's band source does that. It reads
+ * no noise, so a layer's zones are the same
  * everywhere across it. A biome cell is 4 blocks tall and is judged by its middle block, so a boundary that falls
  * inside a cell (layer 2's thirds do) is off by at most two blocks.
  *

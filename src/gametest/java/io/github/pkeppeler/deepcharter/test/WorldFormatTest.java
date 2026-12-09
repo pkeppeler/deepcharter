@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
@@ -125,11 +126,13 @@ public class WorldFormatTest {
         helper.succeed();
     }
 
+    /** The first format and the one just before this build's are both refused: a world made before layer 4 is too. */
     @GameTest
     public void anOlderStampIsRefusedOnceTheFormatIsRaised(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        WorldData.with(
-                server, WorldFormat.TYPE, stamped(WorldFormat.LEGACY), () -> expectRefused(helper, server, REFUSED));
+        for (int older : List.of(WorldFormat.LEGACY, WorldFormat.CURRENT - 1)) {
+            WorldData.with(server, WorldFormat.TYPE, stamped(older), () -> expectRefused(helper, server, REFUSED));
+        }
         helper.succeed();
     }
 
