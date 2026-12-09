@@ -43,26 +43,20 @@ public final class StrataPrefill {
      */
     private static volatile Known[] known = new Known[0];
 
-    /** One band's guess: its lowest row, its strata rule, and the guess for each row of it. */
-    // class-ok: it holds an array, which a record component should not be (Error Prone's ArrayRecordComponent)
-    private static final class Prefill {
-        private final int minY;
-        private final StrataRule strata;
-        /** The guess for each row of the band, bottom first; null for a row the guess depends on the position in. */
-        private final @Nullable BlockState[] rows;
+    /** The lowest row any band that prefills covers. */
+    private final int lowest;
+    /**
+     * For each row from {@link #lowest} up through the highest band that prefills, the strata rule of the band the row
+     * is in, or null for a row of no such band (layer 2's): one array read a block, not a walk of the bands.
+     */
+    private final @Nullable StrataRule[] strataOf;
+    /** The guess for each of those rows; null where the guess depends on the position, or where no band prefills. */
+    private final @Nullable BlockState[] uniform;
 
-        private Prefill(int minY, StrataRule strata, @Nullable BlockState[] rows) {
-            this.minY = minY;
-            this.strata = strata;
-            this.rows = rows;
-        }
-    }
-
-    /** The bands that prefill, top first. */
-    private final List<Prefill> bands;
-
-    private StrataPrefill(List<Prefill> bands) {
-        this.bands = List.copyOf(bands);
+    private StrataPrefill(int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform) {
+        this.lowest = lowest;
+        this.strataOf = strataOf;
+        this.uniform = uniform;
     }
 
     /** The prefill of a generator's settings: the campaign's, when its material rule holds strata; null otherwise. */
@@ -88,18 +82,30 @@ public final class StrataPrefill {
         if (!settings.is(CAMPAIGN)) {
             return null;
         }
-        List<Prefill> bands = new ArrayList<>();
+        List<CampaignBands.Band> bands = new ArrayList<>();
+        List<StrataRule> rules = new ArrayList<>();
         for (CampaignBands.Band band : CampaignBands.LAYERS) {
             StrataRule strata = find(settings.value().materialRule().value(), band);
             if (strata != null) {
-                @Nullable BlockState[] rows = new BlockState[band.height()];
-                for (int i = 0; i < rows.length; i++) {
-                    rows[i] = strata.uniformAt(band.minY() + i);
-                }
-                bands.add(new Prefill(band.minY(), strata, rows));
+                bands.add(band);
+                rules.add(strata);
             }
         }
-        return bands.isEmpty() ? null : new StrataPrefill(bands);
+        if (bands.isEmpty()) {
+            return null;
+        }
+        int lowest = bands.stream().mapToInt(CampaignBands.Band::minY).min().orElseThrow();
+        int highest = bands.stream().mapToInt(CampaignBands.Band::maxY).max().orElseThrow();
+        @Nullable StrataRule[] strataOf = new StrataRule[highest - lowest + 1];
+        @Nullable BlockState[] uniform = new BlockState[strataOf.length];
+        for (int i = 0; i < bands.size(); i++) {
+            CampaignBands.Band band = bands.get(i);
+            for (int y = band.minY(); y <= band.maxY(); y++) {
+                strataOf[y - lowest] = rules.get(i);
+                uniform[y - lowest] = rules.get(i).uniformAt(y);
+            }
+        }
+        return new StrataPrefill(lowest, strataOf, uniform);
     }
 
     private static @Nullable StrataRule find(MaterialRule rule, CampaignBands.Band band) {
@@ -134,13 +140,15 @@ public final class StrataPrefill {
      * the fill keeps its default.
      */
     public @Nullable BlockState at(int x, int y, int z) {
-        for (Prefill band : bands) {
-            int row = y - band.minY;
-            if (row >= 0 && row < band.rows.length) {
-                BlockState uniform = band.rows[row];
-                return uniform != null ? uniform : band.strata.rockAt(x, y, z, 0);
-            }
+        int row = y - lowest;
+        if (row < 0 || row >= strataOf.length) {
+            return null;
         }
-        return null;
+        StrataRule strata = strataOf[row];
+        if (strata == null) {
+            return null;
+        }
+        BlockState guess = uniform[row];
+        return guess != null ? guess : strata.rockAt(x, y, z, 0);
     }
 }

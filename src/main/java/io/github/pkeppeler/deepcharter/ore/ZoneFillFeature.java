@@ -210,9 +210,11 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
             BlockState there = edge ? level.getBlockState(next) : chunk.getBlockState(next);
             // An open cell is a way out whatever the order its chunk was filled in: a neighbour's flood water (#2162)
             // reads as the air it replaced. Any other fluid beside it is no way out: lava does not flow into lava,
-            // and a liquid block counts as replaceable.
-            if (there.is(AirFaceLiningFeature.OPEN)
-                    || (there.getFluidState().isEmpty() && there.canBeReplaced(fluid.getType()))) {
+            // and a liquid block counts as replaceable. The cheap fluid check goes first, so a cell with no fluid,
+            // nearly every one, asks the tag only as it did before the flood.
+            if (there.getFluidState().isEmpty()
+                    ? there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType())
+                    : there.is(AirFaceLiningFeature.OPEN)) {
                 return true;
             }
         }
