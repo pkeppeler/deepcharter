@@ -65,6 +65,6 @@ public final class HandDepth {
 
     /** The lowest Y of layer 1's first zone, the deepest row an iron pick mines at vanilla speed. */
     public static int firstZoneFloor(Band layerOne) {
-        return Zones.span(layerOne.minY(), layerOne.height(), 0).low();
+        return Zones.span(layerOne, 0).low();
     }
 }

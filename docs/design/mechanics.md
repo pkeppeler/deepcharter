@@ -69,8 +69,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 2 | Shift Change down | Cicatrium | 2,500 | 2 | built |
 | 3 | Spore Fields | Fermium | 3,200 | 4 | built |
 | 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
-| 4 | Black Water | Nobelium | 8,000 | 5 | with layer 4 |
-| 4 | the Basin | Lawrencium | 12,500 | 6 | with layer 4 |
+| 4 | Black Water | Nobelium | 8,000 | 5 | built |
+| 4 | the Basin | Lawrencium | 12,500 | 6 | built |
 | 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
 | 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
 | 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
@@ -91,6 +91,10 @@ The zone is where an ore first places. The looks of all of them are approved; th
 | the Garden | Bronzium to Einsteinium, Cicatrium |
 | the Spore Fields | Silverium to Fermium, Cicatrium |
 | the Quiet | Goldium to Mendelevium, Cicatrium |
+| the Seep | Goldium to Mendelevium, Cicatrium |
+| the Drowned Road | Platinium to Mendelevium, Cicatrium |
+| Black Water | Platinium to Nobelium, Cicatrium |
+| the Basin | Einsteinium to Lawrencium, Cicatrium |
 
 A dropped ore's chance is not handed on: the zone's rock simply holds less of the cheap ore, and the deep zone's haul is dearer per ore and lighter in count.
 
@@ -100,13 +104,13 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Looks.** Every ore has a shape of its own ([ores.md](ores.md)); value reads in the art, ore pixels and glints rising with price. The scanner draws a flat mark of the ore's colour in cells under 6 screen pixels (`oreMarkBelowPixels`, 4 before), where the shrunk texture under the ore lift washed every ore out.
 
-**The processor's price list.** It lists every ore of the ladder, dearest first. At the default window the ten lines sit in the right column at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685). The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the eight later ores), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, with BACK (A, #1885). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
+**The processor's price list.** It lists every ore of the ladder, dearest first. With layers 1 to 3's ten ores the lines sat in the right column at the default window, at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685); layer 4's two more (#2162) do not fit there, so from layer 4 on the default window shows PRICES. The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the twelve ores since layer 4), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, with BACK (A, #1885). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
 
 **Trade-offs.** A deep hold is worth more per ore and fills more slowly: the Quiet's run carries 6 ores where the Garden's carries 11. The new ores are heavy (mass 3 to 5), so a full bay of them slows the climb as Einsteinium does.
 
 **Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS` (4) and `LAYER_THREE_MEASURED_RUNS`, the per-zone floor that catches a jump in layer 3's income.
 
-**Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
+**Open.** The layers 5 to 7 ores ship with their layers, each with the same rule. Layer 4's shipped with it (#2162); its income has no economy bound yet. Catalysts are out of this bundle.
 
 ## Finds (#1659)
 
@@ -138,16 +142,16 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Problem.** A playtester in a large cave near layer 1's floor asked for deep caves to hold different crates from the surface ones, so exploring a cave pays (user decision, 2026-11-27). Ores are the steady income and finds lump money; crates hold what money cannot buy (user decisions, 2026-12-04).
 
-**Crate caves (A).** A crate cave is a small cave, 7 to 9 blocks across and 5 high in layers 1 and 2 (5 to 7 across and 3 high in layer 3), carved only where all its box and a block round it are solid ground: the layer's rock and what the zone fill put in it, never air, a flowing fluid or a placed block. So it never opens onto a shaft or another cave, and stays sealed until a pod bores to it; lava and gas the fill left in its shell are sealed to rock first. The Conduit's line is saved data, which a worldgen thread must not read, so the feature keeps no clearance from it; the Conduit lays its casing when the chunk loads, after worldgen. That load first fills every part of a crate cave in the casing or its wall (the casing and the 2 blocks round it, the finds' clearance) with the layer's rock (#1899), as it turns finds there back into rock, so a crate cave never touches the casing or its ring: a cave on the axis is filled through the ring, and one beside it keeps the part beyond the ring and the crates there. Nothing records a cave, so the load tells one by its shape: a hollow of air and crates, face to face, that holds a cave crate, fits the largest cave's box (9 x 7 x 9, the most that fits a chunk inside the 3 blocks a cave keeps from its sides) and keeps those 3 blocks from its chunk's sides. Any other hollow is left alone. `ConduitCrateCaveTest` fills the largest cave on the casing's axis and a small one beside it, and leaves a hollow with no crate, a tunnel to the chunk's side, one that stops inside the 3 blocks a cave keeps from it, one wider than a cave, a bore taller than one and a cave opened onto a shaft. A world made before #1899 can keep a cave by the casing that the casing already emptied of its crates, or that a pilot opened onto a bore taller or wider than a cave; a cave opened by a short tunnel that was then closed behind it still fits the box, and its next load fills its part in the ring, crates included. Two or three deep crates stand on its floor. One feature (`crate_caves`) serves every layer, listed last in decoration step 10, so no feature already there is reseeded (`CampaignDecorationStepsTest`). Half the chunks of layers 1 and 2 try for one, up to 4 places each; layer 3, mostly cavern (20 to 28% rock), tries each zone apart, with more places, so the Garden and the Spore Fields hold caves too. Measured in the campaign world (`OrePlacementTest`, 36 chunks a zone): Topsoil Claims 6 deep crates, Stone Benches 13, Deep Claim 20, Upper Levels 16, Shift Change 14, Prospector's Run 17, the Garden 11, the Spore Fields 14, the Quiet 27. At two or three crates a cave, that is a cave in every 4 to 15 chunks of layers 1 and 2, and one in every 3 to 8 of layer 3. A cave's air keeps 3 blocks from its chunk's sides, past layer 3's lining and seals, so a neighbour chunk reads the same rock whichever generates first; each cave entry draws its own random from the world seed and the chunk, so a cost window carves the caves the whole world does. Layer 3's caves are cut after the hollows' lining, so their walls are plain basalt, not columns: a sealed room, not a cavern. The scanner glints at its crates from tier 2 in a glint of their own (pale cyan, framed in the same cyan as the crate cave's mark, "A hollow in the rock"), not the find's violet in white, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
+**Crate caves (A).** A crate cave is a small cave, 7 to 9 blocks across and 5 high in layers 1 and 2 (5 to 7 across and 3 high in layer 3), carved only where all its box and a block round it are solid ground: the layer's rock and what the zone fill put in it, never air, a flowing fluid or a placed block. So it never opens onto a shaft or another cave, and stays sealed until a pod bores to it; lava and gas the fill left in its shell are sealed to rock first. The Conduit's line is saved data, which a worldgen thread must not read, so the feature keeps no clearance from it; the Conduit lays its casing when the chunk loads, after worldgen. That load first fills every part of a crate cave in the casing or its wall (the casing and the 2 blocks round it, the finds' clearance) with the layer's rock (#1899), as it turns finds there back into rock, so a crate cave never touches the casing or its ring: a cave on the axis is filled through the ring, and one beside it keeps the part beyond the ring and the crates there. Nothing records a cave, so the load tells one by its shape: a hollow of air and crates, face to face, that holds a cave crate, fits the largest cave's box (9 x 7 x 9, the most that fits a chunk inside the 3 blocks a cave keeps from its sides) and keeps those 3 blocks from its chunk's sides. Any other hollow is left alone. `ConduitCrateCaveTest` fills the largest cave on the casing's axis and a small one beside it, and leaves a hollow with no crate, a tunnel to the chunk's side, one that stops inside the 3 blocks a cave keeps from it, one wider than a cave, a bore taller than one and a cave opened onto a shaft. A world made before #1899 can keep a cave by the casing that the casing already emptied of its crates, or that a pilot opened onto a bore taller or wider than a cave; a cave opened by a short tunnel that was then closed behind it still fits the box, and its next load fills its part in the ring, crates included. Two or three deep crates stand on its floor. One feature (`crate_caves`) serves every layer, listed last in decoration step 10, so no feature already there is reseeded (`CampaignDecorationStepsTest`). Half the chunks of layers 1 and 2 try for one, up to 4 places each; layer 3, mostly cavern (20 to 28% rock), tries each zone apart, with more places, so the Garden and the Spore Fields hold caves too. Measured in the campaign world (`OrePlacementTest`, 36 chunks a zone): Topsoil Claims 6 deep crates, Stone Benches 13, Deep Claim 20, Upper Levels 16, Shift Change 14, Prospector's Run 17, the Garden 11, the Spore Fields 14, the Quiet 27, the Seep 21, the Drowned Road 21, Black Water 17, the Basin 23. At two or three crates a cave, that is a cave in every 4 to 15 chunks of layers 1 and 2, and one in every 3 to 8 of layer 3. A cave's air keeps 3 blocks from its chunk's sides, past layer 3's lining and seals, so a neighbour chunk reads the same rock whichever generates first; each cave entry draws its own random from the world seed and the chunk, so a cost window carves the caves the whole world does. Layer 3's caves are cut after the hollows' lining, so their walls are plain basalt, not columns: a sealed room, not a cavern. The scanner glints at its crates from tier 2 in a glint of their own (pale cyan, framed in the same cyan as the crate cave's mark, "A hollow in the rock"), not the find's violet in white, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
 
 **What a deep crate holds**, from its layer's table (`loot_table/crates/deep_layer_<n>.json`), so value scales by layer:
 
-| | Layer 1 | Layer 2 | Layer 3 |
-|---|---|---|---|
-| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts |
-| Survey slip | 35% | 40% | 45% |
-| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 |
-| A wax cylinder | 8% | 8% | 8% |
+| | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+|---|---|---|---|---|
+| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts | as layer 3 |
+| Survey slip | 35% | 40% | 45% | 50% |
+| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 | 12%, tier 3 (the units stop there) |
+| A wax cylinder | 8% | 8% | 8% | 8% |
 
 The cylinder share is flat on purpose: a recording is lore, not value, so a deeper crate pays in units and slips, not in songs.
 
@@ -3348,7 +3352,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 
 **Decisions (A).**
 - Ratings start at layer 3; layers 1 and 2 ask nothing.
-- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3.
+- Slag brick is level 2: the one rated block below layer 1 that a player can make, and the reason the hopper and the processor matter from layer 3. Its pressure is 3 since layer 4 (#2162), as the Company's blocks' is, so it stays the fix in every built layer.
 - Glass and grating are rated unevenly on purpose, so the four axes mean different things and a window is a weakness in a shell.
 - A vanilla block is unrated: a pack may rate one by adding it to a tag.
 
@@ -3391,6 +3395,55 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 **Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. Drifters and Overgrowth are #975 and #976.
 
 **Open questions.** The Garden and the Spore Fields borrow layer 2's drone and music until layer 3 has its own; the Quiet is silent on purpose.
+
+## The Drowned Deep (#2162, A)
+
+**Problem.** SPEC section 3 makes layer 4 flooded caverns and pressure, and LORE section 11 names its zones: the Seep, the Drowned Road, Black Water and the Basin, whose breach is underwater. The band must stay cheap to generate (ADR 0086), and its water must neither flow on its own nor cost the light engine. The pod under water is [#2163](https://github.com/pkeppeler/deepcharter/issues/2163)'s; this band only has to be reachable.
+
+**The band.** Y -1024 to -769 (256 blocks), under layer 3's floor crust, which is now a real breach. Unbuilt depth is Y -2032 to -1025. Layer 4 has four zones of 64 rows each (`Zones.count`; layers 1 to 3 keep three). The rock is siltstone (`deepcharter:siltstone`), grey art tinted per zone as layers 2 and 3's rock is (`RockTint`): the Seep a wet mud grey-brown, the Drowned Road a dim grey-teal, Black Water a cold steel blue and the Basin a drowned grey-green. The last two are the zone tints the layer 4 ores were approved on. The top 25 rows interbed with layer 3's basalt, as layer 3's top does with layer 2's shale. Its floor crust is drawn from the seed, as layers 2 and 3's are.
+
+**The shape (A).** Each zone has its own cavern, gated to its rows, inside one `y_band` that is sampled only in the band (ADR 0136):
+
+- **The Seep:** rock under a solid roof, cut by wide flooded pockets (`cave_cheese` under -0.3) and thin vertical fissures where the water comes down (`|drowned_fissures|` under 0.05).
+- **The Drowned Road:** a flat tunnel 19 rows tall, centred on Y -866, that winds along a ridge of 2D noise (`|drowned_road|` under 0.2), in a pillared gallery from Y -886 to -842 (pillar noise over 0.5), with pockets beside it.
+- **Black Water:** one wide hall from Y -955 to -901, its floor and roof moved by 2D noise, with few pillars (pillar noise over 0.6, about as sparse as the Quiet's columns).
+- **The Basin:** a lower hall with more pillars (over 0.5), whose floor runs down to a few rows above the crust, so the breach lies under the water.
+
+Each zone's term is sampled only on its own rows, rounded out to the 8-row cells, so a cell reads one zone's noises. The one overlap is deliberate: the Basin's gate runs 8 rows over its zone, to Y -952, because its hall's roof rises into them, and Black Water's gate covers the same rows, so a cell there takes the more open of the two halls and the edge between them is not a flat ceiling. Measured (`DrownedDeepTest`, 3 chunks): the Seep is 56% water, the Drowned Road 66%, Black Water 83% and the Basin 76%. The band is open on purpose: solid rock costs the material rule and the fill per block, water costs almost nothing (the flood measured within noise of none), so the open shape is what keeps the band near the cost bar.
+
+**Water.** Every open cell of the band is flooded with still water. `deepcharter:flood` (`FloodFeature`) writes it into the chunk being generated, after the fill and the seal, so it gets no fluid tick, as the zone fill's lava gets none (ADR 0015). Water never rises, so a bore down through a cavern's roof leaves the shaft above it dry; a cut into a cavern lets the water into the cut and down, never up. A room cut later seals its shell against water as against lava (`RoomSeal` replaces every fluid). The pod's liner seals against lava only, and water needs no lining: the water that comes into a bore stays at the row it came in at or below it, and its answer is the cab's seal ([#2163](#the-pod-under-water-2163-a)), not a ring. `DrownedDeepTest` cuts a shaft down to a cavern and a tunnel sideways into one, each with the sample ticking, and the water fills the tunnel and never rises into either shaft. The seal: the air-face lining runs with siltstone as both its rock and its lining, so it changes no rock and only turns lava within 3 blocks of a cavern to siltstone (`AirFaceLiningFeature.SEAL_MARGIN`), and no lava lights or boils the water.
+
+**The warning before it.** A rider whose pod first reaches the Quiet, layer 3's floor zone, and whose cab would leak under layer 4's pressure is told once, in chat: "Below the Quiet the caverns are flooded, and this cab leaks under that water: a tier 3 hull seals it." (or that no hull the pod takes seals it). A pod already sealed for it says nothing (`PodSeals.warnOfTheFloodBelow`, `PodUnderWaterTest`).
+
+**Ore and hazards.** The original's rows 203 to 272 in quarters, by ADR 0015's formula carried down, and the new ores by ADR 0143's neighbour rule. Row 260 is where the original's base tier range widens to six, so the Basin's Einsteinium jumps (0.68% of a block, against 0.19% above it), and its new ores follow it: the Basin pays best by far.
+
+| Zone | Sale ores | Cicatrium | Company Rock | Lava | Gas |
+|---|---|---|---|---|---|
+| the Seep | Goldium to Mendelevium | 0.14% | 14% | 6.5% | 6.5% |
+| the Drowned Road | Platinium to Mendelevium | 0.16% | 15% | 7% | 7% |
+| Black Water | Platinium to Nobelium (0.024%) | 0.18% | 16% | 7.5% | 8% |
+| the Basin | Einsteinium to Lawrencium (0.042%) | 0.20% | 17% | 8% | 9% |
+
+The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a hazard's chance is of the rock that is not ore.
+
+**Light and fog.** Each zone sets its own through biome attributes: fog and sky the same colour, darker with depth, Black Water darkest and closest (2 to 24 blocks). Each zone's water fog is a stated colour whose red is exactly 0, as the Quiet's above it is, so the eyes' adjustment under water never lifts it toward a full channel and no zone edge lifts it either (#1213, ADR 0062's note of #1187); it ends where the zone's air fog ends. Each zone tints its water blocks to match its rock (`water_color`). The Seep, the Drowned Road and the Basin borrow layer 2's drone and music; Black Water is silent, as the Quiet is.
+
+| Zone | Fog, distances | Ambient light | Water fog | Water fog end | Water tint |
+|---|---|---|---|---|---|
+| the Seep | `#0a0d10`, 3 to 40 | `#08090a` | `#000c0a` | 40 | `#4a4632` |
+| the Drowned Road | `#070c10`, 3 to 36 | `#07080a` | `#00100e` | 36 | `#2e4a48` |
+| Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#101820` |
+| the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#2a3a26` |
+
+**Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
+
+**Outposts.** Layer 4 asks heat 1, pressure 3, flooding 2 and quake 2 (`RatingTuning`): flooding and pressure step up one each. Pressure 3 is where the pod's seals (#2163) leak a stock cab and a tier 3 hull holds. Siltstone is rated 3 for pressure and 2 on the other axes, so it holds in its own layer, as basalt does. The Company's blocks and slag brick go from pressure 2 to 3, so the kit's plates and the leak line's fix (slag brick) still hold every built layer (`DeepOutpostTest`); green shale stays at 2, so a layer 4 hall leaks through the rock the kit leaves (its floor and hatch) until that is patched, as a layer 3 hall does through packed shale. The suit pays for the pressure step on foot.
+
+**Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
+
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and no creatures: the limpets (#921) and the Undertow (#922) key on the `deepcharter:drowned_deep` biome tag, which holds the four zones. Convoy Nine and Hal's Mole are later issues.
+
+**Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
 
 ## Suit timer and habitable outposts (#993, A)
 
@@ -3529,7 +3582,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **Decisions (A).**
 - The hull track buys the seal, not a new part or the radiator: the issue prefers an existing track, the hull is what water presses on, and the radiator keeps its heat job (and the limpets' hot-hull counter).
-- The seal reads the pressure axis of the depth's rating row, so layer 4's own row (#2162's) decides where a stock cab leaks there; this assumes layer 4 asks pressure 3, one above layer 3, which only a Prospector's tier 3 hull and better hold.
+- The seal reads the pressure axis of the depth's rating row, so layer 4's own row (#2162's) decides where a stock cab leaks there; layer 4 asks pressure 3, one above layer 3, which only a Prospector's tier 3 hull and better hold.
 - The leak costs only a rider under water, so its lines show only then; the drag line shows whenever the pod is in water.
 - A leak is half open water's rate, not a full flood: 30 s gives a pilot time to climb out, which keeps the danger readable rather than instant. Drowning itself is vanilla's.
 - The depth line names a fix only when this chassis can fit it; otherwise it says the pod is too deep, so it never sends a Mole shopping for a hull it cannot take.

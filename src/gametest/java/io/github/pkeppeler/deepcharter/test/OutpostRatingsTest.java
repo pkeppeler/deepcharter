@@ -135,8 +135,10 @@ public class OutpostRatingsTest {
         expectRatings(helper, LayerBlocks.BASALT_CORE, all(3));
         expectRatings(helper, LayerBlocks.COLUMNAR_BASALT, all(3));
         expectRatings(helper, LayerBlocks.GLOWCAP, Ratings.NONE);
-        expectRatings(helper, SlagBrick.BLOCK, all(2));
-        expectRatings(helper, ColonyKit.RIVETED_PLATE, all(2));
+        // Layer 4 (#2162) asks pressure 3: its siltstone, slag brick and the Company kit hold it, shale does not.
+        expectRatings(helper, LayerBlocks.SILTSTONE, new Ratings(2, 3, 2, 2));
+        expectRatings(helper, SlagBrick.BLOCK, new Ratings(2, 3, 2, 2));
+        expectRatings(helper, ColonyKit.RIVETED_PLATE, new Ratings(2, 3, 2, 2));
         // Glass and grating hold some axes and not others, so the axes are not one number.
         expectRatings(helper, ColonyKit.WINDOW_GLASS, new Ratings(2, 0, 2, 0));
         expectRatings(helper, ColonyKit.GRATING, new Ratings(2, 0, 0, 2));

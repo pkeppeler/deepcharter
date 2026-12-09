@@ -37,27 +37,30 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * columns of the chunk, and on each the floors of the zone's rows with room over them.
  *
  * @param layer   the layer, counted from 1
- * @param zone    the zone, 0 for the top third of the layer
+ * @param zone    the zone, 0 for the top one of the layer
  * @param rarity  one chunk in this many has a site
  * @param weights how often each form grows at a site
  * @param parasol how this zone's parasols grow
  */
 public record GiantFungusFeature(int layer, int zone, int rarity, Weights weights, ParasolShape.Style parasol)
         implements Feature {
-    public static final MapCodec<GiantFungusFeature> CODEC =
-            RecordCodecBuilder.<GiantFungusFeature>mapCodec(instance -> instance.group(
-                            Codec.intRange(1, Integer.MAX_VALUE)
-                                    .fieldOf("layer")
-                                    .forGetter(GiantFungusFeature::layer),
-                            Codec.intRange(0, Zones.COUNT - 1).fieldOf("zone").forGetter(GiantFungusFeature::zone),
-                            Codec.intRange(1, Integer.MAX_VALUE)
-                                    .fieldOf("rarity")
-                                    .forGetter(GiantFungusFeature::rarity),
-                            Weights.CODEC.fieldOf("weights").forGetter(GiantFungusFeature::weights),
-                            ParasolShape.Style.CODEC
-                                    .optionalFieldOf("parasol", ParasolShape.Style.DEFAULT)
-                                    .forGetter(GiantFungusFeature::parasol))
-                    .apply(instance, GiantFungusFeature::new));
+    public static final MapCodec<GiantFungusFeature> CODEC = RecordCodecBuilder.<GiantFungusFeature>mapCodec(instance ->
+                    instance.group(
+                                    Codec.intRange(1, Integer.MAX_VALUE)
+                                            .fieldOf("layer")
+                                            .forGetter(GiantFungusFeature::layer),
+                                    Codec.intRange(0, Zones.MAX_COUNT - 1)
+                                            .fieldOf("zone")
+                                            .forGetter(GiantFungusFeature::zone),
+                                    Codec.intRange(1, Integer.MAX_VALUE)
+                                            .fieldOf("rarity")
+                                            .forGetter(GiantFungusFeature::rarity),
+                                    Weights.CODEC.fieldOf("weights").forGetter(GiantFungusFeature::weights),
+                                    ParasolShape.Style.CODEC
+                                            .optionalFieldOf("parasol", ParasolShape.Style.DEFAULT)
+                                            .forGetter(GiantFungusFeature::parasol))
+                            .apply(instance, GiantFungusFeature::new))
+            .validate(feature -> Zones.requireZone(feature.layer, feature.zone).map(zone -> feature));
 
     /**
      * Columns of the chunk a site tries before it gives up, and how many times a shape shrinks on one before the next.
@@ -169,7 +172,7 @@ public record GiantFungusFeature(int layer, int zone, int rarity, Weights weight
             return false;
         }
         LayerChain.Band band = LayerChain.layerBand(generator, level, layer, "A giant_fungus feature");
-        Zones.Span span = Zones.span(band.minY(), band.height(), zone);
+        Zones.Span span = Zones.span(band, zone);
         Sites sites = new Sites(level, chunk, span, random);
         // A site with no room for its form grows spires, which suit a low roof and uneven ground best.
         return switch (form(seed, chunk.x(), chunk.z())) {

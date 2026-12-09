@@ -66,25 +66,28 @@ public class OreHostTest {
             case 1 -> Host.PACKED_SHALE;
             case 2 -> Host.GREEN_SHALE;
             case 3 -> Host.BASALT_CORE;
+            case 4 -> Host.SILTSTONE;
             default -> throw new IllegalArgumentException("layer " + layer + " has no host rock in OreHostTest");
         };
     }
 
     /**
      * The rocks the zone fill finds in {@code layer}: layer 1's strata (#1277) and its floor's green shale (#1551),
-     * layer 3's basalt and the green shale interbedded in its top rows, and elsewhere the layer's one rock.
+     * layer 3's basalt and the green shale interbedded in its top rows, layer 4's siltstone and the basalt in its top
+     * rows (#2162), and elsewhere the layer's one rock.
      */
     static Set<Host> generatedHosts(int layer) {
         return switch (layer) {
             case 1 -> Set.of(Host.HARDPAN, Host.PACKED_SHALE, Host.BLACK_SHALE, Host.GREEN_SHALE);
             case 3 -> Set.of(Host.BASALT_CORE, Host.GREEN_SHALE);
+            case 4 -> Set.of(Host.SILTSTONE, Host.BASALT_CORE);
             default -> Set.of(expectedHost(layer));
         };
     }
 
     /**
      * The rocks of {@code layer} that hold most of its ore, so ore must be found in each: the rows of green shale at
-     * layer 1's floor and layer 3's top are few, so a sample may hold none.
+     * layer 1's floor and layer 3's top, and of basalt at layer 4's top, are few, so a sample may hold none.
      */
     private static Set<Host> mainHosts(int layer) {
         return layer == 1 ? Set.of(Host.HARDPAN, Host.PACKED_SHALE, Host.BLACK_SHALE) : Set.of(expectedHost(layer));
@@ -98,7 +101,8 @@ public class OreHostTest {
     public void theHostNamesArePermanent(GameTestHelper helper) {
         List<String> names =
                 Arrays.stream(Host.values()).map(Host::getSerializedName).toList();
-        if (!names.equals(List.of("packed_shale", "green_shale", "basalt_core", "hardpan", "black_shale"))) {
+        if (!names.equals(
+                List.of("packed_shale", "green_shale", "basalt_core", "hardpan", "black_shale", "siltstone"))) {
             throw helper.assertionException("the host names are %s", names);
         }
         helper.succeed();

@@ -157,6 +157,11 @@ public final class LayerBlocks {
      */
     public static final Block BASALT_CORE = registerBlock(id("basalt_core"), LayerBlocks::rock);
     /**
+     * The siltstone of layer 4, the Drowned Deep (#2162): rock laid down by water, which the noise settings fill its
+     * ground with and the zone fill turns into ore and hazards. Its caverns are flooded.
+     */
+    public static final Block SILTSTONE = registerBlock(id("siltstone"), LayerBlocks::rock);
+    /**
      * The columnar basalt of layer 3 (#504): a hexagonal column that lines each face of the basalt open to the caverns
      * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). The column does not fill its cell, so it does not occlude: the
      * dark core behind shows through its corners, and its flank faces take the light of their own cell.
@@ -307,10 +312,10 @@ public final class LayerBlocks {
         if (band.layer() != 1) {
             return layerGround(band.layer());
         }
-        if (y >= Zones.span(band.minY(), band.height(), 0).low() - CLAIM_CONTACT_UNDER_EDGE) {
+        if (y >= Zones.span(band, 0).low() - CLAIM_CONTACT_UNDER_EDGE) {
             return HARDPAN;
         }
-        if (y >= Zones.span(band.minY(), band.height(), 1).low() - CLAIM_CONTACT_UNDER_EDGE) {
+        if (y >= Zones.span(band, 1).low() - CLAIM_CONTACT_UNDER_EDGE) {
             return PACKED_SHALE;
         }
         return y >= band.minY() + CLAIM_FLOOR_CONTACT_OVER_FLOOR ? BLACK_SHALE : GREEN_SHALE;
@@ -333,6 +338,7 @@ public final class LayerBlocks {
             case 1 -> PACKED_SHALE;
             case 2 -> GREEN_SHALE;
             case 3 -> BASALT_CORE;
+            case 4 -> SILTSTONE;
             default -> throw new IllegalStateException("Layer " + layer + " has no rock block yet");
         };
     }

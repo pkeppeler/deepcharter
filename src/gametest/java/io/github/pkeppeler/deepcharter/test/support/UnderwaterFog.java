@@ -79,7 +79,7 @@ public final class UnderwaterFog {
         return server.computeOnServer(s -> {
             ServerLevel level = TestLayers.level(s, layer);
             LayerChain.Band band = TestLayers.band(level, layer);
-            Zones.Span zone = Zones.span(band.minY(), band.height(), ZONE);
+            Zones.Span zone = Zones.span(band, ZONE);
             BlockPos feet = new BlockPos(
                     CavernSky.HALL_X + LAYER_STEP * layer, (zone.low() + zone.high()) / 2, CavernSky.HALL_Z);
             RoomCarver.carve(

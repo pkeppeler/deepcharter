@@ -75,6 +75,8 @@ DrifterPacingTest 1
 DrifterSpawnTest 8
 DrifterTest 4
 DriveJudgeTest 1
+DrownedDeepOrderTest 11
+DrownedDeepTest 20
 EconomyAffordabilityTest 6
 EmptySurfaceTest 3
 EngineSootPersistenceTest 1

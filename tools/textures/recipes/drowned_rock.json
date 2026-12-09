@@ -1,0 +1,466 @@
+{
+  "recipes": {
+    "block/siltstone_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "eeeeeeeeeeeeeeed",
+            "cccbceeeeeeeeeec",
+            "dddffccccccccccd",
+            "eeeeedddddddddde",
+            "eeefffeeeeeeeeee",
+            "dcdddeeeedffeeed",
+            "eeeeecddddccddce",
+            "dddddeeeeeeeeeed",
+            "cddddddddddcdddd",
+            "dddddddddddddddd",
+            "dcdddddcdddddccd",
+            "cddddddddcddccdd",
+            "cccccdddddcddddc",
+            "ddddcccccccccccd",
+            "dddddddddddcdddd",
+            "eeffffddddddddde"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "dddddcdcddcccccd",
+            "ccccccccccdddddc",
+            "dddddddddffccccd",
+            "ccccbbcccfffeeec",
+            "eeeeeedeeeeeeeed",
+            "eeeeeeeeeedeeeee",
+            "eeeeefffeeeedeee",
+            "eeeeeeeeeedddddd",
+            "dfffdddddccccccd",
+            "bbcccccccceeeeec",
+            "deeeeeeeeebcccce",
+            "cccccccccceeddec",
+            "eeeeeeeeeeeeeeee",
+            "eeeeedeeeeffffcd",
+            "bccccccccceeeeec",
+            "eeeeedeeeeffffde"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "cccccccccccccccc",
+            "cccccccccccccccc",
+            "cccccdddddcccccc",
+            "ddddddddddddcddd",
+            "cdffdddddcddcddc",
+            "cddddddcffddcddd",
+            "dddcddddddddcddd",
+            "dddddcccccdddddd",
+            "bcffcdddddcccccc",
+            "cddcdeeeeedddcdd",
+            "eeeedeeeeeeeeeee",
+            "edeeedccddeeeeee",
+            "dddddeeeeecddddd",
+            "eeeeeddddffeeeed",
+            "dddddcbcccdddddd",
+            "cccccccccccccccc"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "ddddcdddcddddddd",
+            "dddddddddddddddd",
+            "eeeeedddddddddce",
+            "ccccceededeeeeec",
+            "bcbccccbcccccccc",
+            "eeeeeccccccbccbe",
+            "cddddeeddeeeeeed",
+            "dddddcdddddddddd",
+            "ddffffdddddddddd",
+            "eeeeeddddddcddde",
+            "eeeeeeeeedeeedee",
+            "eeedeeeeeeeeeeee",
+            "dddddeeeedeedeed",
+            "ddccddcddddddddd",
+            "ddddddcddddddddd",
+            "dddddddcdddddddd"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "deeeeeeeeeeeeeee",
+            "ceeeeeeeeeecbccc",
+            "dccccccccccffddd",
+            "eddddddddddeeeee",
+            "eeeeeeeeeefffeee",
+            "deeeffdeeeedddcd",
+            "ecddccddddceeeee",
+            "deeeeeeeeeeddddd",
+            "ddddcddddddddddc",
+            "dddddddddddddddd",
+            "dccdddddcdddddcd",
+            "ddccddcddddddddc",
+            "cddddcdddddccccc",
+            "dcccccccccccdddd",
+            "ddddcddddddddddd",
+            "edddddddddffffee"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "dcccccddcdcddddd",
+            "cdddddcccccccccc",
+            "dccccffddddddddd",
+            "ceeefffcccbbcccc",
+            "deeeeeeeedeeeeee",
+            "eeeeedeeeeeeeeee",
+            "eeedeeeefffeeeee",
+            "ddddddeeeeeeeeee",
+            "dccccccdddddfffd",
+            "ceeeeeccccccccbb",
+            "eccccbeeeeeeeeed",
+            "ceddeecccccccccc",
+            "eeeeeeeeeeeeeeee",
+            "dcffffeeeedeeeee",
+            "ceeeeecccccccccb",
+            "edffffeeeedeeeee"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "cccccccccccccccc",
+            "cccccccccccccccc",
+            "ccccccdddddccccc",
+            "dddcdddddddddddd",
+            "cddcddcdddddffdc",
+            "dddcddffcddddddc",
+            "dddcddddddddcddd",
+            "ddddddcccccddddd",
+            "ccccccdddddcffcb",
+            "ddcdddeeeeedcddc",
+            "eeeeeeeeeeedeeee",
+            "eeeeeeddccdeeede",
+            "dddddceeeeeddddd",
+            "deeeeffddddeeeee",
+            "ddddddcccbcddddd",
+            "cccccccccccccccc"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "dddddddcdddcdddd",
+            "dddddddddddddddd",
+            "ecdddddddddeeeee",
+            "ceeeeededeeccccc",
+            "ccccccccbccccbcb",
+            "ebccbcccccceeeee",
+            "deeeeeeddeeddddc",
+            "ddddddddddcddddd",
+            "ddddddddddffffdd",
+            "edddcddddddeeeee",
+            "eedeeedeeeeeeeee",
+            "eeeeeeeeeeeedeee",
+            "deedeedeeeeddddd",
+            "dddddddddcddccdd",
+            "dddddddddcdddddd",
+            "ddddddddcddddddd"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "eeffffddddddddde",
+            "dddddddddddcdddd",
+            "ddddcccccccccccd",
+            "cccccdddddcddddc",
+            "cddddddddcddccdd",
+            "dcdddddcdddddccd",
+            "dddddddddddddddd",
+            "cddddddddddcdddd",
+            "dddddeeeeeeeeeed",
+            "eeeeecddddccddce",
+            "dcdddeeeedffeeed",
+            "eeefffeeeeeeeeee",
+            "eeeeedddddddddde",
+            "dddffccccccccccd",
+            "cccbceeeeeeeeeec",
+            "eeeeeeeeeeeeeeed"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "cccccccccccccccc",
+            "ddddddcccbcddddd",
+            "deeeeffddddeeeee",
+            "dddddceeeeeddddd",
+            "eeeeeeddccdeeede",
+            "eeeeeeeeeeedeeee",
+            "ddcdddeeeeedcddc",
+            "ccccccdddddcffcb",
+            "ddddddcccccddddd",
+            "dddcddddddddcddd",
+            "dddcddffcddddddc",
+            "cddcddcdddddffdc",
+            "dddcdddddddddddd",
+            "ccccccdddddccccc",
+            "cccccccccccccccc",
+            "cccccccccccccccc"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "edddddddddffffee",
+            "ddddcddddddddddd",
+            "dcccccccccccdddd",
+            "cddddcdddddccccc",
+            "ddccddcddddddddc",
+            "dccdddddcdddddcd",
+            "dddddddddddddddd",
+            "ddddcddddddddddc",
+            "deeeeeeeeeeddddd",
+            "ecddccddddceeeee",
+            "deeeffdeeeedddcd",
+            "eeeeeeeeeefffeee",
+            "eddddddddddeeeee",
+            "dccccccccccffddd",
+            "ceeeeeeeeeecbccc",
+            "deeeeeeeeeeeeeee"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "edffffeeeedeeeee",
+            "ceeeeecccccccccb",
+            "dcffffeeeedeeeee",
+            "eeeeeeeeeeeeeeee",
+            "ceddeecccccccccc",
+            "eccccbeeeeeeeeed",
+            "ceeeeeccccccccbb",
+            "dccccccdddddfffd",
+            "ddddddeeeeeeeeee",
+            "eeedeeeefffeeeee",
+            "eeeeedeeeeeeeeee",
+            "deeeeeeeedeeeeee",
+            "ceeefffcccbbcccc",
+            "dccccffddddddddd",
+            "cdddddcccccccccc",
+            "dcccccddcdcddddd"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "cccccccccccccccc",
+            "ddddddcccbcddddd",
+            "deeeeffddddeeeee",
+            "dddddceeeeeddddd",
+            "eeeeeeddccdeeede",
+            "eeeeeeeeeeedeeee",
+            "ddcdddeeeeedcddc",
+            "ccccccdddddcffcb",
+            "ddddddcccccddddd",
+            "dddcddddddddcddd",
+            "dddcddffcddddddc",
+            "cddcddcdddddffdc",
+            "dddcdddddddddddd",
+            "ccccccdddddccccc",
+            "cccccccccccccccc",
+            "cccccccccccccccc"
+          ]
+        }
+      ]
+    },
+    "block/siltstone_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "b": "claim_grey.1",
+            "c": "claim_grey.2",
+            "d": "claim_grey.3",
+            "e": "claim_grey.4",
+            "f": "claim_grey.5"
+          },
+          "rows": [
+            "ddddddddcddddddd",
+            "dddddddddcdddddd",
+            "dddddddddcddccdd",
+            "deedeedeeeeddddd",
+            "eeeeeeeeeeeedeee",
+            "eedeeedeeeeeeeee",
+            "edddcddddddeeeee",
+            "ddddddddddffffdd",
+            "ddddddddddcddddd",
+            "deeeeeeddeeddddc",
+            "ebccbcccccceeeee",
+            "ccccccccbccccbcb",
+            "ceeeeededeeccccc",
+            "ecdddddddddeeeee",
+            "dddddddddddddddd",
+            "dddddddcdddcdddd"
+          ]
+        }
+      ]
+    }
+  }
+}

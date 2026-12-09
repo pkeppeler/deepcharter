@@ -93,20 +93,36 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             .toUpperCase(Locale.ROOT))
                     .toList();
             require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
-            // #1685: at the default window the whole ladder is listed beside the buttons, and every label, price and
-            // the heading fit. The day the list outgrows the column, PRICES takes its place (mechanics.md).
+            // #1685: every label, price and the heading fit at the default window. With layer 4's ores (#2162) the
+            // twelve lines outgrow the right column there, so PRICES takes its place (mechanics.md) and its sheet
+            // holds the whole ladder.
             require(
-                    context.computeOnClient(client -> screen.pricesInline() && screen.layoutFits()),
-                    "the price list of " + prices.size()
-                            + " ores no longer fits beside the buttons at the default window");
+                    context.computeOnClient(client -> screen.layoutFits()),
+                    "the processor's sheet does not fit at the default window");
+            require(
+                    !context.computeOnClient(client -> screen.pricesInline()),
+                    "the price list of " + prices.size() + " ores fits beside the buttons again: list it there,"
+                            + " and drop this check");
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            context.waitTicks(5);
+            context.takeScreenshot("processor-default");
+            context.clickScreenButton("PRICES");
+            require(
+                    context.computeOnClient(client -> screen.showingPrices() && screen.priceSheetFits()),
+                    "PRICES opens a price sheet that fits at the default window");
+            // The Directive toasts of the repairs would cover the sheet in the still.
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            context.waitTicks(5);
+            context.takeScreenshot("processor-default-prices");
+            context.clickScreenButton("BACK");
             fitsAtEveryWindow(context, screen);
             for (int i = 0; i < names.size(); i++) {
                 require(
                         prices.get(i).startsWith(names.get(i) + " "),
                         "price line " + i + " is " + names.get(i) + ", got " + prices);
             }
-            // #1685: layer 3's Mendelevium heads the list; Cicatrium leads the ores of layers 1 and 2.
-            require(prices.getFirst().startsWith("MENDELEVIUM "), "Mendelevium heads the price list, got " + prices);
+            // #2162: layer 4's Lawrencium heads the list; Cicatrium leads the ores of layers 1 and 2.
+            require(prices.getFirst().startsWith("LAWRENCIUM "), "Lawrencium heads the price list, got " + prices);
             // The column writes a price as the ore's tooltip does, thousands separator and all.
             String cicatrium = "CICATRIUM  $" + Money.format(OreType.CICATRIUM.value());
             require(prices.contains(cicatrium), "a price line reads '" + cicatrium + "', got " + prices);

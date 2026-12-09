@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -47,6 +48,8 @@ public class DrifterTest {
     private static final DrifterTuning TUNING = DrifterTuning.DEFAULT;
     /** Ticks a test waits for the noise to be heard, a look every {@link DrifterTuning.Noise#lookTicks}, and a margin for a loaded runner. */
     private static final int HEAR_TICKS = 30;
+    /** Ticks a walker walks the Basin, each look of which runs a spawn check on what it heard. */
+    private static final int BASIN_TICKS = 120;
     /** Ticks a drifter's drift is watched, from its second after the first tell: long enough to ease to its speed. */
     private static final int EASE_TICKS = 20;
 
@@ -664,6 +667,60 @@ public class DrifterTest {
                     level, level.damageSources().playerAttack(striker[0].player()), TUNING.maxHealth());
             expect(helper, hurt, "a blow of %s did not hurt the drifter", TUNING.maxHealth());
             expect(helper, drifter[0].isRemoved(), "a blow that kills a drifter did not burst it");
+            since[0] = helper.getTick();
+        });
+    }
+
+    /**
+     * A person walking in layer 4's Basin, the fourth zone of a layer the drifters do not live in, is heard as a
+     * source, and the spawner's check passes over it: the spawn tuning has rows for layer 3's three zones only, so a
+     * check that looked the Basin's zone up threw in the server tick (#2162). Run red: without the layer filter it
+     * throws an IndexOutOfBoundsException.
+     */
+    @GameTest(
+            dimension = SAMPLE,
+            environment = CampaignEnvironments.D,
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + BASIN_TICKS + 60)
+    public void aWalkerInTheBasinIsHeardAndPlacesNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = new BlockPos(26_000, CampaignBands.LAYER_4.minY() + 40, 26_000);
+        expect(
+                helper,
+                TestLayers.zoneIndex(CampaignBands.LAYER_4, origin.getY()) == 3,
+                "the room at y=%s is not in the Basin",
+                origin.getY());
+        Arena[] made = {null};
+        MockPlayer[] walker = {null};
+        long[] since = {0};
+        boolean[] heard = {false};
+        TestTicks.each(helper, () -> {
+            Arena arena = made[0];
+            if (arena == null) {
+                return;
+            }
+            long tick = helper.getTick() - since[0];
+            walk(walker[0], arena, new Phase("", -3, 0, 0, 0, WALK_SPEED, false, false), tick);
+            List<Drifters.Source> sources = Drifters.sources(level);
+            boolean here = sources.stream()
+                    .anyMatch(source ->
+                            source.kind() == Drifters.Kind.STEPS && source.pos().distanceTo(arena.at(0, 0, 0)) < 10);
+            if (here) {
+                heard[0] = true;
+                // The tick runs this every 100 ticks once spawn_mobs is on, which the test packs keep off.
+                Drifters.check(level, sources);
+            }
+            if (tick == BASIN_TICKS) {
+                expect(helper, heard[0], "the walker in the Basin was never heard");
+                walker[0].leave();
+                arena.clear();
+                helper.succeed();
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin);
+            walker[0] = MockPlayers.join(helper, "drifter-basin-walker");
+            walker[0].player().setGameMode(GameType.SURVIVAL);
+            walk(walker[0], made[0], new Phase("", -3, 0, 0, 0, WALK_SPEED, false, false), 0);
             since[0] = helper.getTick();
         });
     }

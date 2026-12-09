@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
@@ -85,16 +86,16 @@ public class WorldFormatTest {
     }
 
     /**
-     * The format is the campaign overworld's with layer 3, 3 (#972, ADR 0059): a world made before the stamp existed, with a colony, is
-     * refused.
+     * The format is the campaign overworld's with layer 4, 4 (#2162, ADR 0059): a world made before the stamp existed,
+     * with a colony, is refused.
      */
     @GameTest
-    public void theFormatOfThisBuildIsThreeAndAWorldWithNoStampIsRefusedAtIt(GameTestHelper helper) {
+    public void theFormatOfThisBuildIsFourAndAWorldWithNoStampIsRefusedAtIt(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        if (WorldFormat.CURRENT != 3 || WorldFormat.LEGACY != 1) {
+        if (WorldFormat.CURRENT != 4 || WorldFormat.LEGACY != 1) {
             throw failure(
                     helper,
-                    "the format of the campaign overworld with layer 3 is 3 over the legacy 1, got %s over %s",
+                    "the format of the campaign overworld with layer 4 is 4 over the legacy 1, got %s over %s",
                     WorldFormat.CURRENT,
                     WorldFormat.LEGACY);
         }
@@ -125,11 +126,13 @@ public class WorldFormatTest {
         helper.succeed();
     }
 
+    /** The first format and the one just before this build's are both refused: a world made before layer 4 is too. */
     @GameTest
     public void anOlderStampIsRefusedOnceTheFormatIsRaised(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        WorldData.with(
-                server, WorldFormat.TYPE, stamped(WorldFormat.LEGACY), () -> expectRefused(helper, server, REFUSED));
+        for (int older : List.of(WorldFormat.LEGACY, WorldFormat.CURRENT - 1)) {
+            WorldData.with(server, WorldFormat.TYPE, stamped(older), () -> expectRefused(helper, server, REFUSED));
+        }
         helper.succeed();
     }
 

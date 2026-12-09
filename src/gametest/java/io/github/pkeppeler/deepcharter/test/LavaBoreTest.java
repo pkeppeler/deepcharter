@@ -1900,7 +1900,7 @@ public class LavaBoreTest {
                 percent(firstInTime, firsts.size()),
                 distributionOf(
                         firsts.stream().mapToDouble(Encounter::slabsShownAhead).toArray()));
-        int deepClaimTop = Zones.span(0, 192, 2).high();
+        int deepClaimTop = Zones.span(Zones.count(1), 0, 192, 2).high();
         long firstThermalContactInTime = firsts.stream()
                 .filter(e -> e.thermalContactCellsShownAhead() >= IN_TIME_SLABS)
                 .count();

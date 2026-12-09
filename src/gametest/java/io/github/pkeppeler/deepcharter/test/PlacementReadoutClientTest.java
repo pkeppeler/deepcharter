@@ -83,7 +83,7 @@ public class PlacementReadoutClientTest implements FabricClientGameTest {
             require(
                     slag.equals(List.of(
                             new ItemStack(SlagBrick.item()).getHoverName().getString(),
-                            "Rated: heat 2, pressure 2, flooding 2, quake 2")),
+                            "Rated: heat 2, pressure 3, flooding 2, quake 2")),
                     "slag brick's tooltip should state its ratings, listed " + slag);
             List<String> stone = tooltip(context, new ItemStack(Blocks.STONE));
             require(stone.size() == 1, "a block rated nothing keeps its plain tooltip, listed " + stone);

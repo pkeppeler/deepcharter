@@ -212,7 +212,7 @@ public class HandbookChaptersSixToNineTest {
     /** A Y inside zone {@code index} of the layer (0 is the top third, 2 the bottom). */
     private static double zoneY(ServerLevel level, int layer, int index) {
         LayerChain.Band band = TestLayers.band(level, layer);
-        Zones.Span span = Zones.span(band.minY(), band.height(), index);
+        Zones.Span span = Zones.span(band, index);
         return span.low() + span.size() / 2.0;
     }
 

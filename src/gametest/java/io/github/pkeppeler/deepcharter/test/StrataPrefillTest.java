@@ -19,13 +19,13 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
 /**
- * The campaign's noise fill writes layer 1's strata rock in advance ({@link StrataPrefill}, #1472), and the world
- * must not show it. {@code campaign_full} is the shipped generator, which prefills; {@code campaign_sample} has
- * settings of its own (air under the last layer), so it never does. A chunk of each at the same position must hold
- * the same block at every row of layer 1 and of the bands next to it, where a guess left in place or written outside
- * its band would show, and most of layer 1's material writes must find their block already there (SurfaceWrites skips
- * those). Run red: a prefill that also writes the 16 rows under the band fails the comparison; a prefill that never
- * runs fails the count.
+ * The campaign's noise fill writes the strata rock of layers 1, 3 and 4 in advance ({@link StrataPrefill}, #1472,
+ * #2162), and the world must not show it. {@code campaign_full} is the shipped generator, which prefills; {@code
+ * campaign_sample} has settings of its own (air under the last layer), so it never does. A chunk of each at the same
+ * position must hold the same block at every row from layer 4's floor to 32 rows into the surface, where a guess left
+ * in place or written outside its band would show, and most of layer 1's material writes must find their block already
+ * there (SurfaceWrites skips those). Run red: a prefill that also writes the 16 rows under the band fails the
+ * comparison; a prefill that never runs fails the count.
  */
 public class StrataPrefillTest {
     private static final String FULL = "campaign_full";
@@ -40,7 +40,7 @@ public class StrataPrefillTest {
         expect(helper, StrataPrefill.of(settings(full)) != null, "the shipped campaign generator does not prefill");
         expect(helper, StrataPrefill.of(settings(sample)) == null, "campaign_sample prefills, so it is no control");
         int top = CampaignBands.SURFACE.minY() + 32;
-        int bottom = CampaignBands.LAYER_2.minY();
+        int bottom = CampaignBands.LAYER_4.minY();
         for (ChunkPos pos : CHUNKS) {
             // sync-load: the case counts the writes of one chunk's generation (SurfaceWrites.watch), which must
             // run on this thread inside the watch; the test has the sync-chunk-load batch to itself

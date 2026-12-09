@@ -19,6 +19,8 @@ Each look is one texgen op in [tools/textures/ore_shapes.py](../../tools/texture
 | einsteinium | `prisms` | Four teal prisms standing in a dark socket. |
 | fermium | `bubbles` | A bunch of glossy pink bubbles, a glint on each. |
 | mendelevium | `needles` | A burst of lime needles round a bright core, like a sound that stopped. |
+| nobelium | `drips` | Violet liquid metal seeping down from the top edge in beaded drips. |
+| lawrencium | `coral` | A branching red-orange coral with a lit knob at every tip. |
 | cicatrium | `scar` | A stitched scar: a dark crack, raised lips, pale stitches. No glint, no nugget. |
 
 The later layers' ores are drawn and wait for their layers: [ore-looks/](ore-looks/README.md) holds their approved pixels.

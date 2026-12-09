@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * judged on its own, as a tile was.
  *
  * <p>It is a placed feature of the zone's own biome with no placement modifiers, so it runs once for each chunk, at
- * the chunk's corner, and it only touches that chunk's blocks of {@code zone} (a third of the layer, by
+ * the chunk's corner, and it only touches that chunk's blocks of {@code zone} (a part of the layer, by
  * {@link Zones#index}). Only the layer's own rock ({@link LayerBlocks#GROUND}) is replaced: caves, the crust and anything an earlier step
  * placed stay as they are. An ore, and Company rock, is placed in the rock it replaces ({@link OreBlock#in}, {@link CompanyRockBlock#in}).
  * A fluid hazard is not placed where it would face a cell it could flow into: the rock stays
@@ -42,7 +42,7 @@ import org.jspecify.annotations.Nullable;
  * generator's biome source is a {@link BandBiomeSource}) it is a band of the level, so the fill finds its rows there (#743).
  *
  * @param layer   the layer the zone is in, counted from 1
- * @param zone    0 for the top third of the layer, 2 for the bottom
+ * @param zone    0 for the top zone of the layer, {@code Zones.count(layer) - 1} for the bottom
  * @param ores    ore blocks and the chance of each for a block of stone
  * @param hazards hazard blocks and the chance of each for a block of stone that is not ore
  */
@@ -74,16 +74,16 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                                     Codec.intRange(1, Integer.MAX_VALUE)
                                             .fieldOf("layer")
                                             .forGetter(ZoneFillFeature::layer),
-                                    Codec.intRange(0, Zones.COUNT - 1)
+                                    Codec.intRange(0, Zones.MAX_COUNT - 1)
                                             .fieldOf("zone")
                                             .forGetter(ZoneFillFeature::zone),
                                     ORE_ENTRY.listOf().fieldOf("ores").forGetter(ZoneFillFeature::ores),
                                     HAZARD_ENTRY.listOf().fieldOf("hazards").forGetter(ZoneFillFeature::hazards))
                             .apply(instance, ZoneFillFeature::new))
-            .validate(feature -> within(feature.ores) && within(feature.hazards)
-                    ? DataResult.success(feature)
-                    : DataResult.error(() ->
-                            "The chances of a zone fill's ores, and of its hazards, must each add up to at most 1"));
+            .validate(feature -> !within(feature.ores) || !within(feature.hazards)
+                    ? DataResult.error(() ->
+                            "The chances of a zone fill's ores, and of its hazards, must each add up to at most 1")
+                    : Zones.requireZone(feature.layer, feature.zone).map(zone -> feature));
 
     private static boolean within(List<? extends Entry<?>> entries) {
         return entries.stream().mapToDouble(Entry::chance).sum() <= 1.0 + 1e-9;
@@ -102,17 +102,18 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         int firstX = origin.getX() >> 4 << 4;
         int firstZ = origin.getZ() >> 4 << 4;
         // The chunk itself, not the region: a block lookup through the region costs several times as much, and this
-        // reads every block of a third of the layer. The chunk's own writes keep its heightmaps and light sources.
+        // reads every block of a zone of the layer. The chunk's own writes keep its heightmaps and light sources.
         ChunkAccess chunk = level.getChunk(origin);
         boolean placed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        // The zone is a run of rows (a third of the layer); find its ends once.
+        // The zone is a run of rows (a part of the layer); find its ends once.
         int low = minY;
-        while (Zones.index(minY, height, low) != zone) {
+        int zones = Zones.count(layer);
+        while (Zones.index(zones, minY, height, low) != zone) {
             low++;
         }
         int high = low;
-        while (high + 1 < minY + height && Zones.index(minY, height, high + 1) == zone) {
+        while (high + 1 < minY + height && Zones.index(zones, minY, height, high + 1) == zone) {
             high++;
         }
         // A level cut to part of a band (the cost test's floors, ADR 0086) holds only some of the zone's rows. Every
@@ -207,9 +208,13 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                 continue;
             }
             BlockState there = edge ? level.getBlockState(next) : chunk.getBlockState(next);
-            // A fluid beside it is no way out: lava does not flow into lava, and a liquid block counts as replaceable.
+            // An open cell is a way out whatever the order its chunk was filled in: a neighbour's flood water (#2162)
+            // reads as the air it replaced. Any other fluid beside it is no way out: lava does not flow into lava,
+            // and a liquid block counts as replaceable. The cheap fluid check goes first, so a cell with no fluid,
+            // nearly every one, asks the tag only as it did before the flood.
             if (there.getFluidState().isEmpty()
-                    && (there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType()))) {
+                    ? there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType())
+                    : there.is(AirFaceLiningFeature.OPEN)) {
                 return true;
             }
         }

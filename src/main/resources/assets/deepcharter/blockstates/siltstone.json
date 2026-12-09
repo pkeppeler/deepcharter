@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/siltstone_0"
+      },
+      {
+        "model": "deepcharter:block/siltstone_1"
+      },
+      {
+        "model": "deepcharter:block/siltstone_2"
+      },
+      {
+        "model": "deepcharter:block/siltstone_3"
+      },
+      {
+        "model": "deepcharter:block/siltstone_4"
+      },
+      {
+        "model": "deepcharter:block/siltstone_5"
+      },
+      {
+        "model": "deepcharter:block/siltstone_6"
+      },
+      {
+        "model": "deepcharter:block/siltstone_7"
+      },
+      {
+        "model": "deepcharter:block/siltstone_8"
+      },
+      {
+        "model": "deepcharter:block/siltstone_9"
+      }
+    ]
+  }
+}

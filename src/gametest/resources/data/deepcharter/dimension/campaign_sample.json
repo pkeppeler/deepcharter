@@ -157,6 +157,16 @@
             "deepcharter:spore_fields",
             "deepcharter:quiet"
           ]
+        },
+        {
+          "min_y": -1024,
+          "height": 256,
+          "biomes": [
+            "deepcharter:seep",
+            "deepcharter:drowned_road",
+            "deepcharter:black_water",
+            "deepcharter:basin"
+          ]
         }
       ],
       "unbuilt": "deepcharter:unbuilt_depth"
