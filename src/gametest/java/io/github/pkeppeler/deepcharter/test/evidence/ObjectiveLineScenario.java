@@ -70,11 +70,13 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             seat(context, singleplayer, Vec3.atBottomCenterOf(terminal.south(4)), "03-dark-seated");
             stand(singleplayer);
 
-            singleplayer.getServer().runOnServer(server -> server.getPlayerList()
-                    .getPlayers()
-                    .getFirst()
-                    .getInventory()
-                    .add(new ItemStack(TownFuse.ITEM)));
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .getInventory()
+                            .add(new ItemStack(TownFuse.ITEM)));
             BlockPos breaker = singleplayer
                     .getServer()
                     .computeOnServer(server -> TownLights.breaker(server).orElseThrow());
@@ -146,14 +148,13 @@ public class ObjectiveLineScenario extends EvidenceScenario {
     }
 
     /** A Mole at {@code feet}, with the player in it. */
-    private void seat(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 feet, String name) {
+    private void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 feet, String name) {
         still(context, singleplayer, feet, NORTH, name + "-on-foot");
         ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity pod = PodRegistry.POD.create(
-                    server.overworld(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            PodEntity pod =
+                    PodRegistry.POD.create(server.overworld(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
             if (pod == null) {
                 throw new AssertionError("no pod");
             }

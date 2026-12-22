@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
@@ -49,7 +48,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
      * throws: it runs on a tick.
      */
     public static Optional<ObjectiveLine> of(MinecraftServer server, ServerPlayer player) {
-        if (!Charters.isReadable(server) || HandbookProgress.readableData(server).isEmpty()) {
+        if (!Charters.isReadable(server)
+                || HandbookProgress.readableData(server).isEmpty()) {
             return Optional.empty();
         }
         List<List<HandbookChapter.Entry>> chapters = new ArrayList<>();
@@ -67,7 +67,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
         List<HandbookVisibility> visibility = HandbookVisibility.of(
                 chapters.stream()
-                        .map(chapter -> chapter.stream().map(HandbookChapter.Entry::id).toList())
+                        .map(chapter ->
+                                chapter.stream().map(HandbookChapter.Entry::id).toList())
                         .toList(),
                 done);
         for (int index = 0; index < chapters.size(); index++) {
@@ -122,7 +123,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return toMole(server, player);
         }
         // A rider who does not drive her is asked nothing of the controls they do not have.
-        if (entry.aboard() && riding.filter(pod -> pod.getControllingPassenger() != player).isPresent()) {
+        if (entry.aboard()
+                && riding.filter(pod -> pod.getControllingPassenger() != player).isPresent()) {
             return new ObjectiveLine(key("ride_along"), Optional.empty());
         }
         if (name.equals("every_sale_counts.sell_ore") && !hasOre(player, mole)) {
@@ -182,12 +184,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             case FUSE_RACK -> TownLights.fuseRack(server);
             case BREAKER -> TownLights.breaker(server);
             case MOLE ->
-                mole(server, player)
-                        .map(PodEntity::blockPosition)
-                        .or(() -> Colony.anchor(server, ColonyAnchor.HANGAR));
+                mole(server, player).map(PodEntity::blockPosition).or(() -> Colony.anchor(server, ColonyAnchor.HANGAR));
             case DIG_YARD ->
-                Colony.placed(server).flatMap(colony -> ObjectiveLines.digYard(server)
-                        .map(yard -> yard.middle(colony.center())));
+                Colony.placed(server)
+                        .flatMap(colony -> ObjectiveLines.digYard(server).map(yard -> yard.middle(colony.center())));
             case TOWN -> Colony.placed(server).map(ColonySite.Placed::center);
             case ORE_PROCESSOR -> Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR);
             case UPGRADE_TERMINAL -> Colony.anchor(server, ColonyAnchor.UPGRADE_TERMINAL);
@@ -209,7 +209,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
     }
 
     private static boolean hasOre(ServerPlayer player, Optional<PodEntity> mole) {
-        boolean packed = player.getInventory().contains(stack -> OreRegistry.typeOf(stack).isPresent());
+        boolean packed = player.getInventory()
+                .contains(stack -> OreRegistry.typeOf(stack).isPresent());
         return packed
                 || riding(player)
                         .or(() -> mole)

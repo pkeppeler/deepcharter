@@ -88,8 +88,7 @@ public class ObjectiveLineTest {
     }
 
     /** Marks the test pack's sample chapter done: it stands before chapter 1 and is no step of the game's. */
-    private static void sampleDone(
-            MinecraftServer server, Charter charter, HandbookProgressData progress) {
+    private static void sampleDone(MinecraftServer server, Charter charter, HandbookProgressData progress) {
         HandbookChapters.all(server).stream()
                 .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
                 .flatMap(chapter -> chapter.value().directives().stream())
@@ -97,8 +96,7 @@ public class ObjectiveLineTest {
     }
 
     private static BlockPos anchor(GameTestHelper helper, MinecraftServer server, ColonyAnchor anchor) {
-        return Colony.anchor(server, anchor)
-                .orElseThrow(() -> helper.assertionException("the colony was not built"));
+        return Colony.anchor(server, anchor).orElseThrow(() -> helper.assertionException("the colony was not built"));
     }
 
     @GameTest
@@ -209,9 +207,9 @@ public class ObjectiveLineTest {
     @GameTest
     public void everyStepHasALineAndTheTextBeforeTheDigIsShort(GameTestHelper helper) {
         JsonObject lang = HandbookChaptersOneToFiveTest.lang();
-        for (HandbookChapter chapter :
-                HandbookChaptersOneToFiveTest.shipped(helper.getLevel().getServer())
-                        .values()) {
+        for (HandbookChapter chapter : HandbookChaptersOneToFiveTest.shipped(
+                        helper.getLevel().getServer())
+                .values()) {
             for (HandbookChapter.Entry entry : chapter.directives()) {
                 String key = "deepcharter.objective."
                         + entry.id().getPath().replaceFirst("^handbook/", "").replace('/', '.');

@@ -29,8 +29,8 @@ import net.minecraft.world.item.Item;
  *                   done: the entry at {@code n - 1}. Empty: every text page is bound while the chapter is open.
  */
 public record HandbookChapter(int order, Component title, List<Entry> directives, List<Identifier> pages) {
-    public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(
-                    instance -> instance.group(
+    public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(instance ->
+                    instance.group(
                                     Codec.INT.fieldOf("order").forGetter(HandbookChapter::order),
                                     ComponentSerialization.CODEC
                                             .fieldOf("title")
@@ -61,11 +61,7 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
      * from a pod's seat (ADR 0208).
      */
     public record Entry(
-            Identifier id,
-            Component text,
-            List<TargetSlot> targets,
-            Optional<ObjectivePlace> place,
-            boolean aboard) {
+            Identifier id, Component text, List<TargetSlot> targets, Optional<ObjectivePlace> place, boolean aboard) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Identifier.CODEC.fieldOf("id").forGetter(Entry::id),
                         ComponentSerialization.CODEC.fieldOf("text").forGetter(Entry::text),

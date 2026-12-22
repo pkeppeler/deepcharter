@@ -59,8 +59,9 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                 player.startRiding(pod);
             });
             ClientWait.until(
-                    context, "the player to be seated", client -> CockpitHud.seated(client)
-                            .isPresent());
+                    context,
+                    "the player to be seated",
+                    client -> CockpitHud.seated(client).isPresent());
             context.runOnClient(client -> requirePlaced(client, "seated"));
         }
     }

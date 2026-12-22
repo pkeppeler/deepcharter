@@ -123,7 +123,8 @@ public final class HandbookPages {
     /** Whether text page {@code part} of {@code chapter} is in the book: the step that binds it is done (ADR 0208). */
     private static boolean bound(HandbookChapter chapter, int part, Set<Identifier> completed) {
         return chapter.pages().isEmpty()
-                || (part <= chapter.pages().size() && completed.contains(chapter.pages().get(part - 1)));
+                || (part <= chapter.pages().size()
+                        && completed.contains(chapter.pages().get(part - 1)));
     }
 
     /** How many pages in a row, counted from 1, the language file has a key for. */

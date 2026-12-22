@@ -75,10 +75,8 @@ public final class ObjectiveHud {
         }
         return line.map(found -> found.target()
                 .flatMap(target -> heading(player, target))
-                .<Component>map(heading -> Component.empty()
-                        .append(heading)
-                        .append(" ")
-                        .append(found.text()))
+                .<Component>map(
+                        heading -> Component.empty().append(heading).append(" ").append(found.text()))
                 .orElse(found.text()));
     }
 
@@ -108,8 +106,7 @@ public final class ObjectiveHud {
         Font font = client.font;
         HudLook look = HudLook.current();
         int pad = look.objectivePad();
-        List<FormattedCharSequence> rows =
-                font.split(text.get(), guiWidth - 2 * (look.objectiveMargin() + pad));
+        List<FormattedCharSequence> rows = font.split(text.get(), guiWidth - 2 * (look.objectiveMargin() + pad));
         int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
         int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);

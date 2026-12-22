@@ -22,8 +22,8 @@ public record ObjectivePayload(Optional<ObjectiveLine> line) implements CustomPa
             ObjectiveLine::target,
             ObjectiveLine::new);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ObjectivePayload> CODEC = StreamCodec.composite(
-            ByteBufCodecs.optional(LINE), ObjectivePayload::line, ObjectivePayload::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ObjectivePayload> CODEC =
+            StreamCodec.composite(ByteBufCodecs.optional(LINE), ObjectivePayload::line, ObjectivePayload::new);
 
     @Override
     public Type<ObjectivePayload> type() {

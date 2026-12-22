@@ -14,8 +14,10 @@ final class ColonyReadout {
     private static final Component CANTEEN = Component.translatable("hint.deepcharter.right_click_ration");
     private static final Component ORE_CAR = Component.translatable("hint.deepcharter.right_click_search");
 
-    private static final Component TAKE_FUSE = Component.translatable("hint.deepcharter.take_fuse", Component.keybind("key.use"));
-    private static final Component PUT_FUSE = Component.translatable("hint.deepcharter.put_fuse", Component.keybind("key.use"));
+    private static final Component TAKE_FUSE =
+            Component.translatable("hint.deepcharter.take_fuse", Component.keybind("key.use"));
+    private static final Component PUT_FUSE =
+            Component.translatable("hint.deepcharter.put_fuse", Component.keybind("key.use"));
 
     private ColonyReadout() {}
 
