@@ -1,0 +1,186 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.TickTimes;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Client GameTest for #2198, the opening's big moment as a player has it: a new world's town is dark, right clicks take
+ * the fuse from the box and put it in the breaker, the light runs outward, leaving and rejoining half way through ends
+ * with the whole town lit, and the client sees it with no relog of its own. It logs what the lighting costs a tick.
+ */
+public class TownPowerClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TownPowerClientTest.class);
+    private static final int BASELINE_TICKS = 100;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        TestWorldSave save;
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            save = singleplayer.getWorldSave();
+            singleplayer.getServer().runOnServer(TownPowerClientTest::signOnAtTheGate);
+            BlockPos breaker = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> TownLights.breaker(server).orElseThrow());
+            BlockPos rack = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> TownLights.fuseRack(server).orElseThrow());
+            awaitTown(context, singleplayer, false);
+            require(
+                    !singleplayer.getServer().computeOnServer(server -> pumpShowsPower(server)),
+                    "the pump is dead before the fuse");
+
+            rightClick(context, singleplayer, rack);
+            ClientWait.until(
+                    context,
+                    "the fuse from the box in the player's pack",
+                    client -> client.player != null
+                            && client.player.getInventory().countItem(TownFuse.ITEM) == 1);
+            rightClick(context, singleplayer, breaker);
+            ClientWait.until(
+                    context,
+                    "the breaker's lever up on the client, the fuse gone",
+                    client -> client.level != null
+                            && client.level.getBlockState(breaker).getValue(TextureProperties.ACTIVE)
+                            && client.player != null
+                            && client.player.getInventory().countItem(TownFuse.ITEM) == 0);
+            require(
+                    singleplayer.getServer().computeOnServer(server -> dark(server) > 0),
+                    "the light takes a while: some of the town is still out as the player leaves");
+        }
+        try (TestSingleplayerContext singleplayer = save.open()) {
+            awaitTown(context, singleplayer, true);
+            require(
+                    singleplayer.getServer().computeOnServer(server -> pumpShowsPower(server)),
+                    "the pump is live after the fuse");
+            BlockPos pump = singleplayer
+                    .getServer()
+                    .computeOnServer(server ->
+                            Colony.anchor(server, ColonyAnchor.FUEL_PUMP).orElseThrow());
+            ClientWait.until(
+                    context,
+                    "the client sees the pump lit",
+                    client -> client.level != null
+                            && client.level.getBlockState(pump).getValue(TextureProperties.ACTIVE));
+            // Power off again, as a new world is, for a measured lighting.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getDataStorage().set(TownPower.TYPE, new TownPower()));
+        }
+        try (TestSingleplayerContext singleplayer = save.open()) {
+            awaitTown(context, singleplayer, false);
+            singleplayer.getServer().runOnServer(server -> TickTimes.restart());
+            context.waitTicks(BASELINE_TICKS); // tick-wait: a sample of ticks with nothing lighting
+            double quiet = singleplayer.getServer().computeOnServer(server -> TickTimes.peakMillis());
+            int ticks = singleplayer.getServer().computeOnServer(server -> {
+                TickTimes.restart();
+                require(Terminals.powerOn(player(server)), "the power goes on");
+                return TownLights.lightingTicks(server);
+            });
+            require(ticks > 40 && ticks < 200, "the town lights over a few seconds, not " + ticks + " ticks");
+            awaitTown(context, singleplayer, true);
+            double lighting = singleplayer.getServer().computeOnServer(server -> TickTimes.peakMillis());
+            LOGGER.info(
+                    "Town lighting: {} lights over {} ticks; longest server tick {} ms quiet, {} ms lighting",
+                    singleplayer
+                            .getServer()
+                            .computeOnServer(server -> lights(server).lights().size()),
+                    ticks,
+                    quiet,
+                    lighting);
+        }
+    }
+
+    private static void signOnAtTheGate(MinecraftServer server) {
+        require(Charters.found(server, player(server).getUUID(), "Gate Crew").isEmpty(), "founding succeeds");
+    }
+
+    /** Stands on the road in front of {@code target}, aims at it and presses the use key, as a player does. */
+    private static void rightClick(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos target) {
+        Vec3 feet = new Vec3(target.getX() + 0.5, target.getY(), target.getZ() - 1.5);
+        Aim aim = Aim.from(feet.add(0, 1.62, 0), Vec3.atCenterOf(target));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> player(server)
+                        .teleportTo(
+                                server.overworld(), feet.x, feet.y, feet.z, Set.of(), aim.yaw(), aim.pitch(), true));
+        ClientWait.until(
+                context,
+                "the crosshair on " + target.toShortString(),
+                client -> client.hitResult instanceof BlockHitResult hit
+                        && hit.getBlockPos().equals(target));
+        context.getInput().pressKey(options -> options.keyUse);
+    }
+
+    private static void awaitTown(ClientGameTestContext context, TestSingleplayerContext singleplayer, boolean lit) {
+        ClientWait.until(
+                context,
+                "every switched block of the town " + (lit ? "lit" : "out"),
+                client -> singleplayer
+                        .getServer()
+                        .computeOnServer(server -> Colony.placed(server).isPresent()
+                                && dark(server)
+                                        == (lit ? 0 : lights(server).lights().size())));
+    }
+
+    private static ColonyLayout.Power lights(MinecraftServer server) {
+        return ColonyLayout.read(server).power().orElseThrow();
+    }
+
+    /** How many of the town's switched blocks are out. It loads their chunks, so it sees the whole pad. */
+    private static int dark(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        BlockPos centre = Colony.placed(server).orElseThrow().center();
+        int dark = 0;
+        for (ColonyLayout.Light light : lights(server).lights()) {
+            BlockState state = level.getBlockState(centre.offset(light.at()));
+            boolean on = BuiltInRegistries.BLOCK.getValue(light.block()) == Blocks.LIGHT
+                    ? state.is(Blocks.LIGHT)
+                    : state.getValue(TextureProperties.ACTIVE);
+            dark += on ? 0 : 1;
+        }
+        return dark;
+    }
+
+    private static boolean pumpShowsPower(MinecraftServer server) {
+        BlockPos pump = Colony.anchor(server, ColonyAnchor.FUEL_PUMP).orElseThrow();
+        return server.overworld().getBlockState(pump).getValue(TextureProperties.ACTIVE);
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
+    private static void require(boolean ok, String what) {
+        if (!ok) {
+            throw new AssertionError(what);
+        }
+    }
+}
