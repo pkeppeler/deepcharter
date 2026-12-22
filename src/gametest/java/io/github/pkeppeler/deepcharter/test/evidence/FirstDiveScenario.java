@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -36,6 +37,14 @@ public class FirstDiveScenario extends EvidenceScenario {
     private static final int CLOSE_TICKS_PER_FRAME = 2;
     private static final int TRENCH_DEPTH = 18;
     private static final int READ_TICKS = 260;
+    /** Blocks a tick: faster than a one-block fall between slabs, well under the hard landing speed. */
+    private static final double BRAKE_ABOVE = 0.45;
+
+    private record PodState(double y, double sink, boolean onGround) {
+        static PodState of(PodEntity pod) {
+            return new PodState(pod.getY(), -pod.getDeltaMovement().y, pod.onGround());
+        }
+    }
     /** Ticks to wait for the hangar to issue the Mole. */
     private static final int ISSUE_TICKS = 600;
 
@@ -128,12 +137,32 @@ public class FirstDiveScenario extends EvidenceScenario {
                 }
             }
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            for (int i = 0; i < MAX_FRAMES && y > layer1Top - INTO_LAYER_1; i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-                y = singleplayer
+            // Ticked one at a time: the pilot holds jump as soon as the pod drops fast, as into a cave, and lets go
+            // once
+            // it sinks slowly, so the landing is braked.
+            boolean braking = false;
+            boolean braked = false;
+            boolean landed = true;
+            for (int i = 0; i < MAX_FRAMES * TICKS_PER_FRAME && (y > layer1Top - INTO_LAYER_1 || !landed); i++) {
+                context.waitTick();
+                if (i % TICKS_PER_FRAME == 0) {
+                    frame(context);
+                }
+                PodState state = singleplayer
                         .getServer()
-                        .computeOnServer(server -> mole(server).orElseThrow().getY());
+                        .computeOnServer(server -> PodState.of(mole(server).orElseThrow()));
+                y = state.y();
+                landed = state.onGround();
+                boolean fast = !state.onGround() && state.sink() > BRAKE_ABOVE;
+                if (fast != braking) {
+                    braking = fast;
+                    if (braking) {
+                        braked = true;
+                        context.getInput().holdKey(options -> options.keyJump);
+                    } else {
+                        context.getInput().releaseKey(options -> options.keyJump);
+                    }
+                }
                 if (!halfway && y <= 0) {
                     halfway = true;
                     screenshot(context, "surface-band-halfway");
@@ -143,11 +172,24 @@ public class FirstDiveScenario extends EvidenceScenario {
                     screenshot(context, "layer-1-reached");
                 }
             }
+            context.getInput().releaseKey(options -> options.keyJump);
+            DeepCharter.LOGGER.info(
+                    "first-dive: braked {}, hull {} at y {}",
+                    braked,
+                    singleplayer
+                            .getServer()
+                            .computeOnServer(
+                                    server -> mole(server).orElseThrow().hull()),
+                    y);
             context.getInput().releaseKey(options -> options.keySprint);
             if (!arrived) {
                 throw new AssertionError("the Mole did not reach layer 1, it is at y " + y);
             }
             context.waitTicks(20);
+            context.getInput().pressKey(InputConstants.KEY_Z);
+            context.waitTicks(10);
+            context.getInput().pressKey(InputConstants.KEY_Z);
+            context.waitTicks(10);
             screenshot(context, "into-layer-1");
         }
     }

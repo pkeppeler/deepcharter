@@ -57,7 +57,7 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 > Your Mole burns fuel while anyone is aboard, most while drilling. She drills down or sideways, never up. Watch the F bar at the top of your view and turn for home at the low-fuel tone. A pod that runs dry is **Stranded** until she is refuelled or a crewmate tows her home. Nobody else is coming.
 >
-> *Directives:* Fly: hold jump. · Hold sprint by the gate: drill past 130 m to ore. · Fly back up to town.
+> *Directives:* Fly: hold jump. It brakes a fall too. · Hold sprint by the gate: drill past 130 m to ore. · Fly back up to town.
 >
 > Further pages cover the issued Mole (a wreck keeps its owner's place; restore, scrap, write off and debt), the pump and coal, the tow cable, the rescue tug and the climb home.
 >
