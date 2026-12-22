@@ -83,9 +83,29 @@ public class RampUpTest {
         return entry(helper, player).map(RampUpData.Entry::marks).orElse(Map.of());
     }
 
-    private static void room(ServerLevel level, int x) {
-        RoomCarver.carve(level, x - 4, x + 5, FLOOR - 8, FLOOR - 1, Z - 4, Z + 4, Blocks.STONE);
-        RoomCarver.carve(level, x - 4, x + 5, FLOOR, FLOOR + 10, Z - 4, Z + 4, Blocks.AIR);
+    /**
+     * Carves the room round {@code at} and runs {@code then} once a pod can tick there. Call it from the test method.
+     * The worker threads load the room's chunks first: a carve that generates them holds the server thread for
+     * seconds and starves the batch (#1016).
+     */
+    private static void inRoom(GameTestHelper helper, ServerLevel level, Vec3 at, Runnable then) {
+        int x = BlockPos.containing(at).getX() - 1;
+        boolean[] carved = {false};
+        boolean[] ticking = {false};
+        boolean[] done = {false};
+        // The room and the shell the carve seals round it.
+        FarChunks.whenBlocksLoaded(helper, FarChunks.overBlocks(level, x - 5, Z - 5, x + 6, Z + 5), () -> {
+            RoomCarver.carve(level, x - 4, x + 5, FLOOR - 8, FLOOR - 1, Z - 4, Z + 4, Blocks.STONE);
+            RoomCarver.carve(level, x - 4, x + 5, FLOOR, FLOOR + 10, Z - 4, Z + 4, Blocks.AIR);
+            carved[0] = true;
+        });
+        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> ticking[0] = true);
+        TestTicks.each(helper, () -> {
+            if (carved[0] && ticking[0] && !done[0]) {
+                done[0] = true;
+                then.run();
+            }
+        });
     }
 
     private static PodEntity podIn(ServerLevel level, EntityType<PodEntity> type, Vec3 at) {
@@ -99,14 +119,13 @@ public class RampUpTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void boardingDrillingAndBeingDownAreTimed(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
-        room(level, DRILL_X);
         Vec3 at = new Vec3(DRILL_X + 1, FLOOR, Z + 1);
         String name = "RampDriller";
         LogCapture log = LogCapture.start("Ramp-up: " + name + " ");
         MockPlayer mock = survivor(helper, name);
-        mock.teleportTo(level, at, 0f, 0f);
         Arrival<PodEntity> arrival = new Arrival<>("pod", "the far chunk ticks");
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> {
+        inRoom(helper, level, at, () -> {
+            mock.teleportTo(level, at, 0f, 0f);
             PodEntity pod = podIn(level, PodRegistry.POD, at);
             playedFor(mock.player(), START);
             if (!mock.player().startRiding(pod)) {
@@ -143,14 +162,13 @@ public class RampUpTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aPassengerGetsTheDiveAndNoPilotsMark(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
-        room(level, CREW_X);
         Vec3 at = new Vec3(CREW_X + 1, FLOOR, Z + 1);
         MockPlayer pilot = survivor(helper, "RampPilot");
         MockPlayer passenger = survivor(helper, "RampRider");
-        pilot.teleportTo(level, at, 0f, 0f);
-        passenger.teleportTo(level, at, 0f, 0f);
         Arrival<PodEntity> arrival = new Arrival<>("pod", "the far chunk ticks");
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> {
+        inRoom(helper, level, at, () -> {
+            pilot.teleportTo(level, at, 0f, 0f);
+            passenger.teleportTo(level, at, 0f, 0f);
             PodEntity pod = podIn(level, PodRegistry.PROSPECTOR, at);
             if (!pilot.player().startRiding(pod) || !passenger.player().startRiding(pod)) {
                 throw failure(helper, "both should mount the Prospector");
