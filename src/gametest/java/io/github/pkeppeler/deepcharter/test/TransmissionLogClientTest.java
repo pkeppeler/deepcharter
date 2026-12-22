@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -43,6 +44,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 require(Charters.found(server, player.getUUID(), CREW_NAME).isEmpty(), "founding should succeed");
+                UnpaidBonuses.moleTransmission(server, player);
                 CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
                         .id();
