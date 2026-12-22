@@ -4,8 +4,8 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
@@ -28,7 +28,6 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -38,11 +37,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "texture-layers" for #242: the texture system's layers in a sealed stone room with no light of its own.
- * Terminals glow in the dark when online and show only a red standby light when broken; a Company lamp lights and goes dark; the
- * ores in the wall show only once a lamp is lit; the Conduit's casing joins across a wall and round the inside of an L.
+ * A terminal with power glows in the dark and a dead one shows only a red standby light; a Company lamp lights and goes
+ * dark; the ores in the wall show only once a lamp is lit; the Conduit's casing joins across a wall and round the
+ * inside of an L.
  *
- * <p>The player is a creative, flying camera with the HUD hidden. The fuel pump and the ore processor are repaired (the first two of
- * the repair order), so three terminals are online with the contract terminal and three stay dark.
+ * <p>The player is a creative, flying camera with the HUD hidden. The town has no power, so the contract terminal,
+ * which never needs it, is the one lit terminal and the others are dead.
  */
 public class TextureLayersScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
@@ -107,7 +107,7 @@ public class TextureLayersScenario extends EvidenceScenario {
                 client.options.bobView().set(false);
             });
 
-            Vec3 terminals = centre(0, 1.5, RADIUS);
+            Vec3 terminals = centre(0, 2, RADIUS);
             view(centre(0, 2.2, 1), terminals, 80);
             still("terminals-in-the-dark");
             for (int i = 0; i < SCAN_FRAMES / 2; i++) {
@@ -119,10 +119,10 @@ public class TextureLayersScenario extends EvidenceScenario {
             record(SCAN_FRAMES / 2);
             lamp(new BlockPos(0, 1, 4), false);
 
-            view(centre(-1, 1.8, 6.5), centre(-1, 1.5, RADIUS), 20);
+            view(centre(-1, 2.2, 6), centre(-1, 2, RADIUS), 20);
             still("terminal-online-close");
             record(SCAN_FRAMES);
-            view(centre(3, 1.8, 6.5), centre(3, 1.5, RADIUS), 20);
+            view(centre(3, 2.2, 6), centre(3, 2, RADIUS), 20);
             still("terminal-offline-close");
 
             Vec3 ores = centre(-RADIUS - 1, 2, 0);
@@ -167,12 +167,6 @@ public class TextureLayersScenario extends EvidenceScenario {
                 }
             }
             MinecraftServer server = level.getServer();
-            RepairState repairs = RepairState.get(server);
-            for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                for (Item part : type.parts()) {
-                    repairs.insert(type, part);
-                }
-            }
             List<TerminalType> row = List.of(
                     TerminalTypes.FUEL_PUMP,
                     TerminalTypes.ORE_PROCESSOR,
@@ -182,7 +176,8 @@ public class TextureLayersScenario extends EvidenceScenario {
                     HangarTerminal.TYPE);
             for (int i = 0; i < row.size(); i++) {
                 BlockPos pos = floor.offset(-5 + 2 * i, 1, RADIUS);
-                level.setBlock(
+                TerminalBlock.place(
+                        level,
                         pos,
                         row.get(i)
                                 .block()

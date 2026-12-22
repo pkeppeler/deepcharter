@@ -6,9 +6,12 @@ import static io.github.pkeppeler.deepcharter.test.support.CueLines.told;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -40,7 +43,7 @@ public class InReachCueTest {
     private static final String IN_REACH = "message.deepcharter.terminal.in_reach";
     private static final String IN_REACH_CLOSER = "message.deepcharter.terminal.in_reach.closer";
     private static final String IN_REACH_HOW = "message.deepcharter.terminal.in_reach.how";
-    private static final String PUMP = "deepcharter.terminal.short.fuel_pump";
+    private static final String CONTRACTS = "deepcharter.terminal.short.contract_terminal";
     private static final int EMPTY_SLOT = 8;
     /** Ticks past the cue's five at rest and its first look again: a cue that would come has come by then. */
     private static final int QUIET_TICKS = 30;
@@ -91,14 +94,49 @@ public class InReachCueTest {
     }
 
     /**
-     * The pump stands in reach and in sight; the repair station stands in reach behind a stone wall. The cue names the
-     * pump alone, as the seat opens only it, and names the station neither in reach nor closer. Caught: a cue that
+     * A pod rests by a pump with no power: the line says where the fuse goes, no tone plays and nothing is named as in
+     * reach. Caught: a cue that names a dead terminal and confirms the stop, which a click then refuses.
+     */
+    @GameTest(environment = "deepcharter-test:in_reach_cue_dead", structure = GROUND, maxTicks = MAX_TICKS)
+    public void deadTerminalIsNotNamed(GameTestHelper helper) {
+        terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(9, 1, 6));
+        MockPlayer pilot = pilot(helper, "dead");
+        PodEntity pod = boarded(helper, pilot);
+        String noPower = TerminalRefusal.NO_POWER.translationKey();
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        told(pilot.actionBarMessages(), noPower) == 1,
+                        "the pilot should be told why, was told %s",
+                        pilot.actionBarMessages()))
+                .thenIdle(QUIET_TICKS)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            told(pilot.actionBarMessages(), noPower) == 1,
+                            "once a rest, was told %s",
+                            pilot.actionBarMessages());
+                    expectCues(helper, pilot, 0, "with no power");
+                    expect(
+                            helper,
+                            !pilot.soundsHeard()
+                                    .contains(DeepSound.UI_CONFIRM.event().location()),
+                            "no confirm tone for a dead terminal, heard %s",
+                            pilot.soundsHeard());
+                    pod.discard();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A terminal stands in reach and in sight; another stands in reach behind a stone wall. The cue names the
+     * one alone, as the seat opens only it, and names the other neither in reach nor closer. Caught: a cue that
      * names a terminal by distance alone, which a click then refuses.
      */
     @GameTest(environment = "deepcharter-test:in_reach_cue_wall", structure = GROUND, maxTicks = MAX_TICKS)
     public void walledTerminalIsNotNamed(GameTestHelper helper) {
-        terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(9, 1, 6));
-        terminal(helper, TerminalTypes.REPAIR_STATION, new BlockPos(6, 1, 10));
+        terminal(helper, ContractTerminal.TYPE, new BlockPos(9, 1, 6));
+        terminal(helper, ContractTerminal.TYPE, new BlockPos(6, 1, 10));
         for (int x = 3; x <= 10; x++) {
             for (int y = 1; y <= 5; y++) {
                 helper.setBlock(new BlockPos(x, y, 9), Blocks.STONE.defaultBlockState());
@@ -115,8 +153,8 @@ public class InReachCueTest {
                             .orElseThrow());
                     expect(
                             helper,
-                            names.equals(List.of(List.of(PUMP))),
-                            "only the pump in sight should be named, named %s",
+                            names.equals(List.of(List.of(CONTRACTS))),
+                            "only the one in sight should be named, named %s",
                             names);
                     expect(
                             helper,
@@ -135,7 +173,7 @@ public class InReachCueTest {
      */
     @GameTest(environment = "deepcharter-test:in_reach_cue_nudge", structure = GROUND, maxTicks = MAX_TICKS)
     public void nudgingIsQuietAndReturningCuesAgain(GameTestHelper helper) {
-        terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(9, 1, 6));
+        terminal(helper, ContractTerminal.TYPE, new BlockPos(9, 1, 6));
         MockPlayer pilot = pilot(helper, "nudge");
         PodEntity pod = boarded(helper, pilot);
         Vec3 away = new Vec3(0, 0, 5);
@@ -165,7 +203,7 @@ public class InReachCueTest {
      */
     @GameTest(environment = "deepcharter-test:in_reach_cue_hover", structure = GROUND, maxTicks = MAX_TICKS)
     public void aHoveringPodIsNotCued(GameTestHelper helper) {
-        terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(9, 1, 6));
+        terminal(helper, ContractTerminal.TYPE, new BlockPos(9, 1, 6));
         MockPlayer pilot = pilot(helper, "hover");
         PodEntity pod = boarded(helper, pilot);
         AABB box = pod.getBoundingBox();
@@ -201,7 +239,7 @@ public class InReachCueTest {
                 .thenIdle(QUIET_TICKS)
                 .thenExecute(() -> {
                     expectCues(helper, pilot, 0, "with nothing near");
-                    terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(9, 1, 6));
+                    terminal(helper, ContractTerminal.TYPE, new BlockPos(9, 1, 6));
                 })
                 .thenWaitUntil(() -> expectCues(helper, pilot, 1, "once the pump stands in reach"))
                 .thenExecute(pod::discard)

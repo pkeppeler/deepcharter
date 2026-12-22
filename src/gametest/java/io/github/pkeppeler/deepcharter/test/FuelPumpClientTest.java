@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -33,6 +32,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Optional;
@@ -306,8 +306,8 @@ public class FuelPumpClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The player founds a charter with {@link #START_BALANCE} dollars, with a repaired pump two blocks east and its own pod three
-     * blocks west, which has {@link #START_FUEL_PERCENT} of its tank. Public for the evidence scenario.
+     * The player founds a charter with {@link #START_BALANCE} dollars, with a powered pump two blocks east and its own
+     * pod three blocks west, which has {@link #START_FUEL_PERCENT} of its tank. Public for the evidence scenario.
      */
     // seats-pod: parks the pump's pod beside the player on the world's own ground, which no carve has touched
     public static Scene setUp(MinecraftServer server) {
@@ -319,8 +319,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                 .orElseThrow()
                 .id();
         require(Charters.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit should succeed");
-        RepairState repairs = RepairState.get(server);
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> repairs.insert(TerminalTypes.FUEL_PUMP, part));
+        TownPowers.switchOn(server);
         BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
         server.overworld().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
         PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());

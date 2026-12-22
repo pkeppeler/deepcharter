@@ -17,6 +17,7 @@ and Hangar set.
 from dataclasses import dataclass
 
 import parts
+import signs
 from piece import Piece, state
 
 # Half the pad ColonyBuilder flattens (ColonyTuning.padSize / 2) and the height it clears: every piece stays inside.
@@ -28,12 +29,12 @@ CONDUIT_TOP = 10
 # The colony's terminals: each stands on the ground at Y 1 and is two blocks high (its monitor is the upper half, at Y 2), and
 # faces the way its screen looks. The fuel pump, the ore processor and the repair station wrap the service apron (APRON), so a
 # pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its west
-# side, the processor at its back, the repair station on its east side. The upgrade terminal and the contract terminal stand
-# on the north edge of the square.
+# side, the processor and the upgrade terminal at its back, the repair station on its east side. The contract terminal
+# stands on the north edge of the square.
 TERMINALS = {
     "fuel_pump": ((-25, 1, -11), "east"),
     "ore_processor": ((-23, 1, -14), "south"),
-    "upgrade_terminal": ((0, 1, -8), "south"),
+    "upgrade_terminal": ((-22, 1, -14), "south"),
     "repair_station": ((-20, 1, -11), "west"),
     "contract_terminal": ((8, 1, -8), "south"),
 }
@@ -55,11 +56,13 @@ PIPE_RUN_Y = 6
 PIPE_RUN = [(-5, 2, -12), (-5, 2, -10), (-5, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -15),
             (-23, PIPE_RUN_Y, -15), (-23, 2, -15)]
 PIPE_POSTS = [(-10, -10), (-16, -10), (-19, -10), (-19, -15)]
+# The road's span, which the gate stands beside.
+WEST_ROAD_Z0, WEST_ROAD_Z1 = -8, -4
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
 # then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
 # edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
 # pattern of the world seed and the column (ColonyRoad). `low` and `high` are the road's Z span, `out` the way it leaves.
-WEST_ROAD = (-40, -8, -16, -4)
+WEST_ROAD = (-40, WEST_ROAD_Z0, -16, WEST_ROAD_Z1)
 # The west street (low X, low Z, high X, high Z): the hangar's bay, the chapel and the hoist house open on it.
 WEST_STREET = (-15, -36, -11, 10)
 # Half the square's paving, its hazard band the outermost ring.
@@ -86,6 +89,18 @@ HANGAR_BOX = (-30, 0, -16, 14)
 HANGAR_BAY = (5, 8)
 CONSOLE_OFFSET = (5, 0, -3)
 
+
+# The west gate (#2198), where the road leaves the pad: a post of luminous paint each side of the road, clear of a pod
+# that drives or flies under the lintel, the town's name on it facing out. The breaker and the fuse box stand inside the
+# south post, facing out of town; TownLights stands them in a colony built before them.
+GATE_X = -38
+GATE_POSTS_Z = (WEST_ROAD_Z0 - 1, WEST_ROAD_Z1 + 1)
+GATE_HEIGHT = 5
+# Both face west, so whoever uses them looks east up the street, and stands just inside the post to do it.
+BREAKER = (-36, 1, WEST_ROAD_Z1 + 1)
+FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
+# The dim glow's light level, which TownLights restores.
+GLOW_LEVEL = parts.GLOW_LEVEL
 
 # The buildings whose lamps are lit behind their windows (the Works' ore house at work, the office the world spawn is in, Joy's desk).
 # Every other building is dark inside, a dim glow in place of lamps (parts.dim_glow): a town of lit rooms and nobody in them reads as
@@ -121,6 +136,25 @@ def _keep_clear(piece: Piece) -> None:
             raise ValueError(f"{piece.name}: a block at {x} {y} {z} is in the Conduit's casing")
         if any((x, z) == (tx, tz) and y in (ty, ty + 1) for (tx, ty, tz), _ in TERMINALS.values()):
             raise ValueError(f"{piece.name}: a block at {x} {y} {z} is where a terminal stands")
+
+
+# ------------------------------------------------------------------------------------------------------------- the gate
+
+def gate() -> Piece:
+    """The west gate: two posts of luminous hazard paint either side of the road, a hazard lintel across them, the town's
+    name on it facing the road outside, a floodlight over each post, and the breaker and the fuse box beside the road, just inside."""
+    p = Piece("gate")
+    north, south = GATE_POSTS_Z
+    for z in (north, south):
+        p.fill(GATE_X, 1, z, GATE_X, GATE_HEIGHT, z, state("lume_band"))
+        p.set(GATE_X, GATE_HEIGHT + 2, z, state("floodlight", facing="west"))
+    p.fill(GATE_X, GATE_HEIGHT + 1, north, GATE_X, GATE_HEIGHT + 1, south, state("hazard_band"))
+    width = signs.SIGNS["gate"].width
+    middle = (north + south) // 2
+    parts.sign(p, "gate", GATE_X - 1, GATE_HEIGHT + 1, middle - width // 2, "west")
+    p.set(*BREAKER, state("breaker", facing="west"))
+    p.set(*FUSE_RACK, state("fuse_rack", facing="west"))
+    return p
 
 
 # ------------------------------------------------------------------------------------------------------------- the square
@@ -573,6 +607,7 @@ def build() -> Town:
         ("pay_office", pay_office(doors)),
         ("personnel_office", personnel_office(doors)),
         ("lamp_and_pick", lamp_and_pick(doors)),
+        ("gate", gate()),
     ]
     # The paving goes round everything else's ground row.
     taken = {(x, z) for _, piece in built for (x, y, z) in piece.blocks if y == 0}
@@ -584,6 +619,22 @@ def build() -> Town:
     for _, piece in built:
         _keep_clear(piece)
     return Town(built, [("host_hands", hands())], doors, dict(ANCHORS))
+
+
+# The blocks of the town that need power: every one of them is out until the fuse is in (TownLights).
+SWITCHED = ("deepcharter:wall_lamp", "deepcharter:floodlight", "deepcharter:furnace_hatch", "deepcharter:gauge_panel",
+            "deepcharter:company_lamp")
+
+
+def lights(built: Town) -> list[tuple[tuple[int, int, int], str]]:
+    """Every block of the built town that the power switches, as (position, block id), in position order: the lamps and
+    glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The chapel's candle burns without it."""
+    found = []
+    for pos, (name, props) in world(built).items():
+        lit_sign = name == "deepcharter:enamel_sign" and signs.lit(int(props["tile"]))
+        if name in SWITCHED or name == "minecraft:light" or lit_sign:
+            found.append((pos, name))
+    return sorted(found)
 
 
 def world(built: Town) -> dict[tuple[int, int, int], tuple[str, dict]]:

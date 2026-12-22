@@ -19,12 +19,12 @@ import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "m2-parts-catalogue" for #846: the inventory with the parts catalogue, five items starred, and the
- * recipe of the servo unit shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a
+ * recipe of the pump motor shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a
  * hover and then a search typed (stills {@code console-recipe}, {@code console-hover} and {@code console-search}). The
  * recipes are the ones the server taught from what the player holds (ADR 0070), not a fixture.
  *
  * <p>Then #1258: a long name whole on three lines of the name strip ({@code console-long-name}), the "craftable now"
- * switch with its count and the servo unit, made only at a crafting table, marked with a table ({@code
+ * switch with its count and the pump motor, made only at a crafting table, marked with a table ({@code
  * console-craftable}), and the same state after the inventory was closed and opened again ({@code console-remembered}).
  */
 public class PartsCatalogueScenario extends EvidenceScenario {
@@ -44,7 +44,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
 
             ClientChecks.withHudHidden(context, () -> {
@@ -55,7 +55,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
         }
     }
 
-    /** The three stills: the recipe of the servo unit looked up, a hover, and a search typed. */
+    /** The three stills: the recipe of the pump motor looked up, a hover, and a search typed. */
     private void recordStills(ClientGameTestContext context, CataloguePanel panel) {
         CatalogueScene.clearSearch(context, panel);
         context.waitTicks(2);
@@ -114,11 +114,11 @@ public class PartsCatalogueScenario extends EvidenceScenario {
         hold(context);
         screenshot(context, "console-long-name");
 
-        context.runOnClient(client -> panel.state().setQuery("unit"));
+        context.runOnClient(client -> panel.state().setQuery("motor"));
         context.waitTicks(2);
-        int servo = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
-        CatalogueScene.showPage(context, panel, perPage, servo / perPage);
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, servo % perPage));
+        int motor = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
+        CatalogueScene.showPage(context, panel, perPage, motor / perPage);
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, motor % perPage));
         context.getInput().pressKey(InputConstants.KEY_R);
         context.waitTicks(2);
         CatalogueScene.parkCursor(context, layout);
@@ -139,7 +139,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
     }
 
     /**
-     * Stars the servo unit and four more of {@code page}, the ones not starred already (a run keeps its favourites).
+     * Stars the pump motor and four more of {@code page}, the ones not starred already (a run keeps its favourites).
      */
     private void star(ClientGameTestContext context, CataloguePanel panel, CatalogueLayout layout, int page) {
         UUID player =

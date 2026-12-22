@@ -11,8 +11,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 
 /**
- * What a client needs to draw one online terminal, as the server sees it now. An offline terminal sends none: it opens
- * its {@link RepairMenu}.
+ * What a client needs to draw one online terminal, as the server sees it now. A dead terminal sends none: it refuses.
  *
  * @param type    the terminal type id
  * @param feature what the type adds ({@link TerminalFeatures}): present for a type that has one

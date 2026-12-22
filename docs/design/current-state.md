@@ -32,7 +32,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Items | 68 (44 with a 16 x 16 sprite, 24 block items) |
 | Entities | 3 types (Mole, Prospector, lampless figure); looks: 2 pods, 1 wreck look, 1 derelict, 1 figure (the Reacher, GeckoLib) |
 | Structures | The colony's structure files (the square with the Host, the processor's pipe, the service apron, the streets, the Works, the headframe, the hoist house, the hangar, the Continuity Office, the chapel, the bunkhouse, the two offices, the Lamp and Pick, and the Host's hands) placed from one layout file, the road out of the west gate that the builder lays past the pad (#1908), the Conduit, and 7 layer structure kinds; the colony kit (`tools/colony/kit.py`) and 12 signs they are built from |
-| Screens | 10 shot (handbook, offline terminal, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
+| Screens | 9 shot (handbook, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
 | HUDs | 6 (pod status, scanner, altimeter, account, transmission overlay, breach fade) |
 | Particles | 1 (`deepcharter:dust_mote`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), the rest are vanilla placeholders; plus the music events |
@@ -163,7 +163,7 @@ and have their own `*_front.png` and `*_front_glow.png`.
 
 ## 3. Items
 
-58 items (including the block items above). All textures are 16 x 16 flat sprites on vanilla's `item/generated` model, generated from recipes (#242; the stills and the sheet below are from before it); there are no 3D item
+51 items (including the block items above). All textures are 16 x 16 flat sprites on vanilla's `item/generated` model, generated from recipes (#242; the stills and the sheet below are from before it); there are no 3D item
 models. Block items use their block model. The tour shows them in the inventory screen (36 to a page).
 
 ![items-gallery-1](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/items-gallery-1.png?raw=true) ![items-gallery-2](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/items-gallery-2.png?raw=true)
@@ -177,16 +177,15 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Biofuel | `biofuel` | Fuel | `main/fuel/FuelRegistry.java` | `textures/item/biofuel.png` (16x16) | **(a)** `assets/deepcharter/textures/item/biofuel.png` |
 | Bronzium | `bronzium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/bronzium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/bronzium.png` |
 | Cicatrium | `cicatrium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/cicatrium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/cicatrium.png` |
-| Crusher Gear | `crusher_gear` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/crusher_gear.png` (16x16) | **(a)** `assets/deepcharter/textures/item/crusher_gear.png` |
 | Dynamite | `dynamite` | Consumable | `main/repair/Consumable.java` | `textures/item/dynamite.png` (16x16) | **(a)** `assets/deepcharter/textures/item/dynamite.png` |
 | Einsteinium | `einsteinium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/einsteinium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/einsteinium.png` |
-| Fuel Valve | `fuel_valve` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/fuel_valve.png` (16x16) | **(a)** `assets/deepcharter/textures/item/fuel_valve.png` |
+| Fuel Valve | `fuel_valve` | Outpost kit ingredient | `main/terminal/TerminalParts.java` | `textures/item/fuel_valve.png` (16x16) | **(a)** `assets/deepcharter/textures/item/fuel_valve.png` |
 | Goldium | `goldium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/goldium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/goldium.png` |
 | Employee Handbook | `handbook` | Handbook | `main/handbook/HandbookRegistry.java` | `textures/item/handbook.png` (16x16) | **(a)** `assets/deepcharter/textures/item/handbook.png` |
 | Hull Nanobots MK 1 | `hull_nanobots` | Consumable | `main/repair/Consumable.java` | `textures/item/hull_nanobots.png` (16x16) | **(a)** `assets/deepcharter/textures/item/hull_nanobots.png` |
 | Ironium | `ironium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/ironium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/ironium.png` |
 | Matter Transmitter | `matter_transmitter` | Consumable | `main/repair/Consumable.java` | `textures/item/matter_transmitter.png` (16x16) | **(a)** `assets/deepcharter/textures/item/matter_transmitter.png` |
-| Ore Feeder | `ore_feeder` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/ore_feeder.png` (16x16) | **(a)** `assets/deepcharter/textures/item/ore_feeder.png` |
+| Ore Feeder | `ore_feeder` | Outpost kit ingredient | `main/terminal/TerminalParts.java` | `textures/item/ore_feeder.png` (16x16) | **(a)** `assets/deepcharter/textures/item/ore_feeder.png` |
 | Breach brace part | `part_brace` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_brace.png` (16x16, a brass frame round a steel plate crossed by a brace, a hazard strip below) | **(a)** `assets/deepcharter/textures/item/part_brace.png` |
 | Console part | `part_console` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_console.png` (16x16, a steel monitor with a green screen crossed by a red tear) | **(a)** `assets/deepcharter/textures/item/part_console.png` |
 | Heat shield part | `part_heat_shield` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_heat_shield.png` (16x16, a brass frame round a basalt plate with an orange glaze) | **(a)** `assets/deepcharter/textures/item/part_heat_shield.png` |
@@ -208,19 +207,13 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Wreck locator part | `part_locator` | Pod part (one item per component track; tier is data on the stack) | `main/upgrade/ComponentItems.java` | `textures/item/part_locator.png` (16x16, a round steel dial with a red needle pointing up and right) | **(a)** `assets/deepcharter/textures/item/part_locator.png` |
 | Plastic Explosives | `plastic_explosives` | Consumable | `main/repair/Consumable.java` | `textures/item/plastic_explosives.png` (16x16) | **(a)** `assets/deepcharter/textures/item/plastic_explosives.png` |
 | Platinium | `platinium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/platinium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/platinium.png` |
-| Pump Motor | `pump_motor` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/pump_motor.png` (16x16) | **(a)** `assets/deepcharter/textures/item/pump_motor.png` |
+| Pump Motor | `pump_motor` | Outpost kit ingredient | `main/terminal/TerminalParts.java` | `textures/item/pump_motor.png` (16x16) | **(a)** `assets/deepcharter/textures/item/pump_motor.png` |
 | Quantum Teleporter | `quantum_teleporter` | Consumable | `main/repair/Consumable.java` | `textures/item/quantum_teleporter.png` (16x16) | **(a)** `assets/deepcharter/textures/item/quantum_teleporter.png` |
-| Repair Circuit | `repair_circuit` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/repair_circuit.png` (16x16) | **(a)** `assets/deepcharter/textures/item/repair_circuit.png` |
 | Reserve Fuel Tank | `reserve_fuel_tank` | Consumable | `main/repair/Consumable.java` | `textures/item/reserve_fuel_tank.png` (16x16) | **(a)** `assets/deepcharter/textures/item/reserve_fuel_tank.png` |
 | Reserve Tank | `reserve_tank` | Fuel | `main/fuel/ReserveTank.java` | `textures/item/reserve_tank.png` (16x16) | **(a)** `assets/deepcharter/textures/item/reserve_tank.png` |
 | Outpost Kit | `outpost_kit` | Outpost (used on the floor of layer 1, or of layer 3 and deeper, it builds the charter's outpost) | `main/outpost/OutpostRegistry.java` | `textures/item/outpost_kit.png` (16x16, a steel case with a hazard stripe and a brass handle) | **(a)** `assets/deepcharter/textures/item/outpost_kit.png` |
-| Servo Unit | `servo_unit` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/servo_unit.png` (16x16) | **(a)** `assets/deepcharter/textures/item/servo_unit.png` |
 | Silverium | `silverium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/silverium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/silverium.png` |
-| Smelter Coil | `smelter_coil` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/smelter_coil.png` (16x16) | **(a)** `assets/deepcharter/textures/item/smelter_coil.png` |
-| Socket Array | `socket_array` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/socket_array.png` (16x16) | **(a)** `assets/deepcharter/textures/item/socket_array.png` |
 | Tow Cable | `tow_cable` | Pod tool | `main/pod/PodRegistry.java` | `textures/item/tow_cable.png` (16x16) | **(a)** `assets/deepcharter/textures/item/tow_cable.png` |
-| Upgrade Board | `upgrade_board` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/upgrade_board.png` (16x16) | **(a)** `assets/deepcharter/textures/item/upgrade_board.png` |
-| Welding Arm | `welding_arm` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/welding_arm.png` (16x16) | **(a)** `assets/deepcharter/textures/item/welding_arm.png` |
 
 The 19 block items show their block model and have no sprite of their own (`items/<block>.json` points at `models/block/<block>.json`; the terminals and the Company lamp point at their `_active` model, so the icon shows the lit screen or glass; the seven ores point at `models/block/<ore>_ore_packed_shale_0.json`, the packed shale with the ore over it): `breach_crust`, `bronzium_ore`, `cicatrium_ore`, `company_lamp`, `company_rock`, `conduit`, `contract_terminal`, `einsteinium_ore`, `fuel_pump`, `gas_pocket`, `goldium_ore`, `hangar_console`, `ironium_ore`, `note`, `ore_processor`, `platinium_ore`, `repair_station`, `silverium_ore`, `upgrade_terminal`. **Swap:** the block's own assets in [section 2](#2-custom-blocks).
 
@@ -459,15 +452,9 @@ an end page, the employment contract (Appendix A), and a Notes tab.
 | Vanilla | no |
 | Swap | **(a)** `textures/item/handbook.png`; **(b)** chapter JSON and lang text; **(c)** the paper, `HandbookScreenTuning.java:46-48` (page size 320 x 200 and colours), `PaperDraw.java:21-36` (`sheet`: shadow, paper, ruled lines, binding; `border`), `:66-77` (`stamp`), `:80-113` (redaction bars), `PaperButton.java:16-18` and `:34-35` (tab and button fill), `HandbookScreen.java:390-398` (the sheet and page number), `:428-617` (every page's draw code, with the stamps at `:435`, `:446`, `:531`, `:545-547`, `:555` and the rule and margin `fill()` calls at `:601`, `:607`, `:616`) |
 
-### Offline terminal (the repair screen)
+### Dead terminal
 
-An unrepaired terminal opens the offline screen, where its parts go in. Source `client/terminal/TerminalScreen.java`, `TerminalScreens.java`.
-
-![screen-fuel-pump-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-fuel-pump-offline.png?raw=true) ![screen-ore-processor-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-ore-processor-offline.png?raw=true)
-![screen-upgrade-terminal-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-upgrade-terminal-offline.png?raw=true) ![screen-repair-station-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-repair-station-offline.png?raw=true)
-![screen-hangar-console-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-hangar-console-offline.png?raw=true)
-
-Swap **(c)**, as above.
+A terminal with no power opens no screen: the action bar says where the fuse goes. Source `client/terminal/TerminalScreen.java`, `TerminalScreens.java`.
 
 ### Fuel Pump screen
 
@@ -759,11 +746,11 @@ Two runs of one commit give the same stills, apart from one that can differ a li
 49. `hangar-derelict-mole`
 50. `hangar-derelict-mole-from-the-door`
 51. `hangar-derelict-mole-from-the-back`
-52. `screen-fuel-pump-offline`
-53. `screen-ore-processor-offline`
-54. `screen-upgrade-terminal-offline`
-55. `screen-repair-station-offline`
-56. `screen-hangar-console-offline`
+52. `terminal-fuel-pump-dead`
+53. `terminal-ore-processor-dead`
+54. `terminal-upgrade-terminal-dead`
+55. `terminal-repair-station-dead`
+56. `terminal-hangar-console-dead`
 57. `screen-fuel-pump-online`
 58. `screen-ore-processor-online`
 59. `screen-upgrade-terminal-online`

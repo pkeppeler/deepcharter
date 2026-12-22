@@ -23,12 +23,13 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
@@ -41,8 +42,10 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -311,6 +314,9 @@ public class ColonyTest {
         MinecraftServer server = server(helper);
         ServerLevel overworld = server.overworld();
         ColonySite.Placed placed = placed(helper);
+        if (TownPower.get(server).powered()) {
+            throw failure(helper, "a new world's town should have no power");
+        }
         for (TerminalType type : List.of(
                 TerminalTypes.FUEL_PUMP,
                 TerminalTypes.ORE_PROCESSOR,
@@ -328,8 +334,10 @@ public class ColonyTest {
                         pos.toShortString(),
                         overworld.getBlockState(pos));
             }
-            if (RepairState.get(server).repaired(type)) {
-                throw failure(helper, "%s should start offline (unrepaired)", type.id());
+            // A test beside this one that powers a swapped world lights every loaded terminal until the next sync.
+            TerminalActivity.sync(overworld, pos);
+            if (overworld.getBlockState(pos).getValue(TextureProperties.ACTIVE)) {
+                throw failure(helper, "%s should start offline, with no power", type.id());
             }
         }
         // The contract terminal is #72's. Until it registers one, its plinth is bare; after, the colony stands one
@@ -658,7 +666,14 @@ public class ColonyTest {
                 }
                 Vec3 beside = Vec3.atCenterOf(console).add(2, -mock.player().getEyeHeight(), 0);
                 mock.teleportTo(overworld, beside, 0, 0);
-                Optional<TerminalRefusal> opened = Terminals.open(mock.player(), console);
+                // Powered only now: the rebuild itself runs with the town as it was, and draws it dark.
+                List<Optional<TerminalRefusal>> answers = new ArrayList<>();
+                WorldData.with(
+                        server,
+                        TownPower.TYPE,
+                        TownPowers.on(),
+                        () -> answers.add(Terminals.open(mock.player(), console)));
+                Optional<TerminalRefusal> opened = answers.getFirst();
                 if (opened.isPresent()) {
                     throw failure(
                             helper, "a charter member should open the rebuilt console, it was refused: %s", opened);

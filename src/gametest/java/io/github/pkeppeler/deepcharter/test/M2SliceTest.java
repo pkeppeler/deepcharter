@@ -33,23 +33,22 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.M2SliceEndState;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
@@ -195,19 +194,12 @@ public class M2SliceTest {
         PodEvents.AFTER_TICK.invoker().afterTick(pod);
     }
 
-    private static void repair(GameTestHelper helper, ServerPlayer player, BlockPos terminal, TerminalType type) {
-        TerminalBlock.place(helper.getLevel(), terminal, type.block().defaultBlockState(), 3);
-        for (var part : type.parts()) {
-            player.getInventory().add(new net.minecraft.world.item.ItemStack(part));
-            expectDone(helper, TerminalParts.insert(player, terminal, part), "putting " + part + " into " + type.id());
-        }
-    }
-
     private static void runTheSlice(
             GameTestHelper helper, MinecraftServer server, ServerLevel one, ServerLevel two, List<Awaited> awaited) {
         // The statue's hands are shared with the world, so the test puts back what it found.
         WorldData.swap(server)
-                .with(RepairState.TYPE, new RepairState())
+                .with(TownPower.TYPE, new TownPower())
+                .with(TransmissionData.TYPE, new TransmissionData())
                 .with(HangarData.TYPE, new HangarData())
                 .with(Serials.TYPE, new Serials())
                 .with(WorkOrderData.TYPE, new WorkOrderData())
@@ -256,11 +248,8 @@ public class M2SliceTest {
                             HandbookChaptersOneToFiveTest.give(first, item);
                         }
 
-                        // Chapter 2, and the repair station, which the hull repair of chapter 7 needs.
-                        repair(helper, first, terminal, TerminalTypes.FUEL_PUMP);
-                        repair(helper, first, terminal, TerminalTypes.ORE_PROCESSOR);
-                        repair(helper, first, terminal, TerminalTypes.UPGRADE_TERMINAL);
-                        repair(helper, first, terminal, TerminalTypes.REPAIR_STATION);
+                        // Chapter 2: the fuse goes in, and every core terminal has power.
+                        expect(helper, Terminals.powerOn(first), "the power should go on");
 
                         // Chapter 3: the hangar console, then boarding the Mole.
                         PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);

@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -11,11 +10,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -192,17 +192,15 @@ public class TransmissionsTest {
 
     /**
      * The data file says what the script's trigger lines say: T01 to T18, then the surface arrival, each with its sender, framing, trigger,
-     * bonus tier, and whether it replays (the terminal repairs, which are world-wide).
+     * bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05 announced the later repairs
+     * and went with them (#2198).
      */
     @GameTest
     public void theCatalogMatchesTheScriptsTriggerLines(GameTestHelper helper) {
         Transmission.Trigger event = new Transmission.Trigger.Event();
         Map<String, Canon> expected = new LinkedHashMap<>();
         expected.put("t01", live("personnel", event));
-        expected.put("t02", live("personnel", event).paid(Transmission.Bonus.B1).replayed());
-        expected.put("t03", live("personnel", event).replayed());
-        expected.put("t04", live("personnel", event).paid(Transmission.Bonus.B1).replayed());
-        expected.put("t05", live("personnel", event).replayed());
+        expected.put("t02", live("personnel", event).replayed());
         expected.put("t06", live("personnel", event));
         expected.put("t07", live("personnel", zone(1, 0, false)).paid(Transmission.Bonus.B1));
         expected.put("t08", live("hal", zone(1, 1, false)));
@@ -338,12 +336,12 @@ public class TransmissionsTest {
             CharterId charter = directCharter(
                     helper, director.player().getUUID(), crew.player().getUUID());
             crew.leave();
-            Transmissions.fire(server, charter, id("t03"));
+            Transmissions.fire(server, charter, id("t08"));
             Transmissions.fire(server, charter, id("t01"));
-            expectLog(helper, server, director, ids("t03", "t01"), "the online member's log");
+            expectLog(helper, server, director, ids("t08", "t01"), "the online member's log");
             expectLog(helper, server, crew, List.of(), "an offline member has been sent nothing yet");
             Transmissions.deliverOnLogin(server, crew.player());
-            expectLog(helper, server, crew, ids("t03", "t01"), "the log once the member has logged in");
+            expectLog(helper, server, crew, ids("t08", "t01"), "the log once the member has logged in");
             String name = Charters.findOrThrow(server, charter).orElseThrow().name();
             if (!Transmissions.log(server, director.player()).charter().equals(name)) {
                 throw helper.assertionException("the log should carry the charter's name %s", name);
@@ -379,18 +377,18 @@ public class TransmissionsTest {
         CharterId charter =
                 directCharter(helper, UUID.randomUUID(), crew.player().getUUID());
 
-        Transmissions.fire(server, data, charter, id("t03"));
+        Transmissions.fire(server, data, charter, id("t08"));
         Transmissions.fire(server, data, charter, id("t01"));
-        Transmissions.fire(server, data, charter, id("t03"));
-        Transmissions.fire(server, data, charter, id("t04"));
+        Transmissions.fire(server, data, charter, id("t08"));
+        Transmissions.fire(server, data, charter, id("t10"));
         Transmissions.fire(server, data, charter, id("t01"));
 
-        if (!deliveredTo(crew).equals(ids("t03", "t01", "t04"))) {
+        if (!deliveredTo(crew).equals(ids("t08", "t01", "t10"))) {
             throw helper.assertionException(
                     "with a member online each should be sent at once, once, in order: %s", deliveredTo(crew));
         }
         TransmissionData.Progress progress = data.progress(charter);
-        if (!progress.fired().equals(ids("t03", "t01", "t04"))
+        if (!progress.fired().equals(ids("t08", "t01", "t10"))
                 || !progress.unsent(crew.player().getUUID()).isEmpty()) {
             throw helper.assertionException(
                     "the fired set keeps all three and the member has been sent them: %s", progress);
@@ -465,14 +463,14 @@ public class TransmissionsTest {
                 .thenExecute(() -> withFreshWorldData(helper, data -> {
                     UUID director = UUID.randomUUID();
                     CharterId charter = directCharter(helper, director);
-                    List<Identifier> story = ids("t02", "t09", "t17", "t18", "t03");
+                    List<Identifier> story = ids("t02", "t09", "t17", "t18", "t08");
                     story.forEach(fired -> Transmissions.fire(server, charter, fired));
                     long paid = account(helper, charter);
 
                     UUID crewId = crew.player().getUUID();
                     expectDone(helper, Charters.apply(server, crewId, charter), "applying");
                     expectDone(helper, Charters.approve(server, director, crewId), "approving");
-                    expectDelivered(helper, crew, ids("t03"), "joining delivers only the latest");
+                    expectDelivered(helper, crew, ids("t08"), "joining delivers only the latest");
                     expectLog(helper, server, crew, story, "a member who joins later reads the charter's whole log");
                     if (account(helper, charter) != paid) {
                         throw helper.assertionException(
@@ -485,23 +483,23 @@ public class TransmissionsTest {
                         throw helper.assertionException(
                                 "leaving should forget the member's place: %s", data.progress(charter));
                     }
-                    Transmissions.fire(server, charter, id("t04"));
-                    Transmissions.fire(server, charter, id("t05"));
+                    Transmissions.fire(server, charter, id("t10"));
+                    Transmissions.fire(server, charter, id("t13"));
                     expectDone(helper, Charters.apply(server, crewId, charter), "applying again");
                     expectDone(helper, Charters.approve(server, director, crewId), "approving again");
-                    expectDelivered(helper, crew, ids("t03", "t05"), "a member who returns hears only the latest");
+                    expectDelivered(helper, crew, ids("t08", "t13"), "a member who returns hears only the latest");
                     expectLog(
                             helper,
                             server,
                             crew,
-                            ids("t02", "t09", "t17", "t18", "t03", "t04", "t05"),
+                            ids("t02", "t09", "t17", "t18", "t08", "t10", "t13"),
                             "a member who returns reads the whole log, the two fired while away included");
                 }))
                 .thenIdle(2)
                 .thenExecute(() -> expectSent(
                         helper,
                         crew,
-                        List.of(sent("t03", 4), sent("t05", 6)),
+                        List.of(sent("t08", 4), sent("t13", 6)),
                         "each join sends only the latest, with how many were filed before it"))
                 .thenSucceed();
     }
@@ -601,20 +599,19 @@ public class TransmissionsTest {
     }
 
     @GameTest
-    public void repairTransmissionsReplayForACharterFoundedLater(GameTestHelper helper) {
+    public void thePowerOnReplaysForACharterFoundedLater(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         TransmissionData data = new TransmissionData();
         CharterId first = directCharter(helper, UUID.randomUUID());
-        Transmissions.fire(server, data, first, id("t03"));
         Transmissions.fire(server, data, first, id("t07"));
         Transmissions.fire(server, data, first, id("t02"));
 
         MockPlayer founder = MockPlayers.join(helper, "tx-replay");
         CharterId later = directCharter(helper, founder.player().getUUID());
         Transmissions.replayTo(server, data, later);
-        if (!deliveredTo(founder).equals(ids("t03", "t02"))) {
+        if (!deliveredTo(founder).equals(ids("t02"))) {
             throw helper.assertionException(
-                    "the new charter is sent the repairs in the order they first fired: %s", deliveredTo(founder));
+                    "the new charter is sent the power-on and nothing else: %s", deliveredTo(founder));
         }
         if (account(helper, later) != 0) {
             throw helper.assertionException("a replay pays no bonus, the account is %s", account(helper, later));
@@ -623,35 +620,38 @@ public class TransmissionsTest {
         // adds nothing.
         Transmissions.fire(server, data, later, id("t02"));
         Transmissions.replayTo(server, data, later);
-        if (deliveredTo(founder).size() != 2 || account(helper, later) != 0) {
+        if (deliveredTo(founder).size() != 1 || account(helper, later) != 0) {
             throw helper.assertionException(
                     "t02 should not be sent or paid again to the new charter: %s", deliveredTo(founder));
         }
-        if (!data.progress(later).fired().equals(ids("t03", "t02"))) {
+        if (!data.progress(later).fired().equals(ids("t02"))) {
             throw helper.assertionException(
                     "the replays belong to the new charter's fired set: %s", data.progress(later));
         }
         helper.succeed();
     }
 
-    /** The whole path with the hooks: a charter founded through {@code Charters} is welcomed (T01), then sent the repairs the world fired. */
+    /**
+     * The whole path with the hooks: a charter founded through {@code Charters} is welcomed (T01), then sent the
+     * power-on the world has had.
+     */
     @GameTest
-    public void foundingACharterSendsItTheRepairsTheWorldHasFired(GameTestHelper helper) {
+    public void foundingACharterSendsItThePowerOnTheWorldHasHad(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         withFreshWorldData(helper, data -> {
             CharterId first = directCharter(helper, UUID.randomUUID());
-            Transmissions.fire(server, first, id("t03"));
+            Transmissions.fire(server, first, id("t02"));
             Transmissions.fire(server, first, id("t18"));
 
             MockPlayer founder = MockPlayers.join(helper, "tx-found");
             CharterId later = foundedCharter(helper, founder.player().getUUID());
-            if (!deliveredTo(founder).equals(ids("t01", "t03"))) {
+            if (!deliveredTo(founder).equals(ids("t01", "t02"))) {
                 throw helper.assertionException(
-                        "founding should send t01, then t03, a repair, and not t18: %s", deliveredTo(founder));
+                        "founding should send t01, then t02, the power-on, and not t18: %s", deliveredTo(founder));
             }
-            Transmissions.fire(server, later, id("t03"));
+            Transmissions.fire(server, later, id("t02"));
             if (deliveredTo(founder).size() != 2) {
-                throw helper.assertionException("t03 should not be sent twice: %s", deliveredTo(founder));
+                throw helper.assertionException("t02 should not be sent twice: %s", deliveredTo(founder));
             }
         });
         helper.succeed();
@@ -664,7 +664,7 @@ public class TransmissionsTest {
         CharterId charter = directCharter(helper, UUID.randomUUID());
 
         for (int repeat = 0; repeat < 3; repeat++) {
-            Transmissions.fire(server, data, charter, id("t02"));
+            Transmissions.fire(server, data, charter, id("t07"));
         }
         if (account(helper, charter) != 100) {
             throw helper.assertionException("B1 is $100, credited once: the account is %s", account(helper, charter));
@@ -677,14 +677,15 @@ public class TransmissionsTest {
         if (account(helper, charter) != 850) {
             throw helper.assertionException("B3 is $500: the account is %s", account(helper, charter));
         }
-        for (String name : List.of("t02", "t09", "t17", "t02")) {
+        for (String name : List.of("t07", "t09", "t17", "t07")) {
             Transmissions.fire(server, data, charter, id(name));
         }
         if (account(helper, charter) != 850) {
             throw helper.assertionException("nothing is credited twice: the account is %s", account(helper, charter));
         }
 
-        // A charter founded later is replayed t02, which carries B1, and is not paid for it.
+        // A charter founded later is replayed the power-on, and is paid nothing.
+        Transmissions.fire(server, data, charter, id("t02"));
         CharterId later = directCharter(helper, UUID.randomUUID());
         Transmissions.replayTo(server, data, later);
         if (!data.progress(later).fired().equals(ids("t02")) || account(helper, later) != 0) {
@@ -973,7 +974,7 @@ public class TransmissionsTest {
             try (SavedDataStorage first = storage(server, dir)) {
                 TransmissionData data = first.computeIfAbsent(TransmissionData.TYPE);
                 requireFired(helper, data, charter, "t02", true);
-                requireFired(helper, data, charter, "t05", true);
+                requireFired(helper, data, charter, "t13", true);
                 data.markSent(charter, UUID.randomUUID(), 1);
                 first.saveAndJoin();
             }
@@ -993,7 +994,7 @@ public class TransmissionsTest {
                         .encodeStart(NbtOps.INSTANCE, loaded)
                         .getOrThrow();
                 if (!reloaded.equals(savedBody)
-                        || !loaded.progress(charter).fired().equals(ids("t02", "t05"))) {
+                        || !loaded.progress(charter).fired().equals(ids("t02", "t13"))) {
                     throw helper.assertionException(
                             "the fixer changed the transmission data: saved %s, loaded %s", savedBody, reloaded);
                 }
@@ -1153,29 +1154,34 @@ public class TransmissionsTest {
     }
 
     /**
-     * The event triggers of the script: each colony terminal's repair fires its transmission (T05 for any further one).
-     * T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}). Called on the
-     * hooks' handlers, not the events, so no other feature's listener changes the shared world.
+     * The fuse's event of the script: T02 goes to every charter, and pays nothing before the first dig.
+     * Called on the hook's handler, not the event, so no other feature's listener changes the shared
+     * world. T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
      */
     @GameTest
-    public void eachRepairFiresItsTransmission(GameTestHelper helper) {
+    public void thePowerOnGoesToEveryCharterAndPaysNoCash(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        withFreshWorldData(helper, data -> {
-            MockPlayer crew = MockPlayers.join(helper, "tx-repairs");
-            CharterId id = directCharter(helper, crew.player().getUUID());
-            Charter charter = Charters.findOrThrow(server, id).orElseThrow();
-            TransmissionTriggers.onRepaired(server, TerminalTypes.FUEL_PUMP, charter);
-            TransmissionTriggers.onRepaired(server, TerminalTypes.ORE_PROCESSOR, charter);
-            TransmissionTriggers.onRepaired(server, TerminalTypes.UPGRADE_TERMINAL, charter);
-            TransmissionTriggers.onRepaired(server, TerminalTypes.REPAIR_STATION, charter);
-            if (!deliveredTo(crew).equals(ids("t02", "t03", "t04", "t05"))
-                    || account(helper, id) != 2 * Transmission.Bonus.B1.amount()) {
-                throw helper.assertionException(
-                        "the colony repairs send t02 to t05 in order and pay B1 for the pump and the upgrade terminal:"
-                                + " %s, account %s",
-                        deliveredTo(crew), account(helper, id));
-            }
-        });
+        withFreshWorldData(
+                helper,
+                data -> WorldData.with(server, CharterData.TYPE, new CharterData(), () -> {
+                    MockPlayer crew = MockPlayers.join(helper, "tx-fuse");
+                    CharterId fitters = foundedCharter(helper, crew.player().getUUID());
+                    MockPlayer other = MockPlayers.join(helper, "tx-neighbour");
+                    CharterId neighbours = foundedCharter(helper, other.player().getUUID());
+                    WorldData.with(
+                            server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server));
+                    if (!deliveredTo(crew).equals(ids("t01", "t02"))
+                            || !deliveredTo(other).equals(ids("t01", "t02"))
+                            || account(helper, fitters) != 0
+                            || account(helper, neighbours) != 0) {
+                        throw helper.assertionException(
+                                "both charters should hear T02 and neither be paid: %s with %s, %s with %s",
+                                deliveredTo(crew),
+                                account(helper, fitters),
+                                deliveredTo(other),
+                                account(helper, neighbours));
+                    }
+                }));
         helper.succeed();
     }
 

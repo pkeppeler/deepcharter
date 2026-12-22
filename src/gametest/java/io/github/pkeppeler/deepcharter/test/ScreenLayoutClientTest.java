@@ -25,7 +25,6 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
-import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
@@ -53,11 +52,9 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatureProbe;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -84,9 +81,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -132,7 +127,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The screens are found, not listed. The terminal screens come from {@link TerminalTypes#all()} through {@link
  * TerminalScreens#create}, so a new terminal is built the way the game builds it (the generic {@code TerminalScreen} is
- * the online one of a type that registers none; an unrepaired terminal opens the repair menu, a container screen); the
+ * the online one of a type that registers none; a dead terminal opens no screen); the
  * container screens come from the menu types the mod registered and the screen each registered with {@code
  * MenuScreens}. A terminal type that adds a feature, or a menu type, with no fixture below fails the test and says so,
  * so a new one cannot be skipped. Only the screens nothing registers are named by hand ({@link #standalone}), and
@@ -942,20 +937,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** One screen for each menu type the mod registered, built with the screen constructor it registered with {@code MenuScreens}. */
     private static List<Case> menuCases() {
         Map<MenuType<?>, MenuFixture> fixtures = new LinkedHashMap<>();
-        TerminalType mostParts = TerminalTypes.all().stream()
-                .filter(type -> type.id().getNamespace().equals(DeepCharter.MOD_ID))
-                .max(Comparator.comparingInt(type -> type.parts().size()))
-                .orElseThrow();
-        fixtures.put(
-                RepairMenu.TYPE,
-                new MenuFixture(
-                        id -> new RepairMenu(
-                                id,
-                                ClientSession.player(Minecraft.getInstance()).getInventory(),
-                                new RepairMenu.Opening(POS, mostParts.id(), true)),
-                        mostParts.id().getPath() + " offline, "
-                                + mostParts.parts().size() + " parts",
-                        Component.translatable(mostParts.block().getDescriptionId())));
         // The pod screen is one size whatever the pod: a big hold turns pages. Its largest is the biggest bay there
         // is, so every hold slot shows and so do the page buttons.
         int bay = Math.round(PodTuning.Cargo.DEFAULT.slots()
@@ -998,45 +979,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         require(
                 fixtures.size() == cases.size(),
                 "a fixture names a menu the mod did not register: " + fixtures.keySet());
-        TerminalType locked = TerminalTypes.all().stream()
-                .filter(type -> type.id().getNamespace().equals(DeepCharter.MOD_ID))
-                .filter(type -> type.prerequisite().isPresent())
-                .max(Comparator.comparingInt(type -> type.parts().size()))
-                .orElseThrow();
-        cases.add(new Case("menu terminal_repair, " + locked.id().getPath() + " locked, longest refusal", () -> {
-            RepairMenu menu = new RepairMenu(
-                    1,
-                    ClientSession.player(Minecraft.getInstance()).getInventory(),
-                    new RepairMenu.Opening(POS, locked.id(), false));
-            menu.refusedByServer(longestRefusal());
-            return menuScreen(
-                    Objects.requireNonNull(constructors.get(RepairMenu.TYPE), "the repair menu's screen"),
-                    menu,
-                    Component.translatable(locked.block().getDescriptionId()));
-        }));
         return cases;
-    }
-
-    /**
-     * The terminal refusal that draws widest, upper-cased as the screen draws it. It must fit the panel's content width
-     * on one line, since the menu screen draws it unwrapped between the part slots and the inventory.
-     */
-    private static Component longestRefusal() {
-        Font font = Minecraft.getInstance().font;
-        Component longest = Arrays.stream(TerminalRefusal.values())
-                .map(TerminalRefusal::message)
-                .max(Comparator.comparingInt(
-                        message -> font.width(message.getString().toUpperCase(Locale.ROOT))))
-                .orElseThrow();
-        PanelLook.Insets content = PanelLook.current().content();
-        int room = WIDTH - content.left() - content.right();
-        int wide = font.width(longest.getString().toUpperCase(Locale.ROOT));
-        System.out.println("[screen-layout] longest refusal " + wide + " px of " + room + ": " + longest.getString());
-        require(
-                PanelLook.current().fits(WIDTH, HEIGHT) && wide <= room,
-                "the refusal '" + longest.getString() + "' is " + wide + " px, wider than the panel's " + room
-                        + " px of content");
-        return longest;
     }
 
     /** A menu at its largest, and the title the server opens it with. */

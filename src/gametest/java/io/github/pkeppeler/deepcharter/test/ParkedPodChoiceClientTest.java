@@ -11,15 +11,14 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -95,7 +94,10 @@ public class ParkedPodChoiceClientTest implements FabricClientGameTest {
                 .toList();
     }
 
-    /** A repaired pump east of the player and a repaired station north; the own pod three blocks west, an unowned one a block east. */
+    /**
+     * A powered pump east of the player and a powered station north; the own pod three blocks west, an unowned one a
+     * block east.
+     */
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(
@@ -104,15 +106,7 @@ public class ParkedPodChoiceClientTest implements FabricClientGameTest {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        RepairState repairs = RepairState.get(server);
-        for (TerminalType type : new TerminalType[] {
-            TerminalTypes.FUEL_PUMP,
-            TerminalTypes.ORE_PROCESSOR,
-            TerminalTypes.UPGRADE_TERMINAL,
-            TerminalTypes.REPAIR_STATION
-        }) {
-            type.parts().forEach(part -> repairs.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
         BlockPos station = player.blockPosition().relative(Direction.NORTH, 2);
         TerminalBlock.place(

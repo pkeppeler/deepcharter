@@ -114,13 +114,11 @@ public final class TourShots {
             }
         }
         Vec3 upgrade = rel(colony, ColonyAnchor.UPGRADE_TERMINAL, 0, 0, 0);
-        // From the south-east, past the square's corner, so that the Host's plinth, which stands in line with the
-        // upgrade terminal, is not in the line of sight; and high enough to look over the top of the square's lamp
-        // post 10 east and 4 south of the Host.
+        // The service apron's terminals, from the road at its mouth, west of the steel post of the processor's pipe.
         shots.add(new Shot(
                 "terminal-row",
-                upgrade.add(12, 5, 14),
-                upgrade.add(0, 0.5, 0),
+                upgrade.add(1.5, 5, 11),
+                upgrade.add(-0.5, 0.5, 0),
                 20,
                 new Subject(
                         "a terminal",

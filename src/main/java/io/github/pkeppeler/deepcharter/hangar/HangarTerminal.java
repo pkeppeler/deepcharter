@@ -54,7 +54,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The hangar console: a terminal that works from the start, the place to buy a bare Mole when a player has none
+ * The hangar console: a terminal that needs the town's power, the place to buy a bare Mole when a player has none
  * ({@link #TAKE_MOLE}; the first is free, {@link MoleIssue}), to restore a wreck
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
  * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod
@@ -84,8 +84,8 @@ public final class HangarTerminal {
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
      */
-    public static final TerminalType TYPE = TerminalTypes.registerAlwaysOnline(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"), TerminalType.Access.CHARTER_ONLY);
+    public static final TerminalType TYPE =
+            TerminalTypes.register(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"));
 
     private static final int TICKS_PER_SECOND = 20;
     /**

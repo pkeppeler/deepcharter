@@ -17,21 +17,18 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -249,26 +246,14 @@ public class HangarScenario extends EvidenceScenario {
     }
 
     /**
-     * The repair station sells the Einsteinium (#1679). SHORTCUT: the colony's terminals are repaired from the server,
+     * The repair station sells the Einsteinium (#1679). SHORTCUT: the town is powered from the server,
      * and the account is granted the station's price, as if earned. The row is scrolled into view, shown, and bought.
      */
     private void buyEinsteinium(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, HangarTuning tuning) {
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
         BlockPos station = singleplayer.getServer().computeOnServer(server -> {
-            RepairState repairs = RepairState.get(server);
-            for (TerminalType type : List.of(
-                    TerminalTypes.FUEL_PUMP,
-                    TerminalTypes.ORE_PROCESSOR,
-                    TerminalTypes.UPGRADE_TERMINAL,
-                    TerminalTypes.REPAIR_STATION)) {
-                if (!repairs.repaired(type)) {
-                    type.parts()
-                            .forEach(part -> repairs.insert(type, part).ifPresent(refusal -> {
-                                throw new AssertionError("repairing " + type.id() + ": " + refusal);
-                            }));
-                }
-            }
+            TownPowers.switchOn(server);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             Charters.deposit(
                     server,

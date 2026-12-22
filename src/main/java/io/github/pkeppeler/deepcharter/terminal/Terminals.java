@@ -15,29 +15,24 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The server-side API of terminals, and the one place a player's request reaches one. Every request is checked first, in this
- * order: the player is within reach ({@link #inReach}), the block is a terminal, the charter data
- * and (for a terminal that needs repair) the repair data are readable, the player is on a charter (for a charter-only
- * terminal), and then what the request needs of the repair state. Unreadable saved data is refused as
- * {@code STATE_UNREADABLE}, never thrown.
- * A refused request changes nothing, and the player is told why.
+ * The server-side API of terminals, and the one place a player's request reaches one. Every request is checked first,
+ * in this order: the player is within reach ({@link #inReach}), the block is a terminal, the charter data and (for a
+ * terminal that needs power) the power data are readable, the player is on a charter (for a charter-only terminal), and
+ * the town has power. Unreadable saved data is refused as {@code STATE_UNREADABLE}, never thrown. A refused request
+ * changes nothing, and the player is told why.
  * Call everything on the server thread.
  */
 public final class Terminals {
     private Terminals() {}
 
     /**
-     * Opens the terminal at {@code pos} for {@code player}. A working terminal sends the client its {@link
-     * TerminalView}; an unrepaired one opens its {@link RepairMenu}, where the parts go in. The upper half of a
-     * terminal opens its lower half.
+     * Opens the terminal at {@code pos} for {@code player}: a working terminal sends the client its {@link
+     * TerminalView}, a dead one is refused. The upper half of a terminal opens its lower half.
      */
     // test-seam: the refusal is the typed outcome; refuse() tells the player a tick later
     public static Optional<TerminalRefusal> open(ServerPlayer player, BlockPos clicked) {
@@ -45,12 +40,10 @@ public final class Terminals {
         return switch (access(player, pos)) {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
-                RepairState state = RepairState.get(player.level().getServer());
-                if (state.online(granted.type())) {
-                    sendView(player, pos, granted);
-                } else {
-                    RepairMenu.open(player, pos, granted.type(), unlocked(state, granted.type()));
+                if (!canServe(player.level().getServer(), granted.type())) {
+                    yield refuse(player, TerminalRefusal.NO_POWER);
                 }
+                sendView(player, pos, granted);
                 TerminalEvents.OPENED.invoker().onOpened(player.level().getServer(), granted.type(), player, pos);
                 yield Optional.empty();
             }
@@ -58,8 +51,8 @@ public final class Terminals {
     }
 
     /**
-     * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a repaired terminal and a handler
-     * from {@link TerminalActions#register}.
+     * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a terminal that runs ({@link
+     * #canServe}) and a handler from {@link TerminalActions#register}.
      */
     // test-seam: as open
     public static Optional<TerminalRefusal> act(
@@ -79,21 +72,38 @@ public final class Terminals {
     }
 
     /**
-     * Whether a terminal of {@code type} runs its actions now: its saved data is readable and it is online. When false
-     * it refuses every action (only a part goes in, and only while it is merely unrepaired), so a gate that holds a pod
-     * or player until it acts holds only while this is true. Safe on a tick path.
+     * Whether a terminal of {@code type} runs now: its saved data is readable and it has the power it needs. When false
+     * it refuses every request, so a gate that holds a pod or player until it acts holds only while this is true. Safe
+     * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
-        return dataReadable(server, type) && RepairState.get(server).online(type);
+        if (!dataReadable(server, type)) {
+            return false;
+        }
+        return !type.needsPower() || TownPower.get(server).powered();
     }
 
     /**
-     * Whether the saved data a request at a {@code type} terminal reads is readable: the charters, and the repair state
-     * for a terminal that needs repair.
+     * Turns the town's power on, for every charter, as {@code player} putting the fuse in. False, changing nothing,
+     * when it is on already or the saved power is unreadable.
+     */
+    public static boolean powerOn(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        TownPower power = TownPower.get(server);
+        if (!power.isReadable() || !power.switchOn(server.overworld().getGameTime())) {
+            return false;
+        }
+        TerminalEvents.POWERED.invoker().onPowered(server, player);
+        return true;
+    }
+
+    /**
+     * Whether the saved data a request at a {@code type} terminal reads is readable: the charters, and the power for a
+     * terminal that needs it.
      */
     private static boolean dataReadable(MinecraftServer server, TerminalType type) {
         return Charters.isReadable(server)
-                && (!type.needsRepair() || RepairState.get(server).isReadable());
+                && (!type.needsPower() || TownPower.get(server).isReadable());
     }
 
     /**
@@ -180,88 +190,11 @@ public final class Terminals {
         return new Access.Granted(type, charter);
     }
 
-    /**
-     * Puts one {@code part} from the player's inventory into the unrepaired terminal at {@code pos}: the right-click
-     * shortcut of the {@link RepairMenu}, which holds the same rules. A refusal takes nothing, and the player is told
-     * why.
-     */
-    public static Optional<TerminalRefusal> insert(ServerPlayer player, BlockPos clicked, Item part) {
-        BlockPos pos = TerminalBlock.lowerHalf(player.level(), clicked);
-        Optional<TerminalRefusal> refusal = insertRefusal(player, pos, part);
-        if (refusal.isEmpty() && takeOne(player.getInventory(), part).isEmpty()) {
-            refusal = Optional.of(TerminalRefusal.MISSING_PART);
-        }
-        if (refusal.isPresent()) {
-            return refuse(player, refusal.get());
-        }
-        commit(player, pos, part);
-        return Optional.empty();
-    }
-
-    /**
-     * Why {@code player} cannot put {@code part} into the terminal at {@code pos} now, or empty when they can. Changes
-     * nothing.
-     */
-    static Optional<TerminalRefusal> insertRefusal(ServerPlayer player, BlockPos pos, Item part) {
-        return switch (access(player, pos)) {
-            case Access.Denied denied -> Optional.of(denied.refusal());
-            case Access.Granted granted ->
-                granted.type().needsRepair()
-                        ? RepairState.get(player.level().getServer()).check(granted.type(), part)
-                        : Optional.of(TerminalRefusal.ALREADY_REPAIRED);
-        };
-    }
-
-    /**
-     * Records {@code part}, already taken from the player, as in the terminal at {@code pos}, and fires {@link
-     * TerminalEvents#REPAIRED} if it was the last. Call only after {@link #insertRefusal} found nothing on this tick.
-     */
-    static void commit(ServerPlayer player, BlockPos pos, Item part) {
-        if (!(access(player, pos) instanceof Access.Granted access)) {
-            throw new IllegalStateException("a part that passed the check lost its access at " + pos);
-        }
-        MinecraftServer server = player.level().getServer();
-        RepairState state = RepairState.get(server);
-        state.insert(access.type(), part).ifPresent(unexpected -> {
-            throw new IllegalStateException("a part that passed the check was refused: " + unexpected);
-        });
-        if (state.repaired(access.type())) {
-            TerminalEvents.REPAIRED
-                    .invoker()
-                    .onRepaired(server, access.type(), access.charter().orElseThrow(), player);
-        }
-    }
-
-    /**
-     * True while {@code player} may still use the repair menu of {@code type} at {@code pos}: access holds and it is
-     * still unrepaired.
-     */
-    static boolean stillOpen(ServerPlayer player, BlockPos pos, TerminalType type) {
-        return access(player, pos) instanceof Access.Granted granted
-                && granted.type() == type
-                && !RepairState.get(player.level().getServer()).online(type);
-    }
-
-    /** Parts can go into {@code type}: its prerequisite, if any, is repaired. */
-    static boolean unlocked(RepairState state, TerminalType type) {
-        return type.prerequisite().map(state::repaired).orElse(true);
-    }
-
-    /** Takes one {@code item} from the inventory, or returns empty and changes nothing when there is none. */
-    private static Optional<ItemStack> takeOne(Inventory inventory, Item item) {
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (inventory.getItem(slot).is(item)) {
-                return Optional.of(inventory.removeItem(slot, 1));
-            }
-        }
-        return Optional.empty();
-    }
-
     private static Optional<TerminalRefusal> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
         if (!canServe(server, access.type())) {
-            return Optional.of(TerminalRefusal.UNREPAIRED);
+            return Optional.of(TerminalRefusal.NO_POWER);
         }
         Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
         if (handler.isEmpty()) {

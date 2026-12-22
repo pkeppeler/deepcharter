@@ -7,15 +7,12 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
-import java.util.List;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -54,10 +51,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
                 if (Charters.found(server, player.getUUID(), "Riggs and Sons").isPresent()) {
                     throw new AssertionError("founding should succeed");
                 }
-                RepairState state = RepairState.get(server);
-                for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                    type.parts().forEach(part -> state.insert(type, part));
-                }
+                TownPowers.switchOn(server);
                 return Colony.placed(server)
                         .orElseThrow(() -> new AssertionError("the colony was not built when the world started"));
             });

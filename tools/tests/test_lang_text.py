@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path("docs/lore/transmissions.md")
 TRANSMISSION_LANG = Path("src/lang/en_us/transmission.json")
 PLACEHOLDER = "[PLACEHOLDER"
-SLICE = [f"T{number:02d}" for number in range(1, 19)]
+# T03 to T05 announced the repairs one fuse replaced (#2198, ADR 0204): their ids are retired.
+SLICE = [f"T{number:02d}" for number in range(1, 19) if number not in (3, 4, 5)]
 
 HEADING = re.compile(r"^\*\*(T\d\d[a-z]?) ·")
 FRAMING_LINE = re.compile(r"^`▌[^`]*`$")

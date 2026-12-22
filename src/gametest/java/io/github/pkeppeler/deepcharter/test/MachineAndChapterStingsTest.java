@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -9,25 +8,23 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.Directives;
 import io.github.pkeppeler.deepcharter.handbook.HandbookEvents;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
-import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.sound.HymnMomentsProbe;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -35,9 +32,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -173,16 +167,20 @@ public class MachineAndChapterStingsTest {
         return mock.player().position();
     }
 
-    /** Gives {@code fitter} each of {@code parts}, then has them insert every one into the terminal at {@code pos}. */
-    private static void fit(GameTestHelper helper, MockPlayer fitter, BlockPos pos, List<Item> parts) {
-        ServerPlayer player = fitter.player();
-        parts.forEach(part -> player.getInventory().add(new ItemStack(part)));
-        for (Item part : parts) {
-            Optional<TerminalRefusal> refusal = TerminalParts.insert(player, pos, part);
-            if (refusal.isPresent()) {
-                throw failure(helper, "inserting %s should succeed, was refused: %s", part, refusal.get());
-            }
-        }
+    /**
+     * Has {@code fitter} put the fuse in, over a power that is off and a transmission record of this call's own: the
+     * power-on is sent to every charter and filed for later ones, which other tests must not see.
+     */
+    private static void putTheFuseIn(GameTestHelper helper, MockPlayer fitter) {
+        MinecraftServer server = helper.getLevel().getServer();
+        WorldData.with(
+                server,
+                TownPower.TYPE,
+                new TownPower(),
+                () -> WorldData.with(server, TransmissionData.TYPE, new TransmissionData(), () -> {
+                    expect(helper, Terminals.powerOn(fitter.player()), "the power should go on");
+                    expect(helper, TownPower.get(server).powered(), "the town should have power");
+                }));
     }
 
     /** Places a whole terminal of {@code type}, both halves, in the test's structure. */
@@ -193,8 +191,7 @@ public class MachineAndChapterStingsTest {
     }
 
     @GameTest
-    public void theLastPartPlaysThePowerOnAndTheChordOnceToEveryoneNear(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
+    public void theFusePlaysThePowerOnAndTheChordOnceToEveryoneNear(GameTestHelper helper) {
         MockPlayer fitter = survivor(helper, "Fitter");
         MockPlayer onlooker = survivor(helper, "Onlooker");
         // #1946: a player at the far side of a base hears the colony's machines not at all.
@@ -205,10 +202,7 @@ public class MachineAndChapterStingsTest {
         standBy(onlooker, helper, pump, 3.5);
         faraway.setViewDistance(2);
         standBy(faraway, helper, pump, FARAWAY_BLOCKS);
-        WorldData.with(server, RepairState.TYPE, new RepairState(), () -> {
-            fit(helper, fitter, pump, TerminalTypes.FUEL_PUMP.parts());
-            expect(helper, RepairState.get(server).repaired(TerminalTypes.FUEL_PUMP), "the pump should be repaired");
-        });
+        putTheFuseIn(helper, fitter);
         helper.runAfterDelay(DRAIN_TICKS, () -> {
             for (MockPlayer mock : List.of(fitter, onlooker)) {
                 expect(
@@ -224,30 +218,6 @@ public class MachineAndChapterStingsTest {
                     "a player %s blocks away should hear neither, heard %s",
                     FARAWAY_BLOCKS,
                     heardAt(faraway, at));
-            helper.succeed();
-        });
-    }
-
-    @GameTest
-    public void aPartThatDoesNotFinishTheRepairPlaysNeither(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer fitter = survivor(helper, "HalfFitter");
-        found(helper, fitter);
-        BlockPos pump = place(helper, TerminalTypes.FUEL_PUMP);
-        Vec3 at = standBy(fitter, helper, pump, 2);
-        WorldData.with(server, RepairState.TYPE, new RepairState(), () -> {
-            fit(helper, fitter, pump, List.of(TerminalTypes.FUEL_PUMP.parts().getFirst()));
-            expect(
-                    helper,
-                    !RepairState.get(server).repaired(TerminalTypes.FUEL_PUMP),
-                    "one part of the pump's should leave it offline");
-        });
-        helper.runAfterDelay(DRAIN_TICKS, () -> {
-            expect(
-                    helper,
-                    heardAt(fitter, at).isEmpty(),
-                    "a part that finishes nothing should be silent, heard %s",
-                    heardAt(fitter, at));
             helper.succeed();
         });
     }
@@ -366,40 +336,26 @@ public class MachineAndChapterStingsTest {
     }
 
     @GameTest(maxTicks = POLL_BUDGET_TICKS)
-    public void aRepairThatFinishesAChapterPlaysThePhraseOnlyOnceTheChordIsOver(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
+    public void theFuseThatFinishesAChapterPlaysThePhraseOnlyOnceTheChordIsOver(GameTestHelper helper) {
         MockPlayer fitter = survivor(helper, "ChapterFitter");
-        CharterId charter = found(helper, fitter);
+        found(helper, fitter);
         HymnMomentsProbe.forget(fitter.player());
-        // Chapter 2 asks for three repairs; the first two are done, so the upgrade terminal's repair finishes it.
-        HandbookProgressData.get(server).complete(charter, id("handbook/back_online/repair_fuel_pump"));
-        HandbookProgressData.get(server).complete(charter, id("handbook/back_online/repair_ore_processor"));
+        // Chapter 2 asks only for the fuse, so putting it in finishes it.
         BlockPos terminal = place(helper, TerminalTypes.UPGRADE_TERMINAL);
         Vec3[] at = new Vec3[1];
         int chord = SoundTuning.DEFAULT.terminalOnlineTicks();
         helper.startSequence()
-                .thenExecute(() -> WorldData.with(server, RepairState.TYPE, new RepairState(), () -> {
-                    RepairState state = RepairState.get(server);
-                    for (TerminalType before : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                        for (Item part : before.parts()) {
-                            expect(
-                                    helper,
-                                    state.insert(before, part).isEmpty(),
-                                    "%s should take %s",
-                                    before.id(),
-                                    part);
-                        }
-                    }
+                .thenExecute(() -> {
                     at[0] = standBy(fitter, helper, terminal, 2);
-                    fit(helper, fitter, terminal, TerminalTypes.UPGRADE_TERMINAL.parts());
-                }))
+                    putTheFuseIn(helper, fitter);
+                })
                 .thenIdle(DRAIN_TICKS)
                 .thenExecute(() -> expect(
                         helper,
                         heardAt(fitter, at[0]).equals(List.of(POWER_ON, ONLINE))
                                 && completedFor(fitter).equals(List.of(BACK_ONLINE))
                                 && heard(fitter, PHRASE) == 0,
-                        "the repair plays power-on and chord and ends chapter 2, heard %s here and %s, completed %s",
+                        "the fuse plays power-on and chord and ends chapter 2, heard %s here and %s, completed %s",
                         heardAt(fitter, at[0]),
                         fitter.soundsHeard(),
                         completedFor(fitter)))

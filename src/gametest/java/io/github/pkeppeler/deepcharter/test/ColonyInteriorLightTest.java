@@ -9,8 +9,11 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -25,12 +28,18 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * No vanilla monster spawns inside a colony building, because every cell of every colony interior has block light of at least
- * 1 (a monster needs block light 0 in the overworld). An interior is a room the generator knows (tools/colony/town.py,
- * {@code rooms} in the layout file): the box of air inside a building's walls, from its floor row to the row under its roof. The
- * test reads each room from the layout, checks the room really is a covered box (a floor and a roof under and over every column of
- * it, so a room that grew a hole in the roof would be seen), and then reads the light the world stores in every cell of the room that
- * a block does not fill.
+ * With the town's power on, no cell inside a colony building is at block light 0: each room has its lamps or its dim
+ * glow. An interior is a room the generator knows (tools/colony/town.py, {@code rooms} in the layout file): the box of
+ * air inside a building's walls, from its floor row to the row under its roof. The test reads each room from the
+ * layout, checks the room really is a covered box (a floor and a roof under and over every column of it, so a room that
+ * grew a hole in the roof would be seen), and then reads the light the world stores in every cell of the room that a
+ * block does not fill.
+ *
+ * <p>Before the fuse goes in the rooms are dark (#2198). Nothing spawns in them: no surface biome lists a monster
+ * ({@code EmptySurfaceTest}), and the spawners no biome list reaches are pinned by {@code SurfaceTerrainTest}.
+ *
+ * <p>It draws the lit town without powering its world, and draws it dark again. It has a batch of its own, so no test
+ * beside it sees the lit blocks.
  */
 public class ColonyInteriorLightTest {
     /**
@@ -42,8 +51,8 @@ public class ColonyInteriorLightTest {
     // matches "CEILING" by name
     private static final int DIM_CEILING = 5;
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
-    public void noCellInsideAColonyBuildingIsAtBlockLightZero(GameTestHelper helper) {
+    @GameTest(environment = "deepcharter-test:colony_power", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void withThePowerOnNoCellInsideAColonyBuildingIsAtBlockLightZero(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
         ColonySite.Placed colony = Colony.placed(server)
@@ -56,6 +65,8 @@ public class ColonyInteriorLightTest {
             if (ticking[0] < chunks.size()) {
                 throw failure(helper, "waiting for the pad's chunks to tick: %s of %s", ticking[0], chunks.size());
             }
+            // Every poll: a chunk that loaded this tick is drawn dark again at the end of it.
+            TownLights.draw(server, TownPowers.on());
             JsonArray rooms = rooms(server);
             if (rooms.isEmpty()) {
                 throw failure(helper, "the layout lists no rooms, so nothing says where the colony's interiors are");
@@ -85,6 +96,7 @@ public class ColonyInteriorLightTest {
                 // await's own failure alike, so await's failure past the deadline is the last exception it reports
                 throw failure(helper, "%s", message);
             }
+            TownLights.draw(server, TownPower.get(server));
         });
     }
 

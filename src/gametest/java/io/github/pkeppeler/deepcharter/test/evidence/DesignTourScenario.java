@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -41,7 +40,6 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -64,6 +62,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TourShots;
 import io.github.pkeppeler.deepcharter.test.support.TourShots.Subject;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -653,7 +652,6 @@ public class DesignTourScenario extends EvidenceScenario {
             view(0, bay.add(-5, 3, 5), derelict.add(0, 0.8, 0), 20);
             still("hangar-derelict-mole-from-the-back");
 
-            // Offline: the screen where the parts go in.
             List<TerminalType> order = List.of(
                     TerminalTypes.FUEL_PUMP,
                     TerminalTypes.ORE_PROCESSOR,
@@ -665,23 +663,18 @@ public class DesignTourScenario extends EvidenceScenario {
                 ColonyAnchor.UPGRADE_TERMINAL,
                 ColonyAnchor.REPAIR_STATION
             };
+            // With no power a terminal is dead and opens no screen.
             for (int i = 0; i < order.size(); i++) {
-                openTerminal(TestColony.anchor(colony, anchorOf[i]), RepairScreen.class);
-                still("screen-" + order.get(i).id().getPath().replace('_', '-') + "-offline");
-                ctx.setScreen(() -> null);
+                BlockPos at = TestColony.anchor(colony, anchorOf[i]);
+                view(0, Vec3.atCenterOf(at).add(0, 0.9, 2.6), Vec3.atCenterOf(at), 20);
+                still("terminal-" + order.get(i).id().getPath().replace('_', '-') + "-dead");
             }
-            openAt(console, consoleEye, RepairScreen.class);
-            still("screen-hangar-console-offline");
-            ctx.setScreen(() -> null);
+            view(0, consoleEye, Vec3.atCenterOf(console), 20);
+            still("terminal-hangar-console-dead");
 
-            // Repair the four colony terminals at once, and park a worked pod at each one so the screens
+            // Power the town, and park a worked pod at each one so the screens
             // have something to show.
-            serverDo(server -> {
-                RepairState state = RepairState.get(server);
-                for (TerminalType type : order) {
-                    type.parts().forEach(part -> state.insert(type, part));
-                }
-            });
+            serverDo(TownPowers::switchOn);
             serverDo(server -> {
                 ServerPlayer player = player(server);
                 player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
@@ -727,7 +720,7 @@ public class DesignTourScenario extends EvidenceScenario {
             view(0, eye, Vec3.atCenterOf(terminal), 20);
             ctx.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(terminal)));
             ClientWait.screen(ctx, screen.asSubclass(Screen.class));
-            if (!TerminalViewScreen.class.isAssignableFrom(screen) && screen != RepairScreen.class) {
+            if (!TerminalViewScreen.class.isAssignableFrom(screen)) {
                 throw new AssertionError(screen + " is not a terminal screen");
             }
             ctx.waitTicks(TERMINAL_TYPING_TICKS);

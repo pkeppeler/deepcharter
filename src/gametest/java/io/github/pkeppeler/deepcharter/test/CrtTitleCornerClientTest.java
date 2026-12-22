@@ -75,10 +75,6 @@ public class CrtTitleCornerClientTest implements FabricClientGameTest {
             check(context, TerminalPanelScreens.CONTRACT, null, contract, problems);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos offline = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpOffline);
-            check(context, TerminalPanelScreens.GENERIC, null, offline, problems);
-        }
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             checkCatalogue(context, singleplayer, problems);
         }
         require(problems.isEmpty(), "titles dimmed by the glass:\n" + String.join("\n", problems));
@@ -94,8 +90,8 @@ public class CrtTitleCornerClientTest implements FabricClientGameTest {
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         context.waitTicks(2); // tick-wait: lets the parked cursor un-hover the buttons before the still is taken
         // A toast draws over the open screen; a slip over the title read as the glass dimming its first letter (#1390).
-        // dismissSceneSlips covers only the first world's repair slips; this also covers the contract and offline
-        // worlds, and any other toast.
+        // dismissSceneSlips covers only the first world's power slip; this also covers the contract world and any
+        // other toast.
         context.runOnClient(client -> client.gui.toastManager().clear());
         Shot shot = context.computeOnClient(client -> {
             DrawnText.Drawn title = DrawnText.of(open).stream()

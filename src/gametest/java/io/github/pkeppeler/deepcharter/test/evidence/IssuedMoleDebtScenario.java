@@ -18,16 +18,14 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -50,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
  * the console and the sidebar show it. Then ore is sold at the processor, half of it pays the debt, and the upgrade
  * terminal shows the rest.
  *
- * <p>SHORTCUT: the account is emptied, the Mole's hull is zeroed where it stands, and the ore processor's repair parts
- * are put straight into the repair state.
+ * <p>SHORTCUT: the account is emptied, the Mole's hull is zeroed where it stands, and the town's power is switched on
+ * with no fuse.
  */
 public class IssuedMoleDebtScenario extends EvidenceScenario {
     private static final int WAIT_TICKS = 400;
@@ -70,6 +68,7 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
+            singleplayer.getServer().runOnServer(TownPowers::switchOn);
             BlockPos console = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = player(server);
                 player.setPermanentlyInvulnerable(true);
@@ -162,9 +161,6 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
             still(context, "the-sidebar-shows-the-debt");
 
             BlockPos processor = singleplayer.getServer().computeOnServer(server -> {
-                for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                    type.parts().forEach(part -> RepairState.get(server).insert(type, part));
-                }
                 player(server).getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), 4));
                 return Colony.anchor(server, ColonyAnchor.ORE_PROCESSOR).orElseThrow();
             });
@@ -184,9 +180,6 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
             still(context, "what-the-sale-paid");
 
             BlockPos upgrade = singleplayer.getServer().computeOnServer(server -> {
-                TerminalTypes.UPGRADE_TERMINAL
-                        .parts()
-                        .forEach(part -> RepairState.get(server).insert(TerminalTypes.UPGRADE_TERMINAL, part));
                 BlockPos anchor =
                         Colony.anchor(server, ColonyAnchor.UPGRADE_TERMINAL).orElseThrow();
                 // A pod of the charter beside it, so the parts are listed.

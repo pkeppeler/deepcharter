@@ -795,7 +795,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 
 **What it does.** A charter crafts an **outpost kit** (four Bronzium, two Ironium, a pump motor, an ore feeder and redstone: $300 of ore, under one layer 2 run) and uses it on the top of a block at the layer 1 floor (and, since #1063, at layer 3's: [Outposts at the deeper floors](#outposts-at-the-deeper-floors-1063-a)), within 8 blocks of the top of the breach crust (`OutpostTuning.floorBand`). It unfolds a lit steel hall cut into the rock round that block, in the colony kit:
 - 9 by 9 inside and 5 high, plated walls and ceiling, a concrete floor, corner posts, six wall lamps (the same sodium lamps as the colony).
-- The colony's own **fuel pump** and **ore processor** (the sell terminal) stand against the north wall. They are the same blocks, so they work once the colony's are repaired (the repair state is world-wide) and a pod parked in the hall is served as it is at the colony.
+- The colony's own **fuel pump** and **ore processor** (the sell terminal) stand against the north wall. They are the same blocks, so they work once the town has power (the power is world-wide) and a pod parked in the hall is served as it is at the colony.
 - The middle 3 by 3 of the floor is left as it was, ringed with a hazard band: a pod drills down to layer 2 from the hall. It is the breach crust when the kit is used on the crust top, and plain rock when it is used higher (up to the floor band), which the drill still bores. The middle 5 by 5 of the ceiling is left as it was too, so a shaft that ends over the hall stays open and a pod drops in. A pod that climbs out of layer 2 arrives in the hall (the crossing keeps the column).
 - A charter has one outpost a layer. The kit is refused off a floor that takes it (layer 1's, and layer 3's and deeper since #1063), on a side face, without a charter, with a block entity (a terminal) in the way, with anything but a loose item or orb (and the builder) in the hall (`occupied`, which names the first: a mob, another player, a pod; `occupied_items` names the player whose items they are, see below), within 10 blocks of another outpost's middle (`overlaps`: the halls would cut into each other), and a second time. A refusal is made before the first block and keeps the kit, so the cut never deletes a build or buries an entity. A refused kit stays in the hand. The hall's blocks are Company property, unbreakable in survival like the colony's, so an outpost is never destroyed (SPEC section 11).
 - **Loose items and XP orbs are swept, not refused (#1055, A).** A dropped stack or an orb in the hall's volume does not block the kit: once every check has passed and before the cut, each item goes into the builder's inventory and each orb pays all the experience it holds (a merged orb is touched once for each orb it merged, as vanilla pickup does, so mending repairs gear as it does at a pickup; an orb loaded holding none is discarded unpaid), and the entity is discarded as its contents move, so nothing is duplicated, lost or entombed. A refused kit sweeps nothing. A dropped stack is hard to see once the outline is up, and a mob or a crewmate is a fair reason to wait.
@@ -1894,7 +1894,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 **The ladder.** By hand: the yard's crates (the bootstrap). The pod: a hopper, bore, press at the processor. Mastery: none is needed, the press is the long game and a charter that has the metal it needs stops pressing.
 
-**Trade-offs.** Spoil spent on crates is not brick for lining. A crate is slow: the colony's whole repair chain by the press alone is 26 crates, 15 layer 1 runs, so it is not the first hour; a tow cable's 6 iron is 4 runs. The crates go to the pack only (a pack with no room makes none, as for brick), and a full bay is lost past 64 if it is not pressed.
+**Trade-offs.** Spoil spent on crates is not brick for lining. A crate is slow: a tow cable's 6 iron is 4 layer 1 runs. The crates go to the pack only (a pack with no room makes none, as for brick), and a full bay is lost past 64 if it is not pressed.
 
 **Knobs.** `MarketTuning.spoilPerCrate` (24). The action `deepcharter:press_crates` and the button `PRESS CRATE` (`screen.deepcharter.processor.press`). The crate's loot, `loot_table/blocks/salvage_crate.json`, is shared with the yard, so retuning it retunes both.
 
@@ -1906,7 +1906,6 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 |---|---|---|
 | Spoil of a stock hopper Mole's layer 1 run | 42 of 64 | `aHopperRunInLayerOneBringsHomeMoreThanACratesSpoil` |
 | The hopper's price against a run's net | $100 against $115: one run | `thePressNeedsTheHopperWhichTakesAWholeRunToBuy` |
-| The colony's repair chain by the press alone | 26 crates, 15 layer 1 runs (at least 10) | `pressingTheWholeRepairChainTakesTenRunsOrMore` |
 | A tow cable's 6 iron | 4 layer 1 runs (at most 4) | `aTowCablesIronIsPressedWithinAFewRuns` |
 | A crate's planks and its scrap | 3.0 smelts against 2.0 | `aCratesPlanksSmeltMoreThanItsScrap` |
 | Money added | $0 | `noCrateDropIsAnOreAndSoThePressAddsNoIncome` |
@@ -1923,27 +1922,15 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 **Problem.** A friends' server of five players in three charters found the crates short on a new map, and two players asked for more. Every player's first pod comes from the yard: the colony's terminals once a world, and a Mole each (the four hangar parts repair the founding Mole or craft each other member's own, [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)), with a scanner beside it. The press ([#470](#renewable-salvage-470-a)) needs a working pod and a hopper, so it does not help before the first pod. The host asked for crates sized for a group of about six, in as many charters as they found.
 
-**Since #2195 and #2196** the Mole is issued and the first upgrades are bought, so before the first dig the crates owe only the terminals' parts, until #2198.
+**Since #2195, #2196 and #2198** nothing is crafted before the first dig: the Mole is issued, the first upgrades are bought and the town starts on one fuse. The lots and their sizes stay as they were, so the crates now feed tools, building and outposts.
 
-**Measured** (`SalvageLotsTest` from the shipped recipes and the real loot table over 1,500 starts; `SalvageBootstrapTest`'s 12-chunk survey of the sample world):
+**Sized when the opening was crafted.** A charter's terminal parts, Mole parts and scanner took 42.4 crates on average (49 at the 90th percentile), and six players' 131.4 (144), against a new world's yard of 169 to 173 crates (two survey runs). On paper the yard alone held about 1.2 times that; in play it held less, as the crates lie over about 49,000 square blocks of ring in patches a chunk or two apart and whoever finds a patch takes it.
 
-| | Needs (iron, copper, redstone) | Crates: mean, 90th percentile |
-|---|---|---|
-| The four terminals (once a world) | 23, 21, 13 | 27.0, 30 |
-| A Mole (four hangar parts) | 14, 6, 4 | 14.4, 18 |
-| A Mole and a scanner | 18, 8, 6 | 18.4, 23 |
-| One charter: terminals, Mole, scanner | 41, 29, 19 | 42.4, 49 |
-| Six players: terminals, six Moles and scanners | 131, 69, 49 | 131.4, 144 |
-| A new world's yard (measured, survey) | | 169 to 173 crates (two runs) |
-| The yard and six lots of 24 | | 313 to 317 crates |
-
-On paper the yard alone holds about 1.2 times the six players' need. In play it holds less: the crates lie over about 49,000 square blocks of ring in patches a chunk or two apart, whoever finds a patch takes it, and the crafted tier 1 units (a drill, tank, bay, hull and engine take 30 iron a pod) draw on the same stock before any press runs. The margin a group of six has is one bad patch.
-
-**Pick: a lot for each player.** The first time a player is on a charter (founding, joining or reviving one), the Company sets down a lot of 24 crates of their own in the yard: three patches of 8, each round a point drawn over the ring's area, kept far enough inside its edges that its spread stays in it. 24 is a Mole and a scanner for 9 players in 10. A player has one lot, ever, saved by their UUID, so leaving and founding again brings none. The lot's crates are the yard's crates (cache 0, the yard's loot), anyone may break them, and a broken crate never comes back: the yard grows with the crew, it does not refill. The player is told in chat where the patches lie, by compass point from the square: "Salvage lot: 24 more crates join the yard north-east, south and west of the square as you come near." They cannot be told apart from the yard's own crates once set down, so the line names directions, not crates.
+**Pick: a lot for each player.** The first time a player is on a charter (founding, joining or reviving one), the Company sets down a lot of 24 crates of their own in the yard: three patches of 8, each round a point drawn over the ring's area, kept far enough inside its edges that its spread stays in it. 24 was sized as a Mole and a scanner for 9 players in 10, when both were crafted. A player has one lot, ever, saved by their UUID, so leaving and founding again brings none. The lot's crates are the yard's crates (cache 0, the yard's loot), anyone may break them, and a broken crate never comes back: the yard grows with the crew, it does not refill. The player is told in chat where the patches lie, by compass point from the square: "Salvage lot: 24 more crates join the yard north-east, south and west of the square as you come near." They cannot be told apart from the yard's own crates once set down, so the line names directions, not crates.
 
 - **It helps a world that exists.** A member of a charter in a world from an older build gets their lot at their next login, so the friends' current map gains five lots (120 crates) the day the host updates.
 - **It lands on the yard's own ground.** A patch waits, saved with its owner, until every chunk under its spread ticks, then goes only on the yard's biome, on the surface's own blocks (regolith, packed regolith, ochre regolith, regolith rock, basalt), within 2 blocks of its centre's height: never on a build, in a shaft, outside the ring or in an unloaded chunk. One whose ground takes too few crates moves the rest to a new centre, up to 16 times; then it is given up, with an error in the log naming the owner, and the owner is told how many crates were lost. A world whose overworld cannot place the yard (a superflat) records the lot but tells nobody and sets nothing down.
-- **The press stays the long game.** A lot covers a first pod, not the tier 1 units or a tow cable for six; those come from what is left and from the press.
+- **The press stays the long game.** A lot does not cover a tow cable for six; that comes from what is left and from the press.
 
 **Alternatives.**
 
@@ -1956,7 +1943,7 @@ On paper the yard alone holds about 1.2 times the six players' need. In play it 
 
 **The ladder** is unchanged: by hand (the yard and the lots), the pod (hopper, press), and no mastery needed.
 
-**Trade-offs.** A lot is free metal, so it makes the first hour of a big group easier than on main: a group of six had about 170 crates for a 144-crate need, and now has about 315. A solo player gains 24 crates over the yard's 170, which changes little. An alt account brings a lot too; on a friends' server that is the host's business.
+**Trade-offs.** A lot is free metal, so it eases the first hour of a big group: a group of six has about 315 crates against the yard's 170. A solo player gains 24 crates over the yard's, which changes little. An alt account brings a lot too; on a friends' server that is the host's business.
 
 **Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
 

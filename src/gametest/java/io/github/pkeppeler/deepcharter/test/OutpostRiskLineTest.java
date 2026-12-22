@@ -16,12 +16,12 @@ import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Hall;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Pocket;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -212,13 +213,11 @@ public class OutpostRiskLineTest {
                             hall.level().getBlockState(pump).is(TerminalTypes.FUEL_PUMP.block()),
                             "the pump stands against the north wall");
                     hall.standIn();
-                    // A view goes only to a working terminal: an unrepaired one opens its repair menu (#1265).
-                    RepairState repaired = new RepairState();
-                    TerminalTypes.FUEL_PUMP.parts().forEach(part -> repaired.insert(TerminalTypes.FUEL_PUMP, part));
+                    // A view goes only to a working terminal: a dead one is refused.
                     WorldData.with(
                             helper.getLevel().getServer(),
-                            RepairState.TYPE,
-                            repaired,
+                            TownPower.TYPE,
+                            TownPowers.on(),
                             () -> expect(
                                     helper, Terminals.open(hall.player(), pump).isEmpty(), "the owner opens the pump"));
                     hall.player().setGameMode(GameType.SPECTATOR);
