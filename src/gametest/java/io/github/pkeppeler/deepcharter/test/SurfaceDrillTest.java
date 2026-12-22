@@ -76,7 +76,7 @@ public class SurfaceDrillTest {
         });
     }
 
-    /** Ticks the drill takes for stone with its lowest cell at {@code lowestY}, unsped; counted from its first tick, one less. */
+    /** Ticks the unsped drill takes for stone with its lowest cell at {@code lowestY}. */
     private static int layerTicks(GameTestHelper helper, int lowestY) {
         ServerLevel level = Objects.requireNonNull(helper.getLevel().getServer().getLevel(SAMPLE), "the sample level");
         PodStats stock = PodStats.base();

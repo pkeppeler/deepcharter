@@ -174,8 +174,8 @@ public final class MoleIssue {
     }
 
     /**
-     * A player's first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
-     * dive needs beyond one tank. A slot that is not empty, or cannot be read, is left alone.
+     * A first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
+     * dive needs beyond a tank. A slot that is not empty, or cannot be read, is left alone.
      */
     private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
         Container slot = PodFuelSlot.container(pod);
