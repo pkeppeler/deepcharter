@@ -115,7 +115,10 @@ public final class FloodlightBeams {
         return state.is(ColonyKit.FLOODLIGHT) && state.getValue(TextureProperties.ACTIVE);
     }
 
-    /** Whether the block of {@code lamp} is still a lit floodlight: a beam of one broken or put out goes at once, before the next look. */
+    /**
+     * Whether the block of {@code lamp} is still a lit floodlight: a beam of one broken or put out goes at once, before
+     * the next look.
+     */
     private static boolean standing(ClientLevel level, Lamp lamp) {
         return isLit(level.getBlockState(lamp.pos()));
     }
