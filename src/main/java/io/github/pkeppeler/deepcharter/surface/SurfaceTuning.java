@@ -6,8 +6,8 @@ package io.github.pkeppeler.deepcharter.surface;
  * @param greatStalkChance  the chance that a fungal stalk the world grows is a great stalk, when the ground and the air above it have room
  * @param ordinaryMaxHeight the most blocks in an ordinary stalk column
  * @param scatterSpeed      how fast a burst block's drops fly out, in blocks a tick
- * @param lotCrates         the salvage crates a player's lot sets down in the yard (#1945): a Mole for 9 players
- *                          in 10 ({@code SalvageLotsTest} measures it)
+ * @param lotCrates         the salvage crates a player's lot sets down in the yard (#1945): a Mole and a scanner for 9
+ *                          players in 10 ({@code SalvageLotsTest} measures it)
  * @param lotPatchCrates    the crates of one patch of a lot, as many as a worldgen patch of the yard tries for
  * @param lotSpread         how far a lot's crate may stand from its patch's centre, in blocks east and south
  * @param lotRerolls        how many times a patch whose ground takes too few crates moves to a new centre
