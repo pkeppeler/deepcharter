@@ -110,7 +110,7 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             screenshot(context, "hangar-console-sells-a-tug");
             long price = HangarTuning.DEFAULT.tugPrice();
-            String tugLabel = "RESCUE TUG: $" + Money.format(price);
+            String tugLabel = "TUG: $" + Money.format(price);
             // At the smallest GUI, 320 by 240, with the pointer on the tug's row: its tip says what a tug is.
             HangarScreen shown = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             context.runOnClient(client -> shown.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
@@ -419,7 +419,9 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
             long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(
+                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money()));
             await(
                     context,
                     singleplayer,

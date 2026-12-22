@@ -147,7 +147,7 @@ Today's opening, which the plan above replaces. The salvage, stalks and crafting
 
 Progression is money: sell ore at terminals, buy pod upgrades. Today that starts after the bootstrap; once #2195 lands, it starts with the first haul. Crafting remains for tools, building and outposts.
 
-- **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always available on credit, whatever is owed. Nothing else sells on credit.
+- **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
 
 - **Ore:** a physical, heavy, non-stacking item. Carrying it on foot slows you sharply, so the pod is the hauler. Ore can be stored, handed over and sold at terminals.
 - **Cargo:** the cargo bay has a set number of slots. Weight reduces lift; too heavy to take off means dumping ore.
@@ -284,7 +284,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 ### Getting more pods
 
-- **One issued Mole each:** each player gets one Mole, free, with no parts to craft. It is put in the hangar bay while the player is on a charter and in town (the motor pool once the road exists, #2201). The one place a player stays: leaving, rejoining or founding a charter issues no second one.
+- **One issued Mole each:** each player gets one Mole, free, with no parts to craft. It is put in the hangar bay while the player is on a charter and in town (the motor pool once the road exists, #2201). The one place a player stays: leaving, rejoining or founding a charter issues no second one, and the Mole goes with its owner to the charter they are on.
 - **Towing is the way back from a wreck, and it is meant to be the best way:** a wreck towed home restores for $100. Giving one up costs far more (Write-off, below). Giving up means writing off a wreck left behind: one towed home and scrapped keeps its parts and hold.
 - **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. The wreck frees the place when it is towed home and restored or scrapped at the hangar, or written off from anywhere for debt. Nothing scraps a wreck from afar.
 - **The wreck keeps what was in it:** the fitted upgrades and the hold's ore stay in the wreck, and what each crew member carried moves into the wreck with them, so it is not lost to a fall or a fire; it goes back to the player who carried it, or to the Mole's owner if they are away. A new Mole starts bare, so recovering a wreck is worth more than replacing it.

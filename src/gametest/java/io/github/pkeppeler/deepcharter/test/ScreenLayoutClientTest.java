@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
@@ -728,6 +729,44 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         () -> TerminalScreens.create(risky),
                         List.of(new Variant("every page of the order sheet", ScreenLayoutClientTest::everyOrderPage))),
                 problems);
+        checkInDebt(context, world, problems);
+    }
+
+    /**
+     * A charter in debt (#2196): every terminal says so in the line it opens with, at the default GUI and the
+     * narrowest.
+     */
+    private static void checkInDebt(
+            ClientGameTestContext context, TestSingleplayerContext world, List<String> problems) {
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            require(Charters.borrow(server, charter, BALANCE).isEmpty(), "borrowing should succeed");
+        });
+        ClientWait.until(
+                context,
+                "the debt on the client",
+                client ->
+                        ClientCharter.view().map(charter -> charter.debt() > 0).orElse(false),
+                client -> "charter " + ClientCharter.view());
+        for (TerminalType type : TerminalTypes.all()) {
+            if (!type.id().getNamespace().equals(DeepCharter.MOD_ID)) {
+                continue;
+            }
+            TerminalView online = onlineView(type, features());
+            String name = type.id().getPath() + " online, in debt";
+            check(context, new Case(name, () -> TerminalScreens.create(online)), problems);
+            // The processor's order pager meets its heading at 320 wide with or without a debt.
+            if (type == TerminalTypes.ORE_PROCESSOR) {
+                continue;
+            }
+            context.runOnClient(
+                    client -> Objects.requireNonNull(client.gui.screen(), name).resize(NARROW_WIDTH, HEIGHT));
+            problems.addAll(context.computeOnClient(client ->
+                    problemsOf(name + " at 320", Objects.requireNonNull(client.gui.screen(), name), List.of())));
+        }
     }
 
     /**

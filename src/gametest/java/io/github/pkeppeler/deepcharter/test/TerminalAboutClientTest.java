@@ -48,10 +48,13 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     private static final Set<String> NEEDS_A_POD =
             Set.of(RepairStation.ware(RepairStation.SERVICE_ENGINE), RepairStation.ware(RepairStation.SCRAPE_FLUE));
 
-    /** A minute of armed write-off, so the terms stay on the screen through the check. */
+    /** A write-off armed past its confirm delay, so the button takes presses and the terms stay up for the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
             new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD),
-            new HangarView(HangarView.MoleState.WRECKED, 1200, HangarView.PaintOffer.NO_POD));
+            new HangarView(
+                    HangarView.MoleState.WRECKED,
+                    HangarView.ARM_WINDOW_TICKS - HangarView.CONFIRM_DELAY_TICKS,
+                    HangarView.PaintOffer.NO_POD));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -76,8 +79,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> fuel.resize(size[0], size[1]));
                 ClientChecks.requireNone(
                         "the fuel pump" + at,
-                        context.computeOnClient(client ->
-                                problem(fuel, fuel.tipBounds(), fuel.tipReadouts(), TerminalTypes.FUEL_PUMP)));
+                        context.computeOnClient(client -> problem(
+                                fuel, fuel.tipBounds(), fuel.tipReadouts(), TerminalTypes.FUEL_PUMP, Set.of())));
 
                 // With no Mole yet, and with a write-off armed: its terms are the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
@@ -91,10 +94,14 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     HangarScreen hangar =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
                     context.runOnClient(client -> hangar.resize(size[0], size[1]));
+                    // A wreck holds the player's one place, so no row sells a new Mole beside it.
+                    Set<String> hidden = state.mole() == HangarView.MoleState.WRECKED
+                            ? Set.of(HangarTerminal.ware(HangarTerminal.TAKE_MOLE))
+                            : Set.of();
                     ClientChecks.requireNone(
                             "the hangar console (" + state.mole() + ", armed " + state.armedTicksLeft() + ")" + at,
-                            context.computeOnClient(client ->
-                                    problem(hangar, hangar.tipBounds(), hangar.tipReadouts(), HangarTerminal.TYPE)));
+                            context.computeOnClient(client -> problem(
+                                    hangar, hangar.tipBounds(), hangar.tipReadouts(), HangarTerminal.TYPE, hidden)));
                 }
             }
             context.setScreen(() -> null);
@@ -123,10 +130,14 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     private static Optional<String> problem(
-            Screen screen, AboutTip.Bounds bounds, List<AboutTip.Rect> readouts, TerminalType type) {
+            Screen screen,
+            AboutTip.Bounds bounds,
+            List<AboutTip.Rect> readouts,
+            TerminalType type,
+            Set<String> hidden) {
         Set<String> seen = new HashSet<>();
         Optional<String> problem = rowsProblem(screen, bounds, readouts, seen);
-        return problem.isPresent() ? problem : missing(type, seen, Set.of());
+        return problem.isPresent() ? problem : missing(type, seen, hidden);
     }
 
     /** Every row but CLOSE has a line, the tip shows it by pointer and by focus, and it fits the screen. */
