@@ -66,7 +66,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
     private static final int AMOUNT_SHORT_WIDTH = 36;
 
-    private static final int PAGER_WIDTH = 24;
+    private static final int PAGER_WIDTH = 16;
     /** The pixels kept between the pager and the bottom row of buttons. */
     private static final int ROW_CLEARANCE = 2;
     /** The room a button keeps round its label, on each side. */

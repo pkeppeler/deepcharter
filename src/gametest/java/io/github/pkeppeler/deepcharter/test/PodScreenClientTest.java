@@ -29,6 +29,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
@@ -89,6 +90,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
                             + screen.getMenu().holdSlot(1).getItem() + ", mass "
                             + screen.getMenu().massTenths());
 
+            saysAFittedPartStays(context, screen);
             fitsAUnit(context, singleplayer, screen);
             refusesAWrongUnit(context, singleplayer, screen);
             movesDirtThroughTheHold(context, singleplayer, screen, pod);
@@ -183,6 +185,25 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 widths.size() > 1 && widths.stream().allMatch(width -> width <= PodScreen.GHOST_TOOLTIP_WIDTH),
                 "the strongbox's ghost tooltip should wrap within " + PodScreen.GHOST_TOOLTIP_WIDTH
                         + " px, its lines are " + widths + " px");
+    }
+
+    /** An empty part slot says that a fitted part stays, before a unit is dropped on it (#2217). */
+    private static void saysAFittedPartStays(ClientGameTestContext context, PodScreen screen) {
+        String said = context.computeOnClient(client -> {
+            StringBuilder text = new StringBuilder();
+            screen.emptySlotTooltip(screen.getMenu().partSlot(ComponentTrack.DRILL))
+                    .forEach(line -> line.accept((index, style, code) -> {
+                        text.appendCodePoint(code);
+                        return true;
+                    }));
+            return text.toString();
+        });
+        String stays = context.computeOnClient(
+                client -> Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good")
+                        .getString());
+        require(
+                said.replace(" ", "").contains(stays.replace(" ", "")),
+                "the empty drill slot should say '" + stays + "', it says '" + said + "'");
     }
 
     private static void fitsAUnit(

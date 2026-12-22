@@ -137,6 +137,15 @@ public final class AboutTip {
      * something and of {@code readouts}, and covering the title and the intro whole or not at all.
      */
     public static Box boxFor(Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts) {
+        return boxFor(font, bounds, screen, button, readouts, Optional.empty());
+    }
+
+    /**
+     * As {@link #boxFor(Font, Bounds, Screen, CrtButton, List)}, with {@code spare}: a strip of {@code screen} with
+     * nothing in it, used when the box fits inside it and nowhere round the row does.
+     */
+    public static Box boxFor(
+            Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts, Optional<Rect> spare) {
         List<Rect> occupied = new ArrayList<>(readouts);
         for (GuiEventListener child : screen.children()) {
             if (child instanceof CrtButton row
@@ -158,6 +167,9 @@ public final class AboutTip {
             int y = Math.max(bounds.top(), Math.min(beside.y(), bounds.bottom() - beside.height()));
             candidates.add(new Box(beside.x(), y, beside.width(), beside.height(), beside.lines()));
         }
+        spare.map(area -> box(font, button, area.x(), area.y(), area.width(), false))
+                .filter(found -> spare.map(area -> inside(found, area)).orElse(false))
+                .ifPresent(candidates::add);
         // Over the intro, or over the title and the intro: each covers the whole of what it is over, halo and rule
         // ends included, so no line of it shows in part under the box's edge.
         Rect introArea = introArea(bounds);
@@ -205,9 +217,22 @@ public final class AboutTip {
             List<Rect> readouts,
             int mouseX,
             int mouseY) {
+        draw(graphics, font, screen, bounds, readouts, Optional.empty(), mouseX, mouseY);
+    }
+
+    /** As {@link #draw}, with a {@code spare} strip the box may take. */
+    public static void draw(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            Screen screen,
+            Bounds bounds,
+            List<Rect> readouts,
+            Optional<Rect> spare,
+            int mouseX,
+            int mouseY) {
         pointed(screen, mouseX, mouseY).ifPresent(button -> {
             CrtTuning tuning = CrtTuning.current();
-            Box box = boxFor(font, bounds, screen, button, readouts);
+            Box box = boxFor(font, bounds, screen, button, readouts, spare);
             graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.backgroundColor());
             CrtDraw.border(
                     graphics, box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.phosphorColor());

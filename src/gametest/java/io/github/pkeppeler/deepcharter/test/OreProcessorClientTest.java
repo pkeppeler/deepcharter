@@ -336,7 +336,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // default window, so the second order is on page 2.
             require(
                     context.computeOnClient(client -> two.orderLines())
-                            .equals(List.of("ORDERS  1/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
+                            .equals(List.of("ORDERS 1/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
                     "the finished order is on page 1, got " + context.computeOnClient(client -> two.orderLines()));
             require(
                     context.computeOnClient(client -> orderRows(two).stream()
@@ -349,7 +349,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "page 2 of the orders",
-                    client -> two.orderLines().equals(List.of("ORDERS  2/2", "MORALE INITIATIVE", "0 / 10 SILVERIUM")),
+                    client -> two.orderLines().equals(List.of("ORDERS 2/2", "MORALE INITIATIVE", "0 / 10 SILVERIUM")),
                     client -> "order lines " + two.orderLines());
             require(
                     context.computeOnClient(client -> orderRows(two).stream()
@@ -412,7 +412,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 int pages = (5 + rows - 1) / rows;
                 require(
                         context.computeOnClient(client -> crowded.orderLines().getFirst())
-                                .equals("ORDERS  1/" + pages),
+                                .equals("ORDERS 1/" + pages),
                         "the heading shows the page, got "
                                 + context.computeOnClient(
                                         client -> crowded.orderLines().getFirst()));
@@ -420,7 +420,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 checkBrickLine(context, crowded, size[0] >= 427);
                 for (int page = 2; page <= pages; page++) {
                     context.clickScreenButton(">");
-                    String heading = "ORDERS  " + page + "/" + pages;
+                    String heading = "ORDERS " + page + "/" + pages;
                     ClientWait.until(
                             context,
                             "the crowded screen's first line at the heading",
@@ -438,7 +438,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 ClientWait.until(
                         context,
                         "the crowded screen back on the previous page",
-                        client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
+                        client -> crowded.orderLines().getFirst().equals("ORDERS " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
             withdrawListFits(context, processor);

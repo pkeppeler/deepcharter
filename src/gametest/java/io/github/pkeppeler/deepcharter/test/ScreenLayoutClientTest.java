@@ -759,10 +759,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             check(context, new Case(name, () -> TerminalScreens.create(online)), problems);
             problems.addAll(context.computeOnClient(
                     client -> debtLineMissing(name, Objects.requireNonNull(client.gui.screen(), name))));
-            // The processor's order pager meets its heading at 320 wide with or without a debt.
-            if (type == TerminalTypes.ORE_PROCESSOR) {
-                continue;
-            }
             context.runOnClient(
                     client -> Objects.requireNonNull(client.gui.screen(), name).resize(NARROW_WIDTH, HEIGHT));
             problems.addAll(context.computeOnClient(client ->
