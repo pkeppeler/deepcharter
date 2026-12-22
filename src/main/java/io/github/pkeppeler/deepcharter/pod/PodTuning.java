@@ -53,9 +53,9 @@ public record PodTuning(Shell shell, Movement movement, Drill drill, Cargo cargo
      * @param alignSpeed       blocks per tick the pod slides to centre itself in its bore
      * @param doublingDepth    metres below sea level at which a block takes twice its surface time: the original's
      *                         1,000 ft (#1604)
-     * @param surfaceBandSpeed times as fast as usual that the drill bores straight down in the campaign world's
-     *                         band, above layer 1, where there is no ore to find (#2230); sideways keeps the usual time,
-     *                         or the drawn pod outran the rock and W held against a wall bored it
+     * @param surfaceBandSpeed times as fast that the drill bores straight down in the campaign world's surface band,
+     *                         above layer 1, where there is no ore (#2230); sideways keeps the usual time, or the drawn
+     *                         pod outran the rock and W held against a wall bored it
      */
     public record Drill(
             float ticksPerHardness,
