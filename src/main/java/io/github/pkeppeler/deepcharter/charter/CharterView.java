@@ -11,12 +11,14 @@ import net.minecraft.network.codec.StreamCodec;
  * @param director true when the viewing player is the Director
  * @param people   the Director and crew, counted
  */
-public record CharterView(String name, long balance, int deepestPoint, boolean director, int people) {
+public record CharterView(String name, long balance, long debt, int deepestPoint, boolean director, int people) {
     public static final StreamCodec<ByteBuf, CharterView> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8,
             CharterView::name,
             ByteBufCodecs.VAR_LONG,
             CharterView::balance,
+            ByteBufCodecs.VAR_LONG,
+            CharterView::debt,
             ByteBufCodecs.VAR_INT,
             CharterView::deepestPoint,
             ByteBufCodecs.BOOL,
@@ -29,6 +31,7 @@ public record CharterView(String name, long balance, int deepestPoint, boolean d
         return new CharterView(
                 charter.name(),
                 charter.account(),
+                charter.debt(),
                 charter.deepestPoint(),
                 charter.isDirector(viewer),
                 charter.roster().size());

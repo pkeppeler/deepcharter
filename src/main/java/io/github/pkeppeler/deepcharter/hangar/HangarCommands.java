@@ -44,6 +44,8 @@ final class HangarCommands {
             return 0;
         }
         held.ifPresent(slot -> data.get().release(slot.pod()));
+        // Its replacement is free: the operator frees a place that the game never saw lost.
+        data.get().forgetIssue(player.getUUID());
         // A rescue tug the hangar never saw leave (#1627) frees the player's one tug too.
         tug.ifPresent(out -> data.get().releaseTug(out.pod()));
         source.sendSuccess(

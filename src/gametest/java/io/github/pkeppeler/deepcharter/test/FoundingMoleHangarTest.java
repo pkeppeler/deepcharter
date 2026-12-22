@@ -13,9 +13,9 @@ import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -23,10 +23,10 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -35,14 +35,12 @@ import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -68,8 +66,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #77: the derelict Mole in the hangar, its repair by the first charter, a Mole assembled by a
- * later member, and the restore of a wreck. {@link MoleSlotTest} has the one-Mole rule.
+ * Server GameTests for #77: the derelict Mole in the hangar, which is the first Mole issued (#2196), and the restore of
+ * a wreck. {@link MoleSlotTest} has the one-Mole rule.
  *
  * <p>The hangar data, the repair state and the serials are one each per world. A test that changes them swaps in fresh ones for
  * its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its work inside one
@@ -88,17 +86,6 @@ public class FoundingMoleHangarTest {
 
     /** The Prospector's catalyst (#1679), which a Mole restore never takes. */
     static final Item EINSTEINIUM = OreRegistry.item(OreType.EINSTEINIUM);
-
-    static final List<Item> PARTS = HangarParts.ALL;
-    private static final List<String> REPAIRED_BY = new ArrayList<>();
-
-    static {
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> {
-            if (type == HangarTerminal.TYPE) {
-                REPAIRED_BY.add(charter.name());
-            }
-        });
-    }
 
     static MinecraftServer server(GameTestHelper helper) {
         return helper.getLevel().getServer();
@@ -273,19 +260,7 @@ public class FoundingMoleHangarTest {
         return total;
     }
 
-    /** Puts the four parts into the repair state, so the console works but the founding Mole is not recorded as repaired. */
-    private static void insertTheParts(GameTestHelper helper) {
-        RepairState state = RepairState.get(server(helper));
-        for (Item part : PARTS) {
-            expect(
-                    helper,
-                    state.insert(HangarTerminal.TYPE, part).isEmpty(),
-                    "inserting %s straight into the repair state should work",
-                    part);
-        }
-    }
-
-    /** A hangar record in which the founding Mole is repaired, as the saved form of an empty one with {@code founded} set. */
+    /** A hangar record in which the founding Mole is handed over, as the saved form of an empty one with {@code founded} set. */
     private static HangarData foundedHangar() {
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())
@@ -295,16 +270,12 @@ public class FoundingMoleHangarTest {
         return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
-    /** Repairs the console and the founding Mole, as if someone had: the world's hangar record is the one {@link #withFreshWorld} swapped in. */
-    static void repairTheConsole(GameTestHelper helper) {
-        insertTheParts(helper);
+    /**
+     * Hands the founding Mole over, as if someone had had it: the world's hangar record is the one {@link
+     * #withFreshWorld} swapped in.
+     */
+    static void foundTheHangar(GameTestHelper helper) {
         WorldData.replace(server(helper), HangarData.TYPE, foundedHangar());
-    }
-
-    /** Runs {@code body} with a fresh repair state and puts the world's back after. */
-    private static void withFreshRepairs(GameTestHelper helper, Runnable body) {
-        MinecraftServer server = server(helper);
-        WorldData.with(server, RepairState.TYPE, new RepairState(), body);
     }
 
     static Optional<TerminalRefusal> act(ServerPlayer player, BlockPos pos, Identifier action) {
@@ -326,8 +297,10 @@ public class FoundingMoleHangarTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theDerelictMoleIsPlacedInTheHangarExactlyOnce(GameTestHelper helper) {
-        inTheHangar(helper, before -> {
+        inTheHangar(helper, before -> withFreshWorld(helper, () -> {
+            // A fresh record: the world's own derelict may be some other test's hire's Mole by now.
             MinecraftServer server = server(helper);
+            Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
             PodEntity derelict = HangarPods.derelict(server)
                     .orElseThrow(() -> failure(helper, "the colony's world should hold the derelict Mole"));
             expect(
@@ -375,121 +348,50 @@ public class FoundingMoleHangarTest {
                         added);
             });
             helper.succeed();
-        });
+        }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void theFourPartsRepairTheDerelictAndTheFirstCharterOwnsIt(GameTestHelper helper) {
+    public void theFirstMoleIssuedIsTheDerelictAndBecomesMole0001(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     MinecraftServer server = server(helper);
-                    REPAIRED_BY.clear();
                     Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
                     PodEntity derelict = HangarPods.derelict(server).orElseThrow();
-                    MockPlayer first = member(helper, "Founder");
-                    MockPlayer second = member(helper, "Latecomer");
-                    BlockPos console = console(helper, first);
-                    stand(helper, second, console);
-                    give(first.player(), PARTS.get(0), 1);
-                    give(first.player(), PARTS.get(1), 1);
-                    give(second.player(), PARTS.get(2), 1);
-                    give(second.player(), PARTS.get(3), 1);
-                    expect(helper, PARTS.size() == 4, "the founding Mole needs four parts, it lists %s", PARTS.size());
-
-                    expectDone(helper, TerminalParts.insert(first.player(), console, PARTS.get(0)), "the first part");
-                    expectDone(helper, TerminalParts.insert(first.player(), console, PARTS.get(1)), "the second part");
-                    expectDone(helper, TerminalParts.insert(second.player(), console, PARTS.get(2)), "the third part");
-                    expect(
-                            helper,
-                            Wrecks.isWreck(derelict)
-                                    && PodComponents.registration(derelict).isEmpty()
-                                    && REPAIRED_BY.isEmpty(),
-                            "three parts leave the Mole a wreck that nobody owns");
-                    expectDone(helper, TerminalParts.insert(second.player(), console, PARTS.get(3)), "the last part");
+                    MockPlayer first = member(helper, "First Hired");
+                    stand(helper, first, hangarAnchor(helper));
+                    expect(helper, MoleIssue.issue(server, first.player()), "a new hire in town is issued a Mole");
 
                     PodComponents.Registration registration = PodComponents.registration(derelict)
-                            .orElseThrow(() -> failure(helper, "the repaired Mole should be registered"));
+                            .orElseThrow(() -> failure(helper, "the issued Mole should be registered"));
                     expect(
                             helper,
-                            registration
-                                    .owner()
-                                    .equals(charterOf(helper, second).id()),
-                            "the charter that puts in the last part repairs it, and owns it: the owner is %s",
-                            registration.owner());
+                            registration.owner().equals(charterOf(helper, first).id())
+                                    && registration.serial().equals("MOLE-0001"),
+                            "the founding Mole is the first hire's charter's, as MOLE-0001: %s",
+                            registration);
                     expect(
                             helper,
-                            registration.serial().equals("MOLE-0001"),
-                            "the founding Mole is MOLE-0001, it is %s",
-                            registration.serial());
+                            !Wrecks.isWreck(derelict)
+                                    && derelict.hull() == derelict.maxHull()
+                                    && derelict.fuel()
+                                            == PodTuning.DEFAULT.shell().fullFuel(),
+                            "it is whole and fuelled: hull %s, fuel %s",
+                            derelict.hull(),
+                            derelict.fuel());
                     expect(
                             helper,
-                            !Wrecks.isWreck(derelict) && derelict.hull() > 0f,
-                            "a repaired Mole is not a wreck, it has hull %s",
-                            derelict.hull());
+                            HangarData.get(server).state().founded()
+                                    && TransmissionData.get(server)
+                                            .progress(charterOf(helper, first).id())
+                                            .fired()
+                                            .contains(Hangar.MOLE_TRANSMISSION),
+                            "the hangar records the founding and T06 is sent");
                     expect(
                             helper,
-                            REPAIRED_BY.equals(List.of(charterOf(helper, second).name())),
-                            "the repair fires once: %s",
-                            REPAIRED_BY);
-                    expect(
-                            helper,
-                            TransmissionData.get(server(helper))
-                                    .progress(charterOf(helper, second).id())
-                                    .fired()
-                                    .contains(Hangar.MOLE_TRANSMISSION),
-                            "handing over the founding Mole fires T06 for its charter");
-                    expect(
-                            helper,
-                            PodEvents.canMount(derelict, second.player()) && PodEvents.isPowered(derelict),
-                            "the owner can pilot the repaired Mole");
-                    expect(helper, !PodEvents.canMount(derelict, first.player()), "another charter cannot pilot it");
-                    expect(helper, HangarData.get(server).state().founded(), "the hangar records the founding");
-
-                    // The first to repair it owns it: nobody repairs it a second time.
-                    expect(
-                            helper,
-                            TerminalParts.insert(first.player(), console, PARTS.get(0))
-                                    .equals(Optional.of(TerminalRefusal.ALREADY_REPAIRED)),
-                            "a repaired console takes no part");
-                    expect(
-                            helper,
-                            PodComponents.registration(derelict)
-                                    .orElseThrow()
-                                    .owner()
-                                    .equals(charterOf(helper, second).id()),
-                            "the owner stays");
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aMoleCannotBeAssembledUntilTheFoundingMoleIsRepaired(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    insertTheParts(helper);
-                    MockPlayer buyer = member(helper, "Early Buyer");
-                    BlockPos console = console(helper, buyer);
-                    deposit(helper, buyer, RICH);
-                    PARTS.forEach(part -> give(buyer.player(), part, 1));
-
-                    expectRefused(
-                            helper,
-                            act(buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling before the founding Mole is repaired");
-                    expect(
-                            helper,
-                            count(buyer.player(), HangarParts.DRILL_HEAD) == 1
-                                    && madeSince(helper, before).isEmpty(),
-                            "the refusal takes no part and makes no pod");
-
-                    WorldData.replace(server(helper), HangarData.TYPE, foundedHangar());
-                    expectDone(
-                            helper,
-                            act(buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling once the founding Mole is repaired");
+                            PodEvents.canMount(derelict, first.player()) && PodEvents.isPowered(derelict),
+                            "the owner can pilot it");
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -500,7 +402,7 @@ public class FoundingMoleHangarTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Salvager");
                     BlockPos console = console(helper, owner);
                     CharterId charter = charterOf(helper, owner).id();
@@ -572,7 +474,7 @@ public class FoundingMoleHangarTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Owner");
                     MockPlayer stranger = member(helper, "Neighbour");
                     BlockPos console = console(helper, owner);
@@ -604,48 +506,46 @@ public class FoundingMoleHangarTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theWorldsDerelictNearestTheConsoleDoesNotBlockTheRestoreOfYourOwn(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshRepairs(helper, () -> {
-                    insertTheParts(helper);
-                    MinecraftServer server = server(helper);
-                    BlockPos console = HangarConsole.find(server)
-                            .orElseThrow(() -> failure(helper, "the hangar should have a console"));
-                    PodEntity derelict = HangarPods.derelict(server).orElseThrow();
-                    MockPlayer owner = member(helper, "Bay Salvager");
-                    stand(helper, owner, console);
-                    BlockPos anchor = hangarAnchor(helper);
-                    PodEntity own = wreckAt(
-                            helper,
-                            Vec3.atBottomCenterOf(anchor.offset(-4, 0, 6)),
-                            charterOf(helper, owner).id());
-                    expect(
-                            helper,
-                            derelict.position().distanceTo(Vec3.atCenterOf(console))
-                                    < own.position().distanceTo(Vec3.atCenterOf(console)),
-                            "the derelict is nearer the console than the charter's wreck");
-                    deposit(helper, owner, RICH);
+        inTheHangar(helper, before -> withFreshWorld(helper, () -> {
+            MinecraftServer server = server(helper);
+            Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
+            BlockPos console =
+                    HangarConsole.find(server).orElseThrow(() -> failure(helper, "the hangar should have a console"));
+            PodEntity derelict = HangarPods.derelict(server).orElseThrow();
+            MockPlayer owner = member(helper, "Bay Salvager");
+            stand(helper, owner, console);
+            BlockPos anchor = hangarAnchor(helper);
+            PodEntity own = wreckAt(
+                    helper,
+                    Vec3.atBottomCenterOf(anchor.offset(-4, 0, 6)),
+                    charterOf(helper, owner).id());
+            expect(
+                    helper,
+                    derelict.position().distanceTo(Vec3.atCenterOf(console))
+                            < own.position().distanceTo(Vec3.atCenterOf(console)),
+                    "the derelict is nearer the console than the charter's wreck");
+            deposit(helper, owner, RICH);
 
-                    expectDone(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring your own wreck farther than the derelict");
-                    expect(
-                            helper,
-                            !Wrecks.isWreck(own)
-                                    && Wrecks.isWreck(derelict)
-                                    && PodComponents.registration(derelict).isEmpty(),
-                            "the charter's wreck is restored and the derelict is left alone");
-                    helper.succeed();
-                }));
+            expectDone(
+                    helper,
+                    act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                    "restoring your own wreck farther than the derelict");
+            expect(
+                    helper,
+                    !Wrecks.isWreck(own)
+                            && Wrecks.isWreck(derelict)
+                            && PodComponents.registration(derelict).isEmpty(),
+                    "the charter's wreck is restored and the derelict is left alone");
+            helper.succeed();
+        }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aRestoreRefusesWithoutTheMoneyOrForAnotherChartersWreckAndChangesNothing(GameTestHelper helper) {
+    public void aShortRestoreGoesOnCreditAndAnotherChartersWreckIsRefused(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Short");
                     MockPlayer stranger = member(helper, "Stranger");
                     BlockPos console = console(helper, owner);
@@ -656,20 +556,23 @@ public class FoundingMoleHangarTest {
 
                     deposit(helper, owner, RICH);
 
-                    // A dollar short.
+                    // A dollar short: a Mole restore goes on Company credit.
                     MockPlayer poor = member(helper, "Poor");
                     stand(helper, poor, console);
                     PodEntity poorWreck =
                             pod(helper, Optional.of(charterOf(helper, poor).id()), true);
                     deposit(helper, poor, money - 1);
-                    expectRefused(
+                    expectDone(
                             helper,
                             act(poor.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a dollar short");
                     expect(
                             helper,
-                            Wrecks.isWreck(poorWreck) && balance(helper, poor) == money - 1,
-                            "a restore without the money changes nothing");
+                            !Wrecks.isWreck(poorWreck)
+                                    && balance(helper, poor) == 0
+                                    && charterOf(helper, poor).debt() == 1,
+                            "the dollar the account lacked is owed: %s",
+                            charterOf(helper, poor));
 
                     // The money, but the wreck belongs to another charter.
                     deposit(helper, stranger, RICH);
@@ -682,7 +585,7 @@ public class FoundingMoleHangarTest {
                             Wrecks.isWreck(wreck) && balance(helper, stranger) == RICH,
                             "a restore of another charter's wreck changes nothing");
 
-                    // The founding Mole is not a wreck to buy back: it is repaired with its four parts. The real
+                    // The founding Mole is not a wreck to buy back: it is issued. The real
                     // console stands beside it.
                     // This world's own derelict is not in the fresh hangar record, so it stands out of reach while the
                     // fresh one is tested.
@@ -790,7 +693,7 @@ public class FoundingMoleHangarTest {
                         // Explicit API calls throw; tick, join and callback paths do not.
                     }
 
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer player = member(helper, "Reader");
                     BlockPos console = console(helper, player);
                     deposit(helper, player, RICH);
@@ -801,7 +704,7 @@ public class FoundingMoleHangarTest {
                             pod(helper, Optional.of(charterOf(helper, player).id()), false);
                     int pods = podsInTheHangar(helper).size();
 
-                    // The hangar record is unreadable: the colony event, the repair event and both actions skip it.
+                    // The hangar record is unreadable: the colony event, the issue and both actions skip it.
                     WorldData.replace(server, HangarData.TYPE, unreadable);
                     // Only the derelict is skipped: the console is a block and is placed even when the hangar record
                     // cannot be read.
@@ -813,13 +716,11 @@ public class FoundingMoleHangarTest {
                             server.overworld().getBlockState(hangarConsole).is(HangarTerminal.TYPE.block()),
                             "the console is placed although the hangar data is unreadable");
                     ColonyEvents.BUILT.invoker().onBuilt(server, placed);
-                    TerminalEvents.REPAIRED
-                            .invoker()
-                            .onRepaired(server, HangarTerminal.TYPE, charterOf(helper, player), player.player());
+                    expect(helper, !MoleIssue.issue(server, player.player()), "nothing is issued");
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling with an unreadable hangar");
+                            act(player.player(), console, HangarTerminal.TAKE_MOLE),
+                            "taking a Mole with an unreadable hangar");
                     expectRefused(
                             helper,
                             act(player.player(), console, HangarTerminal.RESTORE_WRECK),
@@ -851,15 +752,14 @@ public class FoundingMoleHangarTest {
                             Serials.TYPE,
                             Serials.CODEC.parse(NbtOps.INSTANCE, futureSerials).getOrThrow());
                     LogCapture serialsLog = LogCapture.start(FUTURE_SERIALS);
-                    PARTS.forEach(part -> give(player.player(), part, 1));
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling with unreadable serials");
+                            act(player.player(), console, HangarTerminal.TAKE_MOLE),
+                            "taking a Mole with unreadable serials");
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling again with unreadable serials");
+                            act(player.player(), console, HangarTerminal.TAKE_MOLE),
+                            "taking again with unreadable serials");
                     expect(
                             helper,
                             serialsLog.errors().size() == 1,
@@ -868,9 +768,8 @@ public class FoundingMoleHangarTest {
                             serialsLog.errors());
                     expect(
                             helper,
-                            count(player.player(), HangarParts.DRILL_HEAD) == 1
-                                    && podsInTheHangar(helper).size() == pods,
-                            "an assembly refused for the serials takes no part and makes no pod");
+                            podsInTheHangar(helper).size() == pods && balance(helper, player) == RICH,
+                            "a Mole refused for the serials makes no pod and takes nothing");
 
                     // A pod whose wreck state is unreadable is not a wreck the hangar can see.
                     odd.setAttached(WreckRegistry.STATE, new Versioned.Unreadable<>(new CompoundTag()));

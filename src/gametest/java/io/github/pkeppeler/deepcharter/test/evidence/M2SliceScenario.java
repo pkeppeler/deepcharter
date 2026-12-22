@@ -24,7 +24,6 @@ import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -340,7 +339,6 @@ public class M2SliceScenario extends EvidenceScenario {
                         TerminalTypes.REPAIR_STATION)) {
                     type.parts().forEach(part -> stash(real, new ItemStack(part)));
                 }
-                HangarParts.ALL.forEach(part -> stash(real, new ItemStack(part)));
                 return null;
             });
             repairTerminal(TerminalTypes.FUEL_PUMP, ColonyAnchor.FUEL_PUMP, FuelPumpScreen.class, "04-pump-repaired");
@@ -364,8 +362,8 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void repairFoundingMole() {
-            say("4. Handbook chapter 3. The hangar console takes its four parts, and the derelict Mole is repaired"
-                    + " and registered to the charter.");
+            say("4. Handbook chapter 3. The Company has issued the founding Mole to the charter's founder: it is"
+                    + " repaired and registered to the charter.");
             BlockPos console = onServer(server ->
                     HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar")));
             Vec3 derelict = onServer(server -> HangarPods.derelict(server)
@@ -374,13 +372,10 @@ public class M2SliceScenario extends EvidenceScenario {
             stand(Vec3.atBottomCenterOf(console.west(2)), derelict.add(0, 1, 0));
             ctx.waitTicks(60);
             snap(HOLD_FRAMES);
-            still("09-derelict-mole-in-the-hangar");
+            still("09-founding-mole-in-the-hangar");
             stand(Vec3.atBottomCenterOf(console.west(2)), Vec3.atCenterOf(console));
             ctx.waitTicks(20);
             useKey();
-            ClientWait.screen(ctx, RepairScreen.class);
-            snap(HOLD_FRAMES);
-            insertParts(HangarParts.ALL);
             ClientWait.screen(ctx, HangarScreen.class);
             snap(HOLD_FRAMES);
             still("10-hangar-console-online");

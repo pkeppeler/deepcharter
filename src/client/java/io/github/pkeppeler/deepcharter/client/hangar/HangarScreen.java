@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.hangar;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
-import io.github.pkeppeler.deepcharter.client.terminal.PartLinks;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -30,29 +29,20 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The online screen of the hangar console: assemble the player's one Mole from four parts, restore or scrap the wreck
+ * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or scrap the wreck
  * nearest the console, write off the player's own wreck, move the charter's parts to its bigger parked pod, or open the
  * paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch names. The
  * prices are the tuning's, and the server decides every press. A line under the prices says where the player's Mole
- * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe.
- * The server's answer to an action is a new view, which this screen takes in place.
- *
- * <p>When an online crewmate holds no Mole place, a switch names whom Assemble builds for (#1951), cycling as
- * vanilla's option buttons do: the player first, then each such crewmate. It starts on the player while they have no
- * Mole, else on the first crewmate. The status then leads into the parts with whom they build for, and the Assemble
- * button reads {@code MOLE FOR <NAME>}, so the screen says whose Mole the press makes before it is pressed.
+ * stands. The server's answer to an action is a new view, which this screen takes in place.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
@@ -63,13 +53,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int TICKS_PER_MINUTE = 1200;
     private static final int MILLIS_PER_TICK = 50;
     private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
-    /** The room a cycle button leaves round its label, as the pod switch's. */
-    private static final int SWITCH_PADDING = 12;
-    /** The least room a button of the upper row leaves round its label; a crewmate's name may take the rest. */
-    private static final int MIN_PADDING = 6;
-    /** Ends a crewmate's name cut short on the Assemble button. */
-    private static final String ELLIPSIS = "...";
-
     /** One wrapped line of the restore prices, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
 
@@ -78,11 +61,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private List<PriceLine> moleLines = List.of();
     /** The wall-clock time at which the armed Write Off lapses, 0 when it is not armed. */
     private long armedUntilMillis;
-    /**
-     * Whom the player last switched Assemble to: their own UUID, or a crewmate's; empty until they switch. A pick the
-     * newest view no longer offers falls back to the default ({@link #target}).
-     */
-    private Optional<UUID> picked = Optional.empty();
 
     private final Typewriter typewriter;
 
@@ -176,48 +154,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         oreName(badgerCatalyst))
                 .getString();
         HangarView hangar = view.feature(HangarView.class).orElse(HangarView.noMole(HangarView.PaintOffer.NO_POD));
-        Optional<HangarView.Crewmate> target = target(hangar);
-        boolean offersCrewmates = !hangar.crewmates().isEmpty();
-        // With no Mole yet, or a crewmate picked, the four parts it takes are named under the status, two to a row,
-        // before any press (#1944).
-        boolean listParts = !armed() && (target.isPresent() || hangar.mole() == HangarView.MoleState.NONE);
-        // The switch of whom Assemble builds for ends the status's first line, only while a crewmate has a free place:
-        // a player alone sees the screen as before. A row of its own would push the buttons into the header on the
-        // smallest GUI, so the status wraps short of it.
-        Component next = Component.translatable("screen.deepcharter.hangar.next_pilot");
-        int switchWidth = offersCrewmates ? CrtText.width(font, next.getString()) + SWITCH_PADDING : 0;
-        List<String> status = CrtText.wrap(
-                font, moleLine(hangar, target), contentWidth(MARGIN) - (offersCrewmates ? switchWidth + GAP : 0));
+        List<String> status = CrtText.wrap(font, moleLine(hangar), contentWidth(MARGIN));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
-        int partRows = listParts ? (HangarParts.ALL.size() + 1) / 2 : 0;
-        int moleY = closeY - GAP - (status.size() + partRows) * lineHeight;
-        if (listParts) {
-            int partsY = moleY + status.size() * lineHeight;
-            for (int i = 0; i < HangarParts.ALL.size(); i++) {
-                Item part = HangarParts.ALL.get(i);
-                addRenderableWidget(PartLinks.link(
-                        this,
-                        font,
-                        part,
-                        PartLinks.held(part) ? PartLinks.Have.HELD : PartLinks.Have.MISSING,
-                        left + (i % 2) * (HALF_WIDTH + GAP),
-                        partsY + (i / 2) * lineHeight));
-            }
-        }
-        if (offersCrewmates) {
-            // The text sits on the status's first line and the button reaches half the rule gap past it each way.
-            int switchHeight = font.lineHeight + CrtTuning.current().headerRuleGap();
-            addRenderableWidget(new CrtButton(
-                            contentRight(MARGIN) - switchWidth,
-                            moleY - (switchHeight - font.lineHeight) / 2,
-                            switchWidth,
-                            switchHeight,
-                            next,
-                            button -> cycle(
-                                    hangar, target, Minecraft.getInstance().hasShiftDown() ? -1 : 1))
-                    .about(Component.translatable("screen.deepcharter.hangar.about.for")));
-        }
+        int moleY = closeY - GAP - status.size() * lineHeight;
         // A blank line's gap above the status, so it reads apart from the prices.
         int pricesY = moleY - GAP - wrapped.size() * lineHeight;
         priceLines = placed(wrapped, pricesY, lineHeight);
@@ -231,19 +171,20 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         Component paint = Component.translatable("screen.deepcharter.hangar.paint");
         int restoreText = CrtText.width(font, restore.getString());
         int paintText = CrtText.width(font, paint.getString());
-        // The press names whom it builds for, so the button says it as well as the status (#1951).
-        Component assemble = assembleLabel(target, BUTTON_WIDTH - 2 * GAP - restoreText - paintText - 3 * MIN_PADDING);
-        int assembleText = CrtText.width(font, assemble.getString());
-        int padding = (BUTTON_WIDTH - 2 * GAP - assembleText - restoreText - paintText) / 3;
-        int assembleWidth = assembleText + padding;
+        Component take = hangar.mole() == HangarView.MoleState.DUE
+                ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
+                : Component.translatable("screen.deepcharter.hangar.take_mole", Money.format(tuning.newMolePrice()));
+        int takeText = CrtText.width(font, take.getString());
+        int padding = (BUTTON_WIDTH - 2 * GAP - takeText - restoreText - paintText) / 3;
+        int takeWidth = takeText + padding;
         int restoreWidth = restoreText + padding;
         addRenderableWidget(new CrtButton(
-                        left, upperY, assembleWidth, BUTTON_HEIGHT, assemble, button -> assemble(target))
-                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.ASSEMBLE_MOLE))));
+                        left, upperY, takeWidth, BUTTON_HEIGHT, take, button -> send(HangarTerminal.TAKE_MOLE))
+                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE))));
         // The wreck the server restores or scraps is the nearest one, so the lines under the buttons name the price of
         // each chassis.
         addRenderableWidget(new CrtButton(
-                        left + assembleWidth + GAP,
+                        left + takeWidth + GAP,
                         upperY,
                         restoreWidth,
                         BUTTON_HEIGHT,
@@ -251,9 +192,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         button -> send(HangarTerminal.RESTORE_WRECK))
                 .about(restoreAbout()));
         addRenderableWidget(new CrtButton(
-                        left + assembleWidth + restoreWidth + 2 * GAP,
+                        left + takeWidth + restoreWidth + 2 * GAP,
                         upperY,
-                        BUTTON_WIDTH - assembleWidth - restoreWidth - 2 * GAP,
+                        BUTTON_WIDTH - takeWidth - restoreWidth - 2 * GAP,
                         BUTTON_HEIGHT,
                         paint,
                         button -> minecraft.gui.setScreen(new HangarPaintScreen(view)))
@@ -283,67 +224,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     }
 
     /**
-     * The crewmate Assemble builds for, or empty for the player: the last pick while the view still offers it, else
-     * the player while they have no Mole, else the first crewmate with a free place.
+     * One sentence on where the player's Mole stands, so a refused button has its reason on the screen.
      */
-    private Optional<HangarView.Crewmate> target(HangarView hangar) {
-        Optional<UUID> self = self();
-        if (picked.isPresent() && picked.equals(self)) {
-            return Optional.empty();
-        }
-        Optional<HangarView.Crewmate> kept = hangar.crewmates().stream()
-                .filter(mate -> picked.equals(Optional.of(mate.id())))
-                .findFirst();
-        if (kept.isPresent() || hangar.mole() == HangarView.MoleState.NONE) {
-            return kept;
-        }
-        return hangar.crewmates().stream().findFirst();
-    }
-
-    private static Optional<UUID> self() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.getUUID());
-    }
-
-    /**
-     * The Assemble button's label: {@code ASSEMBLE MOLE} for the player's own, {@code MOLE FOR <NAME>} for a
-     * crewmate's, the name cut short with an ellipsis where the row has no room for it all ({@code room} pixels).
-     */
-    private Component assembleLabel(Optional<HangarView.Crewmate> target, int room) {
-        if (target.isEmpty()) {
-            return Component.translatable("screen.deepcharter.hangar.assemble");
-        }
-        String name = target.get().name().toUpperCase(Locale.ROOT);
-        Component label = Component.translatable("screen.deepcharter.hangar.assemble_for", name);
-        while (CrtText.width(font, label.getString()) > room && name.length() > 1) {
-            name = name.substring(0, name.length() - 1);
-            label = Component.translatable("screen.deepcharter.hangar.assemble_for", name + ELLIPSIS);
-        }
-        return label;
-    }
-
-    /** Moves the switch {@code step} places round the player and the crewmates, and lays the screen out anew. */
-    private void cycle(HangarView hangar, Optional<HangarView.Crewmate> target, int step) {
-        int choices = hangar.crewmates().size() + 1;
-        int at = target.map(mate -> hangar.crewmates().indexOf(mate) + 1).orElse(0);
-        int next = Math.floorMod(at + step, choices);
-        picked = next == 0
-                ? self()
-                : Optional.of(hangar.crewmates().get(next - 1).id());
-        rebuildWidgets();
-    }
-
-    private void assemble(Optional<HangarView.Crewmate> target) {
-        CompoundTag args = new CompoundTag();
-        target.ifPresent(
-                mate -> args.putString(HangarTerminal.FOR_KEY, mate.id().toString()));
-        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), HangarTerminal.ASSEMBLE_MOLE, args));
-    }
-
-    /**
-     * One sentence on where the Mole Assemble would make stands, so a refused button has its reason on the screen:
-     * with a crewmate to build for it leads into the parts and names whom they build for, else it is the player's own.
-     */
-    private String moleLine(HangarView hangar, Optional<HangarView.Crewmate> target) {
+    private String moleLine(HangarView hangar) {
         if (armed()) {
             return Component.translatable(
                             "screen.deepcharter.hangar.mole.armed",
@@ -351,19 +234,17 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                             HangarTuning.DEFAULT.writeOffTicks() / TICKS_PER_MINUTE)
                     .getString();
         }
-        if (target.isPresent()) {
-            return Component.translatable(
-                            "screen.deepcharter.hangar.mole.for_crewmate",
-                            target.get().name().toUpperCase(Locale.ROOT))
-                    .getString();
-        }
-        if (!hangar.crewmates().isEmpty() && hangar.mole() == HangarView.MoleState.NONE) {
-            return Component.translatable("screen.deepcharter.hangar.mole.for_you")
-                    .getString();
-        }
         return switch (hangar.mole()) {
             case NONE ->
                 Component.translatable("screen.deepcharter.hangar.mole.none").getString();
+            case DUE ->
+                Component.translatable("screen.deepcharter.hangar.mole.due").getString();
+            case OWED_ELSEWHERE ->
+                Component.translatable("screen.deepcharter.hangar.mole.owed_elsewhere")
+                        .getString();
+            case ELSEWHERE ->
+                Component.translatable("screen.deepcharter.hangar.mole.elsewhere")
+                        .getString();
             case WORKING ->
                 Component.translatable("screen.deepcharter.hangar.mole.working").getString();
             case WRECKED ->
@@ -474,9 +355,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 contentTop(MARGIN) + font.lineHeight + 14,
                 contentWidth(MARGIN));
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
-                        .getString())
+                .map(charter -> AccountText.withDebt(
+                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
+                        charter))
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());
         for (PriceLine line : priceLines) {

@@ -1,0 +1,167 @@
+package io.github.pkeppeler.deepcharter.hangar;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Company issues every player one Mole (#2196). An online player on a charter who is due one ({@link
+ * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
+ * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The first one in a world is the founding Mole, the derelict of
+ * the bay. It costs nothing and there is no other way to a second free one: a written-off wreck is owed a replacement,
+ * on the charter that paid, and every other loss is bought back at the console.
+ */
+public final class MoleIssue {
+    /** How often, in ticks, a Mole that could not be issued at once is tried again: a second. */
+    private static final int CHECK_TICKS = 20;
+
+    /** Players told the bay is full, so they are told once a server run. */
+    private static final Set<UUID> TOLD_FULL = new HashSet<>();
+
+    /** A charter's membership changed since the last check, so the next one runs at the end of this tick. */
+    private static boolean membershipChanged;
+
+    private MoleIssue() {}
+
+    static void register() {
+        CharterEvents.FOUNDED.register((server, charter) -> membershipChanged = true);
+        CharterEvents.JOINED.register((server, charter, player) -> membershipChanged = true);
+        CharterEvents.REVIVED.register((server, charter, director) -> membershipChanged = true);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (membershipChanged || server.getTickCount() % CHECK_TICKS == 0) {
+                membershipChanged = false;
+                server.getPlayerList().getPlayers().forEach(player -> issue(server, player));
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TOLD_FULL.clear());
+    }
+
+    /**
+     * Gives {@code player} the free Mole they are due, if they are due one and the bay can take it now; returns whether
+     * it did. Never throws: unreadable records issue nothing.
+     */
+    public static boolean issue(MinecraftServer server, ServerPlayer player) {
+        Optional<HangarData> data = HangarData.readable(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        if (data.isEmpty()
+                || charter.isEmpty()
+                || !data.get().isDue(player.getUUID(), charter.get().id())) {
+            return false;
+        }
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        // Until the bay's entities are loaded, a place in it cannot be told free, nor the founding Mole found.
+        if (anchor.isEmpty()
+                || !inTown(player, anchor.get())
+                || !server.overworld().isPositionEntityTicking(anchor.get())
+                || !server.overworld().areEntitiesLoaded(ChunkPos.pack(anchor.get()))) {
+            return false;
+        }
+        Optional<String> refusal = place(server, data.get(), charter.get(), player);
+        if (refusal.equals(Optional.of("bay_full")) && TOLD_FULL.add(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits"));
+        }
+        return refusal.isEmpty();
+    }
+
+    private static boolean inTown(ServerPlayer player, BlockPos anchor) {
+        double dx = player.getX() - anchor.getX();
+        double dz = player.getZ() - anchor.getZ();
+        double reach = HangarTuning.DEFAULT.deliveryRadius();
+        return player.level() == player.level().getServer().overworld() && dx * dx + dz * dz <= reach * reach;
+    }
+
+    /**
+     * Puts a working Mole in the bay for {@code owner}, of {@code charter}, and records it as their one place; returns
+     * why not, as the end of a {@code deepcharter.hangar.refusal} key, when it did not. Takes no money. The caller has
+     * checked that the owner holds no place.
+     */
+    static Optional<String> place(MinecraftServer server, HangarData data, Charter charter, ServerPlayer owner) {
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (anchor.isEmpty()) {
+            return Optional.of("no_bay");
+        }
+        if (!Serials.get(server).isReadable()) {
+            return Optional.of("serials_unreadable");
+        }
+        ServerLevel level = server.overworld();
+        Optional<PodEntity> derelict = derelictToIssue(server, data, anchor.get());
+        PodEntity pod;
+        if (derelict.isPresent()) {
+            pod = derelict.get();
+            PodComponents.register(pod, charter.id());
+            Wrecks.restore(pod, pod.maxHull());
+        } else {
+            Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.MOLE);
+            if (slot.isEmpty()) {
+                return Optional.of("bay_full");
+            }
+            pod = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
+            if (pod == null) {
+                return Optional.of("pod_failed");
+            }
+            pod.setPos(slot.get());
+            PodComponents.register(pod, charter.id());
+            if (!level.addFreshEntity(pod)) {
+                return Optional.of("pod_failed");
+            }
+        }
+        data.claim(owner.getUUID(), pod.getUUID(), false);
+        data.hold(charter.id(), pod.getUUID());
+        if (derelict.isPresent()) {
+            data.setFounder(charter.id());
+            data.markFounded();
+        }
+        String serial = PodComponents.registration(pod).orElseThrow().serial();
+        DeepCharter.LOGGER.info("Issued the Mole {} to player {} of charter {}", serial, owner.getUUID(), charter.id());
+        // Chat, not the action bar: the player may be anywhere and should still find it when they look.
+        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
+        SoundPackets.playTo(owner, DeepSound.UI_PURCHASE, SoundSource.PLAYERS);
+        Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
+        HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
+        return Optional.empty();
+    }
+
+    /**
+     * The founding Mole, if it is still the unrepaired derelict the hangar placed, near enough the bay to be handed
+     * over. A world whose derelict was towed off, or whose founding is already under way, gets a new pod instead.
+     */
+    private static Optional<PodEntity> derelictToIssue(MinecraftServer server, HangarData data, BlockPos anchor) {
+        HangarData.State state = data.state();
+        if (state.founded() || state.founder().isPresent()) {
+            return Optional.empty();
+        }
+        return state.derelict()
+                .flatMap(id -> Hangar.podOf(server, id))
+                .filter(pod -> Wrecks.isWreck(pod)
+                        && PodComponents.registration(pod).isEmpty()
+                        && pod.position().distanceTo(Vec3.atBottomCenterOf(anchor))
+                                <= HangarTuning.DEFAULT.bayRadius());
+    }
+}

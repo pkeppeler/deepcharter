@@ -1247,7 +1247,7 @@ public class HandbookChaptersSixToNineTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MinecraftServer server = FoundingMoleHangarTest.server(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Restorer");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);

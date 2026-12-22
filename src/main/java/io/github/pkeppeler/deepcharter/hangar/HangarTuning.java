@@ -13,8 +13,8 @@ import net.minecraft.resources.Identifier;
  * Tunables for the hangar feature, read as {@code HangarTuning.DEFAULT.thing()}. Money is in dollars, and every price is
  * invented; the SPEC (section 7) says only "a modest fee". Why each is what it is (EconomyAffordabilityTest has the income):
  * <ul>
- * <li>A crafted Mole pays no fee: its price is the four parts ({@link HangarParts}), and each member has one (ADR
- * 0117).
+ * <li>A player's first Mole is free, and each member has one place (ADR 0117, #2196). A replacement bought at the
+ * console costs what a Mole restore does ({@link #newMolePrice}), so giving a wreck up never beats bringing it home.
  * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609),
  * so a crew that loses its Mole before layer 2 can always restore it.
  * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about five and a half layer 2 runs
@@ -43,6 +43,9 @@ import net.minecraft.resources.Identifier;
  * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
  * @param tugPrice         what a rescue tug costs at the console, in dollars
  * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
+ * @param deliveryRadius   a free Mole is put in the bay once its player is this near the hangar anchor, in blocks on
+ *                         the level: the whole town, so it comes on the tick they join at the contract terminal, and
+ *                         the player is there to see it and to load the bay
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
@@ -56,7 +59,8 @@ public record HangarTuning(
         long writeOffTicks,
         long tugPrice,
         long repaintPrice,
-        int dockSettleTicks) {
+        int dockSettleTicks,
+        double deliveryRadius) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -75,7 +79,8 @@ public record HangarTuning(
             24_000,
             100,
             25,
-            40);
+            40,
+            64);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
@@ -118,6 +123,11 @@ public record HangarTuning(
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);
         }
+    }
+
+    /** What a bare Mole bought at the console costs, in dollars: a Mole restore's price (#2196). */
+    public long newMolePrice() {
+        return restoreCost(Chassis.MOLE).money();
     }
 
     /** What restoring a wreck of {@code chassis} costs. A chassis with no price is a bug, so it throws. */

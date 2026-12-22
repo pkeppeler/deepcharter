@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -24,7 +23,6 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -40,8 +38,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -164,15 +160,6 @@ public class BadgerChassisScenario extends EvidenceScenario {
             Vec3 wreckAt = Vec3.atLowerCornerOf(console.west(7));
             standAtConsole(singleplayer, console, wreckAt.add(0, 1, 0));
             ClientWait.arrived(context, singleplayer.getServer());
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                    TerminalParts.insert(player, console, part).ifPresent(refusal -> {
-                        throw new AssertionError("inserting " + part + ": " + refusal);
-                    });
-                }
-            });
             UUID wreck = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity pod = TestEntities.create(PodRegistry.BADGER, server.overworld());
                 pod.setPos(wreckAt);

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.fuel;
 
 import io.github.pkeppeler.deepcharter.charter.CharterView;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -316,8 +317,11 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.glowText(
                 graphics,
                 font,
-                Component.translatable("screen.deepcharter.terminal.account", Money.format(balance()))
-                        .getString(),
+                ClientCharter.view()
+                        .map(charter -> AccountText.withDebt(
+                                Component.translatable("screen.deepcharter.terminal.account", Money.format(balance())),
+                                charter))
+                        .orElse(""),
                 contentLeft(MARGIN),
                 y,
                 tuning.phosphorColor());

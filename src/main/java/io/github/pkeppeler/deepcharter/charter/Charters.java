@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -150,12 +151,27 @@ public final class Charters {
     }
 
     public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, long amount) {
-        return changeAccount(server, id, amount, CharterData.get(server).deposit(id, amount));
+        return changeMoney(server, id, () -> CharterData.get(server).deposit(id, amount));
     }
 
     /** Takes from the account. The account never goes negative: an overdraft is refused and changes nothing. */
     public static Optional<CharterRefusal> spend(MinecraftServer server, CharterId id, long amount) {
-        return changeAccount(server, id, -amount, CharterData.get(server).spend(id, amount));
+        return changeMoney(server, id, () -> CharterData.get(server).spend(id, amount));
+    }
+
+    /** As {@link #spend}, but what the account cannot cover goes on the charter's debt: see {@link CharterData#spendOnCredit}. */
+    public static Optional<CharterRefusal> spendOnCredit(MinecraftServer server, CharterId id, long amount) {
+        return changeMoney(server, id, () -> CharterData.get(server).spendOnCredit(id, amount));
+    }
+
+    /** Credits a sale, half of which pays the charter's debt while it has one: see {@link CharterData#sell}. */
+    public static Optional<CharterRefusal> sell(MinecraftServer server, CharterId id, long amount) {
+        return changeMoney(server, id, () -> CharterData.get(server).sell(id, amount));
+    }
+
+    /** Gives back money the charter paid, debt first: see {@link CharterData#refund}. */
+    public static Optional<CharterRefusal> refund(MinecraftServer server, CharterId id, long amount) {
+        return changeMoney(server, id, () -> CharterData.get(server).refund(id, amount));
     }
 
     /** Raises the charter's deepest point to {@code depth} blocks below the surface, if that is deeper than before. */
@@ -169,12 +185,14 @@ public final class Charters {
         return refusal;
     }
 
-    private static Optional<CharterRefusal> changeAccount(
-            MinecraftServer server, CharterId id, long delta, Optional<CharterRefusal> refusal) {
+    private static Optional<CharterRefusal> changeMoney(
+            MinecraftServer server, CharterId id, Supplier<Optional<CharterRefusal>> change) {
+        long before = findOrThrow(server, id).map(Charter::account).orElse(0L);
+        Optional<CharterRefusal> refusal = change.get();
         if (refusal.isEmpty()) {
             Charter charter = findOrThrow(server, id).orElseThrow();
             sync(server, charter.roster());
-            CharterEvents.ACCOUNT_CHANGED.invoker().onAccountChanged(server, charter, delta);
+            CharterEvents.ACCOUNT_CHANGED.invoker().onAccountChanged(server, charter, charter.account() - before);
         }
         return refusal;
     }

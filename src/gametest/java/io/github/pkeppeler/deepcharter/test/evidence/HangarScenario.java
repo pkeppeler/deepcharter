@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -27,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -45,8 +43,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -88,19 +84,8 @@ public class HangarScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(
                             server -> HangarPods.derelict(server).orElseThrow().position());
+            // The Company issues the founding Mole to the charter's founder, who is in town.
             lookAt(singleplayer, console, derelict);
-            context.waitTicks(60);
-            still(context, "derelict-in-the-hangar");
-
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                    TerminalParts.insert(player, console, part).ifPresent(refusal -> {
-                        throw new AssertionError("inserting " + part + ": " + refusal);
-                    });
-                }
-            });
             await(
                     context,
                     singleplayer,
@@ -116,7 +101,8 @@ public class HangarScenario extends EvidenceScenario {
             if (!serial.equals("MOLE-0001")) {
                 throw new AssertionError("the founding Mole should be MOLE-0001, it is " + serial);
             }
-            still(context, "founding-mole-repaired");
+            context.waitTicks(60);
+            still(context, "founding-mole-issued");
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
@@ -126,13 +112,7 @@ public class HangarScenario extends EvidenceScenario {
 
             HangarTuning tuning = HangarTuning.DEFAULT;
             // The founder has their one Mole: a second is refused, with the reason on the screen.
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                }
-            });
-            context.clickScreenButton("ASSEMBLE MOLE");
+            context.clickScreenButton("NEW MOLE: $" + tuning.newMolePrice());
             context.waitTicks(10);
             still(context, "a-second-mole-is-refused");
 
@@ -146,7 +126,7 @@ public class HangarScenario extends EvidenceScenario {
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen wrecked = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, () -> wrecked.typewriter().done());
-            context.clickScreenButton("ASSEMBLE MOLE");
+            context.clickScreenButton("NEW MOLE: $" + tuning.newMolePrice());
             context.waitTicks(10);
             still(context, "a-wreck-keeps-the-place");
 
@@ -164,7 +144,6 @@ public class HangarScenario extends EvidenceScenario {
             // The day passes (the evidence cannot wait a day), and the wreck is destroyed with its parts and cargo.
             singleplayer.getServer().runOnServer(server -> Hangar.settleWriteOffs(server, Long.MAX_VALUE));
             await(context, singleplayer, server -> HangarPods.derelict(server).isEmpty());
-            context.clickScreenButton("ASSEMBLE MOLE");
             await(
                     context,
                     singleplayer,

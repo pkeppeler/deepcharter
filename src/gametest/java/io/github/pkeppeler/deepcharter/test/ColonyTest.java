@@ -18,7 +18,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -77,7 +76,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Display;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -617,7 +615,7 @@ public class ColonyTest {
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aBuildThatStoppedHalfWayKeepsTheHangarConsoleItsRepairAndItsDerelict(GameTestHelper helper) {
+    public void aBuildThatStoppedHalfWayKeepsTheHangarConsoleAndItsDerelict(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         ServerLevel overworld = server.overworld();
         BlockPos console = HangarConsole.find(server).orElseThrow(() -> failure(helper, "the colony has no hangar"));
@@ -629,67 +627,47 @@ public class ColonyTest {
         AABB bay = new AABB(console).inflate(40);
         Optional<UUID> derelict = HangarData.get(server).state().derelict();
         int pods = overworld.getEntitiesOfClass(PodEntity.class, bay).size();
-        Item part = HangarParts.ALL.getFirst();
-        RepairState partlyRepaired = new RepairState();
-        if (partlyRepaired.insert(HangarTerminal.TYPE, part).isPresent()) {
-            throw failure(helper, "a fresh repair state should take the first hangar part");
-        }
         var spawn = server.getRespawnData();
-        WorldData.swap(server)
-                .with(ColonySite.TYPE, unfinishedCopy(server))
-                .with(RepairState.TYPE, partlyRepaired)
-                .run(() -> {
-                    try {
-                        if (!ColonyBuilder.buildIfNeeded(server)) {
-                            throw failure(helper, "an unfinished colony should be built again");
-                        }
-                        if (!overworld.getBlockState(console).is(HangarTerminal.TYPE.block())
-                                || !(overworld.getBlockEntity(console) instanceof TerminalBlockEntity)) {
-                            throw failure(
-                                    helper,
-                                    "the rebuilt colony has no hangar console at %s: %s",
-                                    console.toShortString(),
-                                    overworld.getBlockState(console));
-                        }
-                        if (!partlyRepaired.inserted(HangarTerminal.TYPE).equals(List.of(part))) {
-                            throw failure(
-                                    helper,
-                                    "the rebuild changed the hangar's repair: %s",
-                                    partlyRepaired.inserted(HangarTerminal.TYPE));
-                        }
-                        if (!HangarData.get(server).state().derelict().equals(derelict)
-                                || overworld
-                                                .getEntitiesOfClass(PodEntity.class, bay)
-                                                .size()
-                                        != pods) {
-                            throw failure(helper, "the rebuild placed a second derelict Mole in the hangar");
-                        }
-                        MockPlayer mock = MockPlayers.join(helper, "rebuilt-console");
-                        // The founded charter stays in the shared world: its name is unique, and the other founding
-                        // tests leave theirs too.
-                        if (Charters.found(
-                                        server,
-                                        mock.player().getUUID(),
-                                        "Rebuilt Console "
-                                                + UUID.randomUUID().toString().substring(0, 8))
-                                .isPresent()) {
-                            throw failure(helper, "founding a charter should succeed");
-                        }
-                        Vec3 beside =
-                                Vec3.atCenterOf(console).add(2, -mock.player().getEyeHeight(), 0);
-                        mock.teleportTo(overworld, beside, 0, 0);
-                        Optional<TerminalRefusal> opened = Terminals.open(mock.player(), console);
-                        if (opened.isPresent()) {
-                            throw failure(
-                                    helper,
-                                    "a charter member should open the rebuilt console, it was refused: %s",
-                                    opened);
-                        }
-                    } finally {
-                        server.setRespawnData(
-                                LevelData.RespawnData.of(spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
-                    }
-                });
+        WorldData.swap(server).with(ColonySite.TYPE, unfinishedCopy(server)).run(() -> {
+            try {
+                if (!ColonyBuilder.buildIfNeeded(server)) {
+                    throw failure(helper, "an unfinished colony should be built again");
+                }
+                if (!overworld.getBlockState(console).is(HangarTerminal.TYPE.block())
+                        || !(overworld.getBlockEntity(console) instanceof TerminalBlockEntity)) {
+                    throw failure(
+                            helper,
+                            "the rebuilt colony has no hangar console at %s: %s",
+                            console.toShortString(),
+                            overworld.getBlockState(console));
+                }
+                if (!HangarData.get(server).state().derelict().equals(derelict)
+                        || overworld.getEntitiesOfClass(PodEntity.class, bay).size() != pods) {
+                    throw failure(helper, "the rebuild placed a second derelict Mole in the hangar");
+                }
+                MockPlayer mock = MockPlayers.join(helper, "rebuilt-console");
+                // The founded charter stays in the shared world: its name is unique, and the other founding
+                // tests leave theirs too.
+                if (Charters.found(
+                                server,
+                                mock.player().getUUID(),
+                                "Rebuilt Console "
+                                        + UUID.randomUUID().toString().substring(0, 8))
+                        .isPresent()) {
+                    throw failure(helper, "founding a charter should succeed");
+                }
+                Vec3 beside = Vec3.atCenterOf(console).add(2, -mock.player().getEyeHeight(), 0);
+                mock.teleportTo(overworld, beside, 0, 0);
+                Optional<TerminalRefusal> opened = Terminals.open(mock.player(), console);
+                if (opened.isPresent()) {
+                    throw failure(
+                            helper, "a charter member should open the rebuilt console, it was refused: %s", opened);
+                }
+            } finally {
+                server.setRespawnData(
+                        LevelData.RespawnData.of(spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
+            }
+        });
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)

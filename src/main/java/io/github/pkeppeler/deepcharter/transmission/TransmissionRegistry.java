@@ -26,7 +26,6 @@ public final class TransmissionRegistry {
         CharterEvents.FOUNDED.register(TransmissionTriggers::onFounded);
         TerminalEvents.REPAIRED.register(
                 (server, type, charter, player) -> TransmissionTriggers.onRepaired(server, type, charter));
-        TerminalEvents.ACTED.register(TransmissionTriggers::onActed);
         CharterEvents.REVIVED.register((server, charter, director) ->
                 Transmissions.deliver(server, TransmissionData.get(server), charter.id()));
         CharterEvents.JOINED.register((server, charter, player) ->

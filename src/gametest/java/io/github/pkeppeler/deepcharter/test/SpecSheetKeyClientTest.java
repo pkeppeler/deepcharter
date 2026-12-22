@@ -13,12 +13,12 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
@@ -113,7 +113,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         CatalogueScene.openInventory(context);
         CataloguePanel panel = CatalogueScene.panel(context);
         CatalogueScene.clearSearch(context, panel);
-        Item drill = HangarParts.DRILL_HEAD;
+        Item drill = TerminalParts.PUMP_MOTOR;
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         int perPage = layout.shelf().perPage();
         int index = CatalogueScene.indexOf(context, panel, drill);
@@ -275,7 +275,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
      */
     private static void overAChest(ClientGameTestContext context, TestSingleplayerContext singleplayer, Item latest) {
         // An item the fixtures teach recipes of, for the RECIPES link.
-        Item drill = HangarParts.DRILL_HEAD;
+        Item drill = TerminalParts.PUMP_MOTOR;
         ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(drill)));
         CatalogueScene.hover(
                 context,
@@ -371,7 +371,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
 
     /** An item on a recipe console's own screen: the key opens its sheet, and Escape goes back to the console. */
     private static void overARecipeConsole(ClientGameTestContext context) {
-        context.setScreen(() -> new RecipeConsoleScreen(null, HangarParts.DRILL_HEAD, CatalogueState.Mode.RECIPES));
+        context.setScreen(() -> new RecipeConsoleScreen(null, TerminalParts.PUMP_MOTOR, CatalogueState.Mode.RECIPES));
         ClientWait.screen(context, RecipeConsoleScreen.class);
         context.waitTicks(2);
         RecipeConsoleScreen console =

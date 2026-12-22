@@ -93,7 +93,7 @@ public class TerminalAboutScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
                     Optional.<TerminalFeature>of(
-                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD, List.of())),
+                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(view));
@@ -116,8 +116,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
             TerminalView armed = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.WRECKED, 0, 1200, HangarView.PaintOffer.NO_POD, List.of())),
+                    Optional.<TerminalFeature>of(
+                            new HangarView(HangarView.MoleState.WRECKED, 0, 1200, HangarView.PaintOffer.NO_POD)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(armed));

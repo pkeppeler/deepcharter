@@ -21,10 +21,10 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -385,7 +385,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> (AbstractContainerScreen<?>) client.gui.screen()),
                 "the inventory is open");
         CataloguePanel panel = CatalogueScene.panel(context);
-        Item drill = HangarParts.DRILL_HEAD;
+        Item drill = TerminalParts.PUMP_MOTOR;
         context.runOnClient(client -> panel.state().look(panel.catalogue(), drill, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
@@ -448,7 +448,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
 
     /** The Recipes link of a sheet shows the item's recipes in the catalogue: over the inventory, over hidden panels, and from a sheet of its own. */
     private static void theRecipesLinkOpensTheRecipes(ClientGameTestContext context) {
-        Item drill = HangarParts.DRILL_HEAD;
+        Item drill = TerminalParts.PUMP_MOTOR;
         CatalogueScene.openInventory(context);
         CataloguePanel panel = CatalogueScene.panel(context);
         context.runOnClient(client -> panel.state().clear());
@@ -510,7 +510,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
         context.runOnClient(client -> client.getWindow().setGuiScale(SMALL_GUI_SCALE));
         try {
-            context.runOnClient(client -> SpecSheetOpener.show(HangarParts.DRILL_HEAD));
+            context.runOnClient(client -> SpecSheetOpener.show(TerminalParts.PUMP_MOTOR));
             ClientWait.screen(context, SpecSheetScreen.class);
             context.waitTicks(2);
             require(

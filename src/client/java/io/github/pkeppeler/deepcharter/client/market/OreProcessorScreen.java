@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.market;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
@@ -164,9 +165,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** The text of the account line, empty when the player is on no charter. */
     public static String accountLine() {
         return ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.processor.account", Money.format(charter.balance()))
-                        .getString())
+                .map(charter -> AccountText.withDebt(
+                        Component.translatable("screen.deepcharter.processor.account", Money.format(charter.balance())),
+                        charter))
                 .orElse("");
     }
 

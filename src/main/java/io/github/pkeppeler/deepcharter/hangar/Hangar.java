@@ -21,8 +21,6 @@ import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -58,14 +56,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The colony hangar. When the colony is built it gets a console (the {@link HangarTerminal}) and the derelict founding Mole,
- * a wreck that nobody owns. The first charter to put in the last of the four {@link HangarParts} repairs the Mole and owns it
- * as {@code MOLE-0001}, because every other way to get a registered Mole needs the console to be repaired first.
+ * a wreck that nobody owns. The first Mole the Company issues ({@link MoleIssue}) is that one, repaired, so it is
+ * {@code MOLE-0001}.
  *
  * <p>Every method here is safe on a callback path: unreadable hangar data is logged once and skipped.
  */
 public final class Hangar {
     /**
-     * T06, "The Mole is flying again!": the founding Mole handed to its charter, or the first Mole a charter crafts.
+     * T06, "The Mole is flying again!": the first Mole a charter gets.
      */
     public static final Identifier MOLE_TRANSMISSION = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t06");
     /** The console stands this far from the hangar anchor, at its east side facing the bay. */
@@ -101,7 +99,6 @@ public final class Hangar {
 
     static void register() {
         ColonyEvents.BUILT.register(Hangar::onBuilt);
-        TerminalEvents.REPAIRED.register(Hangar::onRepaired);
         ServerEntityEvents.ENTITY_LOAD.register(Hangar::onLoad);
         PodEvents.REGISTERED.register(Hangar::onRegistered);
         PodEvents.AFTER_TICK.register(Hangar::watchTug);
@@ -111,6 +108,7 @@ public final class Hangar {
         ServerEntityEvents.ENTITY_UNLOAD.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_UNLOADS);
         ServerEntityEvents.ENTITY_UNLOAD.register(AFTER_UNLOADS, Hangar::onUnload);
         ServerTickEvents.END_SERVER_TICK.register(Hangar::onTick);
+        MoleIssue.register();
     }
 
     /**
@@ -139,7 +137,7 @@ public final class Hangar {
                 .payer()
                 .flatMap(payer -> Charters.readableFind(server, payer))
                 .flatMap(charter ->
-                        Charters.deposit(server, charter.id(), filed.get().paid()));
+                        Charters.refund(server, charter.id(), filed.get().paid()));
         if (refused.isPresent()) {
             DeepCharter.LOGGER.error("Could not refund the write-off of pod {}: {}", pod, refused.get());
         }
@@ -221,6 +219,13 @@ public final class Hangar {
                     data.get().condemn(slot.pod());
                 }
                 data.get().release(slot.pod());
+                // The write-off's replacement is issued free, on the charter that paid for it (#2196).
+                Optional<CharterId> payer = slot.writeOff().orElseThrow().payer();
+                if (payer.isPresent()) {
+                    data.get().owe(slot.player(), payer.get());
+                } else {
+                    data.get().forgetIssue(slot.player());
+                }
                 DeepCharter.LOGGER.info("Wrote off the wreck {} of player {}", slot.pod(), slot.player());
             } catch (RuntimeException e) {
                 DeepCharter.LOGGER.error("Could not take the write-off of pod {}: it is tried again", slot.pod(), e);
@@ -292,7 +297,7 @@ public final class Hangar {
                 .map(PodEntity.class::cast);
     }
 
-    /** True for the founding Mole until it is repaired: it is repaired with its four parts and is not for sale as a wreck. */
+    /** True for the founding Mole until it is issued: it is not for sale as a wreck. */
     static boolean isUnrepairedDerelict(HangarData data, PodEntity pod) {
         HangarData.State state = data.state();
         return !state.founded() && state.derelict().equals(Optional.of(pod.getUUID()));
@@ -434,27 +439,6 @@ public final class Hangar {
                             && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
                 })
                 .findFirst();
-    }
-
-    private static void onRepaired(MinecraftServer server, TerminalType type, Charter charter, ServerPlayer player) {
-        if (type != HangarTerminal.TYPE) {
-            return;
-        }
-        Optional<HangarData> data = HangarData.readable(server);
-        if (data.isEmpty()) {
-            return;
-        }
-        if (data.get().state().founder().isEmpty()) {
-            data.get().setFounder(charter.id());
-        }
-        // The founding Mole is the one Mole of the player who repaired it.
-        data.get().state().derelict().ifPresent(derelict -> {
-            if (data.get().slotOf(player.getUUID()).isEmpty()
-                    && data.get().slotHolding(derelict).isEmpty()) {
-                data.get().claim(player.getUUID(), derelict, false);
-            }
-        });
-        completeFounding(server, data.get());
     }
 
     /**

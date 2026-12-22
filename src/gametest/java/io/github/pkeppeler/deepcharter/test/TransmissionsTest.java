@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -1154,12 +1153,12 @@ public class TransmissionsTest {
     }
 
     /**
-     * The event triggers of the script: each colony terminal's repair fires its transmission (T05 for any further one), and a bought
-     * Mole fires T06. The hangar console's repair fires nothing here: the hangar fires T06 when it hands over the founding Mole.
+     * The event triggers of the script: each colony terminal's repair fires its transmission (T05 for any further one). T06 is
+     * the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
      * Called on the hooks' handlers, not the events, so no other feature's listener changes the shared world.
      */
     @GameTest
-    public void eachRepairAndTheMoleFireTheirTransmissions(GameTestHelper helper) {
+    public void eachRepairFiresItsTransmission(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         withFreshWorldData(helper, data -> {
             MockPlayer crew = MockPlayers.join(helper, "tx-repairs");
@@ -1169,31 +1168,12 @@ public class TransmissionsTest {
             TransmissionTriggers.onRepaired(server, TerminalTypes.ORE_PROCESSOR, charter);
             TransmissionTriggers.onRepaired(server, TerminalTypes.UPGRADE_TERMINAL, charter);
             TransmissionTriggers.onRepaired(server, TerminalTypes.REPAIR_STATION, charter);
-            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.RESTORE_WRECK);
-            if (!deliveredTo(crew).equals(ids("t02", "t03", "t04", "t05"))) {
+            if (!deliveredTo(crew).equals(ids("t02", "t03", "t04", "t05"))
+                    || account(helper, id) != 2 * Transmission.Bonus.B1.amount()) {
                 throw helper.assertionException(
-                        "the colony repairs send t02 to t05 in order, and a restore sends nothing: %s",
-                        deliveredTo(crew));
-            }
-            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.ASSEMBLE_MOLE);
-            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.ASSEMBLE_MOLE);
-            if (!deliveredTo(crew).equals(ids("t02", "t03", "t04", "t05", "t06"))
-                    || account(helper, id) != 3 * Transmission.Bonus.B1.amount()) {
-                throw helper.assertionException(
-                        "an assembled Mole sends t06 once, and the repairs pay B1 for the pump and the upgrade terminal and"
-                                + " the Mole: %s, account %s",
+                        "the colony repairs send t02 to t05 in order and pay B1 for the pump and the upgrade terminal:"
+                                + " %s, account %s",
                         deliveredTo(crew), account(helper, id));
-            }
-            MockPlayer other = MockPlayers.join(helper, "tx-repairs-2");
-            CharterId second = directCharter(helper, other.player().getUUID());
-            TransmissionTriggers.onRepaired(
-                    server,
-                    HangarTerminal.TYPE,
-                    Charters.findOrThrow(server, second).orElseThrow());
-            if (!deliveredTo(other).isEmpty()) {
-                throw helper.assertionException(
-                        "the console's repair alone sends nothing: the hangar sends t06 with the founding Mole, %s",
-                        deliveredTo(other));
             }
         });
         helper.succeed();

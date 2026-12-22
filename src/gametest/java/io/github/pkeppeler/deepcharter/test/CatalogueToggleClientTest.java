@@ -12,7 +12,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueToggleButton;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetOpener;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -56,7 +56,7 @@ import org.lwjgl.sdl.SDLKeyboard;
  * one screen to the next.
  */
 public class CatalogueToggleClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
+    private static final Item DRILL = TerminalParts.PUMP_MOTOR;
 
     /** The game's left button: what a vanilla button and the catalogue's panels answer to. */
     private static final int LEFT_MOUSE = InputConstants.MOUSE_BUTTON_LEFT;

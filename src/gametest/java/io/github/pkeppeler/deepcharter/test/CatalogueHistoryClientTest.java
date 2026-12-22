@@ -12,7 +12,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState.
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.PartsCatalogue;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -46,8 +46,8 @@ import org.jspecify.annotations.Nullable;
  * the history outlives the inventory closing and the console put away. The recipe console of a chest (its own screen) has the knob too.
  */
 public class CatalogueHistoryClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
-    private static final Item HUB = HangarParts.ROTOR_HUB;
+    private static final Item DRILL = TerminalParts.PUMP_MOTOR;
+    private static final Item HUB = TerminalParts.FUEL_VALVE;
     private static final Item IRON = Items.IRON_INGOT;
 
     @Override
@@ -93,7 +93,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         state.look(catalogue, DRILL, Mode.RECIPES);
         // R again on the item shown steps to its next recipe: the same page, not a new one.
         state.look(catalogue, DRILL, Mode.RECIPES);
-        require(Objects.requireNonNull(state.lookup()).index() == 1, "R again shows the drill head's second recipe");
+        require(Objects.requireNonNull(state.lookup()).index() == 1, "R again shows the pump motor's second recipe");
         require(!state.canGoBack(), "stepping through one item's recipes adds nothing to the history");
         state.look(catalogue, HUB, Mode.RECIPES);
         state.look(catalogue, HUB, Mode.USES);
@@ -111,7 +111,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         requireAt(state, DRILL, Mode.RECIPES, "the oldest");
         require(
                 Objects.requireNonNull(state.lookup()).index() == 1,
-                "back returns to the recipe that was shown, the drill head's second");
+                "back returns to the recipe that was shown, the pump motor's second");
         require(!back(state), "the oldest is the end of the history");
         requireAt(state, DRILL, Mode.RECIPES, "a back with nothing left changes nothing");
     }
@@ -132,7 +132,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         state.clear();
         state.look(catalogue, DRILL, Mode.RECIPES);
         require(back(state), "the hub is still there to go back to");
-        requireAt(state, HUB, Mode.RECIPES, "back steps over the drill head, which is shown already");
+        requireAt(state, HUB, Mode.RECIPES, "back steps over the pump motor, which is shown already");
     }
 
     private static void theHistoryIsCapped() {
@@ -219,7 +219,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         Rect knob = layout.card().back();
 
         press(context, panel, DRILL, InputConstants.KEY_R);
-        requireAt(context, panel, DRILL, Mode.RECIPES, "R on the drill head");
+        requireAt(context, panel, DRILL, Mode.RECIPES, "R on the pump motor");
         require(knobDrawn(drawn(context, screen), knob), "the back knob is drawn on the recipe console's deck");
         require(knobLit(context, screen, knob, false), "with nothing to go back to the knob is drawn dull");
         CatalogueScene.hover(context, knob);
@@ -299,12 +299,12 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         Rect knob = CatalogueScene.centredConsole(context, console).card().back();
         require(knobDrawn(drawn(context, console), knob), "the chest's console has the back knob");
         require(
-                titles(context, console).contains("ROTOR HUB"),
+                titles(context, console).contains("FUEL VALVE"),
                 "the chest's console shows the hub, drew " + titles(context, console));
         CatalogueScene.hover(context, knob);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         require(
-                titles(context, console).contains("DRILL HEAD"),
+                titles(context, console).contains("PUMP MOTOR"),
                 "the knob goes back to what the inventory showed last, drew " + titles(context, console));
         RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
         ClientWait.until(context, "the chest back", client -> client.gui.screen() == chest);

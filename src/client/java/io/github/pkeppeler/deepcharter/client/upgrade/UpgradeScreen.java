@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.upgrade;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
@@ -546,9 +547,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     .getString();
         }
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
-                        .getString())
+                .map(charter -> AccountText.withDebt(
+                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
+                        charter))
                 .orElse("");
         UpgradeView.Pod pod = shown.get().pod().get();
         Component line = pod.serial().isEmpty()

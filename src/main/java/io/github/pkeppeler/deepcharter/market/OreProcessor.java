@@ -384,11 +384,12 @@ public final class OreProcessor {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =
-                Charters.deposit(context.server(), charter.id(), total).map(CharterRefusal::message);
+                Charters.sell(context.server(), charter.id(), total).map(CharterRefusal::message);
         if (refusal.isPresent()) {
             return refusal;
         }
         ServerPlayer player = context.player();
+        CompanyCredit.tellRepaid(context.server(), player, charter);
         Component sold;
         if (skipped > 0) {
             sold = finds > 0

@@ -437,7 +437,8 @@ public class CharterCoreTest {
                     List.of(player),
                     0,
                     0,
-                    false);
+                    false,
+                    0);
         } catch (IllegalArgumentException e) {
             threw = String.valueOf(e.getMessage()).contains("former member");
         }
@@ -510,8 +511,8 @@ public class CharterCoreTest {
         }
         expectDone(helper, data.setOutpostsShared(director, true), "the Director opening the outposts");
         Tag written = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
-        if (!(written instanceof CompoundTag compound) || compound.getIntOr("version", 0) != 3) {
-            throw failure(helper, "the data is written back as version 3, got %s", written);
+        if (!(written instanceof CompoundTag compound) || compound.getIntOr("version", 0) != CharterData.VERSION) {
+            throw failure(helper, "the data is written back as the current version, got %s", written);
         }
         CharterData loaded = CharterData.CODEC.parse(NbtOps.INSTANCE, written).getOrThrow();
         if (!loaded.find(id).orElseThrow().outpostsShared()) {
