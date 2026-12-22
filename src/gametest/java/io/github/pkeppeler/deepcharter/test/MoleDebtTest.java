@@ -20,9 +20,11 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFr
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -30,6 +32,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -47,11 +50,18 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.wreck.WreckPack;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -59,7 +69,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -280,6 +293,7 @@ public class MoleDebtTest {
                     mole.damageHull(mole.maxHull());
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off with $0");
 
                     PodEntity next = madeSince(helper, before).stream()
@@ -300,33 +314,156 @@ public class MoleDebtTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aWreckOfACharterThePlayerLeftCannotBeWrittenOffFromAnother(GameTestHelper helper) {
+    public void aSecondPressWithinTheConfirmDelayWritesNothingOff(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
-                    MinecraftServer server = server(helper);
-                    MockPlayer pilot = member(helper, "Deserter");
-                    UUID id = pilot.player().getUUID();
+                    MockPlayer pilot = member(helper, "Double Clicker");
                     PodEntity mole = issue(helper, before, pilot);
-                    mole.damageHull(mole.maxHull());
-                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
-                    expect(helper, Charters.found(server, id, "Clean Slate").isEmpty(), "founding another");
                     BlockPos console = console(helper, pilot);
+                    mole.damageHull(mole.maxHull());
 
-                    expectRefused(
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "the second click");
+                    expect(
                             helper,
-                            act(pilot.player(), console, HangarTerminal.WRITE_OFF),
-                            "writing off the old charter's wreck");
+                            !mole.isRemoved() && debt(helper, pilot) == 0,
+                            "a double click writes nothing off and owes nothing");
 
-                    expect(helper, debt(helper, pilot) == 0 && !mole.isRemoved(), "nothing happened to either");
+                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "confirming");
+                    expect(helper, mole.isRemoved(), "a press after the delay writes it off");
                     clearFloor(helper);
                     helper.succeed();
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aReplacementTheBayCouldNotTakeWaitsOnTheCharterThatOwesForIt(GameTestHelper helper) {
+    public void aPlayersMoleGoesWithThemToAnotherCharter(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "Mover");
+                    UUID id = pilot.player().getUUID();
+                    PodEntity mole = issue(helper, before, pilot);
+                    String serial =
+                            PodComponents.registration(mole).orElseThrow().serial();
+                    CharterId first = charterOf(helper, pilot).id();
+                    PodComponents.install(
+                            mole, ComponentItems.stackOf(ComponentTrack.DRILL, new PartLabel(1, first, "DR-1")));
+                    mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                    expect(helper, owner(mole).equals(first), "leaving alone moves nothing");
+                    expect(helper, Charters.found(server, id, "Moved On").isEmpty(), "founding another");
+                    CharterId second = charterOf(helper, pilot).id();
+                    expect(
+                            helper,
+                            owner(mole).equals(second)
+                                    && PodComponents.registration(mole)
+                                            .orElseThrow()
+                                            .serial()
+                                            .equals(serial),
+                            "the Mole goes with them and keeps its serial %s",
+                            serial);
+                    expect(
+                            helper,
+                            PodComponents.effectiveTier(mole, ComponentTrack.DRILL) == 0
+                                    && mole.cargo().count(OreType.IRONIUM) == 3,
+                            "the first charter's part is void on the second, and the hold goes along");
+
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving again");
+                    expect(helper, Charters.revive(server, id, first).isEmpty(), "going back");
+                    expect(
+                            helper,
+                            owner(mole).equals(first) && PodComponents.effectiveTier(mole, ComponentTrack.DRILL) == 1,
+                            "the part counts again on the charter that bought it");
+
+                    // A wreck goes along too, and the console of the new charter takes it.
+                    mole.damageHull(mole.maxHull());
+                    BlockPos console = console(helper, pilot);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving a third time");
+                    expect(helper, Charters.found(server, id, "Third Time").isEmpty(), "founding a third");
+                    HangarView view = HangarTerminal.view(
+                            server, pilot.player(), Charters.readableCharterOf(server, id), console);
+                    expect(
+                            helper,
+                            view.mole() == HangarView.MoleState.WRECKED && view.armedTicksLeft() == 0,
+                            "the wreck is theirs on the new charter, and the old terms are disarmed: %s",
+                            view);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming anew");
+                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    expect(helper, mole.isRemoved(), "the wreck that moved is written off");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aMoleAwayWhenItsOwnerMovesIsRegisteredWhenItLoads(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "Far Mover");
+                    UUID id = pilot.player().getUUID();
+                    PodEntity mole = issue(helper, before, pilot);
+                    mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                    expect(
+                            helper,
+                            Charters.found(server, id, "Moved While Away").isEmpty(),
+                            "founding another");
+                    ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(mole, helper.getLevel());
+
+                    expect(
+                            helper,
+                            owner(mole).equals(charterOf(helper, pilot).id()),
+                            "a pod that was away takes its owner's charter when it loads");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theLastMemberOfACharterInDebtCannotLeaveIt(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer director = member(helper, "Owing Director");
+                    MockPlayer crew = MockPlayers.join(helper, "Owing Crew");
+                    join(helper, director, crew);
+                    UUID directorId = director.player().getUUID();
+                    CharterId charter = charterOf(helper, director).id();
+                    expect(helper, Charters.borrow(server, charter, 2_000).isEmpty(), "borrowing");
+
+                    expect(
+                            helper,
+                            Charters.leave(server, crew.player().getUUID()).isEmpty(),
+                            "one of two may leave a debt with the other");
+                    expect(
+                            helper,
+                            Charters.leave(server, directorId).equals(Optional.of(CharterRefusal.OWES_DEBT)),
+                            "the last one may not");
+                    expect(helper, charterOf(helper, director).id().equals(charter), "and is still on the charter");
+
+                    expect(helper, Charters.sell(server, charter, 4_000).isEmpty(), "selling");
+                    expect(helper, Charters.leave(server, directorId).isEmpty(), "with the debt paid they may leave");
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aReplacementTheBayCouldNotTakeArrivesOnceThereIsRoom(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -335,41 +472,106 @@ public class MoleDebtTest {
                     MockPlayer pilot = member(helper, "Full Bay");
                     UUID id = pilot.player().getUUID();
                     PodEntity mole = issue(helper, before, pilot);
-                    CharterId first = charterOf(helper, pilot).id();
                     BlockPos console = console(helper, pilot);
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
                     mole.damageHull(mole.maxHull());
                     fillTheBay(helper);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
                     expect(
                             helper,
-                            data(helper).slotOf(id).isEmpty()
-                                    && data(helper).owedAt(id).equals(Optional.of(first)),
-                            "with no place in the bay, the Mole is owed");
+                            data(helper).slotOf(id).isEmpty() && data(helper).isDue(id),
+                            "with no place in the bay, the Mole is due");
+                    expect(helper, !MoleIssue.issue(server, pilot.player()), "the bay is still full");
 
-                    // The pilot walks away from the debt: the replacement stays with it.
-                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
-                    expect(helper, Charters.found(server, id, "Elsewhere").isEmpty(), "founding another");
                     madeSince(helper, before).forEach(PodEntity::discard);
-                    stand(helper, pilot, anchor(helper));
-                    expect(helper, !MoleIssue.issue(server, pilot.player()), "no replacement on the new charter");
-                    console(helper, pilot);
-                    expectRefused(
-                            helper,
-                            act(pilot.player(), console, HangarTerminal.TAKE_MOLE),
-                            "buying a Mole while a replacement waits elsewhere");
-
-                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving the new charter");
-                    expect(helper, Charters.revive(server, id, first).isEmpty(), "going back");
-                    expect(
-                            helper,
-                            debt(helper, pilot) == HangarTuning.DEFAULT.writeOffCost(),
-                            "the debt waited through dormancy");
                     issue(helper, before, pilot);
                     clearFloor(helper);
                     helper.succeed();
                 }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWriteOffNeverDestroysAPilotsPack(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Pack Writer");
+                    UUID id = owner.player().getUUID();
+                    PodEntity mole = issue(helper, before, owner);
+                    BlockPos console = console(helper, owner);
+                    mole.damageHull(mole.maxHull());
+                    pack(mole, id, new ItemStack(Items.DIAMOND, 5));
+
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+
+                    expect(
+                            helper,
+                            mole.isRemoved() && owner.player().getInventory().countItem(Items.DIAMOND) == 5,
+                            "a loaded wreck hands the pack back before it goes");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWrittenOffWreckAwayIsKeptWhileAPacksOwnerIsAway(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer owner = member(helper, "Gone Writer");
+                    UUID id = owner.player().getUUID();
+                    PodEntity mole = issue(helper, before, owner);
+                    BlockPos console = console(helper, owner);
+                    mole.damageHull(mole.maxHull());
+                    pack(mole, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
+                    mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    owner.leave();
+
+                    PodEntity back =
+                            TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
+                    back.setUUID(mole.getUUID());
+                    back.setHull(0f);
+                    back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    pack(back, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
+                    helper.getLevel().addFreshEntity(back);
+                    expect(
+                            helper,
+                            !back.isRemoved()
+                                    && data(helper).state().condemned().contains(mole.getUUID()),
+                            "with its pilot and the writer away, the wreck keeps the pack");
+
+                    MockPlayer returned = MockPlayers.join(helper, "Gone Writer", id);
+                    ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(back, helper.getLevel());
+                    expect(
+                            helper,
+                            back.isRemoved()
+                                    && returned.player().getInventory().countItem(Items.DIAMOND) == 5
+                                    && data(helper).state().condemned().isEmpty(),
+                            "the writer is handed it, and the wreck goes");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    private static CharterId owner(PodEntity pod) {
+        return PodComponents.registration(pod).orElseThrow().owner();
+    }
+
+    private static void pack(PodEntity pod, UUID pilot, ItemStack stack) {
+        Versioned.modifyOrThrow(pod, WreckRegistry.PACK, pack -> {
+            List<WreckPack.Entry> entries = new ArrayList<>(pack.entries());
+            entries.add(new WreckPack.Entry(pilot, stack));
+            return new WreckPack(entries);
+        });
     }
 
     /** Parks Moles in the bay until it has no free place. */
@@ -459,7 +661,6 @@ public class MoleDebtTest {
         CharterId id = CharterId.random();
         expect(helper, data.found(director, "Ledger", id).isEmpty(), "founding");
         expect(helper, data.spendOnDebt(id, 700).isEmpty(), "borrowing");
-        expect(helper, data.leave(director).isEmpty(), "going dormant");
         CompoundTag saved = (CompoundTag)
                 CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         Charter loaded = CharterData.CODEC
@@ -467,7 +668,7 @@ public class MoleDebtTest {
                 .getOrThrow()
                 .find(id)
                 .orElseThrow();
-        expect(helper, loaded.dormant() && loaded.debt() == 700, "a dormant charter still owes: %s", loaded);
+        expect(helper, loaded.debt() == 700, "the debt is saved: %s", loaded);
 
         CompoundTag older = saved.copy();
         older.putInt("version", 4);
@@ -499,7 +700,7 @@ public class MoleDebtTest {
                             .copy();
                     saved.putInt("version", 4);
                     saved.remove("issued");
-                    saved.remove("owed");
+                    saved.remove("writers");
 
                     HangarData old =
                             HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();

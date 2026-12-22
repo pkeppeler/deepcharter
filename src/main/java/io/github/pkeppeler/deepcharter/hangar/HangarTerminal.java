@@ -88,8 +88,6 @@ public final class HangarTerminal {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"), TerminalType.Access.CHARTER_ONLY);
 
     private static final int TICKS_PER_SECOND = 20;
-    /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
-    private static final int ARM_WINDOW_TICKS = 600;
     /**
      * Players who pressed Write Off once, by the game time they did. Forgotten when the server stops; a lapsed one is
      * ignored.
@@ -104,6 +102,12 @@ public final class HangarTerminal {
     /** Forgets a first press on Write Off for {@code pod}: restored and wrecked again, it needs two presses anew. */
     static void disarm(UUID pod) {
         ARMED.values().removeIf(armed -> armed.pod().equals(pod));
+    }
+
+    /** Makes {@code player}'s armed write-off {@code ticks} older, as if they had waited. */
+    // test-seam: a test that works within one tick stands in for the wait before the second press
+    public static void ageArming(UUID player, long ticks) {
+        ARMED.computeIfPresent(player, (id, armed) -> new Armed(armed.pod(), armed.at() - ticks));
     }
 
     static void register() {
@@ -146,30 +150,17 @@ public final class HangarTerminal {
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         return new HangarView(
-                moleState(data.get(), player.getUUID(), charter.get()),
+                moleState(data.get(), player.getUUID()),
                 armedTicksLeft(player, slot, server.overworld().getGameTime()),
                 paint);
     }
 
-    private static HangarView.MoleState moleState(HangarData data, UUID player, Charter charter) {
+    private static HangarView.MoleState moleState(HangarData data, UUID player) {
         Optional<HangarData.Slot> slot = data.slotOf(player);
         if (slot.isEmpty()) {
-            if (data.isDue(player, charter.id())) {
-                return HangarView.MoleState.DUE;
-            }
-            return data.owedAt(player).isPresent() ? HangarView.MoleState.OWED_ELSEWHERE : HangarView.MoleState.NONE;
-        }
-        if (belongsElsewhere(data, slot.get().pod(), charter)) {
-            return HangarView.MoleState.ELSEWHERE;
+            return data.isDue(player) ? HangarView.MoleState.DUE : HangarView.MoleState.NONE;
         }
         return slot.get().wrecked() ? HangarView.MoleState.WRECKED : HangarView.MoleState.WORKING;
-    }
-
-    /** True when the hangar records {@code pod} as another charter's than {@code charter}. */
-    private static boolean belongsElsewhere(HangarData data, UUID pod, Charter charter) {
-        return data.state().held().stream()
-                .anyMatch(held ->
-                        !held.charter().equals(charter.id()) && held.pods().contains(pod));
     }
 
     /** The ticks left of the player's first press on Write Off, 0 unless their Mole is a wreck. */
@@ -178,7 +169,7 @@ public final class HangarTerminal {
         boolean wrecked = slot.map(HangarData.Slot::wrecked).orElse(false);
         return armed == null || !wrecked || !slot.orElseThrow().pod().equals(armed.pod())
                 ? 0
-                : (int) Math.max(0, ARM_WINDOW_TICKS - (now - armed.at()));
+                : (int) Math.max(0, HangarView.ARM_WINDOW_TICKS - (now - armed.at()));
     }
 
     private static Optional<Component> refuse(String reason, Object... args) {
@@ -194,7 +185,7 @@ public final class HangarTerminal {
     /**
      * Puts a bare Mole in the bay for the presser, who must hold no place: free when they are due one ({@link
      * HangarData#isDue}, so a full bay is no loss), else for {@link HangarTuning#newMolePrice}, on debt for
-     * what the account cannot cover. A player owed a replacement on another charter is refused.
+     * what the account cannot cover.
      */
     private static Optional<Component> takeMole(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -207,21 +198,15 @@ public final class HangarTerminal {
         ServerPlayer player = context.player();
         Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
         if (held.isPresent()) {
-            if (belongsElsewhere(data.get(), held.get().pod(), charter)) {
-                return refuse("mole_elsewhere");
-            }
             return refuse(held.get().wrecked() ? "mole_wrecked" : "mole_held");
         }
-        boolean free = data.get().isDue(player.getUUID(), charter.id());
-        if (!free && data.get().owedAt(player.getUUID()).isPresent()) {
-            return refuse("mole_owed_elsewhere");
-        }
+        boolean free = data.get().isDue(player.getUUID());
         Optional<String> refused = MoleIssue.place(server, data.get(), charter, player);
         if (refused.isPresent()) {
             return refuse(refused.get());
         }
         if (!free) {
-            buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice());
+            buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice(), "mole");
         }
         return Optional.empty();
     }
@@ -229,12 +214,13 @@ public final class HangarTerminal {
     /**
      * Takes {@code price} from the charter, on debt for what its account cannot cover, and says what was borrowed.
      */
-    private static void buyOnDebt(MinecraftServer server, ServerPlayer player, Charter charter, long price) {
+    private static void buyOnDebt(
+            MinecraftServer server, ServerPlayer player, Charter charter, long price, String what) {
         Optional<CharterRefusal> refusal = Charters.spendOnDebt(server, charter.id(), price);
         if (refusal.isPresent()) {
             throw new IllegalStateException("a purchase on debt was refused: " + refusal.get());
         }
-        DebtNotices.tellBorrowed(server, player, charter);
+        DebtNotices.tellBorrowed(server, player, charter, what);
     }
 
     /**
@@ -280,7 +266,7 @@ public final class HangarTerminal {
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
-        buyOnDebt(server, context.player(), charter, price);
+        buyOnDebt(server, context.player(), charter, price, "tug");
         data.get().holdTug(context.player().getUUID(), tug.getUUID());
         context.player()
                 .sendOverlayMessage(Component.translatable(
@@ -475,7 +461,7 @@ public final class HangarTerminal {
                                     wreck.getZ(),
                                     ComponentItems.stackOf(track, label))));
         }
-        handBackPack(server, data.get(), wreck);
+        handBackPack(server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player));
         Wrecks.salvage(context.player(), wreck);
         // What a strongbox kept (its pod had no owner when it went down, #1878) goes with the hold, to the scrapper.
         for (ItemStack kept : PodStrongbox.takeAll(wreck)) {
@@ -493,8 +479,8 @@ public final class HangarTerminal {
      * Writes off the player's own wreck, wherever it lies, on the second press: {@link HangarTuning#writeOffCost} goes
      * on the charter's debt (its cash is not touched), the wreck is destroyed with its parts and cargo, and a bare Mole
      * is put in the bay at once, or as soon as the bay has a place ({@link MoleIssue}). Only a recorded wreck can be
-     * written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way home. A wreck
-     * of a charter the player left is that charter's, and is refused. A loaded wreck that holds data this build cannot
+     * written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way home. The packs it holds are
+     * handed back first. A loaded wreck that holds data this build cannot
      * read is refused (#2118); one that is not loaded is condemned, and kept if it proves unreadable when it loads.
      */
     private static Optional<Component> writeOff(TerminalAction.Context context) {
@@ -510,42 +496,52 @@ public final class HangarTerminal {
         if (held.isEmpty()) {
             return refuse("no_mole");
         }
-        if (belongsElsewhere(data.get(), held.get().pod(), charter)) {
-            return refuse("mole_elsewhere");
-        }
         if (!held.get().wrecked()) {
             return refuse("mole_not_wrecked");
         }
-        // A write-off destroys what the wreck holds, so one it cannot read is refused before the arming press.
-        if (Hangar.podOf(server, held.get().pod())
-                .filter(Wrecks::holdsUnreadable)
-                .isPresent()) {
+        // A write-off destroys what the wreck holds, so one it cannot read is refused before the arming press, as is
+        // one with a pack nobody can be handed.
+        Optional<PodEntity> wreck = Hangar.podOf(server, held.get().pod());
+        if (wreck.filter(Wrecks::holdsUnreadable).isPresent()) {
             return refuse("wreck_unreadable");
+        }
+        if (wreck.filter(pod -> Wrecks.packHasNoRecipient(server, pod, Optional.of(player.getUUID())))
+                .isPresent()) {
+            return refuse("pack_owner_away");
         }
         // Press once to arm, with the terms in full; press again within the window to write it off.
         long now = server.overworld().getGameTime();
         Armed armed = ARMED.get(player.getUUID());
-        if (armed == null || !armed.pod().equals(held.get().pod()) || now - armed.at() > ARM_WINDOW_TICKS) {
+        if (armed == null || !armed.pod().equals(held.get().pod()) || now - armed.at() > HangarView.ARM_WINDOW_TICKS) {
             ARMED.put(player.getUUID(), new Armed(held.get().pod(), now));
             // The terms are on the console's screen while it is armed; this line only says it is.
-            player.sendOverlayMessage(
-                    Component.translatable("deepcharter.hangar.write_off_armed", ARM_WINDOW_TICKS / TICKS_PER_SECOND));
+            player.sendOverlayMessage(Component.translatable(
+                    "deepcharter.hangar.write_off_armed", HangarView.ARM_WINDOW_TICKS / TICKS_PER_SECOND));
+            return Optional.empty();
+        }
+        // The second click of a double click is not a confirmation.
+        if (now - armed.at() < HangarView.CONFIRM_DELAY_TICKS) {
             return Optional.empty();
         }
         ARMED.remove(player.getUUID());
         long cost = HangarTuning.DEFAULT.writeOffCost();
-        Hangar.destroyWreck(server, data.get(), held.get().pod());
+        Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
         data.get().release(held.get().pod());
-        data.get().owe(player.getUUID(), charter.id());
+        data.get().forgetIssue(player.getUUID());
         Optional<CharterRefusal> refusal = Charters.borrow(server, charter.id(), cost);
         if (refusal.isPresent()) {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
-        DebtNotices.tellBorrowed(server, player, charter);
-        // The bare Mole arrives now; with no place for it, it stays owed and the console or the next check brings it.
-        MoleIssue.place(server, data.get(), charter, player)
-                .ifPresent(why -> player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits")));
+        DebtNotices.tellBorrowed(server, player, charter, "write_off");
+        // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
+        MoleIssue.place(server, data.get(), charter, player).ifPresent(why -> {
+            if (why.equals("bay_full")) {
+                MoleIssue.tellBayFull(player);
+            } else {
+                player.sendSystemMessage(Component.translatable("deepcharter.hangar.refusal." + why));
+            }
+        });
         return Optional.empty();
     }
 
@@ -663,17 +659,16 @@ public final class HangarTerminal {
     }
 
     /**
-     * Gives the wreck's pack back to its pilots, or the Mole's owner for a pilot who is away, and tells each player who
+     * Gives the wreck's pack back to its pilots, or to {@code holder} for a pilot who is away, and tells each player who
      * got stacks.
      */
-    private static void handBackPack(MinecraftServer server, HangarData data, PodEntity wreck) {
-        Wrecks.returnPack(server, wreck, data.slotHolding(wreck.getUUID()).map(HangarData.Slot::player))
-                .forEach((id, count) -> {
-                    ServerPlayer recipient = server.getPlayerList().getPlayer(id);
-                    if (recipient != null) {
-                        recipient.sendSystemMessage(Component.translatable("deepcharter.hangar.pack_returned", count));
-                    }
-                });
+    static void handBackPack(MinecraftServer server, PodEntity wreck, Optional<UUID> holder) {
+        Wrecks.returnPack(server, wreck, holder).forEach((id, count) -> {
+            ServerPlayer recipient = server.getPlayerList().getPlayer(id);
+            if (recipient != null) {
+                recipient.sendSystemMessage(Component.translatable("deepcharter.hangar.pack_returned", count));
+            }
+        });
     }
 
     /** Restores the nearest wreck in reach of the console that the charter may access, for money and the catalyst. */
@@ -756,10 +751,10 @@ public final class HangarTerminal {
                 wreck.setCustomName(null);
             }
         }
-        handBackPack(server, data.get(), wreck);
+        handBackPack(server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player));
         catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
         if (onDebt) {
-            buyOnDebt(server, player, charter, cost.money());
+            buyOnDebt(server, player, charter, cost.money(), "restore");
             // A player with nothing must be able to earn again: a Mole leaves the console with a full tank (#2196).
             wreck.setFuel(PodTuning.DEFAULT.shell().fullFuel());
         } else {

@@ -21,7 +21,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -279,7 +278,6 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Upgrade Test Charter").isEmpty(), "founding should succeed");
-        UnpaidBonuses.of(server, player);
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();

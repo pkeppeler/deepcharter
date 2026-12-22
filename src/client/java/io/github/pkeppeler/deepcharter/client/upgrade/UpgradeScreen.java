@@ -107,7 +107,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     public UpgradeScreen(TerminalView view) {
         super(Component.translatable("block.deepcharter.upgrade_terminal"));
         this.view = view;
-        this.typewriter = typewriter(Component.translatable("screen.deepcharter.upgrade.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.upgrade.intro")),
+                new TypewriterSound());
     }
 
     @Override
@@ -547,9 +549,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     .getString();
         }
         String account = ClientCharter.view()
-                .map(charter -> AccountText.withDebt(
-                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
-                        charter))
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
+                        .getString())
                 .orElse("");
         UpgradeView.Pod pod = shown.get().pod().get();
         Component line = pod.serial().isEmpty()

@@ -9,11 +9,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Keeps transmission bonuses out of a test charter's account. A player who founds a charter in town is issued a Mole at
- * the end of that tick (#2196), and T06 then pays its bonus on top of what the test put in.
+ * Holds back the Mole's transmission. A player who founds a charter in town is issued a Mole at the end of that tick
+ * (#2196), and T06 goes with it.
  */
-public final class UnpaidBonuses {
-    private UnpaidBonuses() {}
+public final class HeldMoleTransmission {
+    private HeldMoleTransmission() {}
 
     /**
      * Records T06, the Mole's own transmission, as sent to {@code player}'s charter. For a test of what reaches the
@@ -24,16 +24,5 @@ public final class UnpaidBonuses {
                 .orElseThrow()
                 .id();
         TransmissionData.get(server).fire(charter, TransmissionCatalog.require(Hangar.MOLE_TRANSMISSION));
-    }
-
-    /** Records every transmission with a bonus as sent to {@code player}'s charter, so that none pays. */
-    public static void of(MinecraftServer server, ServerPlayer player) {
-        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
-                .orElseThrow()
-                .id();
-        TransmissionData data = TransmissionData.get(server);
-        TransmissionCatalog.all().stream()
-                .filter(transmission -> transmission.bonus().isPresent())
-                .forEach(transmission -> data.fire(charter, transmission));
     }
 }

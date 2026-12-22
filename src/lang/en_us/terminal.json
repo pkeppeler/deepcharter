@@ -46,7 +46,7 @@
   "screen.deepcharter.terminal.about.part_missing_no_room": "Not in your pack yet: craft it. Its recipe is in the parts catalogue.",
   "screen.deepcharter.terminal.account": "ACCOUNT $%s",
   "screen.deepcharter.terminal.close": "CLOSE",
-  "screen.deepcharter.terminal.debt": "COMPANY DEBT $%s",
+  "screen.deepcharter.terminal.debt": "DEBT $%s. HALF OF SALES PAYS IT.",
   "screen.deepcharter.terminal.offline": "TERMINAL OFFLINE. INSERT EVERY PART INTO ITS SLOT TO BRING IT BACK ONLINE.",
   "screen.deepcharter.terminal.offline_locked": "TERMINAL OFFLINE. REPAIR THE %s FIRST.",
   "screen.deepcharter.terminal.online": "TERMINAL ONLINE. WELCOME, CHARTER.",

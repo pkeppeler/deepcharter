@@ -78,10 +78,8 @@ public class HangarClientTest implements FabricClientGameTest {
             for (Shown shown : new Shown[] {
                 new Shown(HangarView.MoleState.NONE, 0, "screen.deepcharter.hangar.mole.none", 0),
                 new Shown(HangarView.MoleState.DUE, 0, "screen.deepcharter.hangar.mole.due", 0),
-                new Shown(HangarView.MoleState.OWED_ELSEWHERE, 0, "screen.deepcharter.hangar.mole.owed_elsewhere", 0),
-                new Shown(HangarView.MoleState.ELSEWHERE, 0, "screen.deepcharter.hangar.mole.elsewhere", 0),
                 new Shown(HangarView.MoleState.WORKING, 0, "screen.deepcharter.hangar.mole.working", 0),
-                new Shown(HangarView.MoleState.WRECKED, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
+                new Shown(HangarView.MoleState.WRECKED, 0, "screen.deepcharter.hangar.mole.wrecked", 2),
                 // Armed for five minutes, so the screen is still armed when the test has looked.
                 new Shown(HangarView.MoleState.WRECKED, 6_000, "screen.deepcharter.hangar.mole.armed", 1)
             }) {

@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.client.hangar;
 
-import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -210,12 +209,22 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
             y += lineHeight;
         }
         String account = ClientCharter.view()
-                .map(charter -> AccountText.withDebt(
-                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
-                        charter))
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
+                        .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, left, y + GAP, tuning.phosphorColor());
         accountY = y + GAP;
+        ClientCharter.view()
+                .filter(charter -> charter.debt() > 0)
+                .ifPresent(charter -> CrtDraw.glowText(
+                        graphics,
+                        font,
+                        Component.translatable("screen.deepcharter.terminal.debt", Money.format(charter.debt()))
+                                .getString(),
+                        left,
+                        accountY + lineHeight,
+                        tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }

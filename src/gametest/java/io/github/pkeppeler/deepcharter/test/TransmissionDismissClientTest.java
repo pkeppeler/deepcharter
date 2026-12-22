@@ -22,10 +22,10 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
+import io.github.pkeppeler.deepcharter.test.support.HeldMoleTransmission;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.StoppedSounds;
-import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -95,7 +95,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
                 for (String fired : List.of("t07", "t08")) {
                     Transmissions.fire(server, charter, id(fired));
                 }
-                UnpaidBonuses.moleTransmission(server, player);
+                HeldMoleTransmission.moleTransmission(server, player);
             });
 
             try (StoppedSounds stops = StoppedSounds.listen()) {

@@ -148,7 +148,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     public RepairStationScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.REPAIR_STATION.block().getDescriptionId()));
         this.view = view;
-        this.typewriter = typewriter(Component.translatable("screen.deepcharter.repair.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.repair.intro")),
+                new TypewriterSound());
         this.tab = playerId().map(id -> LAST_TAB.getOrDefault(id, Tab.REPAIRS)).orElse(Tab.REPAIRS);
         for (int i = 0; i < Tab.values().length; i++) {
             // A tab's scroll is asked only while that tab is shown, so it counts the rows the last layout built.
@@ -527,9 +529,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      */
     public List<TextLine> textLines() {
         String account = ClientCharter.view()
-                .map(charter -> AccountText.withDebt(
-                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
-                        charter))
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
+                        .getString())
                 .orElse("");
         List<TextLine> lines = new ArrayList<>();
         lines.add(new TextLine(account, contentLeft(MARGIN), introBottom() + GAP));

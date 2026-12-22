@@ -25,7 +25,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Optional;
@@ -243,7 +242,6 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         require(
                 Charters.found(server, player.getUUID(), "Pump Test Charter").isEmpty(),
                 "founding the charter should succeed");
-        UnpaidBonuses.of(server, player);
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();

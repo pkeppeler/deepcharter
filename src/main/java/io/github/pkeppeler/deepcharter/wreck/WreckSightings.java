@@ -102,6 +102,19 @@ public final class WreckSightings extends SavedData {
         return state.versioned(live -> new Body(new ArrayList<>(live.values())));
     }
 
+    /** Records the wreck {@code pod}, loaded or not, as {@code owner}'s. Does nothing for a pod with no sighting. */
+    public static void reassign(MinecraftServer server, UUID pod, CharterId owner) {
+        readable(server).ifPresent(data -> {
+            Sighting seen = data.state.orThrow().get(pod);
+            if (seen != null) {
+                data.state
+                        .orThrow()
+                        .put(pod, new Sighting(pod, seen.level(), seen.pos(), Optional.of(owner), seen.lore()));
+                data.setDirty();
+            }
+        });
+    }
+
     static void init() {
         WreckEvents.WRECKED.register(pod -> {
             if (pod.level() instanceof ServerLevel level) {

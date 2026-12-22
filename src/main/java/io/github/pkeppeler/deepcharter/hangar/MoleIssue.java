@@ -11,8 +11,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashSet;
@@ -26,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
@@ -36,8 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
  * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The
  * first one in a world is the derelict of the bay, MOLE-0001. It costs nothing and there is no other way to a
- * second free one: a written-off wreck is owed a replacement, on the charter that paid, and every other loss is bought
- * back at the console.
+ * second free one: a write-off replaces the wreck, and every other loss is bought back at the console.
  */
 public final class MoleIssue {
     /** How often, in ticks, a Mole that could not be issued at once is tried again: a second. */
@@ -45,6 +41,9 @@ public final class MoleIssue {
 
     /** Players told the bay is full, so they are told once a server run. */
     private static final Set<UUID> TOLD_FULL = new HashSet<>();
+
+    /** Players told their Mole waits at the hangar, so they are told once a server run. */
+    private static final Set<UUID> TOLD_AWAY = new HashSet<>();
 
     /** A charter's membership changed since the last check, so the next one runs at the end of this tick. */
     private static boolean membershipChanged;
@@ -58,10 +57,14 @@ public final class MoleIssue {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (membershipChanged || server.getTickCount() % CHECK_TICKS == 0) {
                 membershipChanged = false;
+                Hangar.finishCondemned(server);
                 server.getPlayerList().getPlayers().forEach(player -> issue(server, player));
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TOLD_FULL.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TOLD_FULL.clear();
+            TOLD_AWAY.clear();
+        });
     }
 
     /**
@@ -72,13 +75,14 @@ public final class MoleIssue {
     public static boolean issue(MinecraftServer server, ServerPlayer player) {
         Optional<HangarData> data = HangarData.readable(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        if (data.isEmpty()
-                || charter.isEmpty()
-                || !data.get().isDue(player.getUUID(), charter.get().id())) {
+        if (data.isEmpty() || charter.isEmpty() || !data.get().isDue(player.getUUID())) {
             return false;
         }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
         // Until the bay's entities are loaded, a place in it cannot be told free, nor the derelict found.
+        if (anchor.isPresent() && !inTown(player, anchor.get()) && TOLD_AWAY.add(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.mole_waits"));
+        }
         if (anchor.isEmpty()
                 || !inTown(player, anchor.get())
                 || !server.overworld().isPositionEntityTicking(anchor.get())
@@ -86,10 +90,17 @@ public final class MoleIssue {
             return false;
         }
         Optional<String> refusal = place(server, data.get(), charter.get(), player);
-        if (refusal.equals(Optional.of("bay_full")) && TOLD_FULL.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits"));
+        if (refusal.equals(Optional.of("bay_full"))) {
+            tellBayFull(player);
         }
         return refusal.isEmpty();
+    }
+
+    /** Tells {@code player}, once a server run, that their Mole waits for a free place in the bay. */
+    static void tellBayFull(ServerPlayer player) {
+        if (TOLD_FULL.add(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits"));
+        }
     }
 
     private static boolean inTown(ServerPlayer player, BlockPos anchor) {
@@ -144,7 +155,6 @@ public final class MoleIssue {
         DeepCharter.LOGGER.info("Issued the Mole {} to player {} of charter {}", serial, owner.getUUID(), charter.id());
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
-        SoundPackets.playTo(owner, DeepSound.UI_PURCHASE, SoundSource.PLAYERS);
         Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
         HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
         return Optional.empty();

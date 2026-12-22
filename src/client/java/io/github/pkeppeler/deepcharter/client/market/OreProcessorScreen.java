@@ -114,8 +114,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     public OreProcessorScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
         this.view = view;
-        this.typewriter =
-                typewriter(Component.translatable("screen.deepcharter.processor.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.processor.intro")),
+                new TypewriterSound());
     }
 
     @Override
@@ -165,9 +166,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** The text of the account line, empty when the player is on no charter. */
     public static String accountLine() {
         return ClientCharter.view()
-                .map(charter -> AccountText.withDebt(
-                        Component.translatable("screen.deepcharter.processor.account", Money.format(charter.balance())),
-                        charter))
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.processor.account", Money.format(charter.balance()))
+                        .getString())
                 .orElse("");
     }
 

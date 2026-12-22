@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -97,6 +99,10 @@ public final class Hangar {
         ColonyEvents.BUILT.register(Hangar::onBuilt);
         ServerEntityEvents.ENTITY_LOAD.register(Hangar::onLoad);
         PodEvents.REGISTERED.register(Hangar::onRegistered);
+        CharterEvents.FOUNDED.register(
+                (server, charter) -> charter.director().ifPresent(director -> followOwner(server, director)));
+        CharterEvents.JOINED.register((server, charter, player) -> followOwner(server, player));
+        CharterEvents.REVIVED.register((server, charter, director) -> followOwner(server, director));
         PodEvents.WRITTEN_OFF.register(pod -> pod.level() instanceof ServerLevel level
                 && HangarData.readable(level.getServer())
                         .map(data -> data.isCondemned(pod.getUUID()))
@@ -142,17 +148,65 @@ public final class Hangar {
     }
 
     /**
-     * Destroys a written-off wreck with its parts and cargo, without a drop, and frees nothing: the caller frees the
-     * place. A wreck that is not loaded is condemned and destroyed when it loads ({@link #onLoad}).
+     * A player's Mole goes with them (#2196): on the charter they are on now, their pod is recorded as that charter's
+     * and registered to it, wreck or not, under its own serial. Fitted parts keep their stamp, so they count only for
+     * the charter that bought them. A pod that is not loaded is registered when it loads ({@link #onLoad}). Never
+     * throws.
      */
-    static void destroyWreck(MinecraftServer server, HangarData data, UUID id) {
-        Optional<PodEntity> pod = podOf(server, id);
-        if (pod.isPresent()) {
-            keepStrongbox(pod.get());
-            pod.get().discard();
-        } else {
-            data.condemn(id);
+    private static void followOwner(MinecraftServer server, UUID player) {
+        Optional<HangarData> data = HangarData.readable(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player);
+        if (data.isEmpty() || charter.isEmpty()) {
+            return;
         }
+        data.get().slotOf(player).ifPresent(slot -> {
+            HangarTerminal.disarm(slot.pod());
+            data.get().moveHeld(charter.get().id(), slot.pod());
+            WreckSightings.reassign(server, slot.pod(), charter.get().id());
+            podOf(server, slot.pod())
+                    .ifPresent(pod -> PodComponents.transfer(pod, charter.get().id()));
+        });
+    }
+
+    /**
+     * Destroys a written-off wreck with its parts and cargo, without a drop, and frees nothing: the caller frees the
+     * place. The packs it holds are handed back first. A wreck that is not loaded is condemned, and finished when it
+     * loads ({@link #finishCondemned}).
+     *
+     * @param writer who wrote it off, handed a pack whose pilot is away
+     */
+    static void destroyWreck(MinecraftServer server, HangarData data, UUID id, UUID writer) {
+        Optional<PodEntity> pod = podOf(server, id);
+        data.condemn(id, writer);
+        pod.ifPresent(loaded -> finishCondemned(server, data, loaded));
+    }
+
+    /**
+     * Ends a loaded condemned wreck: hands back the packs it can, and destroys it unless a pack's owner is away or it
+     * holds data this build cannot read. Never throws.
+     */
+    private static void finishCondemned(MinecraftServer server, HangarData data, PodEntity pod) {
+        if (Wrecks.holdsUnreadable(pod)) {
+            DeepCharter.LOGGER.warn(
+                    "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
+                    pod.getUUID());
+            return;
+        }
+        Optional<UUID> writer = data.writerOf(pod.getUUID());
+        HangarTerminal.handBackPack(server, pod, writer);
+        if (Wrecks.packHasNoRecipient(server, pod, writer)) {
+            return;
+        }
+        keepStrongbox(pod);
+        pod.discard();
+        data.forgetCondemned(pod.getUUID());
+    }
+
+    /** Tries again to finish the condemned wrecks that are loaded and waiting for a pack's owner. Never throws. */
+    static void finishCondemned(MinecraftServer server) {
+        HangarData.readable(server)
+                .ifPresent(data -> List.copyOf(data.state().condemned())
+                        .forEach(id -> podOf(server, id).ifPresent(pod -> finishCondemned(server, data, pod))));
     }
 
     /**
@@ -212,11 +266,15 @@ public final class Hangar {
     }
 
     static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
-        // entity-query: a miss means the Mole is not loaded, which every caller handles: completeFounding waits for its
-        // ENTITY_LOAD, derelict reports it unloaded, and a write-off of a wreck not loaded files and is checked later
-        return Optional.ofNullable(server.overworld().getEntity(id))
-                .filter(PodEntity.class::isInstance)
-                .map(PodEntity.class::cast);
+        for (ServerLevel level : server.getAllLevels()) {
+            // entity-query: a miss in every level means the pod is not loaded, which every caller handles: it waits for
+            // the pod's ENTITY_LOAD, or condemns it until then
+            Entity entity = level.getEntity(id);
+            if (entity instanceof PodEntity pod) {
+                return Optional.of(pod);
+            }
+        }
+        return Optional.empty();
     }
 
     /** True for the derelict Mole until it is issued: it is not for sale as a wreck. */
@@ -388,20 +446,20 @@ public final class Hangar {
         if (data.isEmpty()) {
             return;
         }
-        // A pod registered before the hangar recorded every registration is recorded when it loads.
-        PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
         if (data.get().isCondemned(pod.getUUID())) {
-            if (Wrecks.holdsUnreadable(pod)) {
-                DeepCharter.LOGGER.warn(
-                        "The condemned wreck {} is kept: its hold, strongbox or pack is of a version this build cannot read",
-                        pod.getUUID());
-                return;
-            }
-            keepStrongbox(pod);
-            pod.discard();
-            data.get().forgetCondemned(pod.getUUID());
+            finishCondemned(level.getServer(), data.get(), pod);
             return;
         }
+        // Its owner may have changed charter while it was away.
+        data.get()
+                .slotHolding(pod.getUUID())
+                .flatMap(slot -> Charters.readableCharterOf(level.getServer(), slot.player()))
+                .ifPresent(charter -> {
+                    data.get().moveHeld(charter.id(), pod.getUUID());
+                    PodComponents.transfer(pod, charter.id());
+                });
+        // A pod registered before the hangar recorded every registration is recorded when it loads.
+        PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
         if (data.get().state().derelict().equals(Optional.of(pod.getUUID()))) {
             giveLegacyFoundingPlace(level.getServer(), data.get(), pod);
             completeFounding(level.getServer(), data.get());

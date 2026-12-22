@@ -228,6 +228,10 @@ public final class CharterData extends SavedData {
     public Optional<CharterRefusal> leave(UUID player) {
         Optional<Charter> charter = charterOf(player);
         if (charter.isPresent()) {
+            // The last member of a charter that owes cannot walk away from the debt (#2196).
+            if (charter.get().debt() > 0 && charter.get().roster().size() == 1) {
+                return Optional.of(CharterRefusal.OWES_DEBT);
+            }
             replace(charter.get().withoutPlayer(player));
             return Optional.empty();
         }

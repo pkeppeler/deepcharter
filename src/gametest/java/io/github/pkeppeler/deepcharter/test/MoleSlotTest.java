@@ -49,7 +49,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestClocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckPack;
@@ -142,6 +141,7 @@ public class MoleSlotTest {
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
     private static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
+        HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
     }
 
@@ -170,12 +170,11 @@ public class MoleSlotTest {
                                     && !Wrecks.isWreck(mole)
                                     && mole.hull() > 0f,
                             "the Mole works and belongs to the pilot's charter");
-                    // The only change to the account is T06's bonus for a charter's first Mole.
                     expect(
                             helper,
-                            balance(helper, pilot) == Transmission.Bonus.B1.amount()
+                            balance(helper, pilot) == 0
                                     && charterOf(helper, pilot).debt() == 0,
-                            "the first Mole costs nothing: %s",
+                            "the first Mole costs nothing and pays nothing: %s",
                             charterOf(helper, pilot));
                     expect(
                             helper,
@@ -428,6 +427,7 @@ public class MoleSlotTest {
                     mole.setAttached(
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off the wreck");
                     expect(
                             helper,
@@ -1027,6 +1027,7 @@ public class MoleSlotTest {
                     // Armed while readable, then unreadable before the confirming press: the press is refused too.
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
                     Runnable mend = WreckStore.PACK.spoil(helper, mole);
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectRefused(
                             helper,
                             act(owner.player(), console, HangarTerminal.WRITE_OFF),
@@ -1038,6 +1039,7 @@ public class MoleSlotTest {
                     mend.run();
 
                     // Readable again, it goes as before: the arming press still holds, so one more press writes it off.
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
                     expect(
                             helper,
@@ -1204,6 +1206,7 @@ public class MoleSlotTest {
                             helper,
                             armedOnly(helper, owner, console, funds),
                             "the press armed for the scrapped wreck does not write off the new one");
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
                     expect(
                             helper,
@@ -1227,19 +1230,15 @@ public class MoleSlotTest {
         HangarData paid = oldWriteOff(player, pod, 3, slot -> slot.put("write_off", filed));
         expect(
                 helper,
-                paid.slotOf(player).isEmpty()
-                        && paid.state().condemned().contains(pod)
-                        && paid.owedAt(player).equals(Optional.of(payer)),
-                "a paid write-off frees the place, condemns the wreck and owes its payer a Mole: %s",
+                paid.slotOf(player).isEmpty() && paid.state().condemned().contains(pod) && paid.isDue(player),
+                "a paid write-off frees the place, condemns the wreck and leaves the player due a Mole: %s",
                 paid.state());
 
         // The first build of the rule saved a bare due time, with no payer: the next Mole is free on any charter.
         HangarData bare = oldWriteOff(player, pod, 1, slot -> slot.putLong("write_off_due", 4_242L));
         expect(
                 helper,
-                bare.slotOf(player).isEmpty()
-                        && bare.state().condemned().contains(pod)
-                        && bare.isDue(player, CharterId.random()),
+                bare.slotOf(player).isEmpty() && bare.state().condemned().contains(pod) && bare.isDue(player),
                 "a bare due time frees the place and leaves the player due a Mole: %s",
                 bare.state());
         helper.succeed();
