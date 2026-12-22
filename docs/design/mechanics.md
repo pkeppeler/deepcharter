@@ -4122,3 +4122,16 @@ A default build is not harder than on main: the hint and the handbook page only 
 **Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
 
 **Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+
+## Pads (#2208, A)
+
+**Problem.** By layer 3 the trip from town to an outpost is about 72 s down and 119 s up at the Mole's own speed (`PadCommuteTest`), with the surface drive besides. A crew that has already dug the way learns nothing by driving it again.
+
+**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse. Ore and wrecks still come home the old way.
+
+**Trade-offs.** The plate costs $5,000, and each trip its fare: $40 on foot and $200 in a Mole from layer 1's floor, $90 and $450 from layer 3's. The hold, the strongbox, the spoil rack and every rider's pack must hold nothing mined, so an outpost sale (80% of the colony's price) is the only way to take the value home with you.
+
+**Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat. The fuse's share of layer 3 crates (`loot_table/crates/deep_layer_3.json`, 0.25) and the replacement's price (`Building.HOIST_HOUSE`).
+
+**Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
+
