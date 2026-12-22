@@ -30,7 +30,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for the objective line (#2202, ADR 0208): a new player's path from sign-on to the first upgrade, each
+ * Server GameTests for the objective line (#2202, ADR 0208): a new player's path from sign-on to the first
+ * upgrade, each
  * line true for the state the world is in and pointing where it should, and the gate on what a player must read before
  * the first dig.
  */
@@ -39,7 +40,8 @@ public class ObjectiveLineTest {
     private static final int MOST_WORDS_BEFORE_THE_DIG = 150;
 
     /**
-     * What a player must read before the first dig: the transmissions that hold the screen, the chat that comes with the
+     * What a player must read before the first dig: the transmissions that hold the screen, the chat that comes
+     * with the
      * Mole, the lines of the steps up to the dig and the hints on the blocks they use. Screens the player opens to do a
      * step (the contract terminal's) are not counted.
      */
@@ -203,7 +205,7 @@ public class ObjectiveLineTest {
         helper.succeed();
     }
 
-    /** Every step a chapter lists has a line, and the lines and hints up to the first dig stay under the word budget. */
+    /** Every step a chapter lists has a line, and the text up to the first dig stays under the word budget. */
     @GameTest
     public void everyStepHasALineAndTheTextBeforeTheDigIsShort(GameTestHelper helper) {
         JsonObject lang = HandbookChaptersOneToFiveTest.lang();

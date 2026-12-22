@@ -25,8 +25,8 @@ import net.minecraft.world.item.Item;
  * @param order      where the chapter stands in the handbook, lowest first
  * @param title      the chapter title
  * @param directives what the chapter asks of the crew, in the order shown; never empty, ids unique
- * @param pages      for text page {@code n} of the chapter (from 1), the directive that binds it into the book once done:
- *                   the entry at {@code n - 1}. Empty: every text page is bound while the chapter is open.
+ * @param pages      for text page {@code n} of the chapter (from 1), the directive that binds it into the book once
+ *                   done: the entry at {@code n - 1}. Empty: every text page is bound while the chapter is open.
  */
 public record HandbookChapter(int order, Component title, List<Entry> directives, List<Identifier> pages) {
     public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(

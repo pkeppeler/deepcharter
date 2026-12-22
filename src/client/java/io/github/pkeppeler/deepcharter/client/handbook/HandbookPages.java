@@ -28,8 +28,8 @@ public final class HandbookPages {
      * The cover, the issue slip, the Founder's letter, the contents (one page for each {@link #CONTENTS_PER_PAGE}
      * chapters), the controls pages ({@link HandbookControls}), the pages of each chapter, the end page, then the pages
      * of Appendix A. A chapter the player may read in full has a page for each text key the language file holds for it
-     * ({@link HandbookScreen#textKey}) whose step is done ({@link HandbookChapter#pages}), then a page for each sheet of controls {@link HandbookControls} binds into it,
-     * then its page of directives; any other chapter has its page of directives only. Appendix A has a page for each
+     * ({@link HandbookScreen#textKey}) whose step is done ({@link HandbookChapter#pages}), then a page for each sheet
+     * of controls {@link HandbookControls} binds into it, then its page of directives; any other chapter has its page of directives only. Appendix A has a page for each
      * key of {@link HandbookScreen#contractKey}.
      *
      * @param chapters  the chapters by id, in handbook order
