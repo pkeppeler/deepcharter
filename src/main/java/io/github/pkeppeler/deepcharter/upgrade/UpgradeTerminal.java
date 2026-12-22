@@ -36,8 +36,8 @@ import net.minecraft.world.item.ItemStack;
  * <p>A pod is parked at the terminal as {@link Terminals#parkedPods} says, and is the player's to use as
  * {@link PodComponents#mayAccess} says. Of those, it serves the one {@link PodPick#served} picks (#1657).
  *
- * <p>Which tiers it sells is {@link TierRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
- * above the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
+ * <p>Which tiers it sells is {@link TierRefusal#of}: never a find set's reward (#1878), never a tier above the pod's
+ * chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
  *
  * <p>Terminals have already checked distance, membership and repair when a handler here runs. The args are untrusted: the track
  * and tier are read defensively.

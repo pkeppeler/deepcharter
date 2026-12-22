@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueFavourites;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -20,12 +19,12 @@ import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "m2-parts-catalogue" for #846: the inventory with the parts catalogue, five items starred, and the recipe of the
- * scanner unit shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a hover and then a search typed
+ * servo unit shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a hover and then a search typed
  * (stills {@code console-recipe}, {@code console-hover} and {@code console-search}). The recipes are the ones the server taught from
  * what the player holds (ADR 0070), not a fixture.
  *
  * <p>Then #1258: a long name whole on three lines of the name strip ({@code console-long-name}), the "craftable now" switch with its
- * count and the scanner unit, made only at a crafting table, marked with a table ({@code console-craftable}), and the same state after
+ * count and the servo unit, made only at a crafting table, marked with a table ({@code console-craftable}), and the same state after
  * the inventory was closed and opened again ({@code console-remembered}).
  */
 public class PartsCatalogueScenario extends EvidenceScenario {
@@ -56,13 +55,13 @@ public class PartsCatalogueScenario extends EvidenceScenario {
         }
     }
 
-    /** The three stills: the recipe of the scanner unit looked up, a hover, and a search typed. */
+    /** The three stills: the recipe of the servo unit looked up, a hover, and a search typed. */
     private void recordStills(ClientGameTestContext context, CataloguePanel panel) {
         CatalogueScene.clearSearch(context, panel);
         context.waitTicks(2);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         int perPage = layout.shelf().perPage();
-        int index = CatalogueScene.indexOf(context, panel, ScannerRegistry.SCANNER_UNIT);
+        int index = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
         CatalogueScene.showPage(context, panel, perPage, index / perPage);
         star(context, panel, layout, index / perPage);
         int cell = index % perPage;
@@ -96,9 +95,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
                 context,
                 "the recipes of the iron, taught by what the player holds",
                 client -> !panel.catalogue().recipesFor(LONG_NAMED).isEmpty()
-                        && !panel.catalogue()
-                                .recipesFor(ScannerRegistry.SCANNER_UNIT)
-                                .isEmpty()
+                        && !panel.catalogue().recipesFor(CatalogueScene.TAUGHT).isEmpty()
                         && panel.craftableCount() > 0);
         CatalogueScene.clearSearch(context, panel);
         context.waitTicks(2);
@@ -119,7 +116,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
 
         context.runOnClient(client -> panel.state().setQuery("unit"));
         context.waitTicks(2);
-        int scanner = CatalogueScene.indexOf(context, panel, ScannerRegistry.SCANNER_UNIT);
+        int scanner = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
         CatalogueScene.showPage(context, panel, perPage, scanner / perPage);
         CatalogueScene.hover(context, CatalogueScene.gridCell(layout, scanner % perPage));
         context.getInput().pressKey(InputConstants.KEY_R);
@@ -141,14 +138,14 @@ public class PartsCatalogueScenario extends EvidenceScenario {
         });
     }
 
-    /** Stars the scanner unit and four more of {@code page}, the ones not starred already (a run keeps its favourites). */
+    /** Stars the servo unit and four more of {@code page}, the ones not starred already (a run keeps its favourites). */
     private void star(ClientGameTestContext context, CataloguePanel panel, CatalogueLayout layout, int page) {
         UUID player =
                 context.computeOnClient(client -> ClientSession.player(client).getUUID());
         int perPage = layout.shelf().perPage();
         List<Item> shown = context.computeOnClient(client -> panel.shownItems());
         List<Item> onPage = shown.subList(page * perPage, Math.min(shown.size(), (page + 1) * perPage));
-        List<Item> starred = new ArrayList<>(List.of(ScannerRegistry.SCANNER_UNIT));
+        List<Item> starred = new ArrayList<>(List.of(CatalogueScene.TAUGHT));
         for (Item item : onPage) {
             if (starred.size() < FAVOURITES && !starred.contains(item)) {
                 starred.add(item);

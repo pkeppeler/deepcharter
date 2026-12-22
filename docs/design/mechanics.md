@@ -274,12 +274,12 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** The thermal scanner (#300) shows the lava, and nothing yet lets a pilot hold it back. A bore that meets lava loses its whole hull (0 of 100 reach layer 2). Rung 1 of the lava ladder (#232) is by hand: slow, cheap, and it teaches what the scanner shows.
 
 **The ladder.**
-1. By hand (this rung): craft and fit the spoil hopper unit, so the drill keeps spoil; fuse the spoil into slag brick at the ore processor; and line, with a seated pilot placing the brick round the slab.
+1. By hand (this rung): fit a spoil hopper, so the drill keeps spoil; fuse the spoil into slag brick at the ore processor; and line, with a seated pilot placing the brick round the slab.
 2. The liner upgrade lines a ring every few slabs as the pod drills (#232).
 3. The heat-shield hull cuts what lava costs (#232). The hand rung keeps a niche: it is the cheapest counterplay, and it makes a safe highway for the charter.
 
 **The mechanic.**
-- **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. Since #536 it is crafted only: a spoil hopper unit, fitted by use ([Crafted first-tier parts](#crafted-first-tier-parts-536-a)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
+- **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. The terminal sells it for $100 ([Tier 1 is sold](#tier-1-is-sold-2195-user-decision)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
 - **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The bay holds 64, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is a pod attachment (`PodLining.State`), and it cuts lift like ore does (0.1 mass each).
 - **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (24, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). The processor's title row shows the racks against their size and the bricks in the pack, so the result stays on screen, and the pod screen shows its rack (#1649). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
 - **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first. Since #1673 a press with lava in reach lines only the lava and the cells beside it, and stops ([Cover the lava, then the ring](#cover-the-lava-then-the-ring-1673-a)).
@@ -2004,6 +2004,14 @@ A real trip that fills the stock hold of 7 is about three pricing runs, so about
 **Knobs.** The chance in `feature/fill_topsoil_claims.json`, `fill_stone_benches.json` and `fill_deep_claim.json`; the drop in `loot_table/blocks/buried_scrap.json` (one or two, iron 3 to copper 2); the look in `tools/textures` (`scrap` shape, `buried_scrap_look`, `buried_scrap_wire`).
 
 **Open questions.** Should the scanner show buried scrap, say from tier 2, so a pilot can steer for it? Today it reads as rock, which keeps the scanner about money, and the handbook says so. Should the hold's scrap come out at the ore processor with the sale, rather than by hand?
+
+## Tier 1 is sold (#2195, user decision)
+
+**Problem.** A first sale bought almost nothing: the terminal sold tier 2 and up, over a hand-crafted tier 1. The user decided on 2026-12-22 (#2193) that nothing is crafted before the first upgrades. This replaces both sections below, which record the crafted tier 1 and why it was built.
+
+- **Prices.** Each tier 1 costs what it did before it was crafted, except the scanner: $100, not $200. A stock Mole's first layer 1 run nets $123 (16 slabs, 2.24 ores; measured by `EconomyAffordabilityTest`, which also holds that the next $200 part takes two more runs at most). The sum is an expected value: a poor first haul can fall short, and the player digs a little further.
+- **Trade-in.** Unchanged, a quarter of the old part's price. The scanner's tier 1 is now worth $25 in a trade-in, not $50.
+- **Units.** No recipe makes one. The items stay: a deep crate and a find set give them, and one a player already holds still fits. The light tower takes a lantern where it took a lights unit.
 
 ## The crafted scanner (#483, A)
 

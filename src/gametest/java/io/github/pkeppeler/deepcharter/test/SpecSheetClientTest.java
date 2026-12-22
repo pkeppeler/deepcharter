@@ -271,7 +271,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                     drill.contains(figure),
                     "the drill part reads tier " + tier + "'s " + figure + ", it draws " + drill);
             require(
-                    drill.contains(price == 0 ? "T" + tier + " CRAFTED" : "T" + tier + " $" + figure(price)),
+                    drill.contains("T" + tier + " $" + figure(price)),
                     "the drill part reads tier " + tier + "'s price of $" + price + ", it draws " + drill);
         }
         // The figures themselves, written out, so a tuning that moves must move this too.

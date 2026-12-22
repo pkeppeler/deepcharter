@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
@@ -100,9 +99,9 @@ public class RealInputTypingClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> panel.state().lookup());
         require(
                 lookup != null
-                        && lookup.item() == ScannerRegistry.SCANNER_UNIT
+                        && lookup.item() == CatalogueScene.TAUGHT
                         && lookup.mode() == CatalogueState.Mode.RECIPES,
-                Character.toString(typesR) + " typed over the scanner unit fires the catalogue's recipes key, got "
+                Character.toString(typesR) + " typed over the servo unit fires the catalogue's recipes key, got "
                         + lookup);
         context.setScreen(() -> null);
     }

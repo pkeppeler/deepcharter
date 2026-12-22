@@ -85,7 +85,6 @@ FadeHoldTest 1
 FarChunksTest 1
 FeatureCommandsTest 1
 FeatureMapCoverageTest 1
-FirstTierPartsCostTest 1
 FlueScrapeTest 1
 ForceSendProbeTest 1
 FoundingMoleHangarTest 2
@@ -195,7 +194,6 @@ RoomCarverSendTest 4
 SalvageBootstrapTest 7
 SalvageRenewalTest 1
 ScanSliceTest 1
-ScannerCostTest 1
 ScannerFittingTest 1
 ScannerTiersTest 2
 SealedRoomArrivalLightTest 4

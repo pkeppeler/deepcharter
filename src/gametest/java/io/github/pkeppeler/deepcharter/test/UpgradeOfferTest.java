@@ -35,8 +35,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 
 /**
  * Server GameTests for #1440: what the upgrade terminal says about each track. Every track has a description, every
- * stat a track moves has a phrase and a unit, the next tier's gain is the pod's own stat change, the crafted tier 1 is
- * never offered, a track that waits for its crafted tier says so, and the fitted tier is named.
+ * stat a track moves has a phrase and a unit, the next tier's gain is the pod's own stat change, tier 1 is
+ * offered over a stock part, a find set's track is locked, and the fitted tier is named.
  */
 public class UpgradeOfferTest {
     /** A Mole: parts above tier 2 work as tier 2. */
@@ -200,52 +200,29 @@ public class UpgradeOfferTest {
                 .toList();
     }
 
+    /** Every sold track offers its tier 1 to a pod with no part of it; a fitted or void part is read as the server does. */
     @GameTest
-    public void theCraftedTierIsNeverOffered(GameTestHelper helper) {
+    public void tierOneIsOfferedOverAStockPartAndTiersSellInOrder(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (!track.crafted()) {
-                // The passive listener's tier 1 is sold (#1028): thePassiveListenerIsSoldAtTierOne...
+            if (track.source() != ComponentTrack.Source.SOLD) {
                 continue;
             }
-            for (int installed = 0; installed <= track.maxTier(); installed++) {
-                for (int effective : List.of(0, Math.min(installed, MOLE_CAP))) {
-                    TrackOffer offer = TrackOffer.of(pod(track, installed, effective), track);
-                    if (forSale(offer).contains(1) || offer.next().equals(Optional.of(1))) {
-                        throw failure(
-                                helper,
-                                "%s with tier %d fitted offers the crafted tier 1: %s",
-                                track.id(),
-                                installed,
-                                forSale(offer));
-                    }
+            for (int installed : List.of(0, 1)) {
+                // An installed part with no effective tier is another charter's: it counts for nothing.
+                TrackOffer offer = TrackOffer.of(pod(track, installed, 0), track);
+                if (offer.lock() != TrackOffer.Lock.NONE
+                        || !forSale(offer).equals(List.of(1))
+                        || !offer.next().equals(Optional.of(1))) {
+                    throw failure(
+                            helper,
+                            "%s with %d void: tier 1 is the next buy, got %s, %s",
+                            track.id(),
+                            installed,
+                            offer.lock(),
+                            forSale(offer));
                 }
             }
         }
-        // A stock drill waits for its crafted tier too (#1610): every track does now, not only the scanner.
-        expectLocked(
-                helper,
-                TrackOffer.of(pod(ComponentTrack.DRILL, 0, 0), ComponentTrack.DRILL),
-                TrackOffer.Lock.FIT_FIRST,
-                "FIT A CRAFTED DRILL UNIT FIRST");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void anUnfittedFirstTierLocksTheNextPurchase(GameTestHelper helper) {
-        TrackOffer scanner = TrackOffer.of(pod(ComponentTrack.SCANNER, 0, 0), ComponentTrack.SCANNER);
-        expectLocked(helper, scanner, TrackOffer.Lock.FIT_FIRST, "FIT A CRAFTED SCANNER UNIT FIRST");
-        if (!scanner.next().equals(Optional.of(2))) {
-            throw failure(helper, "the scanner's next purchase is tier 2, locked; got %s", scanner.next());
-        }
-        TrackOffer hopper = TrackOffer.of(pod(ComponentTrack.SPOIL_HOPPER, 0, 0), ComponentTrack.SPOIL_HOPPER);
-        expectLocked(helper, hopper, TrackOffer.Lock.CRAFT_ONLY, "CRAFT A SPOIL HOPPER UNIT AND FIT IT");
-        // Another charter's scanner is void, so it unlocks nothing.
-        expectLocked(
-                helper,
-                TrackOffer.of(pod(ComponentTrack.SCANNER, 1, 0), ComponentTrack.SCANNER),
-                TrackOffer.Lock.FIT_FIRST,
-                "FIT A CRAFTED SCANNER UNIT FIRST");
-
         // A fitted scanner on a Mole sells tier 2 alone (#1610), and tier 3 is a row over the cap (#1672).
         TrackOffer fitted = TrackOffer.of(pod(ComponentTrack.SCANNER, 1, 1), ComponentTrack.SCANNER);
         List<TrackOffer.Row.State> states =
@@ -262,6 +239,16 @@ public class UpgradeOfferTest {
                     forSale(fitted),
                     states);
         }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aFindSetTrackIsLockedAndNamesItsSet(GameTestHelper helper) {
+        expectLocked(
+                helper,
+                TrackOffer.of(pod(ComponentTrack.STRONGBOX, 0, 0), ComponentTrack.STRONGBOX),
+                TrackOffer.Lock.FIND_SET,
+                "A LAYER 2 FIND SET GIVES THE COLONY STRONGBOX");
         helper.succeed();
     }
 
@@ -374,7 +361,7 @@ public class UpgradeOfferTest {
     }
 
     /**
-     * #1028: the passive listener's one tier is a row for sale, not a crafted unit's lock, and its line reads how far
+     * #1028: the passive listener's one tier is a row for sale, not a lock, and its line reads how far
      * it hears in metres. On a pod with no navigator seat (a Mole) the track offers nothing and says why.
      */
     @GameTest

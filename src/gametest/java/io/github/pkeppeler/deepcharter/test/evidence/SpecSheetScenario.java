@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.colony.ColonyRations;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -33,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-spec-sheet" for #848: the scanner unit's spec sheet opened from the recipe console's SPEC SHEET
+ * Evidence scenario "m2-spec-sheet" for #848: the servo unit's spec sheet opened from the recipe console's SPEC SHEET
  * button (still {@code sheet-open}), then the first time the player crafts biofuel, taken from three stalk mash in
  * the inventory's grid: no sheet opens, a corner slip names it and the key (still {@code first-craft-slip}), and the
  * key opens it (still {@code sheet-by-key}), then the longest sheet there is, a part's, looked up by hand (still
@@ -73,10 +72,9 @@ public class SpecSheetScenario extends EvidenceScenario {
             CataloguePanel panel = CatalogueScene.panel(context);
             ClientWait.until(
                     context,
-                    "the scanner unit's recipe, taught by what the player holds",
-                    client -> !panel.catalogue()
-                            .recipesFor(ScannerRegistry.SCANNER_UNIT)
-                            .isEmpty());
+                    "the servo unit's recipe, taught by what the player holds",
+                    client ->
+                            !panel.catalogue().recipesFor(CatalogueScene.TAUGHT).isEmpty());
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> recordStills(context, singleplayer, panel));
             context.setScreen(() -> null);
@@ -85,14 +83,13 @@ public class SpecSheetScenario extends EvidenceScenario {
 
     private void recordStills(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, CataloguePanel panel) {
-        context.runOnClient(client ->
-                panel.state().look(panel.catalogue(), ScannerRegistry.SCANNER_UNIT, CatalogueState.Mode.RECIPES));
+        context.runOnClient(
+                client -> panel.state().look(panel.catalogue(), CatalogueScene.TAUGHT, CatalogueState.Mode.RECIPES));
         context.waitTicks(2);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         CatalogueScene.hover(context, layout.card().spec());
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-        ClientWait.until(
-                context, "the scanner unit's sheet", client -> panel.sheetItem() == ScannerRegistry.SCANNER_UNIT);
+        ClientWait.until(context, "the servo unit's sheet", client -> panel.sheetItem() == CatalogueScene.TAUGHT);
         CatalogueScene.parkCursor(context, layout);
         hold(context);
         screenshot(context, "sheet-open");

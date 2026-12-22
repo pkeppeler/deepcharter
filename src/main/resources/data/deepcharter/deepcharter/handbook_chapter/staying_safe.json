@@ -14,13 +14,7 @@
       "id": "deepcharter:handbook/staying_safe/fit_hopper",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.fit_hopper"
-      },
-      "targets": [
-        {
-          "item": "deepcharter:spoil_hopper_unit",
-          "count": 1
-        }
-      ]
+      }
     },
     {
       "id": "deepcharter:handbook/staying_safe/fuse_brick",

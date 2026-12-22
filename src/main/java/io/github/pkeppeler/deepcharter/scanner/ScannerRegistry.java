@@ -13,11 +13,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 
 /**
- * Registers the scanner unit, the crafted item that becomes the tier 1 scanner, and the survey slip and its marks
+ * Registers the scanner unit, the item that becomes a scanner part when fitted, and the survey slip and its marks
  * (#1653). ScanSlice is plain shared code and its ore tag is data.
  */
 public final class ScannerRegistry {
-    /** The tier 1 scanner as the player makes it (SPEC section 7). Using it on the player's pod fits the part; see {@link io.github.pkeppeler.deepcharter.upgrade.PartFitting}. */
+    /** The loose scanner: a deep crate gives one (#2195). Using it on the player's pod fits the part; see {@link io.github.pkeppeler.deepcharter.upgrade.PartFitting}. */
     public static final Item SCANNER_UNIT = unit();
 
     /** A survey slip (#1653): read, it marks one undug find on its reader's scanner. */

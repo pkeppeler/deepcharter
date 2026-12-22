@@ -51,9 +51,8 @@ import net.minecraft.util.Mth;
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
  * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
- * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. The crafted
- * tier 1 is not a row: a track that waits for it shows its next purchase locked and a line naming the unit, which opens
- * the unit's recipe. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
+ * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. A find set's
+ * track has no row, only a line naming its set, which opens the unit's catalogue page. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
  * TrackOffer}). The screen decides nothing: the server checks every purchase, and answers with a new {@link
  * UpgradeView}.
  *
@@ -318,14 +317,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, Money.format(price), ""));
             }
             case LOCKED -> {
-                if (held == 0) {
-                    // Tier 2, waiting for the unit the line under it names.
-                    wordings.add(
-                            Component.translatable("screen.deepcharter.upgrade.locked", tier, Money.format(price)));
-                } else {
-                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
-                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
-                }
+                wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
+                wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
             }
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
@@ -473,7 +466,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         rebuildWidgets();
     }
 
-    /** Opens the recipe of the track's crafted unit over this screen, which comes back when the console closes. */
+    /** Opens the catalogue page of the track's unit over this screen, which comes back when the console closes. */
     private void openRecipe(ComponentTrack track) {
         Minecraft.getInstance()
                 .gui

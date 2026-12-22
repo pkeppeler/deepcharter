@@ -34,20 +34,15 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 
 /**
- * Server GameTests for #483: the tier 1 scanner is a unit the player crafts from the bootstrap's metal and fits by using it on the pod of
- * their own charter. It is stamped for the charter like a bought part, and a refused use changes nothing. The terminal's side of the rule
- * (tier 1 is not sold, tier 2 needs it) is in {@link UpgradeTerminalTest}, and the cost of the recipe in {@link ScannerCostTest}.
+ * Server GameTests for #483: the scanner unit (a deep crate gives one, or a player holds one from before tier 1 was sold, #2195) fits a tier 1
+ * scanner when it is used on the pod of the player's own charter. It is stamped for the charter like a bought part, and a refused use changes
+ * nothing. The terminal's side of the rule is in {@link UpgradeTerminalTest}.
  */
 public class ScannerFittingTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
-
-    /** The recipe's grid, three rows of three: I iron, C copper, R redstone. */
-    private static final String[] GRID = {"RCR", "ICI", "I I"};
 
     /** A player who may be on a charter, with the pods and the unit they hold. */
     private record Scene(MockPlayer mock, ServerPlayer player, List<PodEntity> pods) {
@@ -100,42 +95,6 @@ public class ScannerFittingTest {
     private static InteractionResult useUnit(Scene scene, PodEntity pod) {
         scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
         return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
-    }
-
-    /** The recipe is the real one, in the real recipe manager, and asks for the bootstrap's iron, copper and redstone and nothing else. */
-    @GameTest
-    public void theUnitIsCraftedFromIronCopperAndRedstoneAlone(GameTestHelper helper) {
-        List<ItemStack> grid = new ArrayList<>();
-        for (String row : GRID) {
-            for (int column = 0; column < row.length(); column++) {
-                char cell = row.charAt(column);
-                grid.add(
-                        cell == 'I'
-                                ? new ItemStack(Items.IRON_INGOT)
-                                : cell == 'C'
-                                        ? new ItemStack(Items.COPPER_INGOT)
-                                        : cell == 'R' ? new ItemStack(Items.REDSTONE) : ItemStack.EMPTY);
-            }
-        }
-        CraftingInput input = CraftingInput.of(3, 3, grid);
-        ItemStack made = helper.getLevel()
-                .recipeAccess()
-                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                .map(holder -> holder.value().assemble(input))
-                .orElseThrow(() -> failure(helper, "no crafting recipe takes the scanner unit's grid"));
-        if (made.getItem() != ScannerRegistry.SCANNER_UNIT || made.getCount() != 1) {
-            throw failure(helper, "the grid should make one scanner unit, made %s", made);
-        }
-        List<ItemStack> lacking = new ArrayList<>(grid);
-        lacking.set(0, ItemStack.EMPTY);
-        CraftingInput short1 = CraftingInput.of(3, 3, lacking);
-        if (helper.getLevel()
-                .recipeAccess()
-                .getRecipeFor(RecipeType.CRAFTING, short1, helper.getLevel())
-                .isPresent()) {
-            throw failure(helper, "a grid with a redstone missing should make nothing");
-        }
-        helper.succeed();
     }
 
     @GameTest
@@ -288,16 +247,12 @@ public class ScannerFittingTest {
         }
     }
 
-    /** A world's inventories and saved handbook progress name these ids, so a rename is a decision (ADR 0048): each is pinned by its literal. */
+    /** A world's inventories name this id, so a rename is a decision (ADR 0048): it is pinned by its literal. */
     @GameTest
     public void theIdsThatPacksAndProgressNameArePinned(GameTestHelper helper) {
         Identifier unit = BuiltInRegistries.ITEM.getKey(ScannerRegistry.SCANNER_UNIT);
         if (!unit.toString().equals("deepcharter:scanner_unit")) {
             throw failure(helper, "the scanner unit's id is permanent, got %s", unit);
-        }
-        Identifier directive = Identifier.parse("deepcharter:handbook/welcome/craft_scanner");
-        if (helper.getLevel().getServer().getAdvancements().get(directive) == null) {
-            throw failure(helper, "the craft_scanner directive needs its advancement %s", directive);
         }
         helper.succeed();
     }

@@ -447,8 +447,8 @@ public final class PodMenu extends SlottedMenu {
         Component ghost = UpgradeTuning.DEFAULT.value(track, 0) > 0f
                 ? Component.translatable("screen.deepcharter.pod.stock", name)
                 : Component.translatable("screen.deepcharter.pod.none", name);
-        if (!track.crafted()) {
-            // A sold part (the passive listener, #1028) has no unit to drop here: the terminal fits it.
+        if (!track.hasUnit()) {
+            // The passive listener and the return gauge have no unit to drop here: the terminal fits them.
             return SlotRule.of(
                             stack -> false,
                             stack -> Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))

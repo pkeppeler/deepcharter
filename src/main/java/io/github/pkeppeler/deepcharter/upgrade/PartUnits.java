@@ -17,10 +17,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The crafted units: one item for each {@link ComponentTrack#crafted} track, whose tier 1 is crafted, which {@link
- * PartFitting} turns into a tier 1 part when it is used on the player's pod (ADR 0048, ADR 0053). The passive listener
- * (#1028) is sold, so it has none. The scanner's unit is {@link ScannerRegistry#SCANNER_UNIT}
- * and the others are registered here as {@code <track>_unit}. A unit carries no label: its serial and charter are stamped when it is fitted.
+ * The units: one item for each {@link ComponentTrack#hasUnit} track, which {@link PartFitting} turns into a part when
+ * it is used on the player's pod. No recipe makes one (#2195): a deep crate or a find set gives it, and one a player
+ * holds from before tier 1 was sold still fits. The scanner's unit is {@link ScannerRegistry#SCANNER_UNIT} and the
+ * others are registered here as {@code <track>_unit}. A unit carries no label: its serial and charter are stamped when
+ * it is fitted.
  *
  * <p>A unit is tier 1 unless it carries {@link #UNIT_TIER}: a deep crate's free unit (#1653) is of its layer's tier,
  * and fits over the tier below it as the upgrade terminal sells it.
@@ -42,7 +43,7 @@ public final class PartUnits {
 
     static {
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (!track.crafted()) {
+            if (!track.hasUnit()) {
                 continue;
             }
             if (track == ComponentTrack.SCANNER) {
@@ -73,16 +74,12 @@ public final class PartUnits {
         return tier == null ? 1 : tier.tier();
     }
 
-    /**
-     * The crafted unit of {@code track}, whose recipe makes its tier 1. Fails for a track that is not {@link
-     * ComponentTrack#crafted}.
-     */
+    /** The unit of {@code track}. Fails for a track without one ({@link ComponentTrack#hasUnit}). */
     public static Item unit(ComponentTrack track) {
-        return Objects.requireNonNull(
-                UNITS.get(track), () -> "every crafted track has a unit; " + track.id() + " is sold, not crafted");
+        return Objects.requireNonNull(UNITS.get(track), () -> "track " + track.id() + " has no unit");
     }
 
-    /** The track a stack is the crafted unit of, if it is one. */
+    /** The track a stack is the unit of, if it is one. */
     public static Optional<ComponentTrack> trackOf(ItemStack stack) {
         return UNITS.entrySet().stream()
                 .filter(entry -> stack.is(entry.getValue()))

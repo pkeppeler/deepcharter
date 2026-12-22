@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
@@ -14,9 +13,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the scanner unit, then on the iron ingot, then U on
+ * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the servo unit, then on the iron ingot, then U on
  * the copper ({@code history-third}); Backspace goes back to the iron ({@code history-back-key}) and a click on the back knob under the
- * recipe goes back to the scanner unit ({@code history-back-knob}), where the knob, with nothing left, goes dull.
+ * recipe goes back to the servo unit ({@code history-back-knob}), where the knob, with nothing left, goes dull.
  */
 public class CatalogueHistoryScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;
@@ -43,7 +42,7 @@ public class CatalogueHistoryScenario extends EvidenceScenario {
         CatalogueScene.clearSearch(context, panel);
         context.waitTicks(2); // tick-wait: the catalogue lists what it knows before its cells are found
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        press(context, panel, layout, ScannerRegistry.SCANNER_UNIT, InputConstants.KEY_R);
+        press(context, panel, layout, CatalogueScene.TAUGHT, InputConstants.KEY_R);
         press(context, panel, layout, Items.IRON_INGOT, InputConstants.KEY_R);
         press(context, panel, layout, Items.COPPER_INGOT, InputConstants.KEY_U);
         screenshot(context, "history-third");
