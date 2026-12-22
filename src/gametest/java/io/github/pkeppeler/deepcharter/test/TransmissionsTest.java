@@ -1158,21 +1158,26 @@ public class TransmissionsTest {
     @GameTest
     public void thePowerOnGoesToEveryCharterAndPaysTheOneThatPutTheFuseIn(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        withFreshWorldData(helper, data -> {
-            MockPlayer crew = MockPlayers.join(helper, "tx-fuse");
-            CharterId fitters = foundedCharter(helper, crew.player().getUUID());
-            MockPlayer other = MockPlayers.join(helper, "tx-neighbour");
-            CharterId neighbours = foundedCharter(helper, other.player().getUUID());
-            TransmissionTriggers.onPowered(server, crew.player());
-            if (!deliveredTo(crew).equals(ids("t01", "t02"))
-                    || !deliveredTo(other).equals(ids("t01", "t02"))
-                    || account(helper, fitters) != Transmission.Bonus.B1.amount()
-                    || account(helper, neighbours) != 0) {
-                throw helper.assertionException(
-                        "both charters should hear T02 and only the fitter's be paid B1: %s with %s, %s with %s",
-                        deliveredTo(crew), account(helper, fitters), deliveredTo(other), account(helper, neighbours));
-            }
-        });
+        withFreshWorldData(
+                helper,
+                data -> WorldData.with(server, CharterData.TYPE, new CharterData(), () -> {
+                    MockPlayer crew = MockPlayers.join(helper, "tx-fuse");
+                    CharterId fitters = foundedCharter(helper, crew.player().getUUID());
+                    MockPlayer other = MockPlayers.join(helper, "tx-neighbour");
+                    CharterId neighbours = foundedCharter(helper, other.player().getUUID());
+                    TransmissionTriggers.onPowered(server, crew.player());
+                    if (!deliveredTo(crew).equals(ids("t01", "t02"))
+                            || !deliveredTo(other).equals(ids("t01", "t02"))
+                            || account(helper, fitters) != Transmission.Bonus.B1.amount()
+                            || account(helper, neighbours) != 0) {
+                        throw helper.assertionException(
+                                "both charters should hear T02 and only the fitter's be paid B1: %s with %s, %s with %s",
+                                deliveredTo(crew),
+                                account(helper, fitters),
+                                deliveredTo(other),
+                                account(helper, neighbours));
+                    }
+                }));
         helper.succeed();
     }
 

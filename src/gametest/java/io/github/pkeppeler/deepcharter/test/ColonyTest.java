@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
@@ -662,7 +663,14 @@ public class ColonyTest {
                 }
                 Vec3 beside = Vec3.atCenterOf(console).add(2, -mock.player().getEyeHeight(), 0);
                 mock.teleportTo(overworld, beside, 0, 0);
-                Optional<TerminalRefusal> opened = Terminals.open(mock.player(), console);
+                // Powered only now: the rebuild itself runs with the town as it was, and draws it dark.
+                List<Optional<TerminalRefusal>> answers = new ArrayList<>();
+                WorldData.with(
+                        server,
+                        TownPower.TYPE,
+                        TownPowers.on(),
+                        () -> answers.add(Terminals.open(mock.player(), console)));
+                Optional<TerminalRefusal> opened = answers.getFirst();
                 if (opened.isPresent()) {
                     throw failure(
                             helper, "a charter member should open the rebuilt console, it was refused: %s", opened);

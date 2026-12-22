@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
@@ -61,6 +62,7 @@ public class TownPowerTest {
         WorldData.swap(server)
                 .with(TownPower.TYPE, new TownPower())
                 .with(TransmissionData.TYPE, new TransmissionData())
+                .with(CharterData.TYPE, new CharterData())
                 .run(() -> {
                     BlockPos breaker = place(helper, ColonyKit.BREAKER, BREAKER);
                     BlockPos rack = place(helper, ColonyKit.FUSE_RACK, RACK);

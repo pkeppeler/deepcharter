@@ -170,7 +170,7 @@ public class TerminalHalvesTest {
     @GameTest
     public void usingEitherHalfOpensTheTerminal(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "halves-user");
-        try {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
             BlockPos lower = new BlockPos(1, 1, 1);
             placeBoth(helper, TerminalTypes.FUEL_PUMP, lower);
             BlockPos at = helper.absolutePos(lower);
@@ -192,9 +192,8 @@ public class TerminalHalvesTest {
                             up == 0 ? "lower" : "upper", OPENED);
                 }
             }
-        } finally {
-            mock.leave();
-        }
+        });
+        mock.leave();
         helper.succeed();
     }
 

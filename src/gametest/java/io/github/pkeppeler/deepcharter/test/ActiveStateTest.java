@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -149,19 +151,23 @@ public class ActiveStateTest {
         try {
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);
-            WorldData.with(server, TownPower.TYPE, new TownPower(), () -> {
-                BlockPos pump = place(helper, PUMP.block().defaultBlockState(), 1);
-                BlockPos processor =
-                        place(helper, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 5);
-                expectActive(helper, pump, false, "the pump with no power");
-                expectActive(helper, processor, false, "the processor with no power");
-                if (!Terminals.powerOn(player)) {
-                    throw failure(helper, "the power should go on");
-                }
-                expectActive(helper, pump, true, "the pump with the power on");
-                expectActive(helper, processor, true, "the processor with the power on");
-                expectBlockEntityAgrees(helper, processor);
-            });
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, new TownPower())
+                    .with(CharterData.TYPE, new CharterData())
+                    .with(TransmissionData.TYPE, new TransmissionData())
+                    .run(() -> {
+                        BlockPos pump = place(helper, PUMP.block().defaultBlockState(), 1);
+                        BlockPos processor = place(
+                                helper, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 5);
+                        expectActive(helper, pump, false, "the pump with no power");
+                        expectActive(helper, processor, false, "the processor with no power");
+                        if (!Terminals.powerOn(player)) {
+                            throw failure(helper, "the power should go on");
+                        }
+                        expectActive(helper, pump, true, "the pump with the power on");
+                        expectActive(helper, processor, true, "the processor with the power on");
+                        expectBlockEntityAgrees(helper, processor);
+                    });
         } finally {
             mock.leave();
         }

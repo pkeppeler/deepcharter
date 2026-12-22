@@ -340,7 +340,12 @@ public class FoundingMoleHangarTest {
 
                     // The colony was built once, so it is not built again: the event fires again only here.
                     ColonySite.Placed placed = Colony.placed(server).orElseThrow();
-                    ColonyEvents.BUILT.invoker().onBuilt(server, placed);
+                    // Fired in the dark, as the world is: a powered town would be drawn lit and left so.
+                    WorldData.with(
+                            server,
+                            TownPower.TYPE,
+                            new TownPower(),
+                            () -> ColonyEvents.BUILT.invoker().onBuilt(server, placed));
                     expect(
                             helper,
                             podsInTheHangar(helper).size() == pods
@@ -741,7 +746,12 @@ public class FoundingMoleHangarTest {
                             helper,
                             server.overworld().getBlockState(hangarConsole).is(HangarTerminal.TYPE.block()),
                             "the console is placed although the hangar data is unreadable");
-                    ColonyEvents.BUILT.invoker().onBuilt(server, placed);
+                    // Fired in the dark, as the world is: a powered town would be drawn lit and left so.
+                    WorldData.with(
+                            server,
+                            TownPower.TYPE,
+                            new TownPower(),
+                            () -> ColonyEvents.BUILT.invoker().onBuilt(server, placed));
                     expect(helper, !MoleIssue.issue(server, player.player()), "nothing is issued");
                     expectRefused(
                             helper,

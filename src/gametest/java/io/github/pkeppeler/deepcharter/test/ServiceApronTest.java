@@ -71,6 +71,7 @@ public class ServiceApronTest {
     private static final String PUMP = "deepcharter.terminal.short.fuel_pump";
     private static final String PROCESSOR = "deepcharter.terminal.short.ore_processor";
     private static final String STATION = "deepcharter.terminal.short.repair_station";
+    private static final String UPGRADE = "deepcharter.terminal.short.upgrade_terminal";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
 
     /** A service terminal of the apron and where the colony stands it. */
@@ -286,7 +287,8 @@ public class ServiceApronTest {
 
     /**
      * Whether the Mole, at rest on the road at the apron's mouth, has been told it stopped short: the pump and the
-     * repair station are in reach, the processor at the back is the one to drive closer to, and no confirm tone played.
+     * repair station are in reach, the processor and the upgrade terminal at the
+     * back are the ones to drive closer to, and no confirm tone played.
      * Chat says how to open a terminal, since this is the first cue. False until the line arrives.
      */
     private static boolean atTheMouth(GameTestHelper helper, MockPlayer pilot) {
@@ -299,8 +301,8 @@ public class ServiceApronTest {
         List<List<String>> names = names(lines.getFirst());
         expect(
                 helper,
-                names.equals(List.of(List.of(PUMP, STATION), List.of(PROCESSOR))),
-                "at the mouth the cue should name the pump and the station in reach and the processor closer, named %s",
+                names.equals(List.of(List.of(PUMP, STATION), List.of(PROCESSOR, UPGRADE))),
+                "at the mouth the cue should name the pump and the station in reach and the two at the back closer, named %s",
                 names);
         expect(
                 helper,

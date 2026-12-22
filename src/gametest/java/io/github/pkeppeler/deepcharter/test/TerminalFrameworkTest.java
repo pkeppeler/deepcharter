@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -84,7 +85,11 @@ public class TerminalFrameworkTest {
 
     /** Runs {@code body} with the town's power off, and puts the world's own power back after. */
     private static void unpowered(MinecraftServer server, Runnable body) {
-        WorldData.with(server, TownPower.TYPE, new TownPower(), body);
+        WorldData.swap(server)
+                .with(TownPower.TYPE, new TownPower())
+                .with(CharterData.TYPE, new CharterData())
+                .with(TransmissionData.TYPE, new TransmissionData())
+                .run(body);
     }
 
     private static BlockPos place(GameTestHelper helper, TerminalType type, int x) {
