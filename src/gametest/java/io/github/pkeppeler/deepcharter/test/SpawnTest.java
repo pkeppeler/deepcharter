@@ -6,12 +6,16 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -26,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelData;
@@ -106,10 +111,11 @@ public class SpawnTest {
                 player.getYRot());
     }
 
-    @GameTest(maxTicks = 600)
+    @GameTest(environment = "deepcharter-test:spawn_walk", maxTicks = 600)
     public void aNewPlayerArrivesOnTheOfficeFloorFacingItsDoorAndWalksOut(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos office = office(helper);
+        ColonySpawns.forgetPromises();
         Supplier<Optional<MockPlayer>> arriving =
                 withSpawn(server, colonySpawn(helper), () -> MockPlayers.arrive(helper, "arrives"));
         AtomicReference<@Nullable MockPlayer> joined = new AtomicReference<>();
@@ -150,27 +156,26 @@ public class SpawnTest {
     }
 
     /**
-     * Several players who arrive together all get a clear spot on the floor, also with a block where one player would
-     * stand: none is in a wall or on the roof.
+     * Several players who arrive together each get a clear spot on the floor, side by side, also with a block where one
+     * player would stand: none is in a wall, on the roof or inside another. The block stays until they are in, because the spot is chosen when its
+     * chunk has loaded, so the test is a batch of its own.
      */
-    @GameTest(maxTicks = 600)
+    @GameTest(environment = "deepcharter-test:spawn_together", maxTicks = 600)
     public void playersWhoArriveTogetherAllStandOnTheFloorClearOfBlocks(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel overworld = server.overworld();
         BlockPos office = office(helper);
-        List<Supplier<Optional<MockPlayer>>> arriving = new ArrayList<>();
         BlockState before = overworld.getBlockState(office);
+        TestCleanups.onFinish(helper, () -> overworld.setBlockAndUpdate(office, before));
+        ColonySpawns.forgetPromises();
         overworld.setBlockAndUpdate(office, Blocks.STONE.defaultBlockState());
-        try {
-            withSpawn(server, colonySpawn(helper), () -> {
-                for (int i = 0; i < 4; i++) {
-                    arriving.add(MockPlayers.arrive(helper, "together-" + i));
-                }
-                return arriving;
-            });
-        } finally {
-            overworld.setBlockAndUpdate(office, before);
-        }
+        List<Supplier<Optional<MockPlayer>>> arriving = new ArrayList<>();
+        withSpawn(server, colonySpawn(helper), () -> {
+            for (int i = 0; i < 4; i++) {
+                arriving.add(MockPlayers.arrive(helper, "together-" + i));
+            }
+            return arriving;
+        });
         List<MockPlayer> joined = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> {
@@ -181,7 +186,17 @@ public class SpawnTest {
                     }
                 })
                 .thenExecute(() -> {
+                    long apart = joined.stream()
+                            .map(mock -> mock.player().blockPosition())
+                            .distinct()
+                            .count();
+                    expect(helper, apart == joined.size(), "%s players share %s spots", joined.size(), apart);
                     for (MockPlayer mock : joined) {
+                        expect(
+                                helper,
+                                mock.player().getBlockX() == office.getX(),
+                                "players who arrive together stand in one row, one is at %s",
+                                mock.player().position());
                         ServerPlayer player = mock.player();
                         expectOnTheOfficeFloor(helper, player, office);
                         expect(
@@ -201,6 +216,7 @@ public class SpawnTest {
         // The join handed it the starting rations; emptied first, the death drops nothing that would lie in a
         // neighbouring test's area (#1980).
         dead.getInventory().clearContent();
+        ColonySpawns.forgetPromises();
         return withSpawn(helper.getLevel().getServer(), spawn, () -> {
             dead.kill(helper.getLevel());
             dead.connection.handleClientCommand(
@@ -219,6 +235,7 @@ public class SpawnTest {
         MockPlayer mock = MockPlayers.join(helper, "comes-back");
         ServerPlayer reborn = dieAndRespawn(helper, mock, colonySpawn(helper));
         expectOnTheOfficeFloor(helper, reborn, office);
+        mock.leave();
         helper.succeed();
     }
 
@@ -231,6 +248,7 @@ public class SpawnTest {
                         new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(Level.OVERWORLD, own, 0f, 0f), true),
                         false);
         ServerPlayer reborn = dieAndRespawn(helper, mock, colonySpawn(helper));
+        mock.leave();
         expect(
                 helper,
                 reborn.blockPosition().equals(own),
@@ -255,6 +273,134 @@ public class SpawnTest {
                     "with no colony the player should be where vanilla puts them, on the roof, is at %s",
                     reborn.position());
         });
+        mock.leave();
+        helper.succeed();
+    }
+
+    /** A respawn with {@code blocks} set round the office for that tick. */
+    private static ServerPlayer respawnAmong(GameTestHelper helper, String name, Map<BlockPos, BlockState> blocks) {
+        ServerLevel overworld = helper.getLevel().getServer().overworld();
+        MockPlayer mock = MockPlayers.join(helper, name);
+        Map<BlockPos, BlockState> before = new LinkedHashMap<>();
+        blocks.forEach((pos, state) -> before.put(pos, overworld.getBlockState(pos)));
+        try {
+            blocks.forEach(overworld::setBlockAndUpdate);
+            return dieAndRespawn(helper, mock, colonySpawn(helper));
+        } finally {
+            // Out of the office before the next test of this tick looks for room in it.
+            mock.leave();
+            before.forEach(overworld::setBlockAndUpdate);
+        }
+    }
+
+    @GameTest
+    public void aCarpetOnTheSpotIsStoodOn(GameTestHelper helper) {
+        BlockPos office = office(helper);
+        ServerPlayer reborn = respawnAmong(
+                helper, "on-carpet", Map.of(office, Blocks.CARPET.red().defaultBlockState()));
+        Vec3 wanted = Vec3.atBottomCenterOf(office).add(0, 0.0625, 0);
+        expect(
+                helper,
+                reborn.position().equals(wanted),
+                "a player should stand on the carpet at %s, is at %s",
+                wanted,
+                reborn.position());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fireCobwebAndPowderSnowAreNoSpot(GameTestHelper helper) {
+        BlockPos office = office(helper);
+        for (Block hazard : List.of(Blocks.FIRE, Blocks.COBWEB, Blocks.POWDER_SNOW)) {
+            ServerPlayer reborn = respawnAmong(helper, "by-a-hazard", Map.of(office, hazard.defaultBlockState()));
+            expect(
+                    helper,
+                    reborn.getY() == office.getY() && !reborn.blockPosition().equals(office),
+                    "%s on the spot should move a player along the floor, is at %s",
+                    hazard,
+                    reborn.position());
+        }
+        helper.succeed();
+    }
+
+    /** With every spot taken the office has no answer, and vanilla's stands. */
+    @GameTest
+    public void anOfficeWithNoRoomLeavesVanillasSpawn(GameTestHelper helper) {
+        ServerLevel overworld = helper.getLevel().getServer().overworld();
+        BlockPos office = office(helper);
+        Map<BlockPos, BlockState> full = new LinkedHashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(office.offset(-2, 0, -2), office.offset(2, 0, 2))) {
+            // Only air is filled: a block with something in it has no room as it is, and would not come back whole.
+            if (overworld.getBlockState(pos).isAir()) {
+                full.put(pos.immutable(), Blocks.STONE.defaultBlockState());
+            }
+        }
+        ServerPlayer reborn = respawnAmong(helper, "no-room", full);
+        expect(
+                helper,
+                reborn.getY() > office.getY() + 1,
+                "with no room in the office a player should be where vanilla puts them, is at %s",
+                reborn.position());
+        helper.succeed();
+    }
+
+    /** A spot well clear of the office, for a world spawn somebody has moved. */
+    private static LevelData.RespawnData movedSpawn(GameTestHelper helper) {
+        return LevelData.RespawnData.of(Level.OVERWORLD, helper.absolutePos(new BlockPos(1, 1, 1)), 0f, 0f);
+    }
+
+    private static void expectInTheColumn(GameTestHelper helper, ServerPlayer player, BlockPos spawn) {
+        expect(
+                helper,
+                player.getBlockX() == spawn.getX() && player.getBlockZ() == spawn.getZ(),
+                "%s should be at the moved world spawn %s, is at %s",
+                player.getScoreboardName(),
+                spawn.toShortString(),
+                player.position());
+    }
+
+    @GameTest
+    public void aDeathAfterTheWorldSpawnMovedComesBackThere(GameTestHelper helper) {
+        LevelData.RespawnData moved = movedSpawn(helper);
+        ServerPlayer reborn = dieAndRespawn(helper, MockPlayers.join(helper, "moved-back"), moved);
+        expectInTheColumn(helper, reborn, moved.pos());
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 600)
+    public void aNewPlayerAfterTheWorldSpawnMovedArrivesThere(GameTestHelper helper) {
+        LevelData.RespawnData moved = movedSpawn(helper);
+        Supplier<Optional<MockPlayer>> arriving =
+                withSpawn(helper.getLevel().getServer(), moved, () -> MockPlayers.arrive(helper, "moved-new"));
+        AtomicReference<@Nullable MockPlayer> joined = new AtomicReference<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (joined.get() == null) {
+                        arriving.get().ifPresent(joined::set);
+                    }
+                    expect(helper, joined.get() != null, "the new player's place is still loading");
+                })
+                .thenExecute(() -> expectInTheColumn(
+                        helper, Objects.requireNonNull(joined.get()).player(), moved.pos()))
+                .thenSucceed();
+    }
+
+    @GameTest
+    public void aPlayerStandingOnTheSpotIsNotJoinedInIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos office = office(helper);
+        MockPlayer there = MockPlayers.join(server, "standing", server.overworld(), Vec3.atBottomCenterOf(office));
+        MockPlayer mock = MockPlayers.join(helper, "beside");
+        ServerPlayer reborn = dieAndRespawn(helper, mock, colonySpawn(helper));
+        Vec3 at = reborn.position();
+        there.leave();
+        mock.leave();
+        expect(
+                helper,
+                !BlockPos.containing(at).equals(office) && at.y == office.getY(),
+                "a player should not come back inside the one at %s, came back at %s",
+                office.toShortString(),
+                at);
         helper.succeed();
     }
 }

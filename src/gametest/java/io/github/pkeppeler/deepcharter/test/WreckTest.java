@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -1149,6 +1150,9 @@ public class WreckTest {
                             office.pos().toShortString(),
                             respawned[0].position());
                 }
+                if (respawned[0].getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
+                    throw failure(helper, "the crew should face the office door, faces %s", respawned[0].getYRot());
+                }
                 if (!bed.equals(respawned[0].getRespawnConfig())) {
                     throw failure(
                             helper,
@@ -1188,6 +1192,9 @@ public class WreckTest {
                             "the crew should respawn at the office %s, respawned at %s",
                             office.pos().toShortString(),
                             respawned[0].position());
+                }
+                if (respawned[0].getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
+                    throw failure(helper, "the crew should face the office door, faces %s", respawned[0].getYRot());
                 }
                 if (respawned[0].getRespawnConfig() != null) {
                     throw failure(

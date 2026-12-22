@@ -2,14 +2,19 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayerDeaths;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "spawn" for #2223: where a new player's first ten seconds happen. A real client joins a new world
@@ -69,6 +74,23 @@ public class SpawnScenario extends EvidenceScenario {
             singleplayer.getConnection().waitForChunksRender();
             hold(context);
             screenshot(context, "spawn-4-back-after-a-death");
+
+            // Three more arrive while this one still stands on the spot: does anyone block the view?
+            singleplayer.getServer().runOnServer(server -> {
+                for (int i = 1; i <= 3; i++) {
+                    CompletableFuture<Vec3> spot = ColonySpawns.firstArrival(
+                            server.overworld(), office, () -> CompletableFuture.failedFuture(new AssertionError()));
+                    server.managedBlock(spot::isDone);
+                    float door = ColonySpawns.OFFICE_DOOR.toYRot();
+                    MockPlayers.join(server, "Miner" + i, server.overworld(), spot.join(), door);
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the three others in view",
+                    client -> ClientLight.clientLevel(client).players().size() == 4);
+            hold(context);
+            screenshot(context, "spawn-5-three-more-have-arrived");
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.wreck;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -132,7 +133,8 @@ final class CrewFate {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null && office.isPresent()) {
                 Vec3 at = Vec3.atBottomCenterOf(office.get().pos());
-                player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 0f, 0f, true);
+                float door = ColonySpawns.OFFICE_DOOR.toYRot();
+                player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), door, 0f, true);
             }
         }
     }

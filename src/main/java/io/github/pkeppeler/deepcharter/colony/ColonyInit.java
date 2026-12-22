@@ -14,6 +14,7 @@ public final class ColonyInit {
         WorldFormat.init();
         WorldFormatGate.init();
         ColonyBuilder.init();
+        ColonySpawns.init();
         Conduit.init();
         FounderStatue.init();
         ColonyDisplays.init();

@@ -24,8 +24,6 @@ public abstract class FirstArrivalMixin {
                                     "Lnet/minecraft/server/level/PlayerSpawnFinder;findSpawn(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/concurrent/CompletableFuture;"))
     private static CompletableFuture<Vec3> deepcharter$arriveInTheColony(
             ServerLevel level, BlockPos worldSpawn, Operation<CompletableFuture<Vec3>> vanilla) {
-        return ColonySpawns.firstArrival(level, worldSpawn)
-                .map(CompletableFuture::completedFuture)
-                .orElseGet(() -> vanilla.call(level, worldSpawn));
+        return ColonySpawns.firstArrival(level, worldSpawn, () -> vanilla.call(level, worldSpawn));
     }
 }
