@@ -126,7 +126,18 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             screen.init(GUI_WIDTH, GUI_HEIGHT);
             String name = "W".repeat(LONG_NAME);
             screen.show(new ContractState(
-                    Role.DIRECTOR, name, List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
+                    Role.DIRECTOR,
+                    name,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    7,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             String line = screen.statusLine().getString();
             require(
                     line.startsWith("DIRECTOR OF W") && line.contains("...") && !line.contains(name),
@@ -139,19 +150,52 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     "the cut line fits the content width, '" + line + "' is " + CrtText.width(client.font, line));
             require(screen.statusLine().getString().equals(line), "the second read of the line is the same");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, true, false, Optional.empty()));
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    true,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS SHARED."),
                     "a crew member is told the outposts are shared, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, false, Optional.empty()));
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS PRIVATE."),
                     "a crew member is told the outposts are private, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.DIRECTOR, "ACME", List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
+                    Role.DIRECTOR,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    7,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
                     "a short name is left whole, got '" + screen.statusLine().getString() + "'");

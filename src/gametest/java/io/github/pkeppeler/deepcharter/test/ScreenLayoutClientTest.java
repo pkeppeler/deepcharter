@@ -857,7 +857,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.of("screen.deepcharter.contract.refused")),
+                        Optional.of("screen.deepcharter.contract.refused"),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.APPLICANT,
                         name,
@@ -869,7 +870,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty()),
+                        Optional.empty(),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.CREW,
                         name,
@@ -881,7 +883,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty()),
+                        Optional.empty(),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.DIRECTOR,
                         name,
@@ -893,7 +896,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         total,
                         false,
                         false,
-                        Optional.empty()));
+                        Optional.empty(),
+                        ContractState.Crew.NONE));
     }
 
     /**

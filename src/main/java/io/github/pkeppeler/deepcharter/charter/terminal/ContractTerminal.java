@@ -11,8 +11,10 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -24,13 +26,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
 
 /**
  * The contract terminal (lore canon section 8): the one terminal that never went dark. It is always online and any player may
  * use it, charter or not, because a player with no charter founds one here. A player can found a charter, join one,
- * revive a dormant one they were once a member of, answer an application or turn approval on and off as Director, and
- * leave. Every action goes through {@link Charters}, the same calls as the operator commands.
+ * revive a dormant one they were once a member of, answer an application, remove a crew member or turn approval on and
+ * off as Director, and leave. Every action goes through {@link Charters}, the same calls as the operator commands.
  *
  * <p>The block is {@code deepcharter:contract_terminal} ({@link #TYPE}). The colony places it at its plinth.
  *
@@ -51,6 +52,15 @@ public final class ContractTerminal {
                     listener.onPushed(player, state);
                 }
             });
+
+    /**
+     * Directors who pressed a removal once. Forgotten when the server stops and when they open the terminal again; a
+     * lapsed one is ignored.
+     */
+    private static final Map<UUID, Armed> ARMED = new HashMap<>();
+
+    /** A first press on a removal: of whom, from which charter and when, so the second removes nobody else. */
+    private record Armed(UUID target, CharterId charter, long at) {}
 
     static {
         TerminalActions.register(
@@ -87,6 +97,7 @@ public final class ContractTerminal {
             }
             return refusal;
         });
+        TerminalActions.register(TYPE, ContractActions.REMOVE, ContractTerminal::remove);
         TerminalActions.register(TYPE, ContractActions.SHARE_OUTPOSTS, context -> setOutpostsShared(context, true));
         TerminalActions.register(TYPE, ContractActions.KEEP_OUTPOSTS, context -> setOutpostsShared(context, false));
         TerminalActions.register(TYPE, ContractActions.REQUIRE_APPROVAL, context -> setOpen(context, false));
@@ -116,6 +127,78 @@ public final class ContractTerminal {
 
     /** Loads the class, which registers the terminal and its actions. */
     static void register() {}
+
+    /** Forgets a first press of {@code director} on a removal. */
+    static void disarm(UUID director) {
+        ARMED.remove(director);
+    }
+
+    static void disarmAll() {
+        ARMED.clear();
+    }
+
+    /** Makes {@code director}'s armed removal {@code ticks} older, as if they had waited. */
+    // test-seam: a test that works within one tick stands in for the wait before the second press
+    public static void ageArming(UUID director, long ticks) {
+        ARMED.computeIfPresent(director, (id, armed) -> new Armed(armed.target(), armed.charter(), armed.at() - ticks));
+    }
+
+    private static Optional<Component> remove(TerminalAction.Context context) {
+        MinecraftServer server = context.server();
+        UUID director = context.player().getUUID();
+        Optional<Charter> charter = Charters.charterOfOrThrow(server, director).filter(own -> own.isDirector(director));
+        if (charter.isEmpty()) {
+            return report(context, Optional.of(CharterRefusal.NOT_THE_DIRECTOR));
+        }
+        Optional<UUID> target =
+                nameArg(context).flatMap(name -> onlyNamed(server, charter.get().crew(), name));
+        if (target.isEmpty()) {
+            return report(context, Optional.of(CharterRefusal.NOT_YOUR_CREW));
+        }
+        long now = server.overworld().getGameTime();
+        Armed armed = ARMED.get(director);
+        if (armed == null
+                || !armed.target().equals(target.get())
+                || !armed.charter().equals(charter.get().id())
+                || now - armed.at() > ContractState.ARM_WINDOW_TICKS) {
+            ARMED.put(director, new Armed(target.get(), charter.get().id(), now));
+            refresh(server, director);
+            return Optional.empty();
+        }
+        // The second click of a double click is not a confirmation.
+        if (now - armed.at() < ContractState.CONFIRM_DELAY_TICKS) {
+            return Optional.empty();
+        }
+        ARMED.remove(director);
+        String removed = Charters.displayName(server, target.get());
+        Optional<Component> refusal = report(context, Charters.remove(server, director, target.get()));
+        if (refusal.isEmpty()) {
+            context.player()
+                    .sendSystemMessage(Component.translatable(
+                            "message.deepcharter.charter.removed_by_you",
+                            removed,
+                            charter.get().name()));
+        }
+        return refusal;
+    }
+
+    /** The crew of {@code charter} as its Director is shown it, with the removal they have armed if it still stands. */
+    private static ContractState.Crew crewOf(MinecraftServer server, Charter charter, UUID director) {
+        List<String> names = charter.crew().stream()
+                .map(member -> Charters.displayName(server, member))
+                .toList();
+        Armed armed = ARMED.get(director);
+        if (armed != null
+                && armed.charter().equals(charter.id())
+                && charter.crew().contains(armed.target())) {
+            long left = ContractState.ARM_WINDOW_TICKS - (server.overworld().getGameTime() - armed.at());
+            if (left > 0) {
+                return new ContractState.Crew(
+                        names, Optional.of(Charters.displayName(server, armed.target())), (int) left);
+            }
+        }
+        return new ContractState.Crew(names, Optional.empty(), 0);
+    }
 
     private static Optional<String> nameArg(TerminalAction.Context context) {
         return context.args().getString(ContractActions.NAME_KEY);
@@ -179,10 +262,14 @@ public final class ContractTerminal {
         if (name.isEmpty() || charter.isEmpty()) {
             return Optional.empty();
         }
-        List<UUID> matches = charter.get().applications().stream()
-                .filter(applicant -> displayName(context.server(), applicant).equals(name.get()))
+        return onlyNamed(context.server(), charter.get().applications(), name.get());
+    }
+
+    /** The one player of {@code players} with this name. Two with one name: none, so nobody answers or removes the wrong one. */
+    private static Optional<UUID> onlyNamed(MinecraftServer server, List<UUID> players, String name) {
+        List<UUID> matches = players.stream()
+                .filter(player -> Charters.displayName(server, player).equals(name))
                 .toList();
-        // Two applicants with one name: refuse, so the Director never answers the wrong one.
         return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 
@@ -230,10 +317,11 @@ public final class ContractTerminal {
                         0,
                         charter.outpostsShared(),
                         charter.open(),
-                        Optional.empty());
+                        Optional.empty(),
+                        ContractState.Crew.NONE);
             }
             List<String> applicants = charter.applications().stream()
-                    .map(applicant -> displayName(server, applicant))
+                    .map(applicant -> Charters.displayName(server, applicant))
                     .limit(ContractTerminalTuning.DEFAULT.applicantRows())
                     .toList();
             return new ContractState(
@@ -247,7 +335,8 @@ public final class ContractTerminal {
                     charter.applications().size(),
                     charter.outpostsShared(),
                     charter.open(),
-                    Optional.empty());
+                    Optional.empty(),
+                    crewOf(server, charter, player));
         }
         Optional<Charter> applied = CharterData.get(server).applicationOf(player);
         if (applied.isPresent()) {
@@ -262,7 +351,8 @@ public final class ContractTerminal {
                     0,
                     false,
                     false,
-                    Optional.empty());
+                    Optional.empty(),
+                    ContractState.Crew.NONE);
         }
         List<ContractState.Listing> joinable = Charters.allOrThrow(server).stream()
                 .filter(charter -> !charter.dormant())
@@ -283,7 +373,8 @@ public final class ContractTerminal {
                 0,
                 false,
                 false,
-                Optional.empty());
+                Optional.empty(),
+                ContractState.Crew.NONE);
     }
 
     private static List<String> names(MinecraftServer server, Predicate<Charter> wanted) {
@@ -305,19 +396,6 @@ public final class ContractTerminal {
                 send(online, state);
             }
         }
-    }
-
-    /** A player's name: the online one, else the server's cache of names, else the start of the id, which nobody can mistake for a name. */
-    static String displayName(MinecraftServer server, UUID player) {
-        ServerPlayer online = server.getPlayerList().getPlayer(player);
-        if (online != null) {
-            return online.getGameProfile().name();
-        }
-        return server.services()
-                .nameToIdCache()
-                .get(player)
-                .map(NameAndId::name)
-                .orElseGet(() -> player.toString().substring(0, 8));
     }
 
     @FunctionalInterface

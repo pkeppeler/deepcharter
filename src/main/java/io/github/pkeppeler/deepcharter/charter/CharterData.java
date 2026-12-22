@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.charter;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -32,25 +34,43 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 5 adds what it owes the Company (#2196). 4 adds whether a charter is open, joined without approval (#2197). 3
-     * adds whether its outposts are open to other charters (#752). 2 adds its former members (#168). Versions 1 to 4
+     * 6 adds the removals a player is still to be told of (#2213). 5 adds what it owes the Company (#2196). 4 adds whether a charter is open, joined without approval (#2197). 3
+     * adds whether its outposts are open to other charters (#752). 2 adds its former members (#168). Versions 1 to 5
      * are still read: their charters start with no former members (before 2), with their outposts closed (before 3) and
-     * asking for approval.
+     * asking for approval, and no removal waits to be told (before 6).
      */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
 
     private static final int FIRST_VERSION = 1;
     private static final int SECOND_VERSION = 2;
     private static final int THIRD_VERSION = 3;
     private static final int FOURTH_VERSION = 4;
+    private static final int FIFTH_VERSION = 5;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "charters");
-    private static final MapCodec<List<Charter>> BODY = Charter.CODEC.listOf().fieldOf("charters");
+    private static final MapCodec<Body> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                    Charter.CODEC.listOf().fieldOf("charters").forGetter(Body::charters),
+                    // Absent before version 6: nobody had been removed.
+                    Removal.CODEC
+                            .listOf()
+                            .optionalFieldOf("removals", List.of())
+                            .forGetter(Body::removals))
+            .apply(instance, Body::new));
     // Older versions have the same body minus the fields added since ("former_members", "outposts_shared", "open",
-    // "debt"): Charter.CODEC reads each as empty or false, so the one body codec reads them all.
-    private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC = Versioned.codec(
+    // "debt", "removals"): each reads as empty or false, so the one body codec reads them all.
+    private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(
             VERSION,
             BODY,
-            Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY, FOURTH_VERSION, BODY));
+            Map.of(
+                    FIRST_VERSION,
+                    BODY,
+                    SECOND_VERSION,
+                    BODY,
+                    THIRD_VERSION,
+                    BODY,
+                    FOURTH_VERSION,
+                    BODY,
+                    FIFTH_VERSION,
+                    BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<CharterData> CODEC = VERSIONED_CODEC.xmap(CharterData::new, CharterData::versioned);
@@ -59,17 +79,39 @@ public final class CharterData extends SavedData {
     public static final SavedDataType<CharterData> TYPE =
             new SavedDataType<>(ID, CharterData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
-    private final SavedState<Map<CharterId, Charter>> state;
+    private final SavedState<Saved> state;
 
-    public CharterData() {
-        this.state = SavedState.fresh(ID, VERSION, new LinkedHashMap<>());
+    /**
+     * A player removed from a charter while they were away, who has not been told yet.
+     *
+     * @param player who was removed
+     * @param charter the charter they were removed from
+     * @param director who removed them
+     */
+    public record Removal(UUID player, CharterId charter, UUID director) {
+        static final Codec<Removal> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(Removal::player),
+                        CharterId.CODEC.fieldOf("charter").forGetter(Removal::charter),
+                        UUIDUtil.CODEC.fieldOf("director").forGetter(Removal::director))
+                .apply(instance, Removal::new));
     }
 
-    private CharterData(Versioned<List<Charter>> loaded) {
-        this.state = SavedState.load(ID, VERSION, loaded, charters -> {
+    private record Body(List<Charter> charters, List<Removal> removals) {}
+
+    /** The live form: charters by id, and the untold removals by player. */
+    private record Saved(Map<CharterId, Charter> charters, Map<UUID, Removal> removals) {}
+
+    public CharterData() {
+        this.state = SavedState.fresh(ID, VERSION, new Saved(new LinkedHashMap<>(), new LinkedHashMap<>()));
+    }
+
+    private CharterData(Versioned<Body> loaded) {
+        this.state = SavedState.load(ID, VERSION, loaded, body -> {
             Map<CharterId, Charter> byId = new LinkedHashMap<>();
-            charters.forEach(charter -> byId.put(charter.id(), charter));
-            return byId;
+            body.charters().forEach(charter -> byId.put(charter.id(), charter));
+            Map<UUID, Removal> byPlayer = new LinkedHashMap<>();
+            body.removals().forEach(removal -> byPlayer.put(removal.player(), removal));
+            return new Saved(byId, byPlayer);
         });
     }
 
@@ -78,12 +120,14 @@ public final class CharterData extends SavedData {
         return server.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    private Versioned<List<Charter>> versioned() {
-        return state.versioned(charters -> List.copyOf(charters.values()));
+    private Versioned<Body> versioned() {
+        return state.versioned(saved -> new Body(
+                List.copyOf(saved.charters().values()),
+                List.copyOf(saved.removals().values())));
     }
 
     private Map<CharterId, Charter> readable() {
-        return state.orThrow();
+        return state.orThrow().charters();
     }
 
     /** False (logged once) when the saved charters are of a version this build cannot read: every other method then throws. */
@@ -241,6 +285,37 @@ public final class CharterData extends SavedData {
             return Optional.empty();
         }
         return Optional.of(CharterRefusal.NOT_ON_A_CHARTER);
+    }
+
+    /**
+     * The Director of {@code director}'s charter takes {@code target} off its crew, which changes what {@link #leave}
+     * would. Only the Director may, and only a crew member: never themselves, and an applicant is turned down instead.
+     */
+    public Optional<CharterRefusal> remove(UUID director, UUID target) {
+        Optional<Charter> charter = charterOf(director).filter(found -> found.isDirector(director));
+        if (charter.isEmpty()) {
+            return Optional.of(CharterRefusal.NOT_THE_DIRECTOR);
+        }
+        if (!charter.get().crew().contains(target)) {
+            return Optional.of(CharterRefusal.NOT_YOUR_CREW);
+        }
+        replace(charter.get().withoutPlayer(target));
+        return Optional.empty();
+    }
+
+    /** Keeps a removal to be told when its player next joins; a later one for the same player takes its place. */
+    void noteRemoval(Removal removal) {
+        state.orThrow().removals().put(removal.player(), removal);
+        setDirty();
+    }
+
+    /** The removal {@code player} is still to be told of, which is forgotten here: it is told once. */
+    Optional<Removal> takeRemoval(UUID player) {
+        Removal removal = state.orThrow().removals().remove(player);
+        if (removal != null) {
+            setDirty();
+        }
+        return Optional.ofNullable(removal);
     }
 
     /** Adds {@code amount}, which must be positive, to the account. A deposit that would pass {@code Long.MAX_VALUE} is refused. */

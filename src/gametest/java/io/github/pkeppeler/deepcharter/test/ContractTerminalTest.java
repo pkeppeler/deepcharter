@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -12,16 +13,21 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState.Role;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -30,8 +36,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -737,6 +747,267 @@ public class ContractTerminalTest {
                     cap,
                     seen.revivable().size(),
                     seen.revivableCount());
+        }
+        helper.succeed();
+    }
+
+    /** A charter founded at the terminal at {@code pos} by a new mock Director, with {@code crew} joined to it. */
+    private record Crewed(MockPlayer director, List<MockPlayer> crew, String name, CharterId id) {}
+
+    private static Crewed crewed(GameTestHelper helper, BlockPos pos, String... crew) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = visitor(helper, "Boss", pos);
+        String charter = uniqueName("Removals");
+        expectDone(helper, Terminals.act(director.player(), pos, ContractActions.FOUND, name(charter)), "founding");
+        CharterId id = Charters.findByName(server, charter).orElseThrow().id();
+        List<MockPlayer> members = new ArrayList<>();
+        for (String member : crew) {
+            MockPlayer joiner = visitor(helper, member, pos);
+            expectDone(helper, Terminals.act(joiner.player(), pos, ContractActions.APPLY, name(charter)), "joining");
+            members.add(joiner);
+        }
+        return new Crewed(director, List.copyOf(members), charter, id);
+    }
+
+    private static Optional<TerminalRefusal> pressRemove(MockPlayer by, BlockPos pos, String target) {
+        return Terminals.act(by.player(), pos, ContractActions.REMOVE, name(target));
+    }
+
+    /** Both presses, the second after the wait. */
+    private static Optional<TerminalRefusal> removeTwice(MockPlayer by, BlockPos pos, String target) {
+        Optional<TerminalRefusal> first = pressRemove(by, pos, target);
+        if (first.isPresent()) {
+            return first;
+        }
+        ContractTerminal.ageArming(by.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        return pressRemove(by, pos, target);
+    }
+
+    private static boolean onCrew(MinecraftServer server, CharterId id, MockPlayer player) {
+        return Charters.findOrThrow(server, id)
+                .orElseThrow()
+                .crew()
+                .contains(player.player().getUUID());
+    }
+
+    private static long chatLines(MockPlayer player, String... containing) {
+        return player.chatMessages().stream()
+                .map(Component::getString)
+                .filter(line -> Arrays.stream(containing).allMatch(line::contains))
+                .count();
+    }
+
+    @GameTest
+    public void theDirectorRemovesACrewMemberWithASecondPressAfterAMoment(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        Crewed crewed = crewed(helper, pos, "Removed");
+        MockPlayer director = crewed.director();
+        MockPlayer member = crewed.crew().getFirst();
+        Charters.spendOnDebt(server, crewed.id(), 700);
+        Charters.deposit(server, crewed.id(), 50);
+
+        expectDone(helper, pressRemove(director, pos, "Removed"), "the first press");
+        ContractState armed = state(server, director.player());
+        if (!onCrew(server, crewed.id(), member)
+                || !armed.crew().armed().equals(Optional.of("Removed"))
+                || !armed.crew().confirmLocked()) {
+            throw failure(helper, "one press should remove nobody and arm the removal, got %s", armed.crew());
+        }
+        expectDone(helper, pressRemove(director, pos, "Removed"), "a second press at once");
+        if (!onCrew(server, crewed.id(), member)) {
+            throw failure(helper, "a second press within a second should be ignored");
+        }
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        expectDone(helper, pressRemove(director, pos, "Removed"), "the second press");
+        Charter after = Charters.findOrThrow(server, crewed.id()).orElseThrow();
+        if (after.onRoster(member.player().getUUID())
+                || !after.formerMember(member.player().getUUID())
+                || after.debt() != 700
+                || after.account() != 50) {
+            throw failure(helper, "removing should be as leaving, and leave the money and debt, got %s", after);
+        }
+        expectRole(helper, server, member.player(), Role.NONE, "the removed player");
+        if (!state(server, director.player()).crew().equals(ContractState.Crew.NONE)) {
+            throw failure(helper, "the Director's crew list should be empty and unarmed");
+        }
+        helper.runAfterDelay(2, () -> {
+            if (chatLines(member, "Boss removed you from " + crewed.name()) != 1) {
+                throw failure(helper, "the removed player should read who did it once, got %s", member.chatMessages());
+            }
+            if (chatLines(director, "You removed Removed") != 1) {
+                throw failure(helper, "the Director should read that it is done, got %s", director.chatMessages());
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void aStaleScreenOrTheWrongPlayerRemovesNobodyElse(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        Crewed crewed = crewed(helper, pos, "Alpha", "Bravo", "Charlie");
+        MockPlayer director = crewed.director();
+        MockPlayer alpha = crewed.crew().get(0);
+        MockPlayer bravo = crewed.crew().get(1);
+        MockPlayer charlie = crewed.crew().get(2);
+
+        expectRefused(helper, pressRemove(bravo, pos, "Charlie"), "a crew member removing another");
+        expectRefused(helper, pressRemove(director, pos, "Boss"), "the Director removing themselves");
+        expectRefused(helper, pressRemove(director, pos, "Nobody"), "removing a stranger");
+
+        // A first press on one name is no first press on another.
+        expectDone(helper, pressRemove(director, pos, "Alpha"), "arming Alpha");
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        expectDone(helper, pressRemove(director, pos, "Bravo"), "a press on Bravo");
+        if (!onCrew(server, crewed.id(), alpha) || !onCrew(server, crewed.id(), bravo)) {
+            throw failure(helper, "a press on another name should remove nobody");
+        }
+
+        // A lapsed press arms again.
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.ARM_WINDOW_TICKS + 1);
+        expectDone(helper, pressRemove(director, pos, "Bravo"), "a press after the window");
+        if (!onCrew(server, crewed.id(), bravo)) {
+            throw failure(helper, "a lapsed first press should not count");
+        }
+
+        // The armed member leaves first: the second press is refused and the next row is not taken in their place.
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        Charters.leave(server, bravo.player().getUUID());
+        expectRefused(helper, pressRemove(director, pos, "Bravo"), "confirming a member who has left");
+        if (!onCrew(server, crewed.id(), alpha) || !onCrew(server, crewed.id(), charlie)) {
+            throw failure(helper, "a stale confirm should remove nobody else");
+        }
+
+        // Opening the terminal afresh forgets the first press.
+        expectDone(helper, pressRemove(director, pos, "Charlie"), "arming Charlie");
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        expectDone(helper, Terminals.open(director.player(), pos), "opening the terminal again");
+        expectDone(helper, pressRemove(director, pos, "Charlie"), "a press after reopening");
+        if (!onCrew(server, crewed.id(), charlie)) {
+            throw failure(helper, "a reopened screen should need two presses again");
+        }
+
+        // The Director changed: the old one's confirm does nothing.
+        ContractTerminal.ageArming(director.player().getUUID(), ContractState.CONFIRM_DELAY_TICKS);
+        Charters.leave(server, director.player().getUUID());
+        expectRefused(helper, pressRemove(director, pos, "Charlie"), "the former Director confirming");
+        if (!onCrew(server, crewed.id(), charlie)) {
+            throw failure(helper, "a former Director removes nobody");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aMemberRemovedWhileAwayIsToldOnceWhenTheyNextJoin(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        Crewed crewed = crewed(helper, pos, "Away");
+        MockPlayer member = crewed.crew().getFirst();
+        UUID id = member.player().getUUID();
+        server.services().nameToIdCache().add(new NameAndId(id, "Away"));
+        member.leave();
+
+        expectDone(helper, removeTwice(crewed.director(), pos, "Away"), "removing an offline member");
+        if (Charters.findOrThrow(server, crewed.id()).orElseThrow().onRoster(id)) {
+            throw failure(helper, "an offline member should be removed");
+        }
+        MockPlayer back = MockPlayers.join(helper, "Away", id);
+        helper.runAfterDelay(2, () -> {
+            if (chatLines(back, "Boss removed you from " + crewed.name()) != 1) {
+                throw failure(helper, "the removed player should be told on joining, got %s", back.chatMessages());
+            }
+            back.leave();
+            MockPlayer again = MockPlayers.join(helper, "Away", id);
+            helper.runAfterDelay(2, () -> {
+                if (chatLines(again, "removed you") != 0) {
+                    throw failure(helper, "the removal is told once, got %s", again.chatMessages());
+                }
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest
+    public void aSeatedMemberKeepsTheirSeatAsALeaverDoesAndCannotBoardAgain(GameTestHelper helper) {
+        BlockPos pos = place(helper);
+        Crewed crewed = crewed(helper, pos, "Rider");
+        ServerPlayer rider = crewed.crew().getFirst().player();
+        PodEntity pod = Objects.requireNonNull(PodRegistry.POD.create(helper.getLevel(), EntitySpawnReason.TRIGGERED));
+        pod.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 4))));
+        pod.setNoGravity(true);
+        PodComponents.register(pod, crewed.id());
+        helper.getLevel().addFreshEntity(pod);
+        if (!rider.startRiding(pod)) {
+            throw failure(helper, "a crew member should board the charter's Mole");
+        }
+
+        expectDone(helper, removeTwice(crewed.director(), pos, "Rider"), "removing a seated member");
+        if (rider.getVehicle() != pod) {
+            throw failure(helper, "a removed member is not thrown out of their seat, deep down or anywhere");
+        }
+        rider.stopRiding();
+        if (rider.startRiding(pod)) {
+            throw failure(helper, "a removed member should not board the charter's Mole again");
+        }
+        pod.discard();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theJoinNoticeReadsForAnApprovalAndForABulkSignOn(GameTestHelper helper) {
+        BlockPos pos = place(helper);
+        Crewed crewed = crewed(helper, pos);
+        MockPlayer director = crewed.director();
+        requireApproval(helper, director.player(), pos);
+        List<MockPlayer> hopefuls = new ArrayList<>();
+        for (String hopeful : List.of("Approved", "Bulkone", "Bulktwo")) {
+            MockPlayer applicant = visitor(helper, hopeful, pos);
+            expectDone(
+                    helper,
+                    Terminals.act(applicant.player(), pos, ContractActions.APPLY, name(crewed.name())),
+                    "applying");
+            hopefuls.add(applicant);
+        }
+        expectDone(
+                helper, Terminals.act(director.player(), pos, ContractActions.APPROVE, name("Approved")), "approving");
+        expectDone(
+                helper,
+                Terminals.act(director.player(), pos, ContractActions.OPEN_SIGNING, new CompoundTag()),
+                "turning approval off");
+        helper.runAfterDelay(2, () -> {
+            for (MockPlayer joiner : hopefuls) {
+                String who = joiner.player().getGameProfile().name();
+                if (chatLines(joiner, "Signed on with " + crewed.name()) != 1
+                        || chatLines(director, who + " signed on with " + crewed.name()) != 1) {
+                    throw failure(
+                            helper,
+                            "%s and the Director should each read one join line, got %s and %s",
+                            who,
+                            joiner.chatMessages(),
+                            director.chatMessages());
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void anUntoldRemovalIsSavedAndOlderDataHasNone(GameTestHelper helper) {
+        CharterData data = new CharterData();
+        UUID director = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        CharterId id = CharterId.random();
+        data.found(director, "Kept", id);
+        data.signOn(member, id);
+        CompoundTag saved = (CompoundTag)
+                CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        CompoundTag older = saved.copy();
+        older.putInt("version", 5);
+        older.remove("removals");
+        CharterData read = CharterData.CODEC.parse(NbtOps.INSTANCE, older).getOrThrow();
+        if (!read.isReadable() || read.charterOf(member).isEmpty()) {
+            throw failure(helper, "version 5 should still be read, got %s", older);
         }
         helper.succeed();
     }

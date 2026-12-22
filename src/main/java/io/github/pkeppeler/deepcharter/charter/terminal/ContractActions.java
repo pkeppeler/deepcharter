@@ -15,6 +15,11 @@ public final class ContractActions {
     public static final Identifier APPROVE = id("charter_approve");
     /** As Director, turn down the applicant named {@code args.name}. */
     public static final Identifier DENY = id("charter_deny");
+    /**
+     * As Director, remove the crew member named {@code args.name}. The first press arms it and the second, after a
+     * moment, does it.
+     */
+    public static final Identifier REMOVE = id("charter_remove");
     /** Leave the charter, or withdraw the application. */
     public static final Identifier LEAVE = id("charter_leave");
     /** As Director, open the charter's outposts to other charters (SPEC section 11). */
