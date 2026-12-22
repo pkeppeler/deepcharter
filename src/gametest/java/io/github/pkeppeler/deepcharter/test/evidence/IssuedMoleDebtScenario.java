@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -101,7 +102,7 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
             openHangar(context, console);
             still(context, "a-wreck-and-no-money");
 
-            context.clickScreenButton("RESCUE TUG: $" + HangarTuning.DEFAULT.tugPrice());
+            context.clickScreenButton("TUG: $" + Money.format(HangarTuning.DEFAULT.tugPrice()));
             await(context, singleplayer, server -> debt(server) > 0);
             context.waitTicks(SETTLE_TICKS); // tick-wait: the new view and the account reach the screen
             still(context, "a-tug-on-debt");

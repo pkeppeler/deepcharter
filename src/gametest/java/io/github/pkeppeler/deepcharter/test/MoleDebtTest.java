@@ -254,6 +254,7 @@ public class MoleDebtTest {
 
                     tug.setPos(mole.position().add(0, 0, 4));
                     PodTowing.attach(tug, mole);
+                    expect(helper, PodTowing.isTowed(mole), "the wreck is on the tug's cable");
                     PodTowing.detach(mole);
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
                     expectDone(

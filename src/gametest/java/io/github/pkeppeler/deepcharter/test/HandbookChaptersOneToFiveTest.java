@@ -1368,11 +1368,11 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * A charter that came after the founding charter repairs no Mole: it assembles one at the hangar from four parts,
-     * and the assembly completes "Repair the Mole".
+     * A member of a charter that came after the founding charter has no Mole on record yet: taking one at the hangar
+     * completes "Get your Mole".
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aLateCharterCompletesRepairTheMoleByAssemblingOneAtTheHangar(GameTestHelper helper) {
+    public void aLateCharterCompletesGetYourMoleByTakingOneAtTheHangar(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .orElseThrow(() -> helper.assertionException("the colony was not built when the server started"));

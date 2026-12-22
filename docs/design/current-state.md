@@ -178,10 +178,8 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Bronzium | `bronzium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/bronzium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/bronzium.png` |
 | Cicatrium | `cicatrium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/cicatrium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/cicatrium.png` |
 | Crusher Gear | `crusher_gear` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/crusher_gear.png` (16x16) | **(a)** `assets/deepcharter/textures/item/crusher_gear.png` |
-| Drill Head | `drill_head` | Hangar console part | `main/hangar/HangarParts.java` | `textures/item/drill_head.png` (16x16) | **(a)** `assets/deepcharter/textures/item/drill_head.png` |
 | Dynamite | `dynamite` | Consumable | `main/repair/Consumable.java` | `textures/item/dynamite.png` (16x16) | **(a)** `assets/deepcharter/textures/item/dynamite.png` |
 | Einsteinium | `einsteinium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/einsteinium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/einsteinium.png` |
-| Fuel Injector | `fuel_injector` | Hangar console part | `main/hangar/HangarParts.java` | `textures/item/fuel_injector.png` (16x16) | **(a)** `assets/deepcharter/textures/item/fuel_injector.png` |
 | Fuel Valve | `fuel_valve` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/fuel_valve.png` (16x16) | **(a)** `assets/deepcharter/textures/item/fuel_valve.png` |
 | Goldium | `goldium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/goldium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/goldium.png` |
 | Employee Handbook | `handbook` | Handbook | `main/handbook/HandbookRegistry.java` | `textures/item/handbook.png` (16x16) | **(a)** `assets/deepcharter/textures/item/handbook.png` |
@@ -216,13 +214,11 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Reserve Fuel Tank | `reserve_fuel_tank` | Consumable | `main/repair/Consumable.java` | `textures/item/reserve_fuel_tank.png` (16x16) | **(a)** `assets/deepcharter/textures/item/reserve_fuel_tank.png` |
 | Reserve Tank | `reserve_tank` | Fuel | `main/fuel/ReserveTank.java` | `textures/item/reserve_tank.png` (16x16) | **(a)** `assets/deepcharter/textures/item/reserve_tank.png` |
 | Outpost Kit | `outpost_kit` | Outpost (used on the floor of layer 1, or of layer 3 and deeper, it builds the charter's outpost) | `main/outpost/OutpostRegistry.java` | `textures/item/outpost_kit.png` (16x16, a steel case with a hazard stripe and a brass handle) | **(a)** `assets/deepcharter/textures/item/outpost_kit.png` |
-| Rotor Hub | `rotor_hub` | Hangar console part | `main/hangar/HangarParts.java` | `textures/item/rotor_hub.png` (16x16) | **(a)** `assets/deepcharter/textures/item/rotor_hub.png` |
 | Servo Unit | `servo_unit` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/servo_unit.png` (16x16) | **(a)** `assets/deepcharter/textures/item/servo_unit.png` |
 | Silverium | `silverium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/silverium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/silverium.png` |
 | Smelter Coil | `smelter_coil` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/smelter_coil.png` (16x16) | **(a)** `assets/deepcharter/textures/item/smelter_coil.png` |
 | Socket Array | `socket_array` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/socket_array.png` (16x16) | **(a)** `assets/deepcharter/textures/item/socket_array.png` |
 | Tow Cable | `tow_cable` | Pod tool | `main/pod/PodRegistry.java` | `textures/item/tow_cable.png` (16x16) | **(a)** `assets/deepcharter/textures/item/tow_cable.png` |
-| Tread Assembly | `tread_assembly` | Hangar console part | `main/hangar/HangarParts.java` | `textures/item/tread_assembly.png` (16x16) | **(a)** `assets/deepcharter/textures/item/tread_assembly.png` |
 | Upgrade Board | `upgrade_board` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/upgrade_board.png` (16x16) | **(a)** `assets/deepcharter/textures/item/upgrade_board.png` |
 | Welding Arm | `welding_arm` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/welding_arm.png` (16x16) | **(a)** `assets/deepcharter/textures/item/welding_arm.png` |
 

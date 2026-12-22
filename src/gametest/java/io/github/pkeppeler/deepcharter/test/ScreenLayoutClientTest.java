@@ -738,7 +738,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A charter in debt (#2196): every terminal says so in the line it opens with, at the default GUI and the narrowest.
+     * A charter in debt (#2196): every terminal says so in the line it opens with, at the default GUI and the
+     * narrowest.
      */
     private static void checkInDebt(
             ClientGameTestContext context, TestSingleplayerContext world, List<String> problems) {

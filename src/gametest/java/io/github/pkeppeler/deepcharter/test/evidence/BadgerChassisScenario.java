@@ -4,10 +4,13 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.OperatorHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.BadgerWreck;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -178,12 +181,14 @@ public class BadgerChassisScenario extends EvidenceScenario {
             frame(context);
 
             openConsole(context, console);
-            hover(context, "RESTORE WRECK");
+            hover(context, "RESTORE: $");
             context.waitTicks(SETTLE_TICKS); // tick-wait: the tooltip shows after the cursor rests
             screenshot(context, "badger-restore-tooltip");
             frame(context);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(
+                            HangarTuning.DEFAULT.restoreCost(Chassis.BADGER).money()));
             context.waitTicks(10); // tick-wait: the refusal's line reaches the action bar
             context.setScreen(() -> null);
             dismissTransmission(context);
@@ -200,7 +205,9 @@ public class BadgerChassisScenario extends EvidenceScenario {
                             .getInventory()
                             .add(OreRegistry.stack(BadgerShrine.OFFERING)));
             openConsole(context, console);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(
+                            HangarTuning.DEFAULT.restoreCost(Chassis.BADGER).money()));
             ClientWait.until(
                     context,
                     "the restored pod whole in the client's world",

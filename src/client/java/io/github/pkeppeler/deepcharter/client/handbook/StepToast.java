@@ -43,6 +43,13 @@ import org.jspecify.annotations.Nullable;
  * the head names that key where it fits.
  */
 public final class StepToast implements Toast {
+    /**
+     * The step the Company does for the player: their Mole is issued as they join a charter (#2196), so a popup would
+     * ask for it and call it done at once. The chat line says it has arrived.
+     */
+    private static final Identifier GIVEN =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/meet_the_mole/repair_mole");
+
     private static final List<StepToast> PLACED = new ArrayList<>();
 
     private final List<String> lines;
@@ -125,7 +132,7 @@ public final class StepToast implements Toast {
 
     /** Shows the popup of directive {@code id} if the client's chapters list it. */
     static void show(Minecraft client, Identifier id) {
-        if (client.getConnection() == null) {
+        if (client.getConnection() == null || id.equals(GIVEN)) {
             return;
         }
         HandbookChapters.all(client.getConnection().registryAccess()).stream()
