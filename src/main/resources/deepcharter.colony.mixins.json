@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "CompanyFurnaceBlocksMixin",
-    "CompanyWorkstationBlocksMixin"
+    "CompanyWorkstationBlocksMixin",
+    "ComeBackMixin",
+    "FirstArrivalMixin"
   ],
   "injectors": {
     "defaultRequire": 1

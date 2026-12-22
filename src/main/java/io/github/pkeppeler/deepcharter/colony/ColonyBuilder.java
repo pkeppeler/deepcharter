@@ -51,8 +51,9 @@ import org.jspecify.annotations.Nullable;
  * block displays included, so a build that stopped half way and is built again does not double them.
  *
  * <p>It records the pad's centre and ground before the first block ({@link ColonySite#begin}) and marks the colony finished
- * after the last, so a build that stops half way is built again over the same pad, at the recorded ground. It then sets the
- * world spawn to the Continuity Office and the respawn radius to 0, so a new player stands in the office.
+ * after the last, so a build that stops half way is built again over the same pad, at the recorded ground. It then sets
+ * the world spawn to the Continuity Office, facing its door, and the respawn radius to 0. Vanilla would still put a
+ * player on the office roof: {@link ColonySpawns} puts them on its floor.
  */
 public final class ColonyBuilder {
     /** A block set without neighbour updates. */
@@ -114,8 +115,9 @@ public final class ColonyBuilder {
         site.get().finish();
         ColonySite.Placed placed = site.get().placed().orElseThrow();
         BlockPos office = ColonyAnchor.CONTINUITY_OFFICE.in(placed.anchors());
-        server.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, office, 0.0F, 0.0F));
-        // Players spawn within this many blocks of the world spawn: 0 keeps them in the Continuity Office.
+        server.setRespawnData(
+                LevelData.RespawnData.of(Level.OVERWORLD, office, ColonySpawns.OFFICE_DOOR.toYRot(), 0.0F));
+        // Players spawn within this many blocks of the world spawn: 0 keeps vanilla's own uses of it at the office.
         server.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, server);
         DeepCharter.LOGGER.info(
                 "Built the colony at {} in {} ms, {} ms of it grading the land round the pad; its roads laid {} blocks and"

@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest.HudShot;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -175,6 +176,7 @@ public class ClaimStrataScannerClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         tintArithmetic();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             TestServerContext server = singleplayer.getServer();
             server.runCommand("time set midnight");
             context.waitTicks(20);

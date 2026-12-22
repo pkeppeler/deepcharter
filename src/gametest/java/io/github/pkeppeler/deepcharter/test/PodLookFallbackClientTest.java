@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PodLoads;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.io.IOException;
@@ -38,6 +39,7 @@ public class PodLookFallbackClientTest implements FabricClientGameTest {
         Path pack = context.computeOnClient(
                 client -> client.getResourcePackDirectory().resolve(PACK));
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             int[] id = {0};
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

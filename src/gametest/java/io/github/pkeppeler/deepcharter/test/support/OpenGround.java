@@ -35,6 +35,15 @@ public final class OpenGround {
     private OpenGround() {}
 
     /**
+     * Puts the only player of a fresh world in the open, on a plain stone pad, facing south: for a test that stands
+     * pods, figures or terminals round the player. A player joins inside the Continuity Office (#2223), whose walls
+     * are a few blocks off.
+     */
+    public static void prepare(ClientGameTestContext context, TestServerContext server) {
+        prepare(context, server, player -> true, (x, z) -> Blocks.STONE);
+    }
+
+    /**
      * Lays the pad, moves the first player of {@code server} that {@code traveller} accepts onto it, and waits for the pad's chunks to
      * tick on the server and for the client to hold the pad. {@code floor} gives the block at the pad's column {@code x}, {@code z}
      * (world coordinates) of the floor, one block under the ground the pods stand on. Returns the floor block the traveller stands on.
