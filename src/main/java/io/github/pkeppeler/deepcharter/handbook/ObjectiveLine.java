@@ -137,7 +137,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                         ? at(
                                 server,
                                 player,
-                                key("sell_more", Money.format(price)),
+                                Component.translatable("deepcharter.objective.sell_more", Money.format(price)),
                                 Optional.of(ObjectivePlace.ORE_PROCESSOR))
                         : dig(server, player);
             }
