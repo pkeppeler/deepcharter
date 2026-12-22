@@ -173,6 +173,9 @@ public class ServiceApronTest {
                                 List.of(
                                         new Service(TerminalTypes.FUEL_PUMP, pump),
                                         new Service(TerminalTypes.ORE_PROCESSOR, processor),
+                                        new Service(
+                                                TerminalTypes.UPGRADE_TERMINAL,
+                                                TestColony.anchor(colony, ColonyAnchor.UPGRADE_TERMINAL)),
                                         new Service(TerminalTypes.REPAIR_STATION, station)));
                         phase[0] = Phase.CUED;
                     }
@@ -260,7 +263,7 @@ public class ServiceApronTest {
     }
 
     /**
-     * Whether the cue of #1880 has come: the moment the Mole came to rest the action bar named the three service
+     * Whether the cue of #1880 has come: the moment the Mole came to rest the action bar named the four
      * terminals left to right as the pilot sees them, the confirm tone played, and chat said how to open one. False
      * until the action bar line arrives; the chat and the tone lag it by a tick.
      */
@@ -274,8 +277,8 @@ public class ServiceApronTest {
         List<List<String>> names = names(lines.getFirst());
         expect(
                 helper,
-                names.equals(List.of(List.of(PUMP, PROCESSOR, STATION))),
-                "the cue should name the pump, the processor and the repair station left to right, named %s",
+                names.equals(List.of(List.of(PUMP, PROCESSOR, UPGRADE, STATION))),
+                "the cue should name the apron's four terminals left to right, named %s",
                 names);
         expect(
                 helper,
