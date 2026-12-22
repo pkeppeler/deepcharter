@@ -48,6 +48,11 @@ import net.minecraft.resources.Identifier;
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
  * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230)
+ * @param jobSiteEast      blocks east of the pad's centre of the first tow's chamber (#2204), in the dig yard
+ * @param jobSiteSouth     blocks south of the pad's centre of the chamber
+ * @param jobRowsDown      rows under the top of layer 1 of the chamber's floor: in the Stone Benches, its middle zone
+ * @param jobBounty        what bringing the wreck home pays a charter, in dollars: two layer 1 runs, more than a
+ *                         tier 1 part and under a tier 2
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -59,7 +64,11 @@ public record HangarTuning(
         long repaintPrice,
         int dockSettleTicks,
         double deliveryRadius,
-        int spareBiofuel) {
+        int spareBiofuel,
+        int jobSiteEast,
+        int jobSiteSouth,
+        int jobRowsDown,
+        long jobBounty) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -79,7 +88,11 @@ public record HangarTuning(
             25,
             40,
             64,
-            4);
+            4,
+            -34,
+            -18,
+            71,
+            250);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}

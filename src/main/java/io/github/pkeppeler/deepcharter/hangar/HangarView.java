@@ -15,8 +15,9 @@ import net.minecraft.network.codec.StreamCodec;
  * 0
  *                          unless {@code mole} is {@link MoleState#WRECKED}
  * @param paint             what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
+ * @param job               where the viewer's charter stands with the first tow (#2204)
  */
-public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) implements TerminalFeature {
+public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, Job job) implements TerminalFeature {
     /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
     public static final int ARM_WINDOW_TICKS = 600;
 
@@ -33,7 +34,7 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) i
      * the server's first view arrives.
      */
     public static HangarView noMole(PaintOffer paint) {
-        return new HangarView(MoleState.NONE, 0, paint);
+        return new HangarView(MoleState.NONE, 0, paint, Job.NONE);
     }
 
     /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
@@ -50,6 +51,34 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) i
         FREE,
         /** A repaint, at {@code HangarTuning#repaintPrice}. */
         REPAINT
+    }
+
+    /**
+     * Where the charter stands with the first tow.
+     *
+     * @param state what the console says of it
+     * @param depth how far down the wreck lies, in metres
+     * @param freeTug the next tug is the job's free one
+     */
+    public record Job(JobState state, int depth, boolean freeTug) {
+        /** No job to show: done, or no world to lay it in. */
+        public static final Job NONE = new Job(JobState.NONE, 0, false);
+
+        static final StreamCodec<ByteBuf, Job> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.idMapper(ordinal -> JobState.values()[ordinal], JobState::ordinal),
+                Job::state,
+                ByteBufCodecs.VAR_INT,
+                Job::depth,
+                ByteBufCodecs.BOOL,
+                Job::freeTug,
+                Job::new);
+    }
+
+    public enum JobState {
+        NONE,
+        OFFERED,
+        /** The wreck lies out there, or is on its way. */
+        TAKEN
     }
 
     /** Where a player's one Mole stands, for the screen's status line. */
@@ -70,6 +99,8 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) i
             // values()[ordinal] throws on a place no offer has: the wire refuses it, as the paint codecs do.
             ByteBufCodecs.idMapper(ordinal -> PaintOffer.values()[ordinal], PaintOffer::ordinal),
             HangarView::paint,
+            Job.STREAM_CODEC,
+            HangarView::job,
             HangarView::new);
 
     public HangarView {

@@ -694,7 +694,7 @@ public class ColonyRoadTest {
     }
 
     /** The layout file as the server's data holds it, for the fields the game itself does not read. */
-    private static JsonObject layoutFile(GameTestHelper helper) {
+    static JsonObject layoutFile(GameTestHelper helper) {
         try (Reader reader = helper.getLevel()
                 .getServer()
                 .getResourceManager()

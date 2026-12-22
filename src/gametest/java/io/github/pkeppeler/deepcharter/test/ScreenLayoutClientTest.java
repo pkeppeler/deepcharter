@@ -200,7 +200,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
-                HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
+                HangarTerminal.TYPE,
+                new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -1065,7 +1066,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
         for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
-            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer);
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer, HangarView.Job.NONE);
             PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
             cases.add(new Case(
                     "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),

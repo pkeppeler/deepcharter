@@ -55,11 +55,12 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
 
     /** A write-off armed past its confirm delay, so the button takes presses and the terms stay up for the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
-            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD),
+            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE),
             new HangarView(
                     HangarView.MoleState.WRECKED,
                     HangarView.ARM_WINDOW_TICKS - HangarView.CONFIRM_DELAY_TICKS,
-                    HangarView.PaintOffer.NO_POD));
+                    HangarView.PaintOffer.NO_POD,
+                    HangarView.Job.NONE));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -134,8 +135,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         TerminalView shop = new TerminalView(
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(
-                        new HangarView(HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE)),
+                Optional.<TerminalFeature>of(new HangarView(
+                        HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
                 List.of(),
                 new PodChoice(List.of(pod), Optional.of(pod.id())));
         for (int[] size : SIZES) {

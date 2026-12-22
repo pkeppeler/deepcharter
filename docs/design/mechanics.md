@@ -4122,3 +4122,15 @@ A default build is not harder than on main: the hint and the handbook page only 
 **Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
 
 **Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+
+## The first tow (#2204, A)
+
+**Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.
+
+**The job.** The hangar offers it once to each charter, in one line with one press. A wrecked Mole lies in a lamplit chamber 199 m under the dig yard, in the Stone Benches. The player drills down in their own Mole, flies up for the free tug, brings it down the same bore, gets out, hooks tug then wreck, and climbs home. Each step is told at the moment it is reached: on taking the job, on reaching the wreck, on hooking it. Docking is the tug's own line.
+
+**Trade-offs.** The trip is calm: no hazard is in the column, nothing hunts there, and the tug comes home with over half its tank. It costs the time of two trips down. The $250 is about two layer 1 runs.
+
+**Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSiteEast`, `jobSiteSouth`.
+
+**Open.** The handbook and the objective line do not speak of the job yet (#2202 owns both). A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.

@@ -79,7 +79,7 @@
   "item.deepcharter.fuse": "Gate Fuse",
   "item.deepcharter.pay_office_fuse": "Pay Office Fuse",
   "item.deepcharter.stalk_meal": "Stalk Mash",
-  "message.deepcharter.building.pay_office.shut": "Shut: needs its fuse. The upgrade terminal sells one",
+  "message.deepcharter.building.pay_office.shut": "Shut: its fuse is on the wreck job at the hangar",
   "message.deepcharter.building.pay_office.woke": "%s powered the Pay Office: the Company Store is open",
   "message.deepcharter.power.carrying": "You already carry a fuse",
   "message.deepcharter.power.no_fuse": "No fuse in the breaker. There is one in the box beside it",

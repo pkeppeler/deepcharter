@@ -118,6 +118,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
+        TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
         PodPick.register(TYPE);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
@@ -152,7 +153,8 @@ public final class HangarTerminal {
         return new HangarView(
                 moleState(data.get(), player.getUUID()),
                 armedTicksLeft(player, slot, server.overworld().getGameTime()),
-                paint);
+                paint,
+                TowJob.view(server, charter.get()));
     }
 
     private static HangarView.MoleState moleState(HangarData data, UUID player) {
@@ -244,7 +246,8 @@ public final class HangarTerminal {
         if (data.get().tugOf(context.player().getUUID()).isPresent()) {
             return refuse("tug_out");
         }
-        long price = HangarTuning.DEFAULT.tugPrice();
+        boolean free = TowJob.owesTug(server, charter.id());
+        long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
         if (slot.isEmpty()) {
@@ -266,13 +269,19 @@ public final class HangarTerminal {
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
-        buyOnDebt(server, context.player(), charter, price, "tug");
+        if (free) {
+            TowJob.useFreeTug(server, charter.id());
+        } else {
+            buyOnDebt(server, context.player(), charter, price, "tug");
+        }
         data.get().holdTug(context.player().getUUID(), tug.getUUID());
+        String serial = PodComponents.registration(tug).orElseThrow().serial();
+        // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free
         context.player()
-                .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.tug_bought",
-                        PodComponents.registration(tug).orElseThrow().serial(),
-                        Money.format(price)));
+                .sendOverlayMessage(
+                        free
+                                ? Component.translatable("deepcharter.hangar.tug_free", serial)
+                                : Component.translatable("deepcharter.hangar.tug_bought", serial, Money.format(price)));
         return Optional.empty();
     }
 
