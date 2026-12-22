@@ -36,8 +36,6 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class SpecSheets {
     private static final String KEY = "deepcharter.spec.";
-    /** The part tiers' price column: a tier at this price is crafted, not sold. */
-    private static final long CRAFTED = 0L;
 
     private SpecSheets() {}
 
@@ -112,14 +110,11 @@ public final class SpecSheets {
         }
     }
 
-    /** A part tier's label: crafted, a find set's (#1878), or bought at its price. */
+    /** A part tier's label: a find set's (#1878), or bought at its price. */
     private static Component tierLabel(ComponentTrack track, int tier, UpgradeTuning tuning) {
-        if (tuning.price(track, tier) != CRAFTED) {
-            return Component.translatable(KEY + "tier.bought", tier, Money.format(tuning.price(track, tier)));
-        }
         return switch (track.source()) {
             case FIND_SET -> Component.translatable(KEY + "tier.reward", tier);
-            case CRAFTED, SOLD -> Component.translatable(KEY + "tier.crafted", tier);
+            case SOLD -> Component.translatable(KEY + "tier.bought", tier, Money.format(tuning.price(track, tier)));
         };
     }
 

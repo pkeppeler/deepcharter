@@ -18,13 +18,16 @@ import net.minecraft.network.chat.Component;
 public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     /** The rules, in the order {@link #of} checks them. */
     public enum Kind {
-        /** Tier 1 of a {@link ComponentTrack#crafted} track is a crafted unit, not sold (SPEC section 7, ADR 0053). */
-        CRAFTED,
+        /** A find set's reward (#1878): no terminal sells it. */
+        NOT_SOLD,
         /** The pod has the charter's part of this tier or a better one. */
         NOT_AN_UPGRADE,
         /** The tier is above the pod's chassis cap, so it would do nothing more in this pod (#1672). */
         OVER_CAP,
-        /** The pod lacks the charter's tier below: tiers are bought in order, over the crafted tier 1 (#1610). */
+        /**
+         * The pod lacks the charter's tier below: tiers are bought in order, the first over the stock part or none
+         * (#1610).
+         */
         SKIPS_TIER;
 
         /** The refusal line's lang key, {@code deepcharter.upgrade.refusal.<kind>}. */
@@ -41,8 +44,8 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     public static Optional<TierRefusal> of(ComponentTrack track, int tier, int held, int cap) {
         track.requirePartTier(tier);
         Kind kind;
-        if (tier < track.firstSoldTier()) {
-            kind = Kind.CRAFTED;
+        if (track.source() == ComponentTrack.Source.FIND_SET) {
+            kind = Kind.NOT_SOLD;
         } else if (held >= tier) {
             kind = Kind.NOT_AN_UPGRADE;
         } else if (tier > cap) {
@@ -57,22 +60,17 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
 
     /**
      * The line the player reads: the cap and the smallest shipped chassis that takes the tier for {@link
-     * Kind#OVER_CAP}, the tier to buy or the unit to craft first for {@link Kind#SKIPS_TIER}.
+     * Kind#OVER_CAP}, the tier to buy first for {@link Kind#SKIPS_TIER}.
      */
     public Component message() {
         String key = kind.translationKey();
         return switch (kind) {
-            case CRAFTED, NOT_AN_UPGRADE -> Component.translatable(key);
+            case NOT_SOLD, NOT_AN_UPGRADE -> Component.translatable(key);
             case OVER_CAP ->
                 Chassis.smallestTaking(tier)
                         .map(chassis -> Component.translatable(key, cap, tier, chassisName(chassis)))
                         .orElseGet(() -> Component.translatable(key + ".none", cap, tier));
-            case SKIPS_TIER ->
-                tier == 2
-                        ? Component.translatable(
-                                key + ".unit",
-                                Component.translatable(PartUnits.unit(track).getDescriptionId()))
-                        : Component.translatable(key, tier - 1);
+            case SKIPS_TIER -> Component.translatable(key, tier - 1);
         };
     }
 

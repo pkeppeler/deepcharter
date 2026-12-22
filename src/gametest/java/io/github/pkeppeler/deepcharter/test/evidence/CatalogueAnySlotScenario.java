@@ -34,7 +34,7 @@ public class CatalogueAnySlotScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CatalogueScene.teachServoRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> record(context, singleplayer));
             context.setScreen(() -> null);

@@ -143,20 +143,18 @@ public class SignalDecayTest {
     }
 
     @GameTest
-    public void theConsoleTierOneIsACraftedUnitTheTerminalRefusesAndTiersTwoAndThreeAreSold(GameTestHelper helper) {
+    public void theConsoleTiersAreSoldAndTheStockOneIsFree(GameTestHelper helper) {
         if (UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 0) != 0
                 || UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, 0) != 1f) {
             throw failure(helper, "the console ships with every pod (tier 0 free, ratio 1)");
         }
-        if (UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 1) != 0
+        if (UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 1) != 200
                 || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 2) != 500
                 || UpgradeTuning.DEFAULT.price(ComponentTrack.CONSOLE, 3) != 1250) {
-            throw failure(
-                    helper,
-                    "the console's tier 1 is crafted (price 0 at the terminal), tiers 2 and 3 cost $500 and $1,250");
+            throw failure(helper, "the console's tiers cost $200, $500 and $1,250");
         }
         if (!BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "console_unit"))) {
-            throw failure(helper, "the console has a crafted unit");
+            throw failure(helper, "the console has a unit");
         }
         helper.succeed();
     }

@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -51,11 +52,10 @@ import net.minecraft.util.Mth;
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
  * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
- * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. The crafted
- * tier 1 is not a row: a track that waits for it shows its next purchase locked and a line naming the unit, which opens
- * the unit's recipe. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
- * TrackOffer}). The screen decides nothing: the server checks every purchase, and answers with a new {@link
- * UpgradeView}.
+ * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. A find set's
+ * track has no row, only a line naming its set, which opens the unit's catalogue page. Each tier row follows the
+ * server's own rule ({@link TierRefusal#of}, through {@link TrackOffer}). The screen decides nothing: the server checks
+ * every purchase, and answers with a new {@link UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
@@ -89,6 +89,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** True once the first view with a pod has chosen the track the screen opens on. */
+    private boolean opened;
     /** Where the scroll hint is drawn, beside Close: set by the last layout. */
     private int hintX;
 
@@ -146,6 +148,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentTop(MARGIN),
                 this::addRenderableWidget,
                 this::addRenderableOnly);
+        openOnScannerWithoutOne();
         int left = contentLeft(MARGIN);
         int rowGap = PanelLook.drawn() ? 0 : ROW_GAP;
         int rowHeight = PITCH - rowGap;
@@ -221,11 +224,18 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             y += lineStep();
         }
         int row = column.rowsTop();
-        long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
+        OptionalLong account = ClientCharter.view()
+                .map(charter -> OptionalLong.of(charter.balance()))
+                .orElse(OptionalLong.empty());
+        long balance = account.orElse(0L);
         for (TrackOffer.Row shown : offer.rows()) {
             int tier = shown.tier();
             long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
-            Row wording = row(offer, shown, price, tierWidth);
+            // What the account lacks for a tier the terminal would otherwise sell this pod.
+            boolean buyable =
+                    account.isPresent() && shown.forSale() && !pod.serial().isEmpty();
+            long missing = buyable ? Math.max(0, price - balance) : 0;
+            Row wording = row(offer, shown, price, missing, tierWidth);
             ComponentTrack track = selected;
             CrtButton button = addRenderableWidget(
                     new CrtButton(tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(track, tier)));
@@ -249,6 +259,22 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         for (String line : note(offer)) {
             texts.add(new Text(line, tierX, noteY));
             noteY += font.lineHeight;
+        }
+    }
+
+    /**
+     * A pod with no working scanner opens on the scanner, the first thing a new player can buy (#2195); any other
+     * opens on the first track. A later view leaves the player's choice alone.
+     */
+    private void openOnScannerWithoutOne() {
+        Optional<UpgradeView.Pod> pod = upgrade().flatMap(UpgradeView::pod);
+        if (opened || pod.isEmpty()) {
+            return;
+        }
+        opened = true;
+        if (TrackOffer.of(pod.get(), ComponentTrack.SCANNER).held() == 0) {
+            selected = ComponentTrack.SCANNER;
+            scroll.openAt(selected.ordinal());
         }
     }
 
@@ -290,9 +316,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * credit (#1661); locked behind the tier below (#1610); or above the cap, naming the chassis that takes it (#1672).
      * A row for sale over a part of the charter's carries the list price, the credit and what is paid in its tooltip,
      * whatever its label had room for. An engine row also says what the part lifts (#1544) at the tier the pod works
-     * it at, and when no wording leaves it room the lift goes to the tooltip.
+     * it at, and when no wording leaves it room the lift goes to the tooltip. A tier the account cannot pay for says
+     * how much it lacks (#2195), and a locked row too narrow to say why gives it in the tooltip.
      */
-    private Row row(TrackOffer offer, TrackOffer.Row shown, long price, int tierWidth) {
+    private Row row(TrackOffer offer, TrackOffer.Row shown, long price, long missing, int tierWidth) {
         int tier = shown.tier();
         int held = offer.held();
         List<Component> wordings = new ArrayList<>();
@@ -318,14 +345,14 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, Money.format(price), ""));
             }
             case LOCKED -> {
-                if (held == 0) {
-                    // Tier 2, waiting for the unit the line under it names.
-                    wordings.add(
-                            Component.translatable("screen.deepcharter.upgrade.locked", tier, Money.format(price)));
-                } else {
-                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
-                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
+                Component why = Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order", tier, Money.format(price), held + 1);
+                if (CrtText.width(font, why.getString()) > tierWidth - LABEL_ROOM) {
+                    tips.add(why);
                 }
+                wordings.add(why);
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order_short", tier, Money.format(price)));
             }
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
@@ -344,12 +371,29 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         boolean engine = offer.track() == ComponentTrack.ENGINE;
         boolean tank = offer.track() == ComponentTrack.FUEL_TANK;
         if (!(engine || tank) || shown.state() == TrackOffer.Row.State.OVER_CAP) {
+            if (missing > 0) {
+                return shortRow(tier, price, missing, tradeInNote(offer), tips, tierWidth);
+            }
             return new Row(fitting(wordings, tierWidth), joined(tips));
         }
         String amount = engine
                 ? PodLoad.shownEngineLift(Math.min(tier, offer.cap()))
                 : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
         String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
+        if (missing > 0) {
+            // The figure before the trade-in: the row keeps what it can of both.
+            List<Component> suffixes = new ArrayList<>();
+            Component figure = Component.translatable(extra, amount);
+            tradeInNote(offer).forEach(note -> suffixes.add(figure.copy().append(note)));
+            suffixes.add(figure);
+            suffixes.addAll(tradeInNote(offer));
+            Row row = shortRow(tier, price, missing, suffixes, tips, tierWidth);
+            if (!row.label().getString().contains(figure.getString())) {
+                tips.add(Component.translatable(extra + ".tip", amount));
+                return new Row(row.label(), joined(tips));
+            }
+            return row;
+        }
         List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
             withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
@@ -367,6 +411,37 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return new Row(roomy.get(), joined(tips));
         }
         tips.add(Component.translatable(extra + ".tip", amount));
+        return new Row(fitting(wordings, tierWidth), joined(tips));
+    }
+
+    /** The short note of the part a purchase trades in and its credit, when it trades one in. */
+    private static List<Component> tradeInNote(TrackOffer offer) {
+        int held = offer.held();
+        return held == 0
+                ? List.of()
+                : List.of(Component.translatable(
+                        "screen.deepcharter.upgrade.trade_in_short",
+                        held,
+                        Money.format(UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held))));
+    }
+
+    /**
+     * A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195), with the
+     * first of {@code suffixes} that leaves them room, or none of them.
+     */
+    private Row shortRow(
+            int tier, long price, long missing, List<Component> suffixes, List<Component> tips, int tierWidth) {
+        tips.add(Component.translatable("screen.deepcharter.upgrade.short.tip", Money.format(missing)));
+        List<Component> bare = List.of(
+                Component.translatable(
+                        "screen.deepcharter.upgrade.short", tier, Money.format(price), Money.format(missing)),
+                Component.translatable(
+                        "screen.deepcharter.upgrade.short_narrow", tier, Money.format(price), Money.format(missing)));
+        List<Component> wordings = new ArrayList<>();
+        for (Component suffix : suffixes) {
+            bare.forEach(row -> wordings.add(row.copy().append(suffix)));
+        }
+        wordings.addAll(bare);
         return new Row(fitting(wordings, tierWidth), joined(tips));
     }
 
@@ -473,7 +548,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         rebuildWidgets();
     }
 
-    /** Opens the recipe of the track's crafted unit over this screen, which comes back when the console closes. */
+    /** Opens the catalogue page of the track's unit over this screen, which comes back when the console closes. */
     private void openRecipe(ComponentTrack track) {
         Minecraft.getInstance()
                 .gui

@@ -692,7 +692,6 @@ public class M2SliceScenario extends EvidenceScenario {
                         .teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
-            awaitServer(server -> directiveDone(server, "welcome/craft_scanner"));
             BlockPos terminal = TestColony.anchor(site.colony(), ColonyAnchor.UPGRADE_TERMINAL);
             openTerminal(pad(0, VIEW_DZ), terminal, UpgradeScreen.class);
             UpgradeScreen screen = ctx.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
@@ -701,13 +700,13 @@ public class M2SliceScenario extends EvidenceScenario {
             still("24-upgrade-terminal");
             click("SCANNER  T0");
             snap(HOLD_FRAMES);
-            still("24b-scanner-tier-1-is-crafted");
+            still("24b-scanner-tier-1-for-sale");
             ctx.setScreen(() -> null);
             onServer(server -> {
                 ServerPlayer real = real(server);
                 PodEntity fitting = pod(server, mole.get());
                 fitUnit(real, fitting, new ItemStack(ScannerRegistry.SCANNER_UNIT), "scanner unit");
-                // The crafted tier 1 lights too, which the tier 2 bought below is sold over (#1610).
+                // The tier 1 lights too, which the tier 2 bought below is sold over (#1610).
                 PodComponents.install(
                         fitting,
                         ComponentItems.mint(
@@ -726,7 +725,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("25-scanner-fitted");
             click("LIGHTS  T1");
             snap(2);
-            click("BUY TIER 2  $344  TRADES IN T1 (-$31)"); // over the crafted tier 1 (#536, #1610)
+            click("BUY TIER 2  $344  TRADES IN T1 (-$31)"); // over tier 1 (#1610)
             awaitServer(server -> PodComponents.effectiveTier(pod(server, mole.get()), ComponentTrack.LIGHTS) == 2);
             snap(HOLD_FRAMES);
             still("26-lights-bought");

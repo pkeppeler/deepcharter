@@ -52,7 +52,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): what one player, a charter
  * and a group of six need from the crates, measured from the shipped recipes and the real loot table ({@link
- * BootstrapCost}); that a lot covers a player's Mole and scanner; that founding, joining, reviving and a login each
+ * BootstrapCost}); that a lot covers a player's Mole; that founding, joining, reviving and a login each
  * grant one lot through their real events, and a second event none; that the real tick sets a queued patch down on yard
  * ground, moves one off the yard, and gives up one with no ground, telling its owner; and that unreadable lots never
  * throw. The worldgen count is {@link SalvageBootstrapTest}'s survey, which also checks the lots and the yard hold the
@@ -115,26 +115,21 @@ public class SalvageLotsTest {
         return total;
     }
 
-    /** A player's first working pod and its eyes: a Mole and the scanner unit the handbook asks for beside it. */
-    static Needs player() {
-        return mole().plus(BootstrapCost.needs("scanner_unit"));
-    }
-
-    /** Six players' own Moles and scanners. */
+    /** Six players' own Moles. */
     private static Needs players() {
         Needs total = Needs.NONE;
         for (int member = 0; member < GROUP; member++) {
-            total = total.plus(player());
+            total = total.plus(mole());
         }
         return total;
     }
 
-    /** The group's need: the colony's terminals once and a {@link #player} for each of six. */
+    /** The group's need: the colony's terminals once and a {@link #mole} for each of six. */
     static Needs group() {
         return terminals().plus(players());
     }
 
-    /** The crates six players need for their own Moles and scanners alone, for 9 starts in 10. */
+    /** The crates six players need for their own Moles alone, for 9 starts in 10. */
     static int playersCrates(ServerLevel level) {
         return BootstrapCost.crates(level, players()).ninetieth();
     }
@@ -145,30 +140,27 @@ public class SalvageLotsTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void aLotHoldsAPlayersMoleAndScannerAndTheMeasureIsLogged(GameTestHelper helper) {
+    public void aLotHoldsAPlayersMoleAndTheMeasureIsLogged(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Spread terminals = BootstrapCost.crates(level, terminals());
         Spread mole = BootstrapCost.crates(level, mole());
-        Spread player = BootstrapCost.crates(level, player());
-        Spread charter = BootstrapCost.crates(level, terminals().plus(player()));
+        Spread charter = BootstrapCost.crates(level, terminals().plus(mole()));
         Spread group = BootstrapCost.crates(level, group());
+        LOGGER.info("[salvage-lots] needs: terminals {}, a Mole {}", terminals(), mole());
         LOGGER.info(
-                "[salvage-lots] needs: terminals {}, a Mole {}, a Mole and scanner {}", terminals(), mole(), player());
-        LOGGER.info(
-                "[salvage-lots] crates: the terminals {}; a Mole {}; a Mole and scanner {}; one charter's terminals, Mole and scanner {}; {} players {}",
+                "[salvage-lots] crates: the terminals {}; a Mole {}; one charter's terminals, Mole {}; {} players {}",
                 terminals,
                 mole,
-                player,
                 charter,
                 GROUP,
                 group);
         int lot = SurfaceTuning.DEFAULT.lotCrates();
-        if (lot < player.ninetieth()) {
+        if (lot < mole.ninetieth()) {
             throw failure(
                     helper,
-                    "a lot of %s crates holds a Mole and scanner for fewer than 9 players in 10: it takes %s",
+                    "a lot of %s crates holds a Mole for fewer than 9 players in 10: it takes %s",
                     lot,
-                    player.ninetieth());
+                    mole.ninetieth());
         }
         helper.succeed();
     }

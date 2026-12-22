@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -23,6 +22,7 @@ import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -46,17 +46,15 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #536 (ADR 0053): tier 1 of every track but the scanner (drill, hull, engine, fuel tank, radiator, cargo bay, lights, spoil
- * hopper, liner, sounder, brace, heat shield) is a crafted unit, made from the shipped recipe and fitted by using it on the pod of the player's own
- * charter, as the scanner's is
- * ({@link ScannerFittingTest}). A fit is stamped for the charter, moves the pod's stats like a bought part, and a refused use changes nothing.
- * The terminal's side (tier 1 is not sold, tier 2 is) is in {@link UpgradeTerminalTest}, and the cost of the recipes in {@link FirstTierPartsCostTest}.
+ * Server GameTests for the units: a unit (of any track but the scanner, the passive listener and the return gauge; a
+ * deep crate gives one, or a player holds one from before tier 1 was sold, #2195) is fitted by using it on the pod of
+ * the player's own charter, as the scanner's is ({@link ScannerFittingTest}). A fit is stamped for the charter, moves
+ * the pod's stats like a bought part, and a refused use changes nothing. The terminal's side (every tier is sold, in
+ * order) is in {@link UpgradeTerminalTest}.
  */
 public class PartFittingTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
@@ -270,46 +268,16 @@ public class PartFittingTest {
         helper.succeed();
     }
 
-    /**
-     * The recipe is the real one, in the real recipe manager: its shipped grid makes one unit, and a grid with an
-     * ingredient missing makes nothing.
-     */
+    /** No recipe makes a unit of any track (#2195): tier 1 is bought. */
     @GameTest
-    public void everyUnitIsCraftedFromItsShippedGrid(GameTestHelper helper) {
-        for (ComponentTrack track : TRACKS) {
-            JsonObject recipe = BootstrapCost.recipe(track.id() + "_unit");
-            List<ItemStack> grid = new ArrayList<>();
-            for (String cell : BootstrapCost.cells(recipe)) {
-                grid.add(
-                        cell.isEmpty()
-                                ? ItemStack.EMPTY
-                                : new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(cell))));
-            }
-            int width = recipe.getAsJsonArray("pattern").get(0).getAsString().length();
-            int height = recipe.getAsJsonArray("pattern").size();
-            CraftingInput input = CraftingInput.of(width, height, grid);
-            ItemStack made = helper.getLevel()
-                    .recipeAccess()
-                    .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                    .map(holder -> holder.value().assemble(input))
-                    .orElseThrow(() -> failure(helper, "no crafting recipe takes the %s unit's grid", track));
-            if (made.getItem() != unit(track) || made.getCount() != 1) {
-                throw failure(helper, "the %s grid should make one unit, made %s", track, made);
-            }
-            List<ItemStack> lacking = new ArrayList<>(grid);
-            lacking.set(
-                    grid.indexOf(grid.stream()
-                            .filter(stack -> !stack.isEmpty())
-                            .findFirst()
-                            .orElseThrow()),
-                    ItemStack.EMPTY);
-            CraftingInput short1 = CraftingInput.of(width, height, lacking);
-            if (helper.getLevel()
-                    .recipeAccess()
-                    .getRecipeFor(RecipeType.CRAFTING, short1, helper.getLevel())
-                    .isPresent()) {
-                throw failure(helper, "the %s grid with an ingredient missing should make nothing", track);
-            }
+    public void noRecipeMakesAUnit(GameTestHelper helper) {
+        List<Identifier> made = helper.getLevel().getServer().getRecipeManager().getRecipes().stream()
+                .map(holder -> holder.id().identifier())
+                .filter(id -> Arrays.stream(ComponentTrack.values())
+                        .anyMatch(track -> id.getPath().equals(track.id() + "_unit")))
+                .toList();
+        if (!made.isEmpty()) {
+            throw failure(helper, "no unit has a recipe, found %s", made);
         }
         helper.succeed();
     }
@@ -652,11 +620,32 @@ public class PartFittingTest {
     }
 
     /**
-     * The tier 1 price is gone from the table of every track, and tier 2 keeps its price: the standard ladder's, or the
-     * one the track had.
+     * Every tier 1 costs what it did before it was crafted (the scanner's: under one first haul), and tier 2 keeps its
+     * price (#2195).
      */
     @GameTest
-    public void theTierTwoPricesAreTheOnesTheTracksHad(GameTestHelper helper) {
+    public void theTierOneAndTwoPricesAreTheOnesTheTracksHad(GameTestHelper helper) {
+        Map<ComponentTrack, Long> tierOne = Map.ofEntries(
+                Map.entry(ComponentTrack.DRILL, 200L),
+                Map.entry(ComponentTrack.HULL, 200L),
+                Map.entry(ComponentTrack.ENGINE, 200L),
+                Map.entry(ComponentTrack.FUEL_TANK, 200L),
+                Map.entry(ComponentTrack.RADIATOR, 500L),
+                Map.entry(ComponentTrack.CARGO_BAY, 200L),
+                Map.entry(ComponentTrack.SCANNER, 100L),
+                Map.entry(ComponentTrack.LIGHTS, 125L),
+                Map.entry(ComponentTrack.SPOIL_HOPPER, 100L),
+                Map.entry(ComponentTrack.LINER, 500L),
+                Map.entry(ComponentTrack.SOUNDER, 400L),
+                Map.entry(ComponentTrack.BRACE, 200L),
+                Map.entry(ComponentTrack.HEAT_SHIELD, 750L),
+                Map.entry(ComponentTrack.COOLANT, 400L),
+                Map.entry(ComponentTrack.CONSOLE, 200L),
+                Map.entry(ComponentTrack.LOCATOR, 200L),
+                Map.entry(ComponentTrack.LISTENER, 2500L),
+                Map.entry(ComponentTrack.STRONGBOX, 0L),
+                Map.entry(ComponentTrack.FOSSIL_SENSOR, 0L),
+                Map.entry(ComponentTrack.RETURN_GAUGE, 500L));
         Map<ComponentTrack, Long> tierTwo = Map.ofEntries(
                 Map.entry(ComponentTrack.DRILL, 500L),
                 Map.entry(ComponentTrack.HULL, 500L),
@@ -674,12 +663,9 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.LOCATOR, 750L),
                 Map.entry(ComponentTrack.RETURN_GAUGE, 1250L));
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
-                throw failure(
-                        helper,
-                        "%s: tier 1 is crafted (price 0), got $%d",
-                        track,
-                        UpgradeTuning.DEFAULT.price(track, 1));
+            long one = UpgradeTuning.DEFAULT.price(track, 1);
+            if (one != Objects.requireNonNull(tierOne.get(track), "tierOne.get(track) is absent")) {
+                throw failure(helper, "%s: tier 1 costs $%d, got $%d", track, tierOne.get(track), one);
             }
             if (track.maxTier() > 1
                     && UpgradeTuning.DEFAULT.price(track, 2)
