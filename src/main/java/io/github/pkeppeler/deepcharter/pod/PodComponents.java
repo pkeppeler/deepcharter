@@ -265,9 +265,10 @@ public final class PodComponents {
     }
 
     /**
-     * As {@link #install}, and the part it replaces drops as an item at the pod. A crafted unit fits through it ({@code
-     * PartFitting}): the only part a unit replaces is a void one of another charter, which is not the fitter's to use
-     * up. A purchase trades its old part in instead (#1661), with a plain {@link #install}.
+     * As {@link #install}, and the part it replaces drops as an item at the pod. A tier 1 unit ({@code PartFitting})
+     * and a tier 1 purchase fit through it: the only part either replaces is a void one of another charter, which is
+     * not theirs to use up. A purchase over the charter's own part trades it in instead (#1661), with a plain {@link
+     * #install}.
      */
     public static Optional<PartLabel> installAndDropReplaced(PodEntity pod, ItemStack stack) {
         Optional<PartLabel> replaced = install(pod, stack);

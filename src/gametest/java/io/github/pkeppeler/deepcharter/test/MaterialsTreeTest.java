@@ -75,6 +75,18 @@ public class MaterialsTreeTest {
         return KnownRecipe.of(entry, SlotDisplayContext.fromLevel(helper.getLevel()));
     }
 
+    /** A made-up recipe of a copper block, seven copper ingots and a redstone, the case these tests are about. */
+    private static KnownRecipe blockRecipe(GameTestHelper helper) {
+        List<SlotDisplay> cells = new ArrayList<>(List.of(times(item(Items.COPPER_INGOT), 7)));
+        cells.add(item(COPPER_BLOCK));
+        cells.add(item(Items.REDSTONE));
+        return recipe(
+                helper,
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "radiator_unit")),
+                1,
+                cells.toArray(SlotDisplay[]::new));
+    }
+
     /** The shipped recipe {@code id} (vanilla or ours), as the client's recipe book would hold it. */
     private static KnownRecipe shipped(GameTestHelper helper, String id) {
         RecipeDisplayEntry entry = new RecipeDisplayEntry(
@@ -468,7 +480,7 @@ public class MaterialsTreeTest {
 
     @GameTest
     public void copperGearSmeltedToNuggetsIsNotFollowed(GameTestHelper helper) {
-        KnownRecipe radiator = shipped(helper, "deepcharter:radiator_unit");
+        KnownRecipe radiator = blockRecipe(helper);
         KnownRecipe block = shipped(helper, "minecraft:copper_block");
         KnownRecipe nuggets = shipped(helper, "minecraft:copper_nugget");
         KnownRecipe ingotFromBlock = shipped(helper, "minecraft:copper_ingot");
@@ -479,15 +491,15 @@ public class MaterialsTreeTest {
                 radiator, known(radiator, block, nuggets, ingotFromBlock, ingotFromNuggets, salvage, pickaxe), stock());
         expectMaterials(
                 helper, tree, "a block of nine and seven ingots", Items.COPPER_INGOT, 16, 0, Items.REDSTONE, 1, 0);
-        expectNoGear(helper, tree, "the radiator unit");
+        expectNoGear(helper, tree, "the block recipe");
         helper.succeed();
     }
 
     @GameTest
-    public void theRadiatorUnitsCopperBlockCountsHeldIngots(GameTestHelper helper) {
-        // The radiator unit takes a copper block and seven ingots. Holding copper teaches the block, the nuggets and
+    public void aCopperBlockInARecipeCountsHeldIngots(GameTestHelper helper) {
+        // The recipe takes a copper block and seven ingots. Holding copper teaches the block, the nuggets and
         // both ways back to ingots.
-        KnownRecipe radiator = shipped(helper, "deepcharter:radiator_unit");
+        KnownRecipe radiator = blockRecipe(helper);
         KnownRecipe block = shipped(helper, "minecraft:copper_block");
         KnownRecipe nuggets = shipped(helper, "minecraft:copper_nugget");
         KnownRecipe ingotFromBlock = shipped(helper, "minecraft:copper_ingot");
@@ -511,7 +523,7 @@ public class MaterialsTreeTest {
                 Items.REDSTONE,
                 1,
                 1);
-        expect(helper, held.allHeld(), "sixteen ingots and a redstone make a radiator unit");
+        expect(helper, held.allHeld(), "sixteen ingots and a redstone make it");
         helper.succeed();
     }
 
@@ -519,7 +531,7 @@ public class MaterialsTreeTest {
     public void aPairThatOnlyMakeEachOtherStopsBothWays(GameTestHelper helper) {
         // The known limit of the undo rule: when the block and the ingot are each made only from the other, each recipe
         // undoes the other, so neither is followed and the block stays a base material.
-        KnownRecipe radiator = shipped(helper, "deepcharter:radiator_unit");
+        KnownRecipe radiator = blockRecipe(helper);
         KnownRecipe block = shipped(helper, "minecraft:copper_block");
         KnownRecipe ingotFromBlock = shipped(helper, "minecraft:copper_ingot");
         MaterialsTree tree =

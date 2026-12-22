@@ -21,7 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 
 /**
- * Fits a crafted unit (ADR 0048 for the scanner, ADR 0053 for the rest, see {@link PartUnits}): using one on a pod of the player's own charter
+ * Fits a unit (see {@link PartUnits}): using one on a pod of the player's own charter
  * installs a tier 1 part of its track, stamped for the charter, as a purchase at the upgrade terminal would, and uses the unit up. A new hull
  * refills the hull and a new tank the tank, as a purchase does. It is an entity-use event, like the fuel and the tow cable, so
  * {@code PodEntity.interact} stays the mount's.

@@ -4,6 +4,8 @@ status: accepted
 
 # The scanner craft step moves to chapter 6 and keeps its id
 
+*Superseded in part by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2195): the step that asked for a crafted scanner unit is gone, and the terminal sells the scanner. Saved progress that holds its id still loads.*
+
 Amends [ADR 0048](0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md) (where the craft step sits). Issue #1431, a user decision of 2026-11-25: the scanner stays a crafted item, and the step that asks for it moves later, next to fitting it. A playtester said crafting it in chapter 1, long before it can be fitted, made no sense.
 
 ## Decision

@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Evidence scenario "pod-upgrade" (#243, #536): a Mole with its stock drill stands beside the upgrade terminal and turns slowly; the pilot
- * fits a crafted drill unit (tier 1 is not sold), then opens the terminal, buys a tier 2 drill and shuts it. The Mole's cutter is the
+ * fits a loose drill unit (tier 1), then opens the terminal, buys a tier 2 drill and shuts it. The Mole's cutter is the
  * tricone before, the stacked rings after the unit and the fluted auger after the purchase: the cutter is picked by the drill tier, and the
  * swap is at once. Frames before, with the terminal open and after each; stills {@code before-tricone}, {@code terminal-buy-drill},
  * {@code after-stacked} and {@code after-fluted}.
@@ -90,7 +90,7 @@ public class PodUpgradeScenario extends EvidenceScenario {
                 }
             }
 
-            // T0 to T1 (a crafted unit fitted by use): the tricone becomes the stacked rings. T1 to T2 (bought): the
+            // T0 to T1 (a loose unit fitted by use): the tricone becomes the stacked rings. T1 to T2 (bought): the
             // stacked rings become the fluted auger (the Mole's cap).
             fitTheDrillUnit(context, singleplayer, scene);
             afterFrames(context, singleplayer, scene, "after-stacked");

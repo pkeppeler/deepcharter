@@ -233,25 +233,16 @@ public class SalvageBootstrapTest {
                         "the yard holds %s crates beyond the colony pad, expected at least %s",
                         beyondThePad.size(), CRATES_BEYOND_THE_PAD / 2);
             }
-            // #1945: six players' lots alone hold their six Moles and scanners, so the yard's own crates are left for
-            // the terminals, the tier 1 units and the crates nobody finds; the yard and the lots hold the whole group.
-            int players = SalvageLotsTest.playersCrates(level);
+            // #1945: the yard and six players' lots hold what a group crafts before its first dig.
             int group = SalvageLotsTest.groupCrates(level);
             int lots = SalvageLotsTest.GROUP * SurfaceTuning.DEFAULT.lotCrates();
             LOGGER.info(
-                    "[salvage] {} players' lots hold {} crates against their Moles' and scanners' {}; with the yard's {}, {}"
-                            + " against the group's {} (9 starts in 10)",
+                    "[salvage] {} players' lots hold {} crates; with the yard's {}, {} against the group's {} (9 starts in 10)",
                     SalvageLotsTest.GROUP,
                     lots,
-                    players,
                     crates.size(),
                     crates.size() + lots,
                     group);
-            if (lots < players) {
-                throw helper.assertionException(
-                        "%s lots of %s crates fall short of the %s six players need for their Moles and scanners",
-                        SalvageLotsTest.GROUP, SurfaceTuning.DEFAULT.lotCrates(), players);
-            }
             if (crates.size() + lots < group) {
                 throw helper.assertionException(
                         "the yard's %s crates and %s in lots fall short of the %s six players need",

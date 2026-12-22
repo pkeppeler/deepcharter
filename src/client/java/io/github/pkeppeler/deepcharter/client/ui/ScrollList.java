@@ -191,6 +191,14 @@ public final class ScrollList {
         }
     }
 
+    /**
+     * Brings row {@code row} into the rows shown without laying out again: for a screen that chooses where to open
+     * before it adds its buttons.
+     */
+    public void openAt(int row) {
+        first = clamp(Math.max(Math.min(first, row), row - visible.getAsInt() + 1));
+    }
+
     private int clamp(int row) {
         return Mth.clamp(row, 0, Math.max(0, total.getAsInt() - visible.getAsInt()));
     }

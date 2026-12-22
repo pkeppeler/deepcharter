@@ -317,7 +317,7 @@ public class SpecSheetsTest {
         MockPlayer buyer = atTerminal(helper, TerminalTypes.UPGRADE_TERMINAL, "SpecPartBuyer", terminal -> {
             // A Prospector of the buyer's charter parked at the terminal, which is what the terminal fits a part to:
             // its
-            // cap takes tier 3 (#1672), and its crafted tier 1 hull is what tier 2 is sold over (#1610).
+            // cap takes tier 3 (#1672), and its tier 1 hull is what tier 2 is sold over (#1610).
             pod[0] = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3.5, 1, 0.5));
             PodComponents.register(pod[0], terminal.charter());
             PodComponents.install(
@@ -456,8 +456,8 @@ public class SpecSheetsTest {
         SpecSheet scanner = SpecSheets.of(ComponentItems.item(ComponentTrack.SCANNER));
         expect(
                 helper,
-                keyOf(scanner.ratings().getFirst().label()).equals("deepcharter.spec.tier.crafted"),
-                "a scanner has no stock part, so its first row is the crafted tier, got %s",
+                keyOf(scanner.ratings().getFirst().label()).equals("deepcharter.spec.tier.bought"),
+                "a scanner has no stock part, so its first row is tier 1 at its price, got %s",
                 scanner.ratings().getFirst());
         // Each tier reads its own area's depth (ScannerTuning.areas, #1507), not the tuning's raw value.
         expect(
@@ -485,21 +485,15 @@ public class SpecSheetsTest {
     }
 
     @GameTest
-    public void aCraftedUnitsSheetShowsTheTierItFits(GameTestHelper helper) {
+    public void aUnitsSheetShowsTheTierItFitsAndItsPrice(GameTestHelper helper) {
         SpecSheet unit = SpecSheets.of(item("drill_unit"));
         SpecSheet.Rating tier = unit.ratings().getFirst();
         expect(
                 helper,
-                keyOf(tier.label()).equals("deepcharter.spec.tier.crafted")
+                keyOf(tier.label()).equals("deepcharter.spec.tier.bought")
                         && argsOf(tier.value()).equals(List.of("1.4")),
-                "a drill unit fits as tier 1, x1.4, got %s",
+                "a drill unit fits as tier 1, x1.4, which the terminal sells, got %s",
                 tier);
-        expect(
-                helper,
-                unit.ratings().stream()
-                        .noneMatch(rating -> keyOf(rating.label()).equals("deepcharter.spec.tier.bought")),
-                "a unit is not sold, so no row has a price: %s",
-                unit.ratings());
         helper.succeed();
     }
 

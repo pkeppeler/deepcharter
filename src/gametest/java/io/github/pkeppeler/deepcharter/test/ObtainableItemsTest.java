@@ -559,7 +559,7 @@ public class ObtainableItemsTest {
 
     /**
      * The gate's wiring, on a world where everything is found at the surface but a planted few: a layer 2 catalyst on
-     * the Mole's restore, a terminal part and every fuel found only in layer 1, a hopper unit (asked in
+     * the Mole's restore, a terminal part and every fuel found only in layer 1, a slag brick (asked in
      * chapter 7, after a Mole opens layer 1) found only in layer 2, and a tow cable (asked after the breach) found in
      * layer 2, which passes. Each cost fails naming its item, the asking layer and the source.
      */
@@ -573,8 +573,8 @@ public class ObtainableItemsTest {
                 new HangarTuning.RestoreCost(
                         100, Optional.of(new HangarTuning.Catalyst(OreType.CICATRIUM, 1, 3_000)), Optional.empty()));
         Item part = TerminalTypes.FUEL_PUMP.parts().getFirst();
-        Item hopper = PartUnits.unit(ComponentTrack.SPOIL_HOPPER);
-        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, hopper, 2));
+        Item brick = SlagBrick.item();
+        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, brick, 2));
         planted.put(
                 BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable")), 2);
         shippedFuels(server).forEach(fuel -> planted.put(fuel, 1));
@@ -591,7 +591,7 @@ public class ObtainableItemsTest {
                         + " layer 1 (planted)",
                 "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
                         + " shallowest source is layer 1 (planted)",
-                "step deepcharter:handbook/staying_safe/fit_hopper asks for " + id(hopper) + " at layer 1, and its"
+                "step deepcharter:handbook/staying_safe/fuse_brick asks for " + id(brick) + " at layer 1, and its"
                         + " shallowest source is layer 2 (planted)",
                 "the mole restore asks for deepcharter:cicatrium at layer 1, and its shallowest source is layer 2"
                         + " (planted)");
@@ -823,6 +823,21 @@ public class ObtainableItemsTest {
         why.put("great_stalk", "a giant fungus trunk: it breaks to fungal stalk");
         why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
         why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");
+        // No recipe makes these units since tier 1 is sold (#2195) and no crate holds them. The items stay, so one a
+        // player already holds still fits.
+        for (ComponentTrack track : List.of(
+                ComponentTrack.BRACE,
+                ComponentTrack.CONSOLE,
+                ComponentTrack.COOLANT,
+                ComponentTrack.HEAT_SHIELD,
+                ComponentTrack.LIGHTS,
+                ComponentTrack.LINER,
+                ComponentTrack.LOCATOR,
+                ComponentTrack.RADIATOR,
+                ComponentTrack.SOUNDER,
+                ComponentTrack.SPOIL_HOPPER)) {
+            why.put(track.id() + "_unit", "retired: tier 1 is sold at the upgrade terminal (#2195)");
+        }
         why.put("salvage_heap", "a broken store's leftovers: breaking it drops its contents, never the heap");
         why.put("cave_crate", "a deep crate (#1653): breaking it rolls its layer's crate table, never the crate");
         return Map.copyOf(why);
@@ -831,10 +846,9 @@ public class ObtainableItemsTest {
     /**
      * What our code hands a player in the colony outside any loot table or recipe, each read from the terminal that
      * hands it out, so a sale that is no longer registered stops counting: the consumables the repair station has a buy
-     * row for, the parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code
-     * Derivation}), the crates the ore processor presses from spoil and the slag brick it fuses from it, the handbook
-     * each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}), and the find sets' reward
-     * units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
+     * row for, the parts the upgrade terminal sells, the crates the ore processor presses from spoil and the slag brick
+     * it fuses from it, the handbook each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}),
+     * and the find sets' reward units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
@@ -851,8 +865,8 @@ public class ObtainableItemsTest {
         }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
             for (ComponentTrack track : ComponentTrack.values()) {
-                // The terminal sells tier 2 and up, and the one tier of a track whose tier 1 is sold (#1028).
-                if (track.maxTier() > 1 || !track.crafted()) {
+                // The terminal sells every tier of every track but a find set's reward (#2195).
+                if (track.source() == ComponentTrack.Source.SOLD) {
                     items.add(ComponentItems.item(track));
                 }
             }
@@ -1721,7 +1735,7 @@ public class ObtainableItemsTest {
         /** A crafted unit fitted to a pod becomes a tier 1 part, which the pod's screen gives up as an item. */
         private void fitParts() {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (track.crafted() && found.containsKey(PartUnits.unit(track))) {
+                if (track.hasUnit() && found.containsKey(PartUnits.unit(track))) {
                     obtain(new ItemStack(ComponentItems.item(track)), "fitting " + id(PartUnits.unit(track)));
                 }
             }

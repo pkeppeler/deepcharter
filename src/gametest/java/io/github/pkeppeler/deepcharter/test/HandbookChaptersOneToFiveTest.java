@@ -1004,8 +1004,8 @@ public class HandbookChaptersOneToFiveTest {
                                         3);
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
-                        args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
-                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        args.putInt(UpgradeTerminal.TIER_KEY, 2);
+                        // Tier 2 is sold over tier 1 (#1610).
                         PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                         expectCompleted(helper, server, "chapter 5", both, through(5));

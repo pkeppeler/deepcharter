@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -28,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -46,24 +48,27 @@ import org.slf4j.LoggerFactory;
 public class EconomyAffordabilityTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(EconomyAffordabilityTest.class);
 
-    /** The thermal scanner tier, tier 2, is bought with this many layer 2 runs at most (tier 1 of every track is crafted, #483, #536). */
+    /** The thermal scanner tier, tier 2, is bought with this many layer 2 runs at most. */
     private static final int EARLY_BUY_RUNS = 2;
-    /** The liner's tier 2 and the seep sounder's, in runs of a Mole with tier 2 parts in layer 2, at most. Tier 1 of each is crafted. */
+    /** The liner's tier 2 and the seep sounder's, in runs of a Mole with tier 2 parts in layer 2, at most. */
     private static final int LINER_TIER_TWO_RUNS = 4;
 
     private static final int SOUNDER_TIER_TWO_RUNS = 4;
-    /** The console's tiers 2 and 3 (#502) are layer 2 buys, in runs of a Mole with tier 2 parts at most. Tier 1 is a crafted unit (FirstTierPartsCostTest). */
+    /** The console's tiers 2 and 3 (#502) are layer 2 buys, in runs of a Mole with tier 2 parts at most. */
     private static final int CONSOLE_TIER_TWO_RUNS = 2;
 
     private static final int CONSOLE_TIER_THREE_RUNS = 4;
     /**
      * The heat shield's tier 2 (#712), the best a Mole takes, in runs of a Mole with tier 2 parts in layer 2 at most; its tier 3, a Prospector's, in runs of a
-     * Prospector with tier 3 parts in layer 2 at most. Tier 1 is crafted.
+     * Prospector with tier 3 parts in layer 2 at most.
      */
     private static final int HEAT_SHIELD_TIER_TWO_RUNS = 4;
 
     private static final int HEAT_SHIELD_TIER_THREE_RUNS = 2;
-    /** The radiator matters from layer 3 on, and its first purchase, tier 2 now that tier 1 is crafted, costs what the others' tier 3 does: this many layer 2 runs of a Mole with tier 2 parts, at most. */
+    /**
+     * The radiator matters from layer 3 on, and its tier 2 costs what the others' tier 3 does: this many layer 2 runs
+     * of a Mole with tier 2 parts, at most.
+     */
     private static final int RADIATOR_RUNS = 5;
     /**
      * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The
@@ -135,22 +140,51 @@ public class EconomyAffordabilityTest {
         return EarlyRunModel.layerTwoRun(Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2), extraMass);
     }
 
+    /** The tier 1 parts a stock Mole's run pays for in layer 1: the next purchase after the scanner is one of them. */
+    private static final List<ComponentTrack> NEXT_BUYS = List.of(
+            ComponentTrack.DRILL,
+            ComponentTrack.HULL,
+            ComponentTrack.ENGINE,
+            ComponentTrack.FUEL_TANK,
+            ComponentTrack.CARGO_BAY,
+            ComponentTrack.LIGHTS);
+
+    /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
+    @GameTest
+    public void anyFourOresPayForTheScanner(GameTestHelper helper) {
+        long cheapest = Arrays.stream(OreType.values())
+                .mapToLong(OutpostRates::colonyOrePrice)
+                .min()
+                .orElseThrow();
+        long scanner = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+        if (scanner > 4 * cheapest) {
+            throw failure(helper, "the scanner costs $%d, more than four ores of $%d", scanner, cheapest);
+        }
+        helper.succeed();
+    }
+
     /**
-     * Tier 1 of every track is a crafted unit (#483, #536): the terminal charges nothing for it. What it costs is crates, a furnace, a bench and ore withdrawn
-     * from the pod's cargo, in minutes against the minutes its old price took to earn (FirstTierPartsCostTest, ScannerCostTest). Tier 2 and up have their own bands below.
+     * #2195: the first haul of a stock Mole in layer 1 covers the scanner, and two more hauls with what is left cover
+     * any of the next tier 1 parts. {@code UpgradeTerminalTest} buys them at the terminal with this money.
      */
     @GameTest
-    public void everyTierOneIsCraftedAndCostsNoMoney(GameTestHelper helper) {
-        LOGGER.info("[economy] stock Mole, layer 1 topsoil: {}", stockRunInLayerOne());
-        for (ComponentTrack track : ComponentTrack.values()) {
-            // The passive listener's tier 1 is sold (#1028): thePassiveListenerCostsALayerThreePriceInProspectorRuns.
-            // So is the return gauge's (#1275, ADR 0199): theReturnGaugeCostsALayerTwoPriceInMoleRuns.
-            if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
-                throw failure(
-                        helper,
-                        "tier 1 %s costs $%d, but it is crafted and costs no money",
-                        track.id(),
-                        UpgradeTuning.DEFAULT.price(track, 1));
+    public void theFirstHaulBuysAScannerAndTwoMoreTheNextPart(GameTestHelper helper) {
+        Run first = stockRunInLayerOne();
+        long haul = (long) Math.floor(first.net());
+        long scanner = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+        LOGGER.info(
+                "[economy] stock Mole, layer 1 topsoil: {}; {} s; the scanner is ${} of ${}",
+                first,
+                Math.round(EarlyRunModel.runSeconds(Zone.load("topsoil_claims"), PodStats.base(), 0, first)),
+                scanner,
+                haul);
+        if (scanner > haul) {
+            throw failure(helper, "the scanner costs $%d, more than a first haul of $%d", scanner, haul);
+        }
+        for (ComponentTrack track : NEXT_BUYS) {
+            long price = UpgradeTuning.DEFAULT.price(track, 1);
+            if (price > haul - scanner + 2 * haul) {
+                throw failure(helper, "tier 1 %s costs $%d, over two more hauls of $%d", track.id(), price, haul);
             }
         }
         helper.succeed();
@@ -158,7 +192,7 @@ public class EconomyAffordabilityTest {
 
     /**
      * The spoil hopper (#313) is the first lava counterplay. It carries a full bay and rack, which cut lift (W2): the climb and the Prospector's layer 2 runs
-     * must come out as they do without it. Its unit takes about the minute of the one layer 1 run its $100 took (FirstTierPartsCostTest).
+     * must come out as they do without it.
      */
     @GameTest
     public void aFullHopperBayDoesNotSlowTheClimb(GameTestHelper helper) {
@@ -191,8 +225,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The liner (#339) is the lava ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at most {@value #LINER_TIER_TWO_RUNS} runs.
-     * Tier 1 is a crafted unit (#536). The run is a hopper pod's (the liner lines from its rack, which the hopper fills) with the liner's drill penalty, so a dearer liner is a slower income.
+     * The liner (#339) is the lava ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at
+     * most {@value #LINER_TIER_TWO_RUNS} runs. The run is a hopper pod's (the liner lines from its rack, which the
+     * hopper fills) with the liner's drill penalty, so a dearer liner is a slower income.
      */
     @GameTest
     public void theLinerTierTwoIsAffordableAfterItsLayerTwoRuns(GameTestHelper helper) {
@@ -215,8 +250,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The heat shield (#712) is the lava ladder's rung 3 and is bought in layer 2 or below: tier 2 ($1,250, the best a Mole takes) in at most {@value #HEAT_SHIELD_TIER_TWO_RUNS}
-     * runs of a Mole with tier 2 parts, tier 3 ($2,500, a Prospector's) in at most {@value #HEAT_SHIELD_TIER_THREE_RUNS} layer 2 runs of a Prospector with tier 3 parts. Tier 1 is crafted.
+     * The heat shield (#712) is the lava ladder's rung 3 and is bought in layer 2 or below: tier 2 ($1,250, the best a
+     * Mole takes) in at most {@value #HEAT_SHIELD_TIER_TWO_RUNS} runs of a Mole with tier 2 parts, tier 3 ($2,500, a
+     * Prospector's) in at most {@value #HEAT_SHIELD_TIER_THREE_RUNS} layer 2 runs of a Prospector with tier 3 parts.
      */
     @GameTest
     public void theHeatShieldTiersTwoAndThreeAreAffordableAfterTheirLayerTwoRuns(GameTestHelper helper) {
@@ -437,7 +473,7 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The console (#502) answers the signal decay at the foot of layer 1. Its tier 1 is a crafted unit (#536, FirstTierPartsCostTest), so the terminal sells tiers 2 and 3, which are layer 2 buys:
+     * The console (#502) answers the signal decay at the foot of layer 1. Its tiers 2 and 3 are layer 2 buys:
      * {@value #CONSOLE_TIER_TWO_RUNS} and {@value #CONSOLE_TIER_THREE_RUNS} runs of a Mole with tier 2 parts at most. Tier 3 is a Prospector's (a Mole takes tier 2), so the immune console is not a Mole's first buy.
      */
     @GameTest
@@ -545,8 +581,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The seep sounder (#373) is the gas ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at most
-     * {@value #SOUNDER_TIER_TWO_RUNS} runs. Tier 1 is a crafted unit (#536). The run is a Mole's with tier 2 parts and the sounder's drill penalty, so a dearer sounder is a slower income.
+     * The seep sounder (#373) is the gas ladder's second rung and is bought in layer 2: a run there pays for tier 2 in
+     * at most {@value #SOUNDER_TIER_TWO_RUNS} runs. The run is a Mole's with tier 2 parts and the sounder's drill
+     * penalty, so a dearer sounder is a slower income.
      */
     @GameTest
     public void theSounderTierTwoIsAffordableAfterItsLayerTwoRuns(GameTestHelper helper) {
@@ -856,16 +893,23 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
+    /**
+     * Each tier costs at least twice the one below. Two tracks miss it from tier 1 to 2, and are only asked to cost
+     * more: tier 1 is what it cost before it was crafted (#2195), and the heat shield's $750 to $1,250 and the coolant
+     * system's $400 to $500 were set when tier 1 was not sold.
+     */
     @GameTest
     public void everyTierCostsMoreThanTheOneBelow(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
             for (int tier = 2; tier <= track.maxTier(); tier++) {
                 long below = UpgradeTuning.DEFAULT.price(track, tier - 1);
                 long price = UpgradeTuning.DEFAULT.price(track, tier);
-                if (price < 2 * below) {
+                boolean closeStep =
+                        tier == 2 && (track == ComponentTrack.HEAT_SHIELD || track == ComponentTrack.COOLANT);
+                if (closeStep ? price <= below : price < 2 * below) {
                     throw failure(
                             helper,
-                            "%s tier %d costs $%d, under twice the $%d of tier %d",
+                            "%s tier %d costs $%d, not enough over the $%d of tier %d",
                             track.id(),
                             tier,
                             price,
