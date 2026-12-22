@@ -22,7 +22,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * The Haul Road's saved state: where it was built ({@link HaulRoad}), and what it has already given out, so each player
  * takes the hauler's supplies once and finds the vein full once. Versioned as {@link ColonySite} is.
  */
-final class HaulRoadData extends SavedData {
+public final class HaulRoadData extends SavedData {
     private static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "haul_road");
 
@@ -50,7 +50,7 @@ final class HaulRoadData extends SavedData {
     static final Codec<HaulRoadData> CODEC = VERSIONED_CODEC.xmap(HaulRoadData::new, HaulRoadData::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
     // own version.
-    static final SavedDataType<HaulRoadData> TYPE =
+    public static final SavedDataType<HaulRoadData> TYPE =
             new SavedDataType<>(ID, HaulRoadData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     private final SavedState<Body> state;
