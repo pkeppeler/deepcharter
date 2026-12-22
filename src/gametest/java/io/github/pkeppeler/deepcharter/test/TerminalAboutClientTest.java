@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -23,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -59,7 +64,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        try (TestSingleplayerContext _ = context.worldBuilder().create()) {
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             for (int[] size : SIZES) {
@@ -104,8 +109,64 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                                     hangar, hangar.tipBounds(), hangar.tipReadouts(), HangarTerminal.TYPE, hidden)));
                 }
             }
+            checkPaintShopInDebt(context, world);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must not cover it.
+     */
+    private static void checkPaintShopInDebt(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+            ClientChecks.require(Charters.found(server, player, "Paint Debtors").isEmpty(), "founding should succeed");
+            Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
+            ClientChecks.require(Charters.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
+        });
+        ClientWait.until(
+                context,
+                "the debt on the client",
+                client -> ClientCharter.view().map(view -> view.debt() > 0).orElse(false),
+                client -> "charter " + ClientCharter.view());
+        PodChoice.Option pod = new PodChoice.Option(UUID.randomUUID(), "MOLE-0002", Optional.empty());
+        TerminalView shop = new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(
+                        new HangarView(HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE)),
+                List.of(),
+                new PodChoice(List.of(pod), Optional.of(pod.id())));
+        for (int[] size : SIZES) {
+            context.setScreen(() -> new HangarPaintScreen(shop));
+            HangarPaintScreen paint =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarPaintScreen.class));
+            context.runOnClient(client -> paint.resize(size[0], size[1]));
+            context.waitTicks(2);
+            ClientChecks.requireNone(
+                    "the paint shop in debt at " + size[0] + " by " + size[1],
+                    context.computeOnClient(client -> debtCovered(paint)));
+        }
+    }
+
+    /**
+     * A paint row whose tip covers the debt line. The status and account lines above it are not asked about: at this
+     * size a tip falls back over them, in debt or not.
+     */
+    private static Optional<String> debtCovered(HangarPaintScreen screen) {
+        List<AboutTip.Rect> readouts = screen.tipReadouts();
+        AboutTip.Rect debt = readouts.getLast();
+        for (var child : screen.children()) {
+            if (child instanceof CrtButton button && button.about().isPresent()) {
+                AboutTip.Box box =
+                        AboutTip.boxFor(Minecraft.getInstance().font, screen.tipBounds(), screen, button, readouts);
+                if (box.covers(debt)) {
+                    return Optional.of("the tip for '" + button.getMessage().getString() + "' covers the debt line "
+                            + debt + ": " + box);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static TerminalView view(TerminalType type) {
@@ -150,8 +211,10 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 .toList();
         for (CrtButton button : rows) {
             String label = button.getMessage().getString();
-            if (label.equals(
-                    Component.translatable("screen.deepcharter.terminal.close").getString())) {
+            if (label.equals(Component.translatable("screen.deepcharter.terminal.close")
+                            .getString())
+                    || label.equals(Component.translatable("screen.deepcharter.hangar.paint.back")
+                            .getString())) {
                 continue;
             }
             if (button.about().isEmpty()) {

@@ -244,6 +244,12 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
             y += font.lineHeight + CrtTuning.current().lineSpacing();
         }
         readouts.add(new AboutTip.Rect(contentLeft(MARGIN), accountY, contentWidth(MARGIN), font.lineHeight));
+        AccountText.debtLine()
+                .ifPresent(debt -> readouts.add(new AboutTip.Rect(
+                        contentLeft(MARGIN),
+                        accountY + font.lineHeight + CrtTuning.current().lineSpacing(),
+                        contentWidth(MARGIN),
+                        font.lineHeight)));
         return readouts;
     }
 }

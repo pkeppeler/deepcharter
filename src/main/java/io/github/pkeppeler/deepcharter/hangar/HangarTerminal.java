@@ -525,13 +525,14 @@ public final class HangarTerminal {
         }
         ARMED.remove(player.getUUID());
         long cost = HangarTuning.DEFAULT.writeOffCost();
-        Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
-        data.get().release(held.get().pod());
-        data.get().forgetIssue(player.getUUID());
+        // The debt first: a refused one then leaves the wreck as it was.
         Optional<CharterRefusal> refusal = Charters.borrow(server, charter.id(), cost);
         if (refusal.isPresent()) {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
+        Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
+        data.get().release(held.get().pod());
+        data.get().forgetIssue(player.getUUID());
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
         DebtNotices.tellBorrowed(server, player, charter, "write_off");
         // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
