@@ -580,13 +580,9 @@ public class ObtainableItemsTest {
 
         List<String> deep = layerFindings(layerCosts(helper, server, LayerChain.SURFACE, 2, restores), found, Map.of());
 
-        // Charcoal is a fuel that chapter 1 asks for, so planting it deeper fails that cost too.
-
         List<String> expected = List.of(
                 "powering the town asks for " + id(fuse)
                         + " at layer 0, and its shallowest source is layer 1 (planted)",
-                "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
-                        + " shallowest source is layer 1 (planted)",
                 "step deepcharter:handbook/staying_safe/fuse_brick asks for " + id(brick) + " at layer 1, and its"
                         + " shallowest source is layer 2 (planted)",
                 "the mole restore asks for deepcharter:cicatrium at layer 1, and its shallowest source is layer 2"

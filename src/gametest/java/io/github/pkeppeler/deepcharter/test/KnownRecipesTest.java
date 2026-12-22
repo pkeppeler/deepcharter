@@ -53,8 +53,8 @@ import net.minecraft.world.level.gamerules.GameRules;
  * Server GameTests for #845: a charter knows the recipes its quest step asks for and the ones its members' items touch,
  * the server sends each player only their charter's, a player on no charter has their own, and they carry into a
  * charter and back out of it. Recipes used: the bucket and the chest, which share no item (the world has no diamond, so
- * the diamond pickaxe is not loaded, ADR 0093); the crafting table's, which the crafting table step of chapter 1 asks
- * for (it names the table, not its planks).
+ * the diamond pickaxe is not loaded, ADR 0093); the tow cable's, which the Prospector's towing step asks
+ * for (it names the cable, not its iron).
  */
 public class KnownRecipesTest {
     /** The most a clientbound custom payload may carry: vanilla's 1 MiB. */
@@ -64,8 +64,9 @@ public class KnownRecipesTest {
     private static final Identifier CHEST = Identifier.withDefaultNamespace("chest");
     private static final Identifier STONE_PICKAXE = Identifier.withDefaultNamespace("stone_pickaxe");
     private static final Identifier CRAFTING_TABLE = Identifier.withDefaultNamespace("crafting_table");
-    private static final Identifier TABLE_STEP =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/craft_crafting_table");
+    private static final Identifier TOW_CABLE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable");
+    private static final Identifier TOW_STEP =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/company_property/tow_prospector");
 
     private static ResourceKey<Recipe<?>> key(Identifier id) {
         return ResourceKey.create(Registries.RECIPE, id);
@@ -170,17 +171,17 @@ public class KnownRecipesTest {
         ServerPlayer behind = MockPlayers.join(helper, "Behind").player();
         CharterId aheadId = found(helper, server, ahead);
         found(helper, server, behind);
-        // The crafting table step asks for a crafting table; it is current once every step before it is done.
+        // The towing step asks for a tow cable; it is current once every step before it is done.
         for (Identifier directive : HandbookChapters.directivesOrEmpty(server)) {
-            if (directive.equals(TABLE_STEP)) {
+            if (directive.equals(TOW_STEP)) {
                 break;
             }
             HandbookProgressData.get(server).complete(aheadId, directive);
         }
 
         helper.succeedWhen(() -> {
-            expectKnows(helper, server, ahead, CRAFTING_TABLE, true);
-            expectKnows(helper, server, behind, CRAFTING_TABLE, false);
+            expectKnows(helper, server, ahead, TOW_CABLE, true);
+            expectKnows(helper, server, behind, TOW_CABLE, false);
         });
     }
 

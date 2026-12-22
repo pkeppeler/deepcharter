@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
@@ -20,7 +21,8 @@ import net.minecraft.world.entity.Entity;
  * mapped here to its transmission:
  *
  * <ul>
- *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo});
+ *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo}). In a town
+ *       that has power already it is sent T01's lit wording alone, and never the power-on;
  *   <li>the town lit after the fuse went in: T02, to every charter. It pays nothing: no cash comes before the first
  *       dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
@@ -31,6 +33,9 @@ import net.minecraft.world.entity.Entity;
  */
 public final class TransmissionTriggers {
     private static final Identifier FOUNDED = id("t01");
+    /** The welcome of a charter founded in a town that has its fuse already: it asks for none (#2218). */
+    private static final Identifier FOUNDED_LIT = id("t01_lit");
+
     private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
@@ -42,6 +47,13 @@ public final class TransmissionTriggers {
     /** A new charter is welcomed first, then sent the power-on if the world had it before the charter existed. */
     public static void onFounded(MinecraftServer server, Charter charter) {
         TransmissionData data = TransmissionData.get(server);
+        TownPower power = TownPower.get(server);
+        boolean powered = power.isReadable() && power.powered();
+        if (powered) {
+            // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
+            Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
+            return;
+        }
         Transmissions.fire(server, data, charter.id(), FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
@@ -61,7 +73,8 @@ public final class TransmissionTriggers {
     /**
      * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a
      * town that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and
-     * a charter is sent it only once. False, sending nothing, before the town is lit.
+     * a charter is sent it only once. False, sending nothing, before the town is lit. With unreadable transmission data
+     * nothing is sent and the answer is true: there is nothing left to poll for.
      */
     // test-seam: TransmissionsTest polls with a power of its own
     public static boolean pollPower(MinecraftServer server) {
@@ -69,7 +82,13 @@ public final class TransmissionTriggers {
             return false;
         }
         TransmissionData data = TransmissionData.get(server);
-        Charters.allOrThrow(server).forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
+        if (!data.isReadable()) {
+            // Logged once there. It cannot become readable while the server runs, so the polling stops.
+            return true;
+        }
+        Charters.allOrThrow(server).stream()
+                .filter(charter -> !data.progress(charter.id()).fired().contains(FOUNDED_LIT))
+                .forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
         return true;
     }
 

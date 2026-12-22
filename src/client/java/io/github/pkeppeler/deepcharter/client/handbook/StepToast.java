@@ -9,9 +9,15 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.NextStep;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -43,13 +49,6 @@ import org.jspecify.annotations.Nullable;
  * the head names that key where it fits.
  */
 public final class StepToast implements Toast {
-    /**
-     * The step the Company does for the player: their Mole is issued as they join a charter (#2196), so a popup would
-     * ask for it and call it done at once. The chat line says it has arrived.
-     */
-    private static final Identifier GIVEN =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/meet_the_mole/repair_mole");
-
     private static final List<StepToast> PLACED = new ArrayList<>();
 
     private final List<String> lines;
@@ -83,10 +82,19 @@ public final class StepToast implements Toast {
 
     /** The popup of a step whose line is {@code text}. Client thread. */
     public static StepToast of(Component text) {
+        return step(text, "deepcharter.handbook.quest.toast");
+    }
+
+    /** The popup of a finished step that names the next one, whose line is {@code text}. Client thread. */
+    public static StepToast naming(Component text) {
+        return step(text, "deepcharter.handbook.quest.toast.next");
+    }
+
+    private static StepToast step(Component text, String head) {
         QuestMapTuning q = QuestMapTuning.current();
         return new StepToast(
                 wrap(text, q.toastWidth()),
-                Component.translatable("deepcharter.handbook.quest.toast"),
+                Component.translatable(head),
                 q.toastWidth(),
                 q.toastHeight(),
                 q.toastMillis());
@@ -130,17 +138,38 @@ public final class StepToast implements Toast {
         return QuestMapTuning.current().cardHeadRule() + 3;
     }
 
-    /** Shows the popup of directive {@code id} if the client's chapters list it. */
-    static void show(Minecraft client, Identifier id) {
-        if (client.getConnection() == null || id.equals(GIVEN)) {
+    /**
+     * Shows a popup for the steps just finished: each names the next open step ({@link NextStep}), or itself when
+     * none is left to name, and steps that name the same one share a popup. Steps the client's chapters do not list
+     * get none.
+     */
+    static void show(Minecraft client, List<Identifier> finished, Set<Identifier> completed) {
+        if (client.getConnection() == null) {
             return;
         }
-        HandbookChapters.all(client.getConnection().registryAccess()).stream()
-                .flatMap(chapter -> chapter.value().directives().stream())
-                .filter(entry -> entry.id().equals(id))
-                .findFirst()
-                .map(HandbookChapter.Entry::text)
-                .ifPresent(text -> client.gui.toastManager().addToast(of(text)));
+        List<List<HandbookChapter.Entry>> chapters =
+                HandbookChapters.all(client.getConnection().registryAccess()).stream()
+                        .map(chapter -> chapter.value().directives())
+                        .toList();
+        List<List<Identifier>> ids = chapters.stream()
+                .map(chapter -> chapter.stream().map(HandbookChapter.Entry::id).toList())
+                .toList();
+        Map<Identifier, Component> texts = new HashMap<>();
+        chapters.forEach(chapter -> chapter.forEach(entry -> texts.put(entry.id(), entry.text())));
+        Set<Identifier> named = new HashSet<>();
+        for (Identifier done : finished) {
+            if (!texts.containsKey(done)) {
+                continue;
+            }
+            Optional<Identifier> next = NextStep.after(ids, completed, done);
+            if (next.isEmpty()) {
+                client.gui.toastManager().addToast(of(texts.get(done)));
+            } else if (named.add(next.get())) {
+                client.gui
+                        .toastManager()
+                        .addToast(naming(Objects.requireNonNull(texts.get(next.get()), "a step of these chapters")));
+            }
+        }
     }
 
     /** Where a slip is and which column it is in; the column is not worked out from the rectangle, which two columns can share. */

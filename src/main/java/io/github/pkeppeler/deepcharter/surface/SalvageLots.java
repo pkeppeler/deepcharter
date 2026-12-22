@@ -62,9 +62,6 @@ public final class SalvageLots {
             SurfaceBlocks.REGOLITH_PACKED,
             SurfaceBlocks.REGOLITH_ROCK,
             SurfaceBlocks.BASALT_OUTCROP);
-    /** The eight points of the compass, from east round by south, as the angle of a patch from the square falls. */
-    private static final List<String> COMPASS =
-            List.of("east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east");
 
     private SalvageLots() {}
 
@@ -87,7 +84,7 @@ public final class SalvageLots {
     }
 
     /**
-     * Grants {@code player} their lot in the overworld, if they have had none, and tells them where it lies when they
+     * Grants {@code player} their lot in the overworld, if they have had none, and tells them of it when they
      * are online and the overworld has a yard. Never throws: unreadable lots are logged once and skipped.
      */
     private static void grant(MinecraftServer server, UUID player) {
@@ -100,22 +97,9 @@ public final class SalvageLots {
             ServerPlayer online = server.getPlayerList().getPlayer(player);
             if (online != null) {
                 online.sendSystemMessage(Component.translatable(
-                        "message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates(), directions(lot)));
+                        "message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
             }
         });
-    }
-
-    /** The compass points of the lot's patches from the square, in compass order, as "north, east and south-west". */
-    private static Component directions(List<Patch> lot) {
-        List<Component> names = lot.stream()
-                .mapToInt(patch -> Math.floorMod(
-                        (int) Math.round(Math.atan2(patch.z(), patch.x()) / (Math.PI / 4)), COMPASS.size()))
-                .distinct()
-                .sorted()
-                .mapToObj(point ->
-                        (Component) Component.translatable("message.deepcharter.surface.compass." + COMPASS.get(point)))
-                .toList();
-        return Component.translatable("message.deepcharter.surface.list." + names.size(), names.toArray());
     }
 
     /** True when the level's generator can place the yard. */

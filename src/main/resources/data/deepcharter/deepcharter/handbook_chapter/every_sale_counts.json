@@ -1,15 +1,9 @@
 {
-  "order": 5,
+  "order": 3,
   "title": {
     "translate": "deepcharter.handbook.chapter.deepcharter.every_sale_counts.title"
   },
   "directives": [
-    {
-      "id": "deepcharter:handbook/every_sale_counts/haul_ore",
-      "text": {
-        "translate": "deepcharter.handbook.directive.every_sale_counts.haul_ore"
-      }
-    },
     {
       "id": "deepcharter:handbook/every_sale_counts/sell_ore",
       "text": {
@@ -23,9 +17,9 @@
       }
     },
     {
-      "id": "deepcharter:handbook/every_sale_counts/install_component",
+      "id": "deepcharter:handbook/fuel_is_life/refuel_mole",
       "text": {
-        "translate": "deepcharter.handbook.directive.every_sale_counts.install_component"
+        "translate": "deepcharter.handbook.directive.fuel_is_life.refuel_mole"
       }
     }
   ]

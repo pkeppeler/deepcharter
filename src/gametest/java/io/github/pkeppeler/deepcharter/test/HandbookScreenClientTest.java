@@ -253,7 +253,7 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     private static final List<String> REAL_CHAPTERS =
-            List.of("welcome", "back_online", "meet_the_mole", "fuel_is_life", "every_sale_counts");
+            List.of("welcome", "fuel_is_life", "every_sale_counts", "seeing_below", "staying_safe");
 
     /** The five shipped chapter ids, so that their real text keys in the language file decide the pages. */
     private static Map<Identifier, HandbookChapter> realChapters() {
@@ -296,8 +296,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     private static void textPagesComeBeforeTheirChapterAndOnlyForFullChapters() {
         List<HandbookPage> pages = HandbookPages.of(realChapters(), done(1));
         require(
-                keysFrom("deepcharter.handbook.chapter.deepcharter.back_online.text.") == 2,
-                "back_online has two text keys in the language file");
+                keysFrom("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.") == 6,
+                "fuel_is_life has six text keys in the language file");
         require(
                 keysFrom("deepcharter.handbook.chapter.deepcharter.welcome.text.") == 1,
                 "welcome has one text key in the language file");
@@ -308,12 +308,16 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         List<String> expected = List.of(
                 "text:welcome:1/1",
                 "chapter:welcome:FULL",
-                "text:back_online:1/2",
-                "text:back_online:2/2",
-                "chapter:back_online:FULL",
-                "chapter:meet_the_mole:PREVIEW",
-                "chapter:fuel_is_life:CLASSIFIED",
-                "chapter:every_sale_counts:CLASSIFIED");
+                "text:fuel_is_life:1/6",
+                "text:fuel_is_life:2/6",
+                "text:fuel_is_life:3/6",
+                "text:fuel_is_life:4/6",
+                "text:fuel_is_life:5/6",
+                "text:fuel_is_life:6/6",
+                "chapter:fuel_is_life:FULL",
+                "chapter:every_sale_counts:PREVIEW",
+                "chapter:seeing_below:CLASSIFIED",
+                "chapter:staying_safe:CLASSIFIED");
         require(chapterPages.equals(expected), "the chapter pages should be " + expected + ", got " + chapterPages);
         require(
                 pages.stream().filter(HandbookPage.Contents.class::isInstance).count() == 2,
@@ -328,24 +332,28 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Once meet_the_mole is full, its pages are its text, then its sheets of controls, then its page of directives
+     * Once fuel_is_life is full, its pages are its text, then its sheets of controls, then its page of directives
      * (#1414).
      * While it is a preview no page of controls is bound into any chapter.
      */
     private static void aChaptersControlsPageFollowsItsTextOnlyWhenFull() {
-        List<String> full = HandbookPages.of(realChapters(), done(1, 2)).stream()
-                .filter(page -> HandbookPage.chapterNumber(page) == 3)
+        List<String> full = HandbookPages.of(realChapters(), done(1)).stream()
+                .filter(page -> HandbookPage.chapterNumber(page) == 2)
                 .map(HandbookScreenClientTest::describe)
                 .toList();
-        List<String> expected = List.of(
-                "text:meet_the_mole:1/1",
-                "controls:meet_the_mole:1/3",
-                "controls:meet_the_mole:2/3",
-                "controls:meet_the_mole:3/3",
-                "chapter:meet_the_mole:FULL");
-        require(full.equals(expected), "meet_the_mole's pages should be " + expected + ", got " + full);
+        List<String> expected = new ArrayList<>();
+        for (int part = 1; part <= 6; part++) {
+            expected.add("text:fuel_is_life:" + part + "/6");
+        }
+        long sheets = full.stream().filter(page -> page.startsWith("controls:")).count();
+        require(sheets >= 5, "flying, pod screen, cockpit, fuel tab and towing are bound in, got " + full);
+        for (int part = 1; part <= sheets; part++) {
+            expected.add("controls:fuel_is_life:" + part + "/" + sheets);
+        }
+        expected.add("chapter:fuel_is_life:FULL");
+        require(full.equals(expected), "fuel_is_life's pages should be " + expected + ", got " + full);
         require(
-                HandbookPages.of(realChapters(), done(1)).stream()
+                HandbookPages.of(realChapters(), done()).stream()
                         .noneMatch(HandbookPage.ChapterControls.class::isInstance),
                 "a previewed chapter has no controls page");
     }
@@ -379,9 +387,9 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             require(opened.equals(expected), "the contents should open the pages " + expected + ", opened " + opened);
             require(
                     pages.get(opened.get(1)) instanceof HandbookPage.ChapterText text
-                            && text.id().equals(real("back_online"))
+                            && text.id().equals(real("fuel_is_life"))
                             && text.part() == 1,
-                    "back_online opens on its first text page");
+                    "fuel_is_life opens on its first text page");
             require(
                     pages.get(opened.get(2)) instanceof HandbookPage.Chapter,
                     "a previewed chapter opens on its page of directives");
@@ -396,25 +404,30 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             int secondText = -1;
             for (int index = 0; index < pages.size(); index++) {
                 if (pages.get(index) instanceof HandbookPage.ChapterText text
-                        && text.id().equals(real("back_online"))) {
+                        && text.id().equals(real("fuel_is_life"))) {
                     if (text.part() == 1) {
                         firstText = index;
-                    } else {
+                    } else if (text.part() == 2) {
                         secondText = index;
                     }
                 }
             }
-            require(firstText >= 0 && secondText == firstText + 1, "back_online has two text pages in a row");
+            require(firstText >= 0 && secondText == firstText + 1, "fuel_is_life has two text pages in a row");
             List<Identifier> viewed = new ArrayList<>();
             HandbookScreen screen = new HandbookScreen(pages, id -> false, viewed::add, List.of());
             screen.goTo(firstText);
             require(
-                    viewed.equals(List.of(real("back_online"))),
+                    viewed.equals(List.of(real("fuel_is_life"))),
                     "its first text page reports the chapter, got " + viewed);
             screen.goTo(secondText);
-            screen.goTo(firstText + 2);
+            screen.goTo(pages.stream()
+                    .filter(page -> page instanceof HandbookPage.Chapter chapter
+                            && chapter.id().equals(real("fuel_is_life")))
+                    .map(pages::indexOf)
+                    .findFirst()
+                    .orElseThrow());
             require(
-                    viewed.equals(List.of(real("back_online"))),
+                    viewed.equals(List.of(real("fuel_is_life"))),
                     "the chapter is reported once for its text pages and its own page, got " + viewed);
             List<Identifier> again = new ArrayList<>();
             new HandbookScreen(pages, id -> true, again::add, List.of()).goTo(firstText);

@@ -6,17 +6,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
-import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -38,9 +31,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -464,158 +455,104 @@ public class SalvageBootstrapTest {
      * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three stalks, some regolith
      * rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from its real loot table, a fixed seed). They craft
      * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
-     * a lantern. Then the gate fuse goes in. The handbook's chapter 1 completes on the way, and so does the fuse's
-     * chapter. Nothing in the bag comes from a vanilla tree or ore.
+     * a lantern. Nothing in the bag comes from a vanilla tree or ore. No handbook step asks for any of it since #2218.
      */
     @GameTest(maxTicks = 200)
-    public void aNewPlayerReachesTheFirstCraftingGoalsFromSalvageAndStalksAlone(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
+    public void aNewPlayerMakesToolsAndLightFromSalvageAndStalksAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        WorldData.swap(server)
-                .with(TownPower.TYPE, new TownPower())
-                .with(TransmissionData.TYPE, new TransmissionData())
-                .with(HangarData.TYPE, new HangarData())
-                .run(() -> {
-                    MockPlayer mock = MockPlayers.join(helper, "Salvager");
-                    try {
-                        HandbookChaptersOneToFiveTest.foundCharter(helper, server, mock);
-                        ServerPlayer player = mock.player();
-                        Bag bag = new Bag(level);
-                        for (int stalk = 0; stalk < 3; stalk++) {
-                            drops(level, block("fungal_stalk"), stalk + 1).forEach(bag::add);
-                        }
-                        for (int rock = 0; rock < 20; rock++) {
-                            drops(level, block("regolith_rock"), rock + 1).forEach(bag::add);
-                        }
-                        for (int crate = 0; crate < CRATES_FOR_FIRST_GOALS; crate++) {
-                            drops(level, block("salvage_crate"), crate + 1).forEach(bag::add);
-                        }
-                        // Founding the charter is the first step (#1585).
-                        Set<String> done = new LinkedHashSet<>(
-                                Set.of(HandbookChaptersOneToFiveTest.directive("welcome", "join_charter")));
+        Bag bag = new Bag(level);
+        for (int stalk = 0; stalk < 3; stalk++) {
+            drops(level, block("fungal_stalk"), stalk + 1).forEach(bag::add);
+        }
+        for (int rock = 0; rock < 20; rock++) {
+            drops(level, block("regolith_rock"), rock + 1).forEach(bag::add);
+        }
+        for (int crate = 0; crate < CRATES_FOR_FIRST_GOALS; crate++) {
+            drops(level, block("salvage_crate"), crate + 1).forEach(bag::add);
+        }
 
-                        // Wood: a crate's planks complete the wood directive on their own.
-                        HandbookChaptersOneToFiveTest.give(player, Items.OAK_PLANKS);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "a crate's planks", List.of(player), done);
+        requireTagged(
+                helper,
+                bag.craft(helper, "pressing a stalk", 1, 1, item("fungal_stalk")),
+                ItemTags.PLANKS,
+                "pressed stalk");
+        bag.craft(helper, "pressing a second stalk", 1, 1, item("fungal_stalk"));
+        bag.craft(helper, "sticks", 1, 2, item("stalk_planks"), item("stalk_planks"));
+        bag.craft(helper, "more sticks", 1, 2, item("stalk_planks"), item("stalk_planks"));
+        bag.craft(
+                helper,
+                "a crafting table",
+                2,
+                2,
+                item("stalk_planks"),
+                item("stalk_planks"),
+                item("stalk_planks"),
+                item("stalk_planks"));
 
-                        requireTagged(
-                                helper,
-                                bag.craft(helper, "pressing a stalk", 1, 1, item("fungal_stalk")),
-                                ItemTags.PLANKS,
-                                "pressed stalk");
-                        bag.craft(helper, "pressing a second stalk", 1, 1, item("fungal_stalk"));
-                        bag.craft(helper, "sticks", 1, 2, item("stalk_planks"), item("stalk_planks"));
-                        bag.craft(helper, "more sticks", 1, 2, item("stalk_planks"), item("stalk_planks"));
-                        bag.craft(
-                                helper,
-                                "a crafting table",
-                                2,
-                                2,
-                                item("stalk_planks"),
-                                item("stalk_planks"),
-                                item("stalk_planks"),
-                                item("stalk_planks"));
-                        HandbookChaptersOneToFiveTest.give(player, Items.CRAFTING_TABLE);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "craft_crafting_table"));
+        Item rock = item("regolith_rock");
+        Item stick = Items.STICK;
+        bag.craft(
+                helper,
+                "a stone pickaxe",
+                3,
+                3,
+                rock,
+                rock,
+                rock,
+                Items.AIR,
+                stick,
+                Items.AIR,
+                Items.AIR,
+                stick,
+                Items.AIR);
+        bag.craft(helper, "a stone axe", 2, 3, rock, rock, rock, stick, Items.AIR, stick);
+        bag.craft(helper, "a stone shovel", 1, 3, rock, stick, stick);
+        bag.craft(helper, "a stone sword", 1, 3, rock, rock, stick);
+        bag.craft(helper, "a stone hoe", 2, 3, rock, rock, Items.AIR, stick, Items.AIR, stick);
+        for (Item tool :
+                List.of(Items.STONE_PICKAXE, Items.STONE_AXE, Items.STONE_SHOVEL, Items.STONE_SWORD, Items.STONE_HOE)) {
+            if (bag.count(tool) != 1) {
+                throw helper.assertionException(
+                        "the stone tools did not all come out of the bench: %s is %s", tool, bag.count(tool));
+            }
+        }
 
-                        Item rock = item("regolith_rock");
-                        Item stick = Items.STICK;
-                        bag.craft(
-                                helper,
-                                "a stone pickaxe",
-                                3,
-                                3,
-                                rock,
-                                rock,
-                                rock,
-                                Items.AIR,
-                                stick,
-                                Items.AIR,
-                                Items.AIR,
-                                stick,
-                                Items.AIR);
-                        bag.craft(helper, "a stone axe", 2, 3, rock, rock, rock, stick, Items.AIR, stick);
-                        bag.craft(helper, "a stone shovel", 1, 3, rock, stick, stick);
-                        bag.craft(helper, "a stone sword", 1, 3, rock, rock, stick);
-                        bag.craft(helper, "a stone hoe", 2, 3, rock, rock, Items.AIR, stick, Items.AIR, stick);
-                        for (Item tool : List.of(
-                                Items.STONE_PICKAXE,
-                                Items.STONE_AXE,
-                                Items.STONE_SHOVEL,
-                                Items.STONE_SWORD,
-                                Items.STONE_HOE)) {
-                            if (bag.count(tool) != 1) {
-                                throw helper.assertionException(
-                                        "the stone tools did not all come out of the bench: %s is %s",
-                                        tool, bag.count(tool));
-                            }
-                        }
-                        HandbookChaptersOneToFiveTest.give(player, Items.STONE_PICKAXE);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "craft_stone_tools"));
+        bag.craft(helper, "a furnace", 3, 3, rock, rock, rock, rock, Items.AIR, rock, rock, rock, rock);
 
-                        bag.craft(helper, "a furnace", 3, 3, rock, rock, rock, rock, Items.AIR, rock, rock, rock, rock);
+        // Charcoal: a stalk, burnt in the furnace. It lights the torch below.
+        bag.smelt(helper, "charring a stalk", item("fungal_stalk"), 1);
+        if (bag.count(Items.CHARCOAL) != 1) {
+            throw helper.assertionException(
+                    "a charred stalk should be one charcoal, the bag holds %s", bag.count(Items.CHARCOAL));
+        }
 
-                        // Charcoal: a stalk, burnt in the furnace. It lights the torch below.
-                        bag.smelt(helper, "charring a stalk", item("fungal_stalk"), 1);
-                        if (bag.count(Items.CHARCOAL) != 1) {
-                            throw helper.assertionException(
-                                    "a charred stalk should be one charcoal, the bag holds %s",
-                                    bag.count(Items.CHARCOAL));
-                        }
-                        HandbookChaptersOneToFiveTest.give(player, Items.CHARCOAL);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "smelt_charcoal"));
+        // Scrap: the crates' metal, melted down. The first goals ask for 5 iron and 4 copper.
+        bag.smelt(helper, "melting scrap iron", item("scrap_iron"), IRON_FOR_FIRST_GOALS);
+        bag.smelt(helper, "melting scrap copper", item("scrap_copper"), COPPER_FOR_FIRST_GOALS);
 
-                        // Scrap: the crates' metal, melted down. The first goals ask for 5 iron and 4 copper.
-                        HandbookChaptersOneToFiveTest.give(player, item("scrap_iron"));
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "gather_scrap"));
-                        bag.smelt(helper, "melting scrap iron", item("scrap_iron"), IRON_FOR_FIRST_GOALS);
-                        bag.smelt(helper, "melting scrap copper", item("scrap_copper"), COPPER_FOR_FIRST_GOALS);
-                        HandbookChaptersOneToFiveTest.give(player, Items.IRON_INGOT);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "smelt_iron"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "chapter 1 from salvage and stalks", List.of(player), done);
+        // Light: the charcoal makes a torch; the iron makes a lantern round it.
+        bag.craft(helper, "a torch", 1, 2, Items.CHARCOAL, stick);
+        bag.craft(helper, "iron nuggets", 1, 1, Items.IRON_INGOT);
+        bag.craft(
+                helper,
+                "a lantern",
+                3,
+                3,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET,
+                Items.TORCH,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET,
+                Items.IRON_NUGGET);
+        if (bag.count(Items.LANTERN) != 1) {
+            throw helper.assertionException(
+                    "the path should end in one lantern, the bag holds %s", bag.count(Items.LANTERN));
+        }
 
-                        // Light: the charcoal makes a torch; the iron makes a lantern round it.
-                        bag.craft(helper, "a torch", 1, 2, Items.CHARCOAL, stick);
-                        bag.craft(helper, "iron nuggets", 1, 1, Items.IRON_INGOT);
-                        bag.craft(
-                                helper,
-                                "a lantern",
-                                3,
-                                3,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET,
-                                Items.TORCH,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET,
-                                Items.IRON_NUGGET);
-                        // Holding the lantern the path made completes chapter 1's light directive (the torch does too).
-                        if (bag.count(Items.LANTERN) != 1) {
-                            throw helper.assertionException(
-                                    "the path should end in one lantern, the bag holds %s", bag.count(Items.LANTERN));
-                        }
-                        HandbookChaptersOneToFiveTest.give(player, Items.LANTERN);
-                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "make_light"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "a lantern from a stalk and iron", List.of(player), done);
-
-                        // The town's power: the gate fuse costs nothing, and putting it in is chapter 2.
-                        if (!Terminals.powerOn(player)) {
-                            throw helper.assertionException("the power should go on");
-                        }
-                        done.add(HandbookChaptersOneToFiveTest.directive("back_online", "power_town"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "the gate fuse", List.of(player), done);
-                        helper.succeed();
-                    } finally {
-                        mock.leave();
-                    }
-                });
+        helper.succeed();
     }
 
     private static void requireTagged(GameTestHelper helper, ItemStack stack, TagKey<Item> tag, String what) {
@@ -670,27 +607,6 @@ public class SalvageBootstrapTest {
             }
         });
         helper.succeed();
-    }
-
-    @GameTest
-    public void aStalkAloneCompletesTheWoodDirectiveOfTheHandbook(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer mock = MockPlayers.join(helper, "Woodcutter");
-        try {
-            HandbookChaptersOneToFiveTest.foundCharter(helper, server, mock);
-            HandbookChaptersOneToFiveTest.give(mock.player(), item("stalk_planks"));
-            HandbookChaptersOneToFiveTest.expectCompleted(
-                    helper,
-                    server,
-                    "a stalk plank",
-                    List.of(mock.player()),
-                    Set.of(
-                            HandbookChaptersOneToFiveTest.directive("welcome", "join_charter"),
-                            HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood")));
-            helper.succeed();
-        } finally {
-            mock.leave();
-        }
     }
 
     /**

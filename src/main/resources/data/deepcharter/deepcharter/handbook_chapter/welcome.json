@@ -11,67 +11,16 @@
       }
     },
     {
-      "id": "deepcharter:handbook/welcome/gather_wood",
+      "id": "deepcharter:handbook/back_online/power_town",
       "text": {
-        "translate": "deepcharter.handbook.directive.welcome.gather_wood"
-      },
-      "targets": [
-        { "any_of": ["#minecraft:logs", "#minecraft:planks"], "count": 1 }
-      ]
+        "translate": "deepcharter.handbook.directive.back_online.power_town"
+      }
     },
     {
-      "id": "deepcharter:handbook/welcome/craft_crafting_table",
+      "id": "deepcharter:handbook/meet_the_mole/board_mole",
       "text": {
-        "translate": "deepcharter.handbook.directive.welcome.craft_crafting_table"
-      },
-      "targets": [
-        { "item": "minecraft:crafting_table", "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/craft_stone_tools",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.craft_stone_tools"
-      },
-      "targets": [
-        { "any_of": ["minecraft:stone_pickaxe", "minecraft:stone_axe", "minecraft:stone_shovel", "minecraft:stone_sword", "minecraft:stone_hoe"], "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/gather_scrap",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.gather_scrap"
-      },
-      "targets": [
-        { "any_of": ["deepcharter:scrap_iron", "deepcharter:scrap_copper"], "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/smelt_charcoal",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.smelt_charcoal"
-      },
-      "targets": [
-        { "item": "minecraft:charcoal", "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/smelt_iron",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.smelt_iron"
-      },
-      "targets": [
-        { "item": "minecraft:iron_ingot", "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/make_light",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.make_light"
-      },
-      "targets": [
-        { "any_of": ["minecraft:torch", "minecraft:lantern"], "count": 1 }
-      ]
+        "translate": "deepcharter.handbook.directive.meet_the_mole.board_mole"
+      }
     }
   ]
 }
