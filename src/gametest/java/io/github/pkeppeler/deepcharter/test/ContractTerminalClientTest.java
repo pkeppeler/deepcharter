@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState.Role;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -19,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -27,6 +30,8 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -52,6 +57,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         aLongCharterNameIsCutAndTheLineKeepsItsEnd(context);
+        theRoadHeadOffersTheWayToTownClearOfEveryButton(context);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mock = two.mock().player().getUUID();
             BlockPos terminal = two.server().computeOnServer(server -> {
@@ -156,6 +162,65 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
                     "a short name is left whole, got '" + screen.statusLine().getString() + "'");
         });
+    }
+
+    /**
+     * #2201: at the Haul Road's head a crew member or Director is offered the way to town, clear of every other button,
+     * with the most applications a Director's screen lists.
+     */
+    private static void theRoadHeadOffersTheWayToTownClearOfEveryButton(ClientGameTestContext context) {
+        String label = "REPORT STRAIGHT";
+        List<String> applicants = Collections.nCopies(ContractTerminalTuning.DEFAULT.applicantRows(), "MockApplicant");
+        for (Role role : List.of(Role.CREW, Role.DIRECTOR)) {
+            context.runOnClient(client -> {
+                TerminalView view = new TerminalView(
+                        BlockPos.ZERO,
+                        ContractTerminal.TYPE.id(),
+                        Optional.of(new ContractView(true)),
+                        List.of(),
+                        PodChoice.NONE);
+                ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
+                client.gui.setScreen(screen);
+                screen.show(new ContractState(
+                        role,
+                        "ACME",
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        role == Role.DIRECTOR ? applicants : List.of(),
+                        role == Role.DIRECTOR ? applicants.size() : 0,
+                        false,
+                        false,
+                        Optional.empty()));
+                List<AbstractWidget> widgets = Screens.getWidgets(screen);
+                require(
+                        widgets.stream()
+                                .anyMatch(widget ->
+                                        widget.getMessage().getString().equals(label)),
+                        "the " + role + " screen offers the way to town");
+                for (AbstractWidget widget : widgets) {
+                    require(
+                            CrtText.width(client.font, widget.getMessage().getString()) <= widget.getWidth(),
+                            "'" + widget.getMessage().getString() + "' does not fit its button on the " + role
+                                    + " screen");
+                }
+                for (int i = 0; i < widgets.size(); i++) {
+                    for (int j = i + 1; j < widgets.size(); j++) {
+                        AbstractWidget a = widgets.get(i);
+                        AbstractWidget b = widgets.get(j);
+                        require(
+                                a.getRight() <= b.getX()
+                                        || b.getRight() <= a.getX()
+                                        || a.getBottom() <= b.getY()
+                                        || b.getBottom() <= a.getY(),
+                                "'" + a.getMessage().getString() + "' and '"
+                                        + b.getMessage().getString() + "' overlap on the " + role + " screen");
+                    }
+                }
+            });
+        }
+        context.runOnClient(client -> client.gui.setScreen(null));
     }
 
     private static void type(ClientGameTestContext context, String name) {

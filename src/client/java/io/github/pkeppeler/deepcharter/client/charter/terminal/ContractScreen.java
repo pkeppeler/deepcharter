@@ -45,6 +45,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int COLUMN_GAP = 16;
     private static final int CLOSE_WIDTH = 70;
     private static final int ACTION_WIDTH = 120;
+    private static final int ROAD_LEAVE_WIDTH = 90;
     private static final int STATUS_Y = 72;
     private static final int ROWS_TOP = 100;
     private static final int FIELD_HEIGHT = 14;
@@ -137,15 +138,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         int columnWidth = columnWidth();
         int rightX = left + columnWidth + COLUMN_GAP;
         int actionX = left + CLOSE_WIDTH + 6;
-        if (offersRoad()) {
-            addRenderableWidget(new CrtButton(
-                    left,
-                    closeY - ROW_PITCH,
-                    2 * columnWidth + COLUMN_GAP,
-                    ROW_HEIGHT,
-                    Component.translatable("screen.deepcharter.contract.report_straight"),
-                    button -> send(ContractActions.REPORT_STRAIGHT, "")));
-        }
         switch (shown.role()) {
             case NONE -> {
                 CrtTextField name = addRenderableWidget(new CrtTextField(
@@ -183,8 +175,14 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                             ContractActions.APPLY);
                 }
             }
-            case APPLICANT -> leaveButton(actionX, closeY, "screen.deepcharter.contract.withdraw");
-            case CREW -> leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
+            case APPLICANT -> leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.withdraw");
+            case CREW -> {
+                if (offersRoad()) {
+                    leaveAndReport(actionX, closeY);
+                } else {
+                    leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.leave");
+                }
+            }
             case DIRECTOR -> {
                 rows(
                         shown.applicants(),
@@ -211,20 +209,27 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                         : "screen.deepcharter.contract.approval.toggle_on"),
                         button -> send(
                                 shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
-                leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
-                int shareX = actionX + ACTION_WIDTH + 6;
-                addRenderableWidget(new CrtButton(
-                        shareX,
-                        closeY,
-                        contentRight(MARGIN) - shareX,
-                        ROW_HEIGHT,
-                        Component.translatable(
-                                shown.outpostsShared()
-                                        ? "screen.deepcharter.contract.outposts.toggle_on"
-                                        : "screen.deepcharter.contract.outposts.toggle_off"),
-                        button -> send(
-                                shown.outpostsShared() ? ContractActions.KEEP_OUTPOSTS : ContractActions.SHARE_OUTPOSTS,
-                                "")));
+                if (offersRoad()) {
+                    // No outposts to share yet: the way to town takes that button's place.
+                    leaveAndReport(actionX, closeY);
+                } else {
+                    leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.leave");
+                    int shareX = actionX + ACTION_WIDTH + 6;
+                    addRenderableWidget(new CrtButton(
+                            shareX,
+                            closeY,
+                            contentRight(MARGIN) - shareX,
+                            ROW_HEIGHT,
+                            Component.translatable(
+                                    shown.outpostsShared()
+                                            ? "screen.deepcharter.contract.outposts.toggle_on"
+                                            : "screen.deepcharter.contract.outposts.toggle_off"),
+                            button -> send(
+                                    shown.outpostsShared()
+                                            ? ContractActions.KEEP_OUTPOSTS
+                                            : ContractActions.SHARE_OUTPOSTS,
+                                    "")));
+                }
             }
         }
     }
@@ -233,14 +238,22 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return Math.min(COLUMN_WIDTH, (contentWidth(MARGIN) - COLUMN_GAP) / 2);
     }
 
-    private void leaveButton(int x, int y, String labelKey) {
+    /** At the Haul Road's head: a narrower leave button, and the way to town filling the rest of the row. */
+    private void leaveAndReport(int x, int y) {
+        leaveButton(x, y, ROAD_LEAVE_WIDTH, "screen.deepcharter.contract.leave");
+        int reportX = x + ROAD_LEAVE_WIDTH + 6;
         addRenderableWidget(new CrtButton(
-                x,
+                reportX,
                 y,
-                ACTION_WIDTH,
+                contentRight(MARGIN) - reportX,
                 ROW_HEIGHT,
-                Component.translatable(labelKey),
-                button -> send(ContractActions.LEAVE, "")));
+                Component.translatable("screen.deepcharter.contract.report_straight"),
+                button -> send(ContractActions.REPORT_STRAIGHT, "")));
+    }
+
+    private void leaveButton(int x, int y, int width, String labelKey) {
+        addRenderableWidget(new CrtButton(
+                x, y, width, ROW_HEIGHT, Component.translatable(labelKey), button -> send(ContractActions.LEAVE, "")));
     }
 
     /** One button per name in a column, {@code offsetY} pixels below the top of the rows, each sending its action with the full name. */
@@ -302,7 +315,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /** The second line under the status: who answers a pending application, or how many of a Director's are listed. */
-    private static Optional<Component> detail(ContractState shown) {
+    private Optional<Component> detail(ContractState shown) {
+        if (offersRoad()) {
+            return Optional.of(Component.translatable("screen.deepcharter.contract.road"));
+        }
         if (shown.role() == ContractState.Role.APPLICANT) {
             return Optional.of(Component.translatable("screen.deepcharter.contract.status.applicant_waits"));
         }
@@ -365,7 +381,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 contentWidth(MARGIN));
         CrtDraw.glowText(
                 graphics, font, statusLine().getString(), contentLeft(MARGIN), statusY(), tuning.phosphorColor());
-        Optional<Component> detail = state.flatMap(ContractScreen::detail);
+        Optional<Component> detail = state.flatMap(this::detail);
         detail.ifPresent(line -> CrtDraw.glowText(
                 graphics,
                 font,
@@ -404,15 +420,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
                         rowsTop() + APPROVAL_Y + (ROW_HEIGHT - font.lineHeight) / 2 + 1,
                         tuning.phosphorColor()));
-        if (state.isPresent() && offersRoad()) {
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    Component.translatable("screen.deepcharter.contract.road").getString(),
-                    contentLeft(MARGIN),
-                    contentBottom(MARGIN) - ROW_HEIGHT - ROW_PITCH - font.lineHeight - 4,
-                    tuning.phosphorColor());
-        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }
