@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -392,7 +393,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of(), WIDEST_BRICKS)),
+                    Optional.of(new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS))),
                     List.of(),
                     PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -461,7 +462,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
-                        WIDEST_BRICKS)),
+                        Optional.of(WIDEST_BRICKS))),
                 List.of(),
                 PodChoice.NONE);
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -626,6 +627,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
                 3);
         TownPowers.switchOn(server);
+        Brickworks.wake(server);
         player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
         player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());

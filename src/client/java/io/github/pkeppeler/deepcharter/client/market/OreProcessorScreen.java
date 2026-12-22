@@ -139,14 +139,22 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return typewriter;
     }
 
+    /** The slag brick as the server last sent it, or empty while the Brickworks is shut (#2206). */
+    private Optional<ProcessorView.Bricks> bricks() {
+        return view.feature(ProcessorView.class).flatMap(ProcessorView::bricks);
+    }
+
     /**
      * Where the slag brick is, as the server last sent it: the parked pods' racks against their size, and the pack.
      * MAKE SLAG BRICK changes it, so the result stays on screen after the passing line (#1649). The long form names
-     * the brick; on a screen too narrow for it beside the title, the short form.
+     * the brick; on a screen too narrow for it beside the title, the short form. Empty while the Brickworks is shut.
      */
     public String bricksLine() {
-        ProcessorView.Bricks bricks =
-                view.feature(ProcessorView.class).map(ProcessorView::bricks).orElse(new ProcessorView.Bricks(0, 0, 0));
+        Optional<ProcessorView.Bricks> held = bricks();
+        if (held.isEmpty()) {
+            return "";
+        }
+        ProcessorView.Bricks bricks = held.get();
         String full = bricksLine(bricks, "");
         int room = contentWidth(MARGIN) - CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - GAP;
         return CrtText.width(font, full) <= room ? full : bricksLine(bricks, "_short");
@@ -191,11 +199,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         chooseColumns();
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
-        // CLOSE gives up width before PRESS CRATE does, down to its own label, so a narrow left column keeps both.
+        // The Brickworks' two buttons are not there while it is shut (#2206). CLOSE gives up width before PRESS CRATE
+        // does, down to its own label, so a narrow left column keeps both.
+        boolean brickworks = bricks().isPresent();
         int pressNeed = labelWidth("screen.deepcharter.processor.press") + 2 * LABEL_PAD;
         int closeWidth = Math.max(
                 labelWidth("screen.deepcharter.processor.close") + 2 * LABEL_PAD,
-                Math.min(CLOSE_WIDTH, leftWidth - GAP - pressNeed));
+                Math.min(CLOSE_WIDTH, brickworks ? leftWidth - GAP - pressNeed : leftWidth));
         addRenderableWidget(new CrtButton(
                 left,
                 closeY,
@@ -219,6 +229,31 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.sell_cargo"),
                 button -> sell(OreProcessor.SELL_CARGO)));
+        if (brickworks) {
+            layoutBrickworks(left, closeY, closeWidth);
+        }
+        if (!pricesInline) {
+            addRenderableWidget(new CrtButton(
+                    rightColumn(),
+                    accountTop(),
+                    contentRight(MARGIN) - rightColumn(),
+                    BUTTON_HEIGHT,
+                    Component.translatable("screen.deepcharter.processor.prices"),
+                    button -> showPrices(true)));
+        }
+        int withdrawY = cargoY - GAP - BUTTON_HEIGHT;
+        addRenderableWidget(new CrtButton(
+                left,
+                withdrawY,
+                leftWidth,
+                BUTTON_HEIGHT,
+                Component.translatable("screen.deepcharter.processor.withdraw"),
+                button -> startWithdrawing()));
+        layoutOrders(withdrawY);
+    }
+
+    /** MAKE SLAG BRICK and PRESS CRATE, on the close button's row. */
+    private void layoutBrickworks(int left, int closeY, int closeWidth) {
         // Not beside the cargo button: the prices run down the right column to there and past it, and a button on that
         // row hides the last of them.
         addRenderableWidget(new CrtButton(
@@ -238,24 +273,6 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.press"),
                 button -> sell(OreProcessor.PRESS_CRATES)));
-        if (!pricesInline) {
-            addRenderableWidget(new CrtButton(
-                    rightColumn(),
-                    accountTop(),
-                    contentRight(MARGIN) - rightColumn(),
-                    BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.prices"),
-                    button -> showPrices(true)));
-        }
-        int withdrawY = cargoY - GAP - BUTTON_HEIGHT;
-        addRenderableWidget(new CrtButton(
-                left,
-                withdrawY,
-                leftWidth,
-                BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.processor.withdraw"),
-                button -> startWithdrawing()));
-        layoutOrders(withdrawY);
     }
 
     private void startWithdrawing() {

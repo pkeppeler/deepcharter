@@ -213,7 +213,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
-                        new ProcessorView.Bricks(999, 999, 9999)));
+                        Optional.of(new ProcessorView.Bricks(999, 999, 9999))));
         return features;
     }
 

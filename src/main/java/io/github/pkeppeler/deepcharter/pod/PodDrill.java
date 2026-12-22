@@ -356,7 +356,16 @@ public final class PodDrill {
                     if (state.is(SlagBrick.WASTE_ROCK)) {
                         PodLining.keepSpoil(pod);
                     }
-                    level.destroyBlock(pos, false);
+                    // The claim's fuse box (#2206), drilled out: a fuse with no room in a pack drops where it was.
+                    boolean fuseBox = state.is(BrickworksFuseBox.BLOCK);
+                    if (fuseBox
+                            && BrickworksFuseBox.take(
+                                    pod.getControllingPassenger() instanceof ServerPlayer pilot ? pilot : null,
+                                    level,
+                                    pos)) {
+                        continue;
+                    }
+                    level.destroyBlock(pos, fuseBox);
                     if (state.is(HazardBlocks.GAS_POCKET)) {
                         GasHazard.vent(level, pos, pod, pod.chassis().blastShare(pod.drillDirection()));
                     }

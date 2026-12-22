@@ -10,6 +10,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
@@ -875,6 +876,8 @@ public class ObtainableItemsTest {
         items.add(HandbookRegistry.HANDBOOK);
         // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
         items.add(TownFuse.ITEM);
+        // The claim's fuse box in the Deep Claim, which a shut Brickworks' pilot drills into (BrickworksFuseBoxTest).
+        items.add(Building.BRICKWORKS.fuse());
         // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
         // plinth the sensor (FindSetsTest).
         items.add(PartUnits.unit(ComponentTrack.STRONGBOX));

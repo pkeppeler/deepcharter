@@ -14,7 +14,12 @@ import net.minecraft.world.item.Item;
  */
 public enum Building {
     /** The Pay Office, which trades as the Company Store. */
-    PAY_OFFICE("pay_office", 100, true);
+    PAY_OFFICE("pay_office", 100, true),
+    /**
+     * The Brickworks (#2206), which puts slag brick and crate pressing on the ore processor's screen. Its fuse turns up
+     * in the Deep Claim.
+     */
+    BRICKWORKS("brickworks", 100, true);
 
     private final String id;
     private final long fusePrice;
@@ -67,7 +72,7 @@ public enum Building {
     /** The terminal inside that trades only while the building is awake, if it has one of its own. */
     public Optional<TerminalType> terminal() {
         return switch (this) {
-            case PAY_OFFICE -> Optional.empty();
+            case PAY_OFFICE, BRICKWORKS -> Optional.empty();
         };
     }
 
