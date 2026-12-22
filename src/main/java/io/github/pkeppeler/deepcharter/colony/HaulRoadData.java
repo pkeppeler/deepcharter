@@ -29,10 +29,12 @@ public final class HaulRoadData extends SavedData {
     /**
      * @param supplied the players who have taken their supplies from the hauler
      * @param veined   the players the vein has been filled for
+     * @param graded   true once the land is levelled: the grade reads the natural ground, so it is done once
      * @param fuseGone true once the hauler's gate fuse has been taken
      */
-    private record Body(Optional<HaulRoad> road, Set<UUID> supplied, Set<UUID> veined, boolean fuseGone) {
-        private static final Body NONE = new Body(Optional.empty(), Set.of(), Set.of(), false);
+    private record Body(
+            Optional<HaulRoad> road, Set<UUID> supplied, Set<UUID> veined, boolean fuseGone, boolean graded) {
+        private static final Body NONE = new Body(Optional.empty(), Set.of(), Set.of(), false, false);
 
         private static final Codec<Set<UUID>> PLAYERS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 
@@ -41,7 +43,8 @@ public final class HaulRoadData extends SavedData {
                                 HaulRoad.CODEC.optionalFieldOf("road").forGetter(Body::road),
                                 PLAYERS.fieldOf("supplied").forGetter(Body::supplied),
                                 PLAYERS.fieldOf("veined").forGetter(Body::veined),
-                                Codec.BOOL.fieldOf("fuse_gone").forGetter(Body::fuseGone))
+                                Codec.BOOL.fieldOf("fuse_gone").forGetter(Body::fuseGone),
+                                Codec.BOOL.fieldOf("graded").forGetter(Body::graded))
                         .apply(instance, Body::new));
     }
 
@@ -92,19 +95,29 @@ public final class HaulRoadData extends SavedData {
         return state.orThrow().fuseGone();
     }
 
+    boolean graded() {
+        return state.orThrow().graded();
+    }
+
+    void gradedLand() {
+        Body body = state.orThrow();
+        set(new Body(body.road(), body.supplied(), body.veined(), body.fuseGone(), true));
+    }
+
     void built(HaulRoad road) {
         Body body = state.orThrow();
-        set(new Body(Optional.of(road), body.supplied(), body.veined(), body.fuseGone()));
+        set(new Body(Optional.of(road), body.supplied(), body.veined(), body.fuseGone(), body.graded()));
     }
 
     void supply(UUID player, boolean tookFuse) {
         Body body = state.orThrow();
-        set(new Body(body.road(), with(body.supplied(), player), body.veined(), body.fuseGone() || tookFuse));
+        set(new Body(
+                body.road(), with(body.supplied(), player), body.veined(), body.fuseGone() || tookFuse, body.graded()));
     }
 
     void fillVeinFor(UUID player) {
         Body body = state.orThrow();
-        set(new Body(body.road(), body.supplied(), with(body.veined(), player), body.fuseGone()));
+        set(new Body(body.road(), body.supplied(), with(body.veined(), player), body.fuseGone(), body.graded()));
     }
 
     private void set(Body body) {

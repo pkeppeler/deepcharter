@@ -26,7 +26,7 @@ DIG_X = west(330)
 
 # The road: the west road carried on past its road head, broken plates on its bed the whole way (ColonyRoad.kind). It reaches
 # past the head, so the head's pad stands on it.
-ROAD = {"out": "west", "low": Z0, "high": Z1, "full": 16, "cracked": 790, "scattered": 796, "length": 800}
+ROAD = {"out": "west", "low": Z0, "high": Z1, "full": 16, "cracked": 720, "scattered": 775, "length": 800}
 
 # What the builder levels to the pad's height, each a box of columns (X, Z), inclusive: the road, then the stops.
 ROAD_AREA = ((west(800), Z0 - 3), (PAD_WEST - 1, Z1 + 3))
@@ -62,6 +62,8 @@ VEIN_TOP = (PIT_X0 + 1, -3, PIT_Z0 + 1)
 # The road's lamp posts, dark until a signed-on player walks up to them: every LAMP_STEP blocks from the head to the gate, on
 # alternate verges, none inside a stop's own footprint.
 LAMP_STEP = 18
+# Posts start past the graded margin round the pad, where the town's own lamps still show the way.
+LAMPS_START = 34
 NORTH_VERGE, SOUTH_VERGE = Z0 - 2, Z1 + 2
 LAMP_HEIGHT = 3
 
@@ -77,7 +79,7 @@ def _road_posts() -> list[tuple[int, int]]:
     posts = []
     x = HEAD_X + 16
     side = 0
-    while x <= PAD_WEST - 8:
+    while x <= PAD_WEST - LAMPS_START:
         z = (NORTH_VERGE, SOUTH_VERGE)[side % 2]
         if _outside(x, z):
             posts.append((x, z))
@@ -117,7 +119,7 @@ def road_head() -> Piece:
     behind and the town's name pointing on."""
     p = Piece("road_head")
     for x in range(HEAD_X - 9, HEAD_X + 10):
-        for z in range(Z0 - 2, Z1 + 1):
+        for z in range(Z0 - 2, Z0):
             p.set(x, 0, z, state("concrete_footing"))
     x0, x1, z0, z1 = HEAD_X - 6, HEAD_X + 2, Z0 - 7, Z0 - 3
     for x in range(x0, x1 + 1):
@@ -136,7 +138,6 @@ def road_head() -> Piece:
     # The road ends in a barrier.
     end = HEAD_X - 11
     for z in range(Z0, Z1 + 1):
-        p.set(end, 0, z, state("concrete_footing"))
         p.set(end, 1, z, state("hazard_band"))
     # The town's name on two posts over the north verge, read on the way out of the shelter.
     sign_x = HEAD_X + 12

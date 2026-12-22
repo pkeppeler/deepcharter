@@ -265,6 +265,12 @@ public final class ColonyBuilder {
         layout.pieces().forEach(piece -> piece.place(level, centre));
         terminals(layout, anchors);
         for (ColonyRoad road : layout.roads()) {
+            // The Haul Road paves its own side of the pad, from the edge out.
+            if (layout.haulRoad()
+                    .filter(haul -> haul.road().out() == road.out())
+                    .isPresent()) {
+                continue;
+            }
             RoadLaid laid = layRoad(level, centre, road);
             roadLaid += laid.laid();
             roadSkipped += laid.skipped();
@@ -282,7 +288,12 @@ public final class ColonyBuilder {
      */
     private void haulRoad(HaulRoadPlan plan) {
         HaulRoad stops = plan.stopsAt(centre);
-        levelAreas(plan.areas().stream().map(box -> box.at(centre)).toList());
+        HaulRoadData data = HaulRoadData.get(level.getServer());
+        if (!data.graded()) {
+            // Once, as the pad's edge: a second grade would read the first build's own blocks as ground.
+            levelAreas(plan.areas().stream().map(box -> box.at(centre)).toList());
+            data.gradedLand();
+        }
         RoadLaid laid = layRoad(level, centre, plan.road());
         roadLaid += laid.laid();
         roadSkipped += laid.skipped();
@@ -299,7 +310,7 @@ public final class ColonyBuilder {
                         .setValue(
                                 BlockStateProperties.HORIZONTAL_FACING,
                                 stops.terminal().facing()));
-        HaulRoadData.get(level.getServer()).built(stops);
+        data.built(stops);
     }
 
     /**

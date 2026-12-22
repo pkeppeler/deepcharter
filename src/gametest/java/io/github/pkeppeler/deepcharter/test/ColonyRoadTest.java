@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonyRoadCut;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadPlan;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -46,6 +47,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -71,7 +73,16 @@ public class ColonyRoadTest {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
         BlockPos centre = placed(helper).center();
-        ColonyRoad road = road(helper);
+        // The Haul Road (#2200) paves over the layout's road and carries it on, so the built road is the Haul Road's.
+        HaulRoadPlan haul = ColonyLayout.read(server)
+                .haulRoad()
+                .orElseThrow(() -> failure(helper, "the layout names no Haul Road"));
+        ColonyRoad road = haul.road();
+        // Every area but the first, which is the road itself.
+        List<BoundingBox> stops = haul.areas().stream()
+                .skip(1)
+                .map(box -> BoundingBox.fromCorners(centre.offset(box.from()), centre.offset(box.to())))
+                .toList();
         int pad = ColonyTuning.DEFAULT.padSize();
         int nearX = centre.getX() + road.x(pad, 0, road.low() - 1);
         int nearZ = centre.getZ() + road.z(pad, 0, road.low() - 1);
@@ -86,7 +97,7 @@ public class ColonyRoadTest {
                         Math.max(nearX, farX),
                         Math.max(nearZ, farZ)),
                 () -> {
-                    checkRoad(helper, level, centre, road, pad);
+                    checkRoad(helper, level, centre, road, stops, pad);
                     helper.succeed();
                 });
     }
@@ -95,7 +106,13 @@ public class ColonyRoadTest {
      * Every plate past the pad's edge is where the road holds one and lies on the ground, every column the road holds a
      * plate on has one unless it is not the surface's ground, and the plates thin out band by band to none past it.
      */
-    private static void checkRoad(GameTestHelper helper, ServerLevel level, BlockPos centre, ColonyRoad road, int pad) {
+    private static void checkRoad(
+            GameTestHelper helper,
+            ServerLevel level,
+            BlockPos centre,
+            ColonyRoad road,
+            List<BoundingBox> stops,
+            int pad) {
         long seed = level.getSeed();
         // The pad's own last column is the west road's paving: the road joins it with no gap.
         for (int at = road.low(); at <= road.high(); at++) {
@@ -119,6 +136,10 @@ public class ColonyRoadTest {
             for (int at = road.low() - 1; at <= road.high() + 1; at++) {
                 int x = centre.getX() + road.x(pad, beyond, at);
                 int z = centre.getZ() + road.z(pad, beyond, at);
+                // A stop's own floor covers the road's verges where it stands on them.
+                if (stops.stream().anyMatch(stop -> stop.isInside(x, stop.minY(), z))) {
+                    continue;
+                }
                 BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
                 BlockState ground = level.getBlockState(top);
                 boolean plate = ground.is(ColonyKit.CONCRETE_FOOTING);
