@@ -16,17 +16,18 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -488,10 +489,9 @@ public class PodCoatTest {
      * a tick later.
      */
     private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
-        RepairState fresh = new RepairState();
-        HangarTerminal.TYPE.parts().forEach(part -> fresh.insert(HangarTerminal.TYPE, part));
+        TownPower fresh = TownPowers.on();
         try {
-            WorldData.with(server(helper), RepairState.TYPE, fresh, () -> body.accept(scene));
+            WorldData.with(server(helper), TownPower.TYPE, fresh, () -> body.accept(scene));
         } finally {
             scene.pod().discard();
         }

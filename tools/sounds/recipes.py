@@ -381,6 +381,38 @@ def terminal_online():
     return dsp.normalize(_same(quiet + dsp.filt(out, "lp", 3500, 0.7)), 0.5)
 
 
+def town_breaker():
+    """The gate breaker going in (#2198): the lever's scrape, a slam of iron on brass with its ring, then the bus bars
+    humming up as the town takes the load."""
+    rng = random.Random(2198)
+    count = dsp.seconds(3.2)
+    out = [0.0] * count
+    scrape = dsp.times(dsp.filt(dsp.noise(rng, dsp.seconds(0.18)), "bp", 1400, 2.0), dsp.fade([1.0] * dsp.seconds(0.18), 0.12, 0.02))
+    _place(out, 0.0, scrape, 0.35)
+    slam = dsp.seconds(1.2)
+    thud = dsp.times(dsp.filt(dsp.noise(rng, slam), "lp", 500, 0.8), dsp.decay(slam, 0.05))
+    _place(out, 0.18, thud, 2.2)
+    _place(out, 0.18, _brass(slam, 180, ((1.0, 1.0, 0.35), (2.76, 0.6, 0.2), (5.4, 0.35, 0.09))), 0.7)
+    span = count - dsp.seconds(0.3)
+    hum = dsp.plus(*[dsp.scale(dsp.sine(span, 50 * h), 1 / h) for h in (1, 2, 3, 4, 6)])
+    rise = [min(1.0, i / dsp.seconds(1.8)) ** 2 for i in range(span)]
+    _place(out, 0.3, dsp.times(hum, dsp.fade(rise, 0.0, 0.8)), 0.45)
+    return dsp.normalize(_same(out), 0.7)
+
+
+def town_lamps():
+    """A bank of lamps coming on: a heavy relay, then the filaments ringing as they heat."""
+    rng = random.Random(2199)
+    count = dsp.seconds(0.6)
+    out = [0.0] * count
+    thud = dsp.times(dsp.filt(dsp.noise(rng, count), "lp", 700, 0.9), dsp.decay(count, 0.025))
+    click = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 2400, 1.3), dsp.decay(count, 0.006))
+    _place(out, 0.0, thud, 1.6)
+    _place(out, 0.0, click, 0.8)
+    _place(out, 0.03, _brass(count - dsp.seconds(0.03), 1180, ((1.0, 1.0, 0.12), (2.3, 0.4, 0.07))), 0.18)
+    return dsp.normalize(_same(out), 0.55)
+
+
 def terminal_hum():
     """A terminal waiting: a low cabinet hum with soft harmonics over a dark room tone, swelling a little and never still, with
     nothing loud above 1 kHz (#1943)."""
@@ -867,6 +899,8 @@ RECIPES = {
     "drill/blocked": blocked,
     "terminal/power_on": power_on,
     "terminal/online": terminal_online,
+    "town/breaker": town_breaker,
+    "town/lamps": town_lamps,
     "terminal/hum_loop": terminal_hum,
     "ui/typewriter_1": typewriter_1,
     "ui/typewriter_2": typewriter_2,
@@ -920,6 +954,8 @@ MONO = frozenset(
         "drill/blocked",
         "terminal/power_on",
         "terminal/online",
+        "town/breaker",
+        "town/lamps",
         "ambient/layer_1_creak",
     }
 )

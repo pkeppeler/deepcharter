@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -99,14 +98,6 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     context,
                     TerminalPanelScreens.open(context, TerminalPanelScreens.CONTRACT, null, contract),
                     TerminalPanelScreens.CONTRACT,
-                    problems);
-        }
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos offline = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpOffline);
-            checkBothSizes(
-                    context,
-                    TerminalPanelScreens.open(context, TerminalPanelScreens.GENERIC, null, offline),
-                    TerminalPanelScreens.GENERIC,
                     problems);
         }
         require(problems.isEmpty(), "screens that overflow their panel:\n" + String.join("\n", problems));
@@ -316,14 +307,6 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             }
             for (RepairStationScreen.TextLine line : repair.introLines()) {
                 lines.add(new String[] {line.text(), String.valueOf(line.x()), String.valueOf(line.y())});
-            }
-        } else if (screen instanceof RepairScreen) {
-            for (DrawnText.Drawn line : DrawnText.of(screen)) {
-                lines.add(new String[] {
-                    line.text(),
-                    String.valueOf(line.box().x()),
-                    String.valueOf(line.box().y())
-                });
             }
         }
         return lines;

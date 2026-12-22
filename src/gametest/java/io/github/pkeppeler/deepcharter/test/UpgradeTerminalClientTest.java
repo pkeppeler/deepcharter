@@ -12,15 +12,14 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -282,14 +281,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                 .orElseThrow()
                 .id();
         require(Charters.deposit(server, charter, ACCOUNT).isEmpty(), "funding should succeed");
-        RepairState state = RepairState.get(server);
-        for (TerminalType type :
-                List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, TerminalTypes.UPGRADE_TERMINAL)) {
-            type.parts()
-                    .forEach(part -> state.insert(type, part).ifPresent(refusal -> {
-                        throw new AssertionError("repairing " + type.id() + ": " + refusal);
-                    }));
-        }
+        TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();
         BlockPos terminal = here.relative(Direction.EAST, 2);
         TerminalBlock.place(

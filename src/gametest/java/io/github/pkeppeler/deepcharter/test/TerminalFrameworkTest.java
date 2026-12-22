@@ -2,9 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -13,7 +10,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
@@ -23,47 +19,28 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TerminalTestTypes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
@@ -72,25 +49,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #59: the repair order, a repair seen by a second charter, validated actions, saved state, and the rest
- * of the terminal rules (access, unreadable data, parts, recipes, unbreakable blocks, registration).
+ * Server GameTests for the terminal framework (#59): validated actions, the power a terminal needs, and the rest of the
+ * terminal rules (access, unreadable data, unbreakable blocks, registration). What the fuse does is {@link TownPowerTest}.
  *
- * <p>The repair state is one per world. A test that repairs things swaps in a fresh {@link RepairState} for its own duration
- * ({@link #withState}) and puts the world's back at the end. Each such test does all its work inside its first tick, so no two
- * of them overlap. Test handlers live on the test-only types of {@link TerminalTestTypes}, never on a colony terminal.
+ * <p>The power is one per world. A test that needs it off or on swaps in its own for its duration and puts the world's
+ * back at the end. Each such test does all its work inside its first tick, so no two of them overlap. Test handlers live
+ * on the test-only types of {@link TerminalTestTypes}, never on a colony terminal.
  */
 public class TerminalFrameworkTest {
     private static final List<TerminalType> COLONY = List.of(
@@ -99,28 +71,19 @@ public class TerminalFrameworkTest {
             TerminalTypes.UPGRADE_TERMINAL,
             TerminalTypes.REPAIR_STATION);
     private static final Identifier UNKNOWN = Identifier.fromNamespaceAndPath("deepcharter_test", "unknown");
-    private static final Set<String> RECIPE_INGREDIENTS =
-            Set.of("minecraft:iron_ingot", "minecraft:copper_ingot", "minecraft:redstone");
     private static final TagKey<Block> TERMINALS =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("deepcharter", "terminals"));
 
-    private static final List<Identifier> REPAIRED_LOG = new ArrayList<>();
     private static final List<String> OPENED_LOG = new ArrayList<>();
 
     static {
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> REPAIRED_LOG.add(type.id()));
         TerminalEvents.OPENED.register((server, type, player, pos) ->
                 OPENED_LOG.add(type.id() + "/" + player.getGameProfile().name()));
     }
 
-    /** Runs {@code body} with {@code state} as the world's repair state, and puts the world's own back after. */
-    private static void withState(MinecraftServer server, RepairState state, Runnable body) {
-        WorldData.with(server, RepairState.TYPE, state, body);
-    }
-
-    private static void withFreshState(MinecraftServer server, Consumer<RepairState> body) {
-        RepairState fresh = new RepairState();
-        withState(server, fresh, () -> body.accept(fresh));
+    /** Runs {@code body} with the town's power off, and puts the world's own power back after. */
+    private static void unpowered(MinecraftServer server, Runnable body) {
+        WorldData.with(server, TownPower.TYPE, new TownPower(), body);
     }
 
     private static BlockPos place(GameTestHelper helper, TerminalType type, int x) {
@@ -160,27 +123,6 @@ public class TerminalFrameworkTest {
                 0);
     }
 
-    private static void give(ServerPlayer player, Item item, int count) {
-        for (int i = 0; i < count; i++) {
-            player.getInventory().add(new ItemStack(item));
-        }
-    }
-
-    private static void giveAllParts(ServerPlayer player) {
-        COLONY.forEach(type -> type.parts().forEach(part -> give(player, part, 1)));
-    }
-
-    private static int count(ServerPlayer player, Item item) {
-        Inventory inventory = player.getInventory();
-        int total = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (inventory.getItem(slot).is(item)) {
-                total += inventory.getItem(slot).getCount();
-            }
-        }
-        return total;
-    }
-
     private static void expectRefused(
             GameTestHelper helper, TerminalRefusal expected, Optional<TerminalRefusal> actual, String what) {
         if (!actual.equals(Optional.of(expected))) {
@@ -194,172 +136,34 @@ public class TerminalFrameworkTest {
         }
     }
 
-    /** Repairs {@code type} straight in {@code state}, leaving no events. */
-    private static void repairDirectly(GameTestHelper helper, RepairState state, TerminalType type) {
-        type.parts().forEach(part -> expectDone(helper, state.insert(type, part), "inserting " + part));
-    }
-
-    private static String id(Item item) {
-        return BuiltInRegistries.ITEM.getKey(item).toString();
-    }
-
     @GameTest
-    public void theRepairOrderHolds(GameTestHelper helper) {
+    public void thePowerServesASecondCharter(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withFreshState(server, state -> {
-            REPAIRED_LOG.clear();
-            MockPlayer mock = charterMember(helper, "Repairer");
-            ServerPlayer player = mock.player();
-            giveAllParts(player);
-            List<BlockPos> positions = new ArrayList<>();
-            for (int x = 0; x < COLONY.size(); x++) {
-                positions.add(place(helper, COLONY.get(x), x));
-            }
-            stand(helper, mock, positions.getFirst(), 2);
-
-            for (int step = 1; step < COLONY.size(); step++) {
-                TerminalType early = COLONY.get(step);
-                Item part = early.parts().getFirst();
-                int held = count(player, part);
-                expectRefused(
-                        helper,
-                        TerminalRefusal.PREREQUISITE_UNREPAIRED,
-                        TerminalParts.insert(player, positions.get(step), part),
-                        "a part of " + early.id() + " before its predecessor is repaired");
-                if (!state.inserted(early).isEmpty() || count(player, part) != held) {
-                    throw failure(helper, "a refused insert must keep the part and change no state for %s", early.id());
-                }
-            }
-
-            for (int step = 0; step < COLONY.size(); step++) {
-                TerminalType type = COLONY.get(step);
-                for (int i = 0; i < type.parts().size(); i++) {
-                    if (state.repaired(type)) {
-                        throw failure(
-                                helper,
-                                "%s is repaired before its last part: %s of %s",
-                                type.id(),
-                                i,
-                                type.parts().size());
-                    }
-                    expectDone(
-                            helper,
-                            TerminalParts.insert(
-                                    player, positions.get(step), type.parts().get(i)),
-                            "inserting part " + i + " of " + type.id());
-                }
-                if (!state.repaired(type)) {
-                    throw failure(helper, "%s should be repaired with all its parts in", type.id());
-                }
-                if (REPAIRED_LOG.size() != step + 1 || !REPAIRED_LOG.getLast().equals(type.id())) {
-                    throw failure(helper, "REPAIRED should fire once for %s, log is %s", type.id(), REPAIRED_LOG);
-                }
-                if (step + 2 < COLONY.size()) {
-                    TerminalType skipped = COLONY.get(step + 2);
-                    expectRefused(
-                            helper,
-                            TerminalRefusal.PREREQUISITE_UNREPAIRED,
-                            TerminalParts.insert(
-                                    player,
-                                    positions.get(step + 2),
-                                    skipped.parts().getFirst()),
-                            "a part of " + skipped.id() + " while "
-                                    + COLONY.get(step + 1).id() + " is not repaired");
-                }
-            }
-            if (REPAIRED_LOG.size() != COLONY.size()) {
-                throw failure(helper, "REPAIRED fires once per terminal, log is %s", REPAIRED_LOG);
-            }
-            expectRefused(
-                    helper,
-                    TerminalRefusal.ALREADY_REPAIRED,
-                    TerminalParts.insert(
-                            player,
-                            positions.getFirst(),
-                            TerminalTypes.FUEL_PUMP.parts().getFirst()),
-                    "a part into a repaired terminal");
-        });
-        helper.succeed();
-    }
-
-    @GameTest
-    public void onlyTheRightPartsGoInOnce(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        withFreshState(server, state -> {
-            MockPlayer mock = charterMember(helper, "Fitter");
-            ServerPlayer player = mock.player();
-            BlockPos pump = place(helper, TerminalTypes.FUEL_PUMP, 0);
-            stand(helper, mock, pump, 2);
-            Item own = TerminalTypes.FUEL_PUMP.parts().getFirst();
-            Item foreign = TerminalTypes.ORE_PROCESSOR.parts().getFirst();
-
-            give(player, foreign, 1);
-            expectRefused(
-                    helper,
-                    TerminalRefusal.NOT_A_PART,
-                    TerminalParts.insert(player, pump, foreign),
-                    "another terminal's part");
-            expectRefused(
-                    helper,
-                    TerminalRefusal.MISSING_PART,
-                    TerminalParts.insert(player, pump, own),
-                    "a part the player does not hold");
-            if (count(player, foreign) != 1
-                    || !state.inserted(TerminalTypes.FUEL_PUMP).isEmpty()) {
-                throw failure(helper, "refused inserts change nothing");
-            }
-
-            give(player, own, 2);
-            expectDone(helper, TerminalParts.insert(player, pump, own), "inserting a part");
-            if (count(player, own) != 1
-                    || !state.inserted(TerminalTypes.FUEL_PUMP).equals(List.of(own))) {
-                throw failure(helper, "an insert takes one part from the player and records it");
-            }
-            expectRefused(
-                    helper,
-                    TerminalRefusal.ALREADY_INSERTED,
-                    TerminalParts.insert(player, pump, own),
-                    "the same part twice");
-            if (count(player, own) != 1) {
-                throw failure(helper, "the refused second insert must keep the part");
-            }
-        });
-        helper.succeed();
-    }
-
-    @GameTest
-    public void aRepairIsVisibleToASecondCharter(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        TerminalType type = TerminalTestTypes.REPAIRABLE;
-        withFreshState(server, state -> {
+        TerminalType type = TerminalTestTypes.POWERED;
+        unpowered(server, () -> {
             MockPlayer first = charterMember(helper, "FirstCharter");
             MockPlayer second = charterMember(helper, "SecondCharter");
-            Charter firstCharter =
-                    Charters.charterOfOrThrow(server, first.player().getUUID()).orElseThrow();
             Charter secondCharter =
                     Charters.charterOfOrThrow(server, second.player().getUUID()).orElseThrow();
-            if (firstCharter.id().equals(secondCharter.id())) {
-                throw failure(helper, "the test needs two charters");
-            }
             BlockPos terminal = place(helper, type, 0);
             stand(helper, first, terminal, 2);
             stand(helper, second, terminal, 3);
-            give(first.player(), Items.FLINT, 1);
 
             int before = TerminalTestTypes.pings();
             expectRefused(
                     helper,
-                    TerminalRefusal.UNREPAIRED,
+                    TerminalRefusal.NO_POWER,
                     Terminals.act(second.player(), terminal, TerminalTestTypes.PING, new CompoundTag()),
-                    "the second charter's action before any repair");
+                    "the second charter's action before the fuse is in");
 
-            expectDone(
-                    helper, TerminalParts.insert(first.player(), terminal, Items.FLINT), "the first charter inserting");
+            if (!Terminals.powerOn(first.player()) || Terminals.powerOn(second.player())) {
+                throw failure(helper, "the power goes on once");
+            }
 
             expectDone(
                     helper,
                     Terminals.act(second.player(), terminal, TerminalTestTypes.PING, new CompoundTag()),
-                    "the second charter's action after the first repaired");
+                    "the second charter's action after the first put the fuse in");
             if (TerminalTestTypes.pings() != before + 1
                     || !TerminalTestTypes.lastPinger().equals(Optional.of(Optional.of(secondCharter)))) {
                 throw failure(
@@ -376,8 +180,8 @@ public class TerminalFrameworkTest {
     @GameTest
     public void actionsAreValidated(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        TerminalType type = TerminalTestTypes.REPAIRABLE;
-        withFreshState(server, state -> {
+        TerminalType type = TerminalTestTypes.POWERED;
+        unpowered(server, () -> {
             MockPlayer member = charterMember(helper, "Member");
             MockPlayer outsider = outsider(helper, "Outsider");
             BlockPos terminal = place(helper, type, 0);
@@ -387,10 +191,17 @@ public class TerminalFrameworkTest {
             stand(helper, member, terminal, 2);
             expectRefused(
                     helper,
-                    TerminalRefusal.UNREPAIRED,
+                    TerminalRefusal.NO_POWER,
                     Terminals.act(member.player(), terminal, TerminalTestTypes.PING, none),
-                    "an action at an unrepaired terminal");
-            repairDirectly(helper, state, type);
+                    "an action at a terminal with no power");
+            expectRefused(
+                    helper,
+                    TerminalRefusal.NO_POWER,
+                    Terminals.open(member.player(), terminal),
+                    "opening a terminal with no power");
+            if (!Terminals.powerOn(member.player())) {
+                throw failure(helper, "the power should go on");
+            }
 
             stand(helper, member, terminal, 5.5);
             expectDone(
@@ -472,30 +283,22 @@ public class TerminalFrameworkTest {
                 TerminalRefusal.NO_SUCH_TERMINAL,
                 Terminals.act(member.player(), chest, TerminalTestTypes.PING, new CompoundTag()),
                 "an action at a chest");
-        expectRefused(
-                helper,
-                TerminalRefusal.NO_SUCH_TERMINAL,
-                TerminalParts.insert(member.player(), chest, Items.FLINT),
-                "a part into a chest");
         helper.succeed();
     }
 
     @GameTest
-    public void aTerminalWithNoRepairWorksForAnyoneFromTheStart(GameTestHelper helper) {
+    public void aTerminalThatNeedsNoPowerWorksForAnyoneFromTheStart(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         TerminalType type = TerminalTestTypes.OPEN;
-        withFreshState(server, state -> {
+        unpowered(server, () -> {
             MockPlayer outsider = outsider(helper, "Newcomer");
             BlockPos terminal = place(helper, type, 0);
             stand(helper, outsider, terminal, 2);
             int before = TerminalTestTypes.pings();
             OPENED_LOG.clear();
 
-            if (type.needsRepair()
-                    || !type.parts().isEmpty()
-                    || type.access() != TerminalType.Access.ANYONE
-                    || !RepairState.get(server).repaired(type)) {
-                throw failure(helper, "the open terminal needs no repair, and is online for anyone");
+            if (type.needsPower() || type.access() != TerminalType.Access.ANYONE || !Terminals.canServe(server, type)) {
+                throw failure(helper, "the open terminal needs no power, and is online for anyone");
             }
             expectDone(helper, Terminals.open(outsider.player(), terminal), "a player on no charter opening it");
             expectDone(
@@ -513,11 +316,6 @@ public class TerminalFrameworkTest {
                         TerminalTestTypes.lastPinger(),
                         OPENED_LOG);
             }
-            expectRefused(
-                    helper,
-                    TerminalRefusal.ALREADY_REPAIRED,
-                    TerminalParts.insert(outsider.player(), terminal, Items.FLINT),
-                    "a part into a terminal that needs none");
 
             stand(helper, outsider, terminal, 6.5);
             expectRefused(
@@ -525,9 +323,6 @@ public class TerminalFrameworkTest {
                     TerminalRefusal.TOO_FAR,
                     Terminals.open(outsider.player(), terminal),
                     "opening it from too far");
-            if (!state.inserted(type).isEmpty()) {
-                throw failure(helper, "a terminal with no repair has no parts in the state");
-            }
         });
         helper.succeed();
     }
@@ -535,7 +330,7 @@ public class TerminalFrameworkTest {
     @GameTest
     public void blockUseOpensTheTerminalOnTheServer(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        withFreshState(server, state -> {
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
             MockPlayer member = charterMember(helper, "User");
             BlockPos pump = place(helper, TerminalTypes.FUEL_PUMP, 0);
             stand(helper, member, pump, 2);
@@ -564,7 +359,7 @@ public class TerminalFrameworkTest {
     }
 
     @GameTest
-    public void unreadableRepairDataRefusesInsteadOfThrowing(GameTestHelper helper) {
+    public void unreadablePowerDataRefusesInsteadOfThrowing(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer member = charterMember(helper, "Unlucky");
         MockPlayer outsider = outsider(helper, "Newcomer");
@@ -572,7 +367,6 @@ public class TerminalFrameworkTest {
         BlockPos open = place(helper, TerminalTestTypes.OPEN, 1);
         stand(helper, member, pump, 2);
         stand(helper, outsider, open, 2);
-        give(member.player(), TerminalTypes.FUEL_PUMP.parts().getFirst(), 1);
         OPENED_LOG.clear();
 
         Map<String, Runnable> paths = new LinkedHashMap<>();
@@ -582,17 +376,7 @@ public class TerminalFrameworkTest {
                         helper,
                         TerminalRefusal.STATE_UNREADABLE,
                         Terminals.open(member.player(), pump),
-                        "opening with unreadable repair data"));
-        paths.put(
-                "insert",
-                () -> expectRefused(
-                        helper,
-                        TerminalRefusal.STATE_UNREADABLE,
-                        TerminalParts.insert(
-                                member.player(),
-                                pump,
-                                TerminalTypes.FUEL_PUMP.parts().getFirst()),
-                        "inserting with unreadable repair data"));
+                        "opening with unreadable power data"));
         paths.put(
                 "use",
                 () -> helper.getLevel()
@@ -601,23 +385,21 @@ public class TerminalFrameworkTest {
                                 helper.getLevel(),
                                 member.player(),
                                 new BlockHitResult(Vec3.atCenterOf(pump), Direction.UP, pump, false)));
-        paths.put("handbook repair credit", () -> HandbookTriggers.creditRepairs(server, member.player()));
-        paths.put("terminal that needs no repair", () -> {
+        paths.put("handbook power credit", () -> HandbookTriggers.creditPower(server, member.player()));
+        paths.put("terminal that needs no power", () -> {
             int opened = OPENED_LOG.size();
             expectDone(
                     helper,
                     Terminals.open(outsider.player(), open),
-                    "a terminal that needs no repair state still opens");
+                    "a terminal that needs no power state still opens");
             if (OPENED_LOG.size() != opened + 1) {
-                throw failure(helper, "the terminal that needs no repair state opens once");
+                throw failure(helper, "the terminal that needs no power state opens once");
             }
         });
-        UnreadableChecks.assertSavedDataNoThrow(helper, "repair state", server, RepairState.TYPE, paths);
-        if (count(member.player(), TerminalTypes.FUEL_PUMP.parts().getFirst()) != 1
-                || OPENED_LOG.stream()
-                        .anyMatch(entry ->
-                                entry.startsWith(TerminalTypes.FUEL_PUMP.id().toString()))) {
-            throw failure(helper, "a refused request keeps the part and opens nothing");
+        UnreadableChecks.assertSavedDataNoThrow(helper, "town power", server, TownPower.TYPE, paths);
+        if (OPENED_LOG.stream()
+                .anyMatch(entry -> entry.startsWith(TerminalTypes.FUEL_PUMP.id().toString()))) {
+            throw failure(helper, "a refused request opens nothing");
         }
         helper.succeed();
     }
@@ -629,7 +411,6 @@ public class TerminalFrameworkTest {
         BlockPos pump = place(helper, TerminalTypes.FUEL_PUMP, 0);
         BlockPos open = place(helper, TerminalTestTypes.OPEN, 1);
         stand(helper, member, pump, 2);
-        give(member.player(), TerminalTypes.FUEL_PUMP.parts().getFirst(), 1);
         Map<String, Runnable> paths = new LinkedHashMap<>();
         paths.put(
                 "open",
@@ -638,16 +419,6 @@ public class TerminalFrameworkTest {
                         TerminalRefusal.STATE_UNREADABLE,
                         Terminals.open(member.player(), pump),
                         "opening with unreadable charter data"));
-        paths.put(
-                "insert",
-                () -> expectRefused(
-                        helper,
-                        TerminalRefusal.STATE_UNREADABLE,
-                        TerminalParts.insert(
-                                member.player(),
-                                pump,
-                                TerminalTypes.FUEL_PUMP.parts().getFirst()),
-                        "inserting with unreadable charter data"));
         paths.put(
                 "action at a terminal for anyone",
                 () -> expectRefused(
@@ -665,9 +436,6 @@ public class TerminalFrameworkTest {
                                 new BlockHitResult(Vec3.atCenterOf(pump), Direction.UP, pump, false)));
         UnreadableChecks.assertSavedDataNoThrow(
                 helper, "terminals on unreadable charters", server, CharterData.TYPE, paths);
-        if (count(member.player(), TerminalTypes.FUEL_PUMP.parts().getFirst()) != 1) {
-            throw failure(helper, "a refused request keeps the part");
-        }
         helper.succeed();
     }
 
@@ -731,77 +499,10 @@ public class TerminalFrameworkTest {
     }
 
     @GameTest
-    public void everyTerminalNeedsTwoOrThreePartsMadeOfIronCopperAndRedstone(GameTestHelper helper) {
-        Set<String> used = new HashSet<>();
-        Set<Item> allParts = new HashSet<>();
+    public void theColonyTerminalsNeedPower(GameTestHelper helper) {
         for (TerminalType type : COLONY) {
-            if (type.parts().size() < 2 || type.parts().size() > 3) {
-                throw failure(
-                        helper,
-                        "%s needs 2 or 3 parts, has %s",
-                        type.id(),
-                        type.parts().size());
-            }
-            for (Item part : type.parts()) {
-                if (!allParts.add(part)) {
-                    throw failure(helper, "%s is a part of two terminals", id(part));
-                }
-                used.addAll(recipeIngredients(helper, part));
-            }
-        }
-        if (!used.equals(RECIPE_INGREDIENTS)) {
-            throw failure(helper, "the part recipes should use exactly %s, they use %s", RECIPE_INGREDIENTS, used);
-        }
-        helper.succeed();
-    }
-
-    /** The ingredient ids of the part's recipe file, which must make exactly one of the part and use only iron, copper and redstone. */
-    private static Set<String> recipeIngredients(GameTestHelper helper, Item part) {
-        String path = "/data/deepcharter/recipe/"
-                + BuiltInRegistries.ITEM.getKey(part).getPath() + ".json";
-        try (InputStream stream = TerminalFrameworkTest.class.getResourceAsStream(path)) {
-            if (stream == null) {
-                throw failure(helper, "%s has no recipe at %s", id(part), path);
-            }
-            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                JsonObject recipe = JsonParser.parseReader(reader).getAsJsonObject();
-                JsonObject result = recipe.getAsJsonObject("result");
-                if (!result.get("id").getAsString().equals(id(part))
-                        || result.get("count").getAsInt() != 1) {
-                    throw failure(helper, "the recipe at %s should make one %s", path, id(part));
-                }
-                Set<String> ingredients = new HashSet<>();
-                for (JsonElement ingredient :
-                        recipe.getAsJsonObject("key").asMap().values()) {
-                    ingredients.add(ingredient.getAsString());
-                }
-                if (!RECIPE_INGREDIENTS.containsAll(ingredients)) {
-                    throw failure(
-                            helper,
-                            "the recipe for %s uses %s, only %s are allowed",
-                            id(part),
-                            ingredients,
-                            RECIPE_INGREDIENTS);
-                }
-                return ingredients;
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    @GameTest
-    public void theColonyTerminalsFormOneChain(GameTestHelper helper) {
-        if (TerminalTypes.FUEL_PUMP.prerequisite().isPresent()) {
-            throw failure(helper, "the pump is first and has no prerequisite");
-        }
-        for (int i = 1; i < COLONY.size(); i++) {
-            if (!COLONY.get(i).prerequisite().equals(Optional.of(COLONY.get(i - 1)))) {
-                throw failure(
-                        helper,
-                        "%s should need %s first",
-                        COLONY.get(i).id(),
-                        COLONY.get(i - 1).id());
+            if (!type.needsPower()) {
+                throw failure(helper, "%s should need the town's power", type.id());
             }
         }
         if (!TerminalTypes.all().subList(0, COLONY.size()).equals(COLONY)) {
@@ -818,16 +519,10 @@ public class TerminalFrameworkTest {
 
     @GameTest
     public void aBadRegistrationThrowsAndRegistersNothing(GameTestHelper helper) {
-        Item aPart = TerminalTypes.FUEL_PUMP.parts().getFirst();
-        Item free = Items.STICK;
-        Identifier fresh = Identifier.fromNamespaceAndPath("deepcharter_test", "never_registered");
         int before = TerminalTypes.all().size();
         List<Runnable> bad = List.of(
-                () -> TerminalTypes.register(TerminalTypes.FUEL_PUMP.id(), List.of(free)),
-                () -> TerminalTypes.registerAlwaysOnline(TerminalTypes.FUEL_PUMP.id(), TerminalType.Access.ANYONE),
-                () -> TerminalTypes.register(fresh, List.of()),
-                () -> TerminalTypes.register(fresh, List.of(free, free)),
-                () -> TerminalTypes.register(fresh, List.of(aPart)));
+                () -> TerminalTypes.register(TerminalTypes.FUEL_PUMP.id()),
+                () -> TerminalTypes.registerAlwaysOnline(TerminalTypes.FUEL_PUMP.id(), TerminalType.Access.ANYONE));
         for (int i = 0; i < bad.size(); i++) {
             boolean threw = false;
             try {
@@ -839,7 +534,7 @@ public class TerminalFrameworkTest {
                 throw failure(helper, "bad registration %s should throw IllegalArgumentException", i);
             }
         }
-        if (TerminalTypes.get(fresh).isPresent() || TerminalTypes.all().size() != before) {
+        if (TerminalTypes.all().size() != before) {
             throw failure(helper, "a refused registration must leave nothing behind");
         }
         helper.succeed();
@@ -873,110 +568,6 @@ public class TerminalFrameworkTest {
         } catch (RuntimeException tooBig) {
             return false;
         }
-    }
-
-    @GameTest
-    public void theRepairStateSurvivesARestart(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        Path dir = tempDir();
-        try {
-            try (SavedDataStorage first = storage(server, dir)) {
-                RepairState state = first.computeIfAbsent(RepairState.TYPE);
-                TerminalTypes.FUEL_PUMP
-                        .parts()
-                        .forEach(part -> expectDone(helper, state.insert(TerminalTypes.FUEL_PUMP, part), "inserting"));
-                expectDone(
-                        helper,
-                        state.insert(
-                                TerminalTypes.ORE_PROCESSOR,
-                                TerminalTypes.ORE_PROCESSOR.parts().getFirst()),
-                        "inserting");
-                first.saveAndJoin();
-            }
-            try (SavedDataStorage second = storage(server, dir)) {
-                RepairState loaded = second.computeIfAbsent(RepairState.TYPE);
-                if (!loaded.repaired(TerminalTypes.FUEL_PUMP)
-                        || loaded.repaired(TerminalTypes.ORE_PROCESSOR)
-                        || !loaded.inserted(TerminalTypes.ORE_PROCESSOR)
-                                .equals(List.of(
-                                        TerminalTypes.ORE_PROCESSOR.parts().getFirst()))
-                        || !loaded.inserted(TerminalTypes.UPGRADE_TERMINAL).isEmpty()) {
-                    throw failure(helper, "the repairs and the part in the processor should load as saved");
-                }
-            }
-        } finally {
-            deleteTree(dir);
-        }
-        helper.succeed();
-    }
-
-    /** Guards the datafixer type of {@link RepairState#TYPE}, as {@code CharterCoreTest} does for the charters (ADR 0007). */
-    @GameTest
-    public void aFileFromAnOlderMinecraftLoadsUnchanged(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        int olderDataVersion = 4000;
-        Path dir = tempDir();
-        try {
-            try (SavedDataStorage first = storage(server, dir)) {
-                RepairState state = first.computeIfAbsent(RepairState.TYPE);
-                TerminalTypes.FUEL_PUMP
-                        .parts()
-                        .forEach(part -> expectDone(helper, state.insert(TerminalTypes.FUEL_PUMP, part), "inserting"));
-                first.saveAndJoin();
-            }
-            Path file = savedFile(dir);
-            CompoundTag stamped = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-            if (NbtUtils.getDataVersion(stamped) <= olderDataVersion) {
-                throw failure(
-                        helper,
-                        "the test needs a saved DataVersion above %s, got %s",
-                        olderDataVersion,
-                        NbtUtils.getDataVersion(stamped));
-            }
-            Tag savedBody = Objects.requireNonNull(stamped.get("data"), "the stamped save has no data tag");
-            NbtIo.writeCompressed(NbtUtils.addDataVersion(stamped, olderDataVersion), file);
-
-            try (SavedDataStorage second = storage(server, dir)) {
-                RepairState loaded = second.computeIfAbsent(RepairState.TYPE);
-                Tag reloaded =
-                        RepairState.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
-                if (!reloaded.equals(savedBody) || !loaded.repaired(TerminalTypes.FUEL_PUMP)) {
-                    throw failure(
-                            helper, "the fixer changed the repair state: saved %s, loaded %s", savedBody, reloaded);
-                }
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        } finally {
-            deleteTree(dir);
-        }
-        helper.succeed();
-    }
-
-    @GameTest
-    public void dataOfAnotherVersionIsKeptAndFailsLoud(GameTestHelper helper) {
-        CompoundTag future = new CompoundTag();
-        future.putInt("version", RepairState.VERSION + 1);
-        future.putString("shape", "from a newer build");
-
-        RepairState data = RepairState.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow();
-        if (data.isReadable()) {
-            throw failure(helper, "data of another version should load as unreadable");
-        }
-        boolean threw = false;
-        try {
-            data.repaired(TerminalTypes.FUEL_PUMP);
-        } catch (IllegalStateException e) {
-            threw = String.valueOf(e.getMessage()).contains(Integer.toString(RepairState.VERSION + 1));
-        }
-        if (!threw) {
-            throw failure(helper, "using unreadable repair state should throw and name its version");
-        }
-        Tag written = RepairState.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
-        if (!future.equals(written)) {
-            throw failure(helper, "unreadable data must be written back unchanged, got %s", written);
-        }
-        helper.succeed();
     }
 
     @GameTest
@@ -1066,7 +657,7 @@ public class TerminalFrameworkTest {
         try {
             roundTrip(new TerminalView(
                     pos,
-                    TerminalTestTypes.REPAIRABLE.id(),
+                    TerminalTestTypes.POWERED.id(),
                     Optional.of(new TerminalTestTypes.Note("x")),
                     List.of(),
                     PodChoice.NONE));
@@ -1096,35 +687,5 @@ public class TerminalFrameworkTest {
         level.addFreshEntity(pod);
         PodComponents.register(pod, owner.id());
         return pod;
-    }
-
-    private static SavedDataStorage storage(MinecraftServer server, Path dir) {
-        return new SavedDataStorage(dir, server.getFixerUpper(), server.registryAccess());
-    }
-
-    private static Path tempDir() {
-        try {
-            return Files.createTempDirectory("terminal-saved-data");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static Path savedFile(Path dir) throws IOException {
-        try (Stream<Path> files = Files.walk(dir)) {
-            return files.filter(path -> path.toString().endsWith(".dat"))
-                    .findFirst()
-                    .orElseThrow();
-        }
-    }
-
-    private static void deleteTree(Path dir) {
-        try (Stream<Path> files = Files.walk(dir)) {
-            for (Path path : files.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

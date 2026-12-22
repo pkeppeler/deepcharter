@@ -11,8 +11,6 @@ import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.BootstrapCost.Needs;
 import io.github.pkeppeler.deepcharter.test.BootstrapCost.Spread;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -40,7 +38,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -88,21 +85,6 @@ public class SalvageLotsTest {
     private static final int SPREAD = 4;
     private static final int LAST_REROLL = 16;
 
-    /** The colony's four terminals: their parts are crafted once per world, by whichever charter gets there first. */
-    static Needs terminals() {
-        Needs total = Needs.NONE;
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            for (Item part : type.parts()) {
-                total = total.plus(BootstrapCost.needs(BootstrapCost.path(part)));
-            }
-        }
-        return total;
-    }
-
     /**
      * What a player crafts before their first dig beside the free Mole the Company issues (#2196): the scanner unit
      * the handbook asks for.
@@ -120,36 +102,18 @@ public class SalvageLotsTest {
         return total;
     }
 
-    /** The group's need: the colony's terminals once and a {@link #player} for each of six. */
-    static Needs group() {
-        return terminals().plus(players());
-    }
-
     /** The crates six players need for their own scanners alone, for 9 starts in 10. */
     static int playersCrates(ServerLevel level) {
         return BootstrapCost.crates(level, players()).ninetieth();
     }
 
-    /** The crates the group needs, for 9 starts in 10, from the real loot table. */
-    static int groupCrates(ServerLevel level) {
-        return BootstrapCost.crates(level, group()).ninetieth();
-    }
-
     @GameTest(maxTicks = 400)
     public void aLotHoldsAPlayersScannerAndTheMeasureIsLogged(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Spread terminals = BootstrapCost.crates(level, terminals());
         Spread player = BootstrapCost.crates(level, player());
-        Spread charter = BootstrapCost.crates(level, terminals().plus(player()));
-        Spread group = BootstrapCost.crates(level, group());
-        LOGGER.info("[salvage-lots] needs: terminals {}, a scanner {}", terminals(), player());
-        LOGGER.info(
-                "[salvage-lots] crates: the terminals {}; a scanner {}; one charter's terminals and scanner {}; {} players {}",
-                terminals,
-                player,
-                charter,
-                GROUP,
-                group);
+        Spread group = BootstrapCost.crates(level, players());
+        LOGGER.info("[salvage-lots] needs: a scanner {}", player());
+        LOGGER.info("[salvage-lots] crates: a scanner {}; {} players' scanners {}", player, GROUP, group);
         int lot = SurfaceTuning.DEFAULT.lotCrates();
         if (lot < player.ninetieth()) {
             throw failure(

@@ -16,12 +16,11 @@ import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -29,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.LinkedHashMap;
@@ -72,15 +72,12 @@ public class WorkOrdersTest {
     private static final String NO_STATUE = "deepcharter.market.refusal.no_statue";
 
     static void withProcessorOnline(MinecraftServer server, Runnable body) {
-        RepairState fresh = new RepairState();
+        TownPower fresh = TownPowers.on();
         try {
             WorldData.swap(server)
-                    .with(RepairState.TYPE, fresh)
+                    .with(TownPower.TYPE, fresh)
                     .with(WorkOrderData.TYPE, new WorkOrderData())
                     .run(() -> {
-                        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                            type.parts().forEach(part -> fresh.insert(type, part));
-                        }
                         body.run();
                     });
         } finally {
@@ -616,11 +613,11 @@ public class WorkOrdersTest {
             carry(member.player(), OreType.BRONZIUM, 10);
             WorldData.with(
                     server,
-                    RepairState.TYPE,
-                    new RepairState(),
+                    TownPower.TYPE,
+                    new TownPower(),
                     () -> expectRefused(
                             helper,
-                            TerminalRefusal.UNREPAIRED,
+                            TerminalRefusal.NO_POWER,
                             Terminals.act(
                                     member.player(),
                                     processor,

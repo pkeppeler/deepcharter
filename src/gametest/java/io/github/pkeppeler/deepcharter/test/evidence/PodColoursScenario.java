@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -29,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -320,8 +320,7 @@ public class PodColoursScenario extends EvidenceScenario {
                 throw new AssertionError("the deposit should succeed");
             }
             BlockPos console = pad.offset(0, 0, -1);
-            RepairState repairs = RepairState.get(server);
-            HangarTerminal.TYPE.parts().forEach(part -> repairs.insert(HangarTerminal.TYPE, part));
+            TownPowers.switchOn(server);
             level.setBlock(console, HangarTerminal.TYPE.block().defaultBlockState(), Block.UPDATE_ALL);
             List<PodEntity> pods = List.of(
                     park(level, PodRegistry.POD, pad, new Vec3(-3.5, 0, 4), charter),

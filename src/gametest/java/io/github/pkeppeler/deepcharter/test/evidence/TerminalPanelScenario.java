@@ -46,10 +46,6 @@ public class TerminalPanelScenario extends EvidenceScenario {
             BlockPos contract = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpContract);
             shoot(context, TerminalPanelScreens.CONTRACT, null, contract);
         }
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos offline = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpOffline);
-            shoot(context, TerminalPanelScreens.GENERIC, null, offline);
-        }
     }
 
     private void shoot(

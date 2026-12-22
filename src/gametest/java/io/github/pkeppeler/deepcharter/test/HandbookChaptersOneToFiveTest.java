@@ -31,17 +31,18 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
@@ -103,7 +104,9 @@ public class HandbookChaptersOneToFiveTest {
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
      * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
      * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
-     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
+     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}. Chapter
+     * 2's three repair steps became one, {@code power_town}, when one fuse replaced the repairs (#2198, ADR 0204): a
+     * world with the power on credits it to every charter.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
@@ -116,11 +119,7 @@ public class HandbookChaptersOneToFiveTest {
                             "deepcharter:handbook/welcome/smelt_charcoal",
                             "deepcharter:handbook/welcome/smelt_iron",
                             "deepcharter:handbook/welcome/make_light"),
-            "deepcharter:back_online",
-                    List.of(
-                            "deepcharter:handbook/back_online/repair_fuel_pump",
-                            "deepcharter:handbook/back_online/repair_ore_processor",
-                            "deepcharter:handbook/back_online/repair_upgrade_terminal"),
+            "deepcharter:back_online", List.of("deepcharter:handbook/back_online/power_town"),
             "deepcharter:meet_the_mole",
                     List.of(
                             "deepcharter:handbook/meet_the_mole/repair_mole",
@@ -718,25 +717,16 @@ public class HandbookChaptersOneToFiveTest {
         }
     }
 
-    /** Puts every part of {@code type} into the terminal at {@code terminal}, one by one through the real insert action. */
-    private static void repair(GameTestHelper helper, ServerPlayer player, BlockPos terminal, TerminalType type) {
-        helper.getLevel().setBlock(terminal, type.block().defaultBlockState(), 3);
-        for (Item part : type.parts()) {
-            player.getInventory().add(new ItemStack(part));
-            expectDone(helper, TerminalParts.insert(player, terminal, part), "putting " + part + " into " + type.id());
-        }
-    }
-
     /**
-     * Fires REPAIRED for {@code type} with a fresh hangar record for the call and the world's back after. The hangar listens for its
-     * own console, and with the world's record it would give the world's derelict Mole to this charter.
+     * Fires POWERED with a transmission record of this call's own and the world's back after: the power-on is sent to
+     * every charter and filed for later ones, which other tests must not see.
      */
-    private static void fireRepaired(MinecraftServer server, TerminalType type, Charter charter, ServerPlayer player) {
+    private static void firePowered(MinecraftServer server, ServerPlayer player) {
         WorldData.with(
                 server,
-                HangarData.TYPE,
-                new HangarData(),
-                () -> TerminalEvents.REPAIRED.invoker().onRepaired(server, type, charter, player));
+                TransmissionData.TYPE,
+                new TransmissionData(),
+                () -> TerminalEvents.POWERED.invoker().onPowered(server, player));
     }
 
     static String uniqueName() {
@@ -751,8 +741,9 @@ public class HandbookChaptersOneToFiveTest {
     public void aTwoPlayerCharterCompletesChaptersOneToFiveInOrder(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         WorldData.swap(server)
-                .with(RepairState.TYPE, new RepairState())
+                .with(TownPower.TYPE, new TownPower())
                 .with(HangarData.TYPE, new HangarData())
+                .with(TransmissionData.TYPE, new TransmissionData())
                 .run(() -> {
                     PodEntity pod = null;
                     MockPlayer director = MockPlayers.join(helper, "Director");
@@ -838,26 +829,10 @@ public class HandbookChaptersOneToFiveTest {
                         expectCompleted(helper, server, "chapter 1", both, through(1));
                         expectRoadAt(helper, server, first, 1);
 
-                        // Chapter 2: the three terminals, in the order the world is repaired.
-                        repair(helper, first, terminal, TerminalTypes.FUEL_PUMP);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "the fuel pump",
-                                both,
-                                with(through(1), directive("back_online", "repair_fuel_pump")));
-                        repair(helper, second, terminal, TerminalTypes.ORE_PROCESSOR);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "the ore processor",
-                                both,
-                                with(
-                                        through(1),
-                                        directive("back_online", "repair_fuel_pump"),
-                                        directive("back_online", "repair_ore_processor")));
-                        expectRoadAt(helper, server, first, 1);
-                        repair(helper, first, terminal, TerminalTypes.UPGRADE_TERMINAL);
+                        // Chapter 2: the fuse goes into the breaker.
+                        if (!Terminals.powerOn(first)) {
+                            throw helper.assertionException("the power should go on");
+                        }
                         expectCompleted(helper, server, "chapter 2", both, through(2));
                         expectRoadAt(helper, server, second, 2);
 
@@ -1021,31 +996,15 @@ public class HandbookChaptersOneToFiveTest {
                 });
     }
 
-    /** A fresh repair state with {@code types} repaired, in the order given: a terminal's prerequisite comes first. The caller puts the world's back. */
-    static RepairState repairedFor(TerminalType... types) {
-        RepairState fresh = new RepairState();
-        for (TerminalType type : types) {
-            type.parts().forEach(part -> fresh.insert(type, part));
-        }
-        return fresh;
-    }
-
     /**
-     * Runs {@code body} with the three terminals repaired in the world's repair state, and puts the world's own back before it
-     * returns. Everything runs in the one tick, so no test running beside this one ever sees the swapped state.
+     * Runs {@code body} with the power on in the world, and puts the world's own back before it returns. Everything runs
+     * in the one tick, so no test running beside this one ever sees the swapped state.
      */
-    private static void withTheTerminalsRepaired(MinecraftServer server, Runnable body) {
-        WorldData.with(
-                server,
-                RepairState.TYPE,
-                repairedFor(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, TerminalTypes.UPGRADE_TERMINAL),
-                body);
+    private static void withThePowerOn(MinecraftServer server, Runnable body) {
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
-    static final Set<String> THREE_REPAIRS = Set.of(
-            directive("back_online", "repair_fuel_pump"),
-            directive("back_online", "repair_ore_processor"),
-            directive("back_online", "repair_upgrade_terminal"));
+    static final Set<String> POWER_STEP = Set.of(directive("back_online", "power_town"));
 
     /**
      * Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}.
@@ -1061,21 +1020,19 @@ public class HandbookChaptersOneToFiveTest {
         return HandbookProgress.completedFor(server, player.getUUID());
     }
 
-    /** A charter founded after the terminals were repaired is credited with the three repairs: they work for everyone, so there is nothing left to repair. */
+    /** A charter founded after the fuse went in is credited with that step: the power is everyone's. */
     @GameTest
-    public void aCharterFoundedAfterTheRepairsIsCreditedWithThem(GameTestHelper helper) {
+    public void aCharterFoundedAfterThePowerIsCreditedWithIt(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState world = RepairState.get(server);
+        TownPower world = TownPower.get(server);
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         try {
             foundCharter(helper, server, late);
             expectCompleted(helper, server, "founding before any credit", List.of(late.player()), signedOn(Set.of()));
-            withTheTerminalsRepaired(server, () -> HandbookTriggers.creditRepairs(server, late.player()));
-            expectCompleted(
-                    helper, server, "founding after the repairs", List.of(late.player()), signedOn(THREE_REPAIRS));
-            if (RepairState.get(server) != world) {
-                throw helper.assertionException(
-                        "the world's own repair state should be back in place after the credit");
+            withThePowerOn(server, () -> HandbookTriggers.creditPower(server, late.player()));
+            expectCompleted(helper, server, "founding after the fuse", List.of(late.player()), signedOn(POWER_STEP));
+            if (TownPower.get(server) != world) {
+                throw helper.assertionException("the world's own power should be back in place after the credit");
             }
             helper.succeed();
         } finally {
@@ -1092,7 +1049,7 @@ public class HandbookChaptersOneToFiveTest {
 
     /** The credit is idempotent: a second poll changes nothing, and it reaches only the charter of the player it is given. */
     @GameTest
-    public void creditingTheRepairsTwiceCompletesThemOnceAndLeavesOtherChartersAlone(GameTestHelper helper) {
+    public void creditingThePowerTwiceCompletesItOnceAndLeavesOtherChartersAlone(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         MockPlayer bystander = MockPlayers.join(helper, "Bystander");
@@ -1100,17 +1057,17 @@ public class HandbookChaptersOneToFiveTest {
             foundCharter(helper, server, late);
             foundCharter(helper, server, bystander);
             Set<Identifier> bystanderBefore = Set.copyOf(completed(server, bystander.player()));
-            withTheTerminalsRepaired(server, () -> {
-                HandbookTriggers.creditRepairs(server, late.player());
+            withThePowerOn(server, () -> {
+                HandbookTriggers.creditPower(server, late.player());
                 Set<Identifier> once = Set.copyOf(completed(server, late.player()));
-                HandbookTriggers.creditRepairs(server, late.player());
+                HandbookTriggers.creditPower(server, late.player());
                 if (!once.equals(completed(server, late.player()))) {
                     throw helper.assertionException(
                             "a second credit should change nothing, got %s after %s",
                             completed(server, late.player()), once);
                 }
             });
-            expectCompleted(helper, server, "two credits", List.of(late.player()), signedOn(THREE_REPAIRS));
+            expectCompleted(helper, server, "two credits", List.of(late.player()), signedOn(POWER_STEP));
             if (!bystanderBefore.equals(completed(server, bystander.player()))) {
                 throw helper.assertionException(
                         "another charter should be untouched, got %s from %s",
@@ -1137,14 +1094,12 @@ public class HandbookChaptersOneToFiveTest {
             foundCharter(helper, server, member);
             drifter.player().setGameMode(GameType.SURVIVAL);
             Set<Identifier> memberBefore = Set.copyOf(completed(server, member.player()));
-            Charter charter =
-                    Charters.charterOfOrThrow(server, member.player().getUUID()).orElseThrow();
+            firePowered(server, drifter.player());
             for (TerminalType type : List.of(
                     TerminalTypes.FUEL_PUMP,
                     TerminalTypes.ORE_PROCESSOR,
                     TerminalTypes.UPGRADE_TERMINAL,
                     HangarTerminal.TYPE)) {
-                fireRepaired(server, type, charter, drifter.player());
                 for (Identifier action : List.of(
                         FuelPump.BUY,
                         FuelPump.FILL,
@@ -1250,12 +1205,12 @@ public class HandbookChaptersOneToFiveTest {
             // Each swap lasts inside this one tick, so no other test sees it.
             PodEntity riddenPod = pod;
             Runnable callbacks = () -> {
+                firePowered(server, pilot.player());
                 for (TerminalType type : List.of(
                         TerminalTypes.FUEL_PUMP,
                         TerminalTypes.ORE_PROCESSOR,
                         TerminalTypes.UPGRADE_TERMINAL,
                         HangarTerminal.TYPE)) {
-                    fireRepaired(server, type, charter, pilot.player());
                     for (Identifier action : List.of(
                             FuelPump.BUY,
                             FuelPump.FILL,
@@ -1268,7 +1223,7 @@ public class HandbookChaptersOneToFiveTest {
                 }
                 riddenPod.tickCount = 0;
                 PodEvents.AFTER_TICK.invoker().afterTick(riddenPod);
-                withTheTerminalsRepaired(server, () -> HandbookTriggers.creditRepairs(server, pilot.player()));
+                withThePowerOn(server, () -> HandbookTriggers.creditPower(server, pilot.player()));
             };
             WorldData.with(
                     server,
@@ -1302,11 +1257,11 @@ public class HandbookChaptersOneToFiveTest {
     /** A GameTest environment of its own: the batches run one after another, so nothing else runs while the real listener sees the swapped state. */
     private static final String ALONE = "deepcharter-test:alone";
 
-    private static @Nullable RepairState worldsRepairs;
+    private static @Nullable TownPower worldsPower;
 
     // The handbook's own END_SERVER_TICK listener is in the default phase: the swap goes in just before it and comes
     // out just after it,
-    // on the one tick, so no other test sees the repaired state.
+    // on the one tick, so no other test sees the powered state.
     static {
         Event<ServerTickEvents.EndTick> endTick = ServerTickEvents.END_SERVER_TICK;
         endTick.addPhaseOrdering(BEFORE_THE_POLL, Event.DEFAULT_PHASE);
@@ -1314,46 +1269,39 @@ public class HandbookChaptersOneToFiveTest {
         endTick.register(BEFORE_THE_POLL, server -> {
             if (server.getTickCount() <= ARMED_UNTIL.get()
                     && server.getTickCount() % HandbookTuning.DEFAULT.triggerPollTicks() == 0) {
-                worldsRepairs = RepairState.get(server);
+                worldsPower = TownPower.get(server);
                 // world-data: listener-phase swap
-                server.getDataStorage()
-                        .set(
-                                RepairState.TYPE,
-                                repairedFor(
-                                        TerminalTypes.FUEL_PUMP,
-                                        TerminalTypes.ORE_PROCESSOR,
-                                        TerminalTypes.UPGRADE_TERMINAL));
+                server.getDataStorage().set(TownPower.TYPE, TownPowers.on());
             }
         });
         endTick.register(AFTER_THE_POLL, server -> {
-            if (worldsRepairs != null) {
+            if (worldsPower != null) {
                 // world-data: listener-phase swap
-                server.getDataStorage().set(RepairState.TYPE, worldsRepairs);
-                worldsRepairs = null;
+                server.getDataStorage().set(TownPower.TYPE, worldsPower);
+                worldsPower = null;
                 ARMED_UNTIL.set(-1);
             }
         });
     }
 
     /**
-     * The server tick listener that {@code HandbookTriggers.init()} registers credits a charter founded after the repairs, on a tick
-     * that is a multiple of {@code triggerPollTicks}: the repaired state is in place for that tick only, and nobody is credited before.
+     * The server tick listener that {@code HandbookTriggers.init()} registers credits a charter founded after the fuse, on a tick
+     * that is a multiple of {@code triggerPollTicks}: the powered state is in place for that tick only, and nobody is credited before.
      * The listener credits every online player, so the test runs in an environment of its own, in a batch of its own, with no other
      * test's player online; and the swap is armed for the next poll tick only, so a timeout leaves it disarmed.
      */
     @GameTest(maxTicks = 100, environment = ALONE)
-    public void theServerTickListenerCreditsTheRepairsOnAPollTick(GameTestHelper helper) {
+    public void theServerTickListenerCreditsThePowerOnAPollTick(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState world = RepairState.get(server);
+        TownPower world = TownPower.get(server);
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         foundCharter(helper, server, late);
         expectCompleted(helper, server, "founding before the poll", List.of(late.player()), signedOn(Set.of()));
         ARMED_UNTIL.set(server.getTickCount() + HandbookTuning.DEFAULT.triggerPollTicks());
         helper.succeedWhen(() -> {
-            expectCompleted(helper, server, "a poll tick", List.of(late.player()), signedOn(THREE_REPAIRS));
-            if (RepairState.get(server) != world || worldsRepairs != null) {
-                throw helper.assertionException(
-                        "the world's own repair state should be back in place after the poll tick");
+            expectCompleted(helper, server, "a poll tick", List.of(late.player()), signedOn(POWER_STEP));
+            if (TownPower.get(server) != world || worldsPower != null) {
+                throw helper.assertionException("the world's own power should be back in place after the poll tick");
             }
         });
     }
@@ -1384,7 +1332,7 @@ public class HandbookChaptersOneToFiveTest {
             // Everything runs inside this one tick, so no other test sees the swapped records.
             WorldData.swap(server)
                     .with(HangarData.TYPE, foundedHangar())
-                    .with(RepairState.TYPE, new RepairState())
+                    .with(TownPower.TYPE, TownPowers.on())
                     .with(Serials.TYPE, new Serials())
                     .run(() -> {
                         try {

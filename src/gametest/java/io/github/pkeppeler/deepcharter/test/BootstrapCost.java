@@ -5,8 +5,6 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -129,25 +127,6 @@ final class BootstrapCost {
         return BuiltInRegistries.ITEM.getKey(item).getPath();
     }
 
-    /** The parts a charter makes before its first run. */
-    static List<Item> kitParts() {
-        List<Item> parts = new ArrayList<>();
-        for (TerminalType type :
-                List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, TerminalTypes.UPGRADE_TERMINAL)) {
-            parts.addAll(type.parts());
-        }
-        return parts;
-    }
-
-    /** The metal of the kit. */
-    static Needs kit() {
-        Needs total = Needs.NONE;
-        for (Item part : kitParts()) {
-            total = total.plus(needs(path(part)));
-        }
-        return total;
-    }
-
     /** Scrap iron, scrap copper and redstone of crates 1 to {@code count}, each from the real loot table with its own seed. */
     static int[][] crateDrops(ServerLevel level, int count) {
         int[][] drops = new int[count + 1][3];
@@ -168,6 +147,9 @@ final class BootstrapCost {
 
     /** The crates a player breaks, starting after crate {@code start}, until the bag holds {@code needs}. */
     static int cratesFor(int[][] drops, int start, Needs needs) {
+        if (needs.items() == 0) {
+            return 0;
+        }
         int iron = 0;
         int copper = 0;
         int redstone = 0;

@@ -7,13 +7,12 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,10 +44,7 @@ public class OreProcessorScenario extends EvidenceScenario {
                 BlockPos at = player.blockPosition().relative(Direction.EAST, 2);
                 server.overworld()
                         .setBlock(at, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
-                RepairState state = RepairState.get(server);
-                for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                    type.parts().forEach(part -> state.insert(type, part));
-                }
+                TownPowers.switchOn(server);
                 player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
                 player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
                 PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());

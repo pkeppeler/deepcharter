@@ -9,14 +9,14 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
 import java.util.Optional;
@@ -51,12 +51,9 @@ public class CharterSidebarTest {
     @GameTest
     public void foundingAddsARowAndASaleMovesIt(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState fresh = new RepairState();
-        WorldData.with(server, RepairState.TYPE, fresh, () -> {
+        TownPower fresh = TownPowers.on();
+        WorldData.with(server, TownPower.TYPE, fresh, () -> {
             // The processor's repair waits on the fuel pump's.
-            for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                type.parts().forEach(part -> fresh.insert(type, part));
-            }
             MockPlayer mock = MockPlayers.join(helper, "Scorekeeper");
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);

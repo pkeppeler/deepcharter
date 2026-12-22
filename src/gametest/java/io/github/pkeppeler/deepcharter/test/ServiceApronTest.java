@@ -17,13 +17,13 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.SeatedTerminalPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
 import java.util.UUID;
@@ -234,15 +235,8 @@ public class ServiceApronTest {
                     pos,
                     box);
         }
-        RepairState repaired = new RepairState();
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            type.parts().forEach(part -> repaired.insert(type, part));
-        }
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired, () -> {
+        TownPower repaired = TownPowers.on();
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, repaired, () -> {
             for (Service service : services) {
                 TerminalType type = service.type();
                 BlockPos pos = service.pos();

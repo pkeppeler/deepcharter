@@ -19,17 +19,17 @@ import io.github.pkeppeler.deepcharter.suit.SuitTicker;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Pocket;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
@@ -95,18 +95,8 @@ public class SuitTracksTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState fresh = new RepairState();
-        WorldData.with(server, RepairState.TYPE, fresh, () -> {
-            for (TerminalType type : List.of(
-                    TerminalTypes.FUEL_PUMP,
-                    TerminalTypes.ORE_PROCESSOR,
-                    TerminalTypes.UPGRADE_TERMINAL,
-                    TerminalTypes.REPAIR_STATION)) {
-                type.parts()
-                        .forEach(part -> fresh.insert(type, part).ifPresent(refusal -> {
-                            throw helper.assertionException("repairing %s: %s", type.id(), refusal);
-                        }));
-            }
+        TownPower fresh = TownPowers.on();
+        WorldData.with(server, TownPower.TYPE, fresh, () -> {
             BlockPos relative = new BlockPos(0, 1, 0);
             helper.setBlock(relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
             BlockPos pos = helper.absolutePos(relative);

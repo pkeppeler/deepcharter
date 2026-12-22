@@ -205,6 +205,9 @@ message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
 message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
 
+# The town's power: the breaker and the fuse box
+message.deepcharter.power.*
+
 # Terminals: their refusals, and the lines their actions send
 deepcharter.terminal.refusal.*
 message.deepcharter.terminal.in_reach  Fuel Pump, Ore Processor, Repair Station

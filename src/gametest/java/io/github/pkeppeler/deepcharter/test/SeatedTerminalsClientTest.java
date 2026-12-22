@@ -15,14 +15,13 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -160,10 +159,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
                 .orElseThrow()
                 .id();
         require(Charters.deposit(server, charter, START_BALANCE).isEmpty(), "the deposit");
-        RepairState repairs = RepairState.get(server);
-        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-            type.parts().forEach(part -> repairs.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         BlockPos base = player.blockPosition();
         for (int x = -PAD; x <= PAD; x++) {
             for (int z = -PAD; z <= PAD; z++) {

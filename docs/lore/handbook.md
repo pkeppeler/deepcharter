@@ -51,13 +51,13 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 >
 > *Margin:* Every terminal in town went dark tonight except the contract terminal. Think about that. —R.
 
-### 2. Bringing Prosperity Back Online (repairing the terminals)
+### 2. Bringing Prosperity Back Online (the gate fuse)
 
-> Prosperity's terminals were taken offline after the Night Shift, and we need you to bring them back, one at a time. Each terminal shows the parts it needs. Start with the fuel pump, then the ore processor, then the upgrade terminal. When any charter repairs a terminal, it works for everyone. That's the Prosperity spirit!
+> Prosperity has been dark since the Night Shift, and we need you to bring it back. There is a breaker at the west gate, and a spare fuse in the box beside it. Put the fuse in. The lamps come on, and the pump, ore processor, upgrade terminal, repair station and hangar start up for every charter. That's the Prosperity spirit!
 >
 > Prosperity's previous workforce has been relocated. We are confident you will make the colony your own.
 >
-> *Directives (draft):* Repair the fuel pump. · Repair the ore processor. · Repair the upgrade terminal.
+> *Directives (draft):* Put the gate fuse in the breaker at the west gate.
 >
 > *Margin, beside the second paragraph:* They change this page. They always change this page. —R.
 >

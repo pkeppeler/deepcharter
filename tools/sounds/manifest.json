@@ -171,6 +171,14 @@
     "ogg_sha256": "ded827f8e1061ce8c8a207a7dec46749e8e3d1e5af7a711308be46c32e56ebe6",
     "pcm_sha256": "2dba9322f6088d041eefbe9c3492b39f8fabecaa1bc7522201f273d38a66f3da"
   },
+  "town/breaker": {
+    "ogg_sha256": "fdcb32630095a1372c750985677121ce2bcf04ddfe1d50d4b53f86b3db1631a6",
+    "pcm_sha256": "87c4aba3e47e6a0197e45c34670b40d1f9cd7bdd537c843a5b9ef1044c97fcae"
+  },
+  "town/lamps": {
+    "ogg_sha256": "651fe325d2f7181f279cf9f4d94da7f774dfb3b73b92cad62c038623fda9945d",
+    "pcm_sha256": "4881999524af93023b66cce0cc9b33a552ff3cf6749a16c4cd0255133af8f2c9"
+  },
   "ui/error": {
     "ogg_sha256": "ada5085bbd02d1b673fbbe432645fc55b30d7dcce64391600ebaa80af1d39ec8",
     "pcm_sha256": "632ad0ad6778fef59dedc7e957ac3f374c8f3b20346619db9869ad87a0d8e593"

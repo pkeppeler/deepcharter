@@ -5,9 +5,6 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,9 +17,9 @@ import net.minecraft.world.entity.Entity;
  * mapped here to its transmission:
  *
  * <ul>
- *   <li>a charter founded: T01, then the repairs the world has fired ({@link Transmissions#replayTo});
- *   <li>a colony terminal repaired: T02 for the fuel pump, T03 for the ore processor, T04 for the upgrade terminal, T05 for any
- *       other;
+ *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo});
+ *   <li>the town's power switched on: T02, to the charter that put the fuse in with its bonus, and to every other
+ *       charter with none;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
  *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
  * </ul>
@@ -31,11 +28,7 @@ import net.minecraft.world.entity.Entity;
  */
 public final class TransmissionTriggers {
     private static final Identifier FOUNDED = id("t01");
-    private static final Map<TerminalType, Identifier> REPAIRS = Map.of(
-            TerminalTypes.FUEL_PUMP, id("t02"),
-            TerminalTypes.ORE_PROCESSOR, id("t03"),
-            TerminalTypes.UPGRADE_TERMINAL, id("t04"));
-    private static final Identifier FURTHER_REPAIR = id("t05");
+    private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
 
@@ -43,16 +36,22 @@ public final class TransmissionTriggers {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 
-    /** A new charter is welcomed first, then sent the repairs the world fired before it existed, in order. */
+    /** A new charter is welcomed first, then sent the power-on if the world had it before the charter existed. */
     public static void onFounded(MinecraftServer server, Charter charter) {
         TransmissionData data = TransmissionData.get(server);
         Transmissions.fire(server, data, charter.id(), FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
 
-    /** A terminal repaired by {@code charter}: the transmission of that terminal. */
-    public static void onRepaired(MinecraftServer server, TerminalType type, Charter charter) {
-        Transmissions.fire(server, charter.id(), REPAIRS.getOrDefault(type, FURTHER_REPAIR));
+    /** The fuse went in: the charter of {@code player} earns the power-on, and every other charter hears it too. */
+    public static void onPowered(MinecraftServer server, ServerPlayer player) {
+        if (!Charters.isReadable(server)) {
+            return;
+        }
+        Charters.readableCharterOf(server, player.getUUID())
+                .ifPresent(charter -> Transmissions.fire(server, charter.id(), POWER_ON));
+        TransmissionData data = TransmissionData.get(server);
+        Charters.allOrThrow(server).forEach(charter -> Transmissions.replayTo(server, data, charter.id()));
     }
 
     /** A descent fires the transmissions of the breach into the layer, and the climb out into the surface fires those of the surface. Another ascent fires nothing. */

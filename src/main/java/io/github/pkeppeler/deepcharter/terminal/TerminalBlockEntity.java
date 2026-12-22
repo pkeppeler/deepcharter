@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The block entity of every terminal block. It holds no data of its own: repair state is world-wide, in {@link RepairState}.
+ * The block entity of every terminal block. It holds no data of its own: power is world-wide, in {@link TownPower}.
  * It marks a block as a working terminal and names its {@link TerminalType}, and it is where a later feature (an outpost
  * terminal, say) would keep state for one block.
  */

@@ -31,9 +31,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -1060,22 +1058,6 @@ public class ProspectorChassisTest {
 
     /** A working repair station on the test floor, beside the hangar console, in reach of the player at the console. */
     private static BlockPos repairStation(GameTestHelper helper) {
-        RepairState repairs = RepairState.get(FoundingMoleHangarTest.server(helper));
-        // The station's prerequisites first, in the colony's order; a terminal already repaired is skipped.
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            if (repairs.repaired(type)) {
-                continue;
-            }
-            for (Item part : type.parts()) {
-                repairs.insert(type, part).ifPresent(refusal -> {
-                    throw failure(helper, "repairing %s: %s", type.id(), refusal);
-                });
-            }
-        }
         BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 3));
         TerminalBlock.place(
                 helper.getLevel(), pos, TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);

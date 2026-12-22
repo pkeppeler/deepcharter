@@ -82,8 +82,8 @@ public final class HangarTerminal {
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
      */
-    public static final TerminalType TYPE = TerminalTypes.registerAlwaysOnline(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"), TerminalType.Access.CHARTER_ONLY);
+    public static final TerminalType TYPE =
+            TerminalTypes.register(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"));
 
     private static final int TICKS_PER_MINUTE = 1200;
     private static final int TICKS_PER_SECOND = 20;

@@ -15,9 +15,7 @@ import io.github.pkeppeler.deepcharter.repair.FlueScrape;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -26,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -312,17 +311,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
                         .isEmpty(),
                 "founding should succeed");
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
-        RepairState state = RepairState.get(server);
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            type.parts()
-                    .forEach(part -> state.insert(type, part).ifPresent(refusal -> {
-                        throw new AssertionError("repairing " + type.id() + ": " + refusal);
-                    }));
-        }
+        TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();
         BlockPos station = here.east(2);
         server.overworld()

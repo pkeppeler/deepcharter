@@ -228,7 +228,6 @@ TallyEconomyTest 1
 TallyTest 4
 TerminalFrameworkTest 4
 TerminalHalvesTest 1
-TerminalPartSlotsTest 3
 TerminalShapeTest 1
 TestBatchesTest 1
 TestClocksTest 1

@@ -19,34 +19,6 @@
 			"replay": true
 		},
 		{
-			"id": "deepcharter:t03",
-			"sender": "personnel",
-			"framing": "live",
-			"trigger": {
-				"type": "event"
-			},
-			"replay": true
-		},
-		{
-			"id": "deepcharter:t04",
-			"sender": "personnel",
-			"framing": "live",
-			"trigger": {
-				"type": "event"
-			},
-			"bonus": "b1",
-			"replay": true
-		},
-		{
-			"id": "deepcharter:t05",
-			"sender": "personnel",
-			"framing": "live",
-			"trigger": {
-				"type": "event"
-			},
-			"replay": true
-		},
-		{
 			"id": "deepcharter:t06",
 			"sender": "personnel",
 			"framing": "live",

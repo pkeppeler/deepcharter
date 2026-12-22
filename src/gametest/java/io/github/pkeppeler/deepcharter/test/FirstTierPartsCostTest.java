@@ -233,16 +233,6 @@ public class FirstTierPartsCostTest {
                 }
             }
         }
-        // The kit is what the stock Mole needs, and it must not ask for a unit: a unit's recipe and the kit's share
-        // no part.
-        for (Item part : BootstrapCost.kitParts()) {
-            for (String cell : BootstrapCost.cells(BootstrapCost.recipe(BootstrapCost.path(part)))) {
-                if (cell.contains("_unit")) {
-                    throw failure(
-                            helper, "the kit part %s asks for %s: the first dig would wait on a unit", part, cell);
-                }
-            }
-        }
         helper.succeed();
     }
 
@@ -303,28 +293,21 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * The crafting order from a fresh start: the kit, then each of the six first units in {@link #ORDER}, then the hazard answers' metal, drawing crate after crate
+     * The crafting order from a fresh start: each of the six first units in {@link #ORDER}, then the hazard answers' metal, drawing crate after crate
      * from the real loot table (1,500 starts). Every start gets there, and the whole set takes a share of the yard's crates that leaves the rest of the world its
      * salvage. The hazard units take copper and redstone, which the crates give beyond the iron the rest ask for, and ore.
      */
     @GameTest(maxTicks = 200)
-    public void aNewPilotCraftsTheKitAndThenEveryUnitFromOneYardsCrates(GameTestHelper helper) {
+    public void aNewPilotCraftsEveryUnitFromOneYardsCrates(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Needs total = BootstrapCost.kit();
-        Spread kit = BootstrapCost.crates(level, total);
-        LOGGER.info(
-                "[first-tier] the kit: {} iron, {} copper, {} redstone; crates {}",
-                total.iron(),
-                total.copper(),
-                total.redstone(),
-                kit);
-        Spread last = kit;
+        Needs total = Needs.NONE;
+        Spread last = BootstrapCost.crates(level, total);
         for (ComponentTrack track : ALL) {
             Needs unit = unitNeeds(track);
             total = total.plus(unit);
             Spread now = BootstrapCost.crates(level, total);
             LOGGER.info(
-                    "[first-tier] + {} unit ({} iron, {} copper, {} redstone, ${} of ore): crates for the kit and the units so far {}; this unit adds {} on average",
+                    "[first-tier] + {} unit ({} iron, {} copper, {} redstone, ${} of ore): crates for the units so far {}; this unit adds {} on average",
                     track.id(),
                     unit.iron(),
                     unit.copper(),
@@ -335,7 +318,7 @@ public class FirstTierPartsCostTest {
             last = now;
         }
         LOGGER.info(
-                "[first-tier] the kit and all {} units: {} iron, {} copper, {} redstone, ${} of ore; {} of the {} crates of a 12-chunk survey",
+                "[first-tier] all {} units: {} iron, {} copper, {} redstone, ${} of ore; {} of the {} crates of a 12-chunk survey",
                 ALL.size(),
                 total.iron(),
                 total.copper(),
@@ -346,7 +329,7 @@ public class FirstTierPartsCostTest {
         if (last.ninetieth() > MOST_CRATES_OF_ALL_UNITS) {
             throw failure(
                     helper,
-                    "the kit and all the units take up to %d crates in 90 starts of 100, over the %d allowed",
+                    "all the units take up to %d crates in 90 starts of 100, over the %d allowed",
                     last.ninetieth(),
                     MOST_CRATES_OF_ALL_UNITS);
         }
@@ -360,7 +343,7 @@ public class FirstTierPartsCostTest {
         helper.succeed();
     }
 
-    /** The minutes of {@code crates} crates, the furnace for {@code unit}'s ingots and the bench. The walk to the yard is paid once, by the kit. */
+    /** The minutes of {@code crates} crates, the furnace for {@code unit}'s ingots and the bench. The walk to the yard is not counted: it is paid once for all of them. */
     private static double minutes(ServerLevel level, double crates, Needs unit) {
         return (BootstrapCost.crateSeconds(crates)
                         + unit.ingots() * BootstrapCost.smeltSeconds(level)
@@ -437,7 +420,7 @@ public class FirstTierPartsCostTest {
 
         // After: the crates and the furnace and the bench for each unit, and the ore of a hazard answer at its
         // run's pace.
-        Needs bag = BootstrapCost.kit();
+        Needs bag = Needs.NONE;
         Spread before = BootstrapCost.crates(level, bag);
         double afterMinutes = 0;
         double inTheBag = 0;
@@ -477,16 +460,10 @@ public class FirstTierPartsCostTest {
             }
         }
         double beforeMinutes = beforeSeconds / 60;
-        double kitMinutes = BootstrapCost.minutes(
-                level,
-                BootstrapCost.crates(level, BootstrapCost.kit()).mean(),
-                BootstrapCost.kit(),
-                BootstrapCost.kitParts().size());
         PodStats tierOne = EarlyRunModel.mole(1, 1, 1);
         Run tierOneRun = EarlyRunModel.run(zone, tierOne, 0);
         LOGGER.info(
-                "[first-tier] the kit takes {} min; the first full layer 1 run of a stock Mole: {} s, ${} net, {} slabs, {} L",
-                String.format("%.1f", kitMinutes),
+                "[first-tier] the first full layer 1 run of a stock Mole: {} s, ${} net, {} slabs, {} L",
                 String.format("%.0f", stockSeconds),
                 Math.round(stockRun.net()),
                 stockRun.slabs(),
@@ -497,7 +474,7 @@ public class FirstTierPartsCostTest {
                 Math.round(tierOneRun.net()),
                 tierOneRun.slabs());
         LOGGER.info(
-                "[first-tier] before: {} layer 1 runs ({} min) and ${} spent to buy the first six; after: {} min of crates, furnace and bench ({} with the kit's leftovers) and $0 spent; the six old prices at the stock run's pace: {} min",
+                "[first-tier] before: {} layer 1 runs ({} min) and ${} spent to buy the first six; after: {} min of crates, furnace and bench ({} with the leftovers) and $0 spent; the six old prices at the stock run's pace: {} min",
                 beforeRuns,
                 String.format("%.1f", beforeMinutes),
                 spent,

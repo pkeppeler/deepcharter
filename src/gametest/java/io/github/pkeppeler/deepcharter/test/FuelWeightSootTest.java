@@ -14,11 +14,11 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -367,7 +367,7 @@ public class FuelWeightSootTest {
             float limp = FuelTuning.DEFAULT.soot().limpLitres();
             pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp, 0f, 0f, Optional.empty())));
             // The helper's level is the test overworld, the surface: the colony, its repair station working.
-            WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, stationOnline(), () -> {
+            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, stationOnline(), () -> {
                 expect(helper, EngineSoot.launchRefused(pod), "a pod in limp mode at the colony should not launch");
                 pod.setAttached(
                         EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp - 0.5f, 0f, 0f, Optional.empty())));
@@ -379,13 +379,9 @@ public class FuelWeightSootTest {
         }
     }
 
-    /** A fresh repair state with the chain repaired up to the repair station, so it services and scrapes. */
-    private static RepairState stationOnline() {
-        return HandbookChaptersOneToFiveTest.repairedFor(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION);
+    /** A powered town, so the repair station services and scrapes. */
+    private static TownPower stationOnline() {
+        return TownPowers.on();
     }
 
     /** A stone floor under the pod's footprint, its middle block returned. */
@@ -410,8 +406,8 @@ public class FuelWeightSootTest {
      * them; the input is released after, so the pod's own ticks drill nothing.
      */
     private static void sprintWith(
-            GameTestHelper helper, RepairState repairs, PodEntity pod, MockPlayer pilot, int ticks) {
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repairs, () -> sprint(pod, pilot, ticks));
+            GameTestHelper helper, TownPower repairs, PodEntity pod, MockPlayer pilot, int ticks) {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, repairs, () -> sprint(pod, pilot, ticks));
     }
 
     /** Ticks {@code pod} {@code ticks} times within this server tick, its pilot sprinting, as {@link #sprintWith}. */
@@ -433,14 +429,14 @@ public class FuelWeightSootTest {
      * throw nor hold the pod.
      */
     @GameTest
-    public void aLimpPodAtTheColonyDrillsWhenTheRepairStateOrChartersAreUnreadable(GameTestHelper helper) {
+    public void aLimpPodAtTheColonyDrillsWhenTheTownPowerOrChartersAreUnreadable(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        drillsWithUnreadable(helper, 1, "unreadable-repairs", Runnable::run, RepairState.TYPE);
+        drillsWithUnreadable(helper, 1, "unreadable-repairs", Runnable::run, TownPower.TYPE);
         drillsWithUnreadable(
                 helper,
                 5,
                 "unreadable-charters",
-                body -> WorldData.with(server, RepairState.TYPE, stationOnline(), body),
+                body -> WorldData.with(server, TownPower.TYPE, stationOnline(), body),
                 CharterData.TYPE);
         helper.succeed();
     }
@@ -495,7 +491,7 @@ public class FuelWeightSootTest {
                     Versioned.of(new EngineSoot.State(
                             FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f, Optional.empty())));
             // A fresh world's repair state: the repair station, which services and scrapes, is not repaired yet.
-            sprintWith(helper, new RepairState(), pod, pilot, DRILL_TICKS);
+            sprintWith(helper, new TownPower(), pod, pilot, DRILL_TICKS);
             expect(helper, EngineSoot.isLimp(pod), "the pod should still be limp");
             expect(
                     helper,

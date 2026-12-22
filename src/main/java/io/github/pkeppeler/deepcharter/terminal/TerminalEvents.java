@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
-import io.github.pkeppeler.deepcharter.charter.Charter;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
@@ -11,14 +10,13 @@ import net.minecraft.server.level.ServerPlayer;
 /** Server-side events of the terminal feature. They fire from {@link Terminals} after the change is made and saved. */
 public final class TerminalEvents {
     /**
-     * The last part went into a terminal, which is now repaired for every charter. Fires once per terminal type per world, with
-     * the charter and player that made the repair. A listener must not insert parts from inside the event.
-     * A listener that throws stops the call, so the acting player's screen is not refreshed.
+     * The fuse went into the breaker: the town has power from now on, for every charter. Fires once per world, with the
+     * player who put it in. A listener that throws stops the call.
      */
-    public static final Event<Repaired> REPAIRED =
-            EventFactory.createArrayBacked(Repaired.class, listeners -> (server, type, charter, player) -> {
-                for (Repaired listener : listeners) {
-                    listener.onRepaired(server, type, charter, player);
+    public static final Event<Powered> POWERED =
+            EventFactory.createArrayBacked(Powered.class, listeners -> (server, player) -> {
+                for (Powered listener : listeners) {
+                    listener.onPowered(server, player);
                 }
             });
 
@@ -34,7 +32,7 @@ public final class TerminalEvents {
             });
 
     /**
-     * A terminal action ran and changed what it was asked to (a part going in is not an action), just after the
+     * A terminal action ran and changed what it was asked to just after the
      * player's screen is refreshed. A listener that throws stops the call, but the action has taken effect and the
      * screen is current.
      */
@@ -89,7 +87,7 @@ public final class TerminalEvents {
     }
 
     @FunctionalInterface
-    public interface Repaired {
-        void onRepaired(MinecraftServer server, TerminalType type, Charter charter, ServerPlayer player);
+    public interface Powered {
+        void onPowered(MinecraftServer server, ServerPlayer player);
     }
 }

@@ -75,10 +75,6 @@ public class CrtTitleCornerClientTest implements FabricClientGameTest {
             check(context, TerminalPanelScreens.CONTRACT, null, contract, problems);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos offline = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpOffline);
-            check(context, TerminalPanelScreens.GENERIC, null, offline, problems);
-        }
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             checkCatalogue(context, singleplayer, problems);
         }
         require(problems.isEmpty(), "titles dimmed by the glass:\n" + String.join("\n", problems));

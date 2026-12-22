@@ -18,7 +18,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.HashMap;
@@ -56,7 +56,7 @@ public final class WorldDataGuard implements ModInitializer {
             WorkOrderData.TYPE,
             PodLightLedger.TYPE,
             Serials.TYPE,
-            RepairState.TYPE,
+            TownPower.TYPE,
             TransmissionData.TYPE,
             ColonyDisplays.TYPE,
             OutpostData.TYPE,

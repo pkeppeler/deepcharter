@@ -12,24 +12,23 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Which screen a working terminal opens: the screen its feature registered with {@link #register}, or the generic
- * online {@link TerminalScreen} when there is none. An unrepaired terminal sends no view: it opens its {@link
- * RepairScreen}.
+ * online {@link TerminalScreen} when there is none. A dead terminal sends no view.
  */
 public final class TerminalScreens {
     private static final Map<TerminalType, Function<TerminalView, ? extends Screen>> ONLINE = new HashMap<>();
 
     private TerminalScreens() {}
 
-    /** Sets the screen {@code type} opens once it is repaired. The view says which terminal, and what the server sent. Once per type. */
+    /** Sets the screen {@code type} opens once it has power. The view says which terminal, and what the server sent. Once per type. */
     public static void register(TerminalType type, Function<TerminalView, ? extends Screen> online) {
         if (ONLINE.putIfAbsent(type, online) != null) {
             throw new IllegalArgumentException("terminal " + type.id() + " already has an online screen");
         }
     }
 
-    /** True for any terminal's screen, working ({@link TerminalViewScreen}) or unrepaired ({@link RepairScreen}). */
+    /** True for any terminal's screen. */
     public static boolean isTerminalScreen(@Nullable Screen screen) {
-        return screen instanceof TerminalViewScreen || screen instanceof RepairScreen;
+        return screen instanceof TerminalViewScreen;
     }
 
     /** Shows {@code view}: updates the open screen if it accepts the view, or opens a new one. Call on the client thread. */

@@ -131,7 +131,7 @@ class SteelBeamJoinTest(unittest.TestCase):
 class KitAgreesWithJavaTest(unittest.TestCase):
     def test_the_kit_registers_exactly_the_blocks_the_catalogue_draws(self):
         source = (JAVA / "ColonyKit.java").read_text()
-        registered = set(re.findall(r'(?:cube|window|facing|pillar|register|registerBlock)\(\s*"([a-z_]+)"', source))
+        registered = set(re.findall(r'(?:cube|facing|light|pillar|register|registerBlock)\(\s*"([a-z_]+)"', source))
         self.assertEqual(registered, set(kit.CATALOGUE))
 
     def test_the_sculpture_pieces_and_sign_tiles_match(self):
@@ -424,8 +424,9 @@ class TownTest(unittest.TestCase):
                     self.assertTrue(self.free(x, y, z) and self.free(x, y + 1, z), f"{name} is not open at {(x, y, z)}")
                     self.assertIn((x, y - 1, z), self.cells, f"{name} has no floor")
 
-    def test_the_service_apron_serves_a_parked_mole_from_all_three_terminals(self):
-        """#1435: a Mole parked on the apron is in reach of the pump, the processor and the repair station, each faces it, and
+    def test_the_service_apron_serves_a_parked_mole_from_all_four_terminals(self):
+        """#1435: a Mole parked on the apron is in reach of the pump, the processor, the repair station and the upgrade
+        terminal (#2198), each faces it, and
         the lane from the west road to the parking spot is clear for its box. Measured as Terminals.inReach does: from the
         pod's box to the terminal block's middle, and from the pod's middle. ServiceApronTest drives a real Mole through it."""
         reach, parked = (float(v) for v in re.search(
@@ -435,7 +436,7 @@ class TownTest(unittest.TestCase):
                                 (ROOT / "src/main/java/io/github/pkeppeler/deepcharter/pod/Chassis.java").read_text()).group(1))
         px, pz = town.APRON_PARK
         half = width / 2
-        for name in ("fuel_pump", "ore_processor", "repair_station"):
+        for name in ("fuel_pump", "ore_processor", "repair_station", "upgrade_terminal"):
             with self.subTest(terminal=name):
                 (x, y, z), facing = town.TERMINALS[name]
                 cx, cz = x + 0.5, z + 0.5

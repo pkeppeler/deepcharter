@@ -2,26 +2,25 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -31,7 +30,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -44,10 +42,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #242: the {@code active} block-state property that picks a block's lit layers. A terminal shows whether its
  * type is online: a player places it right, a block set wrong is corrected on its next tick (its block entity agreeing), every
- * loaded terminal of a type lights when the type is repaired, and a reloaded chunk mends a stale one. Unreadable repair data leaves
+ * loaded terminal lights when the power goes on, and a reloaded chunk mends a stale one. Unreadable power data leaves
  * it as it is and never throws. A Company lamp gives full light lit and none dark.
  *
- * <p>A test that repairs swaps in a fresh {@link RepairState} through {@link WorldData#with} and does all its work in that one tick.
+ * <p>A test that needs the power off or on swaps in its own {@link TownPower} through {@link WorldData#with} and does all its work in that one tick.
  */
 public class ActiveStateTest {
     private static final TerminalType PUMP = TerminalTypes.FUEL_PUMP;
@@ -103,14 +101,6 @@ public class ActiveStateTest {
         }
     }
 
-    private static void repairDirectly(GameTestHelper helper, RepairState state, TerminalType type) {
-        for (Item part : type.parts()) {
-            if (state.insert(type, part).isPresent()) {
-                throw failure(helper, "inserting %s straight into the state should succeed", part);
-            }
-        }
-    }
-
     private static MockPlayer standBy(GameTestHelper helper, String name, BlockPos absolute) {
         MockPlayer mock = MockPlayers.join(helper, name);
         Vec3 centre = Vec3.atCenterOf(absolute);
@@ -122,27 +112,27 @@ public class ActiveStateTest {
         return mock;
     }
 
-    /** Placed by a player, a terminal shows its type's state at once: no tick passes inside the swapped repair state. */
+    /** Placed by a player, a terminal shows the town's power at once: no tick passes inside the swapped state. */
     @GameTest
-    public void aPlayerPlacesATerminalDarkBeforeItsRepairAndLitAfter(GameTestHelper helper) {
+    public void aPlayerPlacesATerminalDarkBeforeThePowerAndLitAfter(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = standBy(helper, "active-placer", helper.absolutePos(new BlockPos(2, 1, 1)));
         try {
             mock.player().setGameMode(GameType.CREATIVE);
-            RepairState fresh = new RepairState();
-            WorldData.with(server, RepairState.TYPE, fresh, () -> {
+            WorldData.with(server, TownPower.TYPE, new TownPower(), () -> {
                 helper.placeAt(
                         mock.player(), new ItemStack(PUMP.block().asItem()), new BlockPos(1, 0, 1), Direction.UP);
                 expectActive(
-                        helper,
-                        helper.absolutePos(new BlockPos(1, 1, 1)),
-                        false,
-                        "a fuel pump placed before its repair");
-                repairDirectly(helper, fresh, PUMP);
+                        helper, helper.absolutePos(new BlockPos(1, 1, 1)), false, "a fuel pump placed in the dark");
+            });
+            WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
                 helper.placeAt(
                         mock.player(), new ItemStack(PUMP.block().asItem()), new BlockPos(3, 0, 1), Direction.UP);
                 expectActive(
-                        helper, helper.absolutePos(new BlockPos(3, 1, 1)), true, "a fuel pump placed after its repair");
+                        helper,
+                        helper.absolutePos(new BlockPos(3, 1, 1)),
+                        true,
+                        "a fuel pump placed with the power on");
             });
         } finally {
             mock.leave();
@@ -150,41 +140,26 @@ public class ActiveStateTest {
         helper.succeed();
     }
 
-    /** Both fuel pumps light when the last part goes into one of them. */
+    /** Every loaded terminal lights when the power goes on. */
     @GameTest
-    public void theLastPartLightsEveryLoadedTerminalOfItsType(GameTestHelper helper) {
+    public void thePowerLightsEveryLoadedTerminal(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer mock = standBy(helper, "active-repairer", helper.absolutePos(new BlockPos(1, 1, 1)));
+        MockPlayer mock = standBy(helper, "active-powerer", helper.absolutePos(new BlockPos(1, 1, 1)));
         try {
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);
-            if (Charters.found(
-                            server,
-                            player.getUUID(),
-                            "Lamp Co " + UUID.randomUUID().toString().substring(0, 8))
-                    .isPresent()) {
-                throw failure(helper, "founding a charter should succeed");
-            }
-            WorldData.with(server, RepairState.TYPE, new RepairState(), () -> {
-                BlockPos taker = place(helper, PUMP.block().defaultBlockState(), 1);
-                BlockPos other = place(helper, PUMP.block().defaultBlockState(), 5);
-                for (int i = 0; i < PUMP.parts().size(); i++) {
-                    expectActive(
-                            helper,
-                            taker,
-                            false,
-                            "the pump taking parts, with " + i + " of "
-                                    + PUMP.parts().size() + " in");
-                    expectActive(helper, other, false, "the other pump, with " + i + " parts in");
-                    Item part = PUMP.parts().get(i);
-                    player.getInventory().add(new ItemStack(part));
-                    if (TerminalParts.insert(player, taker, part).isPresent()) {
-                        throw failure(helper, "inserting part %s of the fuel pump should succeed", i);
-                    }
+            WorldData.with(server, TownPower.TYPE, new TownPower(), () -> {
+                BlockPos pump = place(helper, PUMP.block().defaultBlockState(), 1);
+                BlockPos processor =
+                        place(helper, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 5);
+                expectActive(helper, pump, false, "the pump with no power");
+                expectActive(helper, processor, false, "the processor with no power");
+                if (!Terminals.powerOn(player)) {
+                    throw failure(helper, "the power should go on");
                 }
-                expectActive(helper, taker, true, "the pump that took the last part");
-                expectActive(helper, other, true, "the other pump of the same type");
-                expectBlockEntityAgrees(helper, other);
+                expectActive(helper, pump, true, "the pump with the power on");
+                expectActive(helper, processor, true, "the processor with the power on");
+                expectBlockEntityAgrees(helper, processor);
             });
         } finally {
             mock.leave();
@@ -257,7 +232,7 @@ public class ActiveStateTest {
     }
 
     @GameTest
-    public void unreadableRepairDataLeavesTerminalsAsTheyAreAndNeverThrows(GameTestHelper helper) {
+    public void unreadablePowerDataLeavesTerminalsAsTheyAreAndNeverThrows(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pump = place(helper, PUMP.block().defaultBlockState(), 1);
         BlockState before = level.getBlockState(pump);
@@ -266,12 +241,11 @@ public class ActiveStateTest {
         paths.put("sync at a terminal", () -> TerminalActivity.sync(level, pump));
         // sync-load: the chunk of the test's own structure, which is loaded
         paths.put("chunk load", () -> TerminalActivity.sync(level, level.getChunkAt(pump)));
-        UnreadableChecks.assertSavedDataNoThrow(
-                helper, "terminal activity", level.getServer(), RepairState.TYPE, paths);
+        UnreadableChecks.assertSavedDataNoThrow(helper, "terminal activity", level.getServer(), TownPower.TYPE, paths);
         if (!level.getBlockState(pump).equals(before)) {
             throw failure(
                     helper,
-                    "unreadable repair data must leave the terminal as it was: %s, now %s",
+                    "unreadable power data must leave the terminal as it was: %s, now %s",
                     before,
                     level.getBlockState(pump));
         }

@@ -47,7 +47,7 @@ public final class TerminalActivity {
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> LOADED.clear());
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> syncLoaded(type));
+        TerminalEvents.POWERED.register((server, player) -> syncLoaded());
     }
 
     /**
@@ -70,10 +70,10 @@ public final class TerminalActivity {
         }
     }
 
-    /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal of {@code type}, wherever it stands. */
-    static void syncLoaded(TerminalType type) {
+    /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal, wherever it stands. */
+    static void syncLoaded() {
         for (TerminalBlockEntity terminal : List.copyOf(LOADED)) {
-            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level && terminal.type() == type) {
+            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level) {
                 sync(level, terminal.getBlockPos());
             }
         }
@@ -127,17 +127,17 @@ public final class TerminalActivity {
 
     /**
      * {@code state} with {@link TextureProperties#ACTIVE} set to whether its type is online; {@code state} itself when it is
-     * already right, is no terminal, or its repair data is unreadable.
+     * already right, is no terminal, or its power data is unreadable.
      */
     static BlockState corrected(MinecraftServer server, BlockState state) {
         Optional<TerminalType> type = TerminalTypes.of(state.getBlock());
         if (type.isEmpty()) {
             return state;
         }
-        RepairState repairs = RepairState.get(server);
-        if (type.get().needsRepair() && !repairs.isReadable()) {
+        if (type.get().needsPower() && !TownPower.get(server).isReadable()) {
             return state;
         }
-        return state.setValue(TextureProperties.ACTIVE, repairs.online(type.get()));
+        boolean online = !type.get().needsPower() || TownPower.get(server).powered();
+        return state.setValue(TextureProperties.ACTIVE, online);
     }
 }

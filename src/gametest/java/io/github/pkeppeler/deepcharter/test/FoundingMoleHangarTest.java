@@ -25,10 +25,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
@@ -37,6 +37,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
@@ -148,12 +149,12 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard));
     }
 
-    /** Runs {@code body} with a fresh hangar record, repair state and serials, and puts the world's own back after. */
+    /** Runs {@code body} with a fresh hangar record, a powered town (the console needs it) and fresh serials, and puts the world's own back after. */
     static void withFreshWorld(GameTestHelper helper, Runnable body) {
         MinecraftServer server = server(helper);
         WorldData.swap(server)
                 .with(HangarData.TYPE, new HangarData())
-                .with(RepairState.TYPE, new RepairState())
+                .with(TownPower.TYPE, TownPowers.on())
                 .with(Serials.TYPE, new Serials())
                 .run(body);
     }

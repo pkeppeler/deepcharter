@@ -27,9 +27,7 @@ import org.slf4j.LoggerFactory;
 public class ScannerCostTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScannerCostTest.class);
 
-    /** The scanner adds at most this share to the crates of the kit, and at most this many minutes to its time. */
-    private static final double MOST_EXTRA_CRATE_SHARE = 0.25;
-
+    /** The scanner adds at most this many minutes to one trip to the yard. */
     private static final double MOST_EXTRA_MINUTES = 2.0;
     /** A salvage patch holds up to 8 crates (placed_feature/salvage_litter.json): the scanner alone is about one patch, and 90 starts in 100 need no more than this. */
     private static final int PATCH_CRATES = 8;
@@ -38,35 +36,17 @@ public class ScannerCostTest {
     public void theRecipeAsksForTheBootstrapsMetalAndNoMoreThanAFewCrates(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Needs scanner = BootstrapCost.needs(BootstrapCost.path(ScannerRegistry.SCANNER_UNIT));
-        Needs kit = BootstrapCost.kit();
         Spread alone = BootstrapCost.crates(level, scanner);
-        Spread kitCrates = BootstrapCost.crates(level, kit);
-        Spread both = BootstrapCost.crates(level, kit.plus(scanner));
-        double extraShare = (both.mean() - kitCrates.mean()) / kitCrates.mean();
-        double scannerMinutes = BootstrapCost.minutes(level, alone.mean(), scanner, 1);
-        double kitMinutes = BootstrapCost.minutes(
-                level, kitCrates.mean(), kit, BootstrapCost.kitParts().size());
-        double bothMinutes = BootstrapCost.minutes(
-                level, both.mean(), kit.plus(scanner), BootstrapCost.kitParts().size() + 1);
+        double extraMinutes = BootstrapCost.minutes(level, alone.mean(), scanner, 1) - BootstrapCost.tripSeconds() / 60;
         LOGGER.info(
                 "[scanner-cost] recipe: {} iron, {} copper, {} redstone",
                 scanner.iron(),
                 scanner.copper(),
                 scanner.redstone());
         LOGGER.info(
-                "[scanner-cost] kit before the first run: {} iron, {} copper, {} redstone",
-                kit.iron(),
-                kit.copper(),
-                kit.redstone());
-        LOGGER.info(
-                "[scanner-cost] crates, the scanner alone: {}; the kit: {}; both: {}; the scanner adds {}%",
-                alone, kitCrates, both, Math.round(extraShare * 100));
-        LOGGER.info(
-                "[scanner-cost] minutes, the scanner alone: {}; the kit: {}; both: {}; the scanner adds {}",
-                String.format("%.1f", scannerMinutes),
-                String.format("%.1f", kitMinutes),
-                String.format("%.1f", bothMinutes),
-                String.format("%.1f", bothMinutes - kitMinutes));
+                "[scanner-cost] crates: {}; minutes over the trip to the yard: {}",
+                alone,
+                String.format("%.1f", extraMinutes));
         if (alone.ninetieth() > PATCH_CRATES) {
             throw failure(
                     helper,
@@ -74,19 +54,11 @@ public class ScannerCostTest {
                     alone.ninetieth(),
                     PATCH_CRATES);
         }
-        if (extraShare > MOST_EXTRA_CRATE_SHARE) {
+        if (extraMinutes > MOST_EXTRA_MINUTES) {
             throw failure(
                     helper,
-                    "the scanner adds %.0f%% to the kit's crates, at most %.0f%% allowed",
-                    extraShare * 100,
-                    MOST_EXTRA_CRATE_SHARE * 100);
-        }
-        if (bothMinutes - kitMinutes > MOST_EXTRA_MINUTES) {
-            throw failure(
-                    helper,
-                    "the scanner adds %.1f minutes to the kit's %.1f, at most %.1f allowed",
-                    bothMinutes - kitMinutes,
-                    kitMinutes,
+                    "the scanner adds %.1f minutes to the trip to the yard, at most %.1f allowed",
+                    extraMinutes,
                     MOST_EXTRA_MINUTES);
         }
         helper.succeed();

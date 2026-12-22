@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -41,7 +42,6 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -165,7 +165,7 @@ import org.slf4j.LoggerFactory;
  * why, and every item a recipe of ours, a handbook step, a pod's tank or a terminal asks for is reached.
  *
  * <p>It also audits the layer order (#1856): the walk runs band by band, surface first, so each item is found first in
- * the shallowest band that yields it, and every cost the game asks for (a terminal repair, the hangar's Mole, a pod's
+ * the shallowest band that yields it, and every cost the game asks for (the town's gate fuse, the hangar's Mole, a pod's
  * fuel, a handbook step, a restore's catalyst) must be paid from that band or one above it, unless {@link #DEEP_COSTS}
  * names it with why. A recipe's ingredients are checked for a source, not for a layer.
  */
@@ -455,7 +455,7 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * The costs the game asks for and the band each is asked in: the colony's terminal repairs, the hangar's Mole and a
+     * The costs the game asks for and the band each is asked in: the town's gate fuse, the hangar's Mole and a
      * pod's fuel at the colony; a handbook step at the deepest layer a step before it opened ({@link
      * HandbookTriggers#OPENS_LAYER}); and each catalyst of {@code restores} at the layer its chassis is first met in,
      * layer 1 at the shallowest, since a restore follows a wreck and a pod wrecks in the dig. A recipe's ingredients
@@ -469,11 +469,7 @@ public class ObtainableItemsTest {
             int prospectorLayer,
             Map<String, HangarTuning.RestoreCost> restores) {
         List<Cost> costs = new ArrayList<>();
-        for (TerminalType type : TerminalTypes.all()) {
-            if (type.id().getNamespace().equals(DeepCharter.MOD_ID)) {
-                type.parts().forEach(part -> costs.add(new Cost("repairing the " + type.id(), colony, List.of(part))));
-            }
-        }
+        costs.add(new Cost("powering the town", colony, List.of(TownFuse.ITEM)));
         costs.add(new Cost("a pod's fuel", colony, shippedFuels(server)));
         int reached = colony;
         Set<Identifier> steps = new HashSet<>();
@@ -559,7 +555,7 @@ public class ObtainableItemsTest {
 
     /**
      * The gate's wiring, on a world where everything is found at the surface but a planted few: a layer 2 catalyst on
-     * the Mole's restore, a terminal part and every fuel found only in layer 1, a hopper unit (asked in
+     * the Mole's restore, the gate fuse and every fuel found only in layer 1, a hopper unit (asked in
      * chapter 7, after a Mole opens layer 1) found only in layer 2, and a tow cable (asked after the breach) found in
      * layer 2, which passes. Each cost fails naming its item, the asking layer and the source.
      */
@@ -572,9 +568,9 @@ public class ObtainableItemsTest {
                 Chassis.MOLE.id(),
                 new HangarTuning.RestoreCost(
                         100, Optional.of(new HangarTuning.Catalyst(OreType.CICATRIUM, 1, 3_000)), Optional.empty()));
-        Item part = TerminalTypes.FUEL_PUMP.parts().getFirst();
+        Item fuse = TownFuse.ITEM;
         Item hopper = PartUnits.unit(ComponentTrack.SPOIL_HOPPER);
-        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, hopper, 2));
+        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, fuse, 1, hopper, 2));
         planted.put(
                 BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable")), 2);
         shippedFuels(server).forEach(fuel -> planted.put(fuel, 1));
@@ -587,8 +583,8 @@ public class ObtainableItemsTest {
         // Charcoal is a fuel that chapter 1 asks for, so planting it deeper fails that cost too.
 
         List<String> expected = List.of(
-                "repairing the deepcharter:fuel_pump asks for " + id(part) + " at layer 0, and its shallowest source is"
-                        + " layer 1 (planted)",
+                "powering the town asks for " + id(fuse)
+                        + " at layer 0, and its shallowest source is layer 1 (planted)",
                 "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
                         + " shallowest source is layer 1 (planted)",
                 "step deepcharter:handbook/staying_safe/fit_hopper asks for " + id(hopper) + " at layer 1, and its"
@@ -764,6 +760,7 @@ public class ObtainableItemsTest {
         for (String fixture : List.of(
                 "brace",
                 "brass_trim",
+                "breaker",
                 "cable",
                 "canteen",
                 "company_lamp",
@@ -774,10 +771,12 @@ public class ObtainableItemsTest {
                 "floodlight",
                 "fuel_pump",
                 "furnace_hatch",
+                "fuse_rack",
                 "gauge_panel",
                 "grating",
                 "hangar_console",
                 "hazard_band",
+                "lume_band",
                 "lattice_girder",
                 "mine_track",
                 "ore_car",
@@ -864,6 +863,8 @@ public class ObtainableItemsTest {
             items.add(SlagBrick.item());
         }
         items.add(HandbookRegistry.HANDBOOK);
+        // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
+        items.add(TownFuse.ITEM);
         // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
         // plinth the sensor (FindSetsTest).
         items.add(PartUnits.unit(ComponentTrack.STRONGBOX));

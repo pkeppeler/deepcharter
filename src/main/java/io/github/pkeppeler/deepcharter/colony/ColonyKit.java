@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -26,17 +28,30 @@ public final class ColonyKit {
             SoundType.GLASS,
             properties -> new KitFacingBlock(properties.noOcclusion(), Block.box(0, 0, 0, 16, 16, 16)));
 
-    public static final Block FURNACE_HATCH = window("furnace_hatch", 9);
-    public static final Block GAUGE_PANEL = window("gauge_panel", 3);
+    public static final Block FURNACE_HATCH =
+            light("furnace_hatch", SoundType.METAL, 9, Block.box(0, 0, 0, 16, 16, 16));
+    public static final Block GAUGE_PANEL = light("gauge_panel", SoundType.METAL, 3, Block.box(0, 0, 0, 16, 16, 16));
 
-    public static final Block WALL_LAMP = facing("wall_lamp", SoundType.LANTERN, 14, Block.box(5, 2, 4, 11, 12, 16));
-    public static final Block FLOODLIGHT = facing("floodlight", SoundType.LANTERN, 15, Block.box(3, 0, 3, 13, 13, 13));
-    public static final Block RAILING = facing("railing", SoundType.METAL, 0, Block.box(0, 0, 0, 16, 16, 2));
+    public static final Block WALL_LAMP = light("wall_lamp", SoundType.LANTERN, 14, Block.box(5, 2, 4, 11, 12, 16));
+    public static final Block FLOODLIGHT = light("floodlight", SoundType.LANTERN, 15, Block.box(3, 0, 3, 13, 13, 13));
+    public static final Block RAILING = facing("railing", SoundType.METAL, Block.box(0, 0, 0, 16, 16, 2));
     /** Climbable, by the {@code minecraft:climbable} tag. */
-    public static final Block STEEL_LADDER =
-            facing("steel_ladder", SoundType.METAL, 0, Block.box(1, 0, 13, 15, 16, 16));
+    public static final Block STEEL_LADDER = facing("steel_ladder", SoundType.METAL, Block.box(1, 0, 13, 15, 16, 16));
 
-    public static final Block BRACE = facing("brace", SoundType.METAL, 0, Block.box(4, 4, 4, 12, 12, 12));
+    public static final Block BRACE = facing("brace", SoundType.METAL, Block.box(4, 4, 4, 12, 12, 12));
+
+    /** Hazard paint that glows of itself and gives no light: the west gate's posts. */
+    public static final Block LUME_BAND = cube("lume_band", SoundType.METAL);
+    /** The gate breaker ({@link BreakerBlock}). */
+    public static final Block BREAKER = ColonyBlocks.register(
+            "breaker",
+            SoundType.METAL,
+            properties -> new BreakerBlock(properties.noOcclusion(), Block.box(1, 0, 6, 15, 16, 15)));
+    /** The fuse box beside it ({@link FuseRackBlock}). */
+    public static final Block FUSE_RACK = ColonyBlocks.register(
+            "fuse_rack",
+            SoundType.METAL,
+            properties -> new FuseRackBlock(properties.noOcclusion(), Block.box(1, 0, 3, 15, 11, 13)));
     /** Lies flat and has no collision: a pod or a player crosses it, and the ore cars stand on it. */
     public static final Block MINE_TRACK = ColonyBlocks.register(
             "mine_track",
@@ -79,19 +94,16 @@ public final class ColonyKit {
         return ColonyBlocks.register(path, sound, Block::new);
     }
 
-    private static Block window(String path, int light) {
-        return ColonyBlocks.register(
-                path,
-                SoundType.METAL,
-                properties ->
-                        new KitFacingBlock(properties.lightLevel(state -> light), Block.box(0, 0, 0, 16, 16, 16)));
+    private static Block light(String path, SoundType sound, int light, VoxelShape north) {
+        return ColonyBlocks.register(path, sound, properties -> {
+            // A full cube hides its neighbours' faces; a fitting does not.
+            BlockBehaviour.Properties fitted = north.equals(Shapes.block()) ? properties : properties.noOcclusion();
+            return new KitLightBlock(fitted, light, north);
+        });
     }
 
-    private static Block facing(String path, SoundType sound, int light, VoxelShape north) {
-        return ColonyBlocks.register(
-                path,
-                sound,
-                properties -> new KitFacingBlock(properties.noOcclusion().lightLevel(state -> light), north));
+    private static Block facing(String path, SoundType sound, VoxelShape north) {
+        return ColonyBlocks.register(path, sound, properties -> new KitFacingBlock(properties.noOcclusion(), north));
     }
 
     /** A member along an axis, size units square. None is a solid cube (the girder is open lacing), so none hides its neighbours. */

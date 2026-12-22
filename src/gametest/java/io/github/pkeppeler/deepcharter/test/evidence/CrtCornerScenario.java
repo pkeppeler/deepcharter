@@ -58,10 +58,6 @@ public class CrtCornerScenario extends EvidenceScenario {
             shoot(context, TerminalPanelScreens.CONTRACT, null, contract, false);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            BlockPos offline = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpOffline);
-            shoot(context, TerminalPanelScreens.GENERIC, null, offline, false);
-        }
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             shootCatalogue(context, singleplayer);
         }
     }

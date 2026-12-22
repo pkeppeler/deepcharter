@@ -13,11 +13,12 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -171,10 +172,9 @@ public class HangarForeignWreckTest {
 
     /** Runs {@code body} with the console repaired, then puts the world's repair state back and clears the wreck. */
     private static void run(GameTestHelper helper, Scene scene, Runnable body) {
-        RepairState fresh = new RepairState();
-        HangarTerminal.TYPE.parts().forEach(part -> fresh.insert(HangarTerminal.TYPE, part));
+        TownPower fresh = TownPowers.on();
         try {
-            WorldData.with(server(helper), RepairState.TYPE, fresh, body);
+            WorldData.with(server(helper), TownPower.TYPE, fresh, body);
         } finally {
             scene.wreck().discard();
         }

@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -20,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -165,8 +165,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
 
     /** Places a repaired terminal of {@code type} at {@code pos}. */
     private static BlockPos terminal(MinecraftServer server, TerminalType type, BlockPos pos) {
-        RepairState repairs = RepairState.get(server);
-        type.parts().forEach(part -> repairs.insert(type, part));
+        TownPowers.switchOn(server);
         server.overworld().setBlock(pos, type.block().defaultBlockState(), 3);
         return pos;
     }

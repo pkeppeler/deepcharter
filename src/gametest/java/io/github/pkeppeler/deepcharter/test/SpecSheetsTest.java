@@ -39,12 +39,13 @@ import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -245,19 +246,8 @@ public class SpecSheetsTest {
             GameTestHelper helper, TerminalType type, String name, Consumer<Terminal> body) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer[] buyer = new MockPlayer[1];
-        RepairState fresh = new RepairState();
-        WorldData.with(server, RepairState.TYPE, fresh, () -> {
-            for (TerminalType each : List.of(
-                    TerminalTypes.FUEL_PUMP,
-                    TerminalTypes.ORE_PROCESSOR,
-                    TerminalTypes.UPGRADE_TERMINAL,
-                    TerminalTypes.REPAIR_STATION)) {
-                for (var part : each.parts()) {
-                    fresh.insert(each, part).ifPresent(refusal -> {
-                        throw failure(helper, "repairing %s: %s", each.id(), refusal);
-                    });
-                }
-            }
+        TownPower fresh = TownPowers.on();
+        WorldData.with(server, TownPower.TYPE, fresh, () -> {
             BlockPos relative = new BlockPos(0, 1, 0);
             helper.setBlock(relative, type.block().defaultBlockState());
             BlockPos pos = helper.absolutePos(relative);

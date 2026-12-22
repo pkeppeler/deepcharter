@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -30,28 +29,24 @@ public final class TerminalPanelScreens {
     public static final List<String> SCENE_SCREENS = List.of("hangar", "processor", "upgrade", "repair", "pump");
     /** The screen of the second world. */
     public static final String CONTRACT = "contract";
-    /** The screen of the third world. */
-    public static final String GENERIC = "generic";
 
     /**
-     * The directives {@code HandbookTriggers.creditRepairs} completes for the first world's repaired fuel pump, ore processor and upgrade
-     * terminal, some ticks after the scene is set up; each one's "Directive complete" slip then draws over whatever screen is open (#1390).
+     * The directive {@code HandbookTriggers.creditPower} completes for the first world's powered town, some ticks after
+     * the scene is set up; its "Directive complete" slip then draws over whatever screen is open (#1390).
      */
-    private static final List<Identifier> SCENE_DIRECTIVES = List.of(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/back_online/repair_fuel_pump"),
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/back_online/repair_ore_processor"),
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/back_online/repair_upgrade_terminal"));
+    private static final List<Identifier> SCENE_DIRECTIVES =
+            List.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/back_online/power_town"));
 
     private TerminalPanelScreens() {}
 
     /**
-     * Waits until the first world's repair directives have reached the client, then clears their slips, so none lands on a terminal
+     * Waits until the first world's power directive has reached the client, then clears their slips, so none lands on a terminal
      * still afterwards (#1390).
      */
     public static void dismissSceneSlips(ClientGameTestContext context) {
         ClientWait.until(
                 context,
-                "the repair directives synced to the client",
+                "the power directive synced to the client",
                 client -> ClientHandbook.completed().containsAll(SCENE_DIRECTIVES),
                 client -> "completed directives " + ClientHandbook.completed());
         context.runOnClient(client -> client.gui.toastManager().clear());
@@ -70,7 +65,7 @@ public final class TerminalPanelScreens {
             case "upgrade" -> sceneOf(scene, id).upgrade();
             case "repair" -> sceneOf(scene, id).repair();
             case "pump" -> sceneOf(scene, id).pump();
-            case CONTRACT, GENERIC ->
+            case CONTRACT ->
                 Objects.requireNonNull(elsewhere, () -> "the screen " + id + " needs the position of its terminal");
             default -> throw new IllegalArgumentException("no terminal concept screen " + id);
         };
@@ -80,7 +75,6 @@ public final class TerminalPanelScreens {
             case "upgrade" -> UpgradeScreen.class;
             case "repair" -> RepairStationScreen.class;
             case "pump" -> FuelPumpScreen.class;
-            case GENERIC -> RepairScreen.class;
             default -> ContractScreen.class;
         };
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(at)));
@@ -105,7 +99,6 @@ public final class TerminalPanelScreens {
             case RepairStationScreen repair -> done(repair.typewriter());
             case FuelPumpScreen pump -> done(pump.typewriter());
             case ContractScreen contract -> done(contract.typewriter()) && ContractShown.loaded(contract);
-            case RepairScreen offline -> done(offline.typewriter());
             default -> false;
         };
     }

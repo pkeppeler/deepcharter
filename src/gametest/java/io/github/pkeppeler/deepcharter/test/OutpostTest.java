@@ -26,11 +26,11 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
@@ -158,15 +159,13 @@ public class OutpostTest {
     /** Runs {@code body} on the first tick the stage is entity-ticking, with the pump and the processor repaired and no outposts built. */
     private static void whenReady(GameTestHelper helper, Stage stage, Runnable body) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState repaired = new RepairState();
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> repaired.insert(TerminalTypes.FUEL_PUMP, part));
-        TerminalTypes.ORE_PROCESSOR.parts().forEach(part -> repaired.insert(TerminalTypes.ORE_PROCESSOR, part));
+        TownPower repaired = TownPowers.on();
         FarChunks.awaitEntityTicking(
                 helper,
                 stage.level(),
                 stage.floor(),
                 () -> WorldData.swap(server)
-                        .with(RepairState.TYPE, repaired)
+                        .with(TownPower.TYPE, repaired)
                         .with(OutpostData.TYPE, new OutpostData())
                         .run(() -> {
                             // Carved once the chunks are loaded, and the player arrives after it, not into the cave
@@ -1116,11 +1115,10 @@ public class OutpostTest {
         boolean[] ready = {false};
         float full = PodTuning.DEFAULT.shell().fullFuel();
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState repaired = new RepairState();
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> repaired.insert(TerminalTypes.FUEL_PUMP, part));
+        TownPower repaired = TownPowers.on();
         FarChunks.awaitEntityTicking(helper, stage.level(), stage.floor(), () -> {
             WorldData.swap(server)
-                    .with(RepairState.TYPE, repaired)
+                    .with(TownPower.TYPE, repaired)
                     .with(OutpostData.TYPE, new OutpostData())
                     .run(() -> {
                         carveFloor(helper, stage.level(), stage.floor());

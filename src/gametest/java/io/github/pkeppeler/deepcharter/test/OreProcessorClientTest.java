@@ -19,10 +19,8 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -32,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -624,10 +623,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 processor,
                 TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
                 3);
-        RepairState state = RepairState.get(server);
-        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-            type.parts().forEach(part -> state.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
         player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
