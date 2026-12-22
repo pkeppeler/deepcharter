@@ -15,13 +15,11 @@ import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
-import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -46,6 +44,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -293,15 +292,18 @@ public class RoadArrivalTest {
     }
 
     @GameTest(environment = "deepcharter-test:road_pool", maxTicks = MAX_TICKS)
-    public void theSpareFuelOfAPoolMoleComesAtTheFirstSale(GameTestHelper helper) {
+    public void theSpareFuelOfAPoolMoleComesWhenItsMoleReachesTheLitTown(GameTestHelper helper) {
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
-        boolean[] ticking = {false};
+        BlockPos town = anchor(helper, ColonyAnchor.HANGAR);
+        List<BlockPos> wanted = new ArrayList<>(bays(road));
+        wanted.add(town);
+        int[] ticking = {0};
         boolean[] done = {false};
-        FarChunks.awaitEntityTicking(helper, level, bays(road), index -> ticking[0] = true);
+        FarChunks.awaitEntityTicking(helper, level, wanted, index -> ticking[0]++);
         TestTicks.each(helper, () -> {
             if (done[0]
-                    || !ticking[0]
+                    || ticking[0] < wanted.size()
                     || !level.areEntitiesLoaded(ChunkPos.pack(bays(road).getFirst()))) {
                 return;
             }
@@ -309,35 +311,32 @@ public class RoadArrivalTest {
             WorldData.swap(server(helper))
                     .with(HangarData.TYPE, new HangarData())
                     .with(Serials.TYPE, new Serials())
+                    .with(TownPower.TYPE, TownPowers.on())
                     .run(() -> {
                         MockPlayer mock = member(
                                 helper,
-                                "first-sale",
+                                "spare-owed",
                                 Vec3.atBottomCenterOf(bays(road).getFirst()));
                         expect(helper, MoleIssue.issue(server(helper), mock.player()), "issued at the pool");
                         PodEntity pod = moleOf(helper, mock);
-                        sell(helper, mock);
+                        SpareFuel.hand(server(helper), mock.player());
+                        expect(helper, PodFuelSlot.container(pod).isEmpty(), "no spare while it is in the bay");
+                        pod.setPos(Vec3.atBottomCenterOf(town).add(0, 0, 12));
+                        SpareFuel.hand(server(helper), mock.player());
+                        ItemStack slot = PodFuelSlot.container(pod).getItem(0);
                         expect(
                                 helper,
-                                PodFuelSlot.container(pod).getItem(0).is(FuelRegistry.BIOFUEL)
-                                        && PodFuelSlot.container(pod).getItem(0).getCount()
-                                                == HangarTuning.DEFAULT.spareBiofuel(),
-                                "the first sale puts the spare in the fuel slot, it holds %s",
-                                PodFuelSlot.container(pod).getItem(0));
+                                slot.is(FuelRegistry.BIOFUEL) && slot.getCount() == HangarTuning.DEFAULT.spareBiofuel(),
+                                "in the lit town the spare is in the fuel slot, it holds %s",
+                                slot);
                         PodFuelSlot.container(pod).clearContent();
-                        sell(helper, mock);
-                        expect(helper, PodFuelSlot.container(pod).isEmpty(), "a second sale gives nothing");
+                        SpareFuel.hand(server(helper), mock.player());
+                        expect(helper, PodFuelSlot.container(pod).isEmpty(), "it comes once");
                         pod.discard();
                         mock.leave();
                     });
             helper.succeed();
         });
-    }
-
-    private static void sell(GameTestHelper helper, MockPlayer mock) {
-        TerminalEvents.ACTED
-                .invoker()
-                .onActed(server(helper), TerminalTypes.ORE_PROCESSOR, mock.player(), OreProcessor.SELL_CARGO);
     }
 
     @GameTest(environment = "deepcharter-test:road_arrival", maxTicks = MAX_TICKS)
