@@ -2,6 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
@@ -14,8 +17,14 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -24,6 +33,11 @@ import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScreens;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -31,14 +45,25 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for the terminal panel (#246). With no pack the panel is on and the terminal font is Unscii. Every one of the seven terminal
@@ -47,6 +72,7 @@ import org.jspecify.annotations.Nullable;
  * the font that is drawn.
  */
 public class TerminalPanelClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TerminalPanelClientTest.class);
     /** The smallest GUI the game allows: too small for the panel, so the screens are the plain CRT. */
     private static final int SMALL_GUI_WIDTH = 320;
 
@@ -92,6 +118,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                         "Unscii draws the sample text no wider or narrower than the game's own font: the font did not load");
                 checkBothSizes(context, open, screen, problems);
             }
+            upgradeOnEveryChassis(context, singleplayer, scene, problems);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             BlockPos contract = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpContract);
@@ -110,6 +137,165 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     problems);
         }
         require(problems.isEmpty(), "screens that overflow their panel:\n" + String.join("\n", problems));
+    }
+
+    /** What a pod holds when the upgrade terminal's columns are measured. */
+    private enum Parts {
+        BARE,
+        TIER_ONE,
+        /** Another charter's coolant system and scanner at the chassis' cap, which count for nothing. */
+        VOID_AT_CAP
+    }
+
+    /**
+     * The upgrade terminal's Close sits under the tallest column of any track, so the columns depend on the chassis and
+     * on what the pod holds (#2195). For each chassis and state, every track is chosen in the panel and on the smallest
+     * GUI, and Close, the rows and the notes stay inside the content.
+     */
+    private static void upgradeOnEveryChassis(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene, List<String> problems) {
+        for (Chassis chassis : Chassis.all()) {
+            int tallest = 0;
+            for (Parts parts : Parts.values()) {
+                String serial = singleplayer.getServer().computeOnServer(server -> park(server, scene, chassis, parts));
+                context.setScreen(() -> null);
+                context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.upgrade())));
+                ClientWait.screen(context, UpgradeScreen.class);
+                UpgradeScreen screen =
+                        context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+                ClientWait.until(
+                        context,
+                        "the " + chassis.id() + " at the upgrade terminal",
+                        client -> screen.upgrade()
+                                .flatMap(UpgradeView::pod)
+                                .map(pod -> pod.serial().equals(serial))
+                                .orElse(false),
+                        client -> "view " + screen.upgrade());
+                int[] panel = context.computeOnClient(client -> new int[] {screen.width, screen.height});
+                for (boolean inPanel : new boolean[] {true, false}) {
+                    context.runOnClient(client ->
+                            screen.resize(inPanel ? panel[0] : SMALL_GUI_WIDTH, inPanel ? panel[1] : SMALL_GUI_HEIGHT));
+                    String when = chassis.id() + " " + parts + (inPanel ? "" : " at 320 x 240");
+                    // One client task for all the tracks: a click a tick would double this class's time.
+                    Columns columns = context.computeOnClient(client -> columns(screen, when, inPanel));
+                    String summary = when + ": the tallest column is "
+                            + columns.tallest().id() + ", " + columns.height() + " px";
+                    LOGGER.info("[upgrade-columns] {}", summary);
+                    if (!columns.problems().isEmpty()) {
+                        problems.add(summary);
+                        problems.addAll(columns.problems());
+                    }
+                    if (inPanel) {
+                        tallest = Math.max(tallest, columns.height());
+                    }
+                }
+                context.setScreen(() -> null);
+            }
+            LOGGER.info("[upgrade-columns] {} in the panel, tallest over every state: {} px", chassis.id(), tallest);
+        }
+    }
+
+    /** The tallest column over the tracks, and what left the content. */
+    private record Columns(ComponentTrack tallest, int height, List<String> problems) {}
+
+    /** Chooses every track in turn, as a click on its row does, and checks its column. Client thread. */
+    private static Columns columns(UpgradeScreen screen, String when, boolean panel) {
+        List<String> problems = new ArrayList<>();
+        ComponentTrack tallest = ComponentTrack.values()[0];
+        int height = 0;
+        for (ComponentTrack track : ComponentTrack.values()) {
+            UpgradeShown.reveal(screen, track);
+            String name = Component.translatable("deepcharter.upgrade.track." + track.id())
+                    .getString();
+            ClientChecks.buttons(screen).stream()
+                    .filter(button -> button.getMessage()
+                            .getString()
+                            .replaceFirst("^> ", "")
+                            .startsWith(name + "  "))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no row for " + track.id()))
+                    .onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            require(UpgradeShown.isChosen(screen, track), "pressing its row should choose " + track.id());
+            int shown = checkColumn(screen, when + ", " + track.id(), problems, panel);
+            if (shown > height) {
+                height = shown;
+                tallest = track;
+            }
+        }
+        return new Columns(tallest, height, problems);
+    }
+
+    /**
+     * Checks the chosen track's column and returns its height, from the first line over the tiers to the lowest row or
+     * note. Client thread.
+     */
+    private static int checkColumn(UpgradeScreen screen, String when, List<String> problems, boolean panel) {
+        checkShown(screen, when, problems, panel);
+        PanelLook.Insets content = panel ? PanelLook.current().content() : new PanelLook.Insets(0, 0, 0, 0);
+        int bottomEdge = screen.height - content.bottom();
+        List<Button> buttons = ClientChecks.buttons(screen);
+        Button close = buttons.stream()
+                .filter(button -> button.getMessage()
+                        .getString()
+                        .endsWith(Component.translatable("screen.deepcharter.terminal.close")
+                                .getString()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(when + ": no Close"));
+        int tierX = close.getX();
+        int top = screen.columnTextLeft().isPresent() ? Integer.MAX_VALUE : 0;
+        int bottom = 0;
+        for (DrawnText.Drawn line : DrawnText.of(screen)) {
+            // The column's own lines: at the tiers' edge and above Close, not the header or the scroll hint.
+            if (line.box().x() != tierX || line.box().y() >= close.getY() + close.getHeight()) {
+                continue;
+            }
+            top = Math.min(top, line.box().y());
+            bottom = Math.max(bottom, line.box().y() + line.box().height());
+            if (line.box().y() + line.box().height() > bottomEdge) {
+                problems.add(when + ": the line '" + line.text() + "' leaves the content");
+            }
+            ClientChecks.textUnderButton("line", line.box().x(), line.box().y(), line.text(), buttons)
+                    .ifPresent(message -> problems.add(when + ": " + message));
+        }
+        for (Button button : buttons) {
+            if (button != close && button.getX() == tierX) {
+                bottom = Math.max(bottom, button.getY() + button.getHeight());
+            }
+        }
+        return bottom - top;
+    }
+
+    /** Parks a fresh pod of {@code chassis} holding {@code parts}, the only one there, and returns its serial. */
+    private static String park(MinecraftServer server, Scene scene, Chassis chassis, Parts parts) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                .orElseThrow()
+                .id();
+        ServerLevel level = server.overworld();
+        level.getEntitiesOfClass(PodEntity.class, new AABB(scene.upgrade()).inflate(32))
+                .forEach(Entity::discard);
+        EntityType<PodEntity> type = chassis.equals(Chassis.MOLE)
+                ? PodRegistry.POD
+                : chassis.equals(Chassis.PROSPECTOR) ? PodRegistry.PROSPECTOR : PodRegistry.BADGER;
+        PodEntity pod = TestEntities.create(type, level);
+        require(pod.chassis().equals(chassis), "no pod type here for the chassis " + chassis.id());
+        BlockPos here = player.blockPosition();
+        pod.setPos(here.getX() + 0.5, here.getY(), here.getZ() + 5.5);
+        level.addFreshEntity(pod);
+        PodComponents.register(pod, charter);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (parts == Parts.TIER_ONE && chassis.takes(track) && track.source() == ComponentTrack.Source.SOLD) {
+                PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter));
+            }
+        }
+        if (parts == Parts.VOID_AT_CAP) {
+            CharterId other = CharterId.random();
+            for (ComponentTrack track : List.of(ComponentTrack.COOLANT, ComponentTrack.SCANNER)) {
+                PodComponents.install(
+                        pod, ComponentItems.mint(server, track, Math.min(track.maxTier(), chassis.tierCap()), other));
+            }
+        }
+        return PodComponents.registration(pod).orElseThrow().serial();
     }
 
     /** Checks the open {@code screen} in the panel, then at the smallest GUI, and closes it. */
