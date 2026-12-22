@@ -78,14 +78,12 @@ public final class Charters {
     /** A player's request to join: an open charter signs them on at once, any other takes an application. */
     public static Optional<CharterRefusal> signOn(MinecraftServer server, UUID player, CharterId id) {
         CharterData data = CharterData.get(server);
+        if (!data.find(id).map(Charter::open).orElse(false)) {
+            return apply(server, player, id);
+        }
         Optional<CharterRefusal> refusal = data.signOn(player, id);
         if (refusal.isEmpty()) {
-            Charter charter = data.find(id).orElseThrow();
-            if (charter.onRoster(player)) {
-                joined(server, charter, player);
-            } else {
-                CharterEvents.APPLIED.invoker().onApplied(server, charter, player);
-            }
+            joined(server, data.find(id).orElseThrow(), player);
         }
         return refusal;
     }
