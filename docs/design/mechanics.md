@@ -4122,3 +4122,20 @@ A default build is not harder than on main: the hint and the handbook page only 
 **Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
 
 **Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+
+## Buildings wake by fuse, and the Company Store (#2205, A)
+
+**The problem.** Everything on foot was sold at one screen from the first minute, so no dive ever made the town grow.
+
+**The rule.** A building stays shut and dark until its own fuse is in the breaker by its door ([ADR 0210](../adr/0210-a-building-wakes-by-its-own-fuse.md)). Waking it is a moment: the breaker slams, the shutter goes up, its lamps come on and everyone online reads who did it. The Pay Office is the first, and trades as the Company Store.
+
+- **The Store sells** the explosives, hull nanobots, suit tiers and a ready-made tow cable ($90, the tether's price; the cable is still craftable).
+- **The fuel pump sells** the reserve tank, because a pilot needs it to get home.
+- **The repair station keeps** repairs, engine service, the teleporters, the thrown kit, the tether, the bolt driver, the air canister, the hand drills and the catalysts.
+- **The fuse** costs $100 at the upgrade terminal until the first tow (#2204) puts one in the dig. It is a replacement after that.
+
+**Trade-off.** A new crew buys its first dynamite $100 later than before. Nothing that gets a player back from a loss moves behind it.
+
+**Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
+
+**Open.** Where the door line points once #2204 lands.
