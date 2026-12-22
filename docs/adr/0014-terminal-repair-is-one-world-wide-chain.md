@@ -4,6 +4,8 @@ status: accepted
 
 # Terminal repair is one world-wide, versioned state, and a terminal type is a link in a chain
 
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): terminals are no longer repaired by inserting crafted parts in a prerequisite chain; one fuse at the gate powers them (#2198, #2205). The world-wide, versioned state, the access policy and the unbreakable blocks stand. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
+
 The colony's terminals are repaired once per world: when any charter fixes one, every charter can use it (SPEC section 3). The repair state is one `SavedData` (`terminal/RepairState`), keyed by terminal type. It holds the parts inserted so far, and a terminal is repaired when all of its parts are in. Players reach it only through `Terminals`, which validates every request and fires `TerminalEvents.REPAIRED`.
 
 - **Repair state on the block entity**: rejected. A world has one colony terminal per type but may have more blocks of a type (outposts, #64 and later), and the repair must be shared. The block entity holds no data: it marks a block as a working terminal and names its type.

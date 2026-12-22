@@ -11,7 +11,7 @@ A player organisation issued by the employer, with its own account, pods, compon
 _Avoid_: company, team, guild, faction, outfit
 
 **Director**:
-The player who founded a charter and approves who joins it.
+The player who founded a charter. Today the Director approves who joins it. Planned: only if the Director turns approval on.
 _Avoid_: owner, leader, admin
 
 **Crew**:
@@ -19,7 +19,7 @@ Players signed on to a charter, other than its Director.
 _Avoid_: members, team
 
 **Employment Contract**:
-The agreement a player signs to join a charter as crew, approved by the Director. Its fine print matters to the story.
+The agreement a player signs to join a charter as crew. The Director approves it today; planned, a charter is open by default. Its fine print matters to the story.
 _Avoid_: membership, contract (alone, it is ambiguous)
 
 **Employer**:
@@ -37,12 +37,28 @@ The vanilla-style frontier world above the layers, with no settlements besides t
 _Avoid_: overworld
 
 **Colony**:
-Prosperity, the one derelict mining colony per world, at spawn. Its terminals are repaired once for every charter.
+Prosperity, the one derelict mining colony per world, at spawn. Today its terminals are repaired once for every charter. Planned: its buildings wake by fuse instead.
 _Avoid_: town, base, hub
 
 **Terminal**:
-A repairable machine where you sell ore, buy fuel and upgrades, repair, or sign contracts.
+A Company machine where you sell ore, buy fuel and upgrades, repair, or sign contracts. Most are dead until repaired (planned: until a fuse powers them).
 _Avoid_: shop, store, vendor
+
+**Haul Road**:
+The Company road west from the colony to the road head, where a new player first stands: the way in to Prosperity. Planned.
+_Avoid_: tutorial road, the path
+
+**Fuse**:
+A part found in the dig, or on the Haul Road, that powers what one breaker feeds, once per world and for every charter. A lost one is replaced for money. Planned.
+_Avoid_: power cell, battery, repair part
+
+**Breaker**:
+The socket on a building, or at the west gate, that takes its fuse. A building with an empty breaker is shut and dark. Planned.
+_Avoid_: switch, lever, fuse box
+
+**Company Store**:
+The Pay Office once its fuse is in: the building that sells explosives, hull patches, suit tiers and tow cables. Planned.
+_Avoid_: shop, vendor
 
 **Depth**:
 How far down a place is, on one axis that runs through every dimension of the campaign. A layer is defined by depth, not by dimension.
@@ -146,7 +162,7 @@ A tiered part installed in a chassis, such as the drill, hull or scanner. Bound 
 _Avoid_: module, part
 
 **Founding pod**:
-The derelict Mole in the colony hangar that the first charter repairs.
+The derelict Mole in the colony hangar that the first charter repairs. Planned (#2196): the term is retired, every player is issued a Mole, and the first issued in a world is MOLE-0001.
 _Avoid_: starter pod
 
 **Robot**:
@@ -215,12 +231,16 @@ _Avoid_: quest, bounty
 A story message sent to the whole charter when its deepest point reaches a trigger, or on a story event.
 _Avoid_: message, radio call
 
+**Debt**:
+What a charter owes for a tug or a Mole restore it cannot pay, and for every write-off. Sales pay it off. Planned.
+_Avoid_: loan, overdraft, scrip, Company credit (the handbook contract's word for wages)
+
 **Records board**:
 The colony board that ranks each charter on deepest breach, wealth hauled, wrecks salvaged and so on. No single score.
 _Avoid_: leaderboard
 
 **Bootstrap**:
-The opening phase of normal Minecraft crafting, ending when the colony's terminals and the founding pod are repaired.
+The opening phase of normal Minecraft crafting, ending when the colony's terminals and the founding pod are repaired. Planned for removal: no craft stands before the first upgrade.
 _Avoid_: early game, tutorial
 
 ### Depth infrastructure
@@ -250,15 +270,19 @@ _Avoid_: oxygen meter, stamina
 ### Guidance
 
 **Employee Handbook**:
-The company-issued onboarding manual, bound to the player when they sign their Employment Contract. It teaches the bootstrap and layers 1-2, then fills with Notes.
+The company-issued onboarding manual, bound to the player and given on joining. It teaches the bootstrap and layers 1-2, then fills with Notes. Planned: it stops teaching, and gains a page after the player does the thing it covers.
 _Avoid_: questbook, guidebook, tutorial
 
 **Directive**:
 One of the handbook's objectives, completed automatically from game events. It gives no reward.
 _Avoid_: quest, task, objective
 
+**Objective line**:
+The one line on screen that names the next thing to do. It is not a Directive: it is never completed or recorded in the handbook. Planned.
+_Avoid_: quest tracker, waypoint
+
 **Quest map**:
-The handbook's view of its Directives: chapter tabs, and for each chapter a flowchart sheet you can drag and zoom.
+The handbook's view of its Directives: chapter tabs, and for each chapter a fixed flowchart sheet: nothing on it drags or zooms.
 _Avoid_: quest book, tech tree
 
 **Pencil path**:
