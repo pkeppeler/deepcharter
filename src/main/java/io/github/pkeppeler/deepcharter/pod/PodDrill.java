@@ -51,8 +51,9 @@ public final class PodDrill {
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
 
     /**
-     * The natural ground of the campaign world's surface band, which the drill bores fast (#2230). Not what a player
-     * builds: held W bores a slab of a wall or a chest too fast to let go.
+     * The natural ground of the campaign world's surface band, which the drill bores fast straight down (#2230). Not
+     * what a player builds, and never sideways: at that pace the drawn pod outran the rock when the server was late,
+     * and a pilot who holds W against a wall keeps the old time.
      */
     public static final TagKey<Block> SURFACE_GROUND =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "surface_ground"));
@@ -282,12 +283,14 @@ public final class PodDrill {
         }
 
         /**
-         * The slab is in the campaign world's surface band, above layer 1 (its lowest cell is, and every layer is below
-         * the band), and holds nothing but {@link #SURFACE_GROUND}. Not the flat or uncharted overworld, which has no
-         * layer under it in one level.
+         * A slab bored straight down in the campaign world's surface band, above layer 1 (its lowest cell is, and every
+         * layer is below the band), that holds nothing but {@link #SURFACE_GROUND}. Sideways keeps the normal time: the
+         * drawn pod outran the rock, and a pilot who holds W against a wall keeps the old time. Not the flat or
+         * uncharted overworld, which has no layer under it in one level.
          */
         private boolean isFastGround(int lowestY) {
-            return LayerChain.isCampaign(level)
+            return direction == Direction.DOWN
+                    && LayerChain.isCampaign(level)
                     && LayerChain.bandAt(level, lowestY)
                             .filter(band -> !band.isLayer())
                             .isPresent()
