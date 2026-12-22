@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/pad_plate",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:pad_plate"
+        }
+      ]
+    }
+  ]
+}

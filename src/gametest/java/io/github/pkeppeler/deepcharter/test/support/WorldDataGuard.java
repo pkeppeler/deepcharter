@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.layer.PendingStructures;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
+import io.github.pkeppeler.deepcharter.pad.PadData;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
@@ -63,6 +64,7 @@ public final class WorldDataGuard implements ModInitializer {
             TransmissionData.TYPE,
             ColonyDisplays.TYPE,
             OutpostData.TYPE,
+            PadData.TYPE,
             OutpostVisits.TYPE,
             WorldFormat.TYPE,
             PendingStructures.TYPE,

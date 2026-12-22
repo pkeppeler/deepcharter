@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import java.util.Arrays;
 import java.util.Optional;
@@ -14,7 +15,9 @@ import net.minecraft.world.item.Item;
  */
 public enum Building {
     /** The Pay Office, which trades as the Company Store. */
-    PAY_OFFICE("pay_office", 100, true);
+    PAY_OFFICE("pay_office", 100, true),
+    /** The Hoist House, which runs the colony end of the pads (#2208). */
+    HOIST_HOUSE("hoist_house", 1000, false);
 
     private final String id;
     private final long fusePrice;
@@ -68,6 +71,7 @@ public enum Building {
     public Optional<TerminalType> terminal() {
         return switch (this) {
             case PAY_OFFICE -> Optional.empty();
+            case HOIST_HOUSE -> Optional.of(PadRegistry.HOIST_HOUSE);
         };
     }
 

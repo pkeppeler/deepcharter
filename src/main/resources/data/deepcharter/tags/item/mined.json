@@ -1,0 +1,30 @@
+{
+  "values": [
+    "#minecraft:stone_crafting_materials",
+    "minecraft:stone",
+    "minecraft:cobblestone",
+    "minecraft:deepslate",
+    "minecraft:cobbled_deepslate",
+    "minecraft:andesite",
+    "minecraft:diorite",
+    "minecraft:granite",
+    "minecraft:tuff",
+    "deepcharter:scrap_iron",
+    "deepcharter:scrap_copper",
+    "deepcharter:packed_shale",
+    "deepcharter:packed_shale_rubble",
+    "deepcharter:hardpan",
+    "deepcharter:black_shale",
+    "deepcharter:green_shale",
+    "deepcharter:green_shale_rubble",
+    "deepcharter:siltstone",
+    "deepcharter:basalt_core",
+    "deepcharter:basalt_outcrop",
+    "deepcharter:columnar_basalt",
+    "deepcharter:regolith",
+    "deepcharter:ochre_regolith",
+    "deepcharter:regolith_packed",
+    "deepcharter:regolith_rock",
+    "deepcharter:glowcap"
+  ]
+}

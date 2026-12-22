@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.fuel;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
@@ -20,6 +21,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -88,7 +90,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
 
     @Override
     public void update(TerminalView newer) {
-        boolean podsChanged = !view.pods().equals(newer.pods());
+        boolean podsChanged = !view.pods().equals(newer.pods())
+                || !view.feature(PadView.class).equals(newer.feature(PadView.class));
         view = newer;
         // Only the pod switch is built from the view: a buy keeps the buttons, and the focus on the one pressed.
         if (podsChanged) {
@@ -139,6 +142,18 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.fuel_pump.load_coolant"),
                         button -> loadCoolant())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
+        // The pads (#2208) are pressed here from the seat, when there is somewhere to go.
+        if (view.feature(PadView.class)
+                .filter(pads -> !pads.destinations().isEmpty())
+                .isPresent()) {
+            addRenderableWidget(new CrtButton(
+                    contentLeft(MARGIN) + 3 * (buttonWidth + GAP),
+                    closeY,
+                    buttonWidth,
+                    BUTTON_HEIGHT,
+                    Component.translatable("screen.deepcharter.pad.open"),
+                    button -> minecraft.gui.setScreen(new PadScreen(view))));
+        }
         int rowY = closeY - GAP - BUTTON_HEIGHT;
         Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
         int x = contentLeft(MARGIN);
