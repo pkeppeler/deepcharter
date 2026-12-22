@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
@@ -106,7 +107,7 @@ public class TextureLayersScenario extends EvidenceScenario {
                 client.options.bobView().set(false);
             });
 
-            Vec3 terminals = centre(0, 1.5, RADIUS);
+            Vec3 terminals = centre(0, 2, RADIUS);
             view(centre(0, 2.2, 1), terminals, 80);
             still("terminals-in-the-dark");
             for (int i = 0; i < SCAN_FRAMES / 2; i++) {
@@ -118,10 +119,10 @@ public class TextureLayersScenario extends EvidenceScenario {
             record(SCAN_FRAMES / 2);
             lamp(new BlockPos(0, 1, 4), false);
 
-            view(centre(-1, 1.8, 6.5), centre(-1, 1.5, RADIUS), 20);
+            view(centre(-1, 2.2, 6), centre(-1, 2, RADIUS), 20);
             still("terminal-online-close");
             record(SCAN_FRAMES);
-            view(centre(3, 1.8, 6.5), centre(3, 1.5, RADIUS), 20);
+            view(centre(3, 2.2, 6), centre(3, 2, RADIUS), 20);
             still("terminal-offline-close");
 
             Vec3 ores = centre(-RADIUS - 1, 2, 0);
@@ -175,7 +176,8 @@ public class TextureLayersScenario extends EvidenceScenario {
                     HangarTerminal.TYPE);
             for (int i = 0; i < row.size(); i++) {
                 BlockPos pos = floor.offset(-5 + 2 * i, 1, RADIUS);
-                level.setBlock(
+                TerminalBlock.place(
+                        level,
                         pos,
                         row.get(i)
                                 .block()
