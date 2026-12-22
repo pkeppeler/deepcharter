@@ -28,8 +28,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The repair station terminal's actions: hull repair at {@link RepairTuning#repairCostPerHp} dollars a point, and the
  * shop, whose {@link #BUY} also runs at the Company Store and the fuel pump for what each sells
- * ({@link Consumable#counter}). Both charge the player's charter account, and a refused action charges nothing. The terminal framework has already checked that the
- * station has power and the player is in reach; the arguments are the client's and are checked here.
+ * ({@link Consumable#counter}). Both charge the player's charter account, and a refused action charges nothing. The
+ * terminal framework has already checked that the station has power and the player is in reach; the arguments are the
+ * client's and are checked here.
  */
 public final class RepairStation {
     /** Repair {@code args.hp} hull points (a whole number above 0), or what is missing if that is less. */

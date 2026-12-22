@@ -26,8 +26,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A Company breaker. The one at the west gate (#2198, ADR 0204) takes the gate fuse and gives the town power; the one by
- * a {@link Building}'s door (#2205) takes that building's fuse and wakes it. Both work once per world, for every
+ * A Company breaker. The one at the west gate (#2198, ADR 0204) takes the gate fuse and gives the town power; the one
+ * by a {@link Building}'s door (#2205) takes that building's fuse and wakes it. Both work once per world, for every
  * charter. {@link TextureProperties#ACTIVE} shows the fuse in and the lever up.
  */
 final class BreakerBlock extends KitFacingBlock {

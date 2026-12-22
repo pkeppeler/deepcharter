@@ -8,7 +8,8 @@ import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
- * The items the terminals sell to a player's pack, each at its {@link #counter}. The original's debug Core Teleporter is not sold, so it is not here.
+ * The items the terminals sell to a player's pack, each at its {@link #counter}. The original's debug Core Teleporter
+ * is not sold, so it is not here.
  *
  * <p>Prices follow issue 201's scale (PR 206), not the original's $2,000 to $10,000. The tools cost a quarter of a run to one run's net
  * of the layer where they start to matter; SPEC section 11 calls the two teleport items expensive, so they cost about 2 and 4 layer 2

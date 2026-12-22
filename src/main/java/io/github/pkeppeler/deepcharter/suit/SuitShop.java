@@ -15,8 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The suit tracks' shop (#1064, ADR 0091): the Company Store sells the next tier of a track to the person at its screen, who is the one
- * who wears it. Every refusal comes before the spend, and a refused buy changes nothing and charges nothing.
+ * The suit tracks' shop (#1064, ADR 0091): the Company Store sells the next tier of a track to the person at its
+ * screen, who is the one who wears it. Every refusal comes before the spend, and a refused buy changes nothing and
+ * charges nothing.
  */
 public final class SuitShop {
     /** Buy tier {@code args.tier} of the track {@code args.track}, which must be the one after the tier the person has. */

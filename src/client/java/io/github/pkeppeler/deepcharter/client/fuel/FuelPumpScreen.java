@@ -48,9 +48,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons, a few
- * fixed amounts, FILL UP and a spare tank for the pack (the reserve tank, #2205). The screen shows what this client can see (the synced pod and charter) and greys out what would
- * certainly be refused; it never decides. The server checks every press and answers with the new view, which {@link #update}
- * takes in place.
+ * fixed amounts, FILL UP and a spare tank for the pack (the reserve tank, #2205). The screen shows what this client can
+ * see (the synced pod and charter) and greys out what would certainly be refused; it never decides. The server checks
+ * every press and answers with the new view, which {@link #update} takes in place.
  */
 public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;
