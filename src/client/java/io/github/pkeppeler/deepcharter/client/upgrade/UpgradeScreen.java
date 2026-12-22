@@ -372,7 +372,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         boolean tank = offer.track() == ComponentTrack.FUEL_TANK;
         if (!(engine || tank) || shown.state() == TrackOffer.Row.State.OVER_CAP) {
             if (missing > 0) {
-                return shortRow(tier, price, missing, tips, tierWidth);
+                return shortRow(tier, price, missing, tradeInNote(offer), tips, tierWidth);
             }
             return new Row(fitting(wordings, tierWidth), joined(tips));
         }
@@ -381,8 +381,18 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
         String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
         if (missing > 0) {
-            tips.add(Component.translatable(extra + ".tip", amount));
-            return shortRow(tier, price, missing, tips, tierWidth);
+            // The figure before the trade-in: the row keeps what it can of both.
+            List<Component> suffixes = new ArrayList<>();
+            Component figure = Component.translatable(extra, amount);
+            tradeInNote(offer).forEach(note -> suffixes.add(figure.copy().append(note)));
+            suffixes.add(figure);
+            suffixes.addAll(tradeInNote(offer));
+            Row row = shortRow(tier, price, missing, suffixes, tips, tierWidth);
+            if (!row.label().getString().contains(figure.getString())) {
+                tips.add(Component.translatable(extra + ".tip", amount));
+                return new Row(row.label(), joined(tips));
+            }
+            return row;
         }
         List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
@@ -404,20 +414,35 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return new Row(fitting(wordings, tierWidth), joined(tips));
     }
 
-    /** A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195). */
-    private Row shortRow(int tier, long price, long missing, List<Component> tips, int tierWidth) {
+    /** The short note of the part a purchase trades in and its credit, when it trades one in. */
+    private static List<Component> tradeInNote(TrackOffer offer) {
+        int held = offer.held();
+        return held == 0
+                ? List.of()
+                : List.of(Component.translatable(
+                        "screen.deepcharter.upgrade.trade_in_short",
+                        held,
+                        Money.format(UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held))));
+    }
+
+    /**
+     * A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195), with the first
+     * of {@code suffixes} that leaves them room, or none of them.
+     */
+    private Row shortRow(
+            int tier, long price, long missing, List<Component> suffixes, List<Component> tips, int tierWidth) {
         tips.add(Component.translatable("screen.deepcharter.upgrade.short.tip", Money.format(missing)));
-        Component label = fitting(
-                List.of(
-                        Component.translatable(
-                                "screen.deepcharter.upgrade.short", tier, Money.format(price), Money.format(missing)),
-                        Component.translatable(
-                                "screen.deepcharter.upgrade.short_narrow",
-                                tier,
-                                Money.format(price),
-                                Money.format(missing))),
-                tierWidth);
-        return new Row(label, joined(tips));
+        List<Component> bare = List.of(
+                Component.translatable(
+                        "screen.deepcharter.upgrade.short", tier, Money.format(price), Money.format(missing)),
+                Component.translatable(
+                        "screen.deepcharter.upgrade.short_narrow", tier, Money.format(price), Money.format(missing)));
+        List<Component> wordings = new ArrayList<>();
+        for (Component suffix : suffixes) {
+            bare.forEach(row -> wordings.add(row.copy().append(suffix)));
+        }
+        wordings.addAll(bare);
+        return new Row(fitting(wordings, tierWidth), joined(tips));
     }
 
     private static Optional<Component> joined(List<Component> lines) {

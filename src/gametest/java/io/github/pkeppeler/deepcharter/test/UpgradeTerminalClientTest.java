@@ -239,7 +239,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     "the engine track selected",
                     client -> UpgradeShown.isChosen(broke, ComponentTrack.ENGINE));
             require(
-                    labels(context, broke).contains("BUY TIER 2  $450  SHORT $450"),
+                    labels(context, broke).stream().anyMatch(label -> label.startsWith("T2  $450  SHORT $450  LIFTS ")),
                     "a part the account cannot pay for says what it lacks, got " + labels(context, broke));
             CrtButton unaffordable = context.computeOnClient(client -> broke.children().stream()
                     .filter(CrtButton.class::isInstance)
@@ -247,7 +247,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     .filter(button -> button.getMessage()
                             .getString()
                             .replaceFirst("^> ", "")
-                            .startsWith("BUY TIER 2"))
+                            .startsWith("T2  $450  SHORT"))
                     .findFirst()
                     .orElseThrow());
             require(!unaffordable.active, "a part the account cannot pay for is dead");

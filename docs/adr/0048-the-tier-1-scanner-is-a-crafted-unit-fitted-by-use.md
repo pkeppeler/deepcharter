@@ -4,7 +4,7 @@ status: accepted
 
 # The tier 1 scanner is a crafted unit, fitted by using it on the pod
 
-*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): the scanner unit is no longer crafted, and the upgrade terminal sells scanner tier 1 (#2195). A unit a player already holds still fits by use, and tiers are still bought in order. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): the scanner unit is no longer crafted, and the upgrade terminal sells scanner tier 1 (#2195). A unit a player already holds still fits by use, and tiers are still bought in order.*
 
 Extended by [ADR 0053](0053-tier-1-of-every-pod-part-is-a-crafted-unit-fitted-by-use-like-the-scanners.md): the same rule now covers a Mole's six stock tracks, `ScannerFitting` became `upgrade/PartFitting`, and the flag `firstTierCrafted()` is gone: the terminal refuses tier 1 of every track, and `ComponentTrack.needsFirstTier()` is true for the scanner alone. The scanner stays the one track whose tier 2 needs the unit fitted first.
 
