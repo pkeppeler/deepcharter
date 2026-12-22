@@ -5,7 +5,6 @@ public final class HangarRegistry {
     private HangarRegistry() {}
 
     public static void register() {
-        RetiredItems.register();
         HangarTerminal.register();
         Hangar.register();
     }

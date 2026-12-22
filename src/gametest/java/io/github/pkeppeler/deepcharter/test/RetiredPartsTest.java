@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
@@ -13,20 +14,24 @@ import io.github.pkeppeler.deepcharter.wreck.WreckPack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -34,8 +39,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A world saved before the four hangar parts went (#2196): every store that may hold one still loads, and reads it as
- * the metal it was made from.
+ * A world saved before the crafted repair parts went (#2196, #2198): every store that may hold one still loads, and
+ * reads it as the metal it was made from.
  */
 public class RetiredPartsTest {
     private static final String RETIRED = "deepcharter:drill_head";
@@ -109,6 +114,28 @@ public class RetiredPartsTest {
         sets.put("charters", charters);
         FindSetData loaded = FindSetData.CODEC.parse(ops, retired(helper, sets)).getOrThrow();
         expect(helper, loaded.isReadable(), "the find sets read");
+        helper.succeed();
+    }
+
+    /** Every retired id still reads as an item. */
+    @GameTest
+    public void everyRetiredPartReadsAsTheMetalItWasMadeFrom(GameTestHelper helper) {
+        Map<String, Item> retired = Map.ofEntries(
+                Map.entry("tread_assembly", Items.IRON_INGOT),
+                Map.entry("rotor_hub", Items.IRON_INGOT),
+                Map.entry("drill_head", Items.IRON_INGOT),
+                Map.entry("fuel_injector", Items.COPPER_INGOT),
+                Map.entry("smelter_coil", Items.COPPER_INGOT),
+                Map.entry("crusher_gear", Items.IRON_INGOT),
+                Map.entry("upgrade_board", Items.COPPER_INGOT),
+                Map.entry("socket_array", Items.IRON_INGOT),
+                Map.entry("welding_arm", Items.IRON_INGOT),
+                Map.entry("servo_unit", Items.COPPER_INGOT),
+                Map.entry("repair_circuit", Items.COPPER_INGOT));
+        retired.forEach((id, metal) -> {
+            Item read = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, id));
+            expect(helper, read == metal, "%s should read as %s, reads as %s", id, metal, read);
+        });
         helper.succeed();
     }
 

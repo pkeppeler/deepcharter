@@ -1,4 +1,4 @@
-package io.github.pkeppeler.deepcharter.hangar;
+package io.github.pkeppeler.deepcharter.retired;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import net.minecraft.core.registries.BuiltInRegistries;
