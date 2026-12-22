@@ -4122,3 +4122,15 @@ A default build is not harder than on main: the hint and the handbook page only 
 **Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
 
 **Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+
+## Hal on the pod radio (#2203)
+
+The problem: a new player read a book to start, and nobody in it was a person, so finding Hal's pod in layer 4 meant nothing.
+
+- **One voice, one player.** Hal is on the radio of the first pod a player boards. Each player has their own: a crew of five in one place hears five copies, each at its own moment, and hears only its own.
+- **Moments, not places:** boarding, driving, drilling, the first ore, the way out of a bore, the dark town, the lights, a first hard landing. Only the dark town is tied to a place.
+- **Voice, never instruction.** Before the first dig only the boarding, drive and drill lines (and the ore, if it comes first) can play, which keeps them under 60 words.
+- **Never late.** At most two lines wait for the screen, behind any transmission, and each is dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
+- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, climb) and `theme/transmission.json` (size, place, hold and wait).
+- **Open:** whether a late joiner who only rides along should hear him before they pilot or ride a Mole of their own.
+

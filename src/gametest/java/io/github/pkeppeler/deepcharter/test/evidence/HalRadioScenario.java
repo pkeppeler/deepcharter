@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,7 +33,10 @@ public class HalRadioScenario extends EvidenceScenario {
     /** Ticks to wait for the hangar to issue the Mole, or for a line to come up and type out. */
     private static final int WAIT_TICKS = 900;
 
-    private static final int DROP_HEIGHT = 14;
+    /** Blocks a tick: faster than the drop between two slabs, well under the hard landing speed. */
+    private static final double BRAKE_ABOVE = 0.45;
+
+    private static final int DROP_HEIGHT = 7;
 
     @Override
     protected String name() {
@@ -87,6 +91,8 @@ public class HalRadioScenario extends EvidenceScenario {
                     throw new AssertionError("the player could not board the Mole");
                 }
             });
+            // From outside, so that the pod and the town show behind the lines.
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             line(context, RadioLine.BOARD);
 
             context.getInput().holdKey(options -> options.keyUp);
@@ -97,30 +103,37 @@ public class HalRadioScenario extends EvidenceScenario {
             // Down until the hold has ore, then a little more for the climb.
             context.getInput().holdKey(options -> options.keySprint);
             line(context, RadioLine.DRILL);
-            awaitFrames(
-                    context,
-                    "ore in the hold",
-                    () -> singleplayer
-                            .getServer()
-                            .computeOnServer(server -> !mole(server)
-                                    .orElseThrow()
-                                    .cargo()
-                                    .entries()
-                                    .isEmpty()));
+            // Braked with the rotor where it drops into a cave, so that the first hard landing is the one staged later.
+            awaitFrames(context, "ore in the hold", () -> {
+                if (singleplayer
+                        .getServer()
+                        .computeOnServer(server -> fallingFast(mole(server).orElseThrow()))) {
+                    context.getInput().holdKey(options -> options.keyJump);
+                } else {
+                    context.getInput().releaseKey(options -> options.keyJump);
+                }
+                return singleplayer
+                        .getServer()
+                        .computeOnServer(server ->
+                                !mole(server).orElseThrow().cargo().entries().isEmpty());
+            });
+            context.getInput().releaseKey(options -> options.keyJump);
             context.getInput().releaseKey(options -> options.keySprint);
             line(context, RadioLine.FIRST_ORE);
 
             context.getInput().holdKey(options -> options.keyJump);
             line(context, RadioLine.FLY);
+            // Straight back onto the yard from the top of the climb: left alone, the pod falls down its own bore.
+            onTheYard(singleplayer, yard, 1);
             context.getInput().releaseKey(options -> options.keyJump);
+            // Then off along the ground with the dark town in sight.
+            context.waitTicks(20); // tick-wait: the pod settles from a one block drop
+            context.getInput().holdKey(options -> options.keyUp);
             line(context, RadioLine.DARK_TOWN);
+            context.getInput().releaseKey(options -> options.keyUp);
 
-            // Back on the yard, then dropped onto it.
-            singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = mole(server).orElseThrow();
-                pod.teleportTo(yard.getX() + 3.5, yard.getY() + DROP_HEIGHT, yard.getZ() + 3.5);
-                pod.setDeltaMovement(0, 0, 0);
-            });
+            // Then dropped onto it.
+            onTheYard(singleplayer, yard, DROP_HEIGHT);
             line(context, RadioLine.HARD_LANDING);
 
             singleplayer.getServer().runOnServer(server -> {
@@ -132,6 +145,18 @@ public class HalRadioScenario extends EvidenceScenario {
             context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks));
             line(context, RadioLine.LIGHTS_ON);
         }
+    }
+
+    private static boolean fallingFast(PodEntity pod) {
+        return !pod.onGround() && -pod.getDeltaMovement().y > BRAKE_ABOVE;
+    }
+
+    private static void onTheYard(TestSingleplayerContext singleplayer, BlockPos yard, int above) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = mole(server).orElseThrow();
+            pod.teleportTo(yard.getX() + 3.5, yard.getY() + above, yard.getZ() + 3.5);
+            pod.setDeltaMovement(0, 0, 0);
+        });
     }
 
     /** Records until Hal's {@code line} is on screen and typed out, then takes its still. */

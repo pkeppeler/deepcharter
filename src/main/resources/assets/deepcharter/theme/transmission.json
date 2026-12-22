@@ -14,5 +14,5 @@
   "radioMaxWidth": 260,
   "radioCenterY": 0.14,
   "radioHoldTicks": 70,
-  "radioWaitTicks": 300
+  "radioWaitTicks": 200
 }

@@ -9,7 +9,9 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -40,6 +42,9 @@ public final class Radio {
 
     /** Whether the town was lit at the last tick; null before the first, so that a restart says nothing. */
     private static @Nullable Boolean wasLit;
+
+    /** Each flying pod's lowest height since it last stood on the ground. Weak-keyed; the value holds no entity. */
+    private static final Map<PodEntity, Double> LOWEST = new WeakHashMap<>();
 
     private Radio() {}
 
@@ -72,6 +77,11 @@ public final class Radio {
         if (pod.getPassengers().isEmpty() || Wrecks.isWreck(pod)) {
             return;
         }
+        if (pod.onGround()) {
+            LOWEST.remove(pod);
+        } else {
+            LOWEST.merge(pod, pod.getY(), Math::min);
+        }
         for (Entity passenger : pod.getPassengers()) {
             if (passenger instanceof ServerPlayer player) {
                 aboard(pod, player);
@@ -101,10 +111,10 @@ public final class Radio {
         } else if (!state.over().contains(RadioLine.FIRST_ORE)
                 && !pod.cargo().entries().isEmpty()) {
             say(player, state, RadioLine.FIRST_ORE);
-        } else if (dug(state) && pod.flying() && motion.y() > 0 && !state.over().contains(RadioLine.FLY)) {
+        } else if (dug(state) && climbing(pod) && !state.over().contains(RadioLine.FLY)) {
             // The way out of a bore, not a hop before the first dig.
             say(player, state, RadioLine.FLY);
-        } else if (dug(state) && !state.over().contains(RadioLine.DARK_TOWN) && seesDarkTown(player)) {
+        } else if (dug(state) && !state.over().contains(RadioLine.DARK_TOWN) && seesDarkTown(pod, player)) {
             say(player, state, RadioLine.DARK_TOWN);
         }
     }
@@ -117,17 +127,33 @@ public final class Radio {
         return state.over().contains(RadioLine.DRILL);
     }
 
-    private static boolean seesDarkTown(ServerPlayer player) {
+    /** Flying up and already well above where the flight got to: a rotor braking a fall is not the way out. */
+    private static boolean climbing(PodEntity pod) {
+        Double lowest = LOWEST.get(pod);
+        return pod.flying()
+                && pod.getDeltaMovement().y() > 0
+                && lowest != null
+                && pod.getY() - lowest >= RadioTuning.DEFAULT.climbBlocks();
+    }
+
+    /** Driving up to it: on the ground at the town's own height and near enough to see it, not from the air or a bore. */
+    private static boolean seesDarkTown(PodEntity pod, ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         TownPower power = TownPower.get(server);
-        if (player.level().dimension() != Level.OVERWORLD || !power.isReadable() || power.powered()) {
+        if (player.level().dimension() != Level.OVERWORLD
+                || pod.flying()
+                || !pod.onGround()
+                || pod.getDeltaMovement().horizontalDistance() <= RadioTuning.DEFAULT.drivingSpeed()
+                || !power.isReadable()
+                || power.powered()) {
             return false;
         }
         Optional<ColonySite.Placed> colony = Colony.placed(server);
-        return colony.filter(placed -> Math.hypot(
-                                player.getX() - placed.center().getX(),
-                                player.getZ() - placed.center().getZ())
-                        <= RadioTuning.DEFAULT.sightBlocks())
+        return colony.filter(placed -> pod.getY() >= placed.groundY()
+                        && Math.hypot(
+                                        pod.getX() - placed.center().getX(),
+                                        pod.getZ() - placed.center().getZ())
+                                <= RadioTuning.DEFAULT.sightBlocks())
                 .isPresent();
     }
 

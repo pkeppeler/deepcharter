@@ -68,10 +68,20 @@ public final class TransmissionOverlay {
 
     private static @Nullable Current current;
     private static int heldTicks;
-    /** The radio line waiting for the screen to be free: one only, the newest, and not for long. */
-    private static @Nullable RadioLine waiting;
-    /** Client ticks since the waiting radio line arrived. */
-    private static int waitingTicks;
+    /** A radio line waiting for the screen, and the client ticks since it arrived. */
+    private static final class Waiting {
+        private final RadioLine line;
+        private int age;
+
+        private Waiting(RadioLine line) {
+            this.line = line;
+        }
+    }
+
+    /** As many of Hal's lines as may wait: the one that is next and one behind it. */
+    private static final int WAITING = 2;
+
+    private static final Deque<Waiting> RADIO = new ArrayDeque<>();
     /** Client ticks since the radio line on screen arrived. */
     private static int radioAge;
     /** Set by the letter hook, which can fire several times in a tick, and played once at the end of the tick. */
@@ -121,12 +131,14 @@ public final class TransmissionOverlay {
     }
 
     /**
-     * Takes a line of Hal's (#2203). It never queues behind anything: it waits, alone, for the screen to be free and is
-     * dropped after {@link TransmissionLook#radioWaitTicks()}, when its moment has passed. A newer one replaces it.
+     * Takes a line of Hal's (#2203). It waits for the screen to be free, never behind more than {@link #WAITING} of its
+     * own, and is dropped {@link TransmissionLook#radioWaitTicks()} after it came, when its moment has passed. A line
+     * too many is dropped at once, so that his hello is never pushed out by what follows it.
      */
     public static void radio(RadioLine line) {
-        waiting = line;
-        waitingTicks = 0;
+        if (RADIO.size() < WAITING) {
+            RADIO.add(new Waiting(line));
+        }
     }
 
     /** True when {@code payload} can be shown; otherwise logs once that it is dropped. */
@@ -146,7 +158,7 @@ public final class TransmissionOverlay {
     /** Forgets everything on screen and waiting. */
     public static void reset() {
         PENDING.clear();
-        waiting = null;
+        RADIO.clear();
         drop();
     }
 
@@ -176,12 +188,12 @@ public final class TransmissionOverlay {
     /** One client tick. */
     public static void tick() {
         Minecraft client = Minecraft.getInstance();
-        // The radio's clocks run behind a screen too: a line read after it closes would be late.
-        int wait = TransmissionLook.current().radioWaitTicks();
-        if (waiting != null && ++waitingTicks > wait) {
-            waiting = null;
-        }
-        boolean stale = current != null && current.radio() != null && ++radioAge > wait;
+        // The radio's clocks run behind a screen too: a line read after it closes would be late. The theme is read only
+        // for a line: the first ticks come before the client's resources.
+        RADIO.removeIf(next -> ++next.age > TransmissionLook.current().radioWaitTicks());
+        boolean stale = current != null
+                && current.radio() != null
+                && ++radioAge > TransmissionLook.current().radioWaitTicks();
         if (client.gui.screen() != null) {
             if (stale) {
                 drop();
@@ -210,10 +222,10 @@ public final class TransmissionOverlay {
         TransmissionPayload next = PENDING.poll();
         if (next != null) {
             current = build(next);
-        } else if (waiting != null) {
-            current = build(waiting);
-            radioAge = waitingTicks;
-            waiting = null;
+        } else if (!RADIO.isEmpty()) {
+            Waiting radio = RADIO.remove();
+            current = build(radio.line);
+            radioAge = radio.age;
         } else {
             return false;
         }
