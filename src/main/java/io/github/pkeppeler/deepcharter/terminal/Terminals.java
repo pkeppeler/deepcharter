@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.terminal;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.Comparator;
@@ -40,8 +41,9 @@ public final class Terminals {
         return switch (access(player, pos)) {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
-                if (!canServe(player.level().getServer(), granted.type())) {
-                    yield refuse(player, TerminalRefusal.NO_POWER);
+                Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type());
+                if (down.isPresent()) {
+                    yield refuse(player, down.get());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.OPENED.invoker().onOpened(player.level().getServer(), granted.type(), player, pos);
@@ -72,15 +74,20 @@ public final class Terminals {
     }
 
     /**
-     * Whether a terminal of {@code type} runs now: its saved data is readable and it has the power it needs. When false
-     * it refuses every request, so a gate that holds a pod or player until it acts holds only while this is true. Safe
+     * Whether a terminal of {@code type} runs now: its saved data is readable, it has the power it needs and the
+     * building it stands in is awake. When false it refuses every request, so a gate that holds a pod or player until it acts holds only while this is true. Safe
      * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
-        if (!dataReadable(server, type)) {
-            return false;
+        return dataReadable(server, type) && down(server, type).isEmpty();
+    }
+
+    /** Why a terminal of {@code type}, whose data is readable, does not run: no power, or a shut building. */
+    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type) {
+        if (type.needsPower() && !TownPower.get(server).powered()) {
+            return Optional.of(TerminalRefusal.NO_POWER);
         }
-        return !type.needsPower() || TownPower.get(server).powered();
+        return Buildings.serves(server, type) ? Optional.empty() : Optional.of(TerminalRefusal.BUILDING_SHUT);
     }
 
     /**
@@ -193,8 +200,9 @@ public final class Terminals {
     private static Optional<TerminalRefusal> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
-        if (!canServe(server, access.type())) {
-            return Optional.of(TerminalRefusal.NO_POWER);
+        Optional<TerminalRefusal> down = down(server, access.type());
+        if (down.isPresent()) {
+            return down;
         }
         Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
         if (handler.isEmpty()) {

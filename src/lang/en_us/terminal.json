@@ -4,6 +4,7 @@
   "block.deepcharter.repair_station": "Repair Station Terminal",
   "block.deepcharter.upgrade_terminal": "Upgrade Terminal",
   "deepcharter.terminal.refusal.action_refused": "The terminal refused",
+  "deepcharter.terminal.refusal.building_shut": "This building is shut until its fuse is in",
   "deepcharter.terminal.refusal.no_power": "No power: put a fuse in the west gate's breaker",
   "deepcharter.terminal.refusal.no_such_action": "The terminal cannot do that",
   "deepcharter.terminal.refusal.no_such_terminal": "There is no terminal there",
