@@ -75,6 +75,7 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -710,6 +711,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
+            // The Mole the Company issues at the end of this tick would pay its T06 bonus on top of the deposit
+            // (#2196).
+            TransmissionData data = TransmissionData.get(server);
+            TransmissionCatalog.all().stream()
+                    .filter(transmission -> transmission.bonus().isPresent())
+                    .forEach(transmission -> data.fire(charter, transmission));
             require(Charters.deposit(server, charter, BALANCE).isEmpty(), "the deposit should succeed");
         });
         ClientWait.until(

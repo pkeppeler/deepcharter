@@ -278,7 +278,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 state.shown(catalogue, holding(), TABLE).size()
                         == catalogue.items().size(),
                 "with the filter off everything known is listed");
-        state.setQuery("rotor");
+        state.setQuery("valve");
         require(
                 state.shown(catalogue, holding(), TABLE).equals(List.of(TerminalParts.FUEL_VALVE)),
                 "the search narrows the list");
@@ -1605,9 +1605,9 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(1);
         require(context.computeOnClient(client -> panel.searchFocused()), "a click on the search field focuses it");
-        RealInput.type(context, "rotor");
+        RealInput.type(context, "valve");
         context.waitTicks(1);
-        require(context.computeOnClient(client -> panel.state().query()).equals("rotor"), "typing fills the search");
+        require(context.computeOnClient(client -> panel.state().query()).equals("valve"), "typing fills the search");
         require(
                 context.computeOnClient(client -> panel.shownItems()).equals(List.of(TerminalParts.FUEL_VALVE)),
                 "the search lists only the fuel valve");
@@ -1621,7 +1621,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
         context.waitTicks(1);
         require(
-                context.computeOnClient(client -> panel.state().query()).equals("roto"),
+                context.computeOnClient(client -> panel.state().query()).equals("valv"),
                 "backspace takes a letter off");
         everyStringIsInsideItsGlass(context, screen, "with a search typed");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -1661,19 +1661,19 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         require(context.computeOnClient(client -> panel.searchFocused()), "a click focuses the field " + where);
         require(sdlTextInputOn(context), "the focused field turns SDL text input on, or no text arrives " + where);
-        for (char letter : "rotor".toCharArray()) {
+        for (char letter : "valve".toCharArray()) {
             sdlKeystroke(context, Character.toUpperCase(letter), String.valueOf(letter));
         }
         context.waitTicks(1);
         require(
-                context.computeOnClient(client -> panel.state().query()).equals("rotor"),
+                context.computeOnClient(client -> panel.state().query()).equals("valve"),
                 "keys and text as SDL delivers them fill the field " + where);
         sdlKeystroke(context, InputConstants.KEY_LEFT, null);
         sdlKeystroke(context, InputConstants.KEY_RIGHT, null);
         sdlKeystroke(context, InputConstants.KEY_BACKSPACE, null);
         context.waitTicks(1);
         require(
-                context.computeOnClient(client -> panel.state().query()).equals("roto"),
+                context.computeOnClient(client -> panel.state().query()).equals("valv"),
                 "backspace works after the arrow keys " + where);
         require(context.computeOnClient(client -> panel.searchFocused()), "the arrow keys keep the focus " + where);
         sdlKeystroke(context, InputConstants.KEY_ESCAPE, null);
