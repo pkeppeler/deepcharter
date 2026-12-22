@@ -1996,7 +1996,7 @@ A real trip that fills the stock hold of 7 is about three pricing runs, so about
 
 ## Tier 1 is sold (#2195, user decision)
 
-**Problem.** A first sale bought almost nothing: the terminal sold tier 2 and up, over a hand-crafted tier 1. The user decided on 2026-12-22 (#2193) that nothing is crafted before the first upgrades. This replaces the two sections below, which record the crafted tier 1 and why it was built, and every other statement in this log that a first-tier part is crafted, costs no money or waits for a unit.
+**Problem.** A first sale bought almost nothing: the terminal sold tier 2 and up, over a hand-crafted tier 1. The user decided on 2026-12-22 (#2193) that nothing is crafted before the first upgrades. This replaces the two sections below, which record the crafted tier 1 and why it was built, and every other statement in this log that a first-tier part is crafted, costs no money or waits for a unit. The minutes quoted below for the start (the kit's 12.3) are a model of an expert: they leave out reading, searching and waiting for friends. How long the start takes is measured from real players, by `/deepcharter rampup` (#2199).
 
 - **Prices.** Each tier 1 costs what it did before it was crafted, except the scanner: $100, not $200. A stock Mole's first layer 1 run nets $123 (16 slabs, 2.24 ores; measured by `EconomyAffordabilityTest`, which also holds that the next $200 part takes two more runs at most). The sum is an expected value: a poor first haul can fall short, and the player digs a little further.
 - **Trade-in.** Unchanged, a quarter of the old part's price. The scanner's tier 1 is now worth $25 in a trade-in, not $50.

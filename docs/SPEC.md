@@ -126,7 +126,7 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 | 10 | Sell the haul, buy a scanner. | Sell, then upgrade |
 | 12 | First real dive, from the dig yard. | The core loop |
 
-- It fails if a new player is not on their first real dive by minute 20. The server logs the play time to each of these, per player (#2199).
+- It fails if a new player is not on their first real dive by minute 20. The server logs each player's play time to their first pod, dig, sale, upgrade and dive, and `/deepcharter rampup` prints them (#2199; `RampUpMark` says what each means). No modelled figure stands in for that measurement.
 - **Pod before town**, after about three minutes on foot. A new player first spawns at the road head (#2201); respawn stays the Continuity Office.
 - **Each player is issued a Mole** (#2196; section 7, Getting more pods), nearly dry at the motor pool (#2201): the hauler's can brings it to one tank. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
 - **Money:** a Mole and one tank of fuel at the start, no cash. The first haul always covers the scanner, then an upgrade every one or two dives for the first hour.

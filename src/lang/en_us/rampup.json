@@ -1,0 +1,17 @@
+{
+  "deepcharter.rampup.header": "Ramp-up, in each player's own play time (idle time counts). Target: first dive by %s.",
+  "deepcharter.rampup.legend": "pod = drove one; dig = its drill broke rock; sale = ore sold at the ore processor; upgrade = bought at the upgrade terminal; dive = first aboard a pod in layer 1 or deeper, any seat.",
+  "deepcharter.rampup.mark": " | %s %s",
+  "deepcharter.rampup.mark.dig": "dig",
+  "deepcharter.rampup.mark.dive": "dive",
+  "deepcharter.rampup.mark.pod": "pod",
+  "deepcharter.rampup.mark.sale": "sale",
+  "deepcharter.rampup.mark.upgrade": "upgrade",
+  "deepcharter.rampup.not_measured": "%s (%s): not measured, played here before times were recorded",
+  "deepcharter.rampup.not_yet": "not yet",
+  "deepcharter.rampup.offline": "offline",
+  "deepcharter.rampup.online": "online",
+  "deepcharter.rampup.over_target": " | OVER THE TARGET",
+  "deepcharter.rampup.row": "%s (%s, played %s)",
+  "deepcharter.rampup.unreadable": "The saved ramp-up times are from another version of the mod and cannot be read."
+}
