@@ -45,7 +45,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
                                 server,
                                 server.getPlayerList().getPlayers().getFirst().getUUID())
                         .orElseThrow();
-                Charters.spend(server, charter.id(), charter.balance() - FIRST_HAUL)
+                Charters.spend(server, charter.id(), charter.account() - FIRST_HAUL)
                         .ifPresent(refusal -> {
                             throw new IllegalStateException("spending down to the first haul: " + refusal);
                         });
