@@ -20,9 +20,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "deepest-point": the charter's deepest point rises as the player goes down, with nothing written by hand. The player
- * founds a charter, reads it on the surface, drops into layer 1 and reads the charter, then drops to the floor of layer 2
- * (where layer 3 begins) and reads it again.
+ * Evidence scenario "deepest-point": the charter's deepest point rises as the player goes down, with nothing written by
+ * hand. The player founds a charter, reads it on the surface, drops into layer 1 and reads the charter, then drops to
+ * the floor of layer 2 (where layer 3 begins) and reads it again.
  */
 public class DeepestPointScenario extends EvidenceScenario {
     private static final int TICKS_AFTER_COMMAND = 12;
