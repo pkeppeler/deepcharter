@@ -145,7 +145,7 @@ Today's opening, which the plan above replaces. The salvage, stalks and crafting
 
 ### Economy
 
-Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The terminals' repair still comes before it until #2198 lands. Crafting remains for tools, building and outposts.
+Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The fuse comes before it (#2198). Crafting remains for tools, building and outposts.
 
 - **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
 
@@ -425,7 +425,7 @@ Original lore with the original game's shape (a cheerful employer, vanishing min
 
 | Act | Layers | Beats |
 |-----|--------|-------|
-| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you repair Prosperity (planned, #2198: while you bring it back with fuses); the first garbled relays; something moving in the dark. |
+| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you bring Prosperity back with fuses; the first garbled relays; something moving in the dark. |
 | 2 | 3–5 | Wrecks and relays of the vanished crews; the Employment Contract's fine print is unredacted; the Chairman's name echoes backwards in the Lattice. |
 | 3 | 6–7 | The Chairman takes over the charter's account: orders to turn back, every threat with a receipt; THE EYES. |
 | Finale | 8 | Head Office, the reveal, the two-phase boss and the choice. |
@@ -463,7 +463,7 @@ The walkable-interior prototype is dropped ([ADR 0004](adr/0004-pods-are-vehicle
 
 ### Vertical slice (for the friends)
 
-Surface, repairing the colony, the Mole, the onboarding handbook (implied by the handbook's scope), layers 1–2, terminals, the scanner, fuel and wreck rules, charters. About 5–10 hours of play.
+Surface, powering the colony, the Mole, the onboarding handbook (implied by the handbook's scope), layers 1–2, terminals, the scanner, fuel and wreck rules, charters. About 5–10 hours of play.
 
 ## 17. Dev tooling
 

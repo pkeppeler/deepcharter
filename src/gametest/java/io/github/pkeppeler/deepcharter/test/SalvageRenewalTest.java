@@ -37,15 +37,7 @@ public class SalvageRenewalTest {
     /** Seeds to roll a crate's table with: enough that the mean of its uniform counts is within a few per cent of the exact value. */
     private static final int SAMPLED_CRATES = 4000;
 
-    /** The iron, copper and redstone of the four colony terminals (SalvageBootstrapTest, ADR 0047). */
-    private static final int CHAIN_IRON = 23;
-
-    private static final int CHAIN_COPPER = 21;
-    private static final int CHAIN_REDSTONE = 13;
-
-    /** A pod that presses every layer 1 run must not rebuild the colony within the first hour: this many runs at least. */
-    private static final int MIN_RUNS_TO_PRESS_THE_CHAIN = 10;
-    /** And a long world must not be starved: the iron of a tow cable (6) comes within this many runs. */
+    /** A long world must not be starved: the iron of a tow cable (6) comes within this many runs. */
     private static final int MAX_RUNS_FOR_A_TOW_CABLE = 4;
 
     private static final int TOW_CABLE_IRON = 6;
@@ -132,40 +124,7 @@ public class SalvageRenewalTest {
         helper.succeed();
     }
 
-    /**
-     * A layer 1 run presses under two crates, so the colony's whole repair chain by the press alone is a long job, not the first hour: the
-     * crates round the colony are still the bootstrap. The chain's crates are counted from the real loot table.
-     */
-    @GameTest
-    public void pressingTheWholeRepairChainTakesTenRunsOrMore(GameTestHelper helper) {
-        Map<Item, Double> drops = meanDrops(helper);
-        double cratesForIron = CHAIN_IRON / mean(drops, item("scrap_iron"));
-        double cratesForCopper = CHAIN_COPPER / mean(drops, item("scrap_copper"));
-        double cratesForRedstone = CHAIN_REDSTONE / mean(drops, Items.REDSTONE);
-        int crates = (int) Math.ceil(Math.max(cratesForIron, Math.max(cratesForCopper, cratesForRedstone)));
-        int runs = (int) Math.ceil(crates / cratesPerLayerOneRun());
-        LOGGER.info(
-                "[renewal] a crate holds {}; the chain takes {} crates (iron {}, copper {}, redstone {}), {} layer 1 runs at {} crates a run",
-                drops,
-                crates,
-                cratesForIron,
-                cratesForCopper,
-                cratesForRedstone,
-                runs,
-                cratesPerLayerOneRun());
-        if (runs < MIN_RUNS_TO_PRESS_THE_CHAIN) {
-            throw failure(
-                    helper,
-                    "the repair chain takes %d crates, %d layer 1 runs at %.2f a run; at least %d runs expected",
-                    crates,
-                    runs,
-                    cratesPerLayerOneRun(),
-                    MIN_RUNS_TO_PRESS_THE_CHAIN);
-        }
-        helper.succeed();
-    }
-
-    /** And it is not a starvation: the iron of a tow cable, the dearest iron item a charter makes more than once, comes within a few runs. */
+    /** The press is not a starvation: the iron of a tow cable, the dearest iron item a charter makes more than once, comes within a few runs. */
     @GameTest
     public void aTowCablesIronIsPressedWithinAFewRuns(GameTestHelper helper) {
         double ironPerCrate = mean(meanDrops(helper), item("scrap_iron"));
