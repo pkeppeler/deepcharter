@@ -331,8 +331,8 @@ public class ServiceApronTest {
     }
 
     /**
-     * The client's width check takes the widest arguments from action-bar-lines.txt, so the list must hold this cue, the
-     * widest the game builds: every terminal of the apron.
+     * The client's width check takes the widest arguments from action-bar-lines.txt, so the list must hold this cue,
+     * the widest the game builds: every terminal of the apron.
      */
     private static void expectListed(GameTestHelper helper, Component cue) {
         String built = ((TranslatableContents) cue.getContents()).getArgs()[0] instanceof Component names

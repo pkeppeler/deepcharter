@@ -30,10 +30,10 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * With the town's power on, no cell inside a colony building is at block light 0: each room has its lamps or its dim
  * glow. An interior is a room the generator knows (tools/colony/town.py, {@code rooms} in the layout file): the box of
- * air inside a building's walls, from its floor row to the row under its roof. The test reads each room from the layout,
- * checks the room really is a covered box (a floor and a roof under and over every column of it, so a room that grew a
- * hole in the roof would be seen), and then reads the light the world stores in every cell of the room that a block does
- * not fill.
+ * air inside a building's walls, from its floor row to the row under its roof. The test reads each room from the
+ * layout, checks the room really is a covered box (a floor and a roof under and over every column of it, so a room that
+ * grew a hole in the roof would be seen), and then reads the light the world stores in every cell of the room that a
+ * block does not fill.
  *
  * <p>Before the fuse goes in the rooms are dark (#2198). Nothing spawns in them: no surface biome lists a monster
  * ({@code EmptySurfaceTest}), and the spawners no biome list reaches are pinned by {@code SurfaceTerrainTest}.

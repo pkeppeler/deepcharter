@@ -27,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
  * Says where to stop (#1880). The moment a pod comes to rest, everyone seated in it reads on the action bar which
  * terminals they can open from the seat ({@link SeatedTerminals#openable}), named left to right as the pilot sees them.
  * On the service apron's stop line that names the pump, the processor, the upgrade terminal and the repair station at
- * once, with the confirm tone ({@link TerminalEvents#IN_REACH}), so a first-time pilot knows they are parked right without trying one; the
- * brass stop line is hard to see from the apron's mouth.
+ * once, with the confirm tone ({@link TerminalEvents#IN_REACH}), so a first-time pilot knows they are parked right
+ * without trying one; the brass stop line is hard to see from the apron's mouth.
  *
  * <p>A stop short of that reads as short: when a terminal the pilot can see stands near but out of reach, the line
  * names it after the ones in reach, to drive closer to, and no tone plays. The first cue after a player joins also

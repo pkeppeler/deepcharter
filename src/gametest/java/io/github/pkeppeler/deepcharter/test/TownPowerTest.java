@@ -264,25 +264,32 @@ public class TownPowerTest {
         worlds.put("message.deepcharter.power.migrated_off", load(entry("fuel_pump", "pump_motor")));
         worlds.put("", load());
         int[] run = {0};
+        Map<MockPlayer, String> expected = new LinkedHashMap<>();
         worlds.forEach((key, world) -> {
             // Joined before the swap, so that the join itself tells nothing.
             MockPlayer crew = player(helper, "Veteran" + run[0]++, helper.absolutePos(BREAKER));
+            expected.put(crew, key);
             WorldData.with(server, TownPower.TYPE, world, () -> {
                 PowerMigrationNotice.tell(crew.player());
                 PowerMigrationNotice.tell(crew.player());
-                List<String> told = crew.chatMessages().stream()
-                        .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
-                        .filter(line -> line.startsWith("message.deepcharter.power.migrated"))
-                        .toList();
-                expect(
-                        helper,
-                        told.equals(key.isEmpty() ? List.of() : List.of(key)),
-                        "expected %s, told %s",
-                        key,
-                        told);
             });
         });
-        helper.succeed();
+        // A mock player reads what it was sent on its own tick.
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> expected.forEach((crew, key) -> {
+                    List<String> told = crew.chatMessages().stream()
+                            .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
+                            .filter(line -> line.startsWith("message.deepcharter.power.migrated"))
+                            .toList();
+                    expect(
+                            helper,
+                            told.equals(key.isEmpty() ? List.of() : List.of(key)),
+                            "expected %s, told %s",
+                            key,
+                            told);
+                }))
+                .thenSucceed();
     }
 
     /** The crosshair offers the box's fuse and asks for it at the breaker, and says neither once the power is on. */

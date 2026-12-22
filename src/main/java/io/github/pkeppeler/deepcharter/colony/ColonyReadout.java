@@ -7,8 +7,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The block readout's hints for the colony's right-click blocks (#892): the canteen gives a ration, and an ore car gives its tins
- * until it is looted, after which there is nothing to do and no hint. While the power is off the fuse box offers its fuse
- * and the breaker asks for it (#2198).
+ * until it is looted, after which there is nothing to do and no hint. While the power is off the fuse box offers its
+ * fuse and the breaker asks for it (#2198).
  */
 final class ColonyReadout {
     private static final Component CANTEEN = Component.translatable("hint.deepcharter.right_click_ration");

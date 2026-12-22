@@ -59,9 +59,9 @@ public final class TransmissionTriggers {
     }
 
     /**
-     * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a town
-     * that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and a
-     * charter is sent it only once. False, sending nothing, before the town is lit.
+     * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a
+     * town that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and
+     * a charter is sent it only once. False, sending nothing, before the town is lit.
      */
     // test-seam: TransmissionsTest polls with a power of its own
     public static boolean pollPower(MinecraftServer server) {
