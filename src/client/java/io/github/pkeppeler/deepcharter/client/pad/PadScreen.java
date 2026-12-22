@@ -36,6 +36,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 18;
     private static final int CLOSE_WIDTH = 100;
+    private static final int BUY_WIDTH = 140;
     private static final int GAP = 4;
 
     private TerminalView view;
@@ -107,9 +108,9 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 button -> onClose()));
         if (type().equals(PadRegistry.HOIST_HOUSE)) {
             addRenderableWidget(new CrtButton(
-                            contentRight(MARGIN) - CLOSE_WIDTH,
+                            contentRight(MARGIN) - BUY_WIDTH,
                             closeY,
-                            CLOSE_WIDTH,
+                            BUY_WIDTH,
                             BUTTON_HEIGHT,
                             Component.translatable(
                                     "screen.deepcharter.pad.buy", Money.format(PadTuning.DEFAULT.platePrice())),
