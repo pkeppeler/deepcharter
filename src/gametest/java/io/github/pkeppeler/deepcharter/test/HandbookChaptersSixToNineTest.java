@@ -152,7 +152,9 @@ public class HandbookChaptersSixToNineTest {
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull at the colony.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");
         // #1667: the lava loop, a step at a time, before the Deep Claim where lava starts.
-        CANON.put("deepcharter.handbook.directive.staying_safe.fit_hopper", "Fit a spoil hopper to your pod.");
+        CANON.put(
+                "deepcharter.handbook.directive.staying_safe.fit_hopper",
+                "Buy a spoil hopper at the upgrade terminal.");
         CANON.put(
                 "deepcharter.handbook.directive.staying_safe.fuse_brick",
                 "Fuse spoil into slag brick at the ore processor.");
@@ -160,7 +162,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "first_breach.title", "Your First Breach");
         CANON.put(
                 base + "first_breach.text.1",
-                "At the floor of the Claim you'll meet a breach: a hard crust between layers. Any drill can get through, slowly, and it's hard on the hull and the heat. Top up your fuel and repair your hull first. On the other side are the Old Workings, Prosperity's original mine levels and a proud part of our heritage.");
+                "At the floor of the Claim you'll meet a breach: a hard crust between layers. Any drill can get through, slowly, and it's hard on the hull and the heat. Top up your fuel and repair your hull first. The upgrade terminal sells a breach brace, which patches the hull at the crust. On the other side are the Old Workings, Prosperity's original mine levels and a proud part of our heritage.");
         CANON.put(base + "first_breach.margin", "Every breach is a door. We didn't put the doors there. —R.");
         CANON.put("deepcharter.handbook.directive.first_breach.breach_workings", "Breach into the Old Workings.");
         CANON.put(base + "company_property.title", "Recovering Company Property");

@@ -126,9 +126,14 @@ public final class UpgradeTerminal {
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }
-        // The rule above leaves only the charter's own part of the tier below to replace: it is traded in, used up for
-        // the credit taken off the price (#1661), so nothing drops.
-        PodComponents.install(pod, part);
+        // Over a part of the charter's, the rule above leaves only the tier below to replace: it is traded in, used up
+        // for the credit taken off the price (#1661), so nothing drops. With none held, what the pod may hold is a void
+        // part of another charter, which is that charter's property and drops, as a unit's fit does (PartFitting).
+        if (held == 0) {
+            PodComponents.installAndDropReplaced(pod, part);
+        } else {
+            PodComponents.install(pod, part);
+        }
         refill(pod, track);
         UpgradeEvents.BOUGHT.invoker().onBought(server, player, pod, track, tier);
         return Optional.empty();
@@ -165,10 +170,18 @@ public final class UpgradeTerminal {
         }
     }
 
+    /**
+     * The served pod is another charter's when its registered owner is not the buyer's, even a dormant or missing owner
+     * whose pod anyone may use: a part is stamped for the buyer and counts only for the owner, so one sold there would
+     * be void ({@link PartFitting#check} refuses a unit by the same rule).
+     */
     private static Parked parked(ServerPlayer player, Charter charter, BlockPos terminal) {
         ServerLevel level = player.level();
         List<PodEntity> parked = Terminals.parkedPods(level, terminal);
-        Optional<PodEntity> ours = PodPick.served(player, terminal, Optional.of(charter));
+        Optional<PodEntity> ours = PodPick.served(player, terminal, Optional.of(charter))
+                .filter(pod -> PodComponents.registration(pod)
+                        .map(registration -> registration.owner().equals(charter.id()))
+                        .orElse(true));
         if (ours.isPresent()) {
             return new Parked.Ours(ours.get());
         }

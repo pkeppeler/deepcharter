@@ -52,8 +52,8 @@ import net.minecraft.world.item.Items;
  * the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
  *
  * <ul>
- *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, bought or crafted, or a faded stock or empty
- *       ghost. A crafted unit dragged or shift-clicked into its track's slot is fitted by {@link PartFitting}'s
+ *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, or a faded stock or empty ghost. A
+ *       unit dragged or shift-clicked into its track's slot is fitted by {@link PartFitting}'s
  *       rules, and a fitted part stays: the slots mirror the pod's parts and lock.</li>
  *   <li><b>Fuel.</b> The fuel slot holds one stack of pod fuel ({@link PodFuelSlot}), which feeds the tank as it has
  *       room. The gauge reads the tank.</li>

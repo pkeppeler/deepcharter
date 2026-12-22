@@ -326,7 +326,7 @@ public class UpgradeTerminalTest {
         });
     }
 
-    /** Buying a part and scrapping the pod never gains money (#2195): a trade-in only takes money off a price. */
+    /** A trade-in only takes money off a price, so buying parts never gains money (#2195). */
     @GameTest
     public void noTradeInIsWorthMoreThanThePriceItComesOff(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
@@ -912,8 +912,12 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /**
+     * A pod whose owner is dormant or gone is anyone's to use, but a part sold there would be stamped for the buyer and
+     * count for nothing, so the terminal sells none and says whose the pod is.
+     */
     @GameTest
-    public void aPodOfADormantOrMissingOwnerIsAnyones(GameTestHelper helper) {
+    public void aPodOfADormantOrMissingOwnerIsSoldNoPart(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             PodEntity dormantPod = null;
@@ -923,18 +927,10 @@ public class UpgradeTerminalTest {
                 // Missing: the owner id belongs to no charter.
                 PodEntity missing = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 PodComponents.register(missing, CharterId.random());
-                Scene toMissing = new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), missing);
-                fitUnit(helper, toMissing, ComponentTrack.DRILL);
-                expectDone(
+                expectNoSale(
                         helper,
-                        buy(toMissing, ComponentTrack.DRILL, 2),
-                        "buying for a pod whose owner charter is gone");
-                if (PodComponents.partOf(missing, ComponentTrack.DRILL)
-                                .map(PartLabel::tier)
-                                .orElse(0)
-                        != 2) {
-                    throw failure(helper, "the part should be in the pod of the missing owner");
-                }
+                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), missing),
+                        "a pod whose owner charter is gone");
                 missing.discard();
 
                 // Dormant: the only member left.
@@ -954,25 +950,66 @@ public class UpgradeTerminalTest {
                 }
                 dormantPod = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 PodComponents.register(dormantPod, dormant);
-                Scene toDormant =
-                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), dormantPod);
-                fitUnit(helper, toDormant, ComponentTrack.ENGINE);
-                expectDone(
+                expectNoSale(
                         helper,
-                        buy(toDormant, ComponentTrack.ENGINE, 2),
-                        "buying for a pod whose owner charter is dormant");
-                if (PodComponents.partOf(dormantPod, ComponentTrack.ENGINE)
-                                .map(PartLabel::tier)
-                                .orElse(0)
-                        != 2) {
-                    throw failure(helper, "the part should be in the pod of the dormant owner");
-                }
+                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), dormantPod),
+                        "a pod whose owner charter is dormant");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
                 if (dormantPod != null) {
                     dormantPod.discard();
                 }
+            }
+        });
+    }
+
+    private static void expectNoSale(GameTestHelper helper, Scene scene, String what) {
+        MinecraftServer server = helper.getLevel().getServer();
+        long before = balance(helper, scene);
+        expectSame(
+                helper,
+                UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.DRILL, 1),
+                Optional.of(Component.translatable("deepcharter.upgrade.refusal.not_your_pod")),
+                "buying for " + what);
+        expectEqual(helper, what + ": nothing charged", before, balance(helper, scene));
+        if (PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isPresent()) {
+            throw failure(helper, "%s: no part should be fitted", what);
+        }
+        UpgradeView view = UpgradeTerminal.view(
+                server,
+                scene.player(),
+                Charters.charterOfOrThrow(server, scene.player().getUUID()),
+                scene.terminal());
+        if (view.pod().isPresent() || !view.foreignPod()) {
+            throw failure(helper, "%s: the screen should say the pod is another charter's, got %s", what, view);
+        }
+    }
+
+    /** #2195: tier 1 over another charter's void part drops that part with its label; the account pays once. */
+    @GameTest
+    public void tierOneOverAVoidPartDropsItAndChargesOnce(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                CharterId other = otherCharter(helper);
+                PodComponents.install(scene.pod(), ComponentItems.mint(server, ComponentTrack.HULL, 2, other));
+                PartLabel voided =
+                        PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 1), "buying tier 1 over a void part");
+                expectEqual(
+                        helper,
+                        "tier 1 is paid once",
+                        10_000 - UpgradeTuning.DEFAULT.price(ComponentTrack.HULL, 1),
+                        balance(helper, scene));
+                List<PartLabel> dropped = drops(helper, scene);
+                if (!dropped.equals(List.of(voided))) {
+                    throw failure(helper, "the void part %s should drop, dropped %s", voided, dropped);
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
             }
         });
     }

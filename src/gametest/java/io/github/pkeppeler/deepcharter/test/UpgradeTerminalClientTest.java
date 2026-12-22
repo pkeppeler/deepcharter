@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -41,10 +42,10 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for #73 and #1440: the upgrade screen says what a track does, what is fitted and what the next tier
- * gains, and a row for each tier above the one fitted (never the crafted tier 1): tier 2 locked until the unit is
- * fitted (#1610), with a line that opens the unit's recipe; a tier above the Mole's cap naming the chassis that takes
- * it (#1672); a purchase trading in the part it replaces, which is used up (#1661). A part the charter cannot pay for
- * is dead.
+ * gains, and a row for each tier above the one fitted: tier 1 for sale over a stock part, tier 2 locked until it is
+ * bought (#1610, #2195); a tier above the Mole's cap naming the chassis that takes it (#1672); a purchase trading in
+ * the part it replaces, which is used up (#1661). A pod with no scanner opens on the scanner. A part the charter cannot
+ * pay for is dead and says what it lacks. A find set's track has a line that opens its unit's catalogue page.
  */
 public class UpgradeTerminalClientTest implements FabricClientGameTest {
     private static final long ACCOUNT = 30_000;
@@ -80,6 +81,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     labels(context, screen).contains("DRILL  T0")
                             && labels(context, screen).contains("FUEL TANK  T0"),
                     "every track is listed with its installed tier, got " + labels(context, screen));
+            require(
+                    UpgradeShown.isChosen(screen, ComponentTrack.SCANNER),
+                    "a pod with no scanner opens on the scanner track");
 
             context.clickScreenButton("HULL  T0");
             ClientWait.until(
@@ -234,6 +238,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     context,
                     "the engine track selected",
                     client -> UpgradeShown.isChosen(broke, ComponentTrack.ENGINE));
+            require(
+                    labels(context, broke).contains("BUY TIER 2  $450  SHORT $450"),
+                    "a part the account cannot pay for says what it lacks, got " + labels(context, broke));
             CrtButton unaffordable = context.computeOnClient(client -> broke.children().stream()
                     .filter(CrtButton.class::isInstance)
                     .map(CrtButton.class::cast)
@@ -244,6 +251,27 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     .findFirst()
                     .orElseThrow());
             require(!unaffordable.active, "a part the account cannot pay for is dead");
+
+            // A find set's track sells nothing: its line says which set gives the unit, and opens the unit's page.
+            context.runOnClient(client -> UpgradeShown.reveal(broke, ComponentTrack.STRONGBOX));
+            context.clickScreenButton("STRONGBOX  T0");
+            ClientWait.until(
+                    context,
+                    "the strongbox track selected",
+                    client -> UpgradeShown.isChosen(broke, ComponentTrack.STRONGBOX));
+            String lock = labels(context, broke).stream()
+                    .filter(label -> label.contains("LAYER 2"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no find set line in " + labels(context, broke)));
+            context.clickScreenButton(lock);
+            ClientWait.screen(context, RecipeConsoleScreen.class);
+            context.runOnClient(client ->
+                    ClientSession.screen(client, RecipeConsoleScreen.class).onClose());
+            ClientWait.until(
+                    context,
+                    "the upgrade screen back from the unit's page",
+                    client -> client.gui.screen() == broke,
+                    client -> "screen " + client.gui.screen());
             context.setScreen(() -> null);
         }
     }

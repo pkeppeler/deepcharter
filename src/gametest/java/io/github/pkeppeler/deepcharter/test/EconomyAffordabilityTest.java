@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
@@ -147,6 +148,20 @@ public class EconomyAffordabilityTest {
             ComponentTrack.FUEL_TANK,
             ComponentTrack.CARGO_BAY,
             ComponentTrack.LIGHTS);
+
+    /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
+    @GameTest
+    public void anyFourOresPayForTheScanner(GameTestHelper helper) {
+        long cheapest = Arrays.stream(OreType.values())
+                .mapToLong(OutpostRates::colonyOrePrice)
+                .min()
+                .orElseThrow();
+        long scanner = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+        if (scanner > 4 * cheapest) {
+            throw failure(helper, "the scanner costs $%d, more than four ores of $%d", scanner, cheapest);
+        }
+        helper.succeed();
+    }
 
     /**
      * #2195: the first haul of a stock Mole in layer 1 covers the scanner, and two more hauls with what is left cover
@@ -879,9 +894,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * Each tier costs at least twice the one below from tier 3. Tier 2 costs more than tier 1 and no more is asked:
-     * tier 1 is what it cost before it was crafted (#2195), which the heat shield's $750 and the coolant's $400 do not
-     * halve.
+     * Each tier costs at least twice the one below. Two tracks miss it from tier 1 to 2, and are only asked to cost
+     * more: tier 1 is what it cost before it was crafted (#2195), and the heat shield's $750 to $1,250 and the coolant
+     * system's $400 to $500 were set when tier 1 was not sold.
      */
     @GameTest
     public void everyTierCostsMoreThanTheOneBelow(GameTestHelper helper) {
@@ -889,7 +904,9 @@ public class EconomyAffordabilityTest {
             for (int tier = 2; tier <= track.maxTier(); tier++) {
                 long below = UpgradeTuning.DEFAULT.price(track, tier - 1);
                 long price = UpgradeTuning.DEFAULT.price(track, tier);
-                if (tier == 2 ? price <= below : price < 2 * below) {
+                boolean closeStep =
+                        tier == 2 && (track == ComponentTrack.HEAT_SHIELD || track == ComponentTrack.COOLANT);
+                if (closeStep ? price <= below : price < 2 * below) {
                     throw failure(
                             helper,
                             "%s tier %d costs $%d, not enough over the $%d of tier %d",
