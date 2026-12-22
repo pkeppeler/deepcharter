@@ -700,11 +700,12 @@ public class DrifterTest {
             }
             long tick = helper.getTick() - since[0];
             walk(walker[0], arena, new Phase("", -3, 0, 0, 0, WALK_SPEED, false, false), tick);
-            List<Drifters.Source> sources = Drifters.sources(level);
-            boolean here = sources.stream()
-                    .anyMatch(source ->
-                            source.kind() == Drifters.Kind.STEPS && source.pos().distanceTo(arena.at(0, 0, 0)) < 10);
-            if (here) {
+            // Only this room's: check skips spawn_mobs, so another test's pod in this level must not be rolled for.
+            List<Drifters.Source> sources = Drifters.sources(level).stream()
+                    .filter(source ->
+                            source.kind() == Drifters.Kind.STEPS && source.pos().distanceTo(arena.at(0, 0, 0)) < 10)
+                    .toList();
+            if (!sources.isEmpty()) {
                 heard[0] = true;
                 // The tick runs this every 100 ticks once spawn_mobs is on, which the test packs keep off.
                 Drifters.check(level, sources);
