@@ -9,10 +9,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the colony puts a player on foot whom vanilla sends to the world spawn (#2223, ADR 0205). Vanilla takes only the
- * spawn's column there and puts the player on the highest block of it, the office roof. These answer the floor, or empty
- * where vanilla's own answer stands: before the colony is built, when its data is unreadable, and when the world spawn
- * has been moved off the office.
+ * Where the colony puts a player on foot whom vanilla sends to the world spawn (#2223, ADR 0205). Vanilla takes only
+ * the spawn's column there and puts the player on the highest block of it, the office roof. These answer the floor, or
+ * empty where vanilla's own answer stands: before the colony is built, when its data is unreadable, and when the world
+ * spawn has been moved off the office.
  */
 public final class ColonySpawns {
     /** Where a player who has never been on the server arrives. #2201 moves this, and the respawn stays. */

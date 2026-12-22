@@ -12,9 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.damagesource.DamageSources;
 
 /**
- * Evidence scenario "spawn" for #2223: where a new player's first ten seconds happen. A real client joins a new world and
- * nothing moves it: the first still is what it sees. It then walks out of the office's door with the forward key, dies, and
- * comes back. The HUD is shown, as a player has it.
+ * Evidence scenario "spawn" for #2223: where a new player's first ten seconds happen. A real client joins a new world
+ * and nothing moves it: the first still is what it sees. It then walks out of the office's door with the forward key,
+ * dies, and comes back. The HUD is shown, as a player has it.
  */
 public class SpawnScenario extends EvidenceScenario {
     /** The door is four columns west of the spot. */

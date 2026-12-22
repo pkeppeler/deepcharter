@@ -51,9 +51,9 @@ import org.jspecify.annotations.Nullable;
  * block displays included, so a build that stopped half way and is built again does not double them.
  *
  * <p>It records the pad's centre and ground before the first block ({@link ColonySite#begin}) and marks the colony finished
- * after the last, so a build that stops half way is built again over the same pad, at the recorded ground. It then sets the
- * world spawn to the Continuity Office, facing its door, and the respawn radius to 0. Vanilla would still put a player on
- * the office roof: {@link ColonySpawns} puts them on its floor.
+ * after the last, so a build that stops half way is built again over the same pad, at the recorded ground. It then sets
+ * the world spawn to the Continuity Office, facing its door, and the respawn radius to 0. Vanilla would still put a
+ * player on the office roof: {@link ColonySpawns} puts them on its floor.
  */
 public final class ColonyBuilder {
     /** A block set without neighbour updates. */

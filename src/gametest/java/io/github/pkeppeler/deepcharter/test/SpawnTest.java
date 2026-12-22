@@ -240,7 +240,7 @@ public class SpawnTest {
         helper.succeed();
     }
 
-    /** With no colony, the same spawn takes vanilla's path, which puts the player on the top of the column: the roof. */
+    /** With no colony, the same spawn takes vanilla's path, to the top of the column: the roof. */
     @GameTest
     public void aWorldWithNoColonyKeepsVanillasSpawn(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();

@@ -11,7 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** A player sent to the world spawn, as after a death with no bed, stands where {@link ColonySpawns#comeBack} says (ADR 0205). */
+/**
+ * A player sent to the world spawn, as after a death with no bed, stands where {@link ColonySpawns#comeBack} says (ADR
+ * 0205).
+ */
 @Mixin(ServerPlayer.class)
 public abstract class ComeBackMixin {
     @WrapOperation(
