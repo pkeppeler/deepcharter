@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -223,12 +224,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             y += lineStep();
         }
         int row = column.rowsTop();
-        long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
+        OptionalLong account = ClientCharter.view()
+                .map(charter -> OptionalLong.of(charter.balance()))
+                .orElse(OptionalLong.empty());
+        long balance = account.orElse(0L);
         for (TrackOffer.Row shown : offer.rows()) {
             int tier = shown.tier();
             long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
             // What the account lacks for a tier the terminal would otherwise sell this pod.
-            long missing = shown.forSale() && !pod.serial().isEmpty() ? Math.max(0, price - balance) : 0;
+            boolean buyable =
+                    account.isPresent() && shown.forSale() && !pod.serial().isEmpty();
+            long missing = buyable ? Math.max(0, price - balance) : 0;
             Row wording = row(offer, shown, price, missing, tierWidth);
             ComponentTrack track = selected;
             CrtButton button = addRenderableWidget(
@@ -360,34 +366,24 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                         "screen.deepcharter.upgrade.over_cap.unpriced", tier, refusal(needs, "")));
             }
         }
-        if (missing > 0) {
-            tips.add(Component.translatable("screen.deepcharter.upgrade.short.tip", Money.format(missing)));
-            Component label = fitting(
-                    List.of(
-                            Component.translatable(
-                                    "screen.deepcharter.upgrade.short",
-                                    tier,
-                                    Money.format(price),
-                                    Money.format(missing)),
-                            Component.translatable(
-                                    "screen.deepcharter.upgrade.short_narrow",
-                                    tier,
-                                    Money.format(price),
-                                    Money.format(missing))),
-                    tierWidth);
-            return new Row(label, joined(tips));
-        }
         // An engine row says what it lifts and a tank row what it holds, in this pod: a rescue tug's tank holds its own
         // share (#1627). An over-cap row works nothing in this pod, so it says neither.
         boolean engine = offer.track() == ComponentTrack.ENGINE;
         boolean tank = offer.track() == ComponentTrack.FUEL_TANK;
         if (!(engine || tank) || shown.state() == TrackOffer.Row.State.OVER_CAP) {
+            if (missing > 0) {
+                return shortRow(tier, price, missing, tips, tierWidth);
+            }
             return new Row(fitting(wordings, tierWidth), joined(tips));
         }
         String amount = engine
                 ? PodLoad.shownEngineLift(Math.min(tier, offer.cap()))
                 : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
         String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
+        if (missing > 0) {
+            tips.add(Component.translatable(extra + ".tip", amount));
+            return shortRow(tier, price, missing, tips, tierWidth);
+        }
         List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
             withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
@@ -406,6 +402,22 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
         tips.add(Component.translatable(extra + ".tip", amount));
         return new Row(fitting(wordings, tierWidth), joined(tips));
+    }
+
+    /** A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195). */
+    private Row shortRow(int tier, long price, long missing, List<Component> tips, int tierWidth) {
+        tips.add(Component.translatable("screen.deepcharter.upgrade.short.tip", Money.format(missing)));
+        Component label = fitting(
+                List.of(
+                        Component.translatable(
+                                "screen.deepcharter.upgrade.short", tier, Money.format(price), Money.format(missing)),
+                        Component.translatable(
+                                "screen.deepcharter.upgrade.short_narrow",
+                                tier,
+                                Money.format(price),
+                                Money.format(missing))),
+                tierWidth);
+        return new Row(label, joined(tips));
     }
 
     private static Optional<Component> joined(List<Component> lines) {
