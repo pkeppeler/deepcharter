@@ -106,9 +106,7 @@ public class SurfaceDrillTest {
 
     /** Ticks the unsped drill takes for stone with its lowest cell at {@code lowestY}. */
     private static int layerTicks(GameTestHelper helper, int lowestY) {
-        ServerLevel level = Objects.requireNonNull(helper.getLevel().getServer().getLevel(SAMPLE), "the sample level");
-        PodStats stock = PodStats.base();
-        return PodDrill.drillTicks(stock, STONE_HARDNESS, Depth.of(level, lowestY));
+        return PodDrill.drillTicks(PodStats.base(), STONE_HARDNESS, Depth.of(sample(helper), lowestY));
     }
 
     /** Seats a pilot in a pod standing in stone, pushes it east into the wall and reports the ticks the slab took. */

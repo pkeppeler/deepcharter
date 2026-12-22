@@ -98,14 +98,18 @@ public final class PodLoops {
         return Optional.of(MOVING.containsKey(pod.getId()) ? DeepSound.POD_ENGINE_DRIVE : DeepSound.POD_ENGINE_IDLE);
     }
 
+    /** Takes a tick off every pod's hold and forgets those that ran out. */
+    private static void countDown(Map<Integer, Integer> held) {
+        held.replaceAll((id, ticks) -> ticks - 1);
+        held.values().removeIf(ticks -> ticks <= 0);
+    }
+
     /** Records which pods moved since the last client tick. A pod's own old position is not that: a remote pod is lerped. */
     private static void trackMovement(ClientLevel level) {
         double speed = SoundTuning.DEFAULT.movingSpeed();
         Map<Integer, Vec3> positions = new HashMap<>();
-        MOVING.replaceAll((id, ticks) -> ticks - 1);
-        MOVING.values().removeIf(ticks -> ticks <= 0);
-        DRILLING.replaceAll((id, ticks) -> ticks - 1);
-        DRILLING.values().removeIf(ticks -> ticks <= 0);
+        countDown(MOVING);
+        countDown(DRILLING);
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof PodEntity pod) {
                 Vec3 last = lastPositions.get(pod.getId());
