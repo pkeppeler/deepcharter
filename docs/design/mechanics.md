@@ -4101,3 +4101,24 @@ A default build is not harder than on main: the part is new, and nothing else ch
 A default build is not harder than on main: the hint and the handbook page only tell, and the part is new.
 
 **Knobs.** `UpgradeTuning` (`RETURN_GAUGE`: the prices), `FuelTuning.returnGauge` (`chimeHeadroom` 0.25, `rearmHeadroom` 0.5), `ReturnGauge.REFRESH_TICKS` (10), `ClimbHomeHint.PER_METRES` (100), the mark's colour in `theme/cockpit.json` (`returnColor`).
+
+## The first dive (#2230, A)
+
+**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash. The drilling to get there was about three minutes of empty rock.
+
+**What it does.**
+1. **Fast drill above layer 1.** In the campaign world's surface band the pod's drill takes a twelfth of the ticks for rock (`PodTuning.Drill.surfaceBandSpeed`). A slab is sped up only when its lowest cell is in the band, so one that reaches into layer 1 takes layer 1's time. Crusts, Company rock and drill-proof blocks keep their times, as do hand tools and every layer. The flat and uncharted worlds are unchanged.
+2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+
+**Measured** (`FirstDiveTest`, the sample terrain, a scripted pilot, 3 L wasted first):
+
+| | |
+|---|---|
+| First press of the drill to layer 1 | 48 s |
+| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 109 s |
+| Left in tank and slot on landing | 14.2 L |
+| Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
+
+**Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
+
+**Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).

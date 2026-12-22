@@ -13,6 +13,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -23,6 +25,9 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TripPilot;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -118,6 +123,8 @@ public class FirstDiveTest {
                 return;
             }
             if (script[0] == null) {
+                // Read before anything is bored.
+                hauls(helper, sample);
                 putBackWhenDone(helper, sample);
                 script[0] = new TripPilot(pod, pilot[0], floor, floor, 2 * turnaround, List.of(turnaround));
             }
@@ -173,6 +180,51 @@ public class FirstDiveTest {
             expect(helper, left >= MIN_LITRES_LEFT, "at least %s L should be left, %s L are", MIN_LITRES_LEFT, left);
             helper.succeed();
         });
+    }
+
+    /**
+     * What a first trip brings home from columns under the dig yard, on the real terrain: straight down to the
+     * turnaround and one side tunnel east, the ores the drill would take into the hold, sold at their price. No
+     * scanner. Two trips of the mean haul cover the $100 scanner.
+     */
+    private static void hauls(GameTestHelper helper, ServerLevel level) {
+        int top = CampaignBands.LAYER_1.maxY();
+        int bottom = top - INTO_LAYER_1 + 1;
+        long total = 0;
+        int columns = 0;
+        // Low corners of 2 x 2 shafts across the yard; the last is the one the test flies.
+        int[][] corners = {
+            {-39, -26}, {-36, -26}, {-33, -26}, {-30, -26},
+            {-39, -22}, {-36, -22}, {-33, -22}, {-30, -22},
+            {(int) YARD.x - 1, (int) YARD.z - 1}
+        };
+        for (int[] corner : corners) {
+            Map<OreType, Integer> found = new EnumMap<>(OreType.class);
+            BlockPos.betweenClosed(corner[0], bottom, corner[1], corner[0] + 1, top, corner[1] + 1)
+                    .forEach(pos -> count(level, pos, found));
+            BlockPos.betweenClosed(
+                            corner[0] + 2,
+                            bottom,
+                            corner[1],
+                            corner[0] + 1 + TripPilot.SIDE_BLOCKS,
+                            bottom + 2,
+                            corner[1] + 1)
+                    .forEach(pos -> count(level, pos, found));
+            long dollars = found.entrySet().stream()
+                    .mapToLong(ore -> (long) ore.getKey().value() * ore.getValue())
+                    .sum();
+            LOGGER.info("[first-dive] haul at x {} z {}: {} = ${}", corner[0], corner[1], found, dollars);
+            total += dollars;
+            columns++;
+        }
+        long mean = total / columns;
+        LOGGER.info("[first-dive] mean haul of {} columns: ${}", columns, mean);
+        long scanner = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+        expect(helper, 2 * mean >= scanner, "two trips of $%s should cover the $%s scanner", mean, scanner);
+    }
+
+    private static void count(ServerLevel level, BlockPos pos, Map<OreType, Integer> into) {
+        OreRegistry.typeOf(level.getBlockState(pos).getBlock()).ifPresent(ore -> into.merge(ore, 1, Integer::sum));
     }
 
     /**
