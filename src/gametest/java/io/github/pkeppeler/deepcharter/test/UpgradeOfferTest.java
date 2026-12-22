@@ -204,7 +204,8 @@ public class UpgradeOfferTest {
     @GameTest
     public void tierOneIsOfferedOverAStockPartAndTiersSellInOrder(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (track.source() != ComponentTrack.Source.SOLD) {
+            // A navigator's part is not offered to a pod with no navigator seat: the listener has its own test.
+            if (track.source() != ComponentTrack.Source.SOLD || track.navigators()) {
                 continue;
             }
             for (int installed : List.of(0, 1)) {

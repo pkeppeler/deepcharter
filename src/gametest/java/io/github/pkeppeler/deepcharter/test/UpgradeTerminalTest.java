@@ -30,7 +30,6 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
-import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
@@ -778,7 +777,7 @@ public class UpgradeTerminalTest {
 
     /** #483: the tiers above tier 1 need tier 1 fitted to the pod (and working for the charter) first. */
     @GameTest
-    public void aHigherScannerTierIsBoughtAfterTheCraftedOneIsFitted(GameTestHelper helper) {
+    public void aHigherScannerTierIsBoughtAfterTierOneIsFitted(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             try {
@@ -786,10 +785,7 @@ public class UpgradeTerminalTest {
                 expectSame(
                         helper,
                         UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.SCANNER, 2),
-                        Optional.of(Component.translatable(
-                                "deepcharter.upgrade.refusal.skips_tier.unit",
-                                Component.translatable(
-                                        PartUnits.unit(ComponentTrack.SCANNER).getDescriptionId()))),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.skips_tier", 1)),
                         "the reason for tier 2 with no scanner");
                 expectRefused(
                         helper,

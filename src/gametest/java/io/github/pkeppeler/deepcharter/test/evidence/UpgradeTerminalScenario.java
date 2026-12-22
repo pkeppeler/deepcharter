@@ -1,28 +1,29 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.UpgradeTerminalClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
- * Evidence scenario "m2-upgrade-terminal" for #73: a charter with a Mole parked at the upgrade terminal reads the hull
- * track bare: tier 2 locked until the crafted tier 1 is fitted (#1610), and tier 3 needing a Prospector
- * (#1672). The crafted tier 1 goes in, and tier 2 is bought, trading it in (#1661). Stills of each.
+ * Evidence scenario "m2-upgrade-terminal" for #73 and #2195: a charter holding the money of one first haul, with a
+ * Mole parked at the upgrade terminal, reads the scanner and hull tracks bare (tier 1 for sale, tier 2 locked behind
+ * it) and buys the scanner. Stills of each.
  */
 public class UpgradeTerminalScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int TYPING_FRAMES = 30;
     private static final int HOLD_FRAMES = 8;
+    /** What a stock Mole's first layer 1 run earns, about (EconomyAffordabilityTest). */
+    private static final long FIRST_HAUL = 123;
 
     @Override
     protected String name() {
@@ -39,6 +40,23 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             UpgradeTerminalClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::setUp);
+            singleplayer.getServer().runOnServer(server -> {
+                Charter charter = Charters.charterOfOrThrow(
+                                server,
+                                server.getPlayerList().getPlayers().getFirst().getUUID())
+                        .orElseThrow();
+                Charters.spend(server, charter.id(), charter.balance() - FIRST_HAUL)
+                        .ifPresent(refusal -> {
+                            throw new IllegalStateException("spending down to the first haul: " + refusal);
+                        });
+            });
+            ClientWait.until(
+                    context,
+                    "the account at one first haul",
+                    client -> ClientCharter.view()
+                            .map(charter -> charter.balance() == FIRST_HAUL)
+                            .orElse(false),
+                    client -> "charter " + ClientCharter.view());
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);
@@ -47,38 +65,18 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
             still(context, "upgrade-terminal");
 
             context.clickScreenButton("HULL  T0");
-            still(context, "hull-prices");
+            still(context, "hull-tier-1-for-sale");
 
-            // The crafted tier 1 hull goes in, as its unit would, and the terminal reopens on the new view.
-            singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
-                PodComponents.install(
-                        pod,
-                        ComponentItems.mint(
-                                server,
-                                ComponentTrack.HULL,
-                                1,
-                                PodComponents.registration(pod).orElseThrow().owner()));
-            });
-            context.setScreen(() -> null);
-            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
-            ClientWait.screen(context, UpgradeScreen.class);
-            UpgradeScreen fitted = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            context.clickScreenButton("SCANNER  T0");
+            still(context, "scanner-tier-1-for-sale");
+
+            context.clickScreenButton("BUY TIER 1  $100");
             ClientWait.until(
                     context,
-                    "the upgrade screen finished typing",
-                    client -> fitted.typewriter().done(),
-                    client -> "typewriter text '" + fitted.typewriter().text() + "'");
-            context.clickScreenButton("HULL  T1");
-            still(context, "hull-fitted");
-
-            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
-            ClientWait.until(
-                    context,
-                    "a hull installed at tier 2",
-                    client -> fitted.upgrade().orElseThrow().pod().orElseThrow().slots().stream()
-                            .anyMatch(slot -> slot.track() == ComponentTrack.HULL && slot.installed() == 2));
-            still(context, "hull-traded-in");
+                    "a scanner installed at tier 1",
+                    client -> screen.upgrade().orElseThrow().pod().orElseThrow().slots().stream()
+                            .anyMatch(slot -> slot.track() == ComponentTrack.SCANNER && slot.installed() == 1));
+            still(context, "scanner-bought");
             context.setScreen(() -> null);
         }
     }
