@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -80,14 +81,16 @@ public final class CharterCommands {
         if (charter.isEmpty()) {
             return refuse(context, CharterRefusal.NO_SUCH_CHARTER);
         }
-        return report(
-                context,
-                Charters.apply(
-                        server(context),
-                        player(context).getUUID(),
-                        charter.get().id()),
-                "apply",
-                charter.get().name());
+        UUID player = player(context).getUUID();
+        CharterId id = charter.get().id();
+        Optional<CharterRefusal> refusal = Charters.signOn(server(context), player, id);
+        boolean signedOn = refusal.isEmpty()
+                && Charters.findOrThrow(server(context), id).orElseThrow().onRoster(player);
+        // The listener that announces every join tells the player, so the command does not.
+        if (signedOn) {
+            return 1;
+        }
+        return report(context, refusal, "apply", charter.get().name());
     }
 
     private static int revive(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -107,11 +110,10 @@ public final class CharterCommands {
 
     private static int approve(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer applicant = EntityArgument.getPlayer(context, PLAYER);
-        return report(
-                context,
-                Charters.approve(server(context), player(context).getUUID(), applicant.getUUID()),
-                "approve",
-                applicant.getName());
+        Optional<CharterRefusal> refusal =
+                Charters.approve(server(context), player(context).getUUID(), applicant.getUUID());
+        // As for a join by "apply": the Director is told by the listener.
+        return refusal.isPresent() ? refuse(context, refusal.get()) : 1;
     }
 
     private static int deny(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

@@ -62,6 +62,7 @@ public class LayoutGateScenario extends EvidenceScenario {
                             List.of(),
                             7,
                             false,
+                            false,
                             Optional.empty())));
             hold(context);
             screenshot(context, "contract-director-long-name");

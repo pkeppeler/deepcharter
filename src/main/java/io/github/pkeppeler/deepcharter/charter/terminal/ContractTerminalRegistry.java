@@ -4,7 +4,9 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Registers the contract terminal, its payload, and the listeners that keep an open screen current. The charter events fire
@@ -32,8 +34,28 @@ public final class ContractTerminalRegistry {
             ContractTerminal.refreshUnaffiliated(server);
         });
         CharterEvents.APPLIED.register((server, charter, applicant) -> refreshAround(server, charter, applicant));
-        CharterEvents.JOINED.register((server, charter, player) -> refreshAround(server, charter, player));
+        CharterEvents.JOINED.register((server, charter, player) -> {
+            refreshAround(server, charter, player);
+            announce(server, charter, player);
+        });
         CharterEvents.LEFT.register((server, charter, player) -> refreshAround(server, charter, player));
+    }
+
+    /**
+     * Tells the Director and the new crew member, each if online, that {@code player} has joined, however they did. In
+     * chat: a long charter name does not fit the action bar.
+     */
+    private static void announce(MinecraftServer server, Charter charter, UUID player) {
+        ServerPlayer joiner = server.getPlayerList().getPlayer(player);
+        if (joiner != null) {
+            joiner.sendSystemMessage(Component.translatable("deepcharter.charter.sign_on.success", charter.name()));
+        }
+        charter.director()
+                .map(director -> server.getPlayerList().getPlayer(director))
+                .ifPresent(director -> director.sendSystemMessage(Component.translatable(
+                        "message.deepcharter.charter.signed_on",
+                        ContractTerminal.displayName(server, player),
+                        charter.name())));
     }
 
     /** Refreshes the Director of {@code charter} and {@code player}, whose application, roster place or absence just changed. */
