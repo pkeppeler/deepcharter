@@ -15,15 +15,29 @@ public final class DebtNotices {
     private DebtNotices() {}
 
     /**
-     * After a purchase on debt: how much was borrowed, and what is owed now. Silent if nothing was.
+     * After a purchase on debt: who borrowed, how much, for what, and what the charter owes now, told to every member
+     * who is online. Silent if nothing was borrowed.
+     *
+     * @param what the end of a {@code deepcharter.debt.for} key
      */
-    public static void tellBorrowed(MinecraftServer server, ServerPlayer player, Charter before) {
+    public static void tellBorrowed(MinecraftServer server, ServerPlayer player, Charter before, String what) {
         Charters.readableFind(server, before.id()).ifPresent(now -> {
             long borrowed = now.debt() - before.debt();
-            if (borrowed > 0) {
-                player.sendSystemMessage(Component.translatable(
-                        "deepcharter.debt.borrowed", Money.format(borrowed), Money.format(now.debt())));
+            if (borrowed <= 0) {
+                return;
             }
+            Component line = Component.translatable(
+                    "deepcharter.debt.borrowed",
+                    player.getName(),
+                    Money.format(borrowed),
+                    Component.translatable("deepcharter.debt.for." + what),
+                    Money.format(now.debt()));
+            now.roster().forEach(id -> {
+                ServerPlayer member = server.getPlayerList().getPlayer(id);
+                if (member != null) {
+                    member.sendSystemMessage(line);
+                }
+            });
         });
     }
 

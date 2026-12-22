@@ -240,7 +240,9 @@ public final class PodMenu extends SlottedMenu {
      * it lets anyone board.
      */
     public static Optional<Component> open(ServerPlayer player, PodEntity pod) {
-        if (player.isSpectator() || !pod.isAlive()) {
+        if (player.isSpectator()
+                || !pod.isAlive()
+                || PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
             return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
         }
         if (!mayOpen(player, pod)) {

@@ -700,7 +700,7 @@ public class DesignTourScenario extends EvidenceScenario {
             still("screen-contract-terminal");
             ctx.setScreen(() -> null);
 
-            // The hangar console, and the founding Mole the Company issued.
+            // The hangar console, and MOLE-0001 as the Company issued it.
             view(0, consoleEye, Vec3.atCenterOf(console), 20);
             ctx.waitTicks(40);
             openAt(console, consoleEye, HangarScreen.class);

@@ -8,10 +8,10 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.layer.BreachEffects;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeldMoleTransmission;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
-import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -95,7 +95,7 @@ public class TransmissionsClientTest implements FabricClientGameTest {
                 ServerPlayer first = server.getPlayerList().getPlayers().getFirst();
                 first.setPermanentlyInvulnerable(true);
                 require(Charters.found(server, first.getUUID(), CREW_NAME).isEmpty(), "founding should succeed");
-                UnpaidBonuses.moleTransmission(server, first);
+                HeldMoleTransmission.moleTransmission(server, first);
                 // Generate the arrival area in layer 2 now so the crossing does not wait on it.
                 ServerLevel two = TestLayers.level(server, 2);
                 for (int dx = -2; dx <= 2; dx++) {

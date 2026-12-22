@@ -27,7 +27,7 @@
   "message.deepcharter.terminal.in_reach.how": "From the seat, right-click with an empty hand or the handbook to open the terminal you look toward.",
   "screen.deepcharter.terminal.account": "ACCOUNT $%s",
   "screen.deepcharter.terminal.close": "CLOSE",
-  "screen.deepcharter.terminal.debt": "COMPANY DEBT $%s",
+  "screen.deepcharter.terminal.debt": "DEBT $%s. HALF OF SALES PAYS IT.",
   "screen.deepcharter.terminal.online": "TERMINAL ONLINE. WELCOME, CHARTER.",
   "screen.deepcharter.terminal.pod": "%s",
   "screen.deepcharter.terminal.pod_switch": "%s  %s/%s >",

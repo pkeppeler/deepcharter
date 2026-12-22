@@ -99,7 +99,7 @@ public class RescueTugHangarTest {
                     expectDone(
                             helper,
                             act(buyer.player(), console, HangarTerminal.BUY_TUG),
-                            "buying a tug a dollar short, on Company credit");
+                            "buying a tug a dollar short, on debt");
                     List<PodEntity> made = madeSince(helper, before);
                     expect(
                             helper,

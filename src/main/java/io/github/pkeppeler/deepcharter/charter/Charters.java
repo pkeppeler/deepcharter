@@ -1,10 +1,12 @@
 package io.github.pkeppeler.deepcharter.charter;
 
+import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -187,6 +189,15 @@ public final class Charters {
         return refusal;
     }
 
+    /**
+     * The line that says how much the charter of {@code player} owes, for a leave refused as {@link
+     * CharterRefusal#OWES_DEBT}.
+     */
+    public static Component owesLine(MinecraftServer server, UUID player) {
+        long debt = charterOfOrThrow(server, player).map(Charter::debt).orElseThrow();
+        return Component.translatable("deepcharter.charter.leave.owes_debt", Money.format(debt));
+    }
+
     public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, long amount) {
         return changeMoney(server, id, () -> CharterData.get(server).deposit(id, amount));
     }
@@ -198,10 +209,10 @@ public final class Charters {
 
     /**
      * As {@link #spend}, but what the account cannot cover goes on the charter's debt: see {@link
-     * CharterData#spendOnCredit}.
+     * CharterData#spendOnDebt}.
      */
-    public static Optional<CharterRefusal> spendOnCredit(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).spendOnCredit(id, amount));
+    public static Optional<CharterRefusal> spendOnDebt(MinecraftServer server, CharterId id, long amount) {
+        return changeMoney(server, id, () -> CharterData.get(server).spendOnDebt(id, amount));
     }
 
     /** Puts {@code amount} on the charter's debt: see {@link CharterData#borrow}. */

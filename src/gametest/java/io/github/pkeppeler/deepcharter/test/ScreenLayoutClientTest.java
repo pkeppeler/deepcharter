@@ -72,7 +72,6 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -705,11 +704,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            // The free Mole (#2196) is issued at the end of this tick, and its T06 bonus would top up the deposit.
-            TransmissionData data = TransmissionData.get(server);
-            TransmissionCatalog.all().stream()
-                    .filter(transmission -> transmission.bonus().isPresent())
-                    .forEach(transmission -> data.fire(charter, transmission));
             require(Charters.deposit(server, charter, BALANCE).isEmpty(), "the deposit should succeed");
         });
         ClientWait.until(

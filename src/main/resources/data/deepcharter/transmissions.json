@@ -24,8 +24,7 @@
 			"framing": "live",
 			"trigger": {
 				"type": "event"
-			},
-			"bonus": "b1"
+			}
 		},
 		{
 			"id": "deepcharter:t07",

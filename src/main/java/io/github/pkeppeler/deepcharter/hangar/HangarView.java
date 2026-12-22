@@ -17,6 +17,17 @@ import net.minecraft.network.codec.StreamCodec;
  * @param paint             what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
  */
 public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) implements TerminalFeature {
+    /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
+    public static final int ARM_WINDOW_TICKS = 600;
+
+    /** How long after the first press a second one is ignored, so a double click never writes a wreck off. */
+    public static final int CONFIRM_DELAY_TICKS = 30;
+
+    /** True while an armed write-off takes no second press yet. */
+    public boolean confirmLocked() {
+        return armedTicksLeft > ARM_WINDOW_TICKS - CONFIRM_DELAY_TICKS;
+    }
+
     /**
      * The view of a player with no Mole: shown when the records cannot be read, the viewer has no charter, or before
      * the server's first view arrives.
@@ -47,10 +58,6 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint) i
         NONE,
         /** A free one is due and not yet in the bay. */
         DUE,
-        /** A replacement is owed on another charter, which paid for the write-off. */
-        OWED_ELSEWHERE,
-        /** Their Mole belongs to a charter they are not on. */
-        ELSEWHERE,
         WORKING,
         WRECKED
     }

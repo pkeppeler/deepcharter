@@ -98,6 +98,12 @@ public final class ContractTerminal {
                     .applicationOf(context.player().getUUID());
             Optional<Component> refusal = report(
                     context, Charters.leave(context.server(), context.player().getUUID()));
+            // The terminal's line is short; the chat says how much.
+            if (refusal.equals(Optional.of(CharterRefusal.OWES_DEBT.message()))) {
+                context.player()
+                        .sendSystemMessage(Charters.owesLine(
+                                context.server(), context.player().getUUID()));
+            }
             if (refusal.isEmpty() && applied.isPresent()) {
                 refresh(context.server(), context.player().getUUID());
                 applied.get().director().ifPresent(director -> refresh(context.server(), director));

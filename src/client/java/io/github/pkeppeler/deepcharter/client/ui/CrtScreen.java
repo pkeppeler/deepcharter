@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringJoiner;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,6 +40,7 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
     /** A typewriter's wrapped lines, kept until the revealed text or the width changes. */
     private static final class Entry {
         private int cachedRevealed = -1;
+        String cachedText = "";
         private int cachedWidth = -1;
         private List<String> lines = List.of();
     }
@@ -100,11 +102,18 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
      * hook is where a feature plays its letter sound. Call from the constructor, never from {@link #layout()}.
      */
     protected Typewriter typewriter(Component text, Typewriter.LetterHook hook) {
+        return typewriter(() -> text, hook);
+    }
+
+    /**
+     * As {@link #typewriter(Component, Typewriter.LetterHook)}, for a text that may change while the screen is open.
+     */
+    protected Typewriter typewriter(Supplier<Component> text, Typewriter.LetterHook hook) {
         if (inLayout) {
             throw new IllegalStateException(
                     "Typewriters made in layout() restart on every resize: make them in the constructor");
         }
-        Typewriter writer = new Typewriter(text.getString(), hook);
+        Typewriter writer = Typewriter.of(() -> text.get().getString(), hook);
         typewriters.put(writer, new Entry());
         return writer;
     }
@@ -200,7 +209,10 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         }
         CrtTuning tuning = CrtTuning.current();
         Font font = this.font;
-        if (entry.cachedRevealed != writer.revealed() || entry.cachedWidth != wrapWidth) {
+        if (entry.cachedRevealed != writer.revealed()
+                || entry.cachedWidth != wrapWidth
+                || !writer.text().equals(entry.cachedText)) {
+            entry.cachedText = writer.text();
             entry.lines = CrtText.wrap(font, writer.visible(), wrapWidth);
             entry.cachedRevealed = writer.revealed();
             entry.cachedWidth = wrapWidth;

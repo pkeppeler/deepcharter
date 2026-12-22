@@ -34,8 +34,9 @@ public final class TerminalScreen extends CrtScreen implements TerminalViewScree
                 .block()
                 .getDescriptionId()));
         this.view = view;
-        this.typewriter =
-                typewriter(Component.translatable("screen.deepcharter.terminal.online"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.terminal.online")),
+                new TypewriterSound());
     }
 
     /** True when {@code other} is the same terminal, so this screen can take it with {@link #update}. */
@@ -84,9 +85,9 @@ public final class TerminalScreen extends CrtScreen implements TerminalViewScree
                 contentTop(MARGIN) + font.lineHeight + 14,
                 contentWidth(MARGIN));
         String account = ClientCharter.view()
-                .map(charter -> AccountText.withDebt(
-                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
-                        charter))
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
+                        .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

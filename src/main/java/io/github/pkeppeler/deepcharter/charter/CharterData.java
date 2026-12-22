@@ -228,6 +228,10 @@ public final class CharterData extends SavedData {
     public Optional<CharterRefusal> leave(UUID player) {
         Optional<Charter> charter = charterOf(player);
         if (charter.isPresent()) {
+            // The last member of a charter that owes cannot walk away from the debt (#2196).
+            if (charter.get().debt() > 0 && charter.get().roster().size() == 1) {
+                return Optional.of(CharterRefusal.OWES_DEBT);
+            }
             replace(charter.get().withoutPlayer(player));
             return Optional.empty();
         }
@@ -267,7 +271,7 @@ public final class CharterData extends SavedData {
      * Takes {@code amount}, which must be positive, from the account, and puts what the account cannot cover on the
      * charter's debt to the Company (#2196). Never refused for want of money.
      */
-    public Optional<CharterRefusal> spendOnCredit(CharterId id, long amount) {
+    public Optional<CharterRefusal> spendOnDebt(CharterId id, long amount) {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }

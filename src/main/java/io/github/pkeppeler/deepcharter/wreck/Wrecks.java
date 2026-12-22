@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.ArrayList;
@@ -80,6 +81,10 @@ public final class Wrecks {
     public static void salvage(ServerPlayer player, PodEntity pod) {
         if (!isWreck(pod)) {
             throw new IllegalStateException("pod " + pod.getUUID() + " is not a wreck");
+        }
+        if (PodEvents.WRITTEN_OFF.invoker().isWrittenOff(pod)) {
+            player.sendSystemMessage(Component.translatable("deepcharter.wreck.salvage.unreadable"));
+            return;
         }
         PodCargo cargo = pod.cargo();
         List<ItemStack> held = cargo.isReadable() ? cargo.takeAll(pod) : List.of();
