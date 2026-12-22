@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -40,6 +42,8 @@ public class CharterCoreClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
                 require(Charters.found(server, player, NAME).isEmpty(), "founding should succeed");
+                UnpaidBonuses.of(
+                        server, Objects.requireNonNull(server.getPlayerList().getPlayer(player)));
                 Charters.deposit(
                         server,
                         Charters.charterOfOrThrow(server, player).orElseThrow().id(),

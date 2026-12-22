@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -587,6 +588,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Sound Test Charter").isEmpty(), "founding should succeed");
+        UnpaidBonuses.of(server, player);
         var charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();

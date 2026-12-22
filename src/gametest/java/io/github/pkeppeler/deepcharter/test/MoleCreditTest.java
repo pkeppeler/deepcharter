@@ -274,6 +274,31 @@ public class MoleCreditTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckDestroyedBeforeItsWriteOffIsDueIsStillReplaced(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Void Writer");
+                    PodEntity mole = issue(helper, before, pilot);
+                    BlockPos console = console(helper, pilot);
+                    drain(helper, pilot);
+                    mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    mole.damageHull(mole.maxHull());
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "filing");
+
+                    // As the void or /kill takes a wreck.
+                    mole.discard();
+
+                    PodEntity next = issue(helper, before, pilot);
+                    expect(helper, !Wrecks.isWreck(next), "the paid replacement is issued");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void restoringAWreckBeforeItsWriteOffIsDueTakesTheDebtBack(GameTestHelper helper) {
         inTheHangar(
                 helper,

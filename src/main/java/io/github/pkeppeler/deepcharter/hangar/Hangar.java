@@ -156,9 +156,23 @@ public final class Hangar {
             return;
         }
         HangarData.readable(level.getServer()).ifPresent(data -> {
-            data.release(pod.getUUID());
+            freePlace(data, pod.getUUID());
             data.releaseTug(pod.getUUID());
         });
+    }
+
+    /**
+     * Frees the place that the pod holds, if it holds one. A wreck whose write-off was filed was paid for, however it
+     * then goes (written off, or destroyed another way first), so its replacement is owed on the charter that paid
+     * (#2196).
+     */
+    private static void freePlace(HangarData data, UUID pod) {
+        Optional<HangarData.Slot> slot = data.slotHolding(pod);
+        data.release(pod);
+        slot.ifPresent(held -> held.writeOff()
+                .ifPresent(writeOff -> writeOff.payer()
+                        .ifPresentOrElse(
+                                payer -> data.owe(held.player(), payer), () -> data.forgetIssue(held.player()))));
     }
 
     /** Records on the pod's Mole place, if it holds one, whether the pod is a wreck. Never throws. */
@@ -218,14 +232,7 @@ public final class Hangar {
                 } else {
                     data.get().condemn(slot.pod());
                 }
-                data.get().release(slot.pod());
-                // The write-off's replacement is issued free, on the charter that paid for it (#2196).
-                Optional<CharterId> payer = slot.writeOff().orElseThrow().payer();
-                if (payer.isPresent()) {
-                    data.get().owe(slot.player(), payer.get());
-                } else {
-                    data.get().forgetIssue(slot.player());
-                }
+                freePlace(data.get(), slot.pod());
                 DeepCharter.LOGGER.info("Wrote off the wreck {} of player {}", slot.pod(), slot.player());
             } catch (RuntimeException e) {
                 DeepCharter.LOGGER.error("Could not take the write-off of pod {}: it is tried again", slot.pod(), e);
