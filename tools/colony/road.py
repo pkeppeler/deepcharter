@@ -103,13 +103,13 @@ def lamp_posts() -> Piece:
     return p
 
 
-def _table(p: Piece, x0: int, x1: int, z: int, pails: tuple[int, ...], facing: str = "south") -> None:
+def _table(p: Piece, x0: int, x1: int, z: int, pails: tuple[int, ...]) -> None:
     """A long table of grating with lunch pails laid out on it, and a bench along its south side."""
     for x in range(x0, x1 + 1):
         p.set(x, 1, z, state("grating"))
         p.set(x, 1, z + 1, state("steel_beam", axis="x"))
     for x in pails:
-        p.set(x, 2, z, state("deepcharter:lunch_pail", facing=facing))
+        p.set(x, 2, z, state("deepcharter:lunch_pail", facing="south"))
 
 
 def road_head() -> Piece:

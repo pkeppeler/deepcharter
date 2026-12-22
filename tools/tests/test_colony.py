@@ -173,7 +173,7 @@ class FounderSilhouetteTest(unittest.TestCase):
 def placed() -> list[tuple[str, object]]:
     """Every piece the town places, and the pieces a work order places later, with the piece's path."""
     built = town.build()
-    return [(path, piece) for path, piece in built.pieces + built.later]
+    return [(path, piece) for path, piece in built.pieces + built.later + built.road]
 
 
 def statues() -> set[tuple[str, int, float, float]]:
