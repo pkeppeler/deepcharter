@@ -55,7 +55,8 @@ public final class HaulRoadData extends SavedData {
 
     private final SavedState<Body> state;
 
-    HaulRoadData() {
+    // test-seam: a test swaps in an empty one to read the world as one built before the road
+    public HaulRoadData() {
         this.state = SavedState.fresh(ID, VERSION, Body.NONE);
     }
 

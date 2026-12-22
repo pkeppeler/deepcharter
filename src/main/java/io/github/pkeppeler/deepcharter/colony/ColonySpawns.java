@@ -90,7 +90,7 @@ public final class ColonySpawns {
             ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
         Optional<HaulRoad> road = place(level, worldSpawn).flatMap(colony -> HaulRoad.of(level.getServer()));
         if (road.isEmpty()) {
-            return search(level, worldSpawn, ColonyAnchor.CONTINUITY_OFFICE, vanilla);
+            return byOffice(level, worldSpawn, vanilla);
         }
         BlockPos head = road.get().roadHead().pos();
         return level.getChunkSource()
@@ -134,26 +134,23 @@ public final class ColonySpawns {
      * loads, as vanilla's own search does at a respawn.
      */
     public static Vec3 comeBack(ServerLevel level, BlockPos worldSpawn, Supplier<Vec3> vanilla) {
-        CompletableFuture<Vec3> at = search(
-                level,
-                worldSpawn,
-                ColonyAnchor.CONTINUITY_OFFICE,
-                () -> CompletableFuture.completedFuture(vanilla.get()));
+        CompletableFuture<Vec3> at =
+                byOffice(level, worldSpawn, () -> CompletableFuture.completedFuture(vanilla.get()));
         level.getServer().managedBlock(at::isDone);
         return at.join();
     }
 
     /**
-     * The floor by {@code anchor}, once its chunk has loaded: as vanilla's search, this never loads a chunk on the
+     * The office floor, once its chunk has loaded: as vanilla's search, this never loads a chunk on the
      * server thread itself, because a player joining must not stall the tick for those online.
      */
-    private static CompletableFuture<Vec3> search(
-            ServerLevel level, BlockPos worldSpawn, ColonyAnchor anchor, Supplier<CompletableFuture<Vec3>> vanilla) {
+    private static CompletableFuture<Vec3> byOffice(
+            ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
         Optional<ColonySite.Placed> colony = place(level, worldSpawn);
         if (colony.isEmpty()) {
             return vanilla.get();
         }
-        BlockPos wanted = anchor.in(colony.get().anchors());
+        BlockPos wanted = ColonyAnchor.CONTINUITY_OFFICE.in(colony.get().anchors());
         return level.getChunkSource()
                 .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(wanted), 1)
                 .thenComposeAsync(

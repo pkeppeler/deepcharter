@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -90,6 +92,13 @@ public class SpawnTest {
         }
     }
 
+    /** Runs {@code body} as in a world whose colony was built before the Haul Road, whose new players keep the office. */
+    private static <T> T withNoRoad(MinecraftServer server, Supplier<T> body) {
+        AtomicReference<@Nullable T> result = new AtomicReference<>();
+        WorldData.with(server, HaulRoadData.TYPE, new HaulRoadData(), () -> result.set(body.get()));
+        return Objects.requireNonNull(result.get(), "the body ran");
+    }
+
     private static LevelData.RespawnData colonySpawn(GameTestHelper helper) {
         LevelData.RespawnData spawn = BUILT_SPAWN.get();
         if (spawn == null) {
@@ -138,8 +147,8 @@ public class SpawnTest {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos office = office(helper);
         ColonySpawns.forgetPromises();
-        Supplier<Optional<MockPlayer>> arriving =
-                withSpawn(server, colonySpawn(helper), () -> MockPlayers.arrive(helper, "arrives"));
+        Supplier<Optional<MockPlayer>> arriving = withNoRoad(
+                server, () -> withSpawn(server, colonySpawn(helper), () -> MockPlayers.arrive(helper, "arrives")));
         onceArrived(helper, List.of(arriving), players -> {
             ServerPlayer player = players.getFirst();
             expectOnTheOfficeFloor(helper, player, office);
@@ -179,12 +188,14 @@ public class SpawnTest {
         ColonySpawns.forgetPromises();
         overworld.setBlockAndUpdate(office, Blocks.STONE.defaultBlockState());
         List<Supplier<Optional<MockPlayer>>> arriving = new ArrayList<>();
-        withSpawn(server, colonySpawn(helper), () -> {
-            for (int i = 0; i < 4; i++) {
-                arriving.add(MockPlayers.arrive(helper, "together-" + i));
-            }
-            return arriving;
-        });
+        withNoRoad(
+                server,
+                () -> withSpawn(server, colonySpawn(helper), () -> {
+                    for (int i = 0; i < 4; i++) {
+                        arriving.add(MockPlayers.arrive(helper, "together-" + i));
+                    }
+                    return arriving;
+                }));
         onceArrived(helper, arriving, players -> {
             long apart =
                     players.stream().map(ServerPlayer::blockPosition).distinct().count();
