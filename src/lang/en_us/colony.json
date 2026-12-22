@@ -78,12 +78,12 @@
   "item.deepcharter.fuse": "Gate Fuse",
   "item.deepcharter.stalk_meal": "Stalk Mash",
   "message.deepcharter.power.carrying": "You already carry a fuse",
-  "message.deepcharter.power_notice.dark": "Company notice: terminal parts are retired. Put the fuse in the west gate's breaker to power the town.",
-  "message.deepcharter.power_notice.powered": "Company notice: one breaker at the west gate now powers every terminal. Your repairs are honoured.",
   "message.deepcharter.power.no_fuse": "No fuse in the breaker. There is one in the box beside it",
   "message.deepcharter.power.on": "The breaker is in: the town has power",
   "message.deepcharter.power.pack_full": "Your pack is full",
   "message.deepcharter.power.rack_empty": "The box is empty: the fuse is in the breaker",
   "message.deepcharter.power.sign_on": "Sign on first: the contract terminal is up the road, east.",
-  "message.deepcharter.power.took": "A fuse. Put it in the breaker beside you"
+  "message.deepcharter.power.took": "A fuse. Put it in the breaker beside you",
+  "message.deepcharter.power_notice.dark": "Company notice: terminal parts are retired. Put the fuse in the west gate's breaker to power the town.",
+  "message.deepcharter.power_notice.powered": "Company notice: one breaker at the west gate now powers every terminal. Your repairs are honoured."
 }
