@@ -260,8 +260,8 @@ public class TownPowerTest {
     public void aRepairedOldWorldIsToldOnceWhatReplacedTheParts(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         Map<String, TownPower> worlds = new LinkedHashMap<>();
-        worlds.put("message.deepcharter.power.migrated_on", load(entry("fuel_pump", "pump_motor", "fuel_valve")));
-        worlds.put("message.deepcharter.power.migrated_off", load(entry("fuel_pump", "pump_motor")));
+        worlds.put("message.deepcharter.power_notice.powered", load(entry("fuel_pump", "pump_motor", "fuel_valve")));
+        worlds.put("message.deepcharter.power_notice.dark", load(entry("fuel_pump", "pump_motor")));
         worlds.put("", load());
         int[] run = {0};
         Map<MockPlayer, String> expected = new LinkedHashMap<>();
@@ -280,7 +280,7 @@ public class TownPowerTest {
                 .thenExecute(() -> expected.forEach((crew, key) -> {
                     List<String> told = crew.chatMessages().stream()
                             .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
-                            .filter(line -> line.startsWith("message.deepcharter.power.migrated"))
+                            .filter(line -> line.startsWith("message.deepcharter.power_notice"))
                             .toList();
                     expect(
                             helper,

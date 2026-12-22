@@ -34,8 +34,8 @@ public final class PowerMigrationNotice {
         if (powered.isPresent() && TOLD.add(player.getUUID())) {
             player.sendSystemMessage(Component.translatable(
                     powered.get()
-                            ? "message.deepcharter.power.migrated_on"
-                            : "message.deepcharter.power.migrated_off"));
+                            ? "message.deepcharter.power_notice.powered"
+                            : "message.deepcharter.power_notice.dark"));
         }
     }
 }
