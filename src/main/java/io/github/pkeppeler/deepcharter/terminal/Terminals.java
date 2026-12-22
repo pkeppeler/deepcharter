@@ -224,6 +224,9 @@ public final class Terminals {
             // action-bar: message.deepcharter.repair.service_cannot_pay message.deepcharter.repair.scrape_not_limp
             // action-bar: message.deepcharter.repair.scrape_running message.deepcharter.repair.unknown_item
             // action-bar: message.deepcharter.repair.no_room message.deepcharter.suit.unknown_track
+            // action-bar: message.deepcharter.fuse.unknown message.deepcharter.fuse.unreadable
+            // action-bar: message.deepcharter.fuse.awake message.deepcharter.fuse.carried
+            // action-bar: message.deepcharter.fuse.no_room
             // action-bar: message.deepcharter.suit.tracks_unreadable message.deepcharter.suit.already_fitted
             // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod

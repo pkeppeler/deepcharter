@@ -15,8 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The suit tracks' shop (#1064, ADR 0091): the repair station sells the next tier of a track to the person at its screen, who is the one
- * who wears it. Every refusal comes before the spend, and a refused buy changes nothing and charges nothing.
+ * The suit tracks' shop (#1064, ADR 0091): the Company Store sells the next tier of a track to the person at its
+ * screen, who is the one who wears it. Every refusal comes before the spend, and a refused buy changes nothing and
+ * charges nothing.
  */
 public final class SuitShop {
     /** Buy tier {@code args.tier} of the track {@code args.track}, which must be the one after the tier the person has. */
@@ -28,10 +29,10 @@ public final class SuitShop {
     private SuitShop() {}
 
     static void init() {
-        TerminalActions.register(TerminalTypes.REPAIR_STATION, SUIT_BUY, SuitShop::buy);
+        TerminalActions.register(TerminalTypes.COMPANY_STORE, SUIT_BUY, SuitShop::buy);
         for (SuitTrack track : SuitTrack.values()) {
             TerminalWares.register(
-                    TerminalTypes.REPAIR_STATION,
+                    TerminalTypes.COMPANY_STORE,
                     SUIT_BUY,
                     ware(track),
                     "screen.deepcharter.repair.about.suit." + track.id());

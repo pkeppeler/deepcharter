@@ -17,12 +17,16 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
@@ -58,6 +62,9 @@ import net.minecraft.util.Mth;
  * server's own rule ({@link TierRefusal#of}, through {@link TrackOffer}). The screen decides nothing: the server checks
  * every purchase, and answers with a new {@link UpgradeView}.
  *
+ * <p>While a building is still shut, FUSES beside CLOSE turns the right column into the fuses the terminal sells
+ * (#2205), which need no pod; a player with no pod parked sees them at once.
+ *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
 public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen {
@@ -90,6 +97,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** Whether the player asked for the fuses or the parts; empty until they do, and then the pod decides. */
+    private Optional<Boolean> fusesAsked = Optional.empty();
     /** True once the first view with a pod has chosen the track the screen opens on. */
     private boolean opened;
     /** Where the scroll hint is drawn, beside Close: set by the last layout. */
@@ -182,7 +191,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                                 .orElse(listTop()))
                         .orElse(listTop())
                 + rowGap;
-        hintX = tierX + CLOSE_WIDTH + COLUMN_GAP;
+        List<Building> shut = shutBuildings();
+        boolean showFuses = !shut.isEmpty() && fusesAsked.orElse(shownPod.isEmpty());
+        if (showFuses) {
+            closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth) + rowGap);
+        }
+        hintX = tierX + (shut.isEmpty() ? 1 : 2) * (CLOSE_WIDTH + COLUMN_GAP);
         hintY = closeY + (rowHeight - font.lineHeight) / 2;
         addRenderableWidget(new CrtButton(
                 tierX,
@@ -191,6 +205,22 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 rowHeight,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
+        if (!shut.isEmpty()) {
+            addRenderableWidget(new CrtButton(
+                    tierX + CLOSE_WIDTH + COLUMN_GAP,
+                    closeY,
+                    CLOSE_WIDTH,
+                    rowHeight,
+                    Component.translatable(
+                            showFuses ? "screen.deepcharter.upgrade.parts" : "screen.deepcharter.upgrade.fuses"),
+                    button -> {
+                        fusesAsked = Optional.of(!showFuses);
+                        rebuildWidgets();
+                    }));
+        }
+        if (showFuses) {
+            layoutFuses(shut, tierX, tierWidth, rowHeight);
+        }
         if (shownPod.isEmpty()) {
             return;
         }
@@ -217,10 +247,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             rowHeight,
                             label,
                             pressed -> select(track))
-                    .marked(track == selected)));
+                    .marked(track == selected && !showFuses)));
             // On a tug it is dimmed too: it can never be chosen. Elsewhere a track the pod cannot take (the passive
             // listener on a Mole, #1028) can be chosen, so its column says why and offers nothing.
             trackButton.active = TrackOffer.of(pod, track).takes() || !pod.tug();
+        }
+        if (showFuses) {
+            return;
         }
         TrackOffer offer = TrackOffer.of(pod, selected);
         Column column = column(offer, tierWidth);
@@ -266,6 +299,54 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             texts.add(new Text(line, tierX, noteY));
             noteY += font.lineHeight;
         }
+    }
+
+    private List<Building> shutBuildings() {
+        return upgrade().map(UpgradeView::fuses).orElse(List.of()).stream()
+                .flatMap(id -> Building.byId(id).stream())
+                .toList();
+    }
+
+    private List<String> fuseIntro(int tierWidth) {
+        return wrap(Component.translatable("screen.deepcharter.upgrade.fuses.intro"), tierWidth);
+    }
+
+    private int fuseColumnBottom(List<Building> shut, int tierWidth) {
+        return listTop() + fuseIntro(tierWidth).size() * lineStep() + TEXT_GAP + shut.size() * PITCH;
+    }
+
+    /** One row for each shut building's fuse, under the line that says what a fuse is for. */
+    private void layoutFuses(List<Building> shut, int tierX, int tierWidth, int rowHeight) {
+        int y = listTop();
+        for (String line : fuseIntro(tierWidth)) {
+            texts.add(new Text(line, tierX, y));
+            y += lineStep();
+        }
+        y += TEXT_GAP;
+        long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
+        for (Building building : shut) {
+            CrtButton button = new CrtButton(
+                    tierX,
+                    y,
+                    tierWidth,
+                    rowHeight,
+                    Component.translatable(
+                            "screen.deepcharter.upgrade.fuse",
+                            building.title().getString().toUpperCase(Locale.ROOT),
+                            Money.format(building.fusePrice())),
+                    pressed -> buyFuse(building));
+            button.setTooltip(
+                    Tooltip.create(TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))));
+            button.active = balance >= building.fusePrice();
+            addRenderableWidget(button);
+            y += PITCH;
+        }
+    }
+
+    private void buyFuse(Building building) {
+        CompoundTag args = new CompoundTag();
+        args.putString(FuseSale.BUILDING_KEY, building.id());
+        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuseSale.BUY, args));
     }
 
     /**
@@ -551,6 +632,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private void select(ComponentTrack track) {
         selected = track;
+        fusesAsked = Optional.of(false);
         rebuildWidgets();
     }
 

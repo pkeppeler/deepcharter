@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -59,6 +60,14 @@ public final class TownPowers {
      */
     public static void forListeners(MinecraftServer server, int ticks) {
         armedUntil = server.getTickCount() + ticks;
+    }
+
+    /** Opens every building, as once their fuses are in, in a world of a client test or an evidence scenario. */
+    public static void openBuildings(MinecraftServer server) {
+        BuildingPower open = new BuildingPower();
+        open.meet(true);
+        // world-data: a client test's or evidence scenario's own world keeps its buildings open
+        server.getDataStorage().set(BuildingPower.TYPE, open);
     }
 
     /** Powers the world's town until it is replaced, for a world of a client test or an evidence scenario. */

@@ -199,3 +199,6 @@ deepcharter:fuse
 deepcharter:fuse_rack
 deepcharter:lume_band
 deepcharter:brickworks_fuse
+deepcharter:company_store
+deepcharter:pay_office_fuse
+deepcharter:shutter

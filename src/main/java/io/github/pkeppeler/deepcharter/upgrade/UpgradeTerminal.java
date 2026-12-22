@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -192,9 +194,13 @@ public final class UpgradeTerminal {
     public static UpgradeView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> onCharter, BlockPos terminal) {
         Charter charter = onCharter.orElseThrow();
+        List<String> fuses = Arrays.stream(Building.values())
+                .filter(building -> !Buildings.isAwake(server, building))
+                .map(Building::id)
+                .toList();
         return switch (parked(player, charter, terminal)) {
-            case Parked.None _ -> new UpgradeView(Optional.empty(), false);
-            case Parked.Foreign _ -> new UpgradeView(Optional.empty(), true);
+            case Parked.None _ -> new UpgradeView(Optional.empty(), false, fuses);
+            case Parked.Foreign _ -> new UpgradeView(Optional.empty(), true, fuses);
             case Parked.Ours ours -> {
                 PodEntity pod = ours.pod();
                 List<UpgradeView.Slot> slots = new ArrayList<>();
@@ -217,7 +223,8 @@ public final class UpgradeTerminal {
                                 pod.chassis().isTug(),
                                 pod.chassis().hasNavigatorSeat(),
                                 slots)),
-                        false);
+                        false,
+                        fuses);
             }
         };
     }

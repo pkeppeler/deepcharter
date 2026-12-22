@@ -111,13 +111,23 @@
       "displays": 0
     },
     {
+      "structure": "deepcharter:colony/brickworks",
+      "offset": [
+        -23,
+        0,
+        -21
+      ],
+      "blocks": 177,
+      "displays": 0
+    },
+    {
       "structure": "deepcharter:colony/pay_office",
       "offset": [
         -15,
         0,
         13
       ],
-      "blocks": 324,
+      "blocks": 326,
       "displays": 0
     },
     {
@@ -338,6 +348,17 @@
         13
       ],
       "facing": "north",
+      "width": 1,
+      "height": 2
+    },
+    {
+      "building": "brickworks",
+      "outside": [
+        -15,
+        1,
+        -18
+      ],
+      "facing": "east",
       "width": 1,
       "height": 2
     },
@@ -830,6 +851,15 @@
       },
       {
         "at": [
+          -23,
+          4,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -22,
           3,
           -29
@@ -934,6 +964,24 @@
       },
       {
         "at": [
+          -22,
+          10,
+          -19
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -21,
+          1,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -21,
           3,
           0
@@ -947,6 +995,33 @@
           14
         ],
         "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -21,
+          10,
+          -20
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -21,
+          10,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -20,
+          3,
+          -18
+        ],
+        "block": "minecraft:light",
+        "building": "brickworks"
       },
       {
         "at": [
@@ -982,6 +1057,15 @@
       },
       {
         "at": [
+          -20,
+          10,
+          -19
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -19,
           3,
           -29
@@ -1063,6 +1147,15 @@
       {
         "at": [
           -19,
+          4,
+          -21
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -19,
           6,
           2
         ],
@@ -1123,6 +1216,15 @@
           -23
         ],
         "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          -18
+        ],
+        "block": "minecraft:light",
+        "building": "brickworks"
       },
       {
         "at": [
@@ -1303,6 +1405,15 @@
       {
         "at": [
           -15,
+          3,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -15,
           4,
           -29
         ],
@@ -1330,7 +1441,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1354,7 +1466,8 @@
           3,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1362,7 +1475,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1370,7 +1484,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1378,7 +1493,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1418,7 +1534,8 @@
           4,
           23
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1458,7 +1575,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1466,7 +1584,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1474,7 +1593,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1530,7 +1650,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1594,7 +1715,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1602,7 +1724,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1610,7 +1733,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1698,7 +1822,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -2996,7 +3121,54 @@
         ],
         "block": "deepcharter:wall_lamp"
       }
-    ]
+    ],
+    "buildings": {
+      "brickworks": {
+        "breaker": [
+          -15,
+          1,
+          -16
+        ],
+        "facing": "east",
+        "door": [
+          [
+            -16,
+            1,
+            -18
+          ],
+          [
+            -16,
+            2,
+            -18
+          ]
+        ]
+      },
+      "pay_office": {
+        "breaker": [
+          -10,
+          1,
+          13
+        ],
+        "facing": "north",
+        "door": [
+          [
+            -12,
+            1,
+            14
+          ],
+          [
+            -12,
+            2,
+            14
+          ]
+        ],
+        "terminal": [
+          -10,
+          1,
+          16
+        ]
+      }
+    }
   },
   "rooms": [
     {
@@ -3094,6 +3266,20 @@
         35,
         5,
         20
+      ],
+      "dark": true
+    },
+    {
+      "piece": "brickworks",
+      "from": [
+        -21,
+        1,
+        -19
+      ],
+      "to": [
+        -17,
+        5,
+        -17
       ],
       "dark": true
     },
