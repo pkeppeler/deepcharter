@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
@@ -345,7 +346,14 @@ public class MoleSlotTest {
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(2, new ItemStack(Items.EMERALD, 2))));
                     long before$ = balance(helper, owner);
+                    RecordsData records = RecordsData.get(helper.getLevel().getServer());
+                    CharterId scrapper = charterOf(helper, owner).id();
+                    int salvaged = records.tally(scrapper).salvaged();
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
+                    expect(
+                            helper,
+                            records.tally(scrapper).salvaged() == salvaged + 1,
+                            "the records board counts a scrapped wreck");
                     expect(
                             helper,
                             mole.isRemoved()

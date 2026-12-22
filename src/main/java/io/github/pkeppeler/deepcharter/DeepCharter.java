@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.OreInit;
 import io.github.pkeppeler.deepcharter.outpost.OutpostInit;
 import io.github.pkeppeler.deepcharter.pod.PodInit;
 import io.github.pkeppeler.deepcharter.rampup.RampUpInit;
+import io.github.pkeppeler.deepcharter.records.RecordsInit;
 import io.github.pkeppeler.deepcharter.repair.RepairInit;
 import io.github.pkeppeler.deepcharter.retired.RetiredInit;
 import io.github.pkeppeler.deepcharter.scanner.ScannerInit;
@@ -48,6 +49,7 @@ public class DeepCharter implements ModInitializer {
         OutpostInit.init();
         PodInit.init();
         RampUpInit.init();
+        RecordsInit.init();
         RepairInit.init();
         RetiredInit.init();
         ScannerInit.init();

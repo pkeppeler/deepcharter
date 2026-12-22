@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -61,7 +62,7 @@ import net.minecraft.world.phys.Vec3;
  * persists; the last delivery completes the order once, pays its reward and puts the Founder statue's hands back; every refusal
  * comes before any ore is taken.
  *
- * <p>The work order data, the town's power and the colony site are one per world, so each test swaps in fresh ones and
+ * <p>The work order data, the town's power, the buildings and the colony site are one per world, so each test swaps in fresh ones and
  * puts the originals back, and does all its work inside its first tick. The hands are blocks of the shared world: a
  * test that restores them clears them again.
  */
@@ -75,6 +76,7 @@ public class WorkOrdersTest {
         try {
             WorldData.swap(server)
                     .with(TownPower.TYPE, TownPowers.on())
+                    .with(BuildingPower.TYPE, new BuildingPower())
                     .with(WorkOrderData.TYPE, new WorkOrderData())
                     .run(body);
         } finally {

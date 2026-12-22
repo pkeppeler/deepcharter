@@ -6,7 +6,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -308,21 +309,11 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(ColonyChunks::removeHands);
             context.setScreen(() -> null);
 
-            // #188: a charter that reached layer 3 is offered the repeatable Morale Initiative beside the finished
-            // Founder's hands.
+            // #188 and #2207: with the Personnel Office awake, the repeatable Morale Initiative is offered beside the
+            // finished Founder's hands.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> Charters.recordDeepestPoint(
-                            server,
-                            Charters.charterOfOrThrow(
-                                            server,
-                                            server.getPlayerList()
-                                                    .getPlayers()
-                                                    .getFirst()
-                                                    .getUUID())
-                                    .orElseThrow()
-                                    .id(),
-                            LayerChain.topDepth(server.registryAccess(), 3)));
+                    .runOnServer(server -> BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0));
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen two =

@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
@@ -471,6 +472,7 @@ public final class HangarTerminal {
         }
         data.get().release(wreck.getUUID());
         wreck.discard();
+        Records.salvaged(server, charter.id());
         context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
         return Optional.empty();
     }

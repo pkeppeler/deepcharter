@@ -25,7 +25,7 @@
   "deepcharter.market.refusal.no_statue": "The Founder's statue can't be found: the order must wait",
   "deepcharter.market.refusal.nothing_to_sell": "There is no ore or find to sell",
   "deepcharter.market.refusal.order_done": "Your charter has finished this work order",
-  "deepcharter.market.refusal.order_locked": "Your charter has not reached this work order's depth",
+  "deepcharter.market.refusal.order_locked": "Personnel Office shut: no repeat orders yet",
   "deepcharter.market.refusal.unreadable_cargo": "A pod's cargo is from another mod version: it can't be sold",
   "deepcharter.market.refusal.work_orders_unreadable": "Work orders are from another mod version: unusable",
   "deepcharter.market.sold": "Sold %s ore for $%s",

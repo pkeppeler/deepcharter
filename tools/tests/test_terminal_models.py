@@ -40,7 +40,7 @@ def box(element):
 class TerminalModelTests(unittest.TestCase):
     def test_the_terminals_are_found(self):
         self.assertEqual(
-            ["contract_terminal", "fuel_pump", "hangar_console", "ore_processor", "repair_station", "upgrade_terminal"],
+            ["contract_terminal", "fuel_pump", "hangar_console", "ore_processor", "records_board", "repair_station", "upgrade_terminal"],
             terminals())
 
     def test_every_state_facing_and_half_resolves_to_a_model_that_shares_the_parent(self):

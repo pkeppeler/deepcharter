@@ -16,6 +16,7 @@ public final class ColonyInit {
         ColonyBuilder.init();
         ColonySpawns.init();
         Buildings.init();
+        FuseFinds.init();
         TownLights.init();
         Conduit.init();
         FounderStatue.init();

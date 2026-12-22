@@ -4,11 +4,13 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.FounderStatue;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -24,7 +26,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 
 /**
  * The work orders of the ore processor terminal (SPEC section 4, Economy). A charter hands in the ore an order asks for from what the
@@ -59,11 +60,11 @@ public final class WorkOrders {
     }
 
     /**
-     * True when {@code charter} is offered {@code order}: it has reached the layer the order opens at, as the chain is laid out in
-     * {@code level}, the level of the player who asks.
+     * True when the processor offers {@code order}: a repeatable one is Personnel's, and waits for its office to be
+     * awake, for every charter alike. A one-shot order is offered from the start.
      */
-    static boolean offered(Level level, Charter charter, WorkOrder order) {
-        return order.unlockLayer() == 0 || charter.deepestPoint() >= LayerChain.topDepth(level, order.unlockLayer());
+    static boolean offered(MinecraftServer server, WorkOrder order) {
+        return !order.repeatable() || Buildings.isAwake(server, Building.PERSONNEL_OFFICE);
     }
 
     /**
@@ -77,7 +78,7 @@ public final class WorkOrders {
         if (!data.isReadable()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.work_orders_unreadable"));
         }
-        if (!offered(context.player().level(), charter, order)) {
+        if (!offered(server, order)) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.order_locked"));
         }
         int owed = order.quantity() - data.delivered(charter.id(), order);
@@ -122,6 +123,7 @@ public final class WorkOrders {
                         refusal);
             });
             complete(server, order);
+            Records.hauled(server, charter.id(), order.reward());
             DebtNotices.tellRepaid(server, context.player(), charter);
         }
         context.player()
@@ -175,7 +177,7 @@ public final class WorkOrders {
         }
     }
 
-    /** The work orders of the player's charter that it is offered, for the processor's screen. Never throws on unreadable saved data. */
+    /** The work orders offered, with how far the player's charter is, for the processor's screen. Never throws on unreadable saved data. */
     public static WorkOrdersView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         WorkOrderData data = WorkOrderData.get(server);
@@ -186,7 +188,7 @@ public final class WorkOrders {
         return new WorkOrdersView(
                 true,
                 Arrays.stream(WorkOrder.values())
-                        .filter(order -> offered(player.level(), own, order))
+                        .filter(order -> offered(server, order))
                         .map(order -> new WorkOrdersView.Entry(
                                 order, data.delivered(own.id(), order), data.rounds(own.id(), order)))
                         .toList());
