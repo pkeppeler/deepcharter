@@ -59,6 +59,7 @@ public final class MoleIssue {
                 membershipChanged = false;
                 Hangar.finishCondemned(server);
                 server.getPlayerList().getPlayers().forEach(player -> issue(server, player));
+                Hangar.labelMoles(server);
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

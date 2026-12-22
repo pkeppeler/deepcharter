@@ -4,10 +4,10 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.numbers.FixedFormat;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.scores.DisplaySlot;
@@ -76,6 +76,9 @@ public final class CharterSidebar {
         for (Charter charter : Charters.allOrThrow(server)) {
             write(scoreboard, objective, charter);
             holders.add(holder(charter).getScoreboardName());
+            if (charter.debt() > 0) {
+                holders.add(debtHolder(charter).getScoreboardName());
+            }
         }
         for (PlayerScoreEntry entry : scoreboard.listPlayerScores(objective)) {
             if (!holders.contains(entry.owner())) {
@@ -92,18 +95,44 @@ public final class CharterSidebar {
     public static void show(MinecraftServer server, Charter charter) {
         Scoreboard scoreboard = server.getScoreboard();
         @Nullable Objective objective = scoreboard.getObjective(OBJECTIVE);
-        if (objective == null
-                || scoreboard.listPlayerScores(objective).size()
-                        != Charters.allOrThrow(server).size()) {
+        if (objective == null || missingRows(server, scoreboard, objective, charter)) {
             rebuild(server);
             return;
         }
         write(scoreboard, objective, charter);
     }
 
+    /** True when a row of another charter is gone or stale: every charter has one, and a second while it owes. */
+    private static boolean missingRows(
+            MinecraftServer server, Scoreboard scoreboard, Objective objective, Charter changed) {
+        Set<String> rows = scoreboard.listPlayerScores(objective).stream()
+                .map(PlayerScoreEntry::owner)
+                .collect(Collectors.toSet());
+        rows.remove(holder(changed).getScoreboardName());
+        rows.remove(debtHolder(changed).getScoreboardName());
+        Set<String> wanted = new HashSet<>();
+        for (Charter charter : Charters.allOrThrow(server)) {
+            if (!charter.id().equals(changed.id())) {
+                wanted.add(holder(charter).getScoreboardName());
+                if (charter.debt() > 0) {
+                    wanted.add(debtHolder(charter).getScoreboardName());
+                }
+            }
+        }
+        return !rows.equals(wanted);
+    }
+
     /** The row's holder: the charter's id, which no player name can be. */
     public static ScoreHolder holder(Charter charter) {
         return ScoreHolder.forNameOnly(charter.id().value().toString());
+    }
+
+    /**
+     * The holder of the second row of a charter in debt. Vanilla orders rows of one score by holder, so it stands
+     * right under the charter's own.
+     */
+    public static ScoreHolder debtHolder(Charter charter) {
+        return ScoreHolder.forNameOnly(charter.id().value() + "~debt");
     }
 
     /**
@@ -129,11 +158,24 @@ public final class CharterSidebar {
         return made;
     }
 
+    /**
+     * The charter's row, and under it what it owes while it owes: on a row of its own, since a name, a balance and a
+     * debt side by side would reach the crosshair on a narrow GUI.
+     */
     private static void write(Scoreboard scoreboard, Objective objective, Charter charter) {
+        int value = (int) Math.min(charter.account(), Integer.MAX_VALUE);
         ScoreAccess score = scoreboard.getOrCreatePlayerScore(holder(charter), objective, true);
         score.display(Component.literal(shownName(charter.name())));
-        score.numberFormatOverride(new FixedFormat(money(charter.account(), charter.debt())));
-        score.set((int) Math.min(charter.account(), Integer.MAX_VALUE));
+        score.numberFormatOverride(new FixedFormat(money(charter.account())));
+        score.set(value);
+        if (charter.debt() == 0) {
+            scoreboard.resetSinglePlayerScore(debtHolder(charter), objective);
+            return;
+        }
+        ScoreAccess owed = scoreboard.getOrCreatePlayerScore(debtHolder(charter), objective, true);
+        owed.display(Component.literal(" "));
+        owed.numberFormatOverride(new FixedFormat(debt(charter.debt())));
+        owed.set(value);
     }
 
     /**
@@ -148,16 +190,13 @@ public final class CharterSidebar {
         return name.substring(0, name.offsetByCodePoints(0, NAME_CHARS - 1)) + "\u2026";
     }
 
-    /** The balance as the row shows it, "$12,345", with what the charter owes the Company after it while it owes. */
-    public static Component money(long balance, long debt) {
-        MutableComponent row =
-                Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
-        return debt == 0
-                ? row
-                : Component.empty()
-                        .append(row)
-                        .append(" ")
-                        .append(Component.translatable(DEBT_KEY, Money.format(debt))
-                                .withStyle(ChatFormatting.RED));
+    /** The balance as the row shows it, "$12,345". */
+    public static Component money(long balance) {
+        return Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
+    }
+
+    /** What a charter owes, as the row under it shows it: "owes $2,000". */
+    public static Component debt(long owed) {
+        return Component.translatable(DEBT_KEY, Money.format(owed)).withStyle(ChatFormatting.RED);
     }
 }
