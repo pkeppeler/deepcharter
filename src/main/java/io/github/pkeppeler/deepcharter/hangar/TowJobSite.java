@@ -25,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
  * The place the first tow's wrecks lie (#2204): a lamplit chamber under the colony's dig yard, in the Stone Benches. It
  * is made when a charter takes the job, not by worldgen, so every world has it, one generated before this build too.
  *
- * <p>So that a stock Mole can always dig to it and a tug follow, the column over the chamber, up to the pad's ground, is
- * cleared of what a stock drill cannot bore or should not meet: lava, water, gas and undiggable rock all become the
+ * <p>So that a stock Mole can always dig to it and a tug follow, the column over the chamber, up to the pad's ground,
+ * is cleared of what a stock drill cannot bore or should not meet: lava, water, gas and undiggable rock all become the
  * ground round them. Air is left, so a bore a player dug there before stays open.
  */
 public record TowJobSite(ServerLevel level, BlockPos floor, int top) {

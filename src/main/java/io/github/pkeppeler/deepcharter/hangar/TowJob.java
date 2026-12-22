@@ -47,10 +47,10 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. Taking it
- * lays a wrecked Mole of the charter's in the chamber under the dig yard ({@link TowJobSite}). Bringing it to the hangar
- * pays {@link HangarTuning#jobBounty}, gives up the Pay Office's fuse while that building is shut, and the Company takes
- * the wreck away. Each charter gets the job once, with its first tug free.
+ * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. Taking
+ * it lays a wrecked Mole of the charter's in the chamber under the dig yard ({@link TowJobSite}). Bringing it to the
+ * hangar pays {@link HangarTuning#jobBounty}, gives up the Pay Office's fuse while that building is shut, and the
+ * Company takes the wreck away. Each charter gets the job once, with its first tug free.
  *
  * <p>Nothing here can go wrong for good: a wreck dropped on the way lies where it fell, still the charter's to hook; a
  * wreck that leaves the world in any way but the hangar (scrapped, destroyed, restored) opens the job again. Every
