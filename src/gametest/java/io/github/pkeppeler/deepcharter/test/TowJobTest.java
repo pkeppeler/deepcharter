@@ -23,7 +23,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -39,6 +43,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -55,6 +60,7 @@ import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -62,6 +68,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -466,6 +473,54 @@ public class TowJobTest {
         } finally {
             pod.discard();
         }
+    }
+
+    // The fuse the job hands over is the one the Pay Office's real breaker takes.
+    @GameTest(environment = "deepcharter-test:colony_power_chunk",
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
+    public void theJobsFuseInThePayOfficesBreakerWakesIt(GameTestHelper helper) {
+        inHangarAndChamber(helper, before -> {
+            MinecraftServer server = server(helper);
+            ColonySite.Placed colony = Colony.placed(server).orElseThrow();
+            BlockPos breaker = colony.center()
+                    .offset(Objects.requireNonNull(
+                                    ColonyLayout.read(server)
+                                            .power()
+                                            .orElseThrow()
+                                            .buildings()
+                                            .get(Building.PAY_OFFICE.id()),
+                                    "the Pay Office has a site")
+                            .breaker());
+            try {
+                withFreshWorld(helper, () -> withPayOffice(helper, false, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer hauler = member(helper, "JobBreaker");
+                    BlockPos console = console(helper, hauler);
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
+                    PodEntity home = bringToTheBay(helper, wrecksOf(helper, hauler).getFirst());
+                    look(home);
+                    ItemStack fuse = hauler.player().getInventory().getNonEquipmentItems().stream()
+                            .filter(stack -> stack.is(Building.PAY_OFFICE.fuse()))
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "the job hands over the fuse"));
+                    ItemStack held = fuse.copy();
+                    fuse.setCount(0);
+                    hauler.player().setItemInHand(InteractionHand.MAIN_HAND, held);
+                    BuildingTest.use(server.overworld(), hauler.player(), breaker);
+                    expect(
+                            helper,
+                            Buildings.isAwake(server, Building.PAY_OFFICE),
+                            "the job's fuse wakes the Pay Office");
+                    expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 0, "and is used up");
+                    hauler.leave();
+                    clearFloor(helper);
+                }));
+            } finally {
+                // The breaker drew the town from the swapped state: draw it again from the world's own.
+                TownLights.draw(server, TownPower.get(server));
+            }
+            helper.succeed();
+        });
     }
 
     private static void withPayOffice(GameTestHelper helper, boolean awake, Runnable body) {

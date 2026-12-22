@@ -10,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /** The fuses: the gate fuse, which the gate breaker takes, and one for each {@link Building}. */
 public final class TownFuse {
@@ -37,6 +38,11 @@ public final class TownFuse {
     }
 
     private TownFuse() {}
+
+    /** Whether {@code stack} is the gate fuse or any building's. */
+    static boolean isFuse(ItemStack stack) {
+        return stack.is(ITEM) || BUILDINGS.values().stream().anyMatch(stack::is);
+    }
 
     static Item of(Building building) {
         return Objects.requireNonNull(BUILDINGS.get(building), "every building has a fuse");

@@ -14,6 +14,7 @@ public final class RepairClientRegistry {
     @SuppressWarnings("deprecation")
     public static void register() {
         TerminalScreens.register(TerminalTypes.REPAIR_STATION, RepairStationScreen::new);
+        TerminalScreens.register(TerminalTypes.COMPANY_STORE, RepairStationScreen::new);
         EntityRendererRegistry.register(RepairRegistry.THROWN_KIT, ThrownItemRenderer::new);
     }
 }
