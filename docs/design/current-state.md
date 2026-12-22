@@ -32,7 +32,7 @@ or `...-as-played` show what a player sees; the other layer stills use night vis
 | Items | 68 (44 with a 16 x 16 sprite, 24 block items) |
 | Entities | 3 types (Mole, Prospector, lampless figure); looks: 2 pods, 1 wreck look, 1 derelict, 1 figure (the Reacher, GeckoLib) |
 | Structures | The colony's structure files (the square with the Host, the processor's pipe, the service apron, the streets, the Works, the headframe, the hoist house, the hangar, the Continuity Office, the chapel, the bunkhouse, the two offices, the Lamp and Pick, and the Host's hands) placed from one layout file, the road out of the west gate that the builder lays past the pad (#1908), the Conduit, and 7 layer structure kinds; the colony kit (`tools/colony/kit.py`) and 12 signs they are built from |
-| Screens | 10 shot (handbook, offline terminal, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
+| Screens | 9 shot (handbook, fuel pump, ore processor, upgrade, repair station, hangar console, contract, pod cargo, vanilla inventory), 1 not reachable (CRT demo) |
 | HUDs | 6 (pod status, scanner, altimeter, account, transmission overlay, breach fade) |
 | Particles | 1 (`deepcharter:dust_mote`; the tow line is a rendered chain since #508) |
 | Sound events | The drones, the Lamp Hymn and the pod, drill, terminal and UI sounds are ours (#249), the rest are vanilla placeholders; plus the music events |
@@ -746,11 +746,11 @@ Two runs of one commit give the same stills, apart from one that can differ a li
 49. `hangar-derelict-mole`
 50. `hangar-derelict-mole-from-the-door`
 51. `hangar-derelict-mole-from-the-back`
-52. `screen-fuel-pump-offline`
-53. `screen-ore-processor-offline`
-54. `screen-upgrade-terminal-offline`
-55. `screen-repair-station-offline`
-56. `screen-hangar-console-offline`
+52. `terminal-fuel-pump-dead`
+53. `terminal-ore-processor-dead`
+54. `terminal-upgrade-terminal-dead`
+55. `terminal-repair-station-dead`
+56. `terminal-hangar-console-dead`
 57. `screen-fuel-pump-online`
 58. `screen-ore-processor-online`
 59. `screen-upgrade-terminal-online`

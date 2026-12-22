@@ -54,7 +54,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The hangar console: a terminal that works from the start, the place to buy a bare Mole when a player has none
+ * The hangar console: a terminal that needs the town's power, the place to buy a bare Mole when a player has none
  * ({@link #TAKE_MOLE}; the first is free, {@link MoleIssue}), to restore a wreck
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
  * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod

@@ -620,7 +620,7 @@ public class WorkOrdersTest {
                                     processor,
                                     WorkOrders.DELIVER,
                                     orderArgs(WorkOrder.FOUNDERS_HANDS)),
-                            "a delivery at an unrepaired processor"));
+                            "a delivery at an unpowered processor"));
             if (carried(drifter.player(), OreType.BRONZIUM) != 10 || carried(member.player(), OreType.BRONZIUM) != 10) {
                 throw failure(helper, "a refused delivery must take no ore");
             }

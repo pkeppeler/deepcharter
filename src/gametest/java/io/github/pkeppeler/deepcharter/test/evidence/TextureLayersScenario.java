@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
-import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.List;
 import java.util.Set;
@@ -37,11 +36,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "texture-layers" for #242: the texture system's layers in a sealed stone room with no light of its own.
- * Terminals glow in the dark when online and show only a red standby light when broken; a Company lamp lights and goes dark; the
- * ores in the wall show only once a lamp is lit; the Conduit's casing joins across a wall and round the inside of an L.
+ * A terminal with power glows in the dark and a dead one shows only a red standby light; a Company lamp lights and goes
+ * dark; the ores in the wall show only once a lamp is lit; the Conduit's casing joins across a wall and round the
+ * inside of an L.
  *
- * <p>The player is a creative, flying camera with the HUD hidden. The fuel pump and the ore processor are repaired (the first two of
- * the repair order), so three terminals are online with the contract terminal and three stay dark.
+ * <p>The player is a creative, flying camera with the HUD hidden. The town has no power, so the contract terminal,
+ * which never needs it, is the one lit terminal and the others are dead.
  */
 public class TextureLayersScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
@@ -166,7 +166,6 @@ public class TextureLayersScenario extends EvidenceScenario {
                 }
             }
             MinecraftServer server = level.getServer();
-            TownPowers.switchOn(server);
             List<TerminalType> row = List.of(
                     TerminalTypes.FUEL_PUMP,
                     TerminalTypes.ORE_PROCESSOR,

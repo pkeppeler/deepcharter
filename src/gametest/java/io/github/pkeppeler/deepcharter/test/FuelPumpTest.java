@@ -390,7 +390,7 @@ public class FuelPumpTest {
     }
 
     @GameTest
-    public void anUnrepairedPumpSellsNothing(GameTestHelper helper) {
+    public void anUnpoweredPumpSellsNothing(GameTestHelper helper) {
         Scene scene = scene(helper, 50);
         try {
             scene.pod().setFuel(0f);
@@ -399,7 +399,7 @@ public class FuelPumpTest {
                     TownPower.TYPE,
                     new TownPower(),
                     () -> expectRefused(
-                            helper, TerminalRefusal.NO_POWER, buy(scene, 1), "buying from an unrepaired pump"));
+                            helper, TerminalRefusal.NO_POWER, buy(scene, 1), "buying from an unpowered pump"));
             expectEqual(helper, "dollars", 50, balance(helper, scene.charter()));
             helper.succeed();
         } finally {
