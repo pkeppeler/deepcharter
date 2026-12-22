@@ -79,7 +79,9 @@ final class BreakerBlock extends KitFacingBlock {
                 wake(
                         serverPlayer,
                         building.get(),
-                        carriedFuse(serverPlayer, building.get().fuse()));
+                        carriedFuse(serverPlayer, building.get().fuse()),
+                        state,
+                        pos);
                 return InteractionResult.SUCCESS;
             }
             TownPower power = TownPower.get(serverPlayer.level().getServer());
@@ -129,7 +131,7 @@ final class BreakerBlock extends KitFacingBlock {
      * Puts {@code fuse} in {@code building}'s breaker. It is used up only when it wakes the building, so a second copy
      * stays in the pack, and an empty stack says what the breaker needs.
      */
-    private static void wake(ServerPlayer player, Building building, ItemStack fuse) {
+    private static void wake(ServerPlayer player, Building building, ItemStack fuse, BlockState state, BlockPos pos) {
         MinecraftServer server = player.level().getServer();
         TownPower town = TownPower.get(server);
         if (!town.isReadable() || !Buildings.isReadable(server) || !Charters.isReadable(server)) {
@@ -144,6 +146,8 @@ final class BreakerBlock extends KitFacingBlock {
             say(player, Component.translatable("message.deepcharter.power.sign_on"));
         } else if (Buildings.wake(player, building)) {
             fuse.consume(1, player);
+            // The lever goes up under the player's hand, as the gate's does.
+            player.level().setBlock(pos, state.setValue(TextureProperties.ACTIVE, true), Block.UPDATE_CLIENTS);
         }
     }
 
