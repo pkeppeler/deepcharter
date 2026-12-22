@@ -154,6 +154,7 @@ public final class PodDrill {
         }
         pod.setDrillProgress(null);
         slab.bore(pod, stats);
+        PodEvents.BORED.invoker().onBored(pod);
     }
 
     private static void stop(PodEntity pod) {

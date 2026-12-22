@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.market.MarketInit;
 import io.github.pkeppeler.deepcharter.ore.OreInit;
 import io.github.pkeppeler.deepcharter.outpost.OutpostInit;
 import io.github.pkeppeler.deepcharter.pod.PodInit;
+import io.github.pkeppeler.deepcharter.rampup.RampUpInit;
 import io.github.pkeppeler.deepcharter.repair.RepairInit;
 import io.github.pkeppeler.deepcharter.scanner.ScannerInit;
 import io.github.pkeppeler.deepcharter.sound.SoundInit;
@@ -45,6 +46,7 @@ public class DeepCharter implements ModInitializer {
         OreInit.init();
         OutpostInit.init();
         PodInit.init();
+        RampUpInit.init();
         RepairInit.init();
         ScannerInit.init();
         SoundInit.init();
