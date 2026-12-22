@@ -46,6 +46,7 @@ public class TownPowerClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         TestWorldSave save;
+        BlockPos floodlight;
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             save = singleplayer.getWorldSave();
             singleplayer.getServer().runOnServer(TownPowerClientTest::signOnAtTheGate);
@@ -56,7 +57,7 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     .getServer()
                     .computeOnServer(server -> TownLights.fuseRack(server).orElseThrow());
             awaitTown(context, singleplayer, false);
-            BlockPos floodlight = singleplayer.getServer().computeOnServer(TownPowerClientTest::gateFloodlight);
+            floodlight = singleplayer.getServer().computeOnServer(TownPowerClientTest::gateFloodlight);
             require(
                     context.computeOnClient(client -> FloodlightBeams.beamAt(floodlight) == null),
                     "a floodlight with no power throws no beam");
@@ -78,10 +79,18 @@ public class TownPowerClientTest implements FabricClientGameTest {
                             && client.level.getBlockState(breaker).getValue(TextureProperties.ACTIVE)
                             && client.player != null
                             && client.player.getInventory().countItem(TownFuse.ITEM) == 0);
+            // In the session that saw the fuse go in, with no rejoin: the lamp over the gate lights on the client.
+            ClientWait.until(
+                    context,
+                    "the gate's floodlight lit on the client and throwing its beam",
+                    client -> client.level != null
+                            && client.level.getBlockState(floodlight).getValue(TextureProperties.ACTIVE)
+                            && FloodlightBeams.beamAt(floodlight) != null);
             require(
                     singleplayer.getServer().computeOnServer(server -> dark(server) > 0),
                     "the light takes a while: some of the town is still out as the player leaves");
         }
+        BlockPos gate = floodlight;
         try (TestSingleplayerContext singleplayer = save.open()) {
             awaitTown(context, singleplayer, true);
             require(
@@ -96,11 +105,8 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     "the client sees the pump lit",
                     client -> client.level != null
                             && client.level.getBlockState(pump).getValue(TextureProperties.ACTIVE));
-            BlockPos floodlight = singleplayer.getServer().computeOnServer(TownPowerClientTest::gateFloodlight);
             ClientWait.until(
-                    context,
-                    "the gate's floodlight throwing its beam",
-                    client -> FloodlightBeams.beamAt(floodlight) != null);
+                    context, "the gate's floodlight throwing its beam", client -> FloodlightBeams.beamAt(gate) != null);
             // Power off again, as a new world is, for a measured lighting.
             // world-data: the test's own world, saved and reopened with the power off; no other test sees it
             singleplayer
@@ -135,10 +141,10 @@ public class TownPowerClientTest implements FabricClientGameTest {
         require(Charters.found(server, player(server).getUUID(), "Gate Crew").isEmpty(), "founding succeeds");
     }
 
-    /** Stands on the road in front of {@code target}, aims at it and presses the use key, as a player does. */
+    /** Stands west of {@code target}, where its front is, aims at it and presses the use key, as a player does. */
     private static void rightClick(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos target) {
-        Vec3 feet = new Vec3(target.getX() + 0.5, target.getY(), target.getZ() - 1.5);
+        Vec3 feet = new Vec3(target.getX() - 0.5, target.getY(), target.getZ() + 0.5);
         Aim aim = Aim.from(feet.add(0, 1.62, 0), Vec3.atCenterOf(target));
         singleplayer
                 .getServer()
