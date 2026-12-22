@@ -292,6 +292,8 @@ public final class TowJob {
     /** The line for where the tow has got to, to each member near who has not had it: tug, hook, then climb. */
     private static void teach(ServerLevel level, Charter charter, TowJobData.Job job, PodEntity wreck) {
         boolean towed = PodTowing.isTowed(wreck);
+        // entity-query: only picks which hint a member by the wreck reads. A miss says to bring a tug, which
+        // costs nobody anything
         boolean tugAtHand = PodTowing.tower(wreck).isPresent()
                 || !level.getEntitiesOfClass(
                                 PodEntity.class,

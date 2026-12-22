@@ -238,9 +238,9 @@ public class TowJobTest {
         });
     }
 
-    // Checks the fuel of the climb measured, with the way down and the level runs to and from the dig yard added: what
-    // went up also went down at no more than that, since the pilot only brakes, and a level second costs the moving
-    // rate.
+    // Checks the fuel of the climb measured, with the way down and the level runs to and from the dig yard added.
+    // What went up also went down at no more than that, since the pilot only brakes, and a level second costs the
+    // moving rate.
     private static void flew(GameTestHelper helper, PodEntity tug, float full) {
         PodStats stats = PodStats.of(tug);
         float climb = full - litres(tug);
