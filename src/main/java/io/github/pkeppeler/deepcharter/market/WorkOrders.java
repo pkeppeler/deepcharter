@@ -115,13 +115,14 @@ public final class WorkOrders {
         take(inventory, holds, order, amount);
         data.add(charter.id(), order, amount);
         if (completes) {
-            Charters.deposit(server, charter.id(), order.reward()).ifPresent(refusal -> {
+            Charters.sell(server, charter.id(), order.reward()).ifPresent(refusal -> {
                 DeepCharter.LOGGER.error(
                         "The reward of work order {} was checked and still refused ({}); the round is complete without it",
                         order,
                         refusal);
             });
             complete(server, order);
+            DebtNotices.tellRepaid(server, context.player(), charter);
         }
         context.player()
                 .sendOverlayMessage(

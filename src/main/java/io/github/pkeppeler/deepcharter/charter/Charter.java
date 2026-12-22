@@ -13,12 +13,13 @@ import net.minecraft.core.UUIDUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One charter: its name, who runs it, who is crew, who has applied, its account and its deepest point. Immutable: every change
+ * One charter: its name, who runs it, who is crew, who has applied, its account, what it owes the Company and its
+ * deepest point. Immutable: every change
  * returns a new charter, and the constructor rejects a state that cannot exist.
  *
  * <p>{@code crew} is every player on the charter except the Director, longest-serving first: a player joins at the end, so the
  * order is the seniority that decides who takes over when the Director leaves. A charter with no Director is dormant, and a
- * dormant charter has no crew and no applications. The account is never negative.
+ * dormant charter has no crew and no applications. Neither the account nor the debt is ever negative.
  *
  * <p>An {@code open} charter signs a player on as they ask; otherwise the Director approves each one. Applications
  * waiting when a charter opens are signed on as it does ({@link CharterData#setOpen}).
@@ -31,6 +32,8 @@ import org.jspecify.annotations.Nullable;
  * @param outpostsShared true when the charter's outposts are open to other charters (SPEC section 11); off for a new charter
  * @param open true when a player joins without the Director's approval; on for a new charter, off for one saved before
  *             version 4
+ * @param debt what the charter owes the Company, never negative; it stays with the charter whoever leaves, and
+ *             through dormancy
  */
 public record Charter(
         CharterId id,
@@ -42,7 +45,8 @@ public record Charter(
         long account,
         int deepestPoint,
         boolean outpostsShared,
-        boolean open) {
+        boolean open,
+        long debt) {
 
     /** The body of a saved charter. Invalid saved state decodes to an error, never to an exception. */
     public static final Codec<Charter> CODEC = RecordCodecBuilder.<Fields>create(instance -> instance.group(
@@ -61,7 +65,9 @@ public record Charter(
                             // Absent before version 3: an old charter keeps its outposts to itself.
                             Codec.BOOL.optionalFieldOf("outposts_shared", false).forGetter(Fields::outpostsShared),
                             // Absent before version 4: an old charter keeps asking for its Director's approval.
-                            Codec.BOOL.optionalFieldOf("open", false).forGetter(Fields::open))
+                            Codec.BOOL.optionalFieldOf("open", false).forGetter(Fields::open),
+                            // Absent before version 5: an old charter owes nothing.
+                            Codec.LONG.optionalFieldOf("debt", 0L).forGetter(Fields::debt))
                     .apply(instance, Fields::new))
             .flatXmap(Fields::toCharter, charter -> DataResult.success(Fields.of(charter)));
 
@@ -72,7 +78,7 @@ public record Charter(
         crew = List.copyOf(crew);
         applications = List.copyOf(applications);
         formerMembers = List.copyOf(formerMembers);
-        String problem = problem(director, crew, applications, formerMembers, account, deepestPoint);
+        String problem = problem(director, crew, applications, formerMembers, account, deepestPoint, debt);
         if (problem != null) {
             throw new IllegalArgumentException("charter " + name + ": " + problem);
         }
@@ -80,7 +86,7 @@ public record Charter(
 
     /** A new charter with its founder as Director and nothing else. */
     public static Charter founded(CharterId id, String name, UUID founder) {
-        return new Charter(id, name, Optional.of(founder), List.of(), List.of(), List.of(), 0, 0, false, true);
+        return new Charter(id, name, Optional.of(founder), List.of(), List.of(), List.of(), 0, 0, false, true, 0);
     }
 
     /** True when nobody is left to run the charter. Its account and progress are kept. */
@@ -125,21 +131,22 @@ public record Charter(
                 account,
                 deepestPoint,
                 outpostsShared,
-                open);
+                open,
+                debt);
     }
 
     public Charter withApplication(UUID applicant) {
         List<UUID> applied = new ArrayList<>(applications);
         applied.add(applicant);
         return new Charter(
-                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open);
+                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open, debt);
     }
 
     public Charter withoutApplication(UUID applicant) {
         List<UUID> applied = new ArrayList<>(applications);
         applied.remove(applicant);
         return new Charter(
-                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open);
+                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open, debt);
     }
 
     /** Signs the applicant on as the newest crew member and removes the application. */
@@ -156,7 +163,8 @@ public record Charter(
                 account,
                 deepestPoint,
                 outpostsShared,
-                open);
+                open,
+                debt);
     }
 
     /**
@@ -177,7 +185,8 @@ public record Charter(
                         account,
                         deepestPoint,
                         outpostsShared,
-                        open);
+                        open,
+                        debt);
             }
             return new Charter(
                     id,
@@ -189,7 +198,8 @@ public record Charter(
                     account,
                     deepestPoint,
                     outpostsShared,
-                    open);
+                    open,
+                    debt);
         }
         return new Charter(
                 id,
@@ -201,28 +211,75 @@ public record Charter(
                 account,
                 deepestPoint,
                 outpostsShared,
-                open);
+                open,
+                debt);
     }
 
     public Charter withAccount(long newAccount) {
         return new Charter(
-                id, name, director, crew, applications, formerMembers, newAccount, deepestPoint, outpostsShared, open);
+                id,
+                name,
+                director,
+                crew,
+                applications,
+                formerMembers,
+                newAccount,
+                deepestPoint,
+                outpostsShared,
+                open,
+                debt);
+    }
+
+    public Charter withDebt(long newDebt) {
+        return new Charter(
+                id,
+                name,
+                director,
+                crew,
+                applications,
+                formerMembers,
+                account,
+                deepestPoint,
+                outpostsShared,
+                open,
+                newDebt);
     }
 
     public Charter withDeepestPoint(int newDeepestPoint) {
         return new Charter(
-                id, name, director, crew, applications, formerMembers, account, newDeepestPoint, outpostsShared, open);
+                id,
+                name,
+                director,
+                crew,
+                applications,
+                formerMembers,
+                account,
+                newDeepestPoint,
+                outpostsShared,
+                open,
+                debt);
     }
 
     /** The charter with its outposts open to other charters ({@code true}) or kept to itself. */
     public Charter withOutpostsShared(boolean shared) {
-        return new Charter(id, name, director, crew, applications, formerMembers, account, deepestPoint, shared, open);
+        return new Charter(
+                id, name, director, crew, applications, formerMembers, account, deepestPoint, shared, open, debt);
     }
 
     /** The charter with approval off ({@code true}) or asking its Director to approve each player. */
     public Charter withOpen(boolean newOpen) {
         return new Charter(
-                id, name, director, crew, applications, formerMembers, account, deepestPoint, outpostsShared, newOpen);
+                id,
+                name,
+                director,
+                crew,
+                applications,
+                formerMembers,
+                account,
+                deepestPoint,
+                outpostsShared,
+                newOpen,
+                debt);
     }
 
     private static List<UUID> without(List<UUID> players, UUID player) {
@@ -243,7 +300,11 @@ public record Charter(
             List<UUID> applications,
             List<UUID> formerMembers,
             long account,
-            int deepestPoint) {
+            int deepestPoint,
+            long debt) {
+        if (debt < 0) {
+            return "the debt cannot be negative, got " + debt;
+        }
         if (account < 0) {
             return "the account cannot be negative, got " + account;
         }
@@ -279,7 +340,8 @@ public record Charter(
             long account,
             int deepestPoint,
             boolean outpostsShared,
-            boolean open) {
+            boolean open,
+            long debt) {
         static Fields of(Charter charter) {
             return new Fields(
                     charter.id,
@@ -291,11 +353,12 @@ public record Charter(
                     charter.account,
                     charter.deepestPoint,
                     charter.outpostsShared,
-                    charter.open);
+                    charter.open,
+                    charter.debt);
         }
 
         DataResult<Charter> toCharter() {
-            String problem = problem(director, crew, applications, formerMembers, account, deepestPoint);
+            String problem = problem(director, crew, applications, formerMembers, account, deepestPoint, debt);
             if (problem != null) {
                 return DataResult.error(() -> "charter " + name + ": " + problem);
             }
@@ -309,7 +372,8 @@ public record Charter(
                     account,
                     deepestPoint,
                     outpostsShared,
-                    open));
+                    open,
+                    debt));
         }
     }
 }

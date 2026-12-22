@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.repair;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -147,7 +148,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     public RepairStationScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.REPAIR_STATION.block().getDescriptionId()));
         this.view = view;
-        this.typewriter = typewriter(Component.translatable("screen.deepcharter.repair.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.repair.intro")),
+                new TypewriterSound());
         this.tab = playerId().map(id -> LAST_TAB.getOrDefault(id, Tab.REPAIRS)).orElse(Tab.REPAIRS);
         for (int i = 0; i < Tab.values().length; i++) {
             // A tab's scroll is asked only while that tab is shown, so it counts the rows the last layout built.

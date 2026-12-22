@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.market;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
@@ -113,8 +114,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     public OreProcessorScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
         this.view = view;
-        this.typewriter =
-                typewriter(Component.translatable("screen.deepcharter.processor.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.processor.intro")),
+                new TypewriterSound());
     }
 
     @Override

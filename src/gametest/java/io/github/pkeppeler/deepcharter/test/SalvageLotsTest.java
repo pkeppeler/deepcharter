@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
@@ -50,9 +49,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): what one player, a charter
- * and a group of six need from the crates, measured from the shipped recipes and the real loot table ({@link
- * BootstrapCost}); that a lot covers a player's Mole; that founding, joining, reviving and a login each
+ * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): that a group's lots hold what
+ * it crafts before its first dig, measured from the shipped recipes and the real loot table ({@link BootstrapCost});
+ * that founding, joining, reviving and a login each
  * grant one lot through their real events, and a second event none; that the real tick sets a queued patch down on yard
  * ground, moves one off the yard, and gives up one with no ground, telling its owner; and that unreadable lots never
  * throw. The worldgen count is {@link SalvageBootstrapTest}'s survey, which also checks the lots and the yard hold the
@@ -105,33 +104,11 @@ public class SalvageLotsTest {
     }
 
     /**
-     * A Mole: its four hangar parts, which repair the founding Mole or craft each other member's own (SPEC section 7).
+     * What the group crafts before its first dig: the terminals' parts and nothing for each player, as the Company
+     * issues the Mole (#2196) and sells the first upgrades (#2195).
      */
-    static Needs mole() {
-        Needs total = Needs.NONE;
-        for (Item part : HangarParts.ALL) {
-            total = total.plus(BootstrapCost.needs(BootstrapCost.path(part)));
-        }
-        return total;
-    }
-
-    /** Six players' own Moles. */
-    private static Needs players() {
-        Needs total = Needs.NONE;
-        for (int member = 0; member < GROUP; member++) {
-            total = total.plus(mole());
-        }
-        return total;
-    }
-
-    /** The group's need: the colony's terminals once and a {@link #mole} for each of six. */
     static Needs group() {
-        return terminals().plus(players());
-    }
-
-    /** The crates six players need for their own Moles alone, for 9 starts in 10. */
-    static int playersCrates(ServerLevel level) {
-        return BootstrapCost.crates(level, players()).ninetieth();
+        return terminals();
     }
 
     /** The crates the group needs, for 9 starts in 10, from the real loot table. */
@@ -140,27 +117,18 @@ public class SalvageLotsTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void aLotHoldsAPlayersMoleAndTheMeasureIsLogged(GameTestHelper helper) {
+    public void sixLotsHoldTheTerminalsAndTheMeasureIsLogged(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Spread terminals = BootstrapCost.crates(level, terminals());
-        Spread mole = BootstrapCost.crates(level, mole());
-        Spread charter = BootstrapCost.crates(level, terminals().plus(mole()));
         Spread group = BootstrapCost.crates(level, group());
-        LOGGER.info("[salvage-lots] needs: terminals {}, a Mole {}", terminals(), mole());
-        LOGGER.info(
-                "[salvage-lots] crates: the terminals {}; a Mole {}; one charter's terminals, Mole {}; {} players {}",
-                terminals,
-                mole,
-                charter,
-                GROUP,
-                group);
-        int lot = SurfaceTuning.DEFAULT.lotCrates();
-        if (lot < mole.ninetieth()) {
+        int lots = GROUP * SurfaceTuning.DEFAULT.lotCrates();
+        LOGGER.info("[salvage-lots] needs: terminals {}; crates: {}; {} lots hold {}", group(), group, GROUP, lots);
+        if (lots < group.ninetieth()) {
             throw failure(
                     helper,
-                    "a lot of %s crates holds a Mole for fewer than 9 players in 10: it takes %s",
-                    lot,
-                    mole.ninetieth());
+                    "%s lots hold the terminals for fewer than 9 starts in 10: %s crates, it takes %s",
+                    GROUP,
+                    lots,
+                    group.ninetieth());
         }
         helper.succeed();
     }

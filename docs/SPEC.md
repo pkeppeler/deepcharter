@@ -128,7 +128,7 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 
 - It fails if a new player is not on their first real dive by minute 20. The server logs the play time to each of these, per player (#2199).
 - **Pod before town**, after about three minutes on foot. A new player first spawns at the road head (#2201); respawn stays the Continuity Office.
-- **Each player is issued a Mole** (#2196; section 7, Getting more pods), nearly dry: the hauler's can brings it to one tank. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
+- **Each player is issued a Mole** (#2196; section 7, Getting more pods), nearly dry at the motor pool (#2201): the hauler's can brings it to one tank. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
 - **Money:** a Mole and one tank of fuel at the start, no cash. The first haul always covers the scanner, then an upgrade every one or two dives for the first hour.
 - **Hal guides the player on the pod radio** from the first boarding (#2203).
 - **The first tow is a paid job** (#2204): a wrecked Mole in the middle of layer 1 holds the Pay Office's fuse.
@@ -141,13 +141,13 @@ Today's opening, which the plan above replaces. The salvage, stalks and crafting
 - Start from the colony's salvage and fungal "wood". This replaces "start like normal Minecraft" on the user's art direction ([art direction](design/art-direction.md) section 11, decided with the user on 2026-10-08, issue #225, PR #234; built in [#245](https://github.com/pkeppeler/deepcharter/issues/245)). Salvage crates supply wood, cloth and scrap (scrap iron and scrap copper, melted in a furnace) and redstone. They are littered round the colony within a set block radius, not only at it (none stand on the pad or its margin): the radius is one number, `min_inclusive` and `max_exclusive` of `data/deepcharter/worldgen/density_function/surface/yard.json`: a ring from 100 to 160 blocks, which starts past the colony's pad and its graded margin. Hardy alien fungal stalks on crater floors, in patches among the crates, and in the caves of layer 1, are gatherable stand-ins for trees: a stalk presses into four planks, burns, and chars to charcoal. A new player reaches tools, a light and the first terminal repair with no tree and no ore.
 - The first scanner is bought, not crafted: the first haul pays for tier 1 at the upgrade terminal (section 7, Scanner; [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md)). The handbook asks for it in chapter 6, Seeing Below.
 - Today, repair the colony's terminals one by one (fuel pump, then ore processor, then upgrade terminal, and so on). Each is a crafting goal; the employer gets in touch as they come back online. Planned (#2198): one gate fuse replaces this.
-- Today the first charter also repairs the founding pod (the Mole) in the colony hangar. Every other member crafts their own Mole from four parts at the hangar console, one each (section 7, Getting more pods). Planned (#2196): each player is issued a Mole instead.
+- Each player is issued a Mole, free, in the colony hangar (#2196; section 7, Getting more pods). The first one issued in a world is the hangar's derelict, MOLE-0001.
 
 ### Economy
 
-Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The bootstrap still comes before it until #2196 and #2198 land. Crafting remains for tools, building and outposts.
+Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The terminals' repair still comes before it until #2198 lands. Crafting remains for tools, building and outposts.
 
-- **Debt, planned (#2196):** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always available on credit, whatever is owed. Nothing else sells on credit.
+- **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
 
 - **Ore:** a physical, heavy, non-stacking item. Carrying it on foot slows you sharply, so the pod is the hauler. Ore can be stored, handed over and sold at terminals.
 - **Cargo:** the cargo bay has a set number of slots. Weight reduces lift; too heavy to take off means dumping ore.
@@ -263,7 +263,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 | # | Chassis | Seats | Where it comes from | Built for, and leaning |
 |---|---------|-------|---------------------|------------------------|
-| 1 | Mole | 1 | Issued to each player, free (planned, #2196). Today: the founding pod is repaired in the colony hangar by the first charter, and every other member crafts one from four parts | Layers 1–2 |
+| 1 | Mole | 1 | Issued to each player, free | Layers 1–2 |
 | 2 | Prospector | 2 | Wreck in layer 2, at the end of onboarding | Up to layer 3. The first crew seat (navigator) |
 | 3 | Badger | 2–3 | Wreck in layer 3 or 4 | Up to layer 4. Adds the operator seat; leans toward the drill |
 | 4 | Hauler | 3 | Wreck in layer 4 or 5 | Up to layer 5. Leans toward cargo |
@@ -271,7 +271,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 | 6 | Behemoth | 4–6 | Wreck in layer 7 | Everything below. Anchor mode |
 
 - **A ladder with leanings:** each chassis is generally better than the one before, but each leans somewhere, so older chassis keep a job in a fleet: the old Hauler becomes the tender pod, the old Prospector the spotter.
-- **Mole:** the first pod, capped for layers 1–2. Today it is the founding pod or one a member crafts; planned (#2196), every player is issued one, and the first issued in a world is MOLE-0001.
+- **Mole:** the first pod, capped for layers 1–2. Every player is issued one, and the first issued in a world is MOLE-0001.
 - **Anchor mode (Behemoth):** parked and anchored, it unfolds into a small walkable temporary outpost (beds, storage, one terminal) and packs up to move. Walking only while anchored.
 
 ### Components
@@ -284,15 +284,13 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 ### Getting more pods
 
-- **One issued Mole each, planned (#2196):** each player gets one Mole, free, with no parts to craft, and the four hangar parts and their recipes go. It stands in the hangar bay when the player is on a charter (the motor pool once the road exists, #2201). The one place a player stays.
-- **Today, one crafted Mole each:** every charter member can craft one base Mole, from the four crafted hangar parts (the bootstrap tier: iron, copper and redstone), at the hangar console. A crafted Mole pays no registration fee and needs no catalyst. The founding pod counts as its founder's one Mole. There is no refurbished Mole to buy.
-- **Towing is the way back from a wreck, and it is meant to be the best way (planned, #2196):** a wreck towed home restores for $100. Giving one up costs far more (Write-off, below). Giving up means writing off a wreck left behind: one towed home and scrapped keeps its parts and hold.
-- **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. Today only the wreck frees the place: towed home and restored or scrapped at the hangar. Nothing scraps a wreck from afar, so money cannot buy a way out of a rescue. Planned (#2196): a write-off frees the place at once, for debt.
+- **One issued Mole each:** each player gets one Mole, free, with no parts to craft. It is put in the hangar bay while the player is on a charter and in town (the motor pool once the road exists, #2201). The one place a player stays: leaving, rejoining or founding a charter issues no second one, and the Mole goes with its owner to the charter they are on.
+- **Towing is the way back from a wreck, and it is meant to be the best way:** a wreck towed home restores for $100. Giving one up costs far more (Write-off, below). Giving up means writing off a wreck left behind: one towed home and scrapped keeps its parts and hold.
+- **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. The wreck frees the place when it is towed home and restored or scrapped at the hangar, or written off from anywhere for debt. Nothing scraps a wreck from afar.
 - **The wreck keeps what was in it:** the fitted upgrades and the hold's ore stay in the wreck, and what each crew member carried moves into the wreck with them, so it is not lost to a fall or a fire; it goes back to the player who carried it, or to the Mole's owner if they are away. A new Mole starts bare, so recovering a wreck is worth more than replacing it.
-- **Write-off, planned (#2196):** giving a wreck up has no wait. It adds $2,000 to the charter's debt (section 4; its cash is not touched), destroys the wreck with its parts and cargo, and issues a bare Mole at once. A Mole that still works cannot be written off. Scrapping a wreck at the console and taking a new Mole costs no less than a restore.
-- **Write-off today:** for a wreck that cannot be reached (lava, the void), the hangar console can write it off. It costs a lot, charged to the charter's account. One in-game day (20 minutes of real time) after you confirm it, the place is freed and the wreck is destroyed with its parts and cargo. A Mole that still works cannot be written off.
+- **Write-off:** giving a wreck up has no wait. It adds $2,000 to the charter's debt (section 4; its cash is not touched), destroys the wreck with its parts and cargo, and issues a bare Mole at once. A Mole that still works cannot be written off. Scrapping a wreck at the console and taking a new Mole costs no less than a restore.
 - **No wreck decay:** a wreck stays until someone restores, scraps or writes it off.
-- **Rescue tug:** the hangar console sells a one-use tug for about a Mole restore's price: a tiny pod with one seat and no drill that tows only a wreck, never a pod that still works. It burns fuel as any pod does and strands when it runs dry. Its one kind of part is a fuel tank, in the Mole's tiers: a stock tug reaches the upper layers, a bigger tank deeper. Each member has one tug out at a time. Docking at the hangar uses it up; a wrecked tug is lost, leaves no wreck and never holds a Mole place ([#1627](https://github.com/pkeppeler/deepcharter/issues/1627), [ADR 0129](adr/0129-the-rescue-tug-is-a-one-use-pod-for-one-that-tows-only-a-wreck.md), user decisions of 2026-11-27 and 2026-11-30). Planned (#2196): it comes with a tow cable aboard, and sells on credit (section 4, Debt).
+- **Rescue tug:** the hangar console sells a one-use tug for about a Mole restore's price: a tiny pod with one seat and no drill that tows only a wreck, never a pod that still works. It burns fuel as any pod does and strands when it runs dry. Its one kind of part is a fuel tank, in the Mole's tiers: a stock tug reaches the upper layers, a bigger tank deeper. Each member has one tug out at a time. Docking at the hangar uses it up; a wrecked tug is lost, leaves no wreck and never holds a Mole place ([#1627](https://github.com/pkeppeler/deepcharter/issues/1627), [ADR 0129](adr/0129-the-rescue-tug-is-a-one-use-pod-for-one-that-tows-only-a-wreck.md), user decisions of 2026-11-27 and 2026-11-30). It comes with a tow cable aboard, and sells on debt (section 4).
 - **Wrecks:** more chassis come from salvaging wrecks in specific layers (see the chassis table). Tow one home and pay to restore it: fees still apply to wreck chassis (money, and catalysts for every chassis after the Mole: restoring a Mole wreck takes money only, and a Prospector takes $2,500 and one Einsteinium, which each wreck bay's locker holds and the repair station sells; #1609, #1679).
 - Each pod buys its own components.
 - Together these keep a free Mole from being a cheap deep miner: an issued or crafted Mole is a capped Mole, a shallow helper, and the chassis above it come only from wrecks.

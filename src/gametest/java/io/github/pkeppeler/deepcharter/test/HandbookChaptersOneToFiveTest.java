@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -860,8 +861,8 @@ public class HandbookChaptersOneToFiveTest {
                         expectCompleted(helper, server, "chapter 2", both, through(2));
                         expectRoadAt(helper, server, second, 2);
 
-                        // Chapter 3: the Mole is repaired at the hangar console, then boarded.
-                        repair(helper, second, terminal, HangarTerminal.TYPE);
+                        // Chapter 3: the Company issues the Mole, then it is boarded.
+                        HangarEvents.ISSUED.invoker().onIssued(server, second, helper.spawn(PodRegistry.POD, 2, 1, 2));
                         expectCompleted(
                                 helper,
                                 server,
@@ -1150,7 +1151,7 @@ public class HandbookChaptersOneToFiveTest {
                         OreProcessor.SELL_CARGO,
                         OreProcessor.SELL_INVENTORY,
                         UpgradeTerminal.BUY,
-                        HangarTerminal.ASSEMBLE_MOLE)) {
+                        HangarTerminal.TAKE_MOLE)) {
                     TerminalEvents.ACTED.invoker().onActed(server, type, drifter.player(), action);
                 }
             }
@@ -1261,7 +1262,7 @@ public class HandbookChaptersOneToFiveTest {
                             OreProcessor.SELL_CARGO,
                             OreProcessor.SELL_INVENTORY,
                             UpgradeTerminal.BUY,
-                            HangarTerminal.ASSEMBLE_MOLE)) {
+                            HangarTerminal.TAKE_MOLE)) {
                         TerminalEvents.ACTED.invoker().onActed(server, type, pilot.player(), action);
                     }
                 }
@@ -1367,11 +1368,11 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * A charter that came after the founding charter repairs no Mole: it assembles one at the hangar from four parts,
-     * and the assembly completes "Repair the Mole".
+     * A member of a charter that came after the founding charter has no Mole on record yet: taking one at the hangar
+     * completes "Get your Mole".
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aLateCharterCompletesRepairTheMoleByAssemblingOneAtTheHangar(GameTestHelper helper) {
+    public void aLateCharterCompletesGetYourMoleByTakingOneAtTheHangar(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .orElseThrow(() -> helper.assertionException("the colony was not built when the server started"));
@@ -1399,10 +1400,6 @@ public class HandbookChaptersOneToFiveTest {
                                     .isPresent()) {
                                 throw helper.assertionException("depositing should succeed");
                             }
-                            for (Item part : HangarTerminal.TYPE.parts()) {
-                                RepairState.get(server).insert(HangarTerminal.TYPE, part);
-                                buyer.player().getInventory().add(new ItemStack(part));
-                            }
                             BlockPos console = helper.absolutePos(TERMINAL);
                             helper.getLevel()
                                     .setBlock(
@@ -1412,13 +1409,12 @@ public class HandbookChaptersOneToFiveTest {
                                     helper, server, "joining late", List.of(buyer.player()), signedOn(Set.of()));
                             expectDone(
                                     helper,
-                                    Terminals.act(
-                                            buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE, new CompoundTag()),
-                                    "assembling a Mole");
+                                    Terminals.act(buyer.player(), console, HangarTerminal.TAKE_MOLE, new CompoundTag()),
+                                    "taking a Mole");
                             expectCompleted(
                                     helper,
                                     server,
-                                    "assembling a Mole",
+                                    "taking a Mole",
                                     List.of(buyer.player()),
                                     signedOn(Set.of(directive("meet_the_mole", "repair_mole"))));
                             helper.succeed();

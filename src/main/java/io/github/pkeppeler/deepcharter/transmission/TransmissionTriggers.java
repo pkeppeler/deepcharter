@@ -3,8 +3,6 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.hangar.Hangar;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -25,9 +23,7 @@ import net.minecraft.world.entity.Entity;
  *   <li>a charter founded: T01, then the repairs the world has fired ({@link Transmissions#replayTo});
  *   <li>a colony terminal repaired: T02 for the fuel pump, T03 for the ore processor, T04 for the upgrade terminal, T05 for any
  *       other;
- *   <li>a Mole assembled at the hangar: T06, which the hangar also fires when it hands the founding Mole to the charter
- * that repaired the
- *       hangar console;
+ *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
  *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
  * </ul>
  *
@@ -54,24 +50,9 @@ public final class TransmissionTriggers {
         Transmissions.replayTo(server, data, charter.id());
     }
 
-    /**
-     * A terminal repaired by {@code charter}: the transmission of that terminal. The hangar console's is the hangar's to fire, once the
-     * founding Mole it repairs is the charter's.
-     */
+    /** A terminal repaired by {@code charter}: the transmission of that terminal. */
     public static void onRepaired(MinecraftServer server, TerminalType type, Charter charter) {
-        if (type != HangarTerminal.TYPE) {
-            Transmissions.fire(server, charter.id(), REPAIRS.getOrDefault(type, FURTHER_REPAIR));
-        }
-    }
-
-    /**
-     * A terminal action that took effect: assembling a Mole is how a charter after the first gets its Mole, and T06.
-     */
-    public static void onActed(MinecraftServer server, TerminalType type, ServerPlayer player, Identifier action) {
-        if (type == HangarTerminal.TYPE && action.equals(HangarTerminal.ASSEMBLE_MOLE)) {
-            Charters.readableCharterOf(server, player.getUUID())
-                    .ifPresent(charter -> Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION));
-        }
+        Transmissions.fire(server, charter.id(), REPAIRS.getOrDefault(type, FURTHER_REPAIR));
     }
 
     /** A descent fires the transmissions of the breach into the layer, and the climb out into the surface fires those of the surface. Another ascent fires nothing. */

@@ -12,7 +12,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueToggleButton;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetOpener;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -56,7 +56,7 @@ import org.lwjgl.sdl.SDLKeyboard;
  * one screen to the next.
  */
 public class CatalogueToggleClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
+    private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
 
     /** The game's left button: what a vanilla button and the catalogue's panels answer to. */
     private static final int LEFT_MOUSE = InputConstants.MOUSE_BUTTON_LEFT;
@@ -401,14 +401,14 @@ public class CatalogueToggleClientTest implements FabricClientGameTest {
     private static void lookingAnItemUpBringsHiddenPanelsBack(ClientGameTestContext context) {
         CatalogueScene.openInventory(context);
         setHidden(context, true);
-        context.runOnClient(client -> CatalogueScreens.open(DRILL));
+        context.runOnClient(client -> CatalogueScreens.open(MOTOR));
         context.waitTicks(1);
         CataloguePanel panel = CatalogueScene.panel(context);
         require(!hidden(context), "asking for an item's recipe brings the hidden panels back");
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());
         require(
-                lookup != null && lookup.item() == DRILL && lookup.mode() == CatalogueState.Mode.RECIPES,
+                lookup != null && lookup.item() == MOTOR && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "and shows that recipe, got " + lookup);
         require(context.computeOnClient(client -> panel.showsRecipePanel()), "the recipe panel is out");
         context.runOnClient(client -> panel.state().clear());
@@ -419,12 +419,12 @@ public class CatalogueToggleClientTest implements FabricClientGameTest {
         CataloguePanel panel = CatalogueScene.panel(context);
         setHidden(context, true);
         try {
-            context.runOnClient(client -> SpecSheetOpener.show(DRILL));
+            context.runOnClient(client -> SpecSheetOpener.show(MOTOR));
             context.waitTicks(2);
             require(
-                    context.computeOnClient(client -> panel.sheetItem()) == DRILL,
+                    context.computeOnClient(client -> panel.sheetItem()) == MOTOR,
                     "a spec sheet opens over the hidden panels");
-            String title = DRILL.getDefaultInstance().getHoverName().getString().toUpperCase(Locale.ROOT);
+            String title = MOTOR.getDefaultInstance().getHoverName().getString().toUpperCase(Locale.ROOT);
             require(
                     context.computeOnClient(client -> DrawnText.of(shown(client)).stream()
                                     .anyMatch(drawn -> drawn.text().equals(title)))

@@ -162,7 +162,7 @@ Dates are Colony Years (CY). Now is CY 61.
 - **The Founder statue** stands in the square (section 4).
 - **The Continuity Office** is the colony's respawn point. *"Accidents happen! The Continuity Plan returns you to work at no cost to you."*
 - **The chapel** is small, with no denomination and one candle. It is never explained.
-- **The hangar** holds the founding Mole, MOLE-0001. (Planned, #2196: every player is issued a Mole, no charter repairs this one, and MOLE-0001 goes to the first player issued a Mole in a world.)
+- **The hangar** holds MOLE-0001. (Every player is issued a Mole, no charter repairs this one, and MOLE-0001 goes to the first player issued a Mole in a world.)
 - **The records board** (proposal): a *Continuity Events* column (deaths), and after the finale, each charter's entry shows a lamp (renounced) or a bronze mask (Chairman).
 
 ### The opening: the Haul Road and the dark town

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.hangar;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -215,6 +216,9 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, left, y + GAP, tuning.phosphorColor());
         accountY = y + GAP;
+        AccountText.debtLine()
+                .ifPresent(debt -> CrtDraw.glowText(
+                        graphics, font, debt.getString(), left, accountY + lineHeight, tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }
@@ -240,6 +244,12 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
             y += font.lineHeight + CrtTuning.current().lineSpacing();
         }
         readouts.add(new AboutTip.Rect(contentLeft(MARGIN), accountY, contentWidth(MARGIN), font.lineHeight));
+        AccountText.debtLine()
+                .ifPresent(debt -> readouts.add(new AboutTip.Rect(
+                        contentLeft(MARGIN),
+                        accountY + font.lineHeight + CrtTuning.current().lineSpacing(),
+                        contentWidth(MARGIN),
+                        font.lineHeight)));
         return readouts;
     }
 }

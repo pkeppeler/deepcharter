@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -25,7 +24,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -44,7 +42,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -113,7 +110,7 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             screenshot(context, "hangar-console-sells-a-tug");
             long price = HangarTuning.DEFAULT.tugPrice();
-            String tugLabel = "RESCUE TUG: $" + Money.format(price);
+            String tugLabel = "TUG: $" + Money.format(price);
             // At the smallest GUI, 320 by 240, with the pointer on the tug's row: its tip says what a tug is.
             HangarScreen shown = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             context.runOnClient(client -> shown.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
@@ -422,7 +419,9 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
             long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(
+                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money()));
             await(
                     context,
                     singleplayer,
@@ -435,7 +434,7 @@ public class RescueTugScenario extends EvidenceScenario {
         }
     }
 
-    /** The player founds a charter with money, the console is repaired, and the player stands by it. */
+    /** The player founds a charter with money, and the player stands by the console. */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), "Tug Charter").isPresent()) {
@@ -456,15 +455,9 @@ public class RescueTugScenario extends EvidenceScenario {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule advance_time false");
         BlockPos console = HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
-        // The player stands at the console first: a part goes in only within a terminal's reach.
+        // The player stands at the console, where the tug is bought.
         Vec3 at = Vec3.atBottomCenterOf(console.west(2));
         player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 90f, 0f, true);
-        for (Item part : HangarParts.ALL) {
-            player.getInventory().add(new ItemStack(part));
-            TerminalParts.insert(player, console, part).ifPresent(refusal -> {
-                throw new AssertionError("inserting " + part + ": " + refusal);
-            });
-        }
         return console;
     }
 

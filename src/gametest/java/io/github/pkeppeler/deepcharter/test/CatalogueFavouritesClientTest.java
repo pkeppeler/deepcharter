@@ -13,7 +13,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -50,7 +50,7 @@ import net.minecraft.world.item.Items;
  * file at once, read back from disk the way {@link CatalogueFavourites} keeps it.
  */
 public class CatalogueFavouritesClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
+    private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -204,17 +204,17 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
     private static void theKeyAndTheStarToggleAndPersist(ClientGameTestContext context, UUID player) {
         CataloguePanel panel = CatalogueScene.panel(context);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
         RealInput.key(context, InputConstants.KEY_A, 0);
-        require(onDisk(context, player).equals(List.of(DRILL)), "A on a hovered cell stars it, on disk at once");
+        require(onDisk(context, player).equals(List.of(MOTOR)), "A on a hovered cell stars it, on disk at once");
         CatalogueScene.parkCursor(context, layout);
         require(
                 textIn(drawn(context, screen(context)), row(layout)).isEmpty(),
                 "with a favourite the hint gives way to its cell");
         require(starsIn(context, row(layout)).isEmpty(), "and its star with it");
 
-        // The recipe console of the drill head: its star is full while the item is a favourite.
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        // The recipe console of the pump motor: its star is full while the item is a favourite.
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         Rect star = layout.card().star();
         require(
@@ -232,7 +232,7 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
                 "the click on the star leaves the recipe shown");
 
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
-        require(onDisk(context, player).equals(List.of(DRILL)), "a second click stars it again, on disk");
+        require(onDisk(context, player).equals(List.of(MOTOR)), "a second click stars it again, on disk");
         require(
                 starsIn(context, star).equals(List.of(CatalogueLook.STAR)),
                 "and the star is full again, drew " + starsIn(context, star));
@@ -292,7 +292,7 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
     /** The recipe console a chest's R opens has the star too, and a click on it stars the item and takes the star off. */
     private static void theChestConsolesStarToggles(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID player) {
-        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(DRILL)));
+        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(MOTOR)));
         CatalogueScene.hover(
                 context,
                 CatalogueScene.slotCell(
@@ -307,7 +307,7 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
                 "the chest's console shows a hollow star, drew " + starsIn(context, star));
         CatalogueScene.hover(context, star);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
-        require(onDisk(context, player).equals(List.of(DRILL)), "a click on its star stars the drill head, on disk");
+        require(onDisk(context, player).equals(List.of(MOTOR)), "a click on its star stars the pump motor, on disk");
         require(
                 starsIn(context, star).equals(List.of(CatalogueLook.STAR)),
                 "and the star is full, drew " + starsIn(context, star));

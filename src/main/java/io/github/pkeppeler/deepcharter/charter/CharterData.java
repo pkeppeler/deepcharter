@@ -32,21 +32,25 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 4 adds whether a charter is open, joined without approval (#2197). 3 adds whether its outposts are open to other
-     * charters (#752). 2 adds its former members (#168). Versions 1 to 3 are still read: their charters start with no
-     * former members (before 2), with their outposts closed (before 3) and asking for approval.
+     * 5 adds what it owes the Company (#2196). 4 adds whether a charter is open, joined without approval (#2197). 3
+     * adds whether its outposts are open to other charters (#752). 2 adds its former members (#168). Versions 1 to 4
+     * are still read: their charters start with no former members (before 2), with their outposts closed (before 3) and
+     * asking for approval.
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private static final int FIRST_VERSION = 1;
     private static final int SECOND_VERSION = 2;
     private static final int THIRD_VERSION = 3;
+    private static final int FOURTH_VERSION = 4;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "charters");
     private static final MapCodec<List<Charter>> BODY = Charter.CODEC.listOf().fieldOf("charters");
-    // Older versions have the same body minus the fields added since ("former_members", "outposts_shared", "open"):
-    // Charter.CODEC reads each as empty or false, so the one body codec reads them all.
-    private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY));
+    // Older versions have the same body minus the fields added since ("former_members", "outposts_shared", "open",
+    // "debt"): Charter.CODEC reads each as empty or false, so the one body codec reads them all.
+    private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            BODY,
+            Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY, FOURTH_VERSION, BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<CharterData> CODEC = VERSIONED_CODEC.xmap(CharterData::new, CharterData::versioned);
@@ -224,6 +228,10 @@ public final class CharterData extends SavedData {
     public Optional<CharterRefusal> leave(UUID player) {
         Optional<Charter> charter = charterOf(player);
         if (charter.isPresent()) {
+            // The last member of a charter that owes cannot walk away from the debt (#2196).
+            if (charter.get().debt() > 0 && charter.get().roster().size() == 1) {
+                return Optional.of(CharterRefusal.OWES_DEBT);
+            }
             replace(charter.get().withoutPlayer(player));
             return Optional.empty();
         }
@@ -257,6 +265,50 @@ public final class CharterData extends SavedData {
             return Optional.of(CharterRefusal.INSUFFICIENT_FUNDS);
         }
         return change(id, found -> found.withAccount(found.account() - amount));
+    }
+
+    /**
+     * Takes {@code amount}, which must be positive, from the account, and puts what the account cannot cover on the
+     * charter's debt to the Company (#2196). Never refused for want of money.
+     */
+    public Optional<CharterRefusal> spendOnDebt(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        return change(id, found -> {
+            long paid = Math.min(found.account(), amount);
+            return found.withAccount(found.account() - paid).withDebt(Math.addExact(found.debt(), amount - paid));
+        });
+    }
+
+    /** Adds {@code amount}, which must be positive, to the charter's debt, and leaves its account alone (#2196). */
+    public Optional<CharterRefusal> borrow(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        return change(id, found -> found.withDebt(Math.addExact(found.debt(), amount)));
+    }
+
+    /**
+     * Credits a sale of {@code amount}, which must be positive: half of it, rounded up, pays the debt until the debt is
+     * clear, and the rest goes to the account.
+     */
+    public Optional<CharterRefusal> sell(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        long half = (amount + 1) / 2;
+        Optional<Charter> charter = find(id);
+        if (charter.isPresent()) {
+            long toAccount = amount - Math.min(charter.get().debt(), half);
+            if (charter.get().account() > Long.MAX_VALUE - toAccount) {
+                return Optional.of(CharterRefusal.ACCOUNT_FULL);
+            }
+        }
+        return change(id, found -> {
+            long toDebt = Math.min(found.debt(), half);
+            return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
+        });
     }
 
     /** Raises the deepest point to {@code depth} if that is deeper than the record. A shallower depth changes nothing. */

@@ -13,7 +13,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleSc
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -38,14 +38,14 @@ import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 /**
  * Client GameTest for #1378: the recipe console's total materials. The switch first: M shows them for the recipe shown, and any other
  * lookup (another item, back, put away) shows the recipe again. Then the real game, holding two iron and two copper and knowing only the
- * {@link CatalogueFixtures}: M on the drill head's recipe lists raw iron and redstone short (the iron it lacks smelted from raw iron, the
- * two it holds taken), then the iron and the copper it holds; a row is an item R looks up; M again shows the recipe. The hub, all held,
- * says so, and follows the inventory as the server changes it; an item with no known recipe has nothing to break down; seven materials scroll under the wheel; and a chest's console has M
- * too.
+ * {@link CatalogueFixtures}: M on the pump motor's recipe lists raw iron and redstone short (the iron it lacks smelted
+ * from raw iron, the two it holds taken), then the iron and the copper it holds; a row is an item R looks up; M again
+ * shows the recipe. The valve, all held, says so, and follows the inventory as the server changes it; an item with no
+ * known recipe has nothing to break down; seven materials scroll under the wheel; and a chest's console has M too.
  */
 public class CatalogueMaterialsClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
-    private static final Item HUB = HangarParts.ROTOR_HUB;
+    private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
+    private static final Item VALVE = TerminalParts.FUEL_VALVE;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -71,12 +71,12 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         CatalogueState state = new CatalogueState();
         state.toggleMaterials(catalogue);
         require(!state.materials(), "with nothing looked up there is nothing to switch");
-        state.look(catalogue, DRILL, Mode.RECIPES);
+        state.look(catalogue, MOTOR, Mode.RECIPES);
         state.toggleMaterials(catalogue);
         require(state.materials(), "M shows the total materials");
-        state.look(catalogue, DRILL, Mode.RECIPES);
+        state.look(catalogue, MOTOR, Mode.RECIPES);
         require(state.materials(), "R again on the item shown steps to its next recipe and keeps the materials shown");
-        state.look(catalogue, HUB, Mode.RECIPES);
+        state.look(catalogue, VALVE, Mode.RECIPES);
         require(!state.materials(), "another item shows its recipe");
         state.toggleMaterials(catalogue);
         require(state.canGoBack(), "there is a recipe to go back to");
@@ -85,7 +85,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         state.toggleMaterials(catalogue);
         state.clear();
         require(!state.materials(), "putting the console away shows the recipe next time");
-        state.look(catalogue, DRILL, Mode.RECIPES);
+        state.look(catalogue, MOTOR, Mode.RECIPES);
         state.toggleMaterials(catalogue);
         state.toggleMaterials(catalogue);
         require(!state.materials(), "M again shows the recipe");
@@ -124,9 +124,9 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
     private static void mShowsTheTotalMaterials(ClientGameTestContext context, CataloguePanel panel) {
         Screen screen = screen(context);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        CatalogueScene.pressOn(context, panel, DRILL, InputConstants.KEY_R);
+        CatalogueScene.pressOn(context, panel, MOTOR, InputConstants.KEY_R);
         CatalogueScene.parkCursor(context, layout);
-        require(find(drawn(context, screen), "CRAFTING TABLE").isPresent(), "the drill head's recipe is shown first");
+        require(find(drawn(context, screen), "CRAFTING TABLE").isPresent(), "the pump motor's recipe is shown first");
         RealInput.key(context, InputConstants.KEY_M, 0);
         require(context.computeOnClient(client -> panel.state().materials()), "M switches to the total materials");
 
@@ -138,7 +138,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         List<String> rows = List.of("0/4", "0/1", "2/2", "2/1");
         int lastY = Integer.MIN_VALUE;
         for (String row : rows) {
-            Drawn figures = requireDrawn(drawn, row, "the materials of the drill head, have/need");
+            Drawn figures = requireDrawn(drawn, row, "the materials of the pump motor, have/need");
             require(figures.box().y() > lastY, "the rows stand in the order " + rows + ", '" + row + "' is out of it");
             require(inside(figures, layout.recipeGlass()), "'" + row + "' is on the recipe console's glass");
             lastY = figures.box().y();
@@ -157,14 +157,14 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         require(requireDrawn(drawn, "2/2", "the iron").color() == dim, "what is held is dim");
         require(find(drawn, "-0").isEmpty(), "nothing held is drawn short");
 
-        // The drill head has two recipes; the wheel scrolls its materials and does not step to the other recipe.
+        // The pump motor has two recipes; the wheel scrolls its materials and does not step to the other recipe.
         int index = context.computeOnClient(
                 client -> Objects.requireNonNull(panel.state().lookup()).index());
         require(
                 context.computeOnClient(
                                 client -> panel.state().found(panel.catalogue()).size())
                         > 1,
-                "the drill head has more than one recipe to step to");
+                "the pump motor has more than one recipe to step to");
         CatalogueScene.hover(context, CatalogueScene.consoleHeading(layout));
         RealInput.scroll(context, -1);
         require(
@@ -186,7 +186,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         CatalogueScene.parkCursor(context, layout);
         RealInput.key(context, InputConstants.KEY_BACKSPACE, 0);
         RealInput.key(context, InputConstants.KEY_M, 0);
-        requireDrawn(drawn(context, screen), "TOTAL MATERIALS", "back on the drill head, M shows the materials again");
+        requireDrawn(drawn(context, screen), "TOTAL MATERIALS", "back on the pump motor, M shows the materials again");
         RealInput.key(context, InputConstants.KEY_M, 0);
         List<Drawn> recipe = drawn(context, screen);
         requireDrawn(recipe, "CRAFTING TABLE", "M again shows the recipe");
@@ -195,11 +195,11 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
 
     private static void everythingHeldIsSaid(ClientGameTestContext context, CataloguePanel panel) {
         Screen screen = screen(context);
-        CatalogueScene.pressOn(context, panel, HUB, InputConstants.KEY_R);
+        CatalogueScene.pressOn(context, panel, VALVE, InputConstants.KEY_R);
         CatalogueScene.parkCursor(context, CatalogueScene.layout(context, panel));
         RealInput.key(context, InputConstants.KEY_M, 0);
         List<Drawn> drawn = drawn(context, screen);
-        requireDrawn(drawn, "YOU HAVE IT ALL", "a hub from one iron and two copper, holding two of each");
+        requireDrawn(drawn, "YOU HAVE IT ALL", "a valve from one iron and two copper, holding two of each");
         require(find(drawn, "TOTAL MATERIALS").isEmpty(), "the heading says it instead");
         requireDrawn(drawn, "2/1", "the iron");
         requireDrawn(drawn, "2/2", "the copper");
@@ -207,9 +207,9 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * With the hub's materials showing, what the server takes and gives back redraws them without M: the tree is built again when the
-     * stock changes. Copper teaches nothing new here (the server taught it already), so the catalogue stays the one the tree was built
-     * from and only the stock can say the tree is stale.
+     * With the valve's materials showing, what the server takes and gives back redraws them without M: the tree is
+     * built again when the stock changes. Copper teaches nothing new here (the server taught it already), so the
+     * catalogue stays the one the tree was built from and only the stock can say the tree is stale.
      */
     private static void theMaterialsFollowTheInventory(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, CataloguePanel panel) {
@@ -218,7 +218,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         singleplayer.getServer().runCommand("clear @p minecraft:copper_ingot 1");
         ClientWait.until(
                 context,
-                "the hub's copper drawn one short",
+                "the valve's copper drawn one short",
                 client -> find(DrawnText.atCursor(screen), "-1").isPresent(),
                 client -> DrawnText.atCursor(screen).stream()
                         .map(Drawn::text)
@@ -228,7 +228,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         singleplayer.getServer().runCommand("give @p minecraft:copper_ingot 1");
         ClientWait.until(
                 context,
-                "the hub all held again",
+                "the valve all held again",
                 client -> find(DrawnText.atCursor(screen), "YOU HAVE IT ALL").isPresent(),
                 client -> DrawnText.atCursor(screen).stream()
                         .map(Drawn::text)
@@ -286,7 +286,7 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
     }
 
     private static void theChestConsoleHasThemToo(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(DRILL)));
+        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(MOTOR)));
         Rect slot = CatalogueScene.slotCell(
                 context, chest, candidate -> !(candidate.container instanceof Inventory) && candidate.index == 0);
         CatalogueScene.hover(context, slot);

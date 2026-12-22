@@ -37,7 +37,7 @@ public class DigMetalTest {
     /** Seeds to roll a table with: enough that a mean is within a few per cent of the exact value. */
     private static final int SAMPLED = 4000;
 
-    /** The iron of a Mole's four hangar parts (SalvageLotsTest, from the shipped recipes). */
+    /** The iron of a large craft: the yardstick of the dig's pacing. */
     private static final int MOLE_IRON = 14;
 
     /** The iron of a tow cable (SalvageRenewalTest). */

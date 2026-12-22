@@ -171,6 +171,16 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
 
                 singleplayer.getServer().runOnServer(server -> {
                     foundOffline(server, LONG_NAME, 9_999_999);
+                    // Its debt takes a row of its own, so a long name and a big balance still fit.
+                    if (Charters.borrow(
+                                    server,
+                                    Charters.findByName(server, LONG_NAME)
+                                            .orElseThrow()
+                                            .id(),
+                                    10_000)
+                            .isPresent()) {
+                        throw new AssertionError("borrowing should succeed");
+                    }
                     for (int crew = 1; crew <= MAX_ROWS - 2; crew++) {
                         foundOffline(server, "Crew " + crew, crew);
                     }
@@ -215,7 +225,10 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
             return List.of();
         }
         return objective.get().getScoreboard().listPlayerScores(objective.get()).stream()
-                .sorted(Comparator.comparingInt(PlayerScoreEntry::value).reversed())
+                // Vanilla's order: highest score first, ties by holder, so a debt's row follows its charter's.
+                .sorted(Comparator.comparingInt(PlayerScoreEntry::value)
+                        .reversed()
+                        .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER))
                 .map(entry -> entry.ownerName().getString())
                 .toList();
     }

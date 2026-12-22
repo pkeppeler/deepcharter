@@ -93,22 +93,22 @@ public class TerminalAboutScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
                     Optional.<TerminalFeature>of(
-                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD, List.of())),
+                            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(view));
             HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, screen.typewriter()::done);
-            focusRow(context, screen, "ASSEMBLE MOLE");
-            screenshot(context, "hangar-assemble");
-            focusRow(context, screen, "RESTORE WRECK");
+            focusRow(context, screen, "NEW MOLE");
+            screenshot(context, "hangar-new-mole");
+            focusRow(context, screen, "RESTORE: $");
             screenshot(context, "hangar-restore");
             focusRow(context, screen, "SCRAP");
             screenshot(context, "hangar-scrap");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-move-parts");
             context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
-            focusRow(context, screen, "RESTORE WRECK");
+            focusRow(context, screen, "RESTORE: $");
             screenshot(context, "hangar-320-restore");
             focusRow(context, screen, "MOVE PARTS");
             screenshot(context, "hangar-320-move-parts");
@@ -116,8 +116,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
             TerminalView armed = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(new HangarView(
-                            HangarView.MoleState.WRECKED, 0, 1200, HangarView.PaintOffer.NO_POD, List.of())),
+                    Optional.<TerminalFeature>of(
+                            new HangarView(HangarView.MoleState.WRECKED, 1200, HangarView.PaintOffer.NO_POD)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(armed));

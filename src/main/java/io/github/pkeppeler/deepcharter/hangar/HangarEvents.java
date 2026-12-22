@@ -21,7 +21,23 @@ public final class HangarEvents {
                 }
             });
 
+    /**
+     * The Company put a new or repaired Mole in the bay for {@code owner}, free or bought: it is registered and holds
+     * their place.
+     */
+    public static final Event<Issued> ISSUED =
+            EventFactory.createArrayBacked(Issued.class, listeners -> (server, owner, pod) -> {
+                for (Issued listener : listeners) {
+                    listener.onIssued(server, owner, pod);
+                }
+            });
+
     private HangarEvents() {}
+
+    @FunctionalInterface
+    public interface Issued {
+        void onIssued(MinecraftServer server, ServerPlayer owner, PodEntity pod);
+    }
 
     @FunctionalInterface
     public interface Restored {

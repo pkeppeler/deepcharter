@@ -162,7 +162,7 @@ A tiered part installed in a chassis, such as the drill, hull or scanner. Bound 
 _Avoid_: module, part
 
 **Founding pod**:
-The derelict Mole in the colony hangar that the first charter repairs. Planned (#2196): the term is retired, every player is issued a Mole, and the first issued in a world is MOLE-0001.
+Retired (#2196): every player is issued a Mole. The derelict in the colony hangar is the first one issued in a world, MOLE-0001.
 _Avoid_: starter pod
 
 **Robot**:

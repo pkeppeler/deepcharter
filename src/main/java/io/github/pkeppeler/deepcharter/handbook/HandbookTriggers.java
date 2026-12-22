@@ -6,8 +6,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -48,8 +48,9 @@ import net.minecraft.world.level.Level;
  * that own the deed, so no feature calls the handbook.
  *
  * <ul>
- *   <li>A terminal repaired, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a Mole bought at
- *       the hangar complete the directive of the player who did it, for the player's charter.</li>
+ *   <li>A terminal repaired, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a
+ *       Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for the player's
+ *       charter.</li>
  *   <li>A terminal is repaired for every charter at once, so a charter that began after the repair has nothing left to repair:
  *       {@link #creditRepairs} completes the repair directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
@@ -125,6 +126,7 @@ public final class HandbookTriggers {
         UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> onFitted(player, track));
         UpgradeEvents.FITTED.register((server, player, pod, track, tier) -> onFitted(player, track));
         BreachEvents.CROSSED.register(HandbookTriggers::onCrossed);
+        HangarEvents.ISSUED.register((server, player, pod) -> Directives.fire(player, REPAIR_MOLE));
         HangarEvents.RESTORED.register((server, player, pod) -> {
             if (pod.chassis().equals(Chassis.PROSPECTOR)) {
                 Directives.fire(player, RESTORE_PROSPECTOR);
@@ -156,8 +158,6 @@ public final class HandbookTriggers {
             Directives.fire(player, REPAIR_ORE_PROCESSOR);
         } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
             Directives.fire(player, REPAIR_UPGRADE_TERMINAL);
-        } else if (type == HangarTerminal.TYPE) {
-            Directives.fire(player, REPAIR_MOLE);
         }
     }
 
@@ -174,9 +174,6 @@ public final class HandbookTriggers {
             // The terminal installs what it sells, in the same action.
             Directives.fire(player, BUY_COMPONENT);
             Directives.fire(player, INSTALL_COMPONENT);
-        } else if (type == HangarTerminal.TYPE && action.equals(HangarTerminal.ASSEMBLE_MOLE)) {
-            // A charter that came after the founding charter repairs nothing: it assembles a Mole.
-            Directives.fire(player, REPAIR_MOLE);
         } else if (type == TerminalTypes.REPAIR_STATION
                 && (action.equals(RepairStation.REPAIR) || action.equals(RepairStation.REPAIR_TOTAL))) {
             Directives.fire(player, REPAIR_HULL);
@@ -205,6 +202,13 @@ public final class HandbookTriggers {
         creditRepair(repairs, player, done, TerminalTypes.FUEL_PUMP, REPAIR_FUEL_PUMP);
         creditRepair(repairs, player, done, TerminalTypes.ORE_PROCESSOR, REPAIR_ORE_PROCESSOR);
         creditRepair(repairs, player, done, TerminalTypes.UPGRADE_TERMINAL, REPAIR_UPGRADE_TERMINAL);
+        // A player who brought their Mole to a new charter is never issued one there, so having it completes the step.
+        if (!done.contains(REPAIR_MOLE)
+                && HangarData.readable(server)
+                        .flatMap(data -> data.slotOf(player.getUUID()))
+                        .isPresent()) {
+            Directives.fire(player, REPAIR_MOLE);
+        }
     }
 
     /**

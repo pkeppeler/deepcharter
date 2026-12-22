@@ -194,6 +194,18 @@ public final class PodCargo {
         return left;
     }
 
+    /** Server only: puts {@code gear} in a free slot, whole, and returns whether there was one. */
+    public boolean stow(PodEntity pod, ItemStack gear) {
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        if (occupied() >= PodStats.of(pod).cargoSlots()) {
+            return false;
+        }
+        put(firstFree(), gear.copy());
+        sync(pod);
+        return true;
+    }
+
     /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */
     public List<ItemStack> finds() {
         return held().filter(stack -> FindRegistry.findOf(stack).isPresent())

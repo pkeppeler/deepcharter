@@ -27,7 +27,6 @@ import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -60,7 +59,6 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -709,17 +707,8 @@ public class DesignTourScenario extends EvidenceScenario {
             still("screen-contract-terminal");
             ctx.setScreen(() -> null);
 
-            // The hangar console takes its four parts and repairs the founding Mole.
+            // The hangar console, and MOLE-0001 as the Company issued it.
             view(0, consoleEye, Vec3.atCenterOf(console), 20);
-            serverDo(server -> {
-                ServerPlayer player = player(server);
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                    TerminalParts.insert(player, console, part).ifPresent(refusal -> {
-                        throw new AssertionError("inserting " + part + ": " + refusal);
-                    });
-                }
-            });
             ctx.waitTicks(40);
             openAt(console, consoleEye, HangarScreen.class);
             still("screen-hangar-console-online");

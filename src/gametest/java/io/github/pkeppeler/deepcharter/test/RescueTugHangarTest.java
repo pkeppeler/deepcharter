@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.MAX_TICKS;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.PARTS;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.balance;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charterOf;
@@ -10,11 +9,10 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.consol
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.repairTheConsole;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
@@ -81,7 +79,7 @@ public class RescueTugHangarTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer buyer = member(helper, "TugBuyer");
                     BlockPos console = console(helper, buyer);
                     long price = HangarTuning.DEFAULT.tugPrice();
@@ -98,9 +96,10 @@ public class RescueTugHangarTest {
                     } else {
                         deposit(helper, buyer, price - 1 - start);
                     }
-                    expectRefused(helper, act(buyer.player(), console, HangarTerminal.BUY_TUG), "a tug a dollar short");
-                    deposit(helper, buyer, 1);
-                    expectDone(helper, act(buyer.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
+                    expectDone(
+                            helper,
+                            act(buyer.player(), console, HangarTerminal.BUY_TUG),
+                            "buying a tug a dollar short, on debt");
                     List<PodEntity> made = madeSince(helper, before);
                     expect(
                             helper,
@@ -123,10 +122,15 @@ public class RescueTugHangarTest {
                             tug.fuel());
                     expect(
                             helper,
-                            balance(helper, buyer) == 0,
-                            "the tug cost $%s, %s is left",
+                            balance(helper, buyer) == 0
+                                    && charterOf(helper, buyer).debt() == 1,
+                            "the tug cost $%s, the dollar the account lacked owed: %s",
                             price,
-                            balance(helper, buyer));
+                            charterOf(helper, buyer));
+                    expect(
+                            helper,
+                            tug.cargo().takeAll(tug).stream().anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
+                            "the tug comes with a tow cable aboard");
                     HangarData data = HangarData.readable(server(helper))
                             .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
                     expect(
@@ -149,12 +153,11 @@ public class RescueTugHangarTest {
                             act(buyer.player(), console, HangarTerminal.BUY_TUG),
                             "a second tug while one is out");
                     expect(helper, madeSince(helper, before).size() == 1, "the refused purchase makes no tug");
-                    // A Mole is still the buyer's to assemble: the tug took no place.
-                    PARTS.forEach(part -> give(buyer.player(), part, 1));
+                    // The buyer's free Mole is still theirs to take: the tug took no place.
                     expectDone(
                             helper,
-                            act(buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE),
-                            "assembling a Mole beside a tug");
+                            act(buyer.player(), console, HangarTerminal.TAKE_MOLE),
+                            "taking a Mole beside a tug");
                     // The tug goes, and the record with it: another can be bought.
                     tug.discard();
                     expect(
@@ -184,7 +187,7 @@ public class RescueTugHangarTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     MockPlayer pilot = member(helper, "TugStranded");
                     BlockPos console = console(helper, pilot);

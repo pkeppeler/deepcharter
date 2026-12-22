@@ -25,18 +25,21 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * What the hangar remembers, saved with the world: the founding Mole (the derelict placed once when the colony was built),
- * the charter that repaired it, and the pods each charter got from the hangar.
+ * the charter that got it, the pods each charter got from the hangar, and which players have had their free Mole
+ * (#2196).
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back unchanged, and
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     private static final int FIRST_VERSION = 1;
     /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
     private static final int SECOND_VERSION = 2;
     /** The version before a write-off could be held back (#2118): it reads as none held back. */
     private static final int THIRD_VERSION = 3;
+    /** The version before the free Moles were recorded (#2196): every player with a place reads as issued. */
+    private static final int FOURTH_VERSION = 4;
 
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
@@ -53,68 +56,61 @@ public final class HangarData extends SavedData {
     }
 
     /**
-     * A filed write-off.
+     * A write-off an older build filed and had not yet taken: it waited a day. Read, and settled on load ({@link
+     * State#withFiledWriteOffsTaken}); never written.
      *
-     * @param due   the game time at which it takes effect
-     * @param payer the charter that paid for it, to be refunded if the wreck is restored first; empty for a filing read
-     *              from the earlier shape (a bare due time), which has nobody to refund
-     * @param paid  what it cost, in dollars
-     * @param heldBack the wreck was found, when the write-off was due, to hold data of a version this build cannot
-     *              read (#2118): the write-off waits, with the place held, until the wreck is found readable, also
-     *              while it is not loaded
+     * @param payer the charter that paid for it; empty for the earliest shape, a bare due time
      */
-    public record WriteOff(long due, Optional<CharterId> payer, long paid, boolean heldBack) {
-        private static final Codec<WriteOff> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Codec.LONG.fieldOf("due").forGetter(WriteOff::due),
-                        CharterId.CODEC.optionalFieldOf("payer").forGetter(WriteOff::payer),
-                        Codec.LONG.fieldOf("paid").forGetter(WriteOff::paid),
-                        Codec.BOOL.optionalFieldOf("held_back", false).forGetter(WriteOff::heldBack))
-                .apply(instance, WriteOff::new));
-
-        /** A write-off filed now, not held back. */
-        public WriteOff(long due, Optional<CharterId> payer, long paid) {
-            this(due, payer, paid, false);
-        }
+    private record Filed(Optional<CharterId> payer) {
+        static final Codec<Filed> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        CharterId.CODEC.optionalFieldOf("payer").forGetter(Filed::payer))
+                .apply(instance, Filed::new));
     }
 
     /**
-     * One player's crafted Mole: the one place a charter member has (ADR 0117). It stays until the pod is scrapped or
-     * written off, wrecked or working.
+     * One player's Mole: the one place a charter member has (ADR 0117). It stays until the pod is scrapped or written
+     * off, wrecked or working.
      *
-     * @param player   the member who holds the place
-     * @param pod      the Mole that holds it
-     * @param wrecked  the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
-     * loading the pod
-     * @param writeOff the filed write-off, if there is one
+     * @param player  the member who holds the place
+     * @param pod     the Mole that holds it
+     * @param wrecked the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
+     *                loading the pod
+     * @param filed   the write-off an older build filed for it; empty in all data of this build
+     * @param serial  the pod's serial, so a line can name a pod that is not loaded; empty in older data
      */
-    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<WriteOff> writeOff) {
+    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<Filed> filed, Optional<String> serial) {
         private static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("player").forGetter(Slot::player),
                         UUIDUtil.CODEC.fieldOf("pod").forGetter(Slot::pod),
                         Codec.BOOL.fieldOf("wrecked").forGetter(Slot::wrecked),
-                        WriteOff.CODEC.optionalFieldOf("write_off").forGetter(Slot::writeOff),
-                        // The shape of the first build of this rule: a bare due time. Read, never written.
-                        Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()))
+                        Filed.CODEC.optionalFieldOf("write_off").forGetter(slot -> Optional.empty()),
+                        Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()),
+                        Codec.STRING.optionalFieldOf("serial").forGetter(Slot::serial))
                 .apply(
                         instance,
-                        (player, pod, wrecked, writeOff, legacyDue) -> new Slot(
+                        (player, pod, wrecked, filed, due, serial) -> new Slot(
                                 player,
                                 pod,
                                 wrecked,
-                                writeOff.or(() -> legacyDue.map(due -> new WriteOff(due, Optional.empty(), 0))))));
-
-        /** The game time at which the filed write-off takes effect, if one is filed. */
-        public Optional<Long> writeOffDue() {
-            return writeOff.map(WriteOff::due);
-        }
+                                filed.or(() -> due.map(at -> new Filed(Optional.empty()))),
+                                serial)));
 
         Slot withWrecked(boolean now) {
-            return new Slot(player, pod, now, writeOff);
+            return new Slot(player, pod, now, filed, serial);
         }
+    }
 
-        Slot withWriteOff(Optional<WriteOff> now) {
-            return new Slot(player, pod, wrecked, now);
-        }
+    /**
+     * The player a condemned wreck's Mole was written off by, who is handed a pack whose pilot is away.
+     *
+     * @param pod    the condemned wreck
+     * @param player who wrote it off
+     */
+    public record Writer(UUID pod, UUID player) {
+        private static final Codec<Writer> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Writer::pod),
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(Writer::player))
+                .apply(instance, Writer::new));
     }
 
     /**
@@ -134,10 +130,13 @@ public final class HangarData extends SavedData {
      * The hangar's saved state.
      *
      * @param derelict the founding Mole's pod, once placed: the hangar places it once, so a world that has one never gets a second
-     * @param founder  the charter whose last part repaired the founding Mole
+     * @param founder  the charter that was issued the derelict Mole
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
-     * @param moles    the crafted Mole of each player who has one. Absent from data saved before the one-Mole rule (it
+     * @param issued   every player who has had their free Mole and is due no other, none twice; a player with a place
+     * is always one. A write-off takes the player off it. Absent before version 5 (the players with a place).
+     * @param writers  who wrote off each condemned wreck. Absent before version 5 (none).
+     * @param moles    the Mole of each player who has one. Absent from data saved before the one-Mole rule (it
      * reads as
      *                 none): a Mole of an older world holds no place, except the founding Mole ({@code
      * legacyFoundingPlace}).
@@ -157,7 +156,9 @@ public final class HangarData extends SavedData {
             List<Slot> moles,
             List<UUID> condemned,
             boolean legacyFoundingPlace,
-            List<Tug> tugs) {
+            List<Tug> tugs,
+            List<UUID> issued,
+            List<Writer> writers) {
         private static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         UUIDUtil.CODEC.optionalFieldOf("derelict").forGetter(State::derelict),
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
@@ -173,56 +174,167 @@ public final class HangarData extends SavedData {
                         Codec.BOOL
                                 .optionalFieldOf("legacy_founding_place", true)
                                 .forGetter(State::legacyFoundingPlace),
-                        Tug.CODEC.listOf().optionalFieldOf("tugs", List.of()).forGetter(State::tugs))
+                        Tug.CODEC.listOf().optionalFieldOf("tugs", List.of()).forGetter(State::tugs),
+                        UUIDUtil.CODEC
+                                .listOf()
+                                .optionalFieldOf("issued", List.of())
+                                .forGetter(State::issued),
+                        Writer.CODEC
+                                .listOf()
+                                .optionalFieldOf("writers", List.of())
+                                .forGetter(State::writers))
                 .apply(instance, State::new));
-        static final State EMPTY =
-                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false, List.of());
+        static final State EMPTY = new State(
+                Optional.empty(),
+                Optional.empty(),
+                false,
+                List.of(),
+                List.of(),
+                List.of(),
+                false,
+                List.of(),
+                List.of(),
+                List.of());
 
         public State {
             held = List.copyOf(held);
             moles = List.copyOf(moles);
             condemned = List.copyOf(condemned);
             tugs = List.copyOf(tugs);
+            issued = List.copyOf(issued);
+            writers = List.copyOf(writers);
         }
 
         private State withDerelict(UUID pod) {
-            return new State(Optional.of(pod), founder, founded, held, moles, condemned, legacyFoundingPlace, tugs);
+            return new State(
+                    Optional.of(pod),
+                    founder,
+                    founded,
+                    held,
+                    moles,
+                    condemned,
+                    legacyFoundingPlace,
+                    tugs,
+                    issued,
+                    writers);
         }
 
         private State withFounder(CharterId charter) {
             return new State(
-                    derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace, tugs);
+                    derelict,
+                    Optional.of(charter),
+                    founded,
+                    held,
+                    moles,
+                    condemned,
+                    legacyFoundingPlace,
+                    tugs,
+                    issued,
+                    writers);
         }
 
         private State withFounded() {
-            return new State(derelict, founder, true, held, moles, condemned, legacyFoundingPlace, tugs);
+            return new State(
+                    derelict, founder, true, held, moles, condemned, legacyFoundingPlace, tugs, issued, writers);
         }
 
         private State withHeld(List<Held> now) {
-            return new State(derelict, founder, founded, now, moles, condemned, legacyFoundingPlace, tugs);
+            return new State(
+                    derelict, founder, founded, now, moles, condemned, legacyFoundingPlace, tugs, issued, writers);
         }
 
         private State withMoles(List<Slot> now) {
-            return new State(derelict, founder, founded, held, now, condemned, legacyFoundingPlace, tugs);
+            return new State(
+                    derelict, founder, founded, held, now, condemned, legacyFoundingPlace, tugs, issued, writers);
         }
 
         private State withFoundingPlaceSettled() {
-            return new State(derelict, founder, founded, held, moles, condemned, false, tugs);
+            return new State(derelict, founder, founded, held, moles, condemned, false, tugs, issued, writers);
         }
 
-        private State withCondemned(List<UUID> now) {
-            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs);
+        private State withCondemned(List<UUID> now, List<Writer> by) {
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs, issued, by);
         }
 
         private State withTugs(List<Tug> now) {
-            return new State(derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, now);
+            return new State(
+                    derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, now, issued, writers);
+        }
+
+        private State withIssued(List<UUID> now) {
+            return new State(
+                    derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, tugs, now, writers);
+        }
+
+        /** With {@code player} recorded as issued. */
+        private State issuedTo(UUID player) {
+            Set<UUID> all = new LinkedHashSet<>(issued);
+            all.add(player);
+            return withIssued(List.copyOf(all));
+        }
+
+        /** With the wreck {@code pod} condemned, written off by {@code writer}. */
+        private State condemning(UUID pod, UUID writer) {
+            List<UUID> wrecks = new ArrayList<>(condemned);
+            wrecks.add(pod);
+            List<Writer> by = new ArrayList<>(writers);
+            by.add(new Writer(pod, writer));
+            return withCondemned(wrecks, by);
+        }
+
+        /** With the place that {@code pod} holds free. */
+        private State withoutPlaceOf(UUID pod) {
+            return withMoles(
+                    moles.stream().filter(slot -> !slot.pod().equals(pod)).toList());
+        }
+
+        /** With {@code player} due a free Mole again. */
+        private State notIssuedTo(UUID player) {
+            return withIssued(issued.stream().filter(id -> !id.equals(player)).toList());
+        }
+
+        /**
+         * Data from before version 5 may hold a write-off that was paid and still waiting: it takes effect on load,
+         * with no debt, the wreck condemned and its owner due a free Mole. A filed slot that is not a wreck keeps its
+         * Mole.
+         */
+        private State withFiledWriteOffsTaken() {
+            State state = this;
+            for (Slot slot : moles) {
+                if (slot.filed().isEmpty() || !slot.wrecked()) {
+                    continue;
+                }
+                state = state.condemning(slot.pod(), slot.player())
+                        .withoutPlaceOf(slot.pod())
+                        .notIssuedTo(slot.player());
+            }
+            return state;
+        }
+
+        /** Data from before version 5 recorded no issues: a player with a place has had their Mole. */
+        private State withPlacesIssued() {
+            State state = this;
+            for (Slot slot : moles) {
+                if (!state.issued.contains(slot.player())) {
+                    state = state.issuedTo(slot.player());
+                }
+            }
+            return state;
         }
     }
 
     private static final Codec<Versioned<State>> VERSIONED_CODEC = Versioned.codec(
             VERSION,
             State.BODY,
-            Map.of(FIRST_VERSION, State.BODY, SECOND_VERSION, State.BODY, THIRD_VERSION, State.BODY));
+            Map.of(
+                    FIRST_VERSION,
+                    State.BODY,
+                    SECOND_VERSION,
+                    State.BODY,
+                    THIRD_VERSION,
+                    State.BODY,
+                    FOURTH_VERSION,
+                    State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
@@ -237,7 +349,8 @@ public final class HangarData extends SavedData {
     }
 
     private HangarData(Versioned<State> loaded) {
-        this.saved = SavedState.load(ID, VERSION, loaded, state -> state);
+        this.saved = SavedState.load(
+                ID, VERSION, loaded, state -> state.withPlacesIssued().withFiledWriteOffsTaken());
     }
 
     /** The world's hangar data. Call on the server thread. */
@@ -276,7 +389,7 @@ public final class HangarData extends SavedData {
         change(old -> old.withDerelict(pod));
     }
 
-    /** Records the charter that repaired the founding Mole. It is the first one: a second call throws. */
+    /** Records the charter that got the derelict Mole. It is the first one: a second call throws. */
     void setFounder(CharterId charter) {
         if (state().founder().isPresent()) {
             throw new IllegalStateException("the founding Mole has a founder already");
@@ -304,7 +417,7 @@ public final class HangarData extends SavedData {
         });
     }
 
-    /** The crafted Mole of {@code player}, if they have one. */
+    /** The Mole of {@code player}, if they have one. */
     public Optional<Slot> slotOf(UUID player) {
         return state().moles().stream()
                 .filter(slot -> slot.player().equals(player))
@@ -316,26 +429,39 @@ public final class HangarData extends SavedData {
         return state().moles().stream().filter(slot -> slot.pod().equals(pod)).findFirst();
     }
 
-    /** Every place with a filed write-off, so the tick can settle the ones that are due. */
-    List<Slot> writeOffs() {
-        return state().moles().stream()
-                .filter(slot -> slot.writeOff().isPresent())
-                .toList();
-    }
-
     /**
      * Gives {@code player} their one place, held by {@code pod}. A player with a place already, or a pod that holds
      * one, throws.
      */
-    void claim(UUID player, UUID pod, boolean wrecked) {
+    void claim(UUID player, UUID pod, boolean wrecked, Optional<String> serial) {
         if (slotOf(player).isPresent() || slotHolding(pod).isPresent()) {
             throw new IllegalStateException("player " + player + " or pod " + pod + " holds a Mole place already");
         }
         change(old -> {
             List<Slot> moles = new ArrayList<>(old.moles());
-            moles.add(new Slot(player, pod, wrecked, Optional.empty()));
-            return old.withMoles(moles);
+            moles.add(new Slot(player, pod, wrecked, Optional.empty(), serial));
+            return old.withMoles(moles).issuedTo(player);
         });
+    }
+
+    /** Whether {@code player} is due a Mole for free: their first, or one for a write-off. */
+    public boolean isDue(UUID player) {
+        return slotOf(player).isEmpty() && !state().issued().contains(player);
+    }
+
+    /** Forgets that {@code player} had a Mole: the next one is free. */
+    void forgetIssue(UUID player) {
+        change(old -> old.notIssuedTo(player));
+    }
+
+    /** Records a pod as {@code charter}'s and no other's. */
+    void moveHeld(CharterId charter, UUID pod) {
+        change(old -> old.withHeld(old.held().stream()
+                .map(entry -> new Held(
+                        entry.charter(),
+                        entry.pods().stream().filter(id -> !id.equals(pod)).toList()))
+                .toList()));
+        hold(charter, pod);
     }
 
     /**
@@ -343,34 +469,6 @@ public final class HangarData extends SavedData {
      */
     void markWrecked(UUID pod, boolean wrecked) {
         changeSlot(pod, slot -> slot.withWrecked(wrecked));
-    }
-
-    /** Files a write-off. A pod that holds no place throws. */
-    void fileWriteOff(UUID pod, WriteOff writeOff) {
-        if (slotHolding(pod).isEmpty()) {
-            throw new IllegalStateException("pod " + pod + " holds no Mole place to write off");
-        }
-        changeSlot(pod, slot -> slot.withWriteOff(Optional.of(writeOff)));
-    }
-
-    /**
-     * Records that the write-off filed for {@code pod} waits on data this build cannot read; returns false when it was
-     * held back already, or none is filed.
-     */
-    boolean holdBackWriteOff(UUID pod) {
-        Optional<WriteOff> filed = slotHolding(pod).flatMap(Slot::writeOff);
-        if (filed.isEmpty() || filed.get().heldBack()) {
-            return false;
-        }
-        WriteOff held = filed.get();
-        changeSlot(
-                pod, slot -> slot.withWriteOff(Optional.of(new WriteOff(held.due(), held.payer(), held.paid(), true))));
-        return true;
-    }
-
-    /** Takes back a filed write-off: it never takes effect. A pod with none changes nothing. */
-    void cancelWriteOff(UUID pod) {
-        changeSlot(pod, slot -> slot.withWriteOff(Optional.empty()));
     }
 
     /** Records that the founding Mole's place is settled, so the migration of an older world runs once. */
@@ -385,8 +483,7 @@ public final class HangarData extends SavedData {
         if (slotHolding(pod).isEmpty()) {
             return;
         }
-        change(old -> old.withMoles(
-                old.moles().stream().filter(slot -> !slot.pod().equals(pod)).toList()));
+        change(old -> old.withoutPlaceOf(pod));
     }
 
     private void changeSlot(UUID pod, UnaryOperator<Slot> change) {
@@ -399,26 +496,33 @@ public final class HangarData extends SavedData {
     }
 
     /** Marks a written-off pod that was not loaded: it is destroyed when it loads. */
-    void condemn(UUID pod) {
+    void condemn(UUID pod, UUID writer) {
         if (isCondemned(pod)) {
             return;
         }
-        change(old -> {
-            List<UUID> condemned = new ArrayList<>(old.condemned());
-            condemned.add(pod);
-            return old.withCondemned(condemned);
-        });
+        change(old -> old.condemning(pod, writer));
     }
 
     boolean isCondemned(UUID pod) {
         return state().condemned().contains(pod);
     }
 
+    /** Who wrote off the condemned wreck {@code pod}; empty for one condemned by an older build. */
+    Optional<UUID> writerOf(UUID pod) {
+        return state().writers().stream()
+                .filter(writer -> writer.pod().equals(pod))
+                .map(Writer::player)
+                .findFirst();
+    }
+
     /** Forgets a condemned pod once it is destroyed. */
     void forgetCondemned(UUID pod) {
         if (isCondemned(pod)) {
             change(old -> old.withCondemned(
-                    old.condemned().stream().filter(id -> !id.equals(pod)).toList()));
+                    old.condemned().stream().filter(id -> !id.equals(pod)).toList(),
+                    old.writers().stream()
+                            .filter(writer -> !writer.pod().equals(pod))
+                            .toList()));
         }
     }
 

@@ -8,10 +8,9 @@ import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -27,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -45,16 +43,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-hangar" for #77 and #1595: the derelict Mole stands dark in the colony hangar. A charter puts
- * the four parts into the hangar console, which repairs the Mole and gives it to the charter as MOLE-0001, the
- * founder's one Mole. A second Mole is refused, and still refused when the first is a wreck. The wreck is written off,
- * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored for $2,500 and
- * one Einsteinium, the one its bay's locker holds (#1679), and the Mole's parts move to it (#1681).
+ * Evidence scenario "m2-hangar" for #77 and #1595: the derelict Mole stands dark in the colony hangar. The Company
+ * issues it to the founder as MOLE-0001. A second Mole is refused, and a wreck keeps the place. The wreck is written
+ * off for debt and a bare Mole arrives at once. Last, a Prospector wreck is restored for $2,500 and one Einsteinium,
+ * the one its bay's locker holds (#1679), and the Mole's parts move to it (#1681).
  */
 public class HangarScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -88,19 +83,8 @@ public class HangarScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(
                             server -> HangarPods.derelict(server).orElseThrow().position());
+            // The Company issues MOLE-0001 to the charter's founder, who is in town.
             lookAt(singleplayer, console, derelict);
-            context.waitTicks(60);
-            still(context, "derelict-in-the-hangar");
-
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                    TerminalParts.insert(player, console, part).ifPresent(refusal -> {
-                        throw new AssertionError("inserting " + part + ": " + refusal);
-                    });
-                }
-            });
             await(
                     context,
                     singleplayer,
@@ -114,9 +98,10 @@ public class HangarScenario extends EvidenceScenario {
                             .orElseThrow()
                             .serial());
             if (!serial.equals("MOLE-0001")) {
-                throw new AssertionError("the founding Mole should be MOLE-0001, it is " + serial);
+                throw new AssertionError("the first Mole issued should be MOLE-0001, it is " + serial);
             }
-            still(context, "founding-mole-repaired");
+            context.waitTicks(60);
+            still(context, "mole-0001-issued");
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
@@ -126,17 +111,11 @@ public class HangarScenario extends EvidenceScenario {
 
             HangarTuning tuning = HangarTuning.DEFAULT;
             // The founder has their one Mole: a second is refused, with the reason on the screen.
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                for (Item part : HangarParts.ALL) {
-                    player.getInventory().add(new ItemStack(part));
-                }
-            });
-            context.clickScreenButton("ASSEMBLE MOLE");
+            context.clickScreenButton("NEW MOLE: $" + tuning.newMolePrice());
             context.waitTicks(10);
             still(context, "a-second-mole-is-refused");
 
-            // The Mole is wrecked: the wreck keeps the place, so a second is still refused. Reopen to show it.
+            // The Mole is wrecked: the wreck keeps the place, so there is no new one to buy. Reopen to show it.
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity mole = HangarPods.derelict(server).orElseThrow();
                 mole.damageHull(mole.maxHull());
@@ -146,34 +125,17 @@ public class HangarScenario extends EvidenceScenario {
             ClientWait.screen(context, HangarScreen.class);
             HangarScreen wrecked = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, () -> wrecked.typewriter().done());
-            context.clickScreenButton("ASSEMBLE MOLE");
-            context.waitTicks(10);
             still(context, "a-wreck-keeps-the-place");
 
-            // The wreck cannot be reached: write it off. The place is free a day later, and the wreck is destroyed.
-            long beforeWriteOff = singleplayer.getServer().computeOnServer(HangarScenario::balance);
+            // The wreck cannot be reached: write it off.
             // The first press only arms it: the screen then shows the terms and the button asks to confirm.
-            context.clickScreenButton("WRITE OFF: $" + tuning.writeOffCost());
-            context.waitTicks(20);
+            context.clickScreenButton("WRITE OFF: $" + Money.format(tuning.writeOffCost()) + " DEBT");
+            // tick-wait: the confirm button stays off this long, so a double click writes nothing off
+            context.waitTicks(HangarView.CONFIRM_DELAY_TICKS + 10);
             still(context, "write-off-asks-to-confirm");
-            context.clickScreenButton("CONFIRM: $" + tuning.writeOffCost());
-            await(context, singleplayer, server -> balance(server) == beforeWriteOff - tuning.writeOffCost());
-            // The server's answer is a new view, which the screen takes in place.
-            context.waitTicks(20);
-            still(context, "write-off-filed");
-            // The day passes (the evidence cannot wait a day), and the wreck is destroyed with its parts and cargo.
-            singleplayer.getServer().runOnServer(server -> Hangar.settleWriteOffs(server, Long.MAX_VALUE));
+            context.clickScreenButton("CONFIRM: $" + Money.format(tuning.writeOffCost()) + " DEBT");
+            // The wreck goes at once, for debt, and the bare Mole is in the bay.
             await(context, singleplayer, server -> HangarPods.derelict(server).isEmpty());
-            context.clickScreenButton("ASSEMBLE MOLE");
-            await(
-                    context,
-                    singleplayer,
-                    server -> HangarData.get(server)
-                            .slotOf(server.getPlayerList()
-                                    .getPlayers()
-                                    .getFirst()
-                                    .getUUID())
-                            .isPresent());
             context.waitTicks(20);
             still(context, "a-new-mole-after-the-write-off");
             context.setScreen(() -> null);
@@ -202,7 +164,8 @@ public class HangarScenario extends EvidenceScenario {
             still(context, "the-restore-prices-on-the-console");
             // With no Einsteinium in the pack the restore is refused, and the action bar says where to get one.
             long refusedAt = singleplayer.getServer().computeOnServer(HangarScenario::balance);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(tuning.restoreCost(Chassis.PROSPECTOR).money()));
             context.waitTicks(10);
             context.setScreen(() -> null);
             // The founding's welcome transmission would stand over the action bar.
@@ -222,7 +185,8 @@ public class HangarScenario extends EvidenceScenario {
             typeOut(context, () -> again.typewriter().done());
             long restorePrice = tuning.restoreCost(Chassis.PROSPECTOR).money();
             long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
-            context.clickScreenButton("RESTORE WRECK");
+            context.clickScreenButton("RESTORE: $"
+                    + Money.format(tuning.restoreCost(Chassis.PROSPECTOR).money()));
             // Restoring the Prospector fires T17, which pays B3.
             await(
                     context,

@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
+import java.util.function.Supplier;
+
 /**
  * Reveals a text one letter at a time at a fixed rate. Pure logic with no game state, so the timing is testable
  * with explicit time steps. Every character counts as a letter, spaces included.
@@ -18,13 +20,17 @@ public final class Typewriter {
         void onLetter(int index, char letter);
     }
 
-    private final String text;
+    private final Supplier<String> text;
     private final double lettersPerSecond;
     private final LetterHook hook;
     private double elapsed;
     private int revealed;
 
     public Typewriter(String text, double lettersPerSecond, LetterHook hook) {
+        this(() -> text, lettersPerSecond, hook);
+    }
+
+    private Typewriter(Supplier<String> text, double lettersPerSecond, LetterHook hook) {
         if (lettersPerSecond <= 0) {
             throw new IllegalArgumentException("lettersPerSecond must be positive, got " + lettersPerSecond);
         }
@@ -38,6 +44,14 @@ public final class Typewriter {
         this(text, CrtTuning.current().lettersPerSecond(), hook);
     }
 
+    /**
+     * A typewriter at the tuned rate whose text is asked for each time: a screen's greeting that changes while the
+     * screen is open goes on typing from the letters already shown.
+     */
+    public static Typewriter of(Supplier<String> text, LetterHook hook) {
+        return new Typewriter(text, CrtTuning.current().lettersPerSecond(), hook);
+    }
+
     /** Moves time forward and reveals the letters it uncovers, firing the hook for each, in order. */
     // const-param: each caller passes its own SECONDS_PER_TICK, and tests advance by other amounts to step the reveal
     public void advance(double seconds) {
@@ -45,9 +59,10 @@ public final class Typewriter {
             throw new IllegalArgumentException("seconds must not be negative, got " + seconds);
         }
         elapsed += seconds;
-        int target = (int) Math.min(text.length(), Math.floor(elapsed * lettersPerSecond + EPSILON));
+        String now = text.get();
+        int target = (int) Math.min(now.length(), Math.floor(elapsed * lettersPerSecond + EPSILON));
         while (revealed < target) {
-            hook.onLetter(revealed, text.charAt(revealed));
+            hook.onLetter(revealed, now.charAt(revealed));
             revealed++;
         }
     }
@@ -57,16 +72,17 @@ public final class Typewriter {
     }
 
     public boolean done() {
-        return revealed >= text.length();
+        return revealed >= text.get().length();
     }
 
     /** The part of the text revealed so far. */
     public String visible() {
-        return text.substring(0, revealed);
+        String now = text.get();
+        return now.substring(0, Math.min(revealed, now.length()));
     }
 
     /** The whole text, revealed or not. */
     public String text() {
-        return text;
+        return text.get();
     }
 }

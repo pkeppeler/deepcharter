@@ -126,7 +126,13 @@ public final class CharterCommands {
     }
 
     private static int leave(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        return report(context, Charters.leave(server(context), player(context).getUUID()), "leave");
+        UUID player = player(context).getUUID();
+        Optional<CharterRefusal> refusal = Charters.leave(server(context), player);
+        if (refusal.equals(Optional.of(CharterRefusal.OWES_DEBT))) {
+            context.getSource().sendFailure(Charters.owesLine(server(context), player));
+            return 0;
+        }
+        return report(context, refusal, "leave");
     }
 
     private static int info(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

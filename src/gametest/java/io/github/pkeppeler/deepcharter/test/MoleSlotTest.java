@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.MAX_TICKS;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.PARTS;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.RICH;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.balance;
@@ -12,12 +11,11 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.count;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.pod;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.repairTheConsole;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
@@ -40,17 +38,17 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestClocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckPack;
@@ -61,7 +59,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -71,7 +69,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -89,25 +86,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1595 (ADR 0117): each charter member crafts one Mole from four parts and pays no fee, a wreck
- * keeps its owner's place and what it holds, only scrapping at the hangar or a write-off a day later frees the place,
- * and a world saved before the rule still loads.
+ * Server GameTests for #1595 (ADR 0117): each charter member has one place for one Mole, free the first time, a wreck
+ * keeps its owner's place and what it holds, only scrapping at the hangar or a write-off, at once and for debt, frees
+ * the place, and a world saved before the rule still loads.
  *
  * <p>Every test runs in a fresh hangar record inside the hangar's tick, as {@link FoundingMoleHangarTest} does.
  */
 public class MoleSlotTest {
-    private static final int ONE_DAY = 24_000;
-    private static final int TICKS_PER_MINUTE = 1200;
-    /** Pods whose removal this test makes fail; the listener below acts on no other pod. */
-    private static final Set<UUID> FAILING = ConcurrentHashMap.newKeySet();
-
-    static {
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-            if (FAILING.contains(entity.getUUID())) {
-                throw new IllegalStateException("a test makes the removal of " + entity.getUUID() + " fail");
-            }
-        });
-    }
     /** Ticks after which the mock has recorded what the server told it. */
     private static final int MESSAGE_TICKS = 4;
 
@@ -116,7 +101,7 @@ public class MoleSlotTest {
 
     private static void expectRefusedWith(
             GameTestHelper helper, List<Told> told, MockPlayer mock, BlockPos console, String reason, String what) {
-        expectRefused(helper, act(mock.player(), console, HangarTerminal.ASSEMBLE_MOLE), what);
+        expectRefused(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
         told.add(new Told(mock, reason, what));
     }
 
@@ -138,12 +123,11 @@ public class MoleSlotTest {
         });
     }
 
-    /** Gives the player the four parts and assembles a Mole, which must work; returns it. */
-    private static PodEntity assemble(
+    /** Takes a Mole at the console, free or bought, which must work; returns it. */
+    private static PodEntity take(
             GameTestHelper helper, Set<UUID> before, MockPlayer mock, BlockPos console, String what) {
-        PARTS.forEach(part -> give(mock.player(), part, 1));
         int made = madeSince(helper, before).size();
-        expectDone(helper, act(mock.player(), console, HangarTerminal.ASSEMBLE_MOLE), what);
+        expectDone(helper, act(mock.player(), console, HangarTerminal.TAKE_MOLE), what);
         List<PodEntity> pods = madeSince(helper, before);
         expect(helper, pods.size() == made + 1, "%s makes one pod, the hangar holds %s new", what, pods.size());
         return pods.getLast();
@@ -155,69 +139,62 @@ public class MoleSlotTest {
     }
 
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
-    private static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
+    static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
+        HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
     }
 
-    private static HangarData data(GameTestHelper helper) {
+    static HangarData data(GameTestHelper helper) {
         return HangarData.readable(server(helper)).orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aMemberCraftsOneMoleFromFourPartsAndPaysNoFee(GameTestHelper helper) {
+    public void aMembersFirstMoleIsFreeAndHoldsTheirPlace(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MockPlayer crafter = member(helper, "Crafter");
-                    BlockPos console = console(helper, crafter);
-                    deposit(helper, crafter, RICH);
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Hire");
+                    BlockPos console = console(helper, pilot);
 
-                    expectRefusedWith(
-                            helper, told, crafter, console, "missing_parts", "assembling with no parts in the pack");
-                    PodEntity mole = assemble(helper, before, crafter, console, "assembling a Mole");
+                    PodEntity mole = take(helper, before, pilot, console, "taking the first Mole");
 
                     expect(
                             helper,
                             PodComponents.registration(mole)
                                             .orElseThrow()
                                             .owner()
-                                            .equals(charterOf(helper, crafter).id())
+                                            .equals(charterOf(helper, pilot).id())
                                     && !Wrecks.isWreck(mole)
                                     && mole.hull() > 0f,
-                            "the Mole works and belongs to the crafter's charter");
+                            "the Mole works and belongs to the pilot's charter");
                     expect(
                             helper,
-                            PARTS.stream().allMatch(part -> count(crafter.player(), part) == 0),
-                            "the four parts are used up");
-                    // The only change to the account is T06's bonus for a charter's first Mole: there is no
-                    // registration fee.
-                    expect(
-                            helper,
-                            balance(helper, crafter) == RICH + Transmission.Bonus.B1.amount(),
-                            "a crafted Mole costs no money: the account holds %s",
-                            balance(helper, crafter));
+                            balance(helper, pilot) == 0
+                                    && charterOf(helper, pilot).debt() == 0,
+                            "the first Mole costs nothing and pays nothing: %s",
+                            charterOf(helper, pilot));
                     expect(
                             helper,
                             data(helper)
-                                    .slotOf(crafter.player().getUUID())
+                                    .slotOf(pilot.player().getUUID())
                                     .map(HangarData.Slot::pod)
                                     .equals(Optional.of(mole.getUUID())),
-                            "the Mole holds the crafter's one place");
+                            "the Mole holds the pilot's one place");
                     clearFloor(helper);
                     finish(helper, told);
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aSecondMoleIsRefusedWhileTheFirstWorksOrIsAWreckAndAnotherMemberStillCrafts(GameTestHelper helper) {
+    public void aSecondMoleIsRefusedWhileTheFirstWorksOrIsAWreckAndAnotherMemberStillGetsOne(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer director = member(helper, "Director");
                     MockPlayer crew = MockPlayers.join(helper, "Crew");
                     crew.player().setGameMode(GameType.SURVIVAL);
@@ -240,15 +217,15 @@ public class MoleSlotTest {
                             "approving");
                     deposit(helper, director, RICH);
 
-                    PodEntity first = assemble(helper, before, director, console, "the director's Mole");
-                    PARTS.forEach(part -> give(director.player(), part, 1));
+                    PodEntity first = take(helper, before, director, console, "the director's Mole");
+                    long funds = balance(helper, director);
                     expectRefusedWith(
                             helper, told, director, console, "mole_held", "a second Mole while the first works");
                     expect(
                             helper,
-                            PARTS.stream().allMatch(part -> count(director.player(), part) == 1)
+                            balance(helper, director) == funds
                                     && madeSince(helper, before).size() == 1,
-                            "the refusal takes no part and makes no pod");
+                            "the refusal takes nothing and makes no pod");
 
                     // The Mole is wrecked: the wreck keeps the place, so there is still no second one.
                     first.damageHull(first.maxHull());
@@ -260,8 +237,8 @@ public class MoleSlotTest {
                             madeSince(helper, before).size() == 1,
                             "no second pod was made for the wreck's owner");
 
-                    // The place is the player's, not the charter's: the crew member crafts their own.
-                    PodEntity second = assemble(helper, before, crew, console, "the crew member's Mole");
+                    // The place is the player's, not the charter's: the crew member takes their own.
+                    PodEntity second = take(helper, before, crew, console, "the crew member's Mole");
                     expect(
                             helper,
                             !second.getUUID().equals(first.getUUID())
@@ -275,46 +252,17 @@ public class MoleSlotTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void theFoundingMoleIsItsFoundersOneMole(GameTestHelper helper) {
-        List<Told> told = new ArrayList<>();
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    MinecraftServer server = server(helper);
-                    Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
-                    PodEntity derelict = HangarPods.derelict(server).orElseThrow();
-                    MockPlayer founder = member(helper, "Founder");
-                    BlockPos console = console(helper, founder);
-                    PARTS.forEach(part -> give(founder.player(), part, 1));
-                    for (var part : PARTS) {
-                        expectDone(helper, TerminalParts.insert(founder.player(), console, part), "a repair part");
-                    }
-                    expect(
-                            helper,
-                            data(helper)
-                                    .slotOf(founder.player().getUUID())
-                                    .map(HangarData.Slot::pod)
-                                    .equals(Optional.of(derelict.getUUID())),
-                            "the founding Mole holds the place of the player who repaired it");
-                    PARTS.forEach(part -> give(founder.player(), part, 1));
-                    expectRefusedWith(helper, told, founder, console, "mole_held", "a crafted Mole for the founder");
-                    clearFloor(helper);
-                    finish(helper, told);
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
     public void aWreckKeepsItsPartsAndCargoThroughTheTow(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     MockPlayer owner = member(helper, "Salvager");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     CharterId charter = charterOf(helper, owner).id();
                     PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.DRILL, 2, charter));
                     expect(
@@ -348,7 +296,6 @@ public class MoleSlotTest {
                                             == 2
                                     && mole.cargo().count(OreType.IRONIUM) == 3,
                             "the restored Mole has its drill and ore, a fresh Mole would start bare");
-                    PARTS.forEach(part -> give(owner.player(), part, 1));
                     expectRefusedWith(
                             helper, told, owner, console, "mole_held", "a spare Mole beside the restored one");
                     mole.discard();
@@ -363,12 +310,12 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     MockPlayer owner = member(helper, "Scrapper");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     PodComponents.install(
                             mole,
                             ComponentItems.mint(
@@ -418,7 +365,17 @@ public class MoleSlotTest {
                                             .equals(Optional.of(ComponentTrack.DRILL))),
                             "the fitted drill dropped as an item");
                     drops.forEach(ItemEntity::discard);
-                    PodEntity next = assemble(helper, before, owner, console, "a new Mole after the scrap");
+                    long funds = balance(helper, owner);
+                    PodEntity next = take(helper, before, owner, console, "a new Mole after the scrap");
+                    expect(
+                            helper,
+                            funds - balance(helper, owner) == HangarTuning.DEFAULT.newMolePrice()
+                                    && HangarTuning.DEFAULT.newMolePrice()
+                                            >= HangarTuning.DEFAULT
+                                                    .restoreCost(Chassis.MOLE)
+                                                    .money(),
+                            "a Mole after a scrap costs at least a restore, %s was taken",
+                            funds - balance(helper, owner));
                     next.discard();
                     clearFloor(helper);
                     finish(helper, told);
@@ -426,12 +383,12 @@ public class MoleSlotTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aWriteOffFreesThePlaceOnlyAfterOneDayAndDestroysTheWreck(GameTestHelper helper) {
+    public void aWriteOffDestroysTheWreckAtOnceForDebtAndBringsABareMole(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     MockPlayer owner = member(helper, "Writer");
                     BlockPos console = console(helper, owner);
@@ -439,101 +396,74 @@ public class MoleSlotTest {
                     deposit(helper, owner, RICH);
                     expectRefused(
                             helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "a write-off with no Mole");
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
+                    PodComponents.install(
+                            mole,
+                            ComponentItems.mint(
+                                    server,
+                                    ComponentTrack.DRILL,
+                                    2,
+                                    charterOf(helper, owner).id()));
                     expectRefused(
                             helper,
                             act(owner.player(), console, HangarTerminal.WRITE_OFF),
                             "a write-off of a Mole that works");
-                    expect(
-                            helper,
-                            balance(helper, owner) == RICH + Transmission.Bonus.B1.amount(),
-                            "a refusal costs nothing");
-
-                    mole.damageHull(mole.maxHull());
                     long funds = balance(helper, owner);
+                    expect(helper, charterOf(helper, owner).debt() == 0, "a refusal costs nothing");
+
+                    bringHome(helper, mole);
+                    mole.damageHull(mole.maxHull());
                     expectDone(
                             helper,
                             act(owner.player(), console, HangarTerminal.WRITE_OFF),
                             "the first press, which only arms it");
-                    HangarView armed =
-                            HangarTerminal.view(server, owner.player(), Optional.of(charterOf(helper, owner)), console);
                     expect(
                             helper,
-                            armed.mole() == HangarView.MoleState.WRECKED && armed.armedTicksLeft() > 0,
-                            "the console's view shows the write-off armed, with %s ticks left",
-                            armed.armedTicksLeft());
-                    expect(
-                            helper,
-                            balance(helper, owner) == funds
-                                    && data(helper)
-                                            .slotOf(owner.player().getUUID())
-                                            .orElseThrow()
-                                            .writeOff()
-                                            .isEmpty(),
-                            "the first press takes nothing and files nothing");
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off the wreck");
-                    expect(helper, funds - balance(helper, owner) == cost, "the write-off costs $%s", cost);
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    expect(
-                            helper,
-                            due - server.overworld().getGameTime() == HangarTuning.DEFAULT.writeOffTicks()
-                                    && HangarTuning.DEFAULT.writeOffTicks() == ONE_DAY,
-                            "the write-off takes one in-game day");
-                    expectRefusedWith(
-                            helper, told, owner, console, "mole_writing_off", "a Mole while the write-off waits");
-                    // #1769: a second write-off press used to send this refusal with its minutes left blank.
-                    expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
-                            "a second write-off while one is filed");
-                    told.add(new Told(owner, "mole_writing_off", "a second write-off while one is filed"));
-                    long minutes =
-                            HangarTerminal.minutesLeft(due, server.overworld().getGameTime());
-                    expect(
-                            helper,
-                            minutes == ONE_DAY / TICKS_PER_MINUTE
-                                    && HangarTerminal.minutesLeft(due, due - 1) == 1
-                                    && HangarTerminal.minutesLeft(due, due - TICKS_PER_MINUTE) == 1
-                                    && HangarTerminal.minutesLeft(due, due - TICKS_PER_MINUTE - 1) == 2,
-                            "the minutes left round up: %s at filing, 1 a tick before the day is out",
-                            minutes);
-                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
-                        List<List<Object>> sent = owner.actionBarMessages().stream()
-                                .map(message -> message.getContents())
-                                .filter(contents -> contents instanceof TranslatableContents translatable
-                                        && translatable.getKey().equals("deepcharter.hangar.refusal.mole_writing_off"))
-                                .map(contents -> List.<Object>of(((TranslatableContents) contents).getArgs()))
-                                .toList();
-                        expect(
-                                helper,
-                                sent.size() == 3 && sent.stream().allMatch(args -> args.equals(List.of(minutes))),
-                                "every write-off-pending refusal names %s minutes, the player was told %s",
-                                minutes,
-                                sent);
-                    });
-
-                    Hangar.settleWriteOffs(server, due - 1);
-                    expect(
-                            helper,
-                            !mole.isRemoved()
-                                    && data(helper)
-                                            .slotOf(owner.player().getUUID())
-                                            .isPresent(),
-                            "a tick before the day is out the place is not free and the wreck stands");
-                    PARTS.forEach(part -> give(owner.player(), part, 1));
-                    expectRefusedWith(
-                            helper, told, owner, console, "mole_writing_off", "a Mole a tick before the day is out");
+                            armedOnly(helper, owner, console, funds) && !mole.isRemoved(),
+                            "the first press takes nothing and destroys nothing");
 
                     // #1878: a strongbox that kept something through the wreck sends it home before the wreck goes.
                     mole.setAttached(
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
-                    Hangar.settleWriteOffs(server, due);
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off the wreck");
+                    expect(
+                            helper,
+                            balance(helper, owner) == funds
+                                    && charterOf(helper, owner).debt() == cost,
+                            "the write-off is $%s of debt and takes no cash: %s",
+                            cost,
+                            charterOf(helper, owner));
+                    PodEntity next = madeSince(helper, before).stream()
+                            .filter(made -> made != mole && !made.isRemoved())
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "a bare Mole should arrive at once"));
+                    expect(
+                            helper,
+                            mole.isRemoved()
+                                    && data(helper)
+                                            .slotOf(owner.player().getUUID())
+                                            .map(HangarData.Slot::pod)
+                                            .equals(Optional.of(next.getUUID())),
+                            "the wreck is gone and the new Mole holds the place");
+                    expect(
+                            helper,
+                            !Wrecks.isWreck(next)
+                                    && PodComponents.partOf(next, ComponentTrack.DRILL)
+                                            .isEmpty()
+                                    && next.cargo().count(OreType.IRONIUM) == 0
+                                    && next.fuel() == PodTuning.DEFAULT.shell().fullFuel(),
+                            "the new Mole is whole, bare and fuelled");
+                    expect(
+                            helper,
+                            helper.getLevel()
+                                    .getEntitiesOfClass(
+                                            ItemEntity.class,
+                                            mole.getBoundingBox().inflate(4))
+                                    .isEmpty(),
+                            "a write-off destroys the parts and the cargo: nothing drops");
                     // The owner is told in chat, a tick or so later; checked before finish's own check, a tick on.
                     helper.runAfterDelay(
                             MESSAGE_TICKS - 1,
@@ -546,56 +476,34 @@ public class MoleSlotTest {
                                                     && contents.getArgs()[1].equals(1)),
                                     "the written-off wreck's strongbox did not go home: the owner was told %s",
                                     owner.chatMessages()));
-                    expect(
-                            helper,
-                            mole.isRemoved()
-                                    && data(helper)
-                                            .slotOf(owner.player().getUUID())
-                                            .isEmpty(),
-                            "when the day is out the wreck is destroyed and the place is free");
-                    expect(
-                            helper,
-                            helper.getLevel()
-                                    .getEntitiesOfClass(
-                                            ItemEntity.class,
-                                            mole.getBoundingBox().inflate(4))
-                                    .isEmpty(),
-                            "a write-off destroys the parts and the cargo: nothing drops");
-                    PodEntity next = assemble(helper, before, owner, console, "a new Mole after the write-off");
-                    next.discard();
                     clearFloor(helper);
                     finish(helper, told);
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aWriteOffFreesThePlaceOfAWreckThatIsNotLoaded(GameTestHelper helper) {
+    public void aWriteOffOfAWreckThatIsNotLoadedCondemnsIt(GameTestHelper helper) {
         List<Told> told = new ArrayList<>();
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MinecraftServer server = server(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Far Writer");
                     BlockPos console = console(helper, owner);
-                    deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     mole.damageHull(mole.maxHull());
-                    fileWriteOff(helper, owner, console);
-                    // The wreck is out of the world when the day is out, as in a chunk nobody has loaded.
+                    // The wreck is out of the world, as in a chunk nobody has loaded.
                     mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                     UUID pod = mole.getUUID();
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    Hangar.settleWriteOffs(server, due);
+                    fileWriteOff(helper, owner, console);
                     expect(
                             helper,
-                            data(helper).slotOf(owner.player().getUUID()).isEmpty()
+                            data(helper).slotHolding(pod).isEmpty()
+                                    && data(helper)
+                                            .slotOf(owner.player().getUUID())
+                                            .isPresent()
                                     && data(helper).state().condemned().contains(pod),
-                            "the place is free and the wreck is condemned until it loads");
+                            "the new Mole holds the place and the wreck is condemned until it loads");
                     // It loads again (a stand-in for the chunk loading): it is destroyed and forgotten.
                     PodEntity back =
                             TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
@@ -667,7 +575,7 @@ public class MoleSlotTest {
     }
 
     /** Makes {@code crew} a member of the charter of {@code director}, so the two share a charter and an account. */
-    private static void joinCharter(GameTestHelper helper, MockPlayer director, MockPlayer crew) {
+    static void joinCharter(GameTestHelper helper, MockPlayer director, MockPlayer crew) {
         CharterId charter = charterOf(helper, director).id();
         expect(
                 helper,
@@ -702,12 +610,12 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer director = member(helper, "Scrap Director");
                     BlockPos console = console(helper, director);
                     deposit(helper, director, RICH);
                     MockPlayer crew = crewOf(helper, director, console, "Scrap Crew");
-                    PodEntity directors = assemble(helper, before, director, console, "the Director's Mole");
+                    PodEntity directors = take(helper, before, director, console, "the Director's Mole");
                     wreckAt(helper, directors, 3.5, 3.5);
 
                     expectRefused(
@@ -723,7 +631,7 @@ public class MoleSlotTest {
                                             .isPresent(),
                             "the refused scrap leaves the wreck and the place");
 
-                    PodEntity crews = assemble(helper, before, crew, console, "the crew member's Mole");
+                    PodEntity crews = take(helper, before, crew, console, "the crew member's Mole");
                     wreckAt(helper, crews, 7.5, 7.5);
                     // Both wrecks lie in reach and the Director's is nearer: the crew member's scrap takes their own.
                     expectDone(helper, act(crew.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping one's own");
@@ -737,7 +645,7 @@ public class MoleSlotTest {
                             "the caller's own wreck is chosen when a charter-mate's is nearer");
 
                     // The Director may scrap a member's wreck as a fallback.
-                    PodEntity crews2 = assemble(helper, before, crew, console, "the crew member's second Mole");
+                    PodEntity crews2 = take(helper, before, crew, console, "the crew member's second Mole");
                     wreckAt(helper, crews2, 7.5, 7.5);
                     directors.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
                     Wrecks.restore(directors, directors.maxHull());
@@ -759,13 +667,13 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Unowned Neighbour");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
                     PodEntity unowned = pod(helper, Optional.empty(), true);
                     unowned.setPos(helper.absoluteVec(new Vec3(2.5, 2, 3.5)));
-                    PodEntity mine = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mine = take(helper, before, owner, console, "the Mole");
                     wreckAt(helper, mine, 7.5, 7.5);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping one's own");
                     expect(
@@ -783,7 +691,7 @@ public class MoleSlotTest {
                 }));
     }
 
-    private static void stash(PodEntity pod, UUID pilot, ItemStack stack) {
+    static void stash(PodEntity pod, UUID pilot, ItemStack stack) {
         Versioned.modifyOrThrow(pod, WreckRegistry.PACK, pack -> {
             List<WreckPack.Entry> entries = new ArrayList<>(pack.entries());
             entries.add(new WreckPack.Entry(pilot, stack));
@@ -804,7 +712,7 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer director = member(helper, "Pack Director");
                     BlockPos console = console(helper, director);
                     deposit(helper, director, RICH);
@@ -812,7 +720,7 @@ public class MoleSlotTest {
                     MockPlayer mate = director;
                     MockPlayer stranger = member(helper, "Pack Stranger");
                     stand(helper, stranger, console);
-                    PodEntity mole = assemble(helper, before, pilot, console, "the Mole");
+                    PodEntity mole = take(helper, before, pilot, console, "the Mole");
                     bringHome(helper, mole);
                     pilot.player().getInventory().add(new ItemStack(Items.DIAMOND, 5));
                     expect(helper, pilot.player().startRiding(mole, true, false), "the pilot boards their Mole");
@@ -887,13 +795,13 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer holder = member(helper, "Pack Holder");
                     BlockPos console = console(helper, holder);
                     deposit(helper, holder, RICH);
                     MockPlayer pilot = crewOf(helper, holder, console, "Pack Rider");
                     MockPlayer restorer = crewOf(helper, holder, console, "Pack Restorer");
-                    PodEntity mole = assemble(helper, before, holder, console, "the holder's Mole");
+                    PodEntity mole = take(helper, before, holder, console, "the holder's Mole");
                     bringHome(helper, mole);
                     stash(mole, pilot.player().getUUID(), new ItemStack(Items.DIAMOND, 3));
                     stash(mole, holder.player().getUUID(), new ItemStack(Items.EMERALD, 2));
@@ -936,11 +844,11 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer pilot = member(helper, "Unreadable Pilot");
                     BlockPos console = console(helper, pilot);
                     deposit(helper, pilot, RICH);
-                    PodEntity mole = assemble(helper, before, pilot, console, "the Mole");
+                    PodEntity mole = take(helper, before, pilot, console, "the Mole");
                     bringHome(helper, mole);
                     CompoundTag raw = new CompoundTag();
                     raw.putString("future", "pack");
@@ -992,11 +900,11 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Unreadable Scrapper");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     bringHome(helper, mole);
                     mole.damageHull(mole.maxHull());
                     // Only a downgrade makes this: a pack saved by a later build, which this one cannot read.
@@ -1091,13 +999,14 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Unreadable Writer");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     mole.damageHull(mole.maxHull());
                     long funds = balance(helper, owner);
+                    bringHome(helper, mole);
                     for (WreckStore store : WreckStore.values()) {
                         Runnable mend = store.spoil(helper, mole);
                         String what = "a write-off of a wreck whose " + store + " cannot be read";
@@ -1107,9 +1016,9 @@ public class MoleSlotTest {
                                 helper,
                                 viewOf(helper, owner, console).armedTicksLeft() == 0
                                         && balance(helper, owner) == funds
-                                        && !writeOffFiled(helper, owner)
+                                        && !writtenOff(helper, owner)
                                         && store.keptUnread(mole),
-                                "%s arms nothing, charges nothing, files nothing and leaves the %s as it was read",
+                                "%s arms nothing, charges nothing, destroys nothing and leaves the %s as it was read",
                                 what,
                                 store);
                         mend.run();
@@ -1118,109 +1027,24 @@ public class MoleSlotTest {
                     // Armed while readable, then unreadable before the confirming press: the press is refused too.
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
                     Runnable mend = WreckStore.PACK.spoil(helper, mole);
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectRefused(
                             helper,
                             act(owner.player(), console, HangarTerminal.WRITE_OFF),
                             "a confirming press on a wreck whose pack turned unreadable");
                     expect(
                             helper,
-                            balance(helper, owner) == funds && !writeOffFiled(helper, owner),
-                            "the refused confirming press charges and files nothing");
+                            !writtenOff(helper, owner) && !mole.isRemoved(),
+                            "the refused confirming press charges and destroys nothing");
                     mend.run();
 
-                    // Readable again, it files as before: the arming press still holds, so one more press files.
+                    // Readable again, it goes as before: the arming press still holds, so one more press writes it off.
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
                     expect(
                             helper,
-                            funds - balance(helper, owner) == HangarTuning.DEFAULT.writeOffCost()
-                                    && writeOffFiled(helper, owner),
-                            "a readable wreck still files its write-off and pays for it");
-                    mole.discard();
-                    clearFloor(helper);
-                    finish(helper, told);
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aDueWriteOffWaitsWhileTheWreckHoldsAStoreItCannotRead(GameTestHelper helper) {
-        List<Told> told = new ArrayList<>();
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MinecraftServer server = server(helper);
-                    MockPlayer owner = member(helper, "Downgraded Writer");
-                    BlockPos console = console(helper, owner);
-                    deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
-                    mole.damageHull(mole.maxHull());
-                    fileWriteOff(helper, owner, console);
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    LogCapture log = LogCapture.start(mole.getUUID().toString());
-                    // Filed while readable; a downgrade leaves a store unreadable before the day is out.
-                    for (WreckStore store : WreckStore.values()) {
-                        Runnable mend = store.spoil(helper, mole);
-                        Hangar.settleWriteOffs(server, due);
-                        Hangar.settleWriteOffs(server, due + 1);
-                        expect(
-                                helper,
-                                !mole.isRemoved()
-                                        && store.keptUnread(mole)
-                                        && writeOffFiled(helper, owner)
-                                        && !data(helper).state().condemned().contains(mole.getUUID()),
-                                "a due write-off of a wreck whose %s cannot be read keeps the wreck, the %s as it was"
-                                        + " read, and the place with the write-off still filed",
-                                store,
-                                store);
-                        mend.run();
-                    }
-                    expect(
-                            helper,
-                            log.warnings().size() == 1,
-                            "the held-back write-off is logged once, though checked six times: %s",
-                            log.warnings());
-
-                    // Held back, then unloaded: the hold is saved, so the place stays held without the wreck in the
-                    // world and through a save and load of the hangar's records.
-                    WreckStore.PACK.spoil(helper, mole);
-                    Hangar.settleWriteOffs(server, due);
-                    mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                    Hangar.settleWriteOffs(server, due + 1);
-                    HangarData.Slot held =
-                            data(helper).slotOf(owner.player().getUUID()).orElseThrow();
-                    HangarData reloaded = HangarData.CODEC
-                            .parse(
-                                    NbtOps.INSTANCE,
-                                    HangarData.CODEC
-                                            .encodeStart(NbtOps.INSTANCE, data(helper))
-                                            .getOrThrow())
-                            .getOrThrow();
-                    expect(
-                            helper,
-                            held.writeOff().orElseThrow().heldBack()
-                                    && !data(helper).state().condemned().contains(mole.getUUID())
-                                    && reloaded.slotOf(owner.player().getUUID()).equals(Optional.of(held)),
-                            "a held-back write-off keeps the place while its wreck is unloaded, and is saved: %s",
-                            held);
-
-                    // It loads again readable, as under a build that reads it: the due write-off is settled as before.
-                    PodEntity back =
-                            TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
-                    back.setUUID(mole.getUUID());
-                    back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
-                    helper.getLevel().addFreshEntity(back);
-                    Hangar.settleWriteOffs(server, due + 2);
-                    expect(
-                            helper,
-                            back.isRemoved()
-                                    && data(helper)
-                                            .slotOf(owner.player().getUUID())
-                                            .isEmpty(),
-                            "once the wreck reads again, the due write-off is settled as before");
+                            writtenOff(helper, owner) && mole.isRemoved(),
+                            "a readable wreck is still written off");
                     clearFloor(helper);
                     finish(helper, told);
                 }));
@@ -1232,38 +1056,31 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MinecraftServer server = server(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Far Downgraded Writer");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity mole = take(helper, before, owner, console, "the Mole");
                     mole.damageHull(mole.maxHull());
                     // Saved by a later build and not loaded: the console cannot read a wreck it does not see, so the
-                    // write-off files and is charged, and the build that reads the wreck finishes it.
+                    // write-off goes through, and the build that reads the wreck finishes it.
                     WreckStore.PACK.spoil(helper, mole);
                     mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                    long funds = balance(helper, owner);
-                    long cost = HangarTuning.DEFAULT.writeOffCost();
                     fileWriteOff(helper, owner, console);
+                    UUID pod = mole.getUUID();
                     expect(
                             helper,
-                            funds - balance(helper, owner) == cost && writeOffFiled(helper, owner),
-                            "a wreck that is not loaded files and pays, readable or not");
-                    UUID pod = mole.getUUID();
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    Hangar.settleWriteOffs(server, due);
-                    expect(helper, data(helper).state().condemned().contains(pod), "the wreck not loaded is condemned");
+                            writtenOff(helper, owner)
+                                    && data(helper).state().condemned().contains(pod),
+                            "a wreck that is not loaded is written off and condemned, readable or not");
 
                     // It loads again (a stand-in for the chunk loading) with a store saved by a later build.
                     PodEntity back =
                             TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
                     back.setUUID(pod);
+                    back.setHull(0f);
                     back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    back.cargo().tryAdd(back, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     LogCapture log = LogCapture.start(pod.toString());
                     boolean added = false;
                     for (WreckStore store : WreckStore.values()) {
@@ -1278,12 +1095,20 @@ public class MoleSlotTest {
                                 helper,
                                 !back.isRemoved()
                                         && store.keptUnread(back)
-                                        && data(helper).state().condemned().contains(pod),
-                                "a condemned wreck that loads with its %s unreadable is kept, the %s as it was read,"
+                                        && data(helper).state().condemned().contains(pod)
+                                        && PodTowing.refusal(tower(helper), back)
+                                                .isPresent(),
+                                "a condemned wreck that loads with its %s unreadable is kept and cannot be towed, the %s as it was read,"
                                         + " and stays condemned",
                                 store,
                                 store);
+                        expectRefused(
+                                helper,
+                                act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                                "restoring a written-off wreck");
+                        Wrecks.salvage(owner.player(), back);
                         mend.run();
+                        expect(helper, back.cargo().count(OreType.IRONIUM) == 3, "nothing is salvaged from it");
                     }
                     expect(
                             helper,
@@ -1295,32 +1120,31 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             back.isRemoved()
-                                    && !data(helper).state().condemned().contains(pod)
-                                    && funds - balance(helper, owner) == cost,
-                            "once it loads readable, the condemned wreck is destroyed and forgotten, and the charge"
-                                    + " stands");
+                                    && !data(helper).state().condemned().contains(pod),
+                            "once it loads readable, the condemned wreck is destroyed and forgotten");
                     clearFloor(helper);
                     finish(helper, told);
                 }));
+    }
+
+    /** A working pod beside a wreck at the floor's middle, to try a cable from. */
+    private static PodEntity tower(GameTestHelper helper) {
+        return helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 5.5));
     }
 
     private static HangarView viewOf(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         return HangarTerminal.view(server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console);
     }
 
-    private static boolean writeOffFiled(GameTestHelper helper, MockPlayer owner) {
-        return data(helper)
-                .slotOf(owner.player().getUUID())
-                .orElseThrow()
-                .writeOff()
-                .isPresent();
+    private static boolean writtenOff(GameTestHelper helper, MockPlayer owner) {
+        return charterOf(helper, owner).debt() == HangarTuning.DEFAULT.writeOffCost();
     }
 
-    /** True when the console shows the player's write-off armed while nothing is charged and nothing is filed. */
+    /** True when the console shows the player's write-off armed while nothing is charged. */
     private static boolean armedOnly(GameTestHelper helper, MockPlayer owner, BlockPos console, long funds) {
         return viewOf(helper, owner, console).armedTicksLeft() > 0
                 && balance(helper, owner) == funds
-                && !writeOffFiled(helper, owner);
+                && charterOf(helper, owner).debt() == 0;
     }
 
     /** Each guard on the write-off's $2,000 charge (#1697). */
@@ -1330,20 +1154,17 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MockPlayer owner = member(helper, "Arming Owner");
                     BlockPos console = console(helper, owner);
                     deposit(helper, owner, RICH);
-                    PodEntity first = assemble(helper, before, owner, console, "the first Mole");
+                    PodEntity first = take(helper, before, owner, console, "the first Mole");
                     bringHome(helper, first);
                     first.damageHull(first.maxHull());
 
                     long funds = balance(helper, owner);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the first press");
-                    expect(
-                            helper,
-                            armedOnly(helper, owner, console, funds),
-                            "one press arms, charges and files nothing");
+                    expect(helper, armedOnly(helper, owner, console, funds), "one press arms and charges nothing");
 
                     // HangarTerminal.disarm: a restore forgets the press, so the same pod wrecked again needs two.
                     expectDone(helper, act(owner.player(), console, HangarTerminal.RESTORE_WRECK), "the restore");
@@ -1357,7 +1178,7 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             armedOnly(helper, owner, console, funds),
-                            "after a restore and a new wreck, a single press arms again instead of filing");
+                            "after a restore and a new wreck, a single press arms again instead of writing off");
 
                     // The window: a press after it lapses arms again, with the game time set past it for this press.
                     ServerLevel overworld = server(helper).overworld();
@@ -1373,7 +1194,7 @@ public class MoleSlotTest {
 
                     // Armed(pod, at): a press armed for one wreck never files another, though the window is open.
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping it");
-                    PodEntity second = assemble(helper, before, owner, console, "the second Mole");
+                    PodEntity second = take(helper, before, owner, console, "the second Mole");
                     bringHome(helper, second);
                     second.damageHull(second.maxHull());
                     funds = balance(helper, owner);
@@ -1384,181 +1205,61 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             armedOnly(helper, owner, console, funds),
-                            "the press armed for the scrapped wreck does not file the new one");
+                            "the press armed for the scrapped wreck does not write off the new one");
+                    HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
                     expect(
                             helper,
-                            funds - balance(helper, owner) == HangarTuning.DEFAULT.writeOffCost()
-                                    && writeOffFiled(helper, owner),
-                            "the second press inside the window files the write-off and charges it");
-                    second.discard();
+                            writtenOff(helper, owner) && second.isRemoved(),
+                            "the second press inside the window writes the wreck off");
                     clearFloor(helper);
                     finish(helper, told);
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aWriteOffOfTheFirstBuildsShapeStillDecodes(GameTestHelper helper) {
+    public void aWriteOffAnOlderBuildFiledTakesEffectWhenItsDataLoads(GameTestHelper helper) {
         UUID player = UUID.randomUUID();
         UUID pod = UUID.randomUUID();
+        CharterId payer = CharterId.random();
+        CompoundTag filed = new CompoundTag();
+        filed.putLong("due", 4_242L);
+        filed.putLong("paid", 2_000L);
+        filed.store("payer", CharterId.CODEC, payer);
+
+        HangarData paid = oldWriteOff(player, pod, 3, slot -> slot.put("write_off", filed));
+        expect(
+                helper,
+                paid.slotOf(player).isEmpty() && paid.state().condemned().contains(pod) && paid.isDue(player),
+                "a paid write-off frees the place, condemns the wreck and leaves the player due a Mole: %s",
+                paid.state());
+
+        // The first build of the rule saved a bare due time, with no payer: the next Mole is free on any charter.
+        HangarData bare = oldWriteOff(player, pod, 1, slot -> slot.putLong("write_off_due", 4_242L));
+        expect(
+                helper,
+                bare.slotOf(player).isEmpty() && bare.state().condemned().contains(pod) && bare.isDue(player),
+                "a bare due time frees the place and leaves the player due a Mole: %s",
+                bare.state());
+        helper.succeed();
+    }
+
+    /** A hangar saved at {@code version} with one wrecked Mole, on which {@code writeOff} records the filing. */
+    private static HangarData oldWriteOff(UUID player, UUID pod, int version, Consumer<CompoundTag> writeOff) {
         CompoundTag slot = new CompoundTag();
         slot.put("player", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
         slot.put("pod", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, pod).getOrThrow());
         slot.putBoolean("wrecked", true);
-        slot.putLong("write_off_due", 4_242L);
+        writeOff.accept(slot);
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())
                         .getOrThrow())
                 .copy();
-        saved.putInt("version", 1);
+        saved.putInt("version", version);
         ListTag moles = new ListTag();
         moles.add(slot);
         saved.put("moles", moles);
-        HangarData old = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        HangarData.Slot read = old.slotOf(player).orElseThrow();
-        expect(
-                helper,
-                old.isReadable()
-                        && read.writeOffDue().equals(Optional.of(4_242L))
-                        && read.writeOff().orElseThrow().payer().isEmpty()
-                        && read.writeOff().orElseThrow().paid() == 0,
-                "a bare due time reads as a write-off with nobody to refund, it read %s",
-                read);
-        Tag again = HangarData.CODEC.encodeStart(NbtOps.INSTANCE, old).getOrThrow();
-        expect(
-                helper,
-                HangarData.CODEC
-                        .parse(NbtOps.INSTANCE, again)
-                        .getOrThrow()
-                        .slotOf(player)
-                        .orElseThrow()
-                        .equals(read),
-                "it is saved in the current shape and reads back the same");
-        helper.succeed();
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aWriteOffOfTheThirdVersionReadsAsNotHeldBack(GameTestHelper helper) {
-        UUID player = UUID.randomUUID();
-        CompoundTag writeOff = new CompoundTag();
-        writeOff.putLong("due", 4_242L);
-        writeOff.putLong("paid", 2_000L);
-        CompoundTag slot = new CompoundTag();
-        slot.put("player", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
-        slot.put(
-                "pod",
-                UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, UUID.randomUUID()).getOrThrow());
-        slot.putBoolean("wrecked", true);
-        slot.put("write_off", writeOff);
-        CompoundTag saved = ((CompoundTag) HangarData.CODEC
-                        .encodeStart(NbtOps.INSTANCE, new HangarData())
-                        .getOrThrow())
-                .copy();
-        saved.putInt("version", 3);
-        ListTag moles = new ListTag();
-        moles.add(slot);
-        saved.put("moles", moles);
-        HangarData old = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        expect(
-                helper,
-                old.isReadable()
-                        && old.slotOf(player)
-                                .flatMap(HangarData.Slot::writeOff)
-                                .equals(Optional.of(new HangarData.WriteOff(4_242L, Optional.empty(), 2_000L, false))),
-                "a write-off saved before #2118 reads as filed and not held back, it read %s",
-                old.slotOf(player));
-        helper.succeed();
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aWriteOffThatFailsToDestroyTheWreckLeavesThePlaceHeld(GameTestHelper helper) {
-        List<Told> told = new ArrayList<>();
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MinecraftServer server = server(helper);
-                    MockPlayer owner = member(helper, "Failing Writer");
-                    BlockPos console = console(helper, owner);
-                    deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
-                    mole.damageHull(mole.maxHull());
-                    fileWriteOff(helper, owner, console);
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    FAILING.add(mole.getUUID());
-                    try {
-                        Hangar.settleWriteOffs(server, due);
-                    } finally {
-                        FAILING.clear();
-                    }
-                    expect(
-                            helper,
-                            data(helper).slotOf(owner.player().getUUID()).isPresent(),
-                            "a failed destruction leaves the place held, it was freed first");
-                    // The next check finds the wreck gone from the world, condemns it, and frees the place.
-                    Hangar.settleWriteOffs(server, due);
-                    expect(
-                            helper,
-                            data(helper).slotOf(owner.player().getUUID()).isEmpty(),
-                            "the next check finishes the write-off");
-                    clearFloor(helper);
-                    finish(helper, told);
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void restoringAWreckAfterAWriteOffIsFiledCancelsItAndRefundsIt(GameTestHelper helper) {
-        List<Told> told = new ArrayList<>();
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MinecraftServer server = server(helper);
-                    MockPlayer owner = member(helper, "Changing Mind");
-                    BlockPos console = console(helper, owner);
-                    deposit(helper, owner, RICH);
-                    PodEntity mole = assemble(helper, before, owner, console, "the Mole");
-                    bringHome(helper, mole);
-                    mole.damageHull(mole.maxHull());
-                    long funds = balance(helper, owner);
-                    fileWriteOff(helper, owner, console);
-                    long due = data(helper)
-                            .slotOf(owner.player().getUUID())
-                            .orElseThrow()
-                            .writeOffDue()
-                            .orElseThrow();
-                    expectDone(
-                            helper, act(owner.player(), console, HangarTerminal.RESTORE_WRECK), "restoring the wreck");
-                    expect(
-                            helper,
-                            balance(helper, owner)
-                                    == funds
-                                            - HangarTuning.DEFAULT
-                                                    .restoreCost(Chassis.MOLE)
-                                                    .money(),
-                            "the write-off is refunded and the restore is paid: the account holds %s",
-                            balance(helper, owner));
-                    expect(
-                            helper,
-                            data(helper)
-                                    .slotOf(owner.player().getUUID())
-                                    .orElseThrow()
-                                    .writeOff()
-                                    .isEmpty(),
-                            "the filing is cancelled");
-                    Hangar.settleWriteOffs(server, due);
-                    expect(
-                            helper,
-                            !mole.isRemoved() && !Wrecks.isWreck(mole),
-                            "the day running out destroys nothing: the Mole works");
-                    mole.discard();
-                    clearFloor(helper);
-                    finish(helper, told);
-                }));
+        return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -1567,18 +1268,17 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     MockPlayer owner = member(helper, "LostPilot");
                     BlockPos console = console(helper, owner);
-                    PodEntity lost = assemble(helper, before, owner, console, "the Mole");
+                    PodEntity lost = take(helper, before, owner, console, "the Mole");
                     lost.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                     expect(
                             helper,
                             data(helper).slotOf(owner.player().getUUID()).isPresent(),
                             "a Mole unloaded with its chunk keeps its place");
-                    PodEntity killed =
-                            assemble(helper, before, member(helper, "Killed Pilot"), console, "another Mole");
+                    PodEntity killed = take(helper, before, member(helper, "Killed Pilot"), console, "another Mole");
                     killed.discard();
                     expect(
                             helper,
@@ -1603,7 +1303,7 @@ public class MoleSlotTest {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
+                    foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
                     PodEntity derelict = HangarPods.derelict(server).orElseThrow();
@@ -1630,7 +1330,7 @@ public class MoleSlotTest {
                             HangarData.TYPE,
                             legacyHangar(server, charterOf(helper, other).id()));
                     BlockPos console = console(helper, other);
-                    PodEntity theirs = assemble(helper, before, other, console, "the Director's own Mole");
+                    PodEntity theirs = take(helper, before, other, console, "the Director's own Mole");
                     ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(derelict, helper.getLevel());
                     expect(
                             helper,

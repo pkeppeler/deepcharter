@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
@@ -204,8 +205,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
-                HangarTerminal.TYPE,
-                new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, HangarView.PaintOffer.REPAINT, List.of()));
+                HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -733,6 +733,56 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         () -> TerminalScreens.create(risky),
                         List.of(new Variant("every page of the order sheet", ScreenLayoutClientTest::everyOrderPage))),
                 problems);
+        checkInDebt(context, world, problems);
+    }
+
+    /**
+     * A charter in debt (#2196): every terminal says so in the line it opens with, at the default GUI and the
+     * narrowest.
+     */
+    private static void checkInDebt(
+            ClientGameTestContext context, TestSingleplayerContext world, List<String> problems) {
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            require(Charters.borrow(server, charter, BALANCE).isEmpty(), "borrowing should succeed");
+        });
+        ClientWait.until(
+                context,
+                "the debt on the client",
+                client ->
+                        ClientCharter.view().map(charter -> charter.debt() > 0).orElse(false),
+                client -> "charter " + ClientCharter.view());
+        for (TerminalType type : TerminalTypes.all()) {
+            if (!type.id().getNamespace().equals(DeepCharter.MOD_ID)) {
+                continue;
+            }
+            TerminalView online = onlineView(type, features());
+            String name = type.id().getPath() + " online, in debt";
+            check(context, new Case(name, () -> TerminalScreens.create(online)), problems);
+            problems.addAll(context.computeOnClient(
+                    client -> debtLineMissing(name, Objects.requireNonNull(client.gui.screen(), name))));
+            // The processor's order pager meets its heading at 320 wide with or without a debt.
+            if (type == TerminalTypes.ORE_PROCESSOR) {
+                continue;
+            }
+            context.runOnClient(
+                    client -> Objects.requireNonNull(client.gui.screen(), name).resize(NARROW_WIDTH, HEIGHT));
+            problems.addAll(context.computeOnClient(client ->
+                    problemsOf(name + " at 320", Objects.requireNonNull(client.gui.screen(), name), List.of())));
+        }
+    }
+
+    /** A terminal of a charter in debt that draws no line saying so. Run on the client thread, typed out. */
+    private static List<String> debtLineMissing(String name, Screen screen) {
+        String start =
+                Component.translatable("screen.deepcharter.terminal.debt", "").getString();
+        String word = start.substring(0, start.indexOf(' ') + 1);
+        return DrawnText.of(screen).stream().anyMatch(line -> line.text().startsWith(word))
+                ? List.of()
+                : List.of(name + " shows no debt line");
     }
 
     /**
@@ -1072,7 +1122,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
         for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
-            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, 0, offer, List.of());
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer);
             PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
             cases.add(new Case(
                     "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),

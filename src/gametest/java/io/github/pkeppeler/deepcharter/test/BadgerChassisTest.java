@@ -515,7 +515,7 @@ public class BadgerChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "BadgerRestorer");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =

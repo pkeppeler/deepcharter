@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.upgrade;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
@@ -108,7 +109,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     public UpgradeScreen(TerminalView view) {
         super(Component.translatable("block.deepcharter.upgrade_terminal"));
         this.view = view;
-        this.typewriter = typewriter(Component.translatable("screen.deepcharter.upgrade.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.upgrade.intro")),
+                new TypewriterSound());
     }
 
     @Override

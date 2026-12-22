@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -262,10 +263,11 @@ public class M2SliceTest {
                         repair(helper, first, terminal, TerminalTypes.REPAIR_STATION);
 
                         // Chapter 3: the hangar console, then boarding the Mole.
-                        repair(helper, second, terminal, HangarTerminal.TYPE);
                         PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         pods.add(mole);
                         PodComponents.register(mole, charter);
+                        // The Company's issue of the Mole, which the hangar fires (#2196).
+                        HangarEvents.ISSUED.invoker().onIssued(server, second, mole);
                         expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                         poll(mole);
 

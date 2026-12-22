@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -33,8 +34,9 @@ public final class TerminalScreen extends CrtScreen implements TerminalViewScree
                 .block()
                 .getDescriptionId()));
         this.view = view;
-        this.typewriter =
-                typewriter(Component.translatable("screen.deepcharter.terminal.online"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.terminal.online")),
+                new TypewriterSound());
     }
 
     /** True when {@code other} is the same terminal, so this screen can take it with {@link #update}. */

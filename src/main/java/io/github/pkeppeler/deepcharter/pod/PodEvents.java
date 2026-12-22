@@ -51,6 +51,20 @@ public final class PodEvents {
                 return true;
             });
 
+    /**
+     * Whether the pod is a written-off wreck still in the world, kept only because this build cannot read what it holds
+     * (#2196). Nobody may tow it, salvage it or open its screen. An OR: one yes is enough.
+     */
+    public static final Event<WrittenOff> WRITTEN_OFF =
+            EventFactory.createArrayBacked(WrittenOff.class, listeners -> pod -> {
+                for (WrittenOff listener : listeners) {
+                    if (listener.isWrittenOff(pod)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
     /** Asked whenever the pod would use power: to move, drill or burn fuel. A pod without power ignores its pilot. */
     public static final Event<Powered> IS_POWERED = EventFactory.createArrayBacked(Powered.class, listeners -> pod -> {
         for (Powered listener : listeners) {
@@ -171,5 +185,10 @@ public final class PodEvents {
     @FunctionalInterface
     public interface AfterTick {
         void afterTick(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface WrittenOff {
+        boolean isWrittenOff(PodEntity pod);
     }
 }

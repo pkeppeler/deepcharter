@@ -66,7 +66,10 @@ public final class CharterEvents {
                 }
             });
 
-    /** The account changed by {@code delta}: positive for a deposit, negative for a spend. */
+    /**
+     * The account or the debt changed. {@code delta} is the change to the account: positive for a deposit, negative for
+     * a spend, 0 when only the debt changed.
+     */
     public static final Event<AccountChanged> ACCOUNT_CHANGED =
             EventFactory.createArrayBacked(AccountChanged.class, listeners -> (server, charter, delta) -> {
                 for (AccountChanged listener : listeners) {

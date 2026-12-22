@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -64,8 +65,9 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     public ContractScreen(TerminalView view) {
         super(Component.translatable("block.deepcharter.contract_terminal"));
         this.view = view;
-        this.typewriter =
-                typewriter(Component.translatable("screen.deepcharter.contract.intro"), new TypewriterSound());
+        this.typewriter = typewriter(
+                () -> AccountText.greeting(Component.translatable("screen.deepcharter.contract.intro")),
+                new TypewriterSound());
     }
 
     @Override

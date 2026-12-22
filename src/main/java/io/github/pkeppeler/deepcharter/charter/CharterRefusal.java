@@ -16,6 +16,8 @@ public enum CharterRefusal {
     NOT_THE_DIRECTOR,
     NO_APPLICATION,
     NOT_ON_A_CHARTER,
+    /** The last member of a charter in debt may not leave it. */
+    OWES_DEBT,
     INVALID_AMOUNT,
     INSUFFICIENT_FUNDS,
     ACCOUNT_FULL;

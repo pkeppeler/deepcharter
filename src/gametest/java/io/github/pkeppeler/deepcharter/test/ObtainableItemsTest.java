@@ -19,7 +19,6 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -475,7 +474,6 @@ public class ObtainableItemsTest {
                 type.parts().forEach(part -> costs.add(new Cost("repairing the " + type.id(), colony, List.of(part))));
             }
         }
-        HangarParts.ALL.forEach(part -> costs.add(new Cost("the hangar's new Mole", colony, List.of(part))));
         costs.add(new Cost("a pod's fuel", colony, shippedFuels(server)));
         int reached = colony;
         Set<Identifier> steps = new HashSet<>();
@@ -561,7 +559,7 @@ public class ObtainableItemsTest {
 
     /**
      * The gate's wiring, on a world where everything is found at the surface but a planted few: a layer 2 catalyst on
-     * the Mole's restore, a terminal part, a hangar part and every fuel found only in layer 1, a slag brick (asked in
+     * the Mole's restore, a terminal part and every fuel found only in layer 1, a slag brick (asked in
      * chapter 7, after a Mole opens layer 1) found only in layer 2, and a tow cable (asked after the breach) found in
      * layer 2, which passes. Each cost fails naming its item, the asking layer and the source.
      */
@@ -575,9 +573,8 @@ public class ObtainableItemsTest {
                 new HangarTuning.RestoreCost(
                         100, Optional.of(new HangarTuning.Catalyst(OreType.CICATRIUM, 1, 3_000)), Optional.empty()));
         Item part = TerminalTypes.FUEL_PUMP.parts().getFirst();
-        Item hangarPart = HangarParts.ALL.getFirst();
         Item brick = SlagBrick.item();
-        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, hangarPart, 1, brick, 2));
+        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, brick, 2));
         planted.put(
                 BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable")), 2);
         shippedFuels(server).forEach(fuel -> planted.put(fuel, 1));
@@ -587,15 +584,11 @@ public class ObtainableItemsTest {
 
         List<String> deep = layerFindings(layerCosts(helper, server, LayerChain.SURFACE, 2, restores), found, Map.of());
 
-        // The hangar console is a terminal whose repair takes the hangar's parts, and charcoal is a fuel that chapter 1
-        // asks for, so planting them deeper fails those costs too.
+        // Charcoal is a fuel that chapter 1 asks for, so planting it deeper fails that cost too.
+
         List<String> expected = List.of(
                 "repairing the deepcharter:fuel_pump asks for " + id(part) + " at layer 0, and its shallowest source is"
                         + " layer 1 (planted)",
-                "repairing the deepcharter:hangar_console asks for " + id(hangarPart)
-                        + " at layer 0, and its shallowest source is layer 1 (planted)",
-                "the hangar's new Mole asks for " + id(hangarPart) + " at layer 0, and its shallowest source is layer 1"
-                        + " (planted)",
                 "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
                         + " shallowest source is layer 1 (planted)",
                 "step deepcharter:handbook/staying_safe/fuse_brick asks for " + id(brick) + " at layer 1, and its"

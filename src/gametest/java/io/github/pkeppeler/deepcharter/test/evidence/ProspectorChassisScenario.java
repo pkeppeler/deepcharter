@@ -6,7 +6,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
@@ -17,7 +16,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -42,7 +40,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -162,11 +159,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                         .with(
                                 HangarData.TYPE,
                                 HangarData.CODEC.parse(NbtOps.INSTANCE, founded).getOrThrow())
-                        .with(RepairState.TYPE, new RepairState())
                         .run(() -> {
-                            for (Item part : HangarParts.ALL) {
-                                RepairState.get(server).insert(HangarTerminal.TYPE, part);
-                            }
                             Terminals.act(player, console, HangarTerminal.RESTORE_WRECK, new CompoundTag())
                                     .ifPresent(refusal -> {
                                         throw new AssertionError("the restore was refused: " + refusal);
