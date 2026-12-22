@@ -177,7 +177,10 @@ public final class WorkOrders {
         }
     }
 
-    /** The work orders offered, with how far the player's charter is, for the processor's screen. Never throws on unreadable saved data. */
+    /**
+     * The work orders offered, with how far the player's charter is, for the processor's screen. Never throws on
+     * unreadable saved data.
+     */
     public static WorkOrdersView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         WorkOrderData data = WorkOrderData.get(server);

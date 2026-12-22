@@ -20,10 +20,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * The records nothing else in the world keeps (#2207): what each charter has hauled and how many wrecks it has salvaged.
- * Counting begins when a world first loads with this data. The charters that existed then are remembered with the day,
- * so the board can say that their counts leave out what came before. Data of another version loads as unreadable, is
- * written back unchanged and is then not counted into.
+ * The records nothing else in the world keeps (#2207): what each charter has hauled and how many wrecks it has
+ * salvaged. Counting begins when a world first loads with this data. The charters that existed then are remembered with
+ * the day, so the board can say that their counts leave out what came before. Data of another version loads as
+ * unreadable, is written back unchanged and is then not counted into.
  */
 public final class RecordsData extends SavedData {
     public static final int VERSION = 1;
