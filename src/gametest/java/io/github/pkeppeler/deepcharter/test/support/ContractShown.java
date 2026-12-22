@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 public final class ContractShown {
     private static final String DENY = "DENY ";
     private static final String APPLY = "APPLY: ";
+    private static final String JOIN = "JOIN: ";
     private static final String REVIVE = "REVIVE: ";
 
     private ContractShown() {}
@@ -49,9 +50,14 @@ public final class ContractShown {
         return status(screen).startsWith("CREW OF ");
     }
 
-    /** True when the Director's list offers {@code charter} to apply to. */
+    /** True when the screen offers {@code charter}, to join or to apply to. */
     public static boolean offers(ContractScreen screen, String charter) {
-        return labels(screen).contains(APPLY + charter.toUpperCase(Locale.ROOT));
+        return offersJoin(screen, charter) || labels(screen).contains(APPLY + charter.toUpperCase(Locale.ROOT));
+    }
+
+    /** True when the screen has a button that joins {@code charter} at once. */
+    public static boolean offersJoin(ContractScreen screen, String charter) {
+        return labels(screen).contains(JOIN + charter.toUpperCase(Locale.ROOT));
     }
 
     /** True when the screen has a button to revive {@code charter}. */

@@ -801,19 +801,22 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** The contract terminal at each role, with the longest names and as many rows as it lists. */
     private static List<ContractState> contractStates() {
         String name = "W".repeat(NAME_LENGTH);
-        List<String> names = Collections.nCopies(ContractTerminalTuning.DEFAULT.listedRows(), name);
-        int total = names.size() + 5;
+        List<ContractState.Listing> listings = Collections.nCopies(
+                ContractTerminalTuning.DEFAULT.listedRows(), new ContractState.Listing(name, false));
+        List<String> names = Collections.nCopies(ContractTerminalTuning.DEFAULT.applicantRows(), name);
+        int total = listings.size() + 5;
         List<String> revivable = Collections.nCopies(ContractTerminalTuning.DEFAULT.revivableRows(), name);
         return List.of(
                 new ContractState(
                         ContractState.Role.NONE,
                         "",
-                        names,
+                        listings,
                         total,
                         revivable,
                         revivable.size() + 2,
                         List.of(),
                         0,
+                        false,
                         false,
                         Optional.of("screen.deepcharter.contract.refused")),
                 new ContractState(
@@ -826,6 +829,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         List.of(),
                         0,
                         false,
+                        false,
                         Optional.empty()),
                 new ContractState(
                         ContractState.Role.CREW,
@@ -837,6 +841,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         List.of(),
                         0,
                         false,
+                        false,
                         Optional.empty()),
                 new ContractState(
                         ContractState.Role.DIRECTOR,
@@ -847,6 +852,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         names,
                         total,
+                        false,
                         false,
                         Optional.empty()));
     }

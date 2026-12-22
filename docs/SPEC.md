@@ -206,7 +206,7 @@ The **Employee Handbook** is a company-issued onboarding manual.
 - A completed step shows a themed popup. Today nothing is pinned on screen; the objective line reverses this (planned, #2202). The book opens where the player left it, and L opens it as well as H.
 - Directives give no rewards. The employer's transmission bonuses still exist separately.
 - Progress is shared by the charter, with personal read marks for each player.
-- **The first step is a charter** ([#1585](https://github.com/pkeppeler/deepcharter/issues/1585)): chapter 1 opens with founding a charter or applying to join one at the contract terminal, and every other step waits on it. A player on no charter completes no Directive. Planned: joining an open charter is one press (#2197), and a new player signs on at the road head's terminal (#2201).
+- **The first step is a charter** ([#1585](https://github.com/pkeppeler/deepcharter/issues/1585)): chapter 1 opens with founding a charter or joining one at the contract terminal, and every other step waits on it. A player on no charter completes no Directive. Planned: a new player signs on at the road head's terminal (#2201).
 - **Before a charter:** founding or joining carries the player's recipe discoveries and found Notes into the charter. A joiner takes the charter's Directive progress. Directive progress a player saved on no charter before #1585 carries into a charter they found.
 - Terminals might show the same map later, in CRT style (an idea).
 
@@ -246,8 +246,8 @@ Our own EMI-style viewer, styled as a Company parts catalogue ([ADR 0066](adr/00
 
 - The employer issues charters. At the colony's contract terminal a player either:
   - founds a charter (names it, becomes its Director; it gets its own account), or
-  - signs on with an existing charter as crew through an Employment Contract. Today the Director approves it.
-- **Charters are open by default, planned (#2197):** one press joins, and the Director can turn approval on. A charter saved before this keeps asking for approval until its Director opens it.
+  - signs on with an existing charter as crew through an Employment Contract.
+- **Charters are open by default** ([#2197](https://github.com/pkeppeler/deepcharter/issues/2197)): one press joins, and the Director can turn approval on, which makes each new player an application the Director approves. Turning it off again signs on everyone waiting. A charter saved before this keeps asking for approval until its Director opens it.
 - Planned (#2201): with the Haul Road, a new player signs on at the road head's terminal.
 - Anyone can leave and found their own.
 - Each charter has its own account, pods, components, outposts, pads and story progress.

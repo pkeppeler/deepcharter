@@ -442,7 +442,7 @@ public class MoleCreditTest {
         expect(helper, loaded.dormant() && loaded.debt() == 700, "a dormant charter still owes: %s", loaded);
 
         CompoundTag older = saved.copy();
-        older.putInt("version", 3);
+        older.putInt("version", 4);
         older.getListOrEmpty("charters").getCompoundOrEmpty(0).remove("debt");
         CharterData read = CharterData.CODEC.parse(NbtOps.INSTANCE, older).getOrThrow();
         expect(

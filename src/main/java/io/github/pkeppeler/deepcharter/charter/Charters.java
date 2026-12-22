@@ -76,6 +76,20 @@ public final class Charters {
         return refusal;
     }
 
+    /** A player's request to join: an open charter signs them on at once, any other takes an application. */
+    public static Optional<CharterRefusal> signOn(MinecraftServer server, UUID player, CharterId id) {
+        CharterData data = CharterData.get(server);
+        if (!data.find(id).map(Charter::open).orElse(false)) {
+            return apply(server, player, id);
+        }
+        Optional<CharterRefusal> refusal = data.signOn(player, id);
+        if (refusal.isEmpty()) {
+            joined(server, data.find(id).orElseThrow(), player);
+        }
+        return refusal;
+    }
+
+    /** Files an application whatever the charter's setting. A player's own request goes through {@link #signOn}. */
     public static Optional<CharterRefusal> apply(MinecraftServer server, UUID applicant, CharterId id) {
         CharterData data = CharterData.get(server);
         Optional<CharterRefusal> refusal = data.apply(applicant, id);
@@ -109,9 +123,32 @@ public final class Charters {
         CharterData data = CharterData.get(server);
         Optional<CharterRefusal> refusal = data.approve(director, applicant);
         if (refusal.isEmpty()) {
-            Charter charter = data.charterOf(applicant).orElseThrow();
-            sync(server, charter.roster());
-            CharterEvents.JOINED.invoker().onJoined(server, charter, applicant);
+            joined(server, data.charterOf(applicant).orElseThrow(), applicant);
+        }
+        return refusal;
+    }
+
+    /**
+     * {@code player} has just become crew of {@code charter}. Every way of becoming crew ends here, so
+     * {@link CharterEvents#JOINED} covers them all.
+     */
+    private static void joined(MinecraftServer server, Charter charter, UUID player) {
+        sync(server, charter.roster());
+        CharterEvents.JOINED.invoker().onJoined(server, charter, player);
+    }
+
+    /**
+     * The Director turns approval off ({@code open}) or on; turning it off signs on everyone waiting. Only the Director
+     * may.
+     */
+    public static Optional<CharterRefusal> setOpen(MinecraftServer server, UUID director, boolean open) {
+        CharterData data = CharterData.get(server);
+        List<UUID> waiting =
+                open ? data.charterOf(director).map(Charter::applications).orElse(List.of()) : List.of();
+        Optional<CharterRefusal> refusal = data.setOpen(director, open);
+        if (refusal.isEmpty()) {
+            Charter charter = data.charterOf(director).orElseThrow();
+            waiting.forEach(player -> joined(server, charter, player));
         }
         return refusal;
     }
