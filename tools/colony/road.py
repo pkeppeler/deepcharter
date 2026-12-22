@@ -180,6 +180,8 @@ def hauler() -> Piece:
             if (x, z) != (front - 1, z0 - 1):
                 p.set(x, 1, z, state("pipe", axis="z"))
     p.set(front + 2, 1, z0, state("pipe", axis="y"))
+    at, facing = HAULER
+    p.set(*at, state("hauler_locker", facing=facing, active="true"))
     return p
 
 
