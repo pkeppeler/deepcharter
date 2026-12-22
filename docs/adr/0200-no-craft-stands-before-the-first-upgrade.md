@@ -6,11 +6,11 @@ status: accepted
 
 Issue [#2194](https://github.com/pkeppeler/deepcharter/issues/2194), part of the opening redesign ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193)). User decisions of 2026-12-22, from the friends' playtest feedback. **Decided, not built:** each part lands with its own issue, and until it does the build behaves as the superseded ADRs say.
 
-Four friends lost interest in their second hour, before each of them had a pod. `BootstrapCost` puts the bootstrap at 12.3 minutes, but it models an expert (a sprint, 2 seconds to each crate, 5 seconds a craft, no reading or searching), and about 70% of it is one furnace. Eleven one-off crafted parts stood before the first dig (seven for three terminals, four for a Mole), with four more for each other player. The first sale bought almost nothing, because every first-tier part was hand crafted. About 2,400 words of handbook and transmissions came before drilling, which was step 16.
+Four friends lost interest in their second hour, before each of them had a pod. `BootstrapCost` puts the bootstrap at 12.3 minutes, but it models an expert (a sprint, 2 seconds to each crate, 5 seconds a craft, no reading or searching). About 70% of that is one furnace. Before the first dig came eleven one-off crafted parts (seven for three terminals, four for a Mole), four more for each other player, and about 2,400 words of handbook and transmissions. Drilling was step 16. The first sale bought almost nothing, because every first-tier part was hand crafted.
 
 ## Decision
 
-- **Nothing is crafted before the first upgrades.** A new player is issued a Mole, drives it and digs before they make anything. A player is on their first real dive by minute 20, or the opening has failed.
+- **Nothing is crafted before the first upgrades.** A new player drives and digs before they make anything. A player is on their first real dive by minute 20, or the opening has failed.
 - **Each player is issued a Mole** ([#2196](https://github.com/pkeppeler/deepcharter/issues/2196)). No parts are assembled for it.
 - **The upgrade terminal sells every tier**, tier 1 at the price it had before it was crafted ([#2195](https://github.com/pkeppeler/deepcharter/issues/2195)).
 - **The terminals are not repaired with crafted parts** ([#2198](https://github.com/pkeppeler/deepcharter/issues/2198), [#2205](https://github.com/pkeppeler/deepcharter/issues/2205)). One found fuse at the gate powers the pump, ore processor, upgrade terminal, repair station and hangar; each later building wakes when its own fuse is found in the dig.
@@ -37,7 +37,7 @@ Only these parts. Everything else in each ADR stands.
 
 - **Keep the craft and make it cheaper** (fewer parts, faster smelting). Rejected. The cost is as much the reading, searching and one-off recipes as the furnace, and a cheaper gate still stands between a new player and their pod.
 - **Keep the craft for later players only.** Rejected. The friends who lost interest were waiting for their own pods.
-- **Start every player in town with a Mole and no walk.** Kept as a choice, not the default: the road is where light, salvage, fuel and drilling are learnt by doing. A late joiner or a repeat world can report straight to Prosperity.
+- **Start every player in town with a Mole and no walk.** Kept as a choice for late joiners and repeat worlds, not the default: the road teaches light, salvage, fuel and drilling by doing.
 
 ## Consequences
 

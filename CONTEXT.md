@@ -11,7 +11,7 @@ A player organisation issued by the employer, with its own account, pods, compon
 _Avoid_: company, team, guild, faction, outfit
 
 **Director**:
-The player who founded a charter. The Director approves who joins it; planned, only when the Director turns approval on.
+The player who founded a charter. Today the Director approves who joins it. Planned: only if the Director turns approval on.
 _Avoid_: owner, leader, admin
 
 **Crew**:
@@ -37,7 +37,7 @@ The vanilla-style frontier world above the layers, with no settlements besides t
 _Avoid_: overworld
 
 **Colony**:
-Prosperity, the one derelict mining colony per world, at spawn. Its terminals are repaired once for every charter; planned, its buildings wake by fuse instead.
+Prosperity, the one derelict mining colony per world, at spawn. Today its terminals are repaired once for every charter. Planned: its buildings wake by fuse instead.
 _Avoid_: town, base, hub
 
 **Terminal**:
@@ -232,7 +232,7 @@ A story message sent to the whole charter when its deepest point reaches a trigg
 _Avoid_: message, radio call
 
 **Debt**:
-What a charter owes for a tug or a Mole restore it cannot pay, and for every write-off. Half of every sale pays it off. It buys nothing else. Planned.
+What a charter owes for a tug or a Mole restore it cannot pay, and for every write-off. Sales pay it off. Planned.
 _Avoid_: loan, overdraft, scrip, Company credit (the handbook contract's word for wages)
 
 **Records board**:
@@ -270,7 +270,7 @@ _Avoid_: oxygen meter, stamina
 ### Guidance
 
 **Employee Handbook**:
-The company-issued onboarding manual, bound to the player and given on joining. It teaches the bootstrap and layers 1-2, then fills with Notes. Planned: it stops teaching, and gains a page after the player does the thing.
+The company-issued onboarding manual, bound to the player and given on joining. It teaches the bootstrap and layers 1-2, then fills with Notes. Planned: it stops teaching, and gains a page after the player does the thing it covers.
 _Avoid_: questbook, guidebook, tutorial
 
 **Directive**:
