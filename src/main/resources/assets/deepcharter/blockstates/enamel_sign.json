@@ -228,8 +228,56 @@
       "model": "deepcharter:block/colony/sign_6_off",
       "y": 90
     },
+    "facing=east,active=false,tile=60": {
+      "model": "deepcharter:block/colony/sign_60_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=61": {
+      "model": "deepcharter:block/colony/sign_61_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=62": {
+      "model": "deepcharter:block/colony/sign_62_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=63": {
+      "model": "deepcharter:block/colony/sign_63_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=64": {
+      "model": "deepcharter:block/colony/sign_64_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=65": {
+      "model": "deepcharter:block/colony/sign_65_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=66": {
+      "model": "deepcharter:block/colony/sign_66_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=67": {
+      "model": "deepcharter:block/colony/sign_67_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=68": {
+      "model": "deepcharter:block/colony/sign_68_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=69": {
+      "model": "deepcharter:block/colony/sign_69_off",
+      "y": 90
+    },
     "facing=east,active=false,tile=7": {
       "model": "deepcharter:block/colony/sign_7_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=70": {
+      "model": "deepcharter:block/colony/sign_70_off",
+      "y": 90
+    },
+    "facing=east,active=false,tile=71": {
+      "model": "deepcharter:block/colony/sign_71_off",
       "y": 90
     },
     "facing=east,active=false,tile=8": {
@@ -468,8 +516,56 @@
       "model": "deepcharter:block/colony/sign_6",
       "y": 90
     },
+    "facing=east,active=true,tile=60": {
+      "model": "deepcharter:block/colony/sign_60",
+      "y": 90
+    },
+    "facing=east,active=true,tile=61": {
+      "model": "deepcharter:block/colony/sign_61",
+      "y": 90
+    },
+    "facing=east,active=true,tile=62": {
+      "model": "deepcharter:block/colony/sign_62",
+      "y": 90
+    },
+    "facing=east,active=true,tile=63": {
+      "model": "deepcharter:block/colony/sign_63",
+      "y": 90
+    },
+    "facing=east,active=true,tile=64": {
+      "model": "deepcharter:block/colony/sign_64",
+      "y": 90
+    },
+    "facing=east,active=true,tile=65": {
+      "model": "deepcharter:block/colony/sign_65",
+      "y": 90
+    },
+    "facing=east,active=true,tile=66": {
+      "model": "deepcharter:block/colony/sign_66",
+      "y": 90
+    },
+    "facing=east,active=true,tile=67": {
+      "model": "deepcharter:block/colony/sign_67",
+      "y": 90
+    },
+    "facing=east,active=true,tile=68": {
+      "model": "deepcharter:block/colony/sign_68",
+      "y": 90
+    },
+    "facing=east,active=true,tile=69": {
+      "model": "deepcharter:block/colony/sign_69",
+      "y": 90
+    },
     "facing=east,active=true,tile=7": {
       "model": "deepcharter:block/colony/sign_7",
+      "y": 90
+    },
+    "facing=east,active=true,tile=70": {
+      "model": "deepcharter:block/colony/sign_70",
+      "y": 90
+    },
+    "facing=east,active=true,tile=71": {
+      "model": "deepcharter:block/colony/sign_71",
       "y": 90
     },
     "facing=east,active=true,tile=8": {
@@ -651,8 +747,44 @@
     "facing=north,active=false,tile=6": {
       "model": "deepcharter:block/colony/sign_6_off"
     },
+    "facing=north,active=false,tile=60": {
+      "model": "deepcharter:block/colony/sign_60_off"
+    },
+    "facing=north,active=false,tile=61": {
+      "model": "deepcharter:block/colony/sign_61_off"
+    },
+    "facing=north,active=false,tile=62": {
+      "model": "deepcharter:block/colony/sign_62_off"
+    },
+    "facing=north,active=false,tile=63": {
+      "model": "deepcharter:block/colony/sign_63_off"
+    },
+    "facing=north,active=false,tile=64": {
+      "model": "deepcharter:block/colony/sign_64_off"
+    },
+    "facing=north,active=false,tile=65": {
+      "model": "deepcharter:block/colony/sign_65_off"
+    },
+    "facing=north,active=false,tile=66": {
+      "model": "deepcharter:block/colony/sign_66_off"
+    },
+    "facing=north,active=false,tile=67": {
+      "model": "deepcharter:block/colony/sign_67_off"
+    },
+    "facing=north,active=false,tile=68": {
+      "model": "deepcharter:block/colony/sign_68_off"
+    },
+    "facing=north,active=false,tile=69": {
+      "model": "deepcharter:block/colony/sign_69_off"
+    },
     "facing=north,active=false,tile=7": {
       "model": "deepcharter:block/colony/sign_7_off"
+    },
+    "facing=north,active=false,tile=70": {
+      "model": "deepcharter:block/colony/sign_70_off"
+    },
+    "facing=north,active=false,tile=71": {
+      "model": "deepcharter:block/colony/sign_71_off"
     },
     "facing=north,active=false,tile=8": {
       "model": "deepcharter:block/colony/sign_8_off"
@@ -831,8 +963,44 @@
     "facing=north,active=true,tile=6": {
       "model": "deepcharter:block/colony/sign_6"
     },
+    "facing=north,active=true,tile=60": {
+      "model": "deepcharter:block/colony/sign_60"
+    },
+    "facing=north,active=true,tile=61": {
+      "model": "deepcharter:block/colony/sign_61"
+    },
+    "facing=north,active=true,tile=62": {
+      "model": "deepcharter:block/colony/sign_62"
+    },
+    "facing=north,active=true,tile=63": {
+      "model": "deepcharter:block/colony/sign_63"
+    },
+    "facing=north,active=true,tile=64": {
+      "model": "deepcharter:block/colony/sign_64"
+    },
+    "facing=north,active=true,tile=65": {
+      "model": "deepcharter:block/colony/sign_65"
+    },
+    "facing=north,active=true,tile=66": {
+      "model": "deepcharter:block/colony/sign_66"
+    },
+    "facing=north,active=true,tile=67": {
+      "model": "deepcharter:block/colony/sign_67"
+    },
+    "facing=north,active=true,tile=68": {
+      "model": "deepcharter:block/colony/sign_68"
+    },
+    "facing=north,active=true,tile=69": {
+      "model": "deepcharter:block/colony/sign_69"
+    },
     "facing=north,active=true,tile=7": {
       "model": "deepcharter:block/colony/sign_7"
+    },
+    "facing=north,active=true,tile=70": {
+      "model": "deepcharter:block/colony/sign_70"
+    },
+    "facing=north,active=true,tile=71": {
+      "model": "deepcharter:block/colony/sign_71"
     },
     "facing=north,active=true,tile=8": {
       "model": "deepcharter:block/colony/sign_8"
@@ -1068,8 +1236,56 @@
       "model": "deepcharter:block/colony/sign_6_off",
       "y": 180
     },
+    "facing=south,active=false,tile=60": {
+      "model": "deepcharter:block/colony/sign_60_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=61": {
+      "model": "deepcharter:block/colony/sign_61_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=62": {
+      "model": "deepcharter:block/colony/sign_62_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=63": {
+      "model": "deepcharter:block/colony/sign_63_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=64": {
+      "model": "deepcharter:block/colony/sign_64_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=65": {
+      "model": "deepcharter:block/colony/sign_65_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=66": {
+      "model": "deepcharter:block/colony/sign_66_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=67": {
+      "model": "deepcharter:block/colony/sign_67_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=68": {
+      "model": "deepcharter:block/colony/sign_68_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=69": {
+      "model": "deepcharter:block/colony/sign_69_off",
+      "y": 180
+    },
     "facing=south,active=false,tile=7": {
       "model": "deepcharter:block/colony/sign_7_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=70": {
+      "model": "deepcharter:block/colony/sign_70_off",
+      "y": 180
+    },
+    "facing=south,active=false,tile=71": {
+      "model": "deepcharter:block/colony/sign_71_off",
       "y": 180
     },
     "facing=south,active=false,tile=8": {
@@ -1308,8 +1524,56 @@
       "model": "deepcharter:block/colony/sign_6",
       "y": 180
     },
+    "facing=south,active=true,tile=60": {
+      "model": "deepcharter:block/colony/sign_60",
+      "y": 180
+    },
+    "facing=south,active=true,tile=61": {
+      "model": "deepcharter:block/colony/sign_61",
+      "y": 180
+    },
+    "facing=south,active=true,tile=62": {
+      "model": "deepcharter:block/colony/sign_62",
+      "y": 180
+    },
+    "facing=south,active=true,tile=63": {
+      "model": "deepcharter:block/colony/sign_63",
+      "y": 180
+    },
+    "facing=south,active=true,tile=64": {
+      "model": "deepcharter:block/colony/sign_64",
+      "y": 180
+    },
+    "facing=south,active=true,tile=65": {
+      "model": "deepcharter:block/colony/sign_65",
+      "y": 180
+    },
+    "facing=south,active=true,tile=66": {
+      "model": "deepcharter:block/colony/sign_66",
+      "y": 180
+    },
+    "facing=south,active=true,tile=67": {
+      "model": "deepcharter:block/colony/sign_67",
+      "y": 180
+    },
+    "facing=south,active=true,tile=68": {
+      "model": "deepcharter:block/colony/sign_68",
+      "y": 180
+    },
+    "facing=south,active=true,tile=69": {
+      "model": "deepcharter:block/colony/sign_69",
+      "y": 180
+    },
     "facing=south,active=true,tile=7": {
       "model": "deepcharter:block/colony/sign_7",
+      "y": 180
+    },
+    "facing=south,active=true,tile=70": {
+      "model": "deepcharter:block/colony/sign_70",
+      "y": 180
+    },
+    "facing=south,active=true,tile=71": {
+      "model": "deepcharter:block/colony/sign_71",
       "y": 180
     },
     "facing=south,active=true,tile=8": {
@@ -1548,8 +1812,56 @@
       "model": "deepcharter:block/colony/sign_6_off",
       "y": 270
     },
+    "facing=west,active=false,tile=60": {
+      "model": "deepcharter:block/colony/sign_60_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=61": {
+      "model": "deepcharter:block/colony/sign_61_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=62": {
+      "model": "deepcharter:block/colony/sign_62_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=63": {
+      "model": "deepcharter:block/colony/sign_63_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=64": {
+      "model": "deepcharter:block/colony/sign_64_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=65": {
+      "model": "deepcharter:block/colony/sign_65_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=66": {
+      "model": "deepcharter:block/colony/sign_66_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=67": {
+      "model": "deepcharter:block/colony/sign_67_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=68": {
+      "model": "deepcharter:block/colony/sign_68_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=69": {
+      "model": "deepcharter:block/colony/sign_69_off",
+      "y": 270
+    },
     "facing=west,active=false,tile=7": {
       "model": "deepcharter:block/colony/sign_7_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=70": {
+      "model": "deepcharter:block/colony/sign_70_off",
+      "y": 270
+    },
+    "facing=west,active=false,tile=71": {
+      "model": "deepcharter:block/colony/sign_71_off",
       "y": 270
     },
     "facing=west,active=false,tile=8": {
@@ -1788,8 +2100,56 @@
       "model": "deepcharter:block/colony/sign_6",
       "y": 270
     },
+    "facing=west,active=true,tile=60": {
+      "model": "deepcharter:block/colony/sign_60",
+      "y": 270
+    },
+    "facing=west,active=true,tile=61": {
+      "model": "deepcharter:block/colony/sign_61",
+      "y": 270
+    },
+    "facing=west,active=true,tile=62": {
+      "model": "deepcharter:block/colony/sign_62",
+      "y": 270
+    },
+    "facing=west,active=true,tile=63": {
+      "model": "deepcharter:block/colony/sign_63",
+      "y": 270
+    },
+    "facing=west,active=true,tile=64": {
+      "model": "deepcharter:block/colony/sign_64",
+      "y": 270
+    },
+    "facing=west,active=true,tile=65": {
+      "model": "deepcharter:block/colony/sign_65",
+      "y": 270
+    },
+    "facing=west,active=true,tile=66": {
+      "model": "deepcharter:block/colony/sign_66",
+      "y": 270
+    },
+    "facing=west,active=true,tile=67": {
+      "model": "deepcharter:block/colony/sign_67",
+      "y": 270
+    },
+    "facing=west,active=true,tile=68": {
+      "model": "deepcharter:block/colony/sign_68",
+      "y": 270
+    },
+    "facing=west,active=true,tile=69": {
+      "model": "deepcharter:block/colony/sign_69",
+      "y": 270
+    },
     "facing=west,active=true,tile=7": {
       "model": "deepcharter:block/colony/sign_7",
+      "y": 270
+    },
+    "facing=west,active=true,tile=70": {
+      "model": "deepcharter:block/colony/sign_70",
+      "y": 270
+    },
+    "facing=west,active=true,tile=71": {
+      "model": "deepcharter:block/colony/sign_71",
       "y": 270
     },
     "facing=west,active=true,tile=8": {

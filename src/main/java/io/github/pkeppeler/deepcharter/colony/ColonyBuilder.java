@@ -1,7 +1,10 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -32,6 +35,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -266,8 +270,82 @@ public final class ColonyBuilder {
             roadSkipped += laid.skipped();
         }
         set(ColonyPhonograph.position(anchors), ColonyPhonograph.state());
+        layout.haulRoad().ifPresent(this::haulRoad);
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
+    }
+
+    /**
+     * The Haul Road (#2200): the ground under its stops and along it levelled to the pad's height, its paving laid, the
+     * old shaft dug and its vein filled, its pieces placed and the road head's terminal stood. Building it again, after
+     * a build that stopped half way, sets the same blocks.
+     */
+    private void haulRoad(HaulRoadPlan plan) {
+        HaulRoad stops = plan.stopsAt(centre);
+        levelAreas(plan.areas().stream().map(box -> box.at(centre)).toList());
+        RoadLaid laid = layRoad(level, centre, plan.road());
+        roadLaid += laid.laid();
+        roadSkipped += laid.skipped();
+        BlockPos.betweenClosedStream(stops.pit()).forEach(pos -> set(pos, Blocks.AIR.defaultBlockState()));
+        BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
+        BlockPos.betweenClosedStream(stops.veinBox()).forEach(pos -> set(pos, ore));
+        // The pieces after the pit, whose ladder and lamp stand in it.
+        plan.pieces().forEach(piece -> piece.place(level, centre));
+        setTerminal(
+                stops.terminal().pos(),
+                ContractTerminal.TYPE
+                        .block()
+                        .defaultBlockState()
+                        .setValue(
+                                BlockStateProperties.HORIZONTAL_FACING,
+                                stops.terminal().facing()));
+        HaulRoadData.get(level.getServer()).built(stops);
+    }
+
+    /**
+     * Levels every column of {@code areas} to the pad's ground and slopes the land round them to meet it, a block a
+     * column at the steepest, as far as {@link ColonyTuning#haulRoadBank()} blocks out. The pad itself is left alone. A
+     * column that holds fluid is left as it is. The height is absolute, so doing it again changes nothing.
+     */
+    private void levelAreas(List<BoundingBox> areas) {
+        int bank = ColonyTuning.DEFAULT.haulRoadBank();
+        BoundingBox all = BoundingBox.encapsulatingBoxes(areas).orElseThrow();
+        int y = centre.getY();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // A stretch of chunks at a time along X, so a road hundreds of blocks long does not hold them all at once.
+        for (int from = all.minX() - bank; from <= all.maxX() + bank; from += ROAD_SCAN_STRETCH) {
+            int to = Math.min(from + ROAD_SCAN_STRETCH - 1, all.maxX() + bank);
+            loadChunks(level, from - 1, all.minZ() - bank - 1, to + 1, all.maxZ() + bank + 1);
+            for (int x = from; x <= to; x++) {
+                for (int z = all.minZ() - bank; z <= all.maxZ() + bank; z++) {
+                    int apart = apart(areas, x, z);
+                    if (apart > bank || onPad(x, z)) {
+                        continue;
+                    }
+                    int natural = groundAt(x, z);
+                    int target = Math.clamp(natural, y - apart, y + apart);
+                    // Off an area, a column already within reach keeps what stands on it.
+                    if (apart > 0 && target == natural) {
+                        continue;
+                    }
+                    int surface = Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMaxY() + 1);
+                    if (!holdsFluid(x, z, natural + 1, surface - 1)) {
+                        blendColumn(pos, x, z, natural, target, surface, distanceFromPad(x, z));
+                    }
+                }
+            }
+        }
+    }
+
+    /** How many blocks the column at {@code x}, {@code z} is from the nearest area, along the longer side: 0 in one. */
+    private static int apart(List<BoundingBox> areas, int x, int z) {
+        int least = Integer.MAX_VALUE;
+        for (BoundingBox area : areas) {
+            int across = Math.max(Math.max(area.minX() - x, x - area.maxX()), 0);
+            int along = Math.max(Math.max(area.minZ() - z, z - area.maxZ()), 0);
+            least = Math.min(least, Math.max(across, along));
+        }
+        return least;
     }
 
     /**

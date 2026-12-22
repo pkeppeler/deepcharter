@@ -17,6 +17,7 @@ and Hangar set.
 from dataclasses import dataclass
 
 import parts
+import road
 import signs
 from piece import Piece, state
 
@@ -585,6 +586,8 @@ class Town:
     later: list[tuple[str, Piece]]
     doors: list[Door]
     anchors: dict[str, tuple[int, int, int]]
+    # The Haul Road's pieces (road.py), which stand outside the pad and take no part in the town's power.
+    road: list[tuple[str, Piece]]
 
     def rooms(self) -> list[tuple[str, tuple[int, int, int], tuple[int, int, int], bool]]:
         """Every room of every piece (the piece's path, the room's low corner and high corner, whether it is dark), in colony coordinates."""
@@ -618,7 +621,7 @@ def build() -> Town:
     built.insert(1, ("streets", street))
     for _, piece in built:
         _keep_clear(piece)
-    return Town(built, [("host_hands", hands())], doors, dict(ANCHORS))
+    return Town(built, [("host_hands", hands())], doors, dict(ANCHORS), road.pieces())
 
 
 # The blocks of the town that need power: every one of them is out until the fuse is in (TownLights).

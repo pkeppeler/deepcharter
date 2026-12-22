@@ -25,6 +25,7 @@ package io.github.pkeppeler.deepcharter.colony;
  * @param roadCutLength a road holds the pad's level through a rise ({@link ColonyRoadCut}) only where the ground
  *     meets it within this many blocks of the pad
  * @param roadCutDepth  nor where it would cut or fill a column of the road more than this many blocks
+ * @param haulRoadBank  how far out from the Haul Road and its stops the land is sloped to meet their level (#2200)
  * @param roadCutMeet   the ground meets the road where it holds the pad's level or lower for this many columns past
  *     the margin, room for a pod to stop
  */
@@ -50,7 +51,8 @@ public record ColonyTuning(
         int phonographQuietRadius,
         int roadCutLength,
         int roadCutDepth,
-        int roadCutMeet) {
+        int roadCutMeet,
+        int haulRoadBank) {
     public static final ColonyTuning DEFAULT = new ColonyTuning(
-            80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16, 320, 32, 8);
+            80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16, 320, 32, 8, 24);
 }

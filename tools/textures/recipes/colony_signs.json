@@ -4143,6 +4143,726 @@
      ]
     }
    ]
+  },
+  "block/colony/sign/tile_60": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiii",
+      "bipppppppppppppp",
+      "bipppppppppppppp",
+      "bipppppppppkpppk",
+      "bipppppppppkkpkk",
+      "bipppppppppkskpk",
+      "bipppppppppksksk",
+      "bipppppppppkspsk",
+      "bipppppppppksppk",
+      "bipppppppppksppk",
+      "bippppppppppsppp",
+      "bipppppppppppppp",
+      "bipppppppppppppp",
+      "biiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3660
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3560,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_61": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "ppkkkppkkkkkppkk",
+      "skpsskppskssskps",
+      "sksppksppksppksp",
+      "sksppksppksppksp",
+      "sksppksppksppksp",
+      "sksppksppksppksp",
+      "spkkkpsppkspppkk",
+      "sppsssppppspppps",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3661
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3561,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_62": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "kppkkkkppppppkkk",
+      "skpkssskpppppkss",
+      "pksksppksppppksp",
+      "pkskkkkpsppppkkk",
+      "pksksksspppppkss",
+      "pkskspkppppppksp",
+      "kpsksppkpppppksp",
+      "ssppspppspppppsp",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3662
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3562,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_63": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "kpppkkkpppkkkppk",
+      "skpkpsskpkpsskpk",
+      "pksksppksksppksk",
+      "kpsksppksksppksk",
+      "sspksppksksppksk",
+      "pppksppksksppksk",
+      "ppppkkkpspkkkpsk",
+      "pppppssspppssspp",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3663
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3563,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_64": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiib",
+      "ppppppppppppppib",
+      "ppppppppppppppib",
+      "ppppppppppppppib",
+      "spppppppppppppib",
+      "spppppppppppppib",
+      "spppppppppppppib",
+      "spppppppppppppib",
+      "spppppppppppppib",
+      "kkkkppppppppppib",
+      "ssssspppppppppib",
+      "ppppppppppppppib",
+      "ppppppppppppppib",
+      "iiiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3664
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3564,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_65": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3665
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3565,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_66": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3666
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3566,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_67": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3667
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3567,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_68": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3668
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3568,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_69": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3669
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3569,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_70": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3670
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3570,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_71": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "enamel.2"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "enamel.2",
+      "b": "company.1",
+      "i": "company.2",
+      "k": "company.2",
+      "s": "enamel.1"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "bippppppppppppib",
+      "biiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "enamel.1"
+     ],
+     "density": 0.012,
+     "seed": 3671
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3571,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
   }
  }
 }

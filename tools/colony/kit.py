@@ -15,7 +15,7 @@ TEX = f"{NS}:block/colony/"
 FACINGS = {"north": 0, "east": 90, "south": 180, "west": 270}
 AXES = ("x", "y", "z")
 # The number of tile states of the enamel sign; KitSignBlock.TILES in Java. signs.py says what each tile shows.
-SIGN_TILES = 60
+SIGN_TILES = 72
 
 
 @dataclass(frozen=True)
