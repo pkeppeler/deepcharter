@@ -3,10 +3,11 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -32,10 +33,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-work-orders-repeat" for #188: the Founder's hands are done, the charter has reached the top of layer 3, and a
- * pod of the charter parked at the colony's ore processor holds 10 Silverium. The processor lists two orders (the finished one greyed
- * out, the Morale Initiative active). One click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row
- * reads "0 / 10 SILVERIUM  DONE x1", ready for the next round. The pager is left out: two orders never need it.
+ * Evidence scenario "m2-work-orders-repeat" for #188 and #2207: with the Founder's hands done and the Personnel Office
+ * shut, the ore processor lists that one order. Then the office is awake and a pod of the charter parked at the processor
+ * holds 10 Silverium: the processor lists two orders (the finished one greyed out, the Morale Initiative active). One
+ * click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row reads "0 / 10 SILVERIUM
+ * DONE x1", ready for the next round. The pager is left out: two orders never need it.
  */
 public class WorkOrdersRepeatScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
@@ -74,7 +76,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(SETTLE_TICKS);
 
-            // The Founder's hands first, so the Morale Initiative is the only order left to do.
+            // The Founder's hands first, so the Morale Initiative will be the only order left to do.
             OreProcessorScreen screen = open(context, processor);
             give(singleplayer, OreType.BRONZIUM, 10);
             context.clickScreenButton("DELIVER BRONZIUM");
@@ -83,16 +85,17 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                     "the last order line ending DONE",
                     client -> screen.orderLines().getLast().endsWith("DONE"),
                     client -> "the order lines " + screen.orderLines());
+            still(context, "office-shut-one-order");
             context.setScreen(() -> null);
 
-            // The charter reaches the top of layer 3, and a pod of its own parks at the processor with 10 Silverium in
+            // The Personnel Office wakes, and a pod of the charter parks at the processor with 10 Silverium in
             // its holds.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
                         .id();
-                Charters.recordDeepestPoint(server, charter, LayerChain.topDepth(server.registryAccess(), 3));
+                BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0);
                 park(server, colony, charter, HOLD_SILVERIUM);
                 park(server, colony, charter, 10 - HOLD_SILVERIUM);
                 if (Terminals.parkedPods(
