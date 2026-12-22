@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene.Scene;
@@ -93,6 +94,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                 "with no terminal screen open (the HUD) the text is the game's own font and the panel is not drawn");
         List<String> problems = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             Scene scene = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUp);
             ClientWait.until(
                     context,
@@ -131,6 +133,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             upgradeOnEveryChassis(context, singleplayer, scene, problems);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             BlockPos contract = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpContract);
             checkBothSizes(
                     context,
