@@ -33,8 +33,10 @@ import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.outpost.VisitRoll;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -849,6 +851,7 @@ public class OutpostSettlingTest {
         helper.startSequence()
                 .thenWaitUntil(() -> expect(helper, ticking[0], "waiting for the hall's chunk to tick entities"))
                 .thenExecute(() -> WorldData.swap(server)
+                        .with(TownPower.TYPE, TownPowers.on())
                         .with(OutpostData.TYPE, new OutpostData())
                         .with(OutpostVisits.TYPE, visits)
                         .run(() -> {
