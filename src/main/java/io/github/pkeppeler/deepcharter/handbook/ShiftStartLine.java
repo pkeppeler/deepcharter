@@ -11,9 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
 /**
- * The one line that says where to go first (ADR 0206): a player who joins the world on no charter, inside the Continuity
- * Office, is told in chat how to reach the contract terminal. Anywhere else the words would not be true, so nothing is
- * said.
+ * The one line that says where to go first (ADR 0206): a player who joins the world on no charter, inside the
+ * Continuity Office, is told in chat how to reach the contract terminal. Anywhere else the words would not be true,
+ * so nothing is said.
  */
 public final class ShiftStartLine {
     /** The office cabin reaches this far round its anchor, in blocks, and this high over it. */
@@ -27,7 +27,10 @@ public final class ShiftStartLine {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> greet(server, handler.getPlayer()));
     }
 
-    /** Public so that a test can greet a player it has put in place. Does nothing while the saved charters are unreadable. */
+    /**
+     * Public so that a test can greet a player it has put in place. Does nothing while the saved charters are
+     * unreadable.
+     */
     public static void greet(MinecraftServer server, ServerPlayer player) {
         if (Charters.isReadable(server)
                 && Charters.readableCharterOf(server, player.getUUID()).isEmpty()

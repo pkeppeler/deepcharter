@@ -6,8 +6,8 @@ import java.util.Set;
 import net.minecraft.resources.Identifier;
 
 /**
- * The step a finished step's popup names (ADR 0206): the first open one after it in its chapter, else the first open one
- * of the first chapter the player can read. A chapter the player cannot read in full is never named from.
+ * The step a finished step's popup names (ADR 0206): the first open one after it in its chapter, else the first open
+ * one of the first chapter the player can read. A chapter the player cannot read in full is never named from.
  */
 public final class NextStep {
     private NextStep() {}

@@ -139,8 +139,9 @@ public final class StepToast implements Toast {
     }
 
     /**
-     * Shows a popup for the steps just finished: each names the next open step ({@link NextStep}), or itself when none
-     * is left to name, and steps that name the same one share a popup. Steps the client's chapters do not list get none.
+     * Shows a popup for the steps just finished: each names the next open step ({@link NextStep}), or itself when
+     * none is left to name, and steps that name the same one share a popup. Steps the client's chapters do not list
+     * get none.
      */
     static void show(Minecraft client, List<Identifier> finished, Set<Identifier> completed) {
         if (client.getConnection() == null) {
