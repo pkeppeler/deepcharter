@@ -25,9 +25,8 @@ import net.minecraft.resources.Identifier;
  * tier 3 parts ($1,728 net each), as the Prospector's was five and a half of a Mole's. Fermium is layer 3's, found in
  * the Quiet where the wreck lies, and its shrine holds one block of it ({@code BadgerShrineFeature}); the repair
  * station sells more at $4,500, above its $3,200 sale value.
- * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
- * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
- * a rescue could.
+ * <li>A write-off, $2,000 of debt (#2196): with no catalyst and no wait, so a member who will not fetch a Mole's wreck
+ * owes twenty Mole restores and loses its parts and cargo. That is what keeps towing it home the better way.
  * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
  * to fetch it, and a solo recovery, tug and restore, is $200. The tug is used up when it docks.
  * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
@@ -39,8 +38,7 @@ import net.minecraft.resources.Identifier;
  * @param wreckRadius       the hangar restores the nearest wreck this many blocks from the console, at most
  * @param bayRadius         a new Mole stands in a free place in the bay, this many blocks from the hangar anchor at most
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
- * @param writeOffCost     what filing a write-off at the console costs, in dollars
- * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
+ * @param writeOffCost     what writing a wreck off puts on the charter's debt, in dollars
  * @param tugPrice         what a rescue tug costs at the console, in dollars
  * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
  * @param deliveryRadius   a free Mole is put in the bay once its player is this near the hangar anchor, in blocks on
@@ -56,7 +54,6 @@ public record HangarTuning(
         int bayRadius,
         int slotGap,
         long writeOffCost,
-        long writeOffTicks,
         long tugPrice,
         long repaintPrice,
         int dockSettleTicks,
@@ -76,7 +73,6 @@ public record HangarTuning(
             6,
             1,
             2_000,
-            24_000,
             100,
             25,
             40,
@@ -107,9 +103,6 @@ public record HangarTuning(
         if (!restoreCosts.containsKey(Chassis.PROSPECTOR.id())
                 || restoreCosts.get(Chassis.PROSPECTOR.id()).catalyst().isEmpty()) {
             throw new IllegalArgumentException("the Prospector restore needs a catalyst (SPEC section 4)");
-        }
-        if (writeOffTicks <= 0) {
-            throw new IllegalArgumentException("a write-off needs a positive wait, got " + writeOffTicks);
         }
         if (repaintPrice <= 0) {
             throw new IllegalArgumentException(

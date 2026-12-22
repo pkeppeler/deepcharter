@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.market.CompanyCredit;
+import io.github.pkeppeler.deepcharter.market.DebtNotices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -64,8 +65,9 @@ import net.minecraft.world.phys.Vec3;
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
  * changes nothing. The catalyst and money go last.
  *
- * <p>A rescue tug, a Mole restore, a new Mole and a write-off are never refused for want of money: what the account
- * cannot cover goes on the charter's Company credit ({@code Charters.spendOnCredit}, #2196). Nothing else does.
+ * <p>A rescue tug, a Mole restore and a new Mole are never refused for want of money: what the account cannot cover
+ * goes on the charter's debt ({@code Charters.spendOnCredit}, #2196). A write-off goes on the debt whole ({@code
+ * Charters.borrow}). Nothing else does.
  */
 public final class HangarTerminal {
     public static final Identifier TAKE_MOLE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "take_mole");
@@ -85,7 +87,6 @@ public final class HangarTerminal {
     public static final TerminalType TYPE = TerminalTypes.registerAlwaysOnline(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_console"), TerminalType.Access.CHARTER_ONLY);
 
-    private static final int TICKS_PER_MINUTE = 1200;
     private static final int TICKS_PER_SECOND = 20;
     /** How long a first press on Write Off stays armed for the second, in ticks: thirty seconds. */
     private static final int ARM_WINDOW_TICKS = 600;
@@ -144,13 +145,9 @@ public final class HangarTerminal {
             return HangarView.noMole(paint);
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
-        long now = server.overworld().getGameTime();
         return new HangarView(
                 moleState(data.get(), player.getUUID(), charter.get()),
-                slot.flatMap(HangarData.Slot::writeOffDue)
-                        .map(due -> (int) Math.max(0, Math.min(Integer.MAX_VALUE, due - now)))
-                        .orElse(0),
-                armedTicksLeft(player, slot, now),
+                armedTicksLeft(player, slot, server.overworld().getGameTime()),
                 paint);
     }
 
@@ -161,9 +158,6 @@ public final class HangarTerminal {
                 return HangarView.MoleState.DUE;
             }
             return data.owedAt(player).isPresent() ? HangarView.MoleState.OWED_ELSEWHERE : HangarView.MoleState.NONE;
-        }
-        if (slot.get().writeOffDue().isPresent()) {
-            return HangarView.MoleState.WRITING_OFF;
         }
         if (belongsElsewhere(data, slot.get().pod(), charter)) {
             return HangarView.MoleState.ELSEWHERE;
@@ -178,34 +172,13 @@ public final class HangarTerminal {
                         !held.charter().equals(charter.id()) && held.pods().contains(pod));
     }
 
-    /**
-     * The write-off's wait in real minutes, the one unit every line about it uses: a Minecraft day is 24,000 ticks, 20
-     * minutes.
-     */
-    static long writeOffMinutes(HangarTuning tuning) {
-        return tuning.writeOffTicks() / TICKS_PER_MINUTE;
-    }
-
-    /**
-     * The ticks left of the player's first press on Write Off, 0 unless their Mole is a wreck with no write-off filed.
-     */
+    /** The ticks left of the player's first press on Write Off, 0 unless their Mole is a wreck. */
     private static int armedTicksLeft(ServerPlayer player, Optional<HangarData.Slot> slot, long now) {
         Armed armed = ARMED.get(player.getUUID());
-        boolean wreckedUnfiled =
-                slot.map(held -> held.wrecked() && held.writeOff().isEmpty()).orElse(false);
-        return armed == null || !wreckedUnfiled || !slot.orElseThrow().pod().equals(armed.pod())
+        boolean wrecked = slot.map(HangarData.Slot::wrecked).orElse(false);
+        return armed == null || !wrecked || !slot.orElseThrow().pod().equals(armed.pod())
                 ? 0
                 : (int) Math.max(0, ARM_WINDOW_TICKS - (now - armed.at()));
-    }
-
-    /** The refusal while a write-off is filed, with the whole minutes left (#1769: the write-off left them blank). */
-    private static Optional<Component> writingOff(MinecraftServer server, long due) {
-        return refuse("mole_writing_off", minutesLeft(due, server.overworld().getGameTime()));
-    }
-
-    /** The minutes a filed write-off has left at {@code now}, rounded up, and never under 1. */
-    public static long minutesLeft(long due, long now) {
-        return Math.max(1, (due - now + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE);
     }
 
     private static Optional<Component> refuse(String reason, Object... args) {
@@ -234,10 +207,6 @@ public final class HangarTerminal {
         ServerPlayer player = context.player();
         Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
         if (held.isPresent()) {
-            Optional<Long> due = held.get().writeOffDue();
-            if (due.isPresent()) {
-                return writingOff(server, due.get());
-            }
             if (belongsElsewhere(data.get(), held.get().pod(), charter)) {
                 return refuse("mole_elsewhere");
             }
@@ -265,7 +234,7 @@ public final class HangarTerminal {
         if (refusal.isPresent()) {
             throw new IllegalStateException("a purchase on credit was refused: " + refusal.get());
         }
-        CompanyCredit.tellBorrowed(server, player, charter);
+        DebtNotices.tellBorrowed(server, player, charter);
     }
 
     /**
@@ -513,7 +482,6 @@ public final class HangarTerminal {
                 context.player().spawnAtLocation(context.player().level(), kept);
             }
         }
-        Hangar.cancelWriteOff(server, data.get(), wreck.getUUID());
         data.get().release(wreck.getUUID());
         wreck.discard();
         context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
@@ -521,12 +489,12 @@ public final class HangarTerminal {
     }
 
     /**
-     * Files a write-off of the player's own wreck, wherever it lies: for a wreck that cannot be reached (lava, the
-     * void). It costs {@link HangarTuning#writeOffCost} from the charter's account now. One in-game day later the place
-     * is free and the wreck is destroyed with its parts and cargo ({@code Hangar.settleWriteOffs}). Only a recorded
-     * wreck can be written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way
-     * home. A loaded wreck that holds data this build cannot read is refused (#2118); one that is not loaded files, and
-     * a due write-off waits while its wreck is found unreadable ({@code Hangar.settleWriteOffs}).
+     * Writes off the player's own wreck, wherever it lies, on the second press: {@link HangarTuning#writeOffCost} goes
+     * on the charter's debt (its cash is not touched), the wreck is destroyed with its parts and cargo, and a bare Mole
+     * is put in the bay at once, or as soon as the bay has a place ({@link MoleIssue}). Only a recorded wreck can be
+     * written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way home. A wreck
+     * of a charter the player left is that charter's, and is refused. A loaded wreck that holds data this build cannot
+     * read is refused (#2118); one that is not loaded is condemned, and kept if it proves unreadable when it loads.
      */
     private static Optional<Component> writeOff(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -536,13 +504,13 @@ public final class HangarTerminal {
         }
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
-        Optional<HangarData.Slot> held = data.get().slotOf(context.player().getUUID());
+        ServerPlayer player = context.player();
+        Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
         if (held.isEmpty()) {
             return refuse("no_mole");
         }
-        Optional<Long> due = held.get().writeOffDue();
-        if (due.isPresent()) {
-            return writingOff(server, due.get());
+        if (belongsElsewhere(data.get(), held.get().pod(), charter)) {
+            return refuse("mole_elsewhere");
         }
         if (!held.get().wrecked()) {
             return refuse("mole_not_wrecked");
@@ -553,30 +521,30 @@ public final class HangarTerminal {
                 .isPresent()) {
             return refuse("wreck_unreadable");
         }
-        long cost = HangarTuning.DEFAULT.writeOffCost();
-        // Press once to arm, with the terms in full; press again within the window to file.
+        // Press once to arm, with the terms in full; press again within the window to write it off.
         long now = server.overworld().getGameTime();
-        Armed armed = ARMED.get(context.player().getUUID());
+        Armed armed = ARMED.get(player.getUUID());
         if (armed == null || !armed.pod().equals(held.get().pod()) || now - armed.at() > ARM_WINDOW_TICKS) {
-            ARMED.put(context.player().getUUID(), new Armed(held.get().pod(), now));
+            ARMED.put(player.getUUID(), new Armed(held.get().pod(), now));
             // The terms are on the console's screen while it is armed; this line only says it is.
-            context.player()
-                    .sendOverlayMessage(Component.translatable(
-                            "deepcharter.hangar.write_off_armed", ARM_WINDOW_TICKS / TICKS_PER_SECOND));
+            player.sendOverlayMessage(
+                    Component.translatable("deepcharter.hangar.write_off_armed", ARM_WINDOW_TICKS / TICKS_PER_SECOND));
             return Optional.empty();
         }
-        ARMED.remove(context.player().getUUID());
-        buyOnCredit(server, context.player(), charter, cost);
-        data.get()
-                .fileWriteOff(
-                        held.get().pod(),
-                        new HangarData.WriteOff(
-                                now + HangarTuning.DEFAULT.writeOffTicks(), Optional.of(charter.id()), cost));
-        context.player()
-                .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.write_off_filed",
-                        Money.format(cost),
-                        writeOffMinutes(HangarTuning.DEFAULT)));
+        ARMED.remove(player.getUUID());
+        long cost = HangarTuning.DEFAULT.writeOffCost();
+        Hangar.destroyWreck(server, data.get(), held.get().pod());
+        data.get().release(held.get().pod());
+        data.get().owe(player.getUUID(), charter.id());
+        Optional<CharterRefusal> refusal = Charters.borrow(server, charter.id(), cost);
+        if (refusal.isPresent()) {
+            throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
+        }
+        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
+        DebtNotices.tellBorrowed(server, player, charter);
+        // The bare Mole arrives now; with no place for it, it stays owed and the console or the next check brings it.
+        MoleIssue.place(server, data.get(), charter, player)
+                .ifPresent(why -> player.sendSystemMessage(Component.translatable("deepcharter.hangar.issue_waits")));
         return Optional.empty();
     }
 
@@ -791,6 +759,8 @@ public final class HangarTerminal {
         catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
         if (onCredit) {
             buyOnCredit(server, player, charter, cost.money());
+            // A player with nothing must be able to earn again: a Mole leaves the console with a full tank (#2196).
+            wreck.setFuel(PodTuning.DEFAULT.shell().fullFuel());
         } else {
             Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), cost.money());
             if (refusal.isPresent()) {

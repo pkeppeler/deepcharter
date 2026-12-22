@@ -167,14 +167,14 @@ public final class Charters {
         return changeMoney(server, id, () -> CharterData.get(server).spendOnCredit(id, amount));
     }
 
+    /** Puts {@code amount} on the charter's debt: see {@link CharterData#borrow}. */
+    public static Optional<CharterRefusal> borrow(MinecraftServer server, CharterId id, long amount) {
+        return changeMoney(server, id, () -> CharterData.get(server).borrow(id, amount));
+    }
+
     /** Credits a sale, half of which pays the charter's debt while it has one: see {@link CharterData#sell}. */
     public static Optional<CharterRefusal> sell(MinecraftServer server, CharterId id, long amount) {
         return changeMoney(server, id, () -> CharterData.get(server).sell(id, amount));
-    }
-
-    /** Gives back money the charter paid, debt first: see {@link CharterData#refund}. */
-    public static Optional<CharterRefusal> refund(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).refund(id, amount));
     }
 
     /** Raises the charter's deepest point to {@code depth} blocks below the surface, if that is deeper than before. */

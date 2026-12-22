@@ -205,8 +205,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
-                HangarTerminal.TYPE,
-                new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, HangarView.PaintOffer.REPAINT));
+                HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -711,8 +710,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            // The Mole the Company issues at the end of this tick would pay its T06 bonus on top of the deposit
-            // (#2196).
+            // The free Mole (#2196) is issued at the end of this tick, and its T06 bonus would top up the deposit.
             TransmissionData data = TransmissionData.get(server);
             TransmissionCatalog.all().stream()
                     .filter(transmission -> transmission.bonus().isPresent())
@@ -1074,7 +1072,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
         for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
-            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, 0, offer);
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer);
             PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
             cases.add(new Case(
                     "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),

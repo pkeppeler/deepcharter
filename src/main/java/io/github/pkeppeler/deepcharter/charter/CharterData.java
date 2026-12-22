@@ -255,20 +255,20 @@ public final class CharterData extends SavedData {
         });
     }
 
+    /** Adds {@code amount}, which must be positive, to the charter's debt, and leaves its account alone (#2196). */
+    public Optional<CharterRefusal> borrow(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        return change(id, found -> found.withDebt(Math.addExact(found.debt(), amount)));
+    }
+
     /**
      * Credits a sale of {@code amount}, which must be positive: half of it, rounded up, pays the debt until the debt is
      * clear, and the rest goes to the account.
      */
     public Optional<CharterRefusal> sell(CharterId id, long amount) {
         return creditPayingDebt(id, amount, (amount + 1) / 2);
-    }
-
-    /**
-     * Gives back {@code amount}, which must be positive, that the charter paid: it pays off debt first, and the rest
-     * goes to the account.
-     */
-    public Optional<CharterRefusal> refund(CharterId id, long amount) {
-        return creditPayingDebt(id, amount, amount);
     }
 
     private Optional<CharterRefusal> creditPayingDebt(CharterId id, long amount, long mostToDebt) {

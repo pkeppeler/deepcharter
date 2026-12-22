@@ -6,6 +6,8 @@ status: accepted
 
 > Amended by [ADR 0117](0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md): the `buy_mole` action, the refurbished Mole and its prices are retired, and each member assembles one Mole from four parts.
 
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): no repair with four parts founds the Mole (#2196). The hangar as a terminal, restore and the order of checks stand. Built in #2196 ([ADR 0202](0202-debt-is-the-charters-and-only-the-way-back-takes-it-on.md)).*
+
 Builds on [ADR 0014](0014-terminal-repair-is-one-world-wide-chain.md) (terminal repair), [ADR 0016](0016-the-colony-is-built-once-in-code-and-the-conduit-is-set-when-its-chunk-loads.md) (the colony and its anchors) and [ADR 0006](0006-pod-seams-attachments-and-events.md) (pod seams).
 
 ## Decision

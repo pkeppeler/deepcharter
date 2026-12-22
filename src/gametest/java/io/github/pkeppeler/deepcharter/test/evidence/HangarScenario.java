@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -131,28 +130,13 @@ public class HangarScenario extends EvidenceScenario {
             still(context, "a-wreck-keeps-the-place");
 
             // The wreck cannot be reached: write it off. The place is free a day later, and the wreck is destroyed.
-            long beforeWriteOff = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             // The first press only arms it: the screen then shows the terms and the button asks to confirm.
             context.clickScreenButton("WRITE OFF: $" + tuning.writeOffCost());
             context.waitTicks(20);
             still(context, "write-off-asks-to-confirm");
             context.clickScreenButton("CONFIRM: $" + tuning.writeOffCost());
-            await(context, singleplayer, server -> balance(server) == beforeWriteOff - tuning.writeOffCost());
-            // The server's answer is a new view, which the screen takes in place.
-            context.waitTicks(20);
-            still(context, "write-off-filed");
-            // The day passes (the evidence cannot wait a day), and the wreck is destroyed with its parts and cargo.
-            singleplayer.getServer().runOnServer(server -> Hangar.settleWriteOffs(server, Long.MAX_VALUE));
+            // The wreck goes at once, for debt, and the bare Mole is in the bay.
             await(context, singleplayer, server -> HangarPods.derelict(server).isEmpty());
-            await(
-                    context,
-                    singleplayer,
-                    server -> HangarData.get(server)
-                            .slotOf(server.getPlayerList()
-                                    .getPlayers()
-                                    .getFirst()
-                                    .getUUID())
-                            .isPresent());
             context.waitTicks(20);
             still(context, "a-new-mole-after-the-write-off");
             context.setScreen(() -> null);

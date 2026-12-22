@@ -122,7 +122,7 @@ public final class WorkOrders {
                         refusal);
             });
             complete(server, order);
-            CompanyCredit.tellRepaid(server, context.player(), charter);
+            DebtNotices.tellRepaid(server, context.player(), charter);
         }
         context.player()
                 .sendOverlayMessage(

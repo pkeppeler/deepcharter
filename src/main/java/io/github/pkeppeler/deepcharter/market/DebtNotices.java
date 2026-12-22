@@ -7,22 +7,22 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The lines that say what Company credit (#2196) did to a charter's debt, sent to the acting player's chat, so they
- * never cover the action bar line of the purchase or the sale. Call right after the change, with the charter as it was
- * before it.
+ * The lines that say what a purchase or a sale did (#2196) to a charter's debt, sent to the acting player's chat, so
+ * they never cover the action bar line of the purchase or the sale. Call right after the change, with the charter as it
+ * was before it.
  */
-public final class CompanyCredit {
-    private CompanyCredit() {}
+public final class DebtNotices {
+    private DebtNotices() {}
 
     /**
-     * After a purchase on credit: how much the account could not cover, and what is owed now. Silent if nothing was.
+     * After a purchase on debt: how much was borrowed, and what is owed now. Silent if nothing was.
      */
     public static void tellBorrowed(MinecraftServer server, ServerPlayer player, Charter before) {
         Charters.readableFind(server, before.id()).ifPresent(now -> {
             long borrowed = now.debt() - before.debt();
             if (borrowed > 0) {
                 player.sendSystemMessage(Component.translatable(
-                        "deepcharter.credit.borrowed", Money.format(borrowed), Money.format(now.debt())));
+                        "deepcharter.debt.borrowed", Money.format(borrowed), Money.format(now.debt())));
             }
         });
     }
@@ -36,9 +36,9 @@ public final class CompanyCredit {
             }
             player.sendSystemMessage(
                     now.debt() == 0
-                            ? Component.translatable("deepcharter.credit.cleared", Money.format(repaid))
+                            ? Component.translatable("deepcharter.debt.cleared", Money.format(repaid))
                             : Component.translatable(
-                                    "deepcharter.credit.repaid", Money.format(repaid), Money.format(now.debt())));
+                                    "deepcharter.debt.repaid", Money.format(repaid), Money.format(now.debt())));
         });
     }
 }

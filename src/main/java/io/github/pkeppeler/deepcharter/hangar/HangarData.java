@@ -56,76 +56,51 @@ public final class HangarData extends SavedData {
     }
 
     /**
-     * A filed write-off.
+     * A write-off an older build filed and had not yet taken: it waited a day. Read, and settled on load ({@link
+     * State#withFiledWriteOffsTaken}); never written.
      *
-     * @param due   the game time at which it takes effect
-     * @param payer the charter that paid for it, to be refunded if the wreck is restored first; empty for a filing read
-     *              from the earlier shape (a bare due time), which has nobody to refund
-     * @param paid  what it cost, in dollars
-     * @param heldBack the wreck was found, when the write-off was due, to hold data of a version this build cannot
-     *              read (#2118): the write-off waits, with the place held, until the wreck is found readable, also
-     *              while it is not loaded
+     * @param payer the charter that paid for it; empty for the earliest shape, a bare due time
      */
-    public record WriteOff(long due, Optional<CharterId> payer, long paid, boolean heldBack) {
-        private static final Codec<WriteOff> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Codec.LONG.fieldOf("due").forGetter(WriteOff::due),
-                        CharterId.CODEC.optionalFieldOf("payer").forGetter(WriteOff::payer),
-                        Codec.LONG.fieldOf("paid").forGetter(WriteOff::paid),
-                        Codec.BOOL.optionalFieldOf("held_back", false).forGetter(WriteOff::heldBack))
-                .apply(instance, WriteOff::new));
-
-        /** A write-off filed now, not held back. */
-        public WriteOff(long due, Optional<CharterId> payer, long paid) {
-            this(due, payer, paid, false);
-        }
+    private record Filed(Optional<CharterId> payer) {
+        static final Codec<Filed> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        CharterId.CODEC.optionalFieldOf("payer").forGetter(Filed::payer))
+                .apply(instance, Filed::new));
     }
 
     /**
-     * One player's Mole: the one place a charter member has (ADR 0117). It stays until the pod is scrapped or
-     * written off, wrecked or working.
+     * One player's Mole: the one place a charter member has (ADR 0117). It stays until the pod is scrapped or written
+     * off, wrecked or working.
      *
-     * @param player   the member who holds the place
-     * @param pod      the Mole that holds it
-     * @param wrecked  the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
-     * loading the pod
-     * @param writeOff the filed write-off, if there is one
+     * @param player  the member who holds the place
+     * @param pod     the Mole that holds it
+     * @param wrecked the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
+     *                loading the pod
+     * @param filed   the write-off an older build filed for it; empty in all data of this build
      */
-    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<WriteOff> writeOff) {
+    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<Filed> filed) {
         private static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("player").forGetter(Slot::player),
                         UUIDUtil.CODEC.fieldOf("pod").forGetter(Slot::pod),
                         Codec.BOOL.fieldOf("wrecked").forGetter(Slot::wrecked),
-                        WriteOff.CODEC.optionalFieldOf("write_off").forGetter(Slot::writeOff),
-                        // The shape of the first build of this rule: a bare due time. Read, never written.
+                        Filed.CODEC.optionalFieldOf("write_off").forGetter(slot -> Optional.empty()),
                         Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()))
                 .apply(
                         instance,
-                        (player, pod, wrecked, writeOff, legacyDue) -> new Slot(
-                                player,
-                                pod,
-                                wrecked,
-                                writeOff.or(() -> legacyDue.map(due -> new WriteOff(due, Optional.empty(), 0))))));
-
-        /** The game time at which the filed write-off takes effect, if one is filed. */
-        public Optional<Long> writeOffDue() {
-            return writeOff.map(WriteOff::due);
-        }
+                        (player, pod, wrecked, filed, due) -> new Slot(
+                                player, pod, wrecked, filed.or(() -> due.map(at -> new Filed(Optional.empty()))))));
 
         Slot withWrecked(boolean now) {
-            return new Slot(player, pod, now, writeOff);
-        }
-
-        Slot withWriteOff(Optional<WriteOff> now) {
-            return new Slot(player, pod, wrecked, now);
+            return new Slot(player, pod, now, filed);
         }
     }
 
     /**
-     * A Mole the Company owes a player for a written-off wreck (#2196). It is issued on the charter that paid for the
-     * write-off and on no other, so leaving a charter never carries what it bought on credit to another.
+     * A Mole the Company owes a player for a written-off wreck (#2196), while the bay has not taken it yet. It is
+     * issued on the charter that took the debt for it and on no other, so leaving a charter never carries what its debt
+     * bought.
      *
      * @param player  the member who is owed
-     * @param charter the charter that paid for the write-off
+     * @param charter the charter that owes for the write-off
      */
     public record Owed(UUID player, CharterId charter) {
         private static final Codec<Owed> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -294,6 +269,36 @@ public final class HangarData extends SavedData {
                             .toList());
         }
 
+        /**
+         * Data from before version 5 may hold a write-off that was paid and still waiting: it takes effect on load,
+         * with no debt, the wreck condemned and its replacement owed to the charter that paid.
+         */
+        private State withFiledWriteOffsTaken() {
+            State state = this;
+            for (Slot slot : moles) {
+                if (slot.filed().isEmpty()) {
+                    continue;
+                }
+                List<UUID> condemnedNow = new ArrayList<>(state.condemned);
+                condemnedNow.add(slot.pod());
+                state = state.withCondemned(condemnedNow)
+                        .withMoles(state.moles.stream()
+                                .filter(other -> !other.pod().equals(slot.pod()))
+                                .toList());
+                Optional<CharterId> payer = slot.filed().get().payer();
+                List<Owed> owedNow = new ArrayList<>(state.owed);
+                payer.ifPresent(charter -> owedNow.add(new Owed(slot.player(), charter)));
+                state = state.withIssued(
+                        payer.isPresent()
+                                ? state.issued
+                                : state.issued.stream()
+                                        .filter(id -> !id.equals(slot.player()))
+                                        .toList(),
+                        owedNow);
+            }
+            return state;
+        }
+
         /** Data from before version 5 recorded no issues: a player with a place has had their Mole. */
         private State withPlacesIssued() {
             State state = this;
@@ -332,7 +337,8 @@ public final class HangarData extends SavedData {
     }
 
     private HangarData(Versioned<State> loaded) {
-        this.saved = SavedState.load(ID, VERSION, loaded, State::withPlacesIssued);
+        this.saved = SavedState.load(
+                ID, VERSION, loaded, state -> state.withPlacesIssued().withFiledWriteOffsTaken());
     }
 
     /** The world's hangar data. Call on the server thread. */
@@ -411,13 +417,6 @@ public final class HangarData extends SavedData {
         return state().moles().stream().filter(slot -> slot.pod().equals(pod)).findFirst();
     }
 
-    /** Every place with a filed write-off, so the tick can settle the ones that are due. */
-    List<Slot> writeOffs() {
-        return state().moles().stream()
-                .filter(slot -> slot.writeOff().isPresent())
-                .toList();
-    }
-
     /**
      * Gives {@code player} their one place, held by {@code pod}. A player with a place already, or a pod that holds
      * one, throws.
@@ -471,34 +470,6 @@ public final class HangarData extends SavedData {
      */
     void markWrecked(UUID pod, boolean wrecked) {
         changeSlot(pod, slot -> slot.withWrecked(wrecked));
-    }
-
-    /** Files a write-off. A pod that holds no place throws. */
-    void fileWriteOff(UUID pod, WriteOff writeOff) {
-        if (slotHolding(pod).isEmpty()) {
-            throw new IllegalStateException("pod " + pod + " holds no Mole place to write off");
-        }
-        changeSlot(pod, slot -> slot.withWriteOff(Optional.of(writeOff)));
-    }
-
-    /**
-     * Records that the write-off filed for {@code pod} waits on data this build cannot read; returns false when it was
-     * held back already, or none is filed.
-     */
-    boolean holdBackWriteOff(UUID pod) {
-        Optional<WriteOff> filed = slotHolding(pod).flatMap(Slot::writeOff);
-        if (filed.isEmpty() || filed.get().heldBack()) {
-            return false;
-        }
-        WriteOff held = filed.get();
-        changeSlot(
-                pod, slot -> slot.withWriteOff(Optional.of(new WriteOff(held.due(), held.payer(), held.paid(), true))));
-        return true;
-    }
-
-    /** Takes back a filed write-off: it never takes effect. A pod with none changes nothing. */
-    void cancelWriteOff(UUID pod) {
-        changeSlot(pod, slot -> slot.withWriteOff(Optional.empty()));
     }
 
     /** Records that the founding Mole's place is settled, so the migration of an older world runs once. */

@@ -389,7 +389,7 @@ public final class OreProcessor {
             return refusal;
         }
         ServerPlayer player = context.player();
-        CompanyCredit.tellRepaid(context.server(), player, charter);
+        DebtNotices.tellRepaid(context.server(), player, charter);
         Component sold;
         if (skipped > 0) {
             sold = finds > 0
