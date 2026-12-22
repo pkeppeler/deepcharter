@@ -37,6 +37,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -912,6 +913,15 @@ public class ContractTerminalTest {
         if (Charters.findOrThrow(server, crewed.id()).orElseThrow().onRoster(id)) {
             throw failure(helper, "an offline member should be removed");
         }
+        // The notice is saved with the world, so a restart before they come back does not lose it.
+        Tag saved = CharterData.CODEC
+                .encodeStart(NbtOps.INSTANCE, CharterData.get(server))
+                .getOrThrow();
+        CharterData loaded = CharterData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        Tag again = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+        if (!((CompoundTag) saved).contains("removals") || !saved.equals(again)) {
+            throw failure(helper, "an untold removal should survive a save and load, got %s", saved);
+        }
         MockPlayer back = MockPlayers.join(helper, "Away", id);
         helper.runAfterDelay(2, () -> {
             if (chatLines(back, "Boss removed you from " + crewed.name()) != 1) {
@@ -993,7 +1003,7 @@ public class ContractTerminalTest {
     }
 
     @GameTest
-    public void anUntoldRemovalIsSavedAndOlderDataHasNone(GameTestHelper helper) {
+    public void savedDataOfVersionFiveIsStillRead(GameTestHelper helper) {
         CharterData data = new CharterData();
         UUID director = UUID.randomUUID();
         UUID member = UUID.randomUUID();

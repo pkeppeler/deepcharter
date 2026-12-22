@@ -35,7 +35,7 @@
   "deepcharter.charter.sign_on.success": "Signed on with %s",
   "deepcharter.charter.spend.success": "Took %s from %s",
   "key.deepcharter.charter_sidebar": "Hide or show charter accounts",
-  "message.deepcharter.charter.removed": "%s removed you from %s. Your Mole follows you to your next charter; its parts will not work there.",
+  "message.deepcharter.charter.removed": "%s removed you from %s. Your Mole goes to your next charter; its parts will not work there.",
   "message.deepcharter.charter.removed_by_you": "You removed %s from %s",
   "message.deepcharter.charter.sidebar_hidden": "Charter accounts hidden: %s shows them",
   "message.deepcharter.charter.sidebar_off": "This server's sidebar is not showing charter accounts",

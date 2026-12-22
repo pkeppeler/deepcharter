@@ -50,6 +50,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int ROWS_TOP = 100;
     private static final int FIELD_HEIGHT = 14;
     private static final int CREW_PADDING = 10;
+    private static final int SHARE_PADDING = 8;
     private static final int BACK_WIDTH = 50;
     private static final int REQUIRE_APPROVAL_WIDTH = 130;
     private static final int BAR_GAP = 4;
@@ -169,6 +170,12 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return contentTop(MARGIN) + STATUS_Y - MARGIN;
     }
 
+    /** The y of the greeting: nearer the header when it wraps to three lines, so it stays clear of the status. */
+    private int greetingY() {
+        int lines = CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
+        return contentTop(MARGIN) + font.lineHeight + (lines > 2 ? 8 : 14);
+    }
+
     /** The y of the first row of the lists and the name field. */
     private int rowsTop() {
         return contentTop(MARGIN) + ROWS_TOP - MARGIN;
@@ -235,8 +242,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                             ContractActions.APPLY);
                 }
             }
-            case APPLICANT -> leaveButton(actionX, closeY, "screen.deepcharter.contract.withdraw");
-            case CREW -> leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
+            case APPLICANT -> leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.withdraw");
+            case CREW -> leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.leave");
             case DIRECTOR -> {
                 rows(
                         shown.applicants(),
@@ -270,17 +277,22 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                     shown.crew().names().size()),
                             () -> showCrew(true));
                 }
-                leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
-                int shareX = actionX + ACTION_WIDTH + 6;
+                Component share = Component.translatable(
+                        shown.outpostsShared()
+                                ? "screen.deepcharter.contract.outposts.toggle_on"
+                                : "screen.deepcharter.contract.outposts.toggle_off");
+                // Leave gives up width on a narrow window, so the sharing button keeps its label.
+                int leaveWidth = Math.min(
+                        ACTION_WIDTH,
+                        contentRight(MARGIN) - actionX - 6 - CrtText.width(font, share.getString()) - SHARE_PADDING);
+                leaveButton(actionX, closeY, leaveWidth, "screen.deepcharter.contract.leave");
+                int shareX = actionX + leaveWidth + 6;
                 addRenderableWidget(new CrtButton(
                         shareX,
                         closeY,
                         contentRight(MARGIN) - shareX,
                         ROW_HEIGHT,
-                        Component.translatable(
-                                shown.outpostsShared()
-                                        ? "screen.deepcharter.contract.outposts.toggle_on"
-                                        : "screen.deepcharter.contract.outposts.toggle_off"),
+                        share,
                         button -> send(
                                 shown.outpostsShared() ? ContractActions.KEEP_OUTPOSTS : ContractActions.SHARE_OUTPOSTS,
                                 "")));
@@ -352,14 +364,9 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return Math.min(COLUMN_WIDTH, (contentWidth(MARGIN) - COLUMN_GAP) / 2);
     }
 
-    private void leaveButton(int x, int y, String labelKey) {
+    private void leaveButton(int x, int y, int width, String labelKey) {
         addRenderableWidget(new CrtButton(
-                x,
-                y,
-                ACTION_WIDTH,
-                ROW_HEIGHT,
-                Component.translatable(labelKey),
-                button -> send(ContractActions.LEAVE, "")));
+                x, y, width, ROW_HEIGHT, Component.translatable(labelKey), button -> send(ContractActions.LEAVE, "")));
     }
 
     /** One button per name in a column, {@code offsetY} pixels below the top of the rows, each sending its action with the full name. */
@@ -495,12 +502,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        drawTypewriter(
-                graphics,
-                typewriter,
-                contentLeft(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + 14,
-                contentWidth(MARGIN));
+        drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
         CrtDraw.glowText(
                 graphics, font, statusLine().getString(), contentLeft(MARGIN), statusY(), tuning.phosphorColor());
         Optional<Component> detail = state.flatMap(this::detail);
