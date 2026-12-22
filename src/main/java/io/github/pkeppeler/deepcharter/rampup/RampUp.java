@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
-import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -105,10 +104,7 @@ public final class RampUp {
             data.put(entry);
             return;
         }
-        Map<RampUpMark, Long> marks = new EnumMap<>(RampUpMark.class);
-        marks.putAll(entry.marks());
-        marks.put(mark, entry.played());
-        data.put(new RampUpData.Entry(entry.player(), entry.name(), true, entry.played(), marks));
+        data.put(entry.withMark(mark));
         DeepCharter.LOGGER.info(
                 "Ramp-up: {} reached first {} at {} of play time",
                 entry.name(),
@@ -123,8 +119,7 @@ public final class RampUp {
     private static RampUpData.Entry current(RampUpData data, ServerPlayer player) {
         long played = playTime(player);
         return data.entry(player.getUUID())
-                .map(entry -> new RampUpData.Entry(
-                        entry.player(), player.getScoreboardName(), entry.measured(), played, entry.marks()))
+                .map(entry -> entry.seenAs(player.getScoreboardName(), played))
                 .orElseGet(() -> new RampUpData.Entry(
                         player.getUUID(), player.getScoreboardName(), played == 0, played, Map.of()));
     }

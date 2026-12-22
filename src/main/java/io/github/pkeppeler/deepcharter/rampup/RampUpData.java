@@ -5,7 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +43,7 @@ public final class RampUpData extends SavedData {
      * @param name     the name they last joined with
      * @param measured false for a player who had already played in this world when they were first seen: they may
      *                 have taken steps nobody timed, so none of theirs is ever timed
-     * @param played   their play time when they were last seen leaving or reaching a mark, in ticks
+     * @param played   their play time when they were last seen, in ticks
      * @param marks    the play time, in ticks, at which each mark was first reached
      */
     public record Entry(UUID player, String name, boolean measured, long played, Map<RampUpMark, Long> marks) {
@@ -59,6 +59,17 @@ public final class RampUpData extends SavedData {
 
         public Entry {
             marks = Map.copyOf(marks);
+        }
+
+        Entry seenAs(String newName, long newPlayed) {
+            return new Entry(player, newName, measured, newPlayed, marks);
+        }
+
+        /** With {@code mark} reached at this row's play time. */
+        Entry withMark(RampUpMark mark) {
+            Map<RampUpMark, Long> more = new HashMap<>(marks);
+            more.put(mark, played);
+            return new Entry(player, name, measured, played, more);
         }
     }
 
@@ -94,7 +105,7 @@ public final class RampUpData extends SavedData {
 
     /** Every player, in the order they were first seen. */
     public List<Entry> entries() {
-        return new ArrayList<>(state.orThrow().values());
+        return List.copyOf(state.orThrow().values());
     }
 
     public void put(Entry entry) {

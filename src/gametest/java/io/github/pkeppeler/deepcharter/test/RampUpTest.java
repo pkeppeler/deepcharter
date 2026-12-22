@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -199,8 +200,8 @@ public class RampUpTest {
     }
 
     /**
-     * Two players sell and buy at real terminals. Each mark keeps its first time through a second sale, a relog and
-     * nothing of one player's reaches the other.
+     * Two players sell and buy at real terminals. Each mark is timed once and survives a relog, and one player's marks
+     * never reach another.
      */
     @GameTest
     public void salesAndUpgradesAreTimedOnceForEachPlayerAndSurviveARelog(GameTestHelper helper) {
@@ -426,11 +427,7 @@ public class RampUpTest {
 
     private static MockPlayer shopper(GameTestHelper helper, String name) {
         MockPlayer mock = survivor(helper, name);
-        MinecraftServer server = helper.getLevel().getServer();
-        String charter = name + " " + UUID.randomUUID().toString().substring(0, 8);
-        if (Charters.found(server, mock.player().getUUID(), charter).isPresent()) {
-            throw failure(helper, "founding a charter for %s should succeed", name);
-        }
+        TestCharters.found(helper, helper.getLevel().getServer(), mock.player());
         return mock;
     }
 
