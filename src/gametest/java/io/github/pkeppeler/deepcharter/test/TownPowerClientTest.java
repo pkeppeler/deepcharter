@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.beam.FloodlightBeams;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TickTimes;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Comparator;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -54,6 +56,10 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     .getServer()
                     .computeOnServer(server -> TownLights.fuseRack(server).orElseThrow());
             awaitTown(context, singleplayer, false);
+            BlockPos floodlight = singleplayer.getServer().computeOnServer(TownPowerClientTest::gateFloodlight);
+            require(
+                    context.computeOnClient(client -> FloodlightBeams.beamAt(floodlight) == null),
+                    "a floodlight with no power throws no beam");
             require(
                     !singleplayer.getServer().computeOnServer(server -> pumpShowsPower(server)),
                     "the pump is dead before the fuse");
@@ -90,6 +96,11 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     "the client sees the pump lit",
                     client -> client.level != null
                             && client.level.getBlockState(pump).getValue(TextureProperties.ACTIVE));
+            BlockPos floodlight = singleplayer.getServer().computeOnServer(TownPowerClientTest::gateFloodlight);
+            ClientWait.until(
+                    context,
+                    "the gate's floodlight throwing its beam",
+                    client -> FloodlightBeams.beamAt(floodlight) != null);
             // Power off again, as a new world is, for a measured lighting.
             // world-data: the test's own world, saved and reopened with the power off; no other test sees it
             singleplayer
@@ -174,6 +185,17 @@ public class TownPowerClientTest implements FabricClientGameTest {
             dark += on ? 0 : 1;
         }
         return dark;
+    }
+
+    /** The floodlight over one of the gate's posts, the switched floodlight nearest the breaker. */
+    private static BlockPos gateFloodlight(MinecraftServer server) {
+        BlockPos centre = Colony.placed(server).orElseThrow().center();
+        BlockPos breaker = TownLights.breaker(server).orElseThrow();
+        return lights(server).lights().stream()
+                .filter(light -> light.block().getPath().equals("floodlight"))
+                .map(light -> centre.offset(light.at()))
+                .min(Comparator.comparingDouble(pos -> pos.distSqr(breaker)))
+                .orElseThrow();
     }
 
     private static boolean pumpShowsPower(MinecraftServer server) {

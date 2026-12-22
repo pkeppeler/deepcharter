@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.beam;
 import io.github.pkeppeler.deepcharter.client.theme.BeamLook;
 import io.github.pkeppeler.deepcharter.client.theme.BeamStyle;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -81,7 +82,7 @@ public final class FloodlightBeams {
                         for (int z = 0; z < 16; z++) {
                             for (int x = 0; x < 16; x++) {
                                 BlockState state = section.getBlockState(x, y, z);
-                                if (state.is(ColonyKit.FLOODLIGHT)) {
+                                if (isLit(state)) {
                                     pos.set(cx * 16 + x, baseY + y, cz * 16 + z);
                                     found.add(lampAt(level, pos, state, look, style));
                                 }
@@ -109,9 +110,14 @@ public final class FloodlightBeams {
         return new Lamp(at.immutable(), beam, x, y, z);
     }
 
-    /** Whether the block of {@code lamp} is still a floodlight: a beam of one that was broken goes at once, before the next look. */
+    /** A floodlight throws a beam only while it has power. */
+    private static boolean isLit(BlockState state) {
+        return state.is(ColonyKit.FLOODLIGHT) && state.getValue(TextureProperties.ACTIVE);
+    }
+
+    /** Whether the block of {@code lamp} is still a lit floodlight: a beam of one broken or put out goes at once, before the next look. */
     private static boolean standing(ClientLevel level, Lamp lamp) {
-        return level.getBlockState(lamp.pos()).is(ColonyKit.FLOODLIGHT);
+        return isLit(level.getBlockState(lamp.pos()));
     }
 
     /**
