@@ -121,6 +121,7 @@ public class FoundingMoleHangarTest {
                 return;
             }
             done[0] = true;
+            discardStrayMoles(helper);
             Set<UUID> before = new HashSet<>();
             podsInTheHangar(helper).forEach(pod -> before.add(pod.getUUID()));
             try {
@@ -132,6 +133,19 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard);
             }
         });
+    }
+
+    /**
+     * Discards the Moles the Company issued into the bay for other tests' hires who stood in town (#2196): nothing else
+     * takes them away, and the bay holds only so many pods.
+     */
+    private static void discardStrayMoles(GameTestHelper helper) {
+        HangarData.readable(server(helper))
+                .ifPresent(data -> podsInTheHangar(helper).stream()
+                        .filter(pod -> data.slotHolding(pod.getUUID()).isPresent()
+                                && !data.state().derelict().equals(Optional.of(pod.getUUID())))
+                        .toList()
+                        .forEach(PodEntity::discard));
     }
 
     /** Runs {@code body} with a fresh hangar record, repair state and serials, and puts the world's own back after. */
@@ -297,58 +311,61 @@ public class FoundingMoleHangarTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theDerelictMoleIsPlacedInTheHangarExactlyOnce(GameTestHelper helper) {
-        inTheHangar(helper, before -> withFreshWorld(helper, () -> {
-            // A fresh record: the world's own derelict may be some other test's hire's Mole by now.
-            MinecraftServer server = server(helper);
-            Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
-            PodEntity derelict = HangarPods.derelict(server)
-                    .orElseThrow(() -> failure(helper, "the colony's world should hold the derelict Mole"));
-            expect(
-                    helper,
-                    Wrecks.isWreck(derelict)
-                            && PodComponents.registration(derelict).isEmpty(),
-                    "the derelict Mole is a wreck that nobody owns");
-            expect(
-                    helper,
-                    derelict.blockPosition().closerThan(hangarAnchor(helper), 2),
-                    "the derelict stands at the hangar anchor, it is at %s",
-                    derelict.blockPosition());
-            int pods = podsInTheHangar(helper).size();
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    // A fresh record: the world's own derelict may be some other test's hire's Mole by now.
+                    MinecraftServer server = server(helper);
+                    Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
+                    PodEntity derelict = HangarPods.derelict(server)
+                            .orElseThrow(() -> failure(helper, "the colony's world should hold the derelict Mole"));
+                    expect(
+                            helper,
+                            Wrecks.isWreck(derelict)
+                                    && PodComponents.registration(derelict).isEmpty(),
+                            "the derelict Mole is a wreck that nobody owns");
+                    expect(
+                            helper,
+                            derelict.blockPosition().closerThan(hangarAnchor(helper), 2),
+                            "the derelict stands at the hangar anchor, it is at %s",
+                            derelict.blockPosition());
+                    int pods = podsInTheHangar(helper).size();
 
-            // The colony was built once, so it is not built again: the event fires again only here.
-            ColonySite.Placed placed = Colony.placed(server).orElseThrow();
-            ColonyEvents.BUILT.invoker().onBuilt(server, placed);
-            expect(
-                    helper,
-                    podsInTheHangar(helper).size() == pods
-                            && HangarPods.derelict(server).orElseThrow() == derelict,
-                    "a second BUILT must not place a second derelict: %s pods before, %s after",
-                    pods,
-                    podsInTheHangar(helper).size());
+                    // The colony was built once, so it is not built again: the event fires again only here.
+                    ColonySite.Placed placed = Colony.placed(server).orElseThrow();
+                    ColonyEvents.BUILT.invoker().onBuilt(server, placed);
+                    expect(
+                            helper,
+                            podsInTheHangar(helper).size() == pods
+                                    && HangarPods.derelict(server).orElseThrow() == derelict,
+                            "a second BUILT must not place a second derelict: %s pods before, %s after",
+                            pods,
+                            podsInTheHangar(helper).size());
 
-            // A world saved and loaded again remembers it, so it places none on a restart.
-            Tag saved = HangarData.CODEC
-                    .encodeStart(NbtOps.INSTANCE, HangarData.get(server))
-                    .getOrThrow();
-            HangarData reloaded = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-            expect(
-                    helper,
-                    reloaded.state().derelict().equals(Optional.of(derelict.getUUID())),
-                    "the saved hangar names the derelict, it names %s",
-                    reloaded.state());
+                    // A world saved and loaded again remembers it, so it places none on a restart.
+                    Tag saved = HangarData.CODEC
+                            .encodeStart(NbtOps.INSTANCE, HangarData.get(server))
+                            .getOrThrow();
+                    HangarData reloaded =
+                            HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+                    expect(
+                            helper,
+                            reloaded.state().derelict().equals(Optional.of(derelict.getUUID())),
+                            "the saved hangar names the derelict, it names %s",
+                            reloaded.state());
 
-            withFreshWorld(helper, () -> {
-                Hangar.onBuilt(server, placed);
-                Hangar.onBuilt(server, placed);
-                int added = podsInTheHangar(helper).size() - pods;
-                expect(
-                        helper,
-                        added == 1,
-                        "a hangar with no record places one derelict, and not one for each call: it placed %s",
-                        added);
-            });
-            helper.succeed();
-        }));
+                    withFreshWorld(helper, () -> {
+                        Hangar.onBuilt(server, placed);
+                        Hangar.onBuilt(server, placed);
+                        int added = podsInTheHangar(helper).size() - pods;
+                        expect(
+                                helper,
+                                added == 1,
+                                "a hangar with no record places one derelict, and not one for each call: it placed %s",
+                                added);
+                    });
+                    helper.succeed();
+                }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -506,38 +523,40 @@ public class FoundingMoleHangarTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theWorldsDerelictNearestTheConsoleDoesNotBlockTheRestoreOfYourOwn(GameTestHelper helper) {
-        inTheHangar(helper, before -> withFreshWorld(helper, () -> {
-            MinecraftServer server = server(helper);
-            Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
-            BlockPos console =
-                    HangarConsole.find(server).orElseThrow(() -> failure(helper, "the hangar should have a console"));
-            PodEntity derelict = HangarPods.derelict(server).orElseThrow();
-            MockPlayer owner = member(helper, "Bay Salvager");
-            stand(helper, owner, console);
-            BlockPos anchor = hangarAnchor(helper);
-            PodEntity own = wreckAt(
-                    helper,
-                    Vec3.atBottomCenterOf(anchor.offset(-4, 0, 6)),
-                    charterOf(helper, owner).id());
-            expect(
-                    helper,
-                    derelict.position().distanceTo(Vec3.atCenterOf(console))
-                            < own.position().distanceTo(Vec3.atCenterOf(console)),
-                    "the derelict is nearer the console than the charter's wreck");
-            deposit(helper, owner, RICH);
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    MinecraftServer server = server(helper);
+                    Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
+                    BlockPos console = HangarConsole.find(server)
+                            .orElseThrow(() -> failure(helper, "the hangar should have a console"));
+                    PodEntity derelict = HangarPods.derelict(server).orElseThrow();
+                    MockPlayer owner = member(helper, "Bay Salvager");
+                    stand(helper, owner, console);
+                    BlockPos anchor = hangarAnchor(helper);
+                    PodEntity own = wreckAt(
+                            helper,
+                            Vec3.atBottomCenterOf(anchor.offset(-4, 0, 6)),
+                            charterOf(helper, owner).id());
+                    expect(
+                            helper,
+                            derelict.position().distanceTo(Vec3.atCenterOf(console))
+                                    < own.position().distanceTo(Vec3.atCenterOf(console)),
+                            "the derelict is nearer the console than the charter's wreck");
+                    deposit(helper, owner, RICH);
 
-            expectDone(
-                    helper,
-                    act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                    "restoring your own wreck farther than the derelict");
-            expect(
-                    helper,
-                    !Wrecks.isWreck(own)
-                            && Wrecks.isWreck(derelict)
-                            && PodComponents.registration(derelict).isEmpty(),
-                    "the charter's wreck is restored and the derelict is left alone");
-            helper.succeed();
-        }));
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring your own wreck farther than the derelict");
+                    expect(
+                            helper,
+                            !Wrecks.isWreck(own)
+                                    && Wrecks.isWreck(derelict)
+                                    && PodComponents.registration(derelict).isEmpty(),
+                            "the charter's wreck is restored and the derelict is left alone");
+                    helper.succeed();
+                }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)

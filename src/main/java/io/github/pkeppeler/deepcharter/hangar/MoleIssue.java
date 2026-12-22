@@ -67,6 +67,7 @@ public final class MoleIssue {
      * Gives {@code player} the free Mole they are due, if they are due one and the bay can take it now; returns whether
      * it did. Never throws: unreadable records issue nothing.
      */
+    // test-seam: tests issue a hire's Mole, and read whether it went, within the tick of their swapped-in records
     public static boolean issue(MinecraftServer server, ServerPlayer player) {
         Optional<HangarData> data = HangarData.readable(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
