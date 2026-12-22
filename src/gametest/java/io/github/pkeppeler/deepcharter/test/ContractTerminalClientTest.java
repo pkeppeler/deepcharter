@@ -364,6 +364,10 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
+        boolean left = two.server()
+                .computeOnServer(
+                        server -> Charters.charterOfOrThrow(server, real).isEmpty());
+        require(left, "the member left the charter on the server");
 
         // #2197: a charter that is open is joined with one press of its button.
         String walkIn = "Walk In Works";
