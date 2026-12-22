@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -84,6 +85,7 @@ public class CompanyCreditScenario extends EvidenceScenario {
                             .slotOf(player(server).getUUID())
                             .isPresent());
             context.waitTicks(SETTLE_TICKS); // tick-wait: the Mole and its chat line reach the client
+            dismissTransmission(context);
             still(context, "the-issued-mole-in-the-bay");
 
             singleplayer.getServer().runOnServer(server -> {
@@ -106,6 +108,7 @@ public class CompanyCreditScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             stand(singleplayer, console, bay.add(0, 1, 0));
             context.waitTicks(SETTLE_TICKS); // tick-wait: the chat line and the sidebar draw over the world
+            dismissTransmission(context);
             still(context, "the-sidebar-shows-the-debt");
 
             BlockPos processor = singleplayer.getServer().computeOnServer(server -> {
@@ -127,8 +130,15 @@ public class CompanyCreditScenario extends EvidenceScenario {
             still(context, "half-of-the-sale-paid-the-debt");
             context.setScreen(() -> null);
             context.waitTicks(SETTLE_TICKS); // tick-wait: the chat line draws over the world
+            dismissTransmission(context);
             still(context, "what-the-sale-paid");
         }
+    }
+
+    /** Takes the incoming panel off the screen, so the still shows the world, the chat and the sidebar. */
+    private static void dismissTransmission(ClientGameTestContext context) {
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        context.waitTicks(2);
     }
 
     private void openHangar(ClientGameTestContext context, BlockPos console) {
