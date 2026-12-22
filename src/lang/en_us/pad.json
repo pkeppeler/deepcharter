@@ -8,7 +8,7 @@
   "message.deepcharter.pad.cargo": "Empty the hold first: pads carry no cargo",
   "message.deepcharter.pad.cargo_unreadable": "This pod's hold cannot be read: drive it",
   "message.deepcharter.pad.carries": "Nothing mined rides the pads. See chat",
-  "message.deepcharter.pad.carries_detail": "%s carries %s. Nothing mined rides the pads: sell it or haul it.",
+  "message.deepcharter.pad_carries_detail": "%s carries %s. Nothing mined rides the pads: sell it or haul it.",
   "message.deepcharter.pad.closed": "That charter's pads are closed to you",
   "message.deepcharter.pad.dark": "The Hoist House is dark: it needs its fuse",
   "message.deepcharter.pad.dismount": "Get down first: pads carry people and pods",

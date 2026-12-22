@@ -149,7 +149,7 @@ public final class PadTravel {
                 if (dug.isPresent()) {
                     // The whole line is too long for the bar, so it goes to chat, to the one who pressed.
                     player.sendSystemMessage(Component.translatable(
-                            "message.deepcharter.pad.carries_detail",
+                            "message.deepcharter.pad_carries_detail",
                             person.getDisplayName(),
                             dug.get().getHoverName()));
                     return line("carries");
