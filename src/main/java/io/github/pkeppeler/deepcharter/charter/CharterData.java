@@ -294,22 +294,19 @@ public final class CharterData extends SavedData {
      * clear, and the rest goes to the account.
      */
     public Optional<CharterRefusal> sell(CharterId id, long amount) {
-        return creditPayingDebt(id, amount, (amount + 1) / 2);
-    }
-
-    private Optional<CharterRefusal> creditPayingDebt(CharterId id, long amount, long mostToDebt) {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
+        long half = (amount + 1) / 2;
         Optional<Charter> charter = find(id);
         if (charter.isPresent()) {
-            long toAccount = amount - Math.min(charter.get().debt(), mostToDebt);
+            long toAccount = amount - Math.min(charter.get().debt(), half);
             if (charter.get().account() > Long.MAX_VALUE - toAccount) {
                 return Optional.of(CharterRefusal.ACCOUNT_FULL);
             }
         }
         return change(id, found -> {
-            long toDebt = Math.min(found.debt(), mostToDebt);
+            long toDebt = Math.min(found.debt(), half);
             return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
         });
     }

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.charter;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -75,10 +76,7 @@ public final class CharterSidebar {
         Set<String> holders = new HashSet<>();
         for (Charter charter : Charters.allOrThrow(server)) {
             write(scoreboard, objective, charter);
-            holders.add(holder(charter).getScoreboardName());
-            if (charter.debt() > 0) {
-                holders.add(debtHolder(charter).getScoreboardName());
-            }
+            holders.addAll(rowOwners(charter));
         }
         for (PlayerScoreEntry entry : scoreboard.listPlayerScores(objective)) {
             if (!holders.contains(entry.owner())) {
@@ -102,7 +100,7 @@ public final class CharterSidebar {
         write(scoreboard, objective, charter);
     }
 
-    /** True when a row of another charter is gone or stale: every charter has one, and a second while it owes. */
+    /** True when a row of another charter is gone or stale. */
     private static boolean missingRows(
             MinecraftServer server, Scoreboard scoreboard, Objective objective, Charter changed) {
         Set<String> rows = scoreboard.listPlayerScores(objective).stream()
@@ -113,13 +111,16 @@ public final class CharterSidebar {
         Set<String> wanted = new HashSet<>();
         for (Charter charter : Charters.allOrThrow(server)) {
             if (!charter.id().equals(changed.id())) {
-                wanted.add(holder(charter).getScoreboardName());
-                if (charter.debt() > 0) {
-                    wanted.add(debtHolder(charter).getScoreboardName());
-                }
+                wanted.addAll(rowOwners(charter));
             }
         }
         return !rows.equals(wanted);
+    }
+
+    /** The holders' names of the rows {@code charter} has: one, and a second while it owes. */
+    private static List<String> rowOwners(Charter charter) {
+        String own = holder(charter).getScoreboardName();
+        return charter.debt() > 0 ? List.of(own, debtHolder(charter).getScoreboardName()) : List.of(own);
     }
 
     /** The row's holder: the charter's id, which no player name can be. */

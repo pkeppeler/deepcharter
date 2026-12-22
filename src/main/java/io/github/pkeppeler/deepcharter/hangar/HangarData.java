@@ -246,8 +246,8 @@ public final class HangarData extends SavedData {
             return new State(derelict, founder, founded, held, moles, condemned, false, tugs, issued, writers);
         }
 
-        private State withCondemned(List<UUID> now) {
-            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs, issued, writers);
+        private State withCondemned(List<UUID> now, List<Writer> by) {
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs, issued, by);
         }
 
         private State withTugs(List<Tug> now) {
@@ -260,16 +260,26 @@ public final class HangarData extends SavedData {
                     derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, tugs, now, writers);
         }
 
-        private State withWriters(List<Writer> now) {
-            return new State(
-                    derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, tugs, issued, now);
-        }
-
         /** With {@code player} recorded as issued. */
         private State issuedTo(UUID player) {
             Set<UUID> all = new LinkedHashSet<>(issued);
             all.add(player);
             return withIssued(List.copyOf(all));
+        }
+
+        /** With the wreck {@code pod} condemned, written off by {@code writer}. */
+        private State condemning(UUID pod, UUID writer) {
+            List<UUID> wrecks = new ArrayList<>(condemned);
+            wrecks.add(pod);
+            List<Writer> by = new ArrayList<>(writers);
+            by.add(new Writer(pod, writer));
+            return withCondemned(wrecks, by);
+        }
+
+        /** With the place that {@code pod} holds free. */
+        private State withoutPlaceOf(UUID pod) {
+            return withMoles(
+                    moles.stream().filter(slot -> !slot.pod().equals(pod)).toList());
         }
 
         /** With {@code player} due a free Mole again. */
@@ -288,15 +298,8 @@ public final class HangarData extends SavedData {
                 if (slot.filed().isEmpty() || !slot.wrecked()) {
                     continue;
                 }
-                List<UUID> condemnedNow = new ArrayList<>(state.condemned);
-                condemnedNow.add(slot.pod());
-                List<Writer> writersNow = new ArrayList<>(state.writers);
-                writersNow.add(new Writer(slot.pod(), slot.player()));
-                state = state.withCondemned(condemnedNow)
-                        .withWriters(writersNow)
-                        .withMoles(state.moles.stream()
-                                .filter(other -> !other.pod().equals(slot.pod()))
-                                .toList())
+                state = state.condemning(slot.pod(), slot.player())
+                        .withoutPlaceOf(slot.pod())
                         .notIssuedTo(slot.player());
             }
             return state;
@@ -474,8 +477,7 @@ public final class HangarData extends SavedData {
         if (slotHolding(pod).isEmpty()) {
             return;
         }
-        change(old -> old.withMoles(
-                old.moles().stream().filter(slot -> !slot.pod().equals(pod)).toList()));
+        change(old -> old.withoutPlaceOf(pod));
     }
 
     private void changeSlot(UUID pod, UnaryOperator<Slot> change) {
@@ -492,13 +494,7 @@ public final class HangarData extends SavedData {
         if (isCondemned(pod)) {
             return;
         }
-        change(old -> {
-            List<UUID> condemned = new ArrayList<>(old.condemned());
-            condemned.add(pod);
-            List<Writer> writers = new ArrayList<>(old.writers());
-            writers.add(new Writer(pod, writer));
-            return old.withCondemned(condemned).withWriters(writers);
-        });
+        change(old -> old.condemning(pod, writer));
     }
 
     boolean isCondemned(UUID pod) {
@@ -516,10 +512,9 @@ public final class HangarData extends SavedData {
     /** Forgets a condemned pod once it is destroyed. */
     void forgetCondemned(UUID pod) {
         if (isCondemned(pod)) {
-            change(old -> old.withCondemned(old.condemned().stream()
-                            .filter(id -> !id.equals(pod))
-                            .toList())
-                    .withWriters(old.writers().stream()
+            change(old -> old.withCondemned(
+                    old.condemned().stream().filter(id -> !id.equals(pod)).toList(),
+                    old.writers().stream()
                             .filter(writer -> !writer.pod().equals(pod))
                             .toList()));
         }

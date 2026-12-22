@@ -47,8 +47,9 @@ import net.minecraft.world.level.Level;
  * that own the deed, so no feature calls the handbook.
  *
  * <ul>
- *   <li>A terminal repaired, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a Mole bought at
- *       the hangar complete the directive of the player who did it, for the player's charter.</li>
+ *   <li>A terminal repaired, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a
+ *       Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for the player's
+ *       charter.</li>
  *   <li>A terminal is repaired for every charter at once, so a charter that began after the repair has nothing left to repair:
  *       {@link #creditRepairs} completes the repair directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down

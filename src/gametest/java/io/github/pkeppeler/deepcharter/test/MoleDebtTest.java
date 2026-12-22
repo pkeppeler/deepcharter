@@ -11,23 +11,24 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expect
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.data;
+import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.fileWriteOff;
+import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.joinCharter;
+import static io.github.pkeppeler.deepcharter.test.MoleSlotTest.stash;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -53,10 +54,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
-import io.github.pkeppeler.deepcharter.wreck.WreckPack;
-import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -81,41 +79,18 @@ import net.minecraft.world.phys.Vec3;
  * which stays with the charter; and worlds saved before either rule still load.
  */
 public class MoleDebtTest {
-    private static BlockPos anchor(GameTestHelper helper) {
-        return Colony.anchor(server(helper), ColonyAnchor.HANGAR)
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
-    }
-
-    private static HangarData data(GameTestHelper helper) {
-        return HangarData.readable(server(helper)).orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
-    }
-
     private static long debt(GameTestHelper helper, MockPlayer mock) {
         return charterOf(helper, mock).debt();
     }
 
     /** Stands {@code mock} in town and issues their free Mole, which must work; returns it. */
     private static PodEntity issue(GameTestHelper helper, Set<UUID> before, MockPlayer mock) {
-        stand(helper, mock, anchor(helper));
+        stand(helper, mock, hangarAnchor(helper));
         int made = madeSince(helper, before).size();
         expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole should be issued");
         List<PodEntity> pods = madeSince(helper, before);
         expect(helper, pods.size() == made + 1, "one new pod, got %s", pods.size() - made);
         return pods.getLast();
-    }
-
-    private static void join(GameTestHelper helper, MockPlayer director, MockPlayer crew) {
-        CharterId charter = charterOf(helper, director).id();
-        MinecraftServer server = server(helper);
-        expect(
-                helper,
-                Charters.apply(server, crew.player().getUUID(), charter).isEmpty()
-                        && Charters.approve(
-                                        server,
-                                        director.player().getUUID(),
-                                        crew.player().getUUID())
-                                .isEmpty(),
-                "joining the charter");
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -127,9 +102,9 @@ public class MoleDebtTest {
                     MinecraftServer server = server(helper);
                     MockPlayer director = member(helper, "Issue Director");
                     MockPlayer crew = MockPlayers.join(helper, "Issue Crew");
-                    join(helper, director, crew);
+                    joinCharter(helper, director, crew);
 
-                    stand(helper, director, anchor(helper).offset(500, 0, 0));
+                    stand(helper, director, hangarAnchor(helper).offset(500, 0, 0));
                     expect(
                             helper,
                             !MoleIssue.issue(server, director.player()),
@@ -210,7 +185,7 @@ public class MoleDebtTest {
 
                     // Destroyed for good: the place is free, and the next one is bought, not issued.
                     mole.discard();
-                    stand(helper, pilot, anchor(helper));
+                    stand(helper, pilot, hangarAnchor(helper));
                     expect(helper, !MoleIssue.issue(server, pilot.player()), "a lost Mole is not issued again");
                     clearFloor(helper);
                     helper.succeed();
@@ -293,9 +268,7 @@ public class MoleDebtTest {
                     mole.setFuel(0f);
                     mole.damageHull(mole.maxHull());
 
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off with $0");
+                    fileWriteOff(helper, pilot, console);
 
                     PodEntity next = madeSince(helper, before).stream()
                             .filter(made -> !made.isRemoved())
@@ -442,7 +415,7 @@ public class MoleDebtTest {
                     MinecraftServer server = server(helper);
                     MockPlayer director = member(helper, "Owing Director");
                     MockPlayer crew = MockPlayers.join(helper, "Owing Crew");
-                    join(helper, director, crew);
+                    joinCharter(helper, director, crew);
                     UUID directorId = director.player().getUUID();
                     CharterId charter = charterOf(helper, director).id();
                     expect(helper, Charters.borrow(server, charter, 2_000).isEmpty(), "borrowing");
@@ -477,9 +450,7 @@ public class MoleDebtTest {
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
                     mole.damageHull(mole.maxHull());
                     fillTheBay(helper);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    fileWriteOff(helper, pilot, console);
                     expect(
                             helper,
                             data(helper).slotOf(id).isEmpty() && data(helper).isDue(id),
@@ -504,11 +475,9 @@ public class MoleDebtTest {
                     PodEntity mole = issue(helper, before, owner);
                     BlockPos console = console(helper, owner);
                     mole.damageHull(mole.maxHull());
-                    pack(mole, id, new ItemStack(Items.DIAMOND, 5));
+                    stash(mole, id, new ItemStack(Items.DIAMOND, 5));
 
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    fileWriteOff(helper, owner, console);
 
                     expect(
                             helper,
@@ -530,11 +499,9 @@ public class MoleDebtTest {
                     PodEntity mole = issue(helper, before, owner);
                     BlockPos console = console(helper, owner);
                     mole.damageHull(mole.maxHull());
-                    pack(mole, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
+                    stash(mole, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
                     mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    fileWriteOff(helper, owner, console);
                     owner.leave();
 
                     PodEntity back =
@@ -542,7 +509,7 @@ public class MoleDebtTest {
                     back.setUUID(mole.getUUID());
                     back.setHull(0f);
                     back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
-                    pack(back, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
+                    stash(back, UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5));
                     helper.getLevel().addFreshEntity(back);
                     expect(
                             helper,
@@ -567,20 +534,12 @@ public class MoleDebtTest {
         return PodComponents.registration(pod).orElseThrow().owner();
     }
 
-    private static void pack(PodEntity pod, UUID pilot, ItemStack stack) {
-        Versioned.modifyOrThrow(pod, WreckRegistry.PACK, pack -> {
-            List<WreckPack.Entry> entries = new ArrayList<>(pack.entries());
-            entries.add(new WreckPack.Entry(pilot, stack));
-            return new WreckPack(entries);
-        });
-    }
-
     /** Parks Moles in the bay until it has no free place. */
     private static void fillTheBay(GameTestHelper helper) {
         ServerLevel overworld = server(helper).overworld();
-        for (Optional<Vec3> slot = Hangar.freeSlot(overworld, anchor(helper), Chassis.MOLE);
+        for (Optional<Vec3> slot = Hangar.freeSlot(overworld, hangarAnchor(helper), Chassis.MOLE);
                 slot.isPresent();
-                slot = Hangar.freeSlot(overworld, anchor(helper), Chassis.MOLE)) {
+                slot = Hangar.freeSlot(overworld, hangarAnchor(helper), Chassis.MOLE)) {
             PodEntity filler = TestEntities.create(PodRegistry.POD, overworld, EntitySpawnReason.TRIGGERED);
             filler.setPos(slot.get());
             overworld.addFreshEntity(filler);
@@ -735,7 +694,7 @@ public class MoleDebtTest {
                     expect(helper, pilot.player().getInventory().isEmpty(), "nothing comes to the pack");
                     expect(helper, balance(helper, pilot) == funds, "and no money");
                     deposit(helper, pilot, 1);
-                    stand(helper, pilot, anchor(helper));
+                    stand(helper, pilot, hangarAnchor(helper));
                     expect(
                             helper,
                             !MoleIssue.issue(server(helper), pilot.player()),

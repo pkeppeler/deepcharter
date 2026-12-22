@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.charter;
 
 import io.github.pkeppeler.deepcharter.market.Money;
+import java.util.Optional;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -12,10 +13,14 @@ public final class AccountText {
 
     /** The debt line while the charter owes, else {@code welcome}. */
     public static Component greeting(Component welcome) {
+        return debtLine().orElse(welcome);
+    }
+
+    /** What the charter owes and how it is paid; empty when it owes nothing. */
+    public static Optional<Component> debtLine() {
         return ClientCharter.view()
                 .filter(charter -> charter.debt() > 0)
                 .<Component>map(charter ->
-                        Component.translatable("screen.deepcharter.terminal.debt", Money.format(charter.debt())))
-                .orElse(welcome);
+                        Component.translatable("screen.deepcharter.terminal.debt", Money.format(charter.debt())));
     }
 }

@@ -91,7 +91,7 @@ public class FoundingMoleHangarTest {
         return helper.getLevel().getServer();
     }
 
-    private static BlockPos hangarAnchor(GameTestHelper helper) {
+    static BlockPos hangarAnchor(GameTestHelper helper) {
         return Colony.anchor(server(helper), ColonyAnchor.HANGAR)
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
     }

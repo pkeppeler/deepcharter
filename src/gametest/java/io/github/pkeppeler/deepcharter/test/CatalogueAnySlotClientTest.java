@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * clear of the item's tooltip, says so, and no recipe of it is drawn.
  */
 public class CatalogueAnySlotClientTest implements FabricClientGameTest {
-    private static final Item DRILL = TerminalParts.PUMP_MOTOR;
+    private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
     /** Nothing the fixtures know makes or takes it. */
     private static final Item UNKNOWN = Items.DIAMOND_SWORD;
     /** The last slot of the main inventory, clear of what a new player is given. */
@@ -75,7 +75,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
             singleplayer
                     .getServer()
                     .runCommand("item replace entity @p container." + MAIN_INVENTORY_SLOT + " with "
-                            + BuiltInRegistries.ITEM.getKey(DRILL));
+                            + BuiltInRegistries.ITEM.getKey(MOTOR));
             ClientWait.until(
                     context,
                     "the iron in the hotbar and the pump motor in the main inventory",
@@ -86,7 +86,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
                             && ClientSession.player(client)
                                     .getInventory()
                                     .getItem(MAIN_INVENTORY_SLOT)
-                                    .is(DRILL));
+                                    .is(MOTOR));
             // What the server taught from what the player holds is put back to the fixtures, so the unknown item
             // stays unknown.
             ClientWait.until(context, "the recipes the server taught from the iron and the pump motor", client -> {
@@ -94,7 +94,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
                         ClientSession.player(client).getRecipeBook(),
                         SlotDisplayContext.fromLevel(Objects.requireNonNull(client.level)));
                 return !taught.usesOf(Items.IRON_INGOT).isEmpty()
-                        && !taught.recipesFor(DRILL).isEmpty();
+                        && !taught.recipesFor(MOTOR).isEmpty();
             });
             context.runOnClient(client -> {
                 CatalogueFixtures.fill(ClientSession.player(client).getRecipeBook());
@@ -127,7 +127,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
         RealInput.key(context, InputConstants.KEY_U, 0);
         CatalogueState.Lookup uses = lookup(panel, context);
         require(
-                uses != null && uses.item() == DRILL && uses.mode() == CatalogueState.Mode.USES,
+                uses != null && uses.item() == MOTOR && uses.mode() == CatalogueState.Mode.USES,
                 "U on a slot of the main inventory shows the uses of its item, got " + uses);
         Rect hotbar = CatalogueScene.slotCell(
                 context, screen, slot -> slot.container instanceof Inventory && slot.getContainerSlot() == HOTBAR_SLOT);
@@ -145,7 +145,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
 
     private static void onAChestTheConsoleOpensOnItsOwnScreen(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(DRILL)));
+        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(MOTOR)));
         require(
                 context.computeOnClient(client -> CatalogueScreens.panelOf(chest)) == null,
                 "a chest has no catalogue beside it, so this is the case the issue is about");
@@ -155,7 +155,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
         CatalogueScene.hover(context, chestSlot);
         RealInput.key(context, InputConstants.KEY_R, 0);
         RecipeConsoleScreen console = console(context, "R on a chest slot");
-        requireShows(context, console, DRILL, CatalogueState.Mode.RECIPES, "R on a chest slot");
+        requireShows(context, console, MOTOR, CatalogueState.Mode.RECIPES, "R on a chest slot");
 
         RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
         ClientWait.until(context, "the chest back", client -> client.gui.screen() == chest);
@@ -231,7 +231,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
         context.runOnClient(client -> panel.state().back());
         CatalogueState.Lookup before = lookup(panel, context);
         require(
-                before != null && before.item() == DRILL,
+                before != null && before.item() == MOTOR,
                 "and nothing of the unknown item reached the history, got " + before);
         context.setScreen(() -> null);
     }
@@ -243,17 +243,17 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
     private static void closingTheConsoleKeepsTheCarriedStack(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         ContainerScreen chest = CatalogueScene.openChest(
-                context, singleplayer, List.of(new ItemStack(DRILL), new ItemStack(Items.IRON_INGOT)));
-        Rect drill = CatalogueScene.slotCell(
+                context, singleplayer, List.of(new ItemStack(MOTOR), new ItemStack(Items.IRON_INGOT)));
+        Rect motor = CatalogueScene.slotCell(
                 context, chest, slot -> !(slot.container instanceof Inventory) && slot.index == 0);
         Rect iron = CatalogueScene.slotCell(
                 context, chest, slot -> !(slot.container instanceof Inventory) && slot.index == 1);
-        CatalogueScene.hover(context, drill);
+        CatalogueScene.hover(context, motor);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         ClientWait.until(
                 context,
                 "the pump motor on the cursor",
-                client -> chest.getMenu().getCarried().is(DRILL));
+                client -> chest.getMenu().getCarried().is(MOTOR));
         int dropsBefore = drops(singleplayer);
         try {
             for (String where : List.of("off the console", "on its title")) {
@@ -279,7 +279,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
                 ItemStack carried = context.computeOnClient(
                         client -> chest.getMenu().getCarried().copy());
                 require(
-                        carried.is(DRILL) && carried.getCount() == 1,
+                        carried.is(MOTOR) && carried.getCount() == 1,
                         "a click " + where + " leaves the pump motor on the cursor, got " + carried);
                 require(
                         context.computeOnClient(
@@ -293,7 +293,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
             }
         } finally {
             // The pump motor back in its slot, so the chest does not close with it on the cursor.
-            CatalogueScene.hover(context, drill);
+            CatalogueScene.hover(context, motor);
             RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         }
         context.setScreen(() -> null);
@@ -319,7 +319,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
         context.runOnClient(client -> panel.state().toggleHidden());
         try {
             require(context.computeOnClient(client -> panel.state().hidden()), "the catalogue is hidden");
-            ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(DRILL)));
+            ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(MOTOR)));
             CatalogueScene.hover(
                     context,
                     CatalogueScene.slotCell(
