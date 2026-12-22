@@ -22,7 +22,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded · Personnel**
-> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. Prosperity has been dark since the Night Shift, and we're counting on you to bring it back. There is a breaker at the west gate, where the road leaves town, and a spare fuse in the box beside it. Put the fuse in! Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try!
+> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. It has been dark since the Night Shift, and we're counting on you to bring it back. There is a breaker at the west gate, where the road leaves town, and a spare fuse in the box beside it. Put the fuse in! Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try!
 >
 > We're so glad you're here. Have a productive shift!
 >
