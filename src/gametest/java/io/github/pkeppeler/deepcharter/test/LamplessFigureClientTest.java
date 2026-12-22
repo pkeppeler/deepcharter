@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.io.IOException;
 import java.io.Reader;
@@ -56,6 +57,7 @@ public class LamplessFigureClientTest implements FabricClientGameTest {
         boolean shadows =
                 context.computeOnClient(client -> client.options.entityShadows().get());
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             // The renderer extracts a shadow only when the player's option has entity shadows on.
             context.runOnClient(client -> client.options.entityShadows().set(true));
             int[] figureId = {0};

@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.OggHeader;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -335,6 +336,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
 
     private static void terminalsAndUi(ClientGameTestContext context, HeardSounds heard) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             Scene scene = singleplayer.getServer().computeOnServer(SoundWiringClientTest::setUp);
 
             // Founding the charter (setUp) is the arrival at the colony: the hymn plays, once, to the founder.
