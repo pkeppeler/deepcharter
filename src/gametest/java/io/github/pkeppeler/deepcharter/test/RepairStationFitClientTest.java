@@ -64,7 +64,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
     private static final List<String> NO_POD_ROWS = List.of("REPAIR 10 HP: PARK POD", "REPAIR ALL: PARK POD");
 
     /** A SUPPLIES row, which sells to the pack with or without a pod (#1617). */
-    private static final String SOLD_WITHOUT_A_POD = "BUY THROWN FLARE $12";
+    private static final String SOLD_WITHOUT_A_POD = "BUY FLARE $12";
 
     private static final List<String> TAB_LABELS = List.of("REPAIRS", "SUPPLIES");
 

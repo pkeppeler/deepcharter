@@ -71,7 +71,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
                     account(singleplayer, scene) == START_BALANCE - 10,
                     "10 HP cost $10, the account is $" + account(singleplayer, scene));
 
-            clickRow(context, "BUY THROWN FLARE $12");
+            clickRow(context, "BUY FLARE $12");
             ClientWait.until(
                     context,
                     "one flare carried",
