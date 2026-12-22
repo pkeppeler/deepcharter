@@ -115,7 +115,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must not cover it.
+     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must not
+     * cover it.
      */
     private static void checkPaintShopInDebt(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> {
