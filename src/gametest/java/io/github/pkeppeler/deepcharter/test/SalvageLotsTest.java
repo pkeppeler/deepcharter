@@ -115,21 +115,16 @@ public class SalvageLotsTest {
         return total;
     }
 
-    /** A player's first working pod: a Mole. The scanner is bought, not crafted (#2195). */
-    static Needs player() {
-        return mole();
-    }
-
     /** Six players' own Moles. */
     private static Needs players() {
         Needs total = Needs.NONE;
         for (int member = 0; member < GROUP; member++) {
-            total = total.plus(player());
+            total = total.plus(mole());
         }
         return total;
     }
 
-    /** The group's need: the colony's terminals once and a {@link #player} for each of six. */
+    /** The group's need: the colony's terminals once and a {@link #mole} for each of six. */
     static Needs group() {
         return terminals().plus(players());
     }
@@ -149,25 +144,23 @@ public class SalvageLotsTest {
         ServerLevel level = helper.getLevel();
         Spread terminals = BootstrapCost.crates(level, terminals());
         Spread mole = BootstrapCost.crates(level, mole());
-        Spread player = BootstrapCost.crates(level, player());
-        Spread charter = BootstrapCost.crates(level, terminals().plus(player()));
+        Spread charter = BootstrapCost.crates(level, terminals().plus(mole()));
         Spread group = BootstrapCost.crates(level, group());
-        LOGGER.info("[salvage-lots] needs: terminals {}, a Mole {}, a player {}", terminals(), mole(), player());
+        LOGGER.info("[salvage-lots] needs: terminals {}, a Mole {}", terminals(), mole());
         LOGGER.info(
-                "[salvage-lots] crates: the terminals {}; a Mole {}; a player {}; one charter's terminals, Mole {}; {} players {}",
+                "[salvage-lots] crates: the terminals {}; a Mole {}; one charter's terminals, Mole {}; {} players {}",
                 terminals,
                 mole,
-                player,
                 charter,
                 GROUP,
                 group);
         int lot = SurfaceTuning.DEFAULT.lotCrates();
-        if (lot < player.ninetieth()) {
+        if (lot < mole.ninetieth()) {
             throw failure(
                     helper,
-                    "a lot of %s crates holds a player for fewer than 9 players in 10: it takes %s",
+                    "a lot of %s crates holds a Mole for fewer than 9 players in 10: it takes %s",
                     lot,
-                    player.ninetieth());
+                    mole.ninetieth());
         }
         helper.succeed();
     }

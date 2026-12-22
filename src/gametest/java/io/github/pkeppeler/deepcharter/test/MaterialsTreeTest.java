@@ -75,10 +75,7 @@ public class MaterialsTreeTest {
         return KnownRecipe.of(entry, SlotDisplayContext.fromLevel(helper.getLevel()));
     }
 
-    /**
-     * A recipe that takes a copper block, seven copper ingots and a redstone, the case these tests are about (no
-     * shipped recipe has it since the block recipe's went, #2195).
-     */
+    /** A made-up recipe of a copper block, seven copper ingots and a redstone, the case these tests are about. */
     private static KnownRecipe blockRecipe(GameTestHelper helper) {
         List<SlotDisplay> cells = new ArrayList<>(List.of(times(item(Items.COPPER_INGOT), 7)));
         cells.add(item(COPPER_BLOCK));
