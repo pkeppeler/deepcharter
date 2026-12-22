@@ -43,8 +43,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
 /**
- * Completes the directives of the chapters from what happens in the game, through {@link Directives#fire}. It listens to the events of the features
- * that own the deed, so no feature calls the handbook.
+ * Completes the directives of the chapters from what happens in the game, through {@link Directives#fire}. It listens
+ * to the events of the features that own the deed, so no feature calls the handbook.
  *
  * <ul>
  *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade

@@ -123,7 +123,7 @@ public class CharterFirstStepScenario extends EvidenceScenario {
         }
     }
 
-    /** Puts the gate fuse in for this player as the event does, which completes the step for a charter and nobody else. */
+    /** Fires the power step for this player, which completes it for a charter and nobody else. */
     private static void firePowerStep(TestSingleplayerContext singleplayer) {
         singleplayer
                 .getServer()

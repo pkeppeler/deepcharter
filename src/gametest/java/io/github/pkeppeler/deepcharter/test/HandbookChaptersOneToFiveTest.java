@@ -88,9 +88,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #81 and #2218: the chapters of the first run (sign on and the Mole, the first dig, the first sale)
- * and their directives are pinned, their lang text is real, and a scripted run by a two-player charter completes the
- * three in order, the directives fired from the real events of the game.
+ * Server GameTests for #81 and #2218: the chapters of the first run (sign on and the Mole, the first dig, the first
+ * sale) and their directives are pinned, their lang text is real, and a scripted run by a two-player charter completes
+ * the three in order, the directives fired from the real events of the game.
  */
 public class HandbookChaptersOneToFiveTest {
     private static final String SAMPLE = "sample";
@@ -310,8 +310,9 @@ public class HandbookChaptersOneToFiveTest {
      * {@code targets} (not its ingredients), so its index card shows it and a click opens the shown item's recipe
      * (#1260). Every item or {@code any_of} choice is real and accepted by the advancement, and every item or tag the
      * advancement accepts is covered by some slot, so the card neither shows what the step does not ask for nor leaves
-     * out what finishes it. A new directive of that kind that names no item fails here. No shipped step is of that kind since #2218. Directives that a
-     * {@code deepcharter:directive} trigger completes name no item, so they are out of scope.
+     * out what finishes it. A new directive of that kind that names no item fails here. No shipped step is of that kind
+     * since #2218. Directives that a {@code deepcharter:directive} trigger completes name no item, so they are out of
+     * scope.
      */
     @GameTest
     public void everyItemDirectiveNamesTheRealItemsItAsksFor(GameTestHelper helper) {

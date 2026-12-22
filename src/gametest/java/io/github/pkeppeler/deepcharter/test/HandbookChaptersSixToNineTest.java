@@ -84,8 +84,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #84: chapters 4 to 7 and their directives are pinned, their text is the lore canon word for word, and a
- * scripted run by a two-player charter completes the four chapters in order, the directives fired from the events of the game.
+ * Server GameTests for #84: chapters 4 to 7 and their directives are pinned, their text is the lore canon word for
+ * word, and a scripted run by a two-player charter completes the four chapters in order, the directives fired from the
+ * events of the game.
  * Each trigger has its negatives: the wrong actor, the wrong charter, no charter, and the wrong thing done.
  */
 public class HandbookChaptersSixToNineTest {
@@ -1196,7 +1197,10 @@ public class HandbookChaptersSixToNineTest {
         return future;
     }
 
-    /** Every callback of chapters 4 to 7 runs once with the saved charters, then once with the saved progress, of a version this build cannot read. */
+    /**
+     * Every callback of chapters 4 to 7 runs once with the saved charters, then once with the saved progress, of a
+     * version this build cannot read.
+     */
     @GameTest
     public void theCallbacksDoNotThrowOnUnreadableCharterOrProgressData(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
