@@ -128,7 +128,7 @@ public final class Charters {
     }
 
     /**
-     * {@code player} has just become crew of {@code charter}. Every way of joining an existing charter ends here, so
+     * {@code player} has just become crew of {@code charter}. Every way of becoming crew ends here, so
      * {@link CharterEvents#JOINED} covers them all.
      */
     private static void joined(MinecraftServer server, Charter charter, UUID player) {

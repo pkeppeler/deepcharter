@@ -96,13 +96,17 @@ public final class KnownRecipes {
     }
 
     /** Pins the recipes a charter knows after a player's discoveries are carried into it ({@link ProgressCarry}). */
-    static void carry(MinecraftServer server, CharterId charter, ServerPlayer player) {
+    static void carry(MinecraftServer server, CharterId charter, UUID id) {
         Optional<KnownRecipesData> data = readableData(server);
         if (data.isEmpty()) {
             return;
         }
-        Set<Identifier> carried = new LinkedHashSet<>(data.get().player(player.getUUID()));
-        carried.addAll(found(server, player));
+        Set<Identifier> carried = new LinkedHashSet<>(data.get().player(id));
+        // What an absent player holds is found by the poll once they are back.
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player != null) {
+            carried.addAll(found(server, player));
+        }
         data.get().addToCharter(charter, carried);
     }
 

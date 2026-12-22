@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
@@ -17,16 +18,20 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 
 /**
- * Evidence scenario "m2-contract-terminal" for #72 and #2197: on a dedicated server another player has a charter, and
- * the client joins it with one press. The client then leaves, founds a charter of their own, turns approval on, and
- * approves the other player. Stills of the open charter on offer, the client as its crew, the new Director's screen,
- * the application with approval on, and the charter with two people.
+ * Evidence scenario "m2-contract-terminal" for #72 and #2197: on a dedicated server two charters stand, one open and
+ * one asking for approval. The client applies to the closed one, withdraws, and joins the open one with one press.
+ * They then leave, found a charter of their own, turn approval on, and approve the other player out of five waiting.
+ * Stills of the list with both kinds of charter, the pending application, the client as crew, the new Director's
+ * screen, the five applications, and the approval.
  */
 public class ContractTerminalScenario extends EvidenceScenario {
     private static final String OTHERS = "Riggs and Sons";
     private static final String CHARTER = "Deep Diggers";
+    private static final String CLOSED = "Closed Shop";
+    private static final List<String> HOPEFULS = List.of("Ada", "Brennan", "Colm", "Dario");
     private static final String MOCK_NAME = "MockPilot";
     private static final int TICKS_PER_FRAME = 3;
     private static final int TYPING_FRAMES = 30;
@@ -53,6 +58,9 @@ public class ContractTerminalScenario extends EvidenceScenario {
 
             two.server().runOnServer(server -> {
                 Charters.found(server, mock, OTHERS);
+                UUID stranger = UUID.randomUUID();
+                Charters.found(server, stranger, CLOSED);
+                Charters.setOpen(server, stranger, false);
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(terminal)));
             ClientWait.screen(context, ContractScreen.class);
@@ -64,6 +72,12 @@ public class ContractTerminalScenario extends EvidenceScenario {
                 clearToastsAndFrame(context);
             }
             settled(context, "contract-no-charter");
+
+            context.clickScreenButton("APPLY: " + CLOSED.toUpperCase(Locale.ROOT));
+            awaitState(context, open -> ContractShown.applied(open, CLOSED));
+            settled(context, "contract-pending");
+            context.clickScreenButton("WITHDRAW");
+            awaitState(context, ContractShown::hasNoCharter);
 
             context.clickScreenButton("JOIN: " + OTHERS.toUpperCase(Locale.ROOT));
             awaitState(context, ContractShown::isCrew);
@@ -91,18 +105,23 @@ public class ContractTerminalScenario extends EvidenceScenario {
             awaitState(context, open -> ContractShown.hasButton(open, "APPROVAL: ON"));
             hold(context);
             two.server().runOnServer(server -> {
-                Charters.signOn(
-                        server,
-                        mock,
-                        Charters.findByName(server, CHARTER).orElseThrow().id());
+                CharterId own =
+                        Charters.findByName(server, CHARTER).orElseThrow().id();
+                Charters.signOn(server, mock, own);
+                for (String hopeful : HOPEFULS) {
+                    UUID id = UUID.randomUUID();
+                    server.services().nameToIdCache().add(new NameAndId(id, hopeful));
+                    Charters.signOn(server, id, own);
+                }
             });
             awaitState(
                     context,
-                    open -> ContractShown.applicants(open).equals(List.of(MOCK_NAME.toUpperCase(Locale.ROOT))));
+                    open -> ContractShown.applicants(open).contains(MOCK_NAME.toUpperCase(Locale.ROOT))
+                            && ContractShown.applicants(open).size() == 4);
             settled(context, "contract-application");
 
             context.clickScreenButton("APPROVE " + MOCK_NAME.toUpperCase(Locale.ROOT));
-            awaitState(context, open -> ContractShown.applicants(open).isEmpty());
+            awaitState(context, open -> !ContractShown.applicants(open).contains(MOCK_NAME.toUpperCase(Locale.ROOT)));
             settled(context, "contract-approved");
             context.setScreen(() -> null);
         }

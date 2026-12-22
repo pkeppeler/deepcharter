@@ -271,22 +271,24 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 fitted(
                         shown.charter(),
                         name -> Component.translatable(
-                                        shown.open() && shown.applicantCount() == 0
-                                                ? "screen.deepcharter.contract.status.director_open"
-                                                : "screen.deepcharter.contract.status.director",
-                                        name,
-                                        shown.applicantCount())
-                                .append(
-                                        shown.applicantCount()
-                                                        > shown.applicants().size()
-                                                ? Component.literal(" ")
-                                                        .append(Component.translatable(
-                                                                "screen.deepcharter.contract.shown",
-                                                                shown.applicants()
-                                                                        .size(),
-                                                                shown.applicantCount()))
-                                                : Component.empty()));
+                                shown.open() && shown.applicantCount() == 0
+                                        ? "screen.deepcharter.contract.status.director_open"
+                                        : "screen.deepcharter.contract.status.director",
+                                name,
+                                shown.applicantCount()));
         };
+    }
+
+    /** The second line under the status: who answers a pending application, or how many of a Director's are listed. */
+    private static Optional<Component> detail(ContractState shown) {
+        if (shown.role() == ContractState.Role.APPLICANT) {
+            return Optional.of(Component.translatable("screen.deepcharter.contract.status.applicant_waits"));
+        }
+        if (shown.applicantCount() > shown.applicants().size()) {
+            return Optional.of(Component.translatable(
+                    "screen.deepcharter.contract.shown", shown.applicants().size(), shown.applicantCount()));
+        }
+        return Optional.empty();
     }
 
     /** A space and whether the charter's outposts are open to other charters. */
@@ -341,13 +343,22 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 contentWidth(MARGIN));
         CrtDraw.glowText(
                 graphics, font, statusLine().getString(), contentLeft(MARGIN), statusY(), tuning.phosphorColor());
+        Optional<Component> detail = state.flatMap(ContractScreen::detail);
+        detail.ifPresent(line -> CrtDraw.glowText(
+                graphics,
+                font,
+                line.getString(),
+                contentLeft(MARGIN),
+                statusY() + font.lineHeight + 1,
+                tuning.phosphorColor()));
+        int refusalY = statusY() + (detail.isPresent() ? 2 * (font.lineHeight + 1) : font.lineHeight + 4);
         refusal()
                 .ifPresent(message -> CrtDraw.glowText(
                         graphics,
                         font,
                         message.getString().toUpperCase(Locale.ROOT),
                         contentLeft(MARGIN),
-                        statusY() + font.lineHeight + 4,
+                        refusalY,
                         tuning.refusalColor()));
         state.filter(shown -> shown.revivableCount() > shown.revivable().size())
                 .ifPresent(shown -> CrtDraw.glowText(
@@ -366,7 +377,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,
                         font,
-                        Component.translatable("screen.deepcharter.contract.approval.admits")
+                        Component.translatable("screen.deepcharter.contract.approval.admits", shown.applicantCount())
                                 .getString(),
                         contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
                         rowsTop() + APPROVAL_Y + (ROW_HEIGHT - font.lineHeight) / 2 + 1,

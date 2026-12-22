@@ -8,7 +8,6 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 
 /**
  * What a player made before they had a charter goes into the charter they found or join (ADR 0065, #843). This is the one
@@ -43,15 +42,15 @@ final class ProgressCarry {
     }
 
     /**
-     * Carries an online player's personal progress into {@code charter}: their Notes, known recipes and completed pencil paths always, and their
-     * saved directives only when {@code founding}. Does nothing while any saved data is unreadable.
+     * Carries a player's personal progress into {@code charter}: their Notes, known recipes and completed pencil paths
+     * always, and their saved directives only when {@code founding}. The player need not be online: a Director signs
+     * an applicant on while they are away. Does nothing while any saved data is unreadable.
      */
     private static void carry(MinecraftServer server, Charter charter, UUID id, boolean founding) {
-        ServerPlayer player = server.getPlayerList().getPlayer(id);
-        if (player == null || !Charters.isReadable(server)) {
+        if (!Charters.isReadable(server)) {
             return;
         }
-        KnownRecipes.carry(server, charter.id(), player);
+        KnownRecipes.carry(server, charter.id(), id);
         PencilPaths.carry(server, charter.id(), id);
         PersonalHandbookData personal = PersonalHandbookData.get(server);
         HandbookProgressData directives = HandbookProgressData.get(server);

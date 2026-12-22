@@ -11,7 +11,7 @@ A player organisation issued by the employer, with its own account, pods, compon
 _Avoid_: company, team, guild, faction, outfit
 
 **Director**:
-The player who founded a charter. The Director approves who joins only when they have turned approval on.
+The player who founded a charter. A charter is open by default: the Director approves who joins only when they have turned approval on.
 _Avoid_: owner, leader, admin
 
 **Crew**:

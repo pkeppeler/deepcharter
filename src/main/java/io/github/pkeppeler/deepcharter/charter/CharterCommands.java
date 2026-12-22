@@ -86,8 +86,11 @@ public final class CharterCommands {
         Optional<CharterRefusal> refusal = Charters.signOn(server(context), player, id);
         boolean signedOn = refusal.isEmpty()
                 && Charters.findOrThrow(server(context), id).orElseThrow().onRoster(player);
-        return report(
-                context, refusal, signedOn ? "sign_on" : "apply", charter.get().name());
+        // The listener that announces every join tells the player, so the command does not.
+        if (signedOn) {
+            return 1;
+        }
+        return report(context, refusal, "apply", charter.get().name());
     }
 
     private static int revive(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -107,11 +110,10 @@ public final class CharterCommands {
 
     private static int approve(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer applicant = EntityArgument.getPlayer(context, PLAYER);
-        return report(
-                context,
-                Charters.approve(server(context), player(context).getUUID(), applicant.getUUID()),
-                "approve",
-                applicant.getName());
+        Optional<CharterRefusal> refusal =
+                Charters.approve(server(context), player(context).getUUID(), applicant.getUUID());
+        // As for a join by "apply": the Director is told by the listener.
+        return refusal.isPresent() ? refuse(context, refusal.get()) : 1;
     }
 
     private static int deny(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
