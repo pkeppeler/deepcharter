@@ -136,7 +136,9 @@ public final class Radio {
                 && pod.getY() - lowest >= RadioTuning.DEFAULT.climbBlocks();
     }
 
-    /** Driving up to it: on the ground at the town's own height and near enough to see it, not from the air or a bore. */
+    /**
+     * Driving up to it: on the ground at the town's own height and near enough to see it, not from the air or a bore.
+     */
     private static boolean seesDarkTown(PodEntity pod, ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         TownPower power = TownPower.get(server);
