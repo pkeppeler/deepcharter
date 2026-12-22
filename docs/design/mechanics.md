@@ -3857,7 +3857,7 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 
 **Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off is twenty Mole restores of debt and every part the wreck carries, so a wreck worth towing is towed. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
 
-**Debt (#2196).** The tug, a Mole restore and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. Numbers: tug $100, restore $100, replacement $100, write-off $2,000.
+**Debt (#2196).** The tug, a Mole restore and a replacement Mole take on debt for what the account cannot cover; half of every sale pays it. Numbers: tug $100, restore $100, replacement $100, write-off $2,000. The last member of a charter in debt cannot leave it, and a player's Mole goes with them to another charter.
 
 **Knobs.** `HangarTuning.writeOffCost` ($2,000), `deliveryRadius` (64 blocks: the whole town). `/deepcharter hangar release <player>` frees a place by hand. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
 
