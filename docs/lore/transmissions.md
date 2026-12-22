@@ -51,7 +51,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!
 
 **T08 · L1 Stone Benches · Hal** (`▌INCOMING — POD MOLE-0117`)
-> Well, I'll be. Stone Benches already. Old Hal's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
+> Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
 
 **T09 · L1 Stone Benches, lower half · Personnel · B2**
 > Look at you go! [CHARTER] is already outpacing projections. A productivity bonus has been credited. Personnel would like to remind you that unexplained sounds in the Claim are almost always settling rock.

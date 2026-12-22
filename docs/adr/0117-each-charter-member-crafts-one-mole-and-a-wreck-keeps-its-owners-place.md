@@ -4,7 +4,7 @@ status: accepted
 
 # Each charter member crafts one Mole, and a wreck keeps its owner's place
 
-*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): a Mole is issued to each player, not assembled from four crafted parts, and no founding Mole is repaired (#2196). One place a player and the wreck rules stand (#2196 drops the write-off's wait separately), and so does ADR 0104. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): a Mole is issued to each player, not assembled from four crafted parts, and no founding Mole is repaired (#2196). A write-off has no wait, is not paid from the account and has no filing to refund, so the rejected option "scrap or write off from a distance without a wait" and the consequence that a broke solo player has no way out no longer hold. One place a player and the other wreck rules stand, and so does ADR 0104. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
 
 Amended 2026-11-30 (#1805): the field repair kit (#1608) is closed as not planned. A wreck is not repaired where it lies; recovery is fetching it home, by a crewmate's tow or the rescue tug (#1627). The lines below that name the field kit, as a way to restore a wreck and as later counterplay, no longer apply.
 

@@ -34,18 +34,19 @@ Pillars, ranked. The higher one wins a conflict.
 - **Surface:** our own regolith plains, craters and terraced mesas, under a sky held at deep night, with the fog kept far (#1606, [art direction](design/art-direction.md), [ADR 0120](adr/0120-the-surface-sky-is-held-at-the-deep-night-with-the-dusks-fog-distances.md)). It is dry and bare: no sea, no grass, no trees, no animals, within the tall-world limits of [ADR 0029](adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md). No monster lives on it, vanilla or ours: the colony's emptiness is the dread ([CREATURES.md](CREATURES.md#surface), decided in the creatures session on 2026-11-21, which replaced the plan to reskin the vanilla night monsters). The surface has no ore and no vanilla ore is promised near it: early metal is salvage (see Bootstrap in section 4, [ADR 0047](adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)), and the first ores are the layers'. The only life on it is pale fungal stalks on crater floors and in patches among the salvage crates (#855). No villages or settlements besides the colony. No Nether or End; the depths replace them.
 - **Never called Mars:** the world may look like Mars, but the game never calls it Mars (lore guardrail).
 - **Colony:** one derelict mining colony per world, at spawn, named Prosperity. The contract terminal works from the start. Today its other terminals are repaired with crafted parts, once per world: when any charter fixes one, every charter can use it.
-- **The dark town, planned (#2198):** every Company lamp and floodlight is out and the terminals are dead. The chapel candle is the only light in town, the contract terminal is the only machine that works, and the Continuity Office is always on. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate and starts the pump, ore processor, upgrade terminal, repair station and hangar.
+- **The dark town, planned (#2198):** every Company lamp and floodlight is out and the terminals are dead. The chapel candle is the only light in town, and the Continuity Office is always on. There are two contract terminals with the same job: the road head's is lit from the start, and the town's is dark with the rest and comes on with the gate. Until the road exists (#2200), the town's is the lit one. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate and starts the pump, ore processor, upgrade terminal, repair station and hangar.
 - **The Haul Road, planned (#2200):** the west road runs on from the colony to a road head, far enough out that the town is a dark shape on the horizon. Its stops, in order: the road head with the lit contract terminal; a broken-down hauler with a lamp, a fuel can and the gate fuse; a dead dig site with the motor pool (a row of parked Moles) and an old shaft over a visible vein. Lamps light one by one ahead of a player who has signed on. The stops hint that everyone left at once: lunches laid out, lamps left behind. No bodies and no explanation.
-- **Buildings wake by fuse, planned (#2205):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter, and a lost one is replaced for money at a terminal, so it never blocks. **Nothing a player needs to recover from a loss is ever locked:** repairs, restores, the tug, respawn and food never need a fuse. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place.
+- **Buildings wake by fuse, planned (#2205):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power:** no fuse found in the dig ever locks repairs, restores, the tug, respawn or food, and the gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place.
 
 | Depth | Building | What it gives |
 |-------|----------|---------------|
 | The gate (#2198) | Pump, ore processor, upgrade terminal, repair station, hangar | The core loop |
-| Middle of layer 1 (#2205) | Pay Office, as the Company Store | Explosives, hull patches, suit tiers, tow cables (they move there from the repair station; the reserve tank moves to the fuel pump) |
-| Bottom of layer 1, where lava starts (#2206) | The Works | Slag bricks and crate pressing, on the ore processor's screen |
+| Middle of layer 1 (#2205) | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
+| Bottom of layer 1, where lava starts (#2206) | The Brickworks | Slag bricks and crate pressing, on the ore processor's screen |
 | Top of layer 2 (#2207) | Personnel Office | Repeatable work orders (on the ore processor's screen), the records board |
 | Layer 3 (#2208) | Hoist House | The pads: fast travel to outposts |
 | Layer 5 or deeper | Bunkhouse | Open: a lore session decides |
+
 - **Conduit:** an undiggable Company pipe runs from the colony's ore processor straight down through every layer, at the same coordinates in each, ending in the Furnace. It is a landmark and the story's first clue ([LORE.md](LORE.md#8-prosperity)).
 - **Width:** unlimited, no border.
 - **Performance:** world height drives cost, because Minecraft generates whole columns. Keep layers about 256 blocks or less, and deep dimensions no taller than they need (up to 4,064, one dimension's limit, [ADR 0085](adr/0085-depth-is-one-axis-over-a-stack-of-tall-dimensions-and-the-dimension-machinery-stays.md)). If world files grow large, add a tool to trim unvisited chunks.
@@ -127,7 +128,7 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 
 - It fails if a new player is not on their first real dive by minute 20. The server logs the play time to each of these, per player (#2199).
 - **Pod before town**, after about three minutes on foot. A new player first spawns at the road head (#2201); respawn stays the Continuity Office.
-- **Each player is issued a Mole** (#2196) in the motor pool (#2201; in the hangar bay until the road exists), short of fuel: the fuel can starts it. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
+- **Each player is issued a Mole** (#2196) in the motor pool (#2201; in the hangar bay until the road exists), nearly dry: the hauler's can brings it to one tank. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
 - **Money:** a Mole and one tank of fuel at the start, no cash. The first haul always covers the scanner, then an upgrade every one or two dives for the first hour.
 - **Hal guides the player on the pod radio** from the first boarding (#2203).
 - **The first tow is a paid job** (#2204): a wrecked Mole in the middle of layer 1 holds the Pay Office's fuse.
@@ -146,7 +147,7 @@ Today's opening, which the plan above replaces. The salvage, stalks and crafting
 
 Progression is money: sell ore at terminals, buy pod upgrades (from the first haul once #2195 and #2196 land; today, after the bootstrap). Crafting remains for tools, building and outposts.
 
-- **Company credit, planned (#2196):** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always available on credit, whatever is owed. Nothing else sells on credit.
+- **Debt, planned (#2196):** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always available on credit, whatever is owed. Nothing else sells on credit.
 
 - **Ore:** a physical, heavy, non-stacking item. Carrying it on foot slows you sharply, so the pod is the hauler. Ore can be stored, handed over and sold at terminals.
 - **Cargo:** the cargo bay has a set number of slots. Weight reduces lift; too heavy to take off means dumping ore.
@@ -160,7 +161,7 @@ Progression is money: sell ore at terminals, buy pod upgrades (from the first ha
 
 The **Employee Handbook** is a company-issued onboarding manual.
 
-**Planned (#2202): the handbook stops teaching.** It opens nearly empty and gains a page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with a direction where it has a place, on foot and seated, and can be hidden. Each control is prompted where it is first needed, with its bound key. At most about 150 words are required reading before the first dig. The controls pages and Notes stay. The rest of this section describes today's handbook where it says otherwise.
+**Planned (#2202): the handbook stops teaching.** It opens nearly empty and gains a page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with a direction where it has a place, on foot and seated, and can be hidden. Each control is prompted where it is first needed, with its bound key. At most about 150 words are required reading before the first dig. The controls pages and Notes stay. Where the rest of this section differs, it describes today's handbook.
 
 - **Getting it:** every player is given it on joining, before any charter, and gets another if it is lost. It is bound to you. Open it from the item or a keybind.
 - **Terminals:** colony and outpost terminals also show the charter's open Directives.
@@ -270,7 +271,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 | 6 | Behemoth | 4–6 | Wreck in layer 7 | Everything below. Anchor mode |
 
 - **A ladder with leanings:** each chassis is generally better than the one before, but each leans somewhere, so older chassis keep a job in a fleet: the old Hauler becomes the tender pod, the old Prospector the spotter.
-- **Mole:** the pod every player starts with, capped for layers 1–2.
+- **Mole:** the first pod, capped for layers 1–2. Today it is the founding pod or one a member crafts; planned (#2196), every player is issued one, and the first issued in a world is MOLE-0001.
 - **Anchor mode (Behemoth):** parked and anchored, it unfolds into a small walkable temporary outpost (beds, storage, one terminal) and packs up to move. Walking only while anchored.
 
 ### Components
@@ -285,11 +286,11 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 - **One issued Mole each, planned (#2196):** each player gets one Mole, free, with no parts to craft, and the four hangar parts and their recipes go. It stands in the hangar bay when the player is on a charter (the motor pool once the road exists, #2201). The one place a player stays.
 - **Today, one crafted Mole each:** every charter member can craft one base Mole, from the four crafted hangar parts (the bootstrap tier: iron, copper and redstone), at the hangar console. A crafted Mole pays no registration fee and needs no catalyst. The founding pod counts as its founder's one Mole. There is no refurbished Mole to buy.
-- **Towing is the way back from a wreck, and it is meant to be the best way:** a wreck towed home restores for $100, while giving a wreck up costs $2,000 and its parts and cargo (planned, #2196: see Write-off).
-- **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. Only the wreck frees the place: towed home and restored or scrapped at the hangar. Nothing scraps a wreck from afar, so money cannot buy a way out of a rescue.
+- **Towing is the way back from a wreck, and it is meant to be the best way:** a wreck towed home restores for $100, while giving a wreck up costs $2,000 and its parts and cargo (planned, #2196: see Write-off). Giving up means writing off a wreck left behind: one towed home and scrapped keeps its parts and hold.
+- **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. Only the wreck frees the place: towed home and restored or scrapped at the hangar. Nothing scraps a wreck from afar, so money cannot buy a way out of a rescue. That is today's rule: planned (#2196), a write-off frees the place at once, for debt.
 - **The wreck keeps what was in it:** the fitted upgrades and the hold's ore stay in the wreck, and what each crew member carried moves into the wreck with them, so it is not lost to a fall or a fire; it goes back to the player who carried it, or to the Mole's owner if they are away. A new Mole starts bare, so recovering a wreck is worth more than replacing it.
 - **Write-off, planned (#2196):** giving a wreck up has no wait. It adds $2,000 to the charter's debt (section 4; its cash is not touched), destroys the wreck with its parts and cargo, and issues a bare Mole at once. A Mole that still works cannot be written off. Scrapping a wreck at the console and taking a new Mole costs no less than a restore.
-- **Write-off today:** for a wreck that cannot be reached (lava, the void), the hangar console can write it off. It costs a lot and, after you confirm it, frees the place after one in-game day (20 minutes of real time), and the wreck is destroyed with its parts and cargo. A Mole that still works cannot be written off.
+- **Write-off today:** for a wreck that cannot be reached (lava, the void), the hangar console can write it off. It costs a lot, charged to the charter's account, and, after you confirm it, frees the place after one in-game day (20 minutes of real time), and the wreck is destroyed with its parts and cargo. A Mole that still works cannot be written off.
 - **No wreck decay:** a wreck stays until someone restores, scraps or writes it off.
 - **Rescue tug:** the hangar console sells a one-use tug for about a Mole restore's price: a tiny pod with one seat and no drill that tows only a wreck, never a pod that still works. It burns fuel as any pod does and strands when it runs dry. Its one kind of part is a fuel tank, in the Mole's tiers: a stock tug reaches the upper layers, a bigger tank deeper. Each member has one tug out at a time. Planned (#2196): it comes with a tow cable aboard, and is always available on credit. Docking at the hangar uses it up; a wrecked tug is lost, leaves no wreck and never holds a Mole place ([#1627](https://github.com/pkeppeler/deepcharter/issues/1627), [ADR 0129](adr/0129-the-rescue-tug-is-a-one-use-pod-for-one-that-tows-only-a-wreck.md), user decisions of 2026-11-27 and 2026-11-30).
 - **Wrecks:** more chassis come from salvaging wrecks in specific layers (see the chassis table). Tow one home and pay to restore it: fees still apply to wreck chassis (money, and catalysts for every chassis after the Mole: restoring a Mole wreck takes money only, and a Prospector takes $2,500 and one Einsteinium, which each wreck bay's locker holds and the repair station sells; #1609, #1679).
@@ -316,7 +317,7 @@ The original's rules, in 3D.
 ### Scanner
 
 - An early component: a side-view minimap in the HUD, a vertical slice around the pod showing ore in range.
-- **Tier 1 is bought like every tier, planned (#2195).** The first haul always covers it. Today tier 1 is crafted: the player crafts a scanner unit in the bootstrap and fits it by using it on their own charter's pod; it becomes a tier 1 part stamped for the charter, like a bought one. The upgrade terminal does not sell tier 1. Tiers 2 and up are purchases and need the tier 1 part fitted first. The user's reason on 2026-10-11 ([ADR 0048](adr/0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md), user decision of 2026-10-11) was that mining by hand is too slow by then; [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md) supersedes the crafted tier 1.
+- **Tier 1 is bought like every tier, planned (#2195).** The first haul always covers it. Today tier 1 is crafted: the player crafts a scanner unit in the bootstrap and fits it by using it on their own charter's pod; it becomes a tier 1 part stamped for the charter, like a bought one. The upgrade terminal does not sell tier 1. Tiers 2 and up are purchases and need the tier 1 part fitted first ([ADR 0048](adr/0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md), [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md)).
 - Upgrades extend range and detail. Later tiers reveal hazards such as gas pockets, otherwise invisible.
 - **Ranges (#1507, user decisions).** Tier 1 sees about 12 blocks across; each tier above takes the range the tier below it had before, up to a tier 5 no shipped chassis takes. Every tier fits a whole-pixel zoom of the cockpit window, so none shows an out-of-range band ([mechanics.md](design/mechanics.md#scanner-ranges-and-the-full-view-1507-a)).
 
@@ -359,7 +360,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
 - **Suit:** upgraded separately: oxygen and toxins, heat, pressure, lamp battery.
-- **Where things are sold:** planned (#2205), suit tiers, explosives, hull patches and tow cables move from the repair station to the Company Store.
+- **Where things are sold:** planned (#2205), suit tiers, explosives and hull patches move from the repair station to the Company Store, which also sells tow cables (only crafted today). A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
 - **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives a ration every time it is used, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
 
 ## 10. Hazards
@@ -399,7 +400,7 @@ The Behemoth's anchor mode is a temporary outpost.
 
 ## 12. Death and failure
 
-- What a player needs to get back from a loss is never behind a fuse (section 3).
+- Planned (#2205): no fuse found in the dig locks what a player needs to get back from a loss, and the gate fuse starts the repair station and the hangar (section 3).
 - Normal Minecraft respawn: the surface, or an outpost's beds. In the fiction this is the employer's Continuity Plan, and each death is a Continuity Event ([LORE.md](LORE.md#8-prosperity)).
 - The pod's wreck stays at depth with its cargo, ready for a salvage run.
 - Running out of fuel strands the pod (section 7).
@@ -426,7 +427,7 @@ Original lore with the original game's shape (a cheerful employer, vanishing min
 
 | Act | Layers | Beats |
 |-----|--------|-------|
-| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you repair Prosperity; the first garbled relays; something moving in the dark. |
+| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you repair Prosperity (planned, #2198: while you bring it back with fuses); the first garbled relays; something moving in the dark. |
 | 2 | 3–5 | Wrecks and relays of the vanished crews; the Employment Contract's fine print is unredacted; the Chairman's name echoes backwards in the Lattice. |
 | 3 | 6–7 | The Chairman takes over the charter's account: orders to turn back, every threat with a receipt; THE EYES. |
 | Finale | 8 | Head Office, the reveal, the two-phase boss and the choice. |

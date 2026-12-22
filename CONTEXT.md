@@ -162,7 +162,7 @@ A tiered part installed in a chassis, such as the drill, hull or scanner. Bound 
 _Avoid_: module, part
 
 **Founding pod**:
-The derelict Mole in the colony hangar that the first charter repairs. Planned to stop being a step: every player is issued a Mole.
+The derelict Mole in the colony hangar that the first charter repairs. Planned (#2196): the term is retired, every player is issued a Mole, and the first issued in a world is MOLE-0001.
 _Avoid_: starter pod
 
 **Robot**:
@@ -231,9 +231,9 @@ _Avoid_: quest, bounty
 A story message sent to the whole charter when its deepest point reaches a trigger, or on a story event.
 _Avoid_: message, radio call
 
-**Company credit**:
-The debt a charter takes on for a tug or a Mole restore it cannot pay, and for every write-off. Half of every sale pays it off. It buys nothing else. Planned.
-_Avoid_: loan, overdraft, scrip
+**Debt**:
+What a charter owes for a tug or a Mole restore it cannot pay, and for every write-off. Half of every sale pays it off. It buys nothing else. Planned.
+_Avoid_: loan, overdraft, scrip, Company credit (the handbook contract's word for wages)
 
 **Records board**:
 The colony board that ranks each charter on deepest breach, wealth hauled, wrecks salvaged and so on. No single score.
@@ -282,7 +282,7 @@ The one line on screen that names the next thing to do. It is not a Directive: i
 _Avoid_: quest tracker, waypoint
 
 **Quest map**:
-The handbook's view of its Directives: chapter tabs, and for each chapter a flowchart sheet you can drag and zoom.
+The handbook's view of its Directives: chapter tabs, and for each chapter a fixed flowchart sheet: nothing on it drags or zooms.
 _Avoid_: quest book, tech tree
 
 **Pencil path**:

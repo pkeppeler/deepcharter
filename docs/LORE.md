@@ -35,7 +35,7 @@ H. Colom & Company has reopened Prosperity, a mining colony that emptied in one 
 ### Guardrails
 
 1. The Company and its Chairman get the jokes. The dead never do.
-2. **The lure never goes dark.** No story beat ever blocks selling, buying or upgrading. The Chairman's threats come with a receipt. This protects pillar 1.
+2. **The lure never goes dark.** No story beat ever blocks selling, buying or upgrading. The Chairman's threats come with a receipt. This protects pillar 1. A fuse (planned, #2205) is never a story lock: the upgrade terminal sells a replacement for each.
 3. The handbook can change its tone, never its rules.
 4. Faith is quiet and unnamed. No denomination, no sermons. It shows in the miners' private lives: a candle, a hymn, a prayer card. Period recordings of hymns, choirs and prayers are welcome as found material, heard and never explained; our own text still doesn't preach.
 5. The thing at the bottom is never named, gendered or explained in game text. The game hints; it never explains.
@@ -156,13 +156,13 @@ Dates are Colony Years (CY). Now is CY 61.
 
 ## 8. Prosperity
 
-- **The town:** 400 bunks, all made up. The pay office, with stacks of uncollected pay stubs (planned, #2205: it wakes as the Company Store). The company store. The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
-- **Terminals:** fuel, ore processor, upgrades and the rest come back one by one as the charters repair them. The contract terminal never went dark: the only machine that never broke is the one that signs you up. (This is why a new charter can sign and get its handbook before anything is repaired.) Planned (#2193): the other buildings wake by fuse, not by repair, and the lit terminal a new hand signs at stands at the road head.
+- **The town:** 400 bunks, all made up. The pay office, which was also the company store, with stacks of uncollected pay stubs (planned, #2205: it wakes as the Company Store). The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
+- **Terminals:** fuel, ore processor, upgrades and the rest come back one by one as the charters repair them. The contract terminal never went dark: the only machine that never broke is the one that signs you up. (This is why a new charter can sign and get its handbook before anything is repaired.) Planned (#2193): the other buildings wake by fuse, not by repair, and there are two contract terminals with the same job. The road head's, where a new hand signs, is lit from the start; the town's is dark with the rest and comes on with the gate. Until the road exists, the town's is the lit one.
 - **The Conduit** starts at the ore processor. It is an undiggable pipe stencilled COMPANY CONDUIT — DO NOT BREACH, at the same coordinates in every layer. It is a landmark through the whole game, and it ends in the Furnace.
 - **The Founder statue** stands in the square (section 4).
 - **The Continuity Office** is the colony's respawn point. *"Accidents happen! The Continuity Plan returns you to work at no cost to you."*
 - **The chapel** is small, with no denomination and one candle. It is never explained.
-- **The hangar** holds the founding Mole, MOLE-0001. (Planned, #2196: every player is issued a Mole, so no charter has to repair this one.)
+- **The hangar** holds the founding Mole, MOLE-0001. (Planned, #2196: every player is issued a Mole, no charter repairs this one, and MOLE-0001 goes to the first player issued a Mole in a world.)
 - **The records board** (proposal): a *Continuity Events* column (deaths), and after the finale, each charter's entry shows a lamp (renounced) or a bronze mask (Chairman).
 
 ### The opening: the Haul Road and the dark town
