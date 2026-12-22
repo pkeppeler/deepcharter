@@ -177,7 +177,7 @@
   "deepcharter.handbook.directive.every_sale_counts.sell_ore": "Park in the painted bay. Sell at the ore processor.",
   "deepcharter.handbook.directive.first_breach.breach_workings": "Breach into the Old Workings.",
   "deepcharter.handbook.directive.fuel_is_life.drill_down": "Hold sprint by the gate: drill past 130 m to ore.",
-  "deepcharter.handbook.directive.fuel_is_life.fly_mole": "Fly: hold jump.",
+  "deepcharter.handbook.directive.fuel_is_life.fly_mole": "Fly: hold jump. It brakes a fall too.",
   "deepcharter.handbook.directive.fuel_is_life.refuel_mole": "Same bay: fill up at the fuel pump.",
   "deepcharter.handbook.directive.fuel_is_life.return_to_colony": "Fly back up to town.",
   "deepcharter.handbook.directive.meet_the_mole.board_mole": "HANGAR: first street from the gate. Right-click your Mole.",

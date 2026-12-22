@@ -1090,7 +1090,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 - **The reach is the map's own, less its last row.** The sensor reads as far down as the map draws, so the mark never points at rock the map does not show, and a better tier reads further with no knob of its own. A gap whose breakthrough is on the map's last row would have its open cells below the map, so the reach stops a row short and the line never fires for a gap the map cannot draw.
 - **The line shows for any hard landing, not only a fatal one, however far down.** It is the next landing: the pod meets it if it keeps drilling straight down, whether it is 3 rows or 31 away, and its price depends on the fall, not the distance. The line gives the fall and the price, and the map gives how far down it is. A fall that costs 35 of 100 hull still wants the rotor, and the price lets the pilot weigh it against the HULL line. A soft next landing shows no line, as for the hollow pitch.
 - **Every gap on the map, the next landing on the line.** At a 31-row reach a soft gap often lies over a hard drop. Drawing only the first gap would leave the map blank over that drop, which reads as all clear; the map draws every gap, soft ones in grey. The line stays on the next landing, so it never warns of a drop the pod is not about to make: once it stands on the soft floor, the drop under it is the next landing.
-- **The line's action is BRAKE.** It names the rotor's verb, as the hard-landing chat line does ("Brake with the rotor"), and the handbook teaches the brake on the page that teaches the tier 2 scanner. The unit is `-N HULL`, a loss, so it does not read as the hull the pod has.
+- **The line's action is BRAKE.** It names the rotor's verb, as the hard-landing chat line does ("Hold jump to brake"), and the handbook teaches the brake on the page that teaches the tier 2 scanner. The unit is `-N HULL`, a loss, so it does not read as the hull the pod has.
 - **The label sits at the map's bottom edge, not beside the fall.** Beside the fall's top, on its backing, it hid the cells right of the pod's lane, the rows the pod is about to dig past (`ScannerTiersClientTest` lost its far gold and far stone under it). The bottom rows are the deepest and farthest from the pod, and the heard line already reads there.
 - **The line is narrow.** It must clear the tier 2 panel on the 320-wide GUI with its widest figures (a 64-block fall for 117 hull); `CavityScannerClientTest` measures it. The first draft added the rows down (`3 DOWN`) and ran under the panel at 238 GUI pixels, so where the drill breaks through is left to the map, and the price is `-N HULL` rather than `DROP TAKES N HULL`.
 - **One cause, one line.** Beside a crust warning that already prices the drop (`PodStatusHud.CrustLines.pricesDrop`), the line is left off. In the air, the HARD LANDING line speaks instead.
@@ -3313,7 +3313,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 | Hazard | Line | Sound | Particles |
 |---|---|---|---|
 | Gas blast, per pod hurt | `Gas blast: the hull took N` | `pod.explosion` | green gas cloud |
-| Hard landing, per landing that costs hull | `Hard landing: the hull took N. Brake with the rotor` | `pod.crash` | dust |
+| Hard landing, per landing that costs hull | `Hard landing: the hull took N. Hold jump to brake` | `pod.crash` | dust |
 | Overloaded lift, when the pilot presses jump with no lift | `Pod overloaded: the rotor can't lift this cargo. Dump some` (or `...can't lift this load` when cargo is not the reason: towing takes the lift) | `cargo.full` | none |
 
 **Who is told.** The line goes to every player seated in the pod, because all of them are in the hull that was hit; the lift line goes to the pilot alone, the only one who presses jump. The sound is played at the pod, so everyone in earshot hears it.
@@ -4101,3 +4101,24 @@ A default build is not harder than on main: the part is new, and nothing else ch
 A default build is not harder than on main: the hint and the handbook page only tell, and the part is new.
 
 **Knobs.** `UpgradeTuning` (`RETURN_GAUGE`: the prices), `FuelTuning.returnGauge` (`chimeHeadroom` 0.25, `rearmHeadroom` 0.5), `ReturnGauge.REFRESH_TICKS` (10), `ClimbHomeHint.PER_METRES` (100), the mark's colour in `theme/cockpit.json` (`returnColor`).
+
+## The first dive (#2230, A)
+
+**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash. The drilling to get there was about three minutes of empty rock.
+
+**What it does.**
+1. **Fast drill above layer 1.** In the campaign world's surface band the pod's drill takes a twelfth of the ticks for a slab of natural ground straight down (`PodTuning.Drill.surfaceBandSpeed`, the block tag `deepcharter:surface_ground`). A slab with anything else in it, planks or a crate say, takes its usual time. Sideways keeps the usual time: at that pace the drawn pod ran into rock still there when the server was late, and a pilot who holds W against a wall keeps the old time. The client holds the drilling pose and sound for half a second after the drill stops, through the one-block fall between slabs (`PodMotion.DRILL_HOLD_TICKS`). A slab is sped up only when its lowest cell is in the band, so one that reaches into layer 1 takes layer 1's time. Crusts, Company rock and drill-proof blocks keep their times, as do hand tools and every layer. The flat and uncharted worlds are unchanged.
+2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+
+**Measured** (`FirstDiveTest`, the sample terrain, a scripted pilot, 3 L wasted first):
+
+| | |
+|---|---|
+| First press of the drill to layer 1 | 48 s |
+| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 109 s |
+| Left in tank and slot on landing | 14.2 L |
+| Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
+
+**Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
+
+**Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).

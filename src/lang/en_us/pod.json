@@ -17,7 +17,7 @@
   "deepcharter.pod.first_sprint": "Sprint: hold %s with %s and the pod runs %s%% faster on open ground and in the air, for about %s%% more fuel a metre. It drills no faster.",
   "deepcharter.pod.flooded_below": "Below the Quiet the caverns are flooded, and this cab leaks under that water: a tier %s hull seals it.",
   "deepcharter.pod.flooded_below_too_deep": "Below the Quiet the caverns are flooded, and this cab leaks under that water: no hull this pod takes seals it.",
-  "deepcharter.pod.hard_landing": "Hard landing: the hull took %s. Brake with the rotor",
+  "deepcharter.pod.hard_landing": "Hard landing: the hull took %s. Hold jump to brake",
   "deepcharter.pod.lining.covered": "Lava covered: %s bricks, %s left. Press again for ring",
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
   "deepcharter.pod.lining.no_power": "No power to line",

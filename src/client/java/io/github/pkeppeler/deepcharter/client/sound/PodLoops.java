@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
 import io.github.pkeppeler.deepcharter.client.layer.SeamSwapEvents;
+import io.github.pkeppeler.deepcharter.client.pod.PodMotion;
 import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -62,6 +63,8 @@ public final class PodLoops {
     private static final Map<Key, Loop> LOOPS = new HashMap<>();
     /** Pod id to the ticks it still counts as moving: {@link SoundTuning#movingHoldTicks} after its last move. */
     private static final Map<Integer, Integer> MOVING = new HashMap<>();
+    /** Pod id to the ticks it still counts as drilling: {@link PodMotion#DRILL_HOLD_TICKS} after its drill last bit. */
+    private static final Map<Integer, Integer> DRILLING = new HashMap<>();
 
     private static Map<Integer, Vec3> lastPositions = new HashMap<>();
     private static @Nullable ClientLevel trackedLevel;
@@ -80,12 +83,13 @@ public final class PodLoops {
         LOOPS.values().forEach(Loop::end);
         LOOPS.clear();
         MOVING.clear();
+        DRILLING.clear();
         lastPositions = new HashMap<>();
         trackedLevel = level;
     }
 
     private static Optional<DeepSound> engine(PodEntity pod) {
-        if (pod.drilling()) {
+        if (pod.drilling() || (DRILLING.containsKey(pod.getId()) && !pod.flying())) {
             return Optional.of(
                     pod.drillDirection() == Direction.DOWN
                             ? DeepSound.POD_ENGINE_DRILL_DOWN
@@ -94,17 +98,26 @@ public final class PodLoops {
         return Optional.of(MOVING.containsKey(pod.getId()) ? DeepSound.POD_ENGINE_DRIVE : DeepSound.POD_ENGINE_IDLE);
     }
 
+    /** Takes a tick off every pod's hold and forgets those that ran out. */
+    private static void countDown(Map<Integer, Integer> held) {
+        held.replaceAll((id, ticks) -> ticks - 1);
+        held.values().removeIf(ticks -> ticks <= 0);
+    }
+
     /** Records which pods moved since the last client tick. A pod's own old position is not that: a remote pod is lerped. */
     private static void trackMovement(ClientLevel level) {
         double speed = SoundTuning.DEFAULT.movingSpeed();
         Map<Integer, Vec3> positions = new HashMap<>();
-        MOVING.replaceAll((id, ticks) -> ticks - 1);
-        MOVING.values().removeIf(ticks -> ticks <= 0);
+        countDown(MOVING);
+        countDown(DRILLING);
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof PodEntity pod) {
                 Vec3 last = lastPositions.get(pod.getId());
                 if (last != null && last.distanceToSqr(pod.position()) > speed * speed) {
                     MOVING.put(pod.getId(), SoundTuning.DEFAULT.movingHoldTicks());
+                }
+                if (pod.drilling()) {
+                    DRILLING.put(pod.getId(), PodMotion.DRILL_HOLD_TICKS);
                 }
                 positions.put(pod.getId(), pod.position());
             }

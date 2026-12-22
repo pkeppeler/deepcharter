@@ -626,6 +626,9 @@ final class TestSiteTable {
         claim("SurfaceBreachTest", 1, 2499, 2501, 2499, 2501);
         claim("SurfaceBreachTest", 1, 2599, 2601, 2599, 2601);
 
+        claim("SurfaceDrillTest", 0, 53000, 53111, 52999, 53009);
+        claim("SurfaceDrillTest", 1, 53000, 53111, 52999, 53009);
+
         claim("SurfaceTerrainTest", 0, -1040, 1040, -1040, 1040);
 
         claim("SurfaceWritesTest", 0, 16001590, 16001625, 16001590, 16001625);
@@ -716,6 +719,8 @@ final class TestSiteTable {
                 "stages inside the spawn square, which every test world shares (the colony, the content surveys)";
         exempt("CampaignAtmosphereTest", spawn);
         exempt("CampaignContentTest", spawn);
+        // Bores campaign_sample's dig yard in a batch of its own and puts the blocks back (#2230).
+        exempt("FirstDiveTest", "a batch of its own, which restores the pad's columns it bores");
         exempt("ColonyInteriorLightTest", spawn);
         exempt("ColonyPhonographTest", spawn);
         exempt("ColonyPlacementTest", spawn);

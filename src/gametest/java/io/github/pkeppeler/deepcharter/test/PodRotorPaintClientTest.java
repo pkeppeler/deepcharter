@@ -93,6 +93,7 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
                 bladesFoldFromTheRotor(client, scene);
                 theRotorFoldsOutAndIn(client, scene.ember());
                 theRotorStaysInWhileDrilling(client, scene.ember());
+                theDrillHoldsThroughAOneBlockFall(client, scene.ember());
                 aBackwardsFrameIsNotCountedTwice(client, scene.ember());
                 eachPodWearsItsPaint(client, scene);
                 theHullIsRecoloured(client, scene.ember());
@@ -217,6 +218,43 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
             require(
                     state.rotorOut == 0f && state.drilling,
                     "a drilling pod keeps its rotor folded, even with the engine up: out " + state.rotorOut);
+        } finally {
+            pod.setDrilling(false);
+            pod.setFlying(false);
+            pod.setOnGround(true);
+        }
+    }
+
+    /**
+     * The drill stops while the pod falls a block between two slabs (#2230): the mount stays down, the rotor folded and
+     * the pose drilling. A longer stop, or a lift-off, lets go.
+     */
+    private static void theDrillHoldsThroughAOneBlockFall(Minecraft client, int id) {
+        PodEntity pod = pod(client, id);
+        PodMotion motion = new PodMotion();
+        PodGeoRenderState state = new PodGeoRenderState();
+        pod.setDrilling(true);
+        pod.setDrillDirection(Direction.DOWN);
+        pod.setOnGround(true);
+        try {
+            frames(motion, pod, state, 0, FOLD_FRAMES);
+            float down = state.mountPitch;
+            require(down == 90f, "the mount turns all the way down: " + down);
+            pod.setDrilling(false);
+            pod.setOnGround(false);
+            frames(motion, pod, state, FOLD_FRAMES, 6);
+            require(
+                    state.drilling && state.mountPitch == down && state.rotorOut == 0f,
+                    "a one-block fall keeps the drilling pose: drilling " + state.drilling + ", mount "
+                            + state.mountPitch + ", rotor out " + state.rotorOut);
+            frames(motion, pod, state, FOLD_FRAMES + 6, PodMotion.DRILL_HOLD_TICKS);
+            require(!state.drilling && state.mountPitch < down, "a longer stop lets go: mount " + state.mountPitch);
+            pod.setDrilling(true);
+            frames(motion, pod, state, 2 * FOLD_FRAMES, FOLD_FRAMES);
+            pod.setDrilling(false);
+            pod.setFlying(true);
+            frames(motion, pod, state, 3 * FOLD_FRAMES, 1);
+            require(!state.drilling, "a lift-off lets go at once");
         } finally {
             pod.setDrilling(false);
             pod.setFlying(false);
