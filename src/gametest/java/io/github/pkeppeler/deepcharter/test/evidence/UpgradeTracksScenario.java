@@ -64,10 +64,12 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                         .consumesAction()) {
                     throw new AssertionError("the drill unit should fit the Mole");
                 }
-                UpgradeTerminal.buy(server, player, scene.terminal(), ComponentTrack.HULL, 2)
-                        .ifPresent(refusal -> {
-                            throw new AssertionError("buying the tier 2 hull: " + refusal.getString());
-                        });
+                for (int tier = 1; tier <= 2; tier++) {
+                    UpgradeTerminal.buy(server, player, scene.terminal(), ComponentTrack.HULL, tier)
+                            .ifPresent(refusal -> {
+                                throw new AssertionError("buying a hull tier: " + refusal.getString());
+                            });
+                }
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);
