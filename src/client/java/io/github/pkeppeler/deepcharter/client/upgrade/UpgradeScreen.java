@@ -317,8 +317,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, Money.format(price), ""));
             }
             case LOCKED -> {
-                wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
-                wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order", tier, Money.format(price), held + 1));
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order_short", tier, Money.format(price)));
             }
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost

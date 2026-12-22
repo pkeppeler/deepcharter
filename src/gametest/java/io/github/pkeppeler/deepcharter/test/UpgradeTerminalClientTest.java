@@ -89,13 +89,13 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> hull = labels(context, screen);
             require(
                     hull.contains("BUY TIER 1  $200")
-                            && hull.contains("TIER 2  LOCKED: BUY TIER 1 FIRST")
+                            && hull.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
                             && hull.contains("TIER 3  $1,250  NEEDS A PROSPECTOR")
                             && hull.stream().noneMatch(label -> label.startsWith("TIER 4")),
                     "a bare hull sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + hull);
             require(
                     button(context, screen, "BUY TIER 1  $200").active
-                            && !button(context, screen, "TIER 2  LOCKED: BUY TIER 1 FIRST").active
+                            && !button(context, screen, "TIER 2  $500  NEEDS TIER 1 FIRST").active
                             && !button(context, screen, "TIER 3  $1,250  NEEDS A PROSPECTOR").active,
                     "tier 1 alone can be bought");
             requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
@@ -152,7 +152,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> bare = labels(context, withHull);
             require(
                     bare.contains("BUY TIER 1  $100")
-                            && bare.contains("TIER 2  LOCKED: BUY TIER 1 FIRST")
+                            && bare.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
                             && bare.stream().noneMatch(label -> label.startsWith("BUY TIER 3")),
                     "the scanner sells tier 1 and shows tier 2 locked, got " + bare);
             requireDrawn(context, withHull, "FITTED  NOTHING");
@@ -174,7 +174,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> after = labels(context, fitted);
             require(
                     after.contains("BUY TIER 2  $475  TRADES IN T1 (-$25)")
-                            && after.stream().noneMatch(label -> label.contains("LOCKED")),
+                            && after.stream().noneMatch(label -> label.contains("NEEDS TIER")),
                     "a fitted scanner unlocks tier 2, got " + after);
             requireDrawn(context, fitted, "FITTED  TIER 1");
             // The gain names depth and width (#1507), wrapped between the two: "SCAN WIDTH" keeps its words together.
@@ -206,7 +206,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> shield = labels(context, fitted);
             require(
                     shield.contains("BUY TIER 1  $750")
-                            && shield.contains("TIER 2  LOCKED: BUY TIER 1 FIRST")
+                            && shield.contains("TIER 2  $1,250  NEEDS TIER 1 FIRST")
                             && shield.contains("TIER 3  $2,500  NEEDS A PROSPECTOR"),
                     "the heat shield sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
