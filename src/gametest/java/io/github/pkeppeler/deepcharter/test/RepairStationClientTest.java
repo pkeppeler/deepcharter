@@ -303,7 +303,9 @@ public class RepairStationClientTest implements FabricClientGameTest {
         context.clickScreenButton(label);
     }
 
-    /** The player founds a charter, a repaired station stands beside them, and the charter's damaged pod is parked at it. */
+    /**
+     * The player founds a charter, a powered station stands beside them, and the charter's damaged pod is parked at it.
+     */
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(

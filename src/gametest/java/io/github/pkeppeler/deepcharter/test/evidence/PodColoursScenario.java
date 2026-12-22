@@ -286,7 +286,7 @@ public class PodColoursScenario extends EvidenceScenario {
 
     /**
      * Levels a stone pad where the player starts, makes the player a creative flier on a charter with $100, stands a
-     * repaired hangar console at the pad's north edge and parks a Mole, a second Mole and a Prospector in front of it.
+     * powered hangar console at the pad's north edge and parks a Mole, a second Mole and a Prospector in front of it.
      */
     private static Stage setUp(ClientGameTestContext ctx, TestSingleplayerContext world) {
         ClientWait.until(ctx, "the client in the world", client -> client.player != null && client.level != null);
@@ -495,7 +495,7 @@ public class PodColoursScenario extends EvidenceScenario {
                                         button.getMessage().getString().equals(label)));
     }
 
-    /** Clears the toasts (the repaired console completes a handbook step), then lets the screen settle. */
+    /** Clears the toasts (the powered town completes a handbook step), then lets the screen settle. */
     private void hold(ClientGameTestContext context) {
         context.runOnClient(client -> client.gui.toastManager().clear());
         for (int i = 0; i < HOLD_FRAMES; i++) {

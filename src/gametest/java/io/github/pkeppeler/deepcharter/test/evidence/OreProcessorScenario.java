@@ -23,8 +23,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Evidence scenario "m2-ore-processor" for #68: a charter with an empty account opens its repaired ore processor, sells the ore in
- * a parked pod's bay, then the ore it carries, and the account in the corner of the HUD and on the screen climbs with each sale.
+ * Evidence scenario "m2-ore-processor" for #68: a charter with an empty account opens its powered ore processor, sells
+ * the ore in a parked pod's bay, then the ore it carries, and the account in the corner of the HUD and on the screen
+ * climbs with each sale.
  */
 public class OreProcessorScenario extends EvidenceScenario {
 

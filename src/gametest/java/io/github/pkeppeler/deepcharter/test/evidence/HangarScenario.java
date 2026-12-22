@@ -246,7 +246,7 @@ public class HangarScenario extends EvidenceScenario {
     }
 
     /**
-     * The repair station sells the Einsteinium (#1679). SHORTCUT: the colony's terminals are repaired from the server,
+     * The repair station sells the Einsteinium (#1679). SHORTCUT: the town is powered from the server,
      * and the account is granted the station's price, as if earned. The row is scrolled into view, shown, and bought.
      */
     private void buyEinsteinium(

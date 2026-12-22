@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  * open it ({@link Terminals#open}). It cannot be broken in survival: see {@link TerminalTypes}.
  *
  * <p>{@link TextureProperties#ACTIVE} says whether its type is online, which picks the lit screen or the dark one. The default
- * state has it true only for a type that needs no repair; {@link TerminalActivity} keeps it right from then on.
+ * state has it true only for a type that needs no power; {@link TerminalActivity} keeps it right from then on.
  */
 public final class TerminalBlock extends BaseEntityBlock {
     /** The model's cabinet (lower half) and monitor (upper half), facing north; the knobs are too small to count. */

@@ -246,8 +246,7 @@ public class SpecSheetsTest {
             GameTestHelper helper, TerminalType type, String name, Consumer<Terminal> body) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer[] buyer = new MockPlayer[1];
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, () -> {
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
             BlockPos relative = new BlockPos(0, 1, 0);
             helper.setBlock(relative, type.block().defaultBlockState());
             BlockPos pos = helper.absolutePos(relative);

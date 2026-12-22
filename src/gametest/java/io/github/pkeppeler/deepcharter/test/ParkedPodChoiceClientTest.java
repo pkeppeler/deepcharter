@@ -94,7 +94,10 @@ public class ParkedPodChoiceClientTest implements FabricClientGameTest {
                 .toList();
     }
 
-    /** A repaired pump east of the player and a repaired station north; the own pod three blocks west, an unowned one a block east. */
+    /**
+     * A powered pump east of the player and a powered station north; the own pod three blocks west, an unowned one a
+     * block east.
+     */
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(

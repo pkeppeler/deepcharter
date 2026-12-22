@@ -51,8 +51,8 @@ public final class Terminals {
     }
 
     /**
-     * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a repaired terminal and a handler
-     * from {@link TerminalActions#register}.
+     * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a terminal that runs ({@link
+     * #canServe}) and a handler from {@link TerminalActions#register}.
      */
     // test-seam: as open
     public static Optional<TerminalRefusal> act(

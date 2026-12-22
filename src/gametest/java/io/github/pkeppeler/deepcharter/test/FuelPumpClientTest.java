@@ -233,8 +233,8 @@ public class FuelPumpClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The player founds a charter with {@link #START_BALANCE} dollars, with a repaired pump two blocks east and its own pod three
-     * blocks west, which has {@link #START_FUEL_PERCENT} of its tank. Public for the evidence scenario.
+     * The player founds a charter with {@link #START_BALANCE} dollars, with a powered pump two blocks east and its own
+     * pod three blocks west, which has {@link #START_FUEL_PERCENT} of its tank. Public for the evidence scenario.
      */
     // seats-pod: parks the pump's pod beside the player on the world's own ground, which no carve has touched
     public static Scene setUp(MinecraftServer server) {

@@ -422,9 +422,8 @@ public class PodCoolantTest {
     }
 
     private static void withRepairedPump(GameTestHelper helper, PumpScene scene, Runnable body) {
-        TownPower fresh = TownPowers.on();
         try {
-            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, fresh, body);
+            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), body);
             helper.succeed();
         } finally {
             scene.pod().discard();

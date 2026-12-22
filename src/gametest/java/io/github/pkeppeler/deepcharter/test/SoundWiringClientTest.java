@@ -582,7 +582,9 @@ public class SoundWiringClientTest implements FabricClientGameTest {
 
     private record Scene(BlockPos processor, BlockPos pump, int podId) {}
 
-    /** The player founds a charter with $20, carries ore, and has a repaired processor and pump and a nearly empty pod. */
+    /**
+     * The player founds a charter with $20, carries ore, and has a powered processor and pump and a nearly empty pod.
+     */
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Sound Test Charter").isEmpty(), "founding should succeed");

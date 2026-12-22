@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -112,11 +113,13 @@ public final class TownLights {
     /** Whether the power is on and its light has reached the farthest block. It follows from the saved time. */
     public static boolean lit(MinecraftServer server) {
         TownPower power = TownPower.get(server);
-        return power.isReadable()
-                && power.powered()
-                && power.since()
-                        .map(since -> server.overworld().getGameTime() - since >= lightingTicks(server))
-                        .orElse(true);
+        return power.isReadable() && reached(power, server.overworld().getGameTime(), () -> lightingTicks(server));
+    }
+
+    /** Whether the power is on and its light has run for {@code ticks}, at game time {@code now}. */
+    private static boolean reached(TownPower power, long now, IntSupplier ticks) {
+        return power.powered()
+                && power.since().map(since -> now - since >= ticks.getAsInt()).orElse(true);
     }
 
     private static int ticksTo(double distance) {
@@ -326,10 +329,7 @@ public final class TownLights {
 
     /** Puts {@code light} on or out as the power says now. A block something else replaced is left alone. */
     private static boolean draw(ServerLevel level, Plan found, Light light, TownPower power) {
-        boolean lit = power.powered()
-                && power.since()
-                        .map(since -> level.getGameTime() - since >= ticksTo(light.distance()))
-                        .orElse(true);
+        boolean lit = reached(power, level.getGameTime(), () -> ticksTo(light.distance()));
         BlockState state = level.getBlockState(light.pos());
         BlockState right = state;
         if (light.block() == Blocks.LIGHT) {

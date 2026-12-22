@@ -11,9 +11,10 @@ import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "terminal-panel" for #246 (docs/design/terminal-concepts.md): the seven terminal screens as a player sees them, with no test
- * pack. Stills are named {@code <screen>}: hangar, processor, upgrade, repair, pump, contract and generic. The first five are shot in one world, the
- * contract terminal in another where the player has no charter, and the generic (offline) terminal in a third. The recording holds every screen for a few frames.
+ * Evidence scenario "terminal-panel" for #246 (docs/design/terminal-concepts.md): the terminal screens as a player sees
+ * them, with no test pack. Stills are named {@code <screen>}: hangar, processor, upgrade, repair, pump and contract.
+ * The first five are shot in one world, the contract terminal in another where the player has no charter. The recording
+ * holds every screen for a few frames.
  */
 public class TerminalPanelScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;

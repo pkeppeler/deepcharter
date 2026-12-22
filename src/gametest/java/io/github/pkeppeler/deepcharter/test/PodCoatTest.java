@@ -74,7 +74,7 @@ public class PodCoatTest {
     /** Ticks the pod needs, once its chunk ticks, to fall through the shaft and cross. */
     private static final int CROSSING_TICKS = 200;
 
-    /** A repaired console with the charter's pod parked at it. */
+    /** A powered console with the charter's pod parked at it. */
     private record Scene(
             MockPlayer mock,
             CharterId charter,
@@ -484,14 +484,13 @@ public class PodCoatTest {
     }
 
     /**
-     * Runs {@code body} with the console repaired, then puts the world's repair state back and clears the pod away. The
+     * Runs {@code body} with the console powered, then puts the world's power back and clears the pod away. The
      * test passes once every refusal line the body expected has reached the player's action bar, which the mock records
      * a tick later.
      */
     private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
-        TownPower fresh = TownPowers.on();
         try {
-            WorldData.with(server(helper), TownPower.TYPE, fresh, () -> body.accept(scene));
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> body.accept(scene));
         } finally {
             scene.pod().discard();
         }

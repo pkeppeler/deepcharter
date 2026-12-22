@@ -62,8 +62,8 @@ import net.minecraft.world.phys.Vec3;
  * (#1661); a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers
  * are sold in order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
  *
- * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The world's repair
- * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its first tick.
+ * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The town's power
+ * is swapped on for the length of a test, which does all its work in its first tick.
  */
 public class UpgradeTerminalTest {
     private static final AtomicInteger CHARTERS = new AtomicInteger();
@@ -1217,8 +1217,7 @@ public class UpgradeTerminalTest {
 
     private static void withRepairedTerminal(GameTestHelper helper, Runnable body) {
         MinecraftServer server = helper.getLevel().getServer();
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, body);
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static Scene scene(GameTestHelper helper, long account) {

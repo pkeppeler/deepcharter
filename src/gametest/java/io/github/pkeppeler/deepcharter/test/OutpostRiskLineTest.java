@@ -213,12 +213,11 @@ public class OutpostRiskLineTest {
                             hall.level().getBlockState(pump).is(TerminalTypes.FUEL_PUMP.block()),
                             "the pump stands against the north wall");
                     hall.standIn();
-                    // A view goes only to a working terminal: an unrepaired one opens its repair menu (#1265).
-                    TownPower repaired = TownPowers.on();
+                    // A view goes only to a working terminal: a dead one is refused.
                     WorldData.with(
                             helper.getLevel().getServer(),
                             TownPower.TYPE,
-                            repaired,
+                            TownPowers.on(),
                             () -> expect(
                                     helper, Terminals.open(hall.player(), pump).isEmpty(), "the owner opens the pump"));
                     hall.player().setGameMode(GameType.SPECTATOR);

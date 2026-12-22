@@ -136,7 +136,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
     }
 
     /**
-     * On the server: a charter with $20, a repaired pump two blocks east of the player, a repair station north, an
+     * On the server: a charter with $20, a powered pump two blocks east of the player, a repair station north, an
      * upgrade terminal south and an ore processor north-east, and two of its pods parked west, the nearer with 2
      * litres and the farther with 8.
      */
@@ -150,7 +150,6 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                 .id();
         require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
         BlockPos at = player.blockPosition();
-        // In the order of the repair chain: a terminal takes its parts only once the one before it is repaired.
         BlockPos pump = terminal(server, TerminalTypes.FUEL_PUMP, at.relative(Direction.EAST, 2));
         BlockPos processor = terminal(
                 server,
@@ -163,7 +162,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         return new Scene(pump, station, upgrade, processor, name(near), name(far));
     }
 
-    /** Places a repaired terminal of {@code type} at {@code pos}. */
+    /** Places a terminal of {@code type} at {@code pos}, with the town powered. */
     private static BlockPos terminal(MinecraftServer server, TerminalType type, BlockPos pos) {
         TownPowers.switchOn(server);
         server.overworld().setBlock(pos, type.block().defaultBlockState(), 3);

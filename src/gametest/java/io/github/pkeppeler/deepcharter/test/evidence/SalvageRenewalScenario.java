@@ -124,7 +124,10 @@ public class SalvageRenewalScenario extends EvidenceScenario {
         }
     }
 
-    /** A charter with an empty account, a repaired processor beside the player and a parked pod holding spoil. Returns the processor. */
+    /**
+     * A charter with an empty account, a powered processor beside the player and a parked pod holding spoil. Returns
+     * the processor.
+     */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), "Riggs and Sons").isPresent()) {

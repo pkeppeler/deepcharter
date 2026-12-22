@@ -70,9 +70,10 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for #77: the derelict Mole in the hangar, which is the first Mole issued (#2196), and the restore of
  * a wreck. {@link MoleSlotTest} has the one-Mole rule.
  *
- * <p>The hangar data, the repair state and the serials are one each per world. A test that changes them swaps in fresh ones for
- * its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its work inside one
- * tick after the hangar's chunk ticks, so no two of them overlap. A test discards every pod it made, and none of the world's.
+ * <p>The hangar data, the town's power and the serials are one each per world. A test that changes them swaps in fresh
+ * ones for its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its
+ * work inside one tick after the hangar's chunk ticks, so no two of them overlap. A test discards every pod it made,
+ * and none of the world's.
  */
 public class FoundingMoleHangarTest {
     /** Ticks after the hangar's chunk ticks within which the derelict Mole's entities must load. */

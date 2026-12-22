@@ -86,10 +86,9 @@ public class FuelPumpTest {
         }
     }
 
-    /** Runs {@code body} with the pump repaired and puts the world's own repair state back after. */
+    /** Runs {@code body} with the pump powered and puts the world's own power back after. */
     private static void withRepairedPump(MinecraftServer server, Runnable body) {
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, body);
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static Scene scene(GameTestHelper helper, long balance) {

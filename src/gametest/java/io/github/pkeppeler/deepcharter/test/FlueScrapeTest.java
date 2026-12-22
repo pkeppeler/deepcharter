@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
  * nothing, the scrape takes its time and leaves the engine under the limit, and the pod then drills. A scrape is
  * refused for an engine that is not limp, and one cut short clears nothing.
  *
- * <p>The station needs a repaired chain, a world-global record swapped only for one tick ({@link WorldData}), so each
+ * <p>The station needs the town's power, a world-global record swapped only for one tick ({@link WorldData}), so each
  * test presses its buttons within one swap and then only watches the pod's own ticks, which read no such record.
  * Whether the pod is held reads it, so a later check swaps it in again for that tick ({@link #held}).
  */
@@ -56,12 +56,12 @@ public class FlueScrapeTest {
     /** How far past a radius the pilot or the pod is moved, so leaving does not hang on a rounding. */
     private static final double CLEAR_OF = 4;
 
-    /** A repaired station, the pilot standing in its reach on a charter that owns the pod parked over a stone floor. */
+    /** A powered station, the pilot standing in its reach on a charter that owns the pod parked over a stone floor. */
     private record Scene(BlockPos station, MockPlayer pilot, CharterId charter, PodEntity pod) {}
 
     /**
      * Builds the scene, the pod's soot at {@code soot} and the account at {@code account} dollars, and runs {@code
-     * presses}, the buttons pressed, while the station's chain is repaired.
+     * presses}, the buttons pressed, while the station is powered.
      */
     private static Scene withScene(
             GameTestHelper helper, String name, float soot, long account, Consumer<Scene> presses) {

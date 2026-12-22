@@ -109,7 +109,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             require(
                     context.computeOnClient(client -> screen.showingPrices() && screen.priceSheetFits()),
                     "PRICES opens a price sheet that fits at the default window");
-            // The Directive toasts of the repairs would cover the sheet in the still.
+            // The Directive toasts would cover the sheet in the still.
             context.runOnClient(client -> client.gui.toastManager().clear());
             context.waitTicks(5);
             context.takeScreenshot("processor-default-prices");
@@ -611,7 +611,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay
+     * The player founds a charter, carries two ores, and has a powered processor and a pod with two ores in its bay
      * beside them.
      */
     private static BlockPos setUp(MinecraftServer server) {
@@ -664,7 +664,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             for (int[] size : new int[][] {{1708, 960, 4}, {640, 480, 2}}) {
                 context.getInput().resizeWindow(size[0], size[1]);
                 context.runOnClient(client -> client.options.guiScale().set(size[2]));
-                // The Directive toasts of the repairs would cover the left column in the still.
+                // The Directive toasts would cover the left column in the still.
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 context.waitTicks(5);
                 String window = size[0] + "x" + size[1] + " GUI scale " + size[2];

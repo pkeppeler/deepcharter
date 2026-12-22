@@ -61,9 +61,9 @@ import net.minecraft.world.phys.Vec3;
  * persists; the last delivery completes the order once, pays its reward and puts the Founder statue's hands back; every refusal
  * comes before any ore is taken.
  *
- * <p>The work order data, the repair state and the colony site are one per world, so each test swaps in fresh ones and puts the
- * originals back, and does all its work inside its first tick. The hands are blocks of the shared world: a test that restores them
- * clears them again.
+ * <p>The work order data, the town's power and the colony site are one per world, so each test swaps in fresh ones and
+ * puts the originals back, and does all its work inside its first tick. The hands are blocks of the shared world: a
+ * test that restores them clears them again.
  */
 public class WorkOrdersTest {
     private static final String NO_ORE = "deepcharter.market.refusal.no_order_ore";
@@ -72,14 +72,11 @@ public class WorkOrdersTest {
     private static final String NO_STATUE = "deepcharter.market.refusal.no_statue";
 
     static void withProcessorOnline(MinecraftServer server, Runnable body) {
-        TownPower fresh = TownPowers.on();
         try {
             WorldData.swap(server)
-                    .with(TownPower.TYPE, fresh)
+                    .with(TownPower.TYPE, TownPowers.on())
                     .with(WorkOrderData.TYPE, new WorkOrderData())
-                    .run(() -> {
-                        body.run();
-                    });
+                    .run(body);
         } finally {
             clearHands(server);
         }

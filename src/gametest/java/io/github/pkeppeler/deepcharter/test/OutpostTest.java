@@ -156,16 +156,15 @@ public class OutpostTest {
         return new Stage(level, floor, mock, charter == null ? new CharterId(new UUID(0, 0)) : charter);
     }
 
-    /** Runs {@code body} on the first tick the stage is entity-ticking, with the pump and the processor repaired and no outposts built. */
+    /** Runs {@code body} on the first tick the stage is entity-ticking, with the town powered and no outposts built. */
     private static void whenReady(GameTestHelper helper, Stage stage, Runnable body) {
         MinecraftServer server = helper.getLevel().getServer();
-        TownPower repaired = TownPowers.on();
         FarChunks.awaitEntityTicking(
                 helper,
                 stage.level(),
                 stage.floor(),
                 () -> WorldData.swap(server)
-                        .with(TownPower.TYPE, repaired)
+                        .with(TownPower.TYPE, TownPowers.on())
                         .with(OutpostData.TYPE, new OutpostData())
                         .run(() -> {
                             // Carved once the chunks are loaded, and the player arrives after it, not into the cave
@@ -1115,10 +1114,9 @@ public class OutpostTest {
         boolean[] ready = {false};
         float full = PodTuning.DEFAULT.shell().fullFuel();
         MinecraftServer server = helper.getLevel().getServer();
-        TownPower repaired = TownPowers.on();
         FarChunks.awaitEntityTicking(helper, stage.level(), stage.floor(), () -> {
             WorldData.swap(server)
-                    .with(TownPower.TYPE, repaired)
+                    .with(TownPower.TYPE, TownPowers.on())
                     .with(OutpostData.TYPE, new OutpostData())
                     .run(() -> {
                         carveFloor(helper, stage.level(), stage.floor());

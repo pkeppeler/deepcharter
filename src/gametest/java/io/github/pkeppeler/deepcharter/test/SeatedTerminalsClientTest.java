@@ -147,7 +147,7 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A repaired pump and ore processor on a stone pad, {@link #TERMINAL_OFFSET} blocks east and west of a Mole of the
+     * A powered pump and ore processor on a stone pad, {@link #TERMINAL_OFFSET} blocks east and west of a Mole of the
      * player's new charter with {@link #START_BALANCE} dollars; the Mole has a fifth of a tank and three ores of cargo.
      * Public for the evidence scenario.
      */

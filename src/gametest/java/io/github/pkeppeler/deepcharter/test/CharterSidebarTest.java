@@ -51,9 +51,7 @@ public class CharterSidebarTest {
     @GameTest
     public void foundingAddsARowAndASaleMovesIt(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, () -> {
-            // The processor's repair waits on the fuel pump's.
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
             MockPlayer mock = MockPlayers.join(helper, "Scorekeeper");
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);

@@ -21,8 +21,8 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Opens the seven terminal screens on the real server, and waits until each has typed out its intro. {@link #dismissSceneSlips} clears
- * the first world's repair slips off them.
+ * Opens the terminal screens on the real server, and waits until each has typed out its intro. {@link
+ * #dismissSceneSlips} clears the first world's power slip off them.
  */
 public final class TerminalPanelScreens {
     /** The screens of the first world, by the id the stills use. */

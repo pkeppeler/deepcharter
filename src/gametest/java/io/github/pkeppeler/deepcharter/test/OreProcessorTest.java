@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
  * parked at it and from the player's inventory; a player on no charter, a full account and unreadable cargo are refused and
  * nothing is consumed.
  *
- * <p>The repair state is one per world, so each test swaps in a fresh one with the processor repaired, and does all its work
+ * <p>The town's power is one per world, so each test swaps in a powered one, and does all its work
  * inside its first tick, as the terminal framework tests do.
  */
 public class OreProcessorTest {
@@ -67,10 +67,7 @@ public class OreProcessorTest {
     private static final String NOTHING_TO_SELL = "deepcharter.market.refusal.nothing_to_sell";
 
     private static void withProcessorOnline(MinecraftServer server, Runnable body) {
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, () -> {
-            body.run();
-        });
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static MockPlayer player(GameTestHelper helper, String name, boolean onCharter) {

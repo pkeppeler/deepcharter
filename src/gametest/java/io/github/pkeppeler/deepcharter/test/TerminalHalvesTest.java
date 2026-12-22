@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #857: a terminal is two blocks high, like a door. A player places both halves or neither, breaking either
  * half in creative takes both and drops nothing, the block entity lives in the lower half, using either half opens the terminal,
- * and the lit screen follows the type's repair on both halves.
+ * and the lit screen follows the town's power on both halves.
  */
 public class TerminalHalvesTest {
     private static final List<String> OPENED = new ArrayList<>();

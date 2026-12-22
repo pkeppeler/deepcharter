@@ -49,7 +49,7 @@ import net.minecraft.world.phys.Vec3;
 public class TerminalPodPickTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
 
-    /** A repaired pump with two of the charter's pods parked at it, {@code near} nearer than {@code far}. */
+    /** A powered pump with two of the charter's pods parked at it, {@code near} nearer than {@code far}. */
     private record Scene(MockPlayer mock, BlockPos pump, PodEntity near, PodEntity far) {
         ServerPlayer player() {
             return mock.player();
@@ -97,11 +97,10 @@ public class TerminalPodPickTest {
                 .id();
     }
 
-    /** Runs {@code body} with the pump repaired, then puts the world's repair state back and clears the pods away. */
+    /** Runs {@code body} with the pump powered, then puts the world's power back and clears the pods away. */
     private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
-        TownPower fresh = TownPowers.on();
         try {
-            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, fresh, () -> body.accept(scene));
+            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> body.accept(scene));
             helper.succeed();
         } finally {
             scene.near().discard();
@@ -304,11 +303,10 @@ public class TerminalPodPickTest {
     @GameTest
     public void pilotingAPodMakesItTheDefaultAndEndsThePick(GameTestHelper helper) {
         Scene scene = scene(helper);
-        TownPower fresh = TownPowers.on();
         WorldData.with(
                 helper.getLevel().getServer(),
                 TownPower.TYPE,
-                fresh,
+                TownPowers.on(),
                 () -> expectDone(
                         helper,
                         select(scene, scene.pump(), scene.near().getUUID().toString()),

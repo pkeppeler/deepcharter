@@ -273,7 +273,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The player founds a charter with money, and has a repaired upgrade terminal and a pod of the charter beside them. */
+    /**
+     * The player founds a charter with money, and has a powered upgrade terminal and a pod of the charter beside them.
+     */
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Upgrade Test Charter").isEmpty(), "founding should succeed");

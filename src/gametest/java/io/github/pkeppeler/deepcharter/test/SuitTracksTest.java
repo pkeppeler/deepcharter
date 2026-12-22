@@ -95,8 +95,7 @@ public class SuitTracksTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        TownPower fresh = TownPowers.on();
-        WorldData.with(server, TownPower.TYPE, fresh, () -> {
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
             BlockPos relative = new BlockPos(0, 1, 0);
             helper.setBlock(relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
             BlockPos pos = helper.absolutePos(relative);

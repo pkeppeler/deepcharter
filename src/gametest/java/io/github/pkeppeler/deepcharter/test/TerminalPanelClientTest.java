@@ -18,7 +18,6 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
@@ -36,17 +35,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Style;
-import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for the terminal panel (#246). With no pack the panel is on and the terminal font is Unscii. Every one of the seven terminal
- * screens at the default window (427 x 240) keeps each button, each line of text and each slot (the repair screen's,
- * #1265) inside the panel's content rectangle, no button overlaps another, and no label is wider than its button in
- * the font that is drawn.
+ * Client GameTest for the terminal panel (#246). With no pack the panel is on and the terminal font is Unscii. Every
+ * terminal screen at the default window (427 x 240) keeps each button and each line of text inside the panel's content
+ * rectangle, no button overlaps another, and no label is wider than its button in the font that is drawn.
  */
 public class TerminalPanelClientTest implements FabricClientGameTest {
     /** The smallest GUI the game allows: too small for the panel, so the screens are the plain CRT. */
@@ -286,20 +282,6 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                 if (ClientChecks.overlaps(placed, Box.of(button))) {
                     problems.add(
                             when + ": the scroll bar at " + placed + " runs under " + ClientChecks.labelOf(button));
-                }
-            }
-        }
-        if (screen instanceof AbstractContainerScreen<?> container) {
-            int left = ContainerScreenFields.intField(container, "leftPos");
-            int top = ContainerScreenFields.intField(container, "topPos");
-            for (Slot slot : container.getMenu().slots) {
-                // The slot's frame: a pixel round its 16 x 16 face.
-                Box box = new Box(left + slot.x - 1, top + slot.y - 1, 18, 18);
-                if (box.x() < rect.x()
-                        || box.y() < rect.y()
-                        || box.right() > rect.right()
-                        || box.bottom() > rect.bottom()) {
-                    problems.add(when + ": slot " + slot.index + " at " + box + " leaves the content " + rect);
                 }
             }
         }
