@@ -102,7 +102,7 @@ public final class Teleports {
     }
 
     /**
-     * Moves {@code entity}, with whoever rides it, to {@code landing} in {@code to}, whose chunks the caller has loaded,
+     * Moves {@code entity}, with whoever rides it, to {@code landing} in {@code to}, whose chunks are loaded already,
      * and holds the landing chunk until the riders' own tickets do (#1353, #1364). The teleporters and the pads go this
      * way. Empty, changing nothing, when vanilla refuses the move.
      */

@@ -20,8 +20,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * The pad plates of the world: a charter has at most one in the hall of each of its outposts, so a plate is named by its
- * charter and layer. The plate's block is the truth about whether it is still there: a trip that finds none forgets it.
+ * The pad plates of the world: a charter has at most one in the hall of each of its outposts, so a plate is named by
+ * its charter and layer. The plate's block is the truth about whether it is still there: a trip that finds none forgets it.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and
  * every use of it throws, as for {@code OutpostData}: callers on a callback check {@link #isReadable()} first.
@@ -75,7 +75,7 @@ public final class PadData extends SavedData {
         return state.versioned(List::copyOf);
     }
 
-    /** False (logged once) when the saved data is of a version this build cannot read: every other method then throws. */
+    /** False (logged once) when this build cannot read the saved version: every other method then throws. */
     public boolean isReadable() {
         return state.isReadable();
     }
