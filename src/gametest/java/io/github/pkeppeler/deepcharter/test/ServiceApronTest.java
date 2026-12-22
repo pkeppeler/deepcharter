@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -33,7 +34,13 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -41,6 +48,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -130,6 +138,8 @@ public class ServiceApronTest {
             arrival.set(pod);
         });
 
+        // The cue reads the world's power from its end-of-tick listener, and this test has a batch of its own.
+        TownPowers.forListeners(server, MAX_TICKS);
         Phase[] phase = {Phase.MOUTH};
         Vec3[] last = {street};
         int[] still = {0};
@@ -201,6 +211,9 @@ public class ServiceApronTest {
                                 pilot.chatMessages());
                         pod.ejectPassengers();
                         pod.discard();
+                        TownPowers.forListeners(server, 0);
+                        // A chunk that loaded on a powered tick was drawn lit.
+                        TownLights.draw(server, TownPower.get(server));
                         helper.succeed();
                     }
                 }
@@ -211,8 +224,7 @@ public class ServiceApronTest {
 
     /**
      * The parked Mole stops short of the processor, inside the lane, counts as parked at each service terminal and is
-     * within the seat's reach of each, and its pilot opens each one by facing it, on one tick, with the colony's
-     * terminals repaired for that tick only.
+     * within the seat's reach of each, and its pilot opens each one by facing it, on one tick.
      */
     private static void parked(
             GameTestHelper helper, MockPlayer pilot, PodEntity pod, BlockPos processor, List<Service> services) {
@@ -239,8 +251,7 @@ public class ServiceApronTest {
                     pos,
                     box);
         }
-        TownPower repaired = TownPowers.on();
-        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, repaired, () -> {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
             for (Service service : services) {
                 TerminalType type = service.type();
                 BlockPos pos = service.pos();
@@ -285,6 +296,7 @@ public class ServiceApronTest {
                 pilot.soundsHeard().contains(DeepSound.UI_CONFIRM.event().location()),
                 "the cue should play the confirm tone, heard %s",
                 pilot.soundsHeard());
+        expectListed(helper, lines.getFirst());
         return true;
     }
 
@@ -316,6 +328,34 @@ public class ServiceApronTest {
                 pilot.actionBarMessages(),
                 pilot.soundsHeard());
         return true;
+    }
+
+    /**
+     * The client's width check takes the widest arguments from action-bar-lines.txt, so the list must hold this cue, the
+     * widest the game builds: every terminal of the apron.
+     */
+    private static void expectListed(GameTestHelper helper, Component cue) {
+        String built = ((TranslatableContents) cue.getContents()).getArgs()[0] instanceof Component names
+                ? names.getString()
+                : "";
+        String listed;
+        try (InputStream lines = ServiceApronTest.class.getResourceAsStream("/action-bar-lines.txt")) {
+            listed = new String(Objects.requireNonNull(lines).readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> line.startsWith(IN_REACH + " "))
+                    .map(line -> line.substring(IN_REACH.length()).strip())
+                    .findFirst()
+                    .orElse("");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        expect(
+                helper,
+                Set.of(built.split(", ")).equals(Set.of(listed.split(", "))),
+                "action-bar-lines.txt lists %s for %s, the apron's cue is %s",
+                listed,
+                IN_REACH,
+                built);
     }
 
     private static List<Opened> openedBy(MockPlayer pilot) {

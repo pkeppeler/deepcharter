@@ -465,7 +465,7 @@ an end page, the employment contract (Appendix A), and a Notes tab.
 
 ### Offline terminal (the repair screen)
 
-An unrepaired terminal opens the offline screen, where its parts go in. Source `client/terminal/TerminalScreen.java`, `TerminalScreens.java`.
+A terminal with no power opens no screen: the action bar says where the fuse goes. Source `client/terminal/TerminalScreen.java`, `TerminalScreens.java`.
 
 ![screen-fuel-pump-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-fuel-pump-offline.png?raw=true) ![screen-ore-processor-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-ore-processor-offline.png?raw=true)
 ![screen-upgrade-terminal-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-upgrade-terminal-offline.png?raw=true) ![screen-repair-station-offline](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-repair-station-offline.png?raw=true)

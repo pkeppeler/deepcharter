@@ -92,12 +92,13 @@ CONSOLE_OFFSET = (5, 0, -3)
 
 # The west gate (#2198), where the road leaves the pad: a post of luminous paint each side of the road, clear of a pod
 # that drives or flies under the lintel, the town's name on it facing out. The breaker and the fuse box stand inside the
-# south post, facing the road; TownLights stands them in a colony built before them.
+# south post, facing out of town; TownLights stands them in a colony built before them.
 GATE_X = -38
 GATE_POSTS_Z = (WEST_ROAD_Z0 - 1, WEST_ROAD_Z1 + 1)
 GATE_HEIGHT = 5
-BREAKER = (-37, 1, WEST_ROAD_Z1 + 1)
-FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 1)
+# Both face west, so whoever uses them looks east up the street, and stands just inside the post to do it.
+BREAKER = (-36, 1, WEST_ROAD_Z1 + 1)
+FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
 # The dim glow's light level, which TownLights restores.
 GLOW_LEVEL = parts.GLOW_LEVEL
 
@@ -141,7 +142,7 @@ def _keep_clear(piece: Piece) -> None:
 
 def gate() -> Piece:
     """The west gate: two posts of luminous hazard paint either side of the road, a hazard lintel across them, the town's
-    name on it facing the road outside, a floodlight over each post, and the breaker and the fuse box beside the road."""
+    name on it facing the road outside, a floodlight over each post, and the breaker and the fuse box beside the road, just inside."""
     p = Piece("gate")
     north, south = GATE_POSTS_Z
     for z in (north, south):
@@ -151,8 +152,8 @@ def gate() -> Piece:
     width = signs.SIGNS["gate"].width
     middle = (north + south) // 2
     parts.sign(p, "gate", GATE_X - 1, GATE_HEIGHT + 1, middle - width // 2, "west")
-    p.set(*BREAKER, state("breaker", facing="north"))
-    p.set(*FUSE_RACK, state("fuse_rack", facing="north"))
+    p.set(*BREAKER, state("breaker", facing="west"))
+    p.set(*FUSE_RACK, state("fuse_rack", facing="west"))
     return p
 
 

@@ -10,10 +10,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -1166,7 +1168,8 @@ public class TransmissionsTest {
                     CharterId fitters = foundedCharter(helper, crew.player().getUUID());
                     MockPlayer other = MockPlayers.join(helper, "tx-neighbour");
                     CharterId neighbours = foundedCharter(helper, other.player().getUUID());
-                    TransmissionTriggers.onPowered(server, crew.player());
+                    WorldData.with(
+                            server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server));
                     if (!deliveredTo(crew).equals(ids("t01", "t02"))
                             || !deliveredTo(other).equals(ids("t01", "t02"))
                             || account(helper, fitters) != 0

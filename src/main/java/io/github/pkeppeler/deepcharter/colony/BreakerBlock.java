@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -10,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -73,9 +76,15 @@ final class BreakerBlock extends KitFacingBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /** Any fuse the player carries, renamed or in the off hand too: the same ones the box counts. */
     private static ItemStack carriedFuse(ServerPlayer player) {
-        int slot = player.getInventory().findSlotMatchingItem(new ItemStack(TownFuse.ITEM));
-        return slot < 0 ? ItemStack.EMPTY : player.getInventory().getItem(slot);
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot).is(TownFuse.ITEM)) {
+                return inventory.getItem(slot);
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private static void insert(ServerPlayer player, ItemStack fuse, BlockState state, BlockPos pos) {
@@ -98,5 +107,6 @@ final class BreakerBlock extends KitFacingBlock {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.power.on
         // action-bar: message.deepcharter.power.no_fuse message.deepcharter.power.sign_on
         player.sendOverlayMessage(line);
+        SoundPackets.playTo(player, DeepSound.UI_ERROR);
     }
 }

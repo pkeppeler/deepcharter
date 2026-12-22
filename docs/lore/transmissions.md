@@ -22,14 +22,14 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded · Personnel**
-> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. Our terminals have been offline since the Night Shift, and we're counting on you to bring them back. Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try! Chapter 1 will get you started.
+> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. Prosperity has been dark since the Night Shift, and we're counting on you to bring it back. There is a breaker at the west gate, where the road leaves town, and a spare fuse in the box beside it. Put the fuse in! Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try!
 >
 > We're so glad you're here. Have a productive shift!
 >
 > — Joy, Personnel, on behalf of H. Colom, Chairman
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on, which means YOU are officially in business! The pump, the ore processor, the upgrade terminal, the repair station and the hangar are all open to your charter. Please do not ask where the fuse went.
+> The power is back on, which means YOU are officially in business! Your Mole is waiting in the hangar. Fuel it at the pump, dig, and sell your haul at the ore processor. The upgrade terminal is open too.
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 

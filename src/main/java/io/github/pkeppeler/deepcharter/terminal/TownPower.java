@@ -36,13 +36,13 @@ public final class TownPower extends SavedData {
      * @param since the game time the fuse went in, from which the town lights outward; empty when the power is off, and
      *     for a town that loaded as powered from version 1, which is lit all at once
      */
-    private record Body(boolean powered, Optional<Long> since) {
-        private static final Body OFF = new Body(false, Optional.empty());
+    private record Body(boolean powered, Optional<Long> since, Optional<Boolean> migrated) {
+        private static final Body OFF = new Body(false, Optional.empty(), Optional.empty());
 
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("powered").forGetter(Body::powered),
                         Codec.LONG.optionalFieldOf("since").forGetter(Body::since))
-                .apply(instance, Body::new));
+                .apply(instance, (powered, since) -> new Body(powered, since, Optional.empty())));
     }
 
     /**
@@ -72,12 +72,15 @@ public final class TownPower extends SavedData {
         }
     }
 
-    private static final MapCodec<Body> V1 = OldEntry.CODEC
-            .listOf()
-            .fieldOf("terminals")
-            .xmap(
-                    entries -> new Body(entries.stream().anyMatch(OldEntry::repaired), Optional.empty()),
-                    body -> List.of());
+    private static final MapCodec<Body> V1 =
+            OldEntry.CODEC.listOf().fieldOf("terminals").xmap(TownPower::fromRepairs, body -> List.of());
+
+    /** A world where nothing was ever put into a terminal has nothing to be told about. */
+    private static Body fromRepairs(List<OldEntry> entries) {
+        boolean powered = entries.stream().anyMatch(OldEntry::repaired);
+        boolean used = entries.stream().anyMatch(entry -> !entry.parts().isEmpty());
+        return new Body(powered, Optional.empty(), used ? Optional.of(powered) : Optional.empty());
+    }
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of(1, V1));
 
@@ -96,6 +99,22 @@ public final class TownPower extends SavedData {
 
     private TownPower(Versioned<Body> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, body -> body);
+        // Saved in the new form at once, so the notice of the change is given in one server run only.
+        // Asked of what loaded, not of the state: asking the state logs unreadable data, and its first use does that.
+        if (loaded instanceof Versioned.Readable<Body>(Body body)
+                && body.migrated().isPresent()) {
+            setDirty();
+        }
+    }
+
+    /**
+     * Set when this server run loaded the data from version 1 with parts in a terminal: whether that left the power on.
+     * Empty once a fuse has since gone into a world it left dark. Not saved.
+     */
+    public Optional<Boolean> migratedPowered() {
+        return state.orThrow()
+                .migrated()
+                .filter(powered -> powered == state.orThrow().powered());
     }
 
     /** The world's power. Call on the server thread. */
@@ -130,7 +149,7 @@ public final class TownPower extends SavedData {
         if (powered()) {
             return false;
         }
-        state.set(new Body(true, Optional.of(now)));
+        state.set(new Body(true, Optional.of(now), state.orThrow().migrated()));
         setDirty();
         return true;
     }

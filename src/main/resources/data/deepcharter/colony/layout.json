@@ -377,14 +377,14 @@
   ],
   "power": {
     "breaker": [
-      -37,
+      -36,
       1,
       -3
     ],
     "fuse_rack": [
       -36,
       1,
-      -3
+      -2
     ],
     "glow_level": 5,
     "lights": [

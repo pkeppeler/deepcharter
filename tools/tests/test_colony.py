@@ -332,6 +332,12 @@ class TownTest(unittest.TestCase):
             lamps = {block[0] for p, low, high, _ in rooms if p == path for block in self.room_blocks(low, high)}
             self.assertIn("deepcharter:wall_lamp", lamps, f"{path} is named lit but holds no lamp")
 
+    def test_the_power_switches_every_light_the_kit_has(self):
+        """town.SWITCHED is what TownLights turns out: each block the kit registers as a light, and the Company Lamp."""
+        kit = (JAVA / "ColonyKit.java").read_text()
+        lights = {f"deepcharter:{name}" for name in re.findall(r'=\s*light\("([a-z_]+)"', kit)}
+        self.assertEqual(set(town.SWITCHED), lights | {"deepcharter:company_lamp"})
+
     def test_nothing_blue_shows_through_a_window(self):
         """The cold-blue glints (#874) were drawn on the glass itself, so every pane showed dots over the room. No kit texture that
         uses the palette's cold blue may be the glass, or sit in the cell behind it."""

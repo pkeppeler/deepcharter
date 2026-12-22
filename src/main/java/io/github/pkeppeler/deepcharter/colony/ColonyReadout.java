@@ -1,16 +1,21 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 
 /**
  * The block readout's hints for the colony's right-click blocks (#892): the canteen gives a ration, and an ore car gives its tins
- * until it is looted, after which there is nothing to do and no hint.
+ * until it is looted, after which there is nothing to do and no hint. While the power is off the fuse box offers its fuse
+ * and the breaker asks for it (#2198).
  */
 final class ColonyReadout {
     private static final Component CANTEEN = Component.translatable("hint.deepcharter.right_click_ration");
     private static final Component ORE_CAR = Component.translatable("hint.deepcharter.right_click_search");
+
+    private static final Component TAKE_FUSE = Component.translatable("hint.deepcharter.take_fuse");
+    private static final Component PUT_FUSE = Component.translatable("hint.deepcharter.put_fuse");
 
     private ColonyReadout() {}
 
@@ -21,6 +26,13 @@ final class ColonyReadout {
             }
             if (state.getBlock() instanceof OreCarBlock && !state.getValue(OreCarBlock.LOOTED)) {
                 return Optional.of(ORE_CAR);
+            }
+            // The box holds its spare and the breaker's lever is down only while there is no power.
+            if (state.getBlock() instanceof FuseRackBlock && state.getValue(TextureProperties.ACTIVE)) {
+                return Optional.of(TAKE_FUSE);
+            }
+            if (state.getBlock() instanceof BreakerBlock && !state.getValue(TextureProperties.ACTIVE)) {
+                return Optional.of(PUT_FUSE);
             }
             return Optional.empty();
         });

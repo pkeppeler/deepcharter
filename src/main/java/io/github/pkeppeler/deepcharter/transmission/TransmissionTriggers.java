@@ -3,8 +3,11 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +21,8 @@ import net.minecraft.world.entity.Entity;
  *
  * <ul>
  *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo});
- *   <li>the town's power switched on: T02, to every charter. It pays nothing: no cash comes before the first dig;
+ *   <li>the town lit after the fuse went in: T02, to every charter. It pays nothing: no cash comes before the first
+ *       dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
  *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
  * </ul>
@@ -42,17 +46,31 @@ public final class TransmissionTriggers {
         Transmissions.replayTo(server, data, charter.id());
     }
 
+    /** Whether this server run has sent the power-on. A charter founded later has it from {@link #onFounded}. */
+    private static boolean toldPower;
+
+    static void init() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!toldPower) {
+                toldPower = pollPower(server);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> toldPower = false);
+    }
+
     /**
-     * The fuse went in: the charter of {@code player} hears the power-on first, and every other charter hears it too.
+     * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a town
+     * that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and a
+     * charter is sent it only once. False, sending nothing, before the town is lit.
      */
-    public static void onPowered(MinecraftServer server, ServerPlayer player) {
-        if (!Charters.isReadable(server)) {
-            return;
+    // test-seam: TransmissionsTest polls with a power of its own
+    public static boolean pollPower(MinecraftServer server) {
+        if (!Charters.isReadable(server) || !TownLights.lit(server)) {
+            return false;
         }
-        Charters.readableCharterOf(server, player.getUUID())
-                .ifPresent(charter -> Transmissions.fire(server, charter.id(), POWER_ON));
         TransmissionData data = TransmissionData.get(server);
-        Charters.allOrThrow(server).forEach(charter -> Transmissions.replayTo(server, data, charter.id()));
+        Charters.allOrThrow(server).forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
+        return true;
     }
 
     /** A descent fires the transmissions of the breach into the layer, and the climb out into the surface fires those of the surface. Another ascent fires nothing. */

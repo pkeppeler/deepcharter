@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -333,6 +334,8 @@ public class ColonyTest {
                         pos.toShortString(),
                         overworld.getBlockState(pos));
             }
+            // A test beside this one that powers a swapped world lights every loaded terminal until the next sync.
+            TerminalActivity.sync(overworld, pos);
             if (overworld.getBlockState(pos).getValue(TextureProperties.ACTIVE)) {
                 throw failure(helper, "%s should start offline, with no power", type.id());
             }

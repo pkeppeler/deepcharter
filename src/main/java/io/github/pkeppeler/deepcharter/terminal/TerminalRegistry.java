@@ -17,5 +17,6 @@ public final class TerminalRegistry {
         TerminalOpenPayload.register();
         SeatedTerminalPayload.register();
         TerminalActionPayload.register();
+        PowerMigrationNotice.init();
     }
 }

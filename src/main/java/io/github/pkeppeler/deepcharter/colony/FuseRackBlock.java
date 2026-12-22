@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
@@ -60,5 +62,7 @@ final class FuseRackBlock extends KitFacingBlock {
         // action-bar: message.deepcharter.power.carrying message.deepcharter.power.took
         // action-bar: message.deepcharter.power.pack_full
         player.sendOverlayMessage(Component.translatable(line));
+        SoundPackets.playTo(
+                player, line.equals("message.deepcharter.power.took") ? DeepSound.UI_CONFIRM : DeepSound.UI_ERROR);
     }
 }
