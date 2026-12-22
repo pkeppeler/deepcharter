@@ -37,6 +37,7 @@ public final class PadTerminals {
         TerminalActions.register(PadRegistry.HOIST_HOUSE, BUY_PLATE, PadTerminals::buyPlate);
         TerminalFeatures.register(TerminalTypes.FUEL_PUMP, PadView.STREAM_CODEC, PadTravel::view);
         TerminalFeatures.register(PadRegistry.HOIST_HOUSE, PadView.STREAM_CODEC, PadTravel::view);
+        // money: screen.deepcharter.hoist_house.about.plate
         TerminalWares.register(
                 PadRegistry.HOIST_HOUSE,
                 BUY_PLATE,

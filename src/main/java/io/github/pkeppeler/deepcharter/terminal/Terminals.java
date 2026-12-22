@@ -66,7 +66,10 @@ public final class Terminals {
                 if (refusal.isPresent()) {
                     yield refuse(player, refusal.get());
                 }
-                sendView(player, pos, granted);
+                // An action can move the player away (a pad trip, #2208): no screen of a terminal out of reach.
+                if (access(player, pos) instanceof Access.Granted now) {
+                    sendView(player, pos, now);
+                }
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
                 yield Optional.empty();
             }

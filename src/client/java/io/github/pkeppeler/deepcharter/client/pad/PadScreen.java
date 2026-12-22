@@ -37,7 +37,6 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int BUTTON_HEIGHT = 18;
     private static final int CLOSE_WIDTH = 100;
     private static final int GAP = 4;
-    private static final int COLUMNS = 2;
 
     private TerminalView view;
     private final Typewriter typewriter;
@@ -76,14 +75,17 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
 
     /** The words on the button that goes to {@code destination}. */
     public static Component label(PadView.Destination destination) {
-        String fare = Money.format(destination.fare());
+        long fare = destination.fare();
         if (destination.town()) {
-            return Component.translatable("screen.deepcharter.pad.go_town", fare);
+            return Component.translatable("screen.deepcharter.pad.go_town", Money.format(fare));
         }
         return destination.name().isEmpty()
-                ? Component.translatable("screen.deepcharter.pad.go_outpost", destination.layer(), fare)
+                ? Component.translatable("screen.deepcharter.pad.go_outpost", destination.layer(), Money.format(fare))
                 : Component.translatable(
-                        "screen.deepcharter.pad.go_shared", destination.layer(), destination.name(), fare);
+                        "screen.deepcharter.pad.go_shared",
+                        destination.layer(),
+                        destination.name(),
+                        Money.format(fare));
     }
 
     /** The buttons of the destinations, for a test that presses one. */
@@ -116,15 +118,17 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     .about(TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
         }
         List<PadView.Destination> destinations = destinations();
-        int columnWidth = (contentWidth(MARGIN) - GAP) / COLUMNS;
         int top = listTop();
         int rows = Math.max(1, (closeY - GAP - top) / (BUTTON_HEIGHT + GAP));
-        int shown = Math.min(destinations.size(), rows * COLUMNS);
+        // One column while the list fits it, so a shared charter's long name has the whole width.
+        int columns = destinations.size() > rows ? 2 : 1;
+        int columnWidth = (contentWidth(MARGIN) - (columns - 1) * GAP) / columns;
+        int shown = Math.min(destinations.size(), rows * columns);
         for (int i = 0; i < shown; i++) {
             PadView.Destination destination = destinations.get(i);
             buttons.add(addRenderableWidget(new CrtButton(
-                    contentLeft(MARGIN) + (i % COLUMNS) * (columnWidth + GAP),
-                    top + (i / COLUMNS) * (BUTTON_HEIGHT + GAP),
+                    contentLeft(MARGIN) + (i % columns) * (columnWidth + GAP),
+                    top + (i / columns) * (BUTTON_HEIGHT + GAP),
                     columnWidth,
                     BUTTON_HEIGHT,
                     label(destination),

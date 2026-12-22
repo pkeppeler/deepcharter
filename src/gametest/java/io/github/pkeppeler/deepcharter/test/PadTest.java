@@ -19,12 +19,15 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadData;
 import io.github.pkeppeler.deepcharter.pad.PadFare;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadTravel;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +47,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -136,6 +140,28 @@ public class PadTest {
                         body.run();
                         helper.succeed();
                     });
+        });
+    }
+
+    /** As {@link #whenReady}, then {@code then} a few ticks later, once the mock has read what it was sent. */
+    private static void whenReadyThen(GameTestHelper helper, Stage stage, Runnable body, Runnable then) {
+        MinecraftServer server = helper.getLevel().getServer();
+        FarChunks.awaitEntityTicking(helper, stage.level(), stage.floor(), () -> {
+            BuildingPower buildings = new BuildingPower();
+            buildings.wake(Building.HOIST_HOUSE, 0);
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, TownPowers.on())
+                    .with(BuildingPower.TYPE, buildings)
+                    .with(OutpostData.TYPE, new OutpostData())
+                    .with(PadData.TYPE, new PadData())
+                    .run(() -> {
+                        buildHall(helper, stage);
+                        body.run();
+                    });
+            helper.runAfterDelay(5, () -> {
+                then.run();
+                helper.succeed();
+            });
         });
     }
 
@@ -259,6 +285,41 @@ public class PadTest {
             }
             arrived.discard();
         });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theDepartedPumpSendsNoScreenAfterATrip(GameTestHelper helper) {
+        Stage stage = stage(helper, 12500);
+        stage.mock().announceChannel(TerminalViewPayload.TYPE);
+        int[] views = {0};
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    setPlate(helper, stage);
+                    seat(
+                            helper,
+                            stage,
+                            stage.level(),
+                            Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)));
+                    views[0] =
+                            stage.mock().payloadsOf(TerminalViewPayload.class).size();
+                    var refused = Terminals.act(stage.player(), stage.pump(), PadTerminals.SEND, new CompoundTag());
+                    if (refused.isPresent()) {
+                        throw failure(
+                                helper, "the pump's PADS press should send the pod home, it said %s", refused.get());
+                    }
+                },
+                () -> {
+                    int after =
+                            stage.mock().payloadsOf(TerminalViewPayload.class).size();
+                    if (after != views[0]) {
+                        throw failure(helper, "the client should not be sent the departed pump's screen");
+                    }
+                    if (stage.player().getVehicle() != null) {
+                        stage.player().getVehicle().discard();
+                    }
+                });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
