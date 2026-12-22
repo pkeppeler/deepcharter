@@ -16,7 +16,7 @@
   "deepcharter.transmission.sender.prospector_0002": "PROSPECTOR-0002",
   "deepcharter.transmission.sender.unknown": "[SOURCE UNKNOWN]",
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
-  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. It has been dark since the Night Shift, and we're counting on you to bring it back. There is a breaker at the west gate, where the road leaves town, and a spare fuse in the box beside it. Put the fuse in! Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try!\n\nWe're so glad you're here. Have a productive shift!\n\n— Joy, Personnel, on behalf of H. Colom, Chairman",
+  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! Prosperity has been dark since the Night Shift, and we're counting on you. There's a spare fuse in the box by the breaker at the west gate. Put it in! Your Employee Handbook is bound to you and can't be lost, so don't try!\n\nWe're so glad you're here. Have a productive shift!\n\n— Joy, Personnel, on behalf of H. Colom, Chairman",
   "deepcharter.transmission.t01.when": "On founding the charter",
   "deepcharter.transmission.t02.body": "The power is back on, which means YOU are officially in business! Your Mole is waiting in the hangar. Fuel it at the pump, dig, and sell your haul at the ore processor. The upgrade terminal is open too.",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",

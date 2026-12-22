@@ -357,7 +357,7 @@
   "deepcharter.spec.item.breaker": "The west gate's breaker. The town's power starts here.",
   "deepcharter.spec.item.fuse_rack": "The box the gate's spare fuse waits in.",
   "deepcharter.spec.item.lume_band": "Hazard paint that glows of its own. It gives no light to see by.",
-  "deepcharter.spec.item.fuse": "The gate breaker's fuse. While the town is dark, the box beside it has a spare.",
+  "deepcharter.spec.item.fuse": "The gate breaker's fuse. While the town is dark, the box has a spare.",
   "deepcharter.spec.item.fuel_tank_unit": "From a deep crate. Use it on your pod to fit the fuel tank.",
   "deepcharter.spec.item.fuel_valve": "A spare valve. Goes into the light tower. Quarter turn, no drips.",
   "deepcharter.spec.item.fungal_felt": "Muffles sound; pods pass. Creatures eat it: hang it in a rated shell.",
