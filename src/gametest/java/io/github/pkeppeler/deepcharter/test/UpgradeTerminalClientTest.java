@@ -85,8 +85,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the hull track lit", client -> UpgradeShown.isChosen(screen, ComponentTrack.HULL));
             // #2195: tier 1 is for sale over the stock part; #1610: tier 2 waits for it; #1672: tier 3 names the
-            // chassis
-            // that takes it, and the tiers past it are no rows.
+            // chassis that takes it, and the tiers past it are no rows.
             List<String> hull = labels(context, screen);
             require(
                     hull.contains("BUY TIER 1  $200")
