@@ -32,19 +32,21 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 3 adds whether a charter's outposts are open to other charters (#752). 2 adds each charter's former members (#168). Versions 1
-     * and 2 are still read: their charters start with no former members and with their outposts closed.
+     * 4 adds whether a charter is open, joined without approval (#2197). 3 adds whether its outposts are open to other
+     * charters (#752). 2 adds its former members (#168). Versions 1 to 3 are still read: their charters start with no
+     * former members (before 2), with their outposts closed (before 3) and asking for approval.
      */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     private static final int FIRST_VERSION = 1;
     private static final int SECOND_VERSION = 2;
+    private static final int THIRD_VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "charters");
     private static final MapCodec<List<Charter>> BODY = Charter.CODEC.listOf().fieldOf("charters");
-    // Version 1 has the same body minus "former_members" and "outposts_shared", and version 2 minus "outposts_shared":
-    // Charter.CODEC reads each as empty or false, so the one body codec reads all three.
+    // Older versions have the same body minus the fields added since ("former_members", "outposts_shared", "open"):
+    // Charter.CODEC reads each as empty or false, so the one body codec reads them all.
     private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY));
+            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<CharterData> CODEC = VERSIONED_CODEC.xmap(CharterData::new, CharterData::versioned);
@@ -134,7 +136,25 @@ public final class CharterData extends SavedData {
         return Optional.empty();
     }
 
-    /** {@code applicant} applies to join charter {@code id} as crew. The Director approves or denies it. */
+    /**
+     * {@code player} asks to join charter {@code id}: an open charter signs them on as its newest crew member, any
+     * other takes an application. The charter's setting is read here, so no caller decides it.
+     */
+    public Optional<CharterRefusal> signOn(UUID player, CharterId id) {
+        Optional<CharterRefusal> refusal = apply(player, id);
+        if (refusal.isEmpty()) {
+            Charter applied = find(id).orElseThrow();
+            if (applied.open()) {
+                replace(applied.withNewCrew(player));
+            }
+        }
+        return refusal;
+    }
+
+    /**
+     * Files {@code applicant}'s application to charter {@code id}, which the Director approves or denies. A player's
+     * own request goes through {@link #signOn}, which an open charter answers at once.
+     */
     public Optional<CharterRefusal> apply(UUID applicant, CharterId id) {
         Optional<Charter> charter = find(id);
         if (charter.isEmpty()) {
@@ -254,6 +274,26 @@ public final class CharterData extends SavedData {
             return Optional.of(CharterRefusal.NOT_THE_DIRECTOR);
         }
         replace(charter.get().withOutpostsShared(shared));
+        return Optional.empty();
+    }
+
+    /**
+     * The Director of {@code director}'s charter turns approval off ({@code open}) or on. Only the Director may.
+     * Turning it off signs on everyone already waiting, in the order they applied: they asked to join a charter that
+     * now takes anyone.
+     */
+    public Optional<CharterRefusal> setOpen(UUID director, boolean open) {
+        Optional<Charter> charter = charterOf(director).filter(found -> found.isDirector(director));
+        if (charter.isEmpty()) {
+            return Optional.of(CharterRefusal.NOT_THE_DIRECTOR);
+        }
+        Charter changed = charter.get().withOpen(open);
+        if (open) {
+            for (UUID applicant : charter.get().applications()) {
+                changed = changed.withNewCrew(applicant);
+            }
+        }
+        replace(changed);
         return Optional.empty();
     }
 

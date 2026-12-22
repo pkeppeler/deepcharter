@@ -20,12 +20,17 @@ import org.jspecify.annotations.Nullable;
  * order is the seniority that decides who takes over when the Director leaves. A charter with no Director is dormant, and a
  * dormant charter has no crew and no applications. The account is never negative.
  *
+ * <p>An {@code open} charter signs a player on as they ask; otherwise the Director approves each one. Applications
+ * waiting when a charter opens are signed on as it does ({@link CharterData#setOpen}).
+ *
  * <p>{@code formerMembers} is every player who was on the roster and left, in the order they left, none twice and none on the roster
  * now (a player who rejoins, or revives, stops being former). A dormant charter can be revived by a player in it (ADR 0026).
  *
  * @param formerMembers the players who were Director or crew and are not any more
  * @param deepestPoint the deepest point the charter has reached, in blocks below the surface, never negative
  * @param outpostsShared true when the charter's outposts are open to other charters (SPEC section 11); off for a new charter
+ * @param open true when a player joins without the Director's approval; on for a new charter, off for one saved before
+ *             version 4
  */
 public record Charter(
         CharterId id,
@@ -36,7 +41,8 @@ public record Charter(
         List<UUID> formerMembers,
         long account,
         int deepestPoint,
-        boolean outpostsShared) {
+        boolean outpostsShared,
+        boolean open) {
 
     /** The body of a saved charter. Invalid saved state decodes to an error, never to an exception. */
     public static final Codec<Charter> CODEC = RecordCodecBuilder.<Fields>create(instance -> instance.group(
@@ -53,7 +59,9 @@ public record Charter(
                             Codec.LONG.fieldOf("account").forGetter(Fields::account),
                             Codec.INT.fieldOf("deepest_point").forGetter(Fields::deepestPoint),
                             // Absent before version 3: an old charter keeps its outposts to itself.
-                            Codec.BOOL.optionalFieldOf("outposts_shared", false).forGetter(Fields::outpostsShared))
+                            Codec.BOOL.optionalFieldOf("outposts_shared", false).forGetter(Fields::outpostsShared),
+                            // Absent before version 4: an old charter keeps asking for its Director's approval.
+                            Codec.BOOL.optionalFieldOf("open", false).forGetter(Fields::open))
                     .apply(instance, Fields::new))
             .flatXmap(Fields::toCharter, charter -> DataResult.success(Fields.of(charter)));
 
@@ -72,7 +80,7 @@ public record Charter(
 
     /** A new charter with its founder as Director and nothing else. */
     public static Charter founded(CharterId id, String name, UUID founder) {
-        return new Charter(id, name, Optional.of(founder), List.of(), List.of(), List.of(), 0, 0, false);
+        return new Charter(id, name, Optional.of(founder), List.of(), List.of(), List.of(), 0, 0, false, true);
     }
 
     /** True when nobody is left to run the charter. Its account and progress are kept. */
@@ -116,19 +124,22 @@ public record Charter(
                 without(formerMembers, player),
                 account,
                 deepestPoint,
-                outpostsShared);
+                outpostsShared,
+                open);
     }
 
     public Charter withApplication(UUID applicant) {
         List<UUID> applied = new ArrayList<>(applications);
         applied.add(applicant);
-        return new Charter(id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared);
+        return new Charter(
+                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open);
     }
 
     public Charter withoutApplication(UUID applicant) {
         List<UUID> applied = new ArrayList<>(applications);
         applied.remove(applicant);
-        return new Charter(id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared);
+        return new Charter(
+                id, name, director, crew, applied, formerMembers, account, deepestPoint, outpostsShared, open);
     }
 
     /** Signs the applicant on as the newest crew member and removes the application. */
@@ -144,7 +155,8 @@ public record Charter(
                 without(formerMembers, applicant),
                 account,
                 deepestPoint,
-                outpostsShared);
+                outpostsShared,
+                open);
     }
 
     /**
@@ -164,7 +176,8 @@ public record Charter(
                         former,
                         account,
                         deepestPoint,
-                        outpostsShared);
+                        outpostsShared,
+                        open);
             }
             return new Charter(
                     id,
@@ -175,25 +188,41 @@ public record Charter(
                     former,
                     account,
                     deepestPoint,
-                    outpostsShared);
+                    outpostsShared,
+                    open);
         }
         return new Charter(
-                id, name, director, without(crew, player), applications, former, account, deepestPoint, outpostsShared);
+                id,
+                name,
+                director,
+                without(crew, player),
+                applications,
+                former,
+                account,
+                deepestPoint,
+                outpostsShared,
+                open);
     }
 
     public Charter withAccount(long newAccount) {
         return new Charter(
-                id, name, director, crew, applications, formerMembers, newAccount, deepestPoint, outpostsShared);
+                id, name, director, crew, applications, formerMembers, newAccount, deepestPoint, outpostsShared, open);
     }
 
     public Charter withDeepestPoint(int newDeepestPoint) {
         return new Charter(
-                id, name, director, crew, applications, formerMembers, account, newDeepestPoint, outpostsShared);
+                id, name, director, crew, applications, formerMembers, account, newDeepestPoint, outpostsShared, open);
     }
 
     /** The charter with its outposts open to other charters ({@code true}) or kept to itself. */
     public Charter withOutpostsShared(boolean shared) {
-        return new Charter(id, name, director, crew, applications, formerMembers, account, deepestPoint, shared);
+        return new Charter(id, name, director, crew, applications, formerMembers, account, deepestPoint, shared, open);
+    }
+
+    /** The charter with approval off ({@code true}) or asking its Director to approve each player. */
+    public Charter withOpen(boolean newOpen) {
+        return new Charter(
+                id, name, director, crew, applications, formerMembers, account, deepestPoint, outpostsShared, newOpen);
     }
 
     private static List<UUID> without(List<UUID> players, UUID player) {
@@ -249,7 +278,8 @@ public record Charter(
             List<UUID> formerMembers,
             long account,
             int deepestPoint,
-            boolean outpostsShared) {
+            boolean outpostsShared,
+            boolean open) {
         static Fields of(Charter charter) {
             return new Fields(
                     charter.id,
@@ -260,7 +290,8 @@ public record Charter(
                     charter.formerMembers,
                     charter.account,
                     charter.deepestPoint,
-                    charter.outpostsShared);
+                    charter.outpostsShared,
+                    charter.open);
         }
 
         DataResult<Charter> toCharter() {
@@ -269,7 +300,16 @@ public record Charter(
                 return DataResult.error(() -> "charter " + name + ": " + problem);
             }
             return DataResult.success(new Charter(
-                    id, name, director, crew, applications, formerMembers, account, deepestPoint, outpostsShared));
+                    id,
+                    name,
+                    director,
+                    crew,
+                    applications,
+                    formerMembers,
+                    account,
+                    deepestPoint,
+                    outpostsShared,
+                    open));
         }
     }
 }

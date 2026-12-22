@@ -11,7 +11,7 @@ A player organisation issued by the employer, with its own account, pods, compon
 _Avoid_: company, team, guild, faction, outfit
 
 **Director**:
-The player who founded a charter. Today the Director approves who joins it. Planned: only if the Director turns approval on.
+The player who founded a charter. A charter is open by default: the Director approves who joins only when they have turned approval on.
 _Avoid_: owner, leader, admin
 
 **Crew**:
@@ -19,7 +19,7 @@ Players signed on to a charter, other than its Director.
 _Avoid_: members, team
 
 **Employment Contract**:
-The agreement a player signs to join a charter as crew. The Director approves it today; planned, a charter is open by default. Its fine print matters to the story.
+The agreement a player signs to join a charter as crew. A charter is open by default; with approval on, its Director approves it. Its fine print matters to the story.
 _Avoid_: membership, contract (alone, it is ambiguous)
 
 **Employer**:
