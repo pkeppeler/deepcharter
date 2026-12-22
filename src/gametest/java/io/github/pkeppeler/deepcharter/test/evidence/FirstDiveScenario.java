@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -13,9 +14,13 @@ import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "first-dive" for #2230: a new charter's issued Mole, moved to the dig yard, holds sprint and bores
@@ -27,6 +32,10 @@ public class FirstDiveScenario extends EvidenceScenario {
     private static final int INTO_LAYER_1 = 12;
 
     private static final int MAX_FRAMES = 200;
+    private static final int CLOSE_FRAMES = 45;
+    private static final int CLOSE_TICKS_PER_FRAME = 2;
+    private static final int TRENCH_DEPTH = 18;
+    private static final int READ_TICKS = 260;
     /** Ticks to wait for the hangar to issue the Mole. */
     private static final int ISSUE_TICKS = 600;
 
@@ -69,8 +78,8 @@ public class FirstDiveScenario extends EvidenceScenario {
                                     yard.getY(),
                                     yard.getZ(),
                                     Set.of(),
-                                    -90f,
-                                    35f,
+                                    180f,
+                                    10f,
                                     true));
             ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
@@ -84,13 +93,41 @@ public class FirstDiveScenario extends EvidenceScenario {
                     context,
                     "the player riding the Mole",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
-            context.waitTicks(40);
+            // A trench south of the shaft, so the chase camera sees the pod and its drill from outside.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> BlockPos.betweenClosed(
+                                    yard.getX() - 3,
+                                    yard.getY() - TRENCH_DEPTH,
+                                    yard.getZ() + 1,
+                                    yard.getX() + 2,
+                                    yard.getY() - 1,
+                                    yard.getZ() + 7)
+                            .forEach(pos -> server.overworld().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())));
+            // So the dark trench reads. Then the chat lines fade and the welcome message is waved off.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> player(server)
+                            .addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 100_000, 0, false, false)));
+            context.waitTicks(READ_TICKS);
+            context.getInput().pressKey(InputConstants.KEY_Z);
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            context.waitTicks(10);
             screenshot(context, "dig-yard-full-tank");
             context.getInput().holdKey(options -> options.keySprint);
             int layer1Top = CampaignBands.LAYER_1.maxY();
             double y = yard.getY();
             boolean halfway = false;
             boolean arrived = false;
+            // The first stretch at a close pace from outside: the drill stays down through each one-block fall.
+            for (int i = 0; i < CLOSE_FRAMES; i++) {
+                context.waitTicks(CLOSE_TICKS_PER_FRAME);
+                frame(context);
+                if (i == CLOSE_FRAMES / 2) {
+                    screenshot(context, "drill-from-outside");
+                }
+            }
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             for (int i = 0; i < MAX_FRAMES && y > layer1Top - INTO_LAYER_1; i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
