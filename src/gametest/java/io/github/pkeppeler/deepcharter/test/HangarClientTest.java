@@ -322,7 +322,9 @@ public class HangarClientTest implements FabricClientGameTest {
         if (moleLines.isEmpty()) {
             return Optional.of("the screen shows no line for " + moleKey);
         }
-        if (priceLines.isEmpty()) {
+        // A wreck's own line gives the prices of bringing it home, and the price list gives way to it.
+        boolean wreck = moleKey.endsWith(".wrecked") || moleKey.endsWith(".armed");
+        if (priceLines.isEmpty() && !wreck) {
             return Optional.of("the screen shows no restore prices");
         }
         String prices =
@@ -335,10 +337,11 @@ public class HangarClientTest implements FabricClientGameTest {
                 .toUpperCase(Locale.ROOT);
         String cicatrium =
                 OreRegistry.stack(OreType.CICATRIUM).getHoverName().getString().toUpperCase(Locale.ROOT);
-        if (!prices.contains("MOLE $" + Money.format(mole.money()) + ",")
-                || !prices.contains("PROSPECTOR $" + Money.format(prospector.money()))
-                || !prices.contains(einsteinium)
-                || prices.contains(cicatrium)) {
+        if (!wreck
+                && (!prices.contains("MOLE $" + Money.format(mole.money()) + ",")
+                        || !prices.contains("PROSPECTOR $" + Money.format(prospector.money()))
+                        || !prices.contains(einsteinium)
+                        || prices.contains(cicatrium))) {
             return Optional.of("the restore prices read '" + prices + "', not a Mole for $"
                     + Money.format(mole.money()) + " alone and a Prospector for $"
                     + Money.format(prospector.money()) + " and " + einsteinium);

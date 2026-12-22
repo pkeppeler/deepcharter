@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -76,6 +79,19 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     "the charter's account",
                     client -> ClientCharter.view()
                             .map(charter -> charter.balance() == TerminalPanelScene.ACCOUNT)
+                            .orElse(false),
+                    client -> "charter " + ClientCharter.view());
+            // In debt (#2196), so each screen opens with the debt line: the fullest each gets.
+            singleplayer.getServer().runOnServer(server -> {
+                UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+                Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
+                require(Charters.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
+            });
+            ClientWait.until(
+                    context,
+                    "the debt on the client",
+                    client -> ClientCharter.view()
+                            .map(charter -> charter.debt() > 0)
                             .orElse(false),
                     client -> "charter " + ClientCharter.view());
             for (String screen : TerminalPanelScreens.SCENE_SCREENS) {

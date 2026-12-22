@@ -75,7 +75,7 @@
   "screen.deepcharter.hangar.mole.due": "A FREE MOLE IS DUE YOU. IT NEEDS A CLEAR PLACE IN THE BAY.",
   "screen.deepcharter.hangar.mole.none": "NO MOLE. BUY A BARE ONE, ON DEBT IF SHORT.",
   "screen.deepcharter.hangar.mole.working": "YOUR MOLE WORKS. ONE PER PILOT.",
-  "screen.deepcharter.hangar.mole.wrecked": "YOUR MOLE IS A WRECK. TOW IT HOME AND RESTORE IT FOR $%s, OR BUY A $%s TUG, NO CREWMATE NEEDED. BOTH GO ON DEBT IF SHORT.",
+  "screen.deepcharter.hangar.mole.wrecked": "YOUR MOLE IS A WRECK. TOW IT HOME: $%s RESTORES IT. A $%s TUG TOWS IT, NO CREWMATE NEEDED. BOTH GO ON DEBT IF SHORT.",
   "screen.deepcharter.hangar.move_parts": "MOVE PARTS",
   "screen.deepcharter.hangar.paint": "PAINT POD",
   "screen.deepcharter.hangar.paint.about_free": "Paints %s %s. Its first coat is free.",

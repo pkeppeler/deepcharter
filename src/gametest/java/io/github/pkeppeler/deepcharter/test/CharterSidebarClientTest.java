@@ -225,7 +225,10 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
             return List.of();
         }
         return objective.get().getScoreboard().listPlayerScores(objective.get()).stream()
-                .sorted(Comparator.comparingInt(PlayerScoreEntry::value).reversed())
+                // Vanilla's order: highest score first, ties by holder, so a debt's row follows its charter's.
+                .sorted(Comparator.comparingInt(PlayerScoreEntry::value)
+                        .reversed()
+                        .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER))
                 .map(entry -> entry.ownerName().getString())
                 .toList();
     }

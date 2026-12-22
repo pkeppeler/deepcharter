@@ -47,12 +47,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
-    private static final int BUTTON_WIDTH = 260;
+    private static final int BUTTON_WIDTH = 268;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
     private static final int CLOSE_WIDTH = 56;
     private static final int MILLIS_PER_TICK = 50;
-    private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
     /** One wrapped line of the restore prices, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
 
@@ -172,7 +171,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // home stand in the upper one, above Write Off.
         int lowerY = pricesY - GAP - BUTTON_HEIGHT;
         int upperY = lowerY - GAP - BUTTON_HEIGHT;
-        int rightX = left + HALF_WIDTH + GAP;
         List<CrtButton> upper = new ArrayList<>();
         // A wreck holds the player's one place, so there is no new Mole to offer them.
         if (!wrecked) {
@@ -211,25 +209,23 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             addRenderableWidget(button);
             x += width + GAP;
         }
+        Component scrap = Component.translatable("screen.deepcharter.hangar.scrap");
+        Component off = Component.translatable(
+                armed() ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
+                Money.format(tuning.writeOffCost()));
+        // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
+        int scrapText = CrtText.width(font, scrap.getString());
+        int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
         addRenderableWidget(new CrtButton(
-                        left,
-                        lowerY,
-                        HALF_WIDTH,
-                        BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.hangar.scrap"),
-                        button -> send(HangarTerminal.SCRAP_WRECK))
+                        left, lowerY, scrapWidth, BUTTON_HEIGHT, scrap, button -> send(HangarTerminal.SCRAP_WRECK))
                 // Scrap pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.scrap_wreck")));
         CrtButton writeOff = new CrtButton(
-                        rightX,
+                        left + scrapWidth + GAP,
                         lowerY,
-                        HALF_WIDTH,
+                        BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
-                        Component.translatable(
-                                armed()
-                                        ? "screen.deepcharter.hangar.write_off_confirm"
-                                        : "screen.deepcharter.hangar.write_off",
-                                Money.format(tuning.writeOffCost())),
+                        off,
                         button -> send(HangarTerminal.WRITE_OFF))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
         writeOff.active = !confirmLocked;
