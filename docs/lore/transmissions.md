@@ -22,7 +22,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded in a dark town · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. A fuse from the box goes in the breaker. Put it in!
+> Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. Put a fuse from the box in the breaker.
 >
 > — Joy, Personnel
 

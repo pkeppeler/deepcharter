@@ -100,7 +100,6 @@ HandDepthTest 3
 HandbookChaptersOneToFiveTest 3
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 5
-HandbookFirstStepsTest 1
 HymnMomentsTest 2
 # InlineDimensionTypeTest: not yet measured in CI (#1824). Two default-environment tests that took 2.3 s together in a local run;
 # refresh from CI.

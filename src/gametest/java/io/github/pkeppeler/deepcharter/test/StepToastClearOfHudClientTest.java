@@ -365,11 +365,19 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         }
         require(!placed, "the step popup " + when + " finds a place");
         int margin = QuestMapTuning.current().toastMargin();
+        // Vanilla names a held item over the hotbar for a moment, which takes a place too while it shows.
+        Map<String, Box> taken = new LinkedHashMap<>(hud);
+        HudKeepClear.rects(client, gui[0], gui[1]).stream()
+                .filter(rect -> rect.what().equals("held item name"))
+                .forEach(rect -> taken.put(rect.what(), box(rect)));
+        // The popup keeps a gap from every part, so a place that only fits by touching one is no place.
+        int gap = QuestMapTuning.current().toastGap();
         for (int x : new int[] {margin, gui[0] - margin - toast.width()}) {
             for (int y = margin; y + toast.height() <= gui[1] - margin; y++) {
                 Box candidate = new Box(x, y, toast.width(), toast.height());
+                Box kept = new Box(x - gap, y - gap, toast.width() + 2 * gap, toast.height() + 2 * gap);
                 require(
-                        hud.values().stream().anyMatch(part -> ClientChecks.overlaps(candidate, part)),
+                        taken.values().stream().anyMatch(part -> ClientChecks.overlaps(kept, part)),
                         "the step popup " + when + " found no place, but " + candidate + " is clear of the HUD");
             }
         }

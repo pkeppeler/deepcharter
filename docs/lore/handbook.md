@@ -47,7 +47,7 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 > Prosperity went dark on the Night Shift. Its previous workforce has been relocated. One fuse at the west gate lights the town for every crew.
 >
-> *Directives:* Out the door, turn right. Sign on at the lit screen. · At that screen, turn left to the gate. Fuse from the box, into the breaker. · Get your Mole: back from the gate, hangar on your right. · Right-click your Mole to climb in.
+> *Directives:* Out the door, go right: sign on. · At the screen, go left: fuse the gate. · Your Mole: hangar, right of the way back. · Right-click your Mole.
 >
 > *Margin, beside the page:* They change this page. They always change this page. —R.
 >
@@ -57,7 +57,7 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 > Your Mole burns fuel while anyone is aboard, most while drilling. She drills down or sideways, never up. Watch the F bar at the top of your view and turn for home at the low-fuel tone. A pod that runs dry is **Stranded** until she is refuelled or a crewmate tows her home. Nobody else is coming.
 >
-> *Directives:* Fly: hold jump. · Bare yard by the gate: hold sprint to drill down to ore. · Fly back up to town.
+> *Directives:* Fly: hold jump. · Hold sprint: drill to ore by the gate. · Fly back up to town.
 >
 > Further pages cover the issued Mole (a wreck keeps its owner's place; restore, scrap, write off and debt), the pump and coal, the tow cable, the rescue tug and the climb home.
 >
