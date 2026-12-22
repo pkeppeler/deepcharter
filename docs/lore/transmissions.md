@@ -22,12 +22,12 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded in a dark town · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. Put a fuse from the box in the breaker.
+> Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. By its left post: put a fuse from the box in the breaker.
 >
 > — Joy, Personnel
 
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! The lights are on and your Mole is in the hangar, fuelled. Drill down by the gate and bring up ore.
+> Welcome to H. Colom & Co., [CHARTER]! The lights are on. Turn left from this screen, then left at the first street: your Mole is in the HANGAR.
 >
 > — Joy, Personnel
 

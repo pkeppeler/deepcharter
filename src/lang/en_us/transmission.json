@@ -16,7 +16,7 @@
   "deepcharter.transmission.sender.prospector_0002": "PROSPECTOR-0002",
   "deepcharter.transmission.sender.unknown": "[SOURCE UNKNOWN]",
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
-  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. Put a fuse from the box in the breaker.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. By its left post: put a fuse from the box in the breaker.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01.when": "On founding the charter",
   "deepcharter.transmission.t02.body": "The power is back on! Your Mole is in the hangar, fuelled. Drill down by the gate, then sell at the ore processor.",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",
@@ -50,6 +50,6 @@
   "screen.deepcharter.transmission_log.rows": "%s-%s OF %s - SCROLL",
   "screen.deepcharter.transmission_log.title": "Comms log",
   "screen.deepcharter.transmission_log.title_charter": "Comms log — %s",
-  "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on and your Mole is in the hangar, fuelled. Drill down by the gate and bring up ore.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. Turn left from this screen, then left at the first street: your Mole is in the HANGAR.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01_lit.when": "On founding the charter"
 }

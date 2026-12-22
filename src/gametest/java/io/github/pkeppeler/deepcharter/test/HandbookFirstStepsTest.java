@@ -6,8 +6,12 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
+import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -245,6 +249,50 @@ public class HandbookFirstStepsTest {
             if (text.contains("Put") || text.contains("breaker")) {
                 throw helper.assertionException("a lit town is not asked for the fuse: %s", text);
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * For a new crew, straight after founding, no step of chapter 1 is done before the step above it: a step the game
+     * does by itself would be ticked before the player is told of it.
+     */
+    @GameTest
+    public void noStepOfChapterOneIsDoneBeforeTheOneAboveItStraightAfterFounding(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        for (TownPower power : List.of(new TownPower(), TownPowers.on())) {
+            MockPlayer founder = MockPlayers.join(helper, "Founder");
+            // Everything runs inside this one tick, so no other test sees the swapped state.
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, power)
+                    .with(TransmissionData.TYPE, new TransmissionData())
+                    .run(() -> {
+                        try {
+                            HandbookChaptersOneToFiveTest.foundCharter(helper, server, founder);
+                            HandbookTriggers.creditPast(server, founder.player());
+                            // The Company issues the Mole on sign-on, wherever the step for it might sit.
+                            HangarEvents.ISSUED
+                                    .invoker()
+                                    .onIssued(server, founder.player(), helper.spawn(PodRegistry.POD, 2, 1, 2));
+                            Set<Identifier> done = HandbookProgress.completedFor(
+                                    server, founder.player().getUUID());
+                            List<HandbookChapter.Entry> steps = Objects.requireNonNull(
+                                            HandbookChaptersOneToFiveTest.shipped(server)
+                                                    .get("deepcharter:welcome"))
+                                    .directives();
+                            for (int index = 1; index < steps.size(); index++) {
+                                if (done.contains(steps.get(index).id())
+                                        && !done.contains(steps.get(index - 1).id())) {
+                                    throw helper.assertionException(
+                                            "%s is done before %s above it",
+                                            steps.get(index).id(),
+                                            steps.get(index - 1).id());
+                                }
+                            }
+                        } finally {
+                            founder.leave();
+                        }
+                    });
         }
         helper.succeed();
     }

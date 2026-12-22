@@ -6,8 +6,11 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
@@ -30,6 +33,8 @@ import net.minecraft.world.phys.Vec3;
 public class FirstStepsScenario extends EvidenceScenario {
     private static final float WEST = 90f;
     private static final float NORTH = 180f;
+    private static final float EAST = -90f;
+    private static final float SOUTH = 0f;
     private static final int SETTLE_TICKS = 40;
     /** Longer than the walk from the terminal to the gate. */
     private static final int WALK_TICKS = 400;
@@ -81,6 +86,27 @@ public class FirstStepsScenario extends EvidenceScenario {
             });
             context.waitTicks(SETTLE_TICKS * 3); // tick-wait: the welcome types on a fixed animation
             screenshot(context, "06-welcome");
+            // As someone walking up the road from town sees the breaker and the box, before the posts.
+            BlockPos breaker = breaker(singleplayer);
+            Vec3 onTheRoad = new Vec3(breaker.getX() + 7.5, breaker.getY(), breaker.getZ() - 2 + 0.5);
+            still(context, singleplayer, onTheRoad, WEST, "10-breaker-from-the-road-dark");
+            singleplayer.getServer().runOnServer(server -> {
+                if (!Terminals.powerOn(server.getPlayerList().getPlayers().getFirst())) {
+                    throw new AssertionError("the power should go on");
+                }
+            });
+            context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
+                    + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
+            still(context, singleplayer, onTheRoad, WEST, "11-breaker-from-the-road-lit");
+            Vec3 atTheBreaker = Vec3.atBottomCenterOf(breaker.north(2));
+            still(context, singleplayer, atTheBreaker, EAST, "12-from-the-breaker-up-the-street");
+            // The west street crosses the road; the hangar's bay opens on it, south of the road.
+            Vec3 atTheStreet = Vec3.atBottomCenterOf(terminal.offset(-21, 0, 2));
+            still(context, singleplayer, atTheStreet, SOUTH, "13-turned-into-the-street");
+            Vec3 bay = Vec3.atBottomCenterOf(
+                    anchor(singleplayer, ColonyAnchor.HANGAR).east(10));
+            still(context, singleplayer, bay, WEST, "14-the-hangar-bay");
+
             open(context, page -> page instanceof HandbookPage.Chapter map && map.number() == 1);
             screenshot(context, "07-chapter-1");
             open(context, page -> page instanceof HandbookPage.ChapterText text && text.number() == 1);
@@ -96,6 +122,12 @@ public class FirstStepsScenario extends EvidenceScenario {
         });
     }
 
+    private static BlockPos breaker(TestSingleplayerContext singleplayer) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> TownLights.breaker(server).orElseThrow());
+    }
+
     private static double x(ClientGameTestContext context) {
         return context.computeOnClient(client -> ClientSession.player(client).getX());
     }
@@ -109,6 +141,12 @@ public class FirstStepsScenario extends EvidenceScenario {
                         .getFirst()
                         .teleportTo(server.overworld(), feet.x, feet.y, feet.z, Set.of(), yaw, 0f, true));
         context.waitTicks(SETTLE_TICKS); // tick-wait: the chunks and the light settle
+        // A message queued behind another would cover the view the still is of.
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
+        context.waitTicks(2); // tick-wait: the next frames draw without it
         frame(context);
         screenshot(context, name);
     }

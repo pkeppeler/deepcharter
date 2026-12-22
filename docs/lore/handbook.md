@@ -47,7 +47,7 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 > Prosperity went dark on the Night Shift. Its previous workforce has been relocated. One fuse at the west gate lights the town for every crew.
 >
-> *Directives:* Out the door, go right: sign on. · At the screen, go left: fuse the gate. · Your Mole: hangar, right of the way back. · Right-click your Mole.
+> *Directives:* Out the door, go right: sign on. · At the screen, go left: fuse by the gate's left post. · HANGAR: first street from the gate. Right-click your Mole.
 >
 > *Margin, beside the page:* They change this page. They always change this page. —R.
 >

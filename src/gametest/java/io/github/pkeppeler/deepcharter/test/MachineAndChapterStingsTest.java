@@ -55,7 +55,6 @@ public class MachineAndChapterStingsTest {
     private static final Identifier PHRASE = id("hymn.chapter");
     private static final Identifier SAMPLE_CHAPTER = id("sample");
     private static final Identifier WELCOME = id("welcome");
-    private static final Identifier REPAIR_MOLE = id("handbook/meet_the_mole/repair_mole");
     private static final Identifier BOARD_MOLE = id("handbook/meet_the_mole/board_mole");
     private static final Identifier COLONY_HYMN = id("hymn.colony");
     private static final Identifier LAYER_1_HYMN = id("hymn.layer_1");
@@ -342,8 +341,7 @@ public class MachineAndChapterStingsTest {
         MockPlayer fitter = survivor(helper, "ChapterFitter");
         found(helper, fitter);
         HymnMomentsProbe.forget(fitter.player());
-        // With the Mole had and boarded, chapter 1 lacks only the fuse, so putting it in finishes it.
-        Directives.fire(fitter.player(), REPAIR_MOLE);
+        // With the Mole boarded, chapter 1 lacks only the fuse, so putting it in finishes it.
         Directives.fire(fitter.player(), BOARD_MOLE);
         BlockPos terminal = place(helper, TerminalTypes.UPGRADE_TERMINAL);
         Vec3[] at = new Vec3[1];

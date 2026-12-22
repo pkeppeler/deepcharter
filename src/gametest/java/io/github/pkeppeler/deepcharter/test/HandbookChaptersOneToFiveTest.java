@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -20,9 +19,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -30,14 +27,12 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
-import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -83,7 +78,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -106,7 +100,6 @@ public class HandbookChaptersOneToFiveTest {
                     List.of(
                             "deepcharter:handbook/welcome/join_charter",
                             "deepcharter:handbook/back_online/power_town",
-                            "deepcharter:handbook/meet_the_mole/repair_mole",
                             "deepcharter:handbook/meet_the_mole/board_mole"),
             "deepcharter:fuel_is_life",
                     List.of(
@@ -119,8 +112,9 @@ public class HandbookChaptersOneToFiveTest {
                             "deepcharter:handbook/every_sale_counts/buy_component",
                             "deepcharter:handbook/fuel_is_life/refuel_mole"));
 
-    /** Steps a chapter listed before #2218 and none lists now: the bootstrap's, and two the first sale and buy made. */
+    /** Steps a chapter listed before #2218 and none lists now: the bootstrap's, the Mole the Company hands out, and two the first sale and buy made. */
     static final List<String> RETIRED = List.of(
+            "deepcharter:handbook/meet_the_mole/repair_mole",
             "deepcharter:handbook/welcome/gather_wood",
             "deepcharter:handbook/welcome/craft_crafting_table",
             "deepcharter:handbook/welcome/craft_stone_tools",
@@ -710,13 +704,6 @@ public class HandbookChaptersOneToFiveTest {
                             throw helper.assertionException("the power should go on");
                         }
                         expectCompleted(helper, server, "the fuse", both, signedOn(POWER_STEP));
-                        HangarEvents.ISSUED.invoker().onIssued(server, second, helper.spawn(PodRegistry.POD, 2, 1, 2));
-                        expectCompleted(
-                                helper,
-                                server,
-                                "the Mole",
-                                both,
-                                with(signedOn(POWER_STEP), directive("meet_the_mole", "repair_mole")));
                         expectRoadAt(helper, server, second, 0);
                         pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         PodComponents.register(pod, charter);
@@ -1127,76 +1114,6 @@ public class HandbookChaptersOneToFiveTest {
             if (TownPower.get(server) != world || worldsPower != null) {
                 throw helper.assertionException("the world's own power should be back in place after the poll tick");
             }
-        });
-    }
-
-    private static HangarData foundedHangar() {
-        CompoundTag saved = ((CompoundTag) HangarData.CODEC
-                        .encodeStart(NbtOps.INSTANCE, new HangarData())
-                        .getOrThrow())
-                .copy();
-        saved.putBoolean("founded", true);
-        return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-    }
-
-    /**
-     * A member of a charter that came after the founding charter has no Mole on record yet: taking one at the hangar
-     * completes "Get your Mole".
-     */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aLateCharterCompletesGetYourMoleByTakingOneAtTheHangar(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
-                .orElseThrow(() -> helper.assertionException("the colony was not built when the server started"));
-        FarChunks.awaitEntityTicking(helper, server.overworld(), anchor, () -> {
-            MockPlayer buyer = MockPlayers.join(helper, "Buyer");
-            AABB bay = new AABB(anchor).inflate(HangarTuning.DEFAULT.bayRadius() + 4);
-            Set<UUID> before = new HashSet<>();
-            server.overworld().getEntitiesOfClass(PodEntity.class, bay).forEach(pod -> before.add(pod.getUUID()));
-            // Everything runs inside this one tick, so no other test sees the swapped records.
-            WorldData.swap(server)
-                    .with(HangarData.TYPE, foundedHangar())
-                    .with(TownPower.TYPE, TownPowers.on())
-                    .with(Serials.TYPE, new Serials())
-                    .run(() -> {
-                        try {
-                            foundCharter(helper, server, buyer);
-                            if (Charters.deposit(
-                                            server,
-                                            Charters.charterOfOrThrow(
-                                                            server,
-                                                            buyer.player().getUUID())
-                                                    .orElseThrow()
-                                                    .id(),
-                                            100_000)
-                                    .isPresent()) {
-                                throw helper.assertionException("depositing should succeed");
-                            }
-                            BlockPos console = helper.absolutePos(TERMINAL);
-                            helper.getLevel()
-                                    .setBlock(
-                                            console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
-                            stand(helper, buyer, console);
-                            expectCompleted(
-                                    helper, server, "joining late", List.of(buyer.player()), signedOn(Set.of()));
-                            expectDone(
-                                    helper,
-                                    Terminals.act(buyer.player(), console, HangarTerminal.TAKE_MOLE, new CompoundTag()),
-                                    "taking a Mole");
-                            expectCompleted(
-                                    helper,
-                                    server,
-                                    "taking a Mole",
-                                    List.of(buyer.player()),
-                                    signedOn(Set.of(directive("meet_the_mole", "repair_mole"))));
-                            helper.succeed();
-                        } finally {
-                            server.overworld().getEntitiesOfClass(PodEntity.class, bay).stream()
-                                    .filter(pod -> !before.contains(pod.getUUID()))
-                                    .forEach(PodEntity::discard);
-                            buyer.leave();
-                        }
-                    });
         });
     }
 }

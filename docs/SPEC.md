@@ -169,7 +169,7 @@ The **Employee Handbook** is a company-issued onboarding manual.
 
 ### Chapters
 
-1. Signing on, the gate fuse, and getting and boarding your Mole
+1. Signing on, the gate fuse and boarding your Mole
 2. Flying and drilling
 3. Selling, buying the first part and refuelling; camp and salvage work is a page here
 4. The scanner
