@@ -4,6 +4,8 @@ status: accepted
 
 # The charter step comes first, and a charter has always done it
 
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): chapter 1 is no longer how a new player is told to sign on, and the gathering and crafting steps behind the charter step go (#2202). A player on no charter still completes no Directive, and a charter has always done the charter step. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
+
 Amends [ADR 0065](0065-the-handbooks-directives-are-a-quest-map-and-earlier-miners-pencil-paths-continue-it-past-layer-2.md) (#843, progress before a charter) and departs in one store from [ADR 0107](0107-a-step-added-to-a-shipped-chapter-reaches-old-saves-once-through-a-version-bump.md) (a step added to a shipped chapter reaches old saves through a version bump). Issue #1585, a user decision of 2026-11-27.
 
 Until now a player on no charter made Directive progress of their own (`PersonalHandbookData`), which carried into a charter they founded. The user decided that founding or joining a charter is chapter 1's first step and that every other step waits on it.
