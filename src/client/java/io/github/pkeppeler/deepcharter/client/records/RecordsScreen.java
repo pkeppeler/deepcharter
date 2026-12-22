@@ -103,6 +103,19 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
         return Math.max(1, (footnoteTop() - GAP - listTop() + ENTRY_GAP) / entryPitch());
     }
 
+    /**
+     * Whether every line of every entry fits beside the bar, the list clears the foot and the foot clears CLOSE, with
+     * at least one entry on screen.
+     */
+    // test-seam: RecordsClientTest checks the board at each window size
+    public boolean layoutFits() {
+        int room = contentWidth(MARGIN) - CrtTuning.current().scrollBarWidth() - GAP;
+        boolean wide = entries().stream()
+                .flatMap(entry -> lines(entry).stream())
+                .allMatch(line -> CrtText.width(font, line) <= room);
+        return wide && listTop() + entriesShown() * entryPitch() - ENTRY_GAP <= footnoteTop();
+    }
+
     @Override
     protected void layout() {
         list.beginLayout();

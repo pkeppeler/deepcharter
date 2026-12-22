@@ -1,0 +1,102 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import io.github.pkeppeler.deepcharter.client.records.RecordsScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
+import io.github.pkeppeler.deepcharter.records.RecordsView;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+
+/**
+ * Client test for #2207: the records board holds one charter or twelve with the longest names, at the default window
+ * and at the smallest GUI the game supports, and scrolls to the last of them.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class RecordsClientTest implements FabricClientGameTest {
+    private static final int CHARTERS = 12;
+    private static final String LONG_NAME = "WWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            singleplayer.getConnection().waitForChunksRender();
+            int scale =
+                    context.computeOnClient(client -> client.options.guiScale().get());
+            try {
+                for (int[] size : new int[][] {{854, 480, 2}, {640, 480, 2}, {1708, 960, 4}}) {
+                    context.getInput().resizeWindow(size[0], size[1]);
+                    context.runOnClient(client -> client.options.guiScale().set(size[2]));
+                    String window = size[0] + "x" + size[1] + " at GUI scale " + size[2];
+                    check(context, 1, window);
+                    check(context, CHARTERS, window);
+                }
+            } finally {
+                context.getInput().resizeWindow(854, 480);
+                context.runOnClient(client -> client.options.guiScale().set(scale));
+                context.setScreen(() -> null);
+            }
+        }
+    }
+
+    private static void check(ClientGameTestContext context, int charters, String window) {
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                RecordsTerminal.TYPE.id(),
+                Optional.of(new RecordsView(entries(charters))),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> TerminalScreens.create(view));
+        context.waitTicks(2); // tick-wait: the screen lays out when it opens
+        RecordsScreen screen = context.computeOnClient(client -> ClientSession.screen(client, RecordsScreen.class));
+        if (!context.computeOnClient(client -> screen.layoutFits())) {
+            throw new AssertionError("the board does not fit at " + window);
+        }
+        List<String> first = context.computeOnClient(client -> screen.shownLines());
+        if (!first.getFirst().startsWith("1 ")) {
+            throw new AssertionError("the first charter founded is first, got " + first);
+        }
+        context.takeScreenshot("records-%d-%s".formatted(charters, window.replace(' ', '-')));
+        if (charters > 1) {
+            if (!context.computeOnClient(client -> screen.footLines())
+                    .getFirst()
+                    .startsWith("*")) {
+                throw new AssertionError("a late count says from when");
+            }
+            for (int i = 0; i < charters; i++) {
+                context.getInput().scroll(-1);
+            }
+            context.waitTicks(2); // tick-wait: the wheel turns over frames
+            List<String> last = context.computeOnClient(client -> screen.shownLines());
+            if (last.stream().noneMatch(line -> line.startsWith(charters + " "))) {
+                throw new AssertionError("the wheel reaches the last charter at " + window + ", got " + last);
+            }
+            context.takeScreenshot("records-%d-%s-end".formatted(charters, window.replace(' ', '-')));
+        }
+    }
+
+    /** Charters with the longest names and the widest figures; all but the first are older than the board. */
+    private static List<RecordsView.Entry> entries(int count) {
+        List<RecordsView.Entry> entries = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            String name = (i + " " + LONG_NAME + "WWWW").substring(0, 32);
+            entries.add(new RecordsView.Entry(
+                    name,
+                    i % 3 == 0,
+                    4_096,
+                    Optional.of(99_999_999L),
+                    Optional.of(999),
+                    Optional.of(999),
+                    Optional.of(8),
+                    i == 1 ? Optional.empty() : Optional.of(9_999L)));
+        }
+        return entries;
+    }
+}
