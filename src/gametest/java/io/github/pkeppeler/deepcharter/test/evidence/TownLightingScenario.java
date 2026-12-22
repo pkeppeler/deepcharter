@@ -35,9 +35,10 @@ public class TownLightingScenario extends EvidenceScenario {
             ClientWait.until(
                     context,
                     "the colony",
-                    client -> singleplayer
+                    () -> singleplayer
                             .getServer()
-                            .computeOnServer(server -> Colony.placed(server).isPresent()));
+                            .computeOnServer(server -> Colony.placed(server).isPresent()),
+                    () -> "no colony");
             BlockPos centre = singleplayer
                     .getServer()
                     .computeOnServer(

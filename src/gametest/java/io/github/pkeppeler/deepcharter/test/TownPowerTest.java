@@ -87,7 +87,11 @@ public class TownPowerTest {
                             helper,
                             !Terminals.canServe(server, TerminalTypes.FUEL_PUMP),
                             "the pump is dead with no power");
-                    insert(helper, crew.player(), breaker);
+                    // With the fuse in the pack and nothing in the hand, a click on the breaker still puts it in.
+                    crew.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    crew.player().getInventory().clearContent();
+                    crew.player().getInventory().setItem(20, new ItemStack(TownFuse.ITEM));
+                    use(helper, crew.player(), breaker);
                     expect(helper, TownPower.get(server).powered(), "the fuse should power the town");
                     expect(
                             helper,

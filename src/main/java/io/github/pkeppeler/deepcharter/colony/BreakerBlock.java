@@ -58,18 +58,24 @@ final class BreakerBlock extends KitFacingBlock {
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer) {
             TownPower power = TownPower.get(serverPlayer.level().getServer());
+            // A fuse in the pack goes in without being in the hand: the box puts it in whatever slot is free.
+            ItemStack carried = carriedFuse(serverPlayer);
             if (!power.isReadable()) {
                 say(serverPlayer, TerminalRefusal.STATE_UNREADABLE.message());
+            } else if (power.powered()) {
+                say(serverPlayer, Component.translatable("message.deepcharter.power.on"));
+            } else if (carried.isEmpty()) {
+                say(serverPlayer, Component.translatable("message.deepcharter.power.no_fuse"));
             } else {
-                say(
-                        serverPlayer,
-                        Component.translatable(
-                                power.powered()
-                                        ? "message.deepcharter.power.on"
-                                        : "message.deepcharter.power.no_fuse"));
+                insert(serverPlayer, carried, state, pos);
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static ItemStack carriedFuse(ServerPlayer player) {
+        int slot = player.getInventory().findSlotMatchingItem(new ItemStack(TownFuse.ITEM));
+        return slot < 0 ? ItemStack.EMPTY : player.getInventory().getItem(slot);
     }
 
     private static void insert(ServerPlayer player, ItemStack fuse, BlockState state, BlockPos pos) {

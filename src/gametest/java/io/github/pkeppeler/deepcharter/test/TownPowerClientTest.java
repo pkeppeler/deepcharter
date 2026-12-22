@@ -146,11 +146,15 @@ public class TownPowerClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "every switched block of the town " + (lit ? "lit" : "out"),
-                client -> singleplayer
+                () -> singleplayer
                         .getServer()
                         .computeOnServer(server -> Colony.placed(server).isPresent()
                                 && dark(server)
-                                        == (lit ? 0 : lights(server).lights().size())));
+                                        == (lit ? 0 : lights(server).lights().size())),
+                () -> singleplayer
+                        .getServer()
+                        .computeOnServer(server ->
+                                dark(server) + " of " + lights(server).lights().size() + " out"));
     }
 
     private static ColonyLayout.Power lights(MinecraftServer server) {
