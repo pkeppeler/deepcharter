@@ -172,7 +172,7 @@ Planned ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), [SPEC.md
 - **The lit contract terminal is the lure.** A new hand's first sight is dark, with one machine lit: the one that signs them up. It is the Company's light and the Company's welcome, a counterfeit of both (section 3). The lamps that come on one by one down the road come on only for someone who has signed.
 - **The Haul Road** runs west from Prosperity to the road head. Its stops are in [SPEC.md section 3](SPEC.md#3-world).
 - **It hints and never explains.** Lunches laid out, lamps left behind, everyone gone at once. No bodies. No text on the road says why, and nothing there names the Night Shift for the player.
-- **The dark town.** Every Company lamp is out. The one light is the chapel candle, which was never the Company's, and nobody comments on it (section 6). The charter brings the Company's lights back itself, with a fuse at the west gate.
+- **The dark town.** Every Company lamp is out but one, an emergency lamp in the Continuity Office, the Company's own room for getting staff back to work. The only other light is the chapel candle, which was never the Company's, and nobody comments on it (section 6). The charter brings the Company's lights back itself, with a fuse at the west gate.
 - **Hal** is the voice on the radio of the first pod a player boards (section 9).
 
 ## 9. Cast

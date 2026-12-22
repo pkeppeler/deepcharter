@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PodLoads;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
@@ -91,6 +92,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             for (Chassis chassis : Chassis.drawn()) {
                 seatAndCheck(context, singleplayer, chassis);
             }

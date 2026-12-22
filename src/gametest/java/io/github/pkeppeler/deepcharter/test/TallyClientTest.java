@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest.HudShot;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +51,7 @@ public class TallyClientTest implements FabricClientGameTest {
         boolean shadows =
                 context.computeOnClient(client -> client.options.entityShadows().get());
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             TestServerContext server = singleplayer.getServer();
             // The renderer extracts a shadow only when the player's option has entity shadows on.
             context.runOnClient(client -> client.options.entityShadows().set(true));

@@ -8,9 +8,11 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
@@ -36,11 +38,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -84,6 +88,15 @@ import net.minecraft.world.phys.Vec3;
 public class TownPowerTest {
     private static final BlockPos BREAKER = new BlockPos(1, 1, 1);
     private static final BlockPos RACK = new BlockPos(3, 1, 1);
+    /** The office's emergency lamp from the pad's centre, as tools/colony/town.py places it. */
+    private static final BlockPos EMERGENCY_LAMP = new BlockPos(15, 4, -2);
+
+    private static final Set<Block> SWITCHED = Set.of(
+            ColonyKit.WALL_LAMP,
+            ColonyKit.FLOODLIGHT,
+            ColonyKit.FURNACE_HATCH,
+            ColonyKit.GAUGE_PANEL,
+            ColonyBlocks.COMPANY_LAMP);
 
     @GameTest
     public void theFuseFromTheBoxPowersTheTownOnce(GameTestHelper helper) {
@@ -410,6 +423,22 @@ public class TownPowerTest {
         helper.succeed();
     }
 
+    /** Every lit block of the kinds the town's power switches, on the colony's pad. */
+    private static List<BlockPos> burning(ServerLevel level, ColonySite.Placed colony) {
+        int half = ColonyTuning.DEFAULT.padSize() / 2;
+        BlockPos centre = colony.center();
+        List<BlockPos> burning = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                centre.offset(-half, 1, -half),
+                centre.offset(half - 1, ColonyTuning.DEFAULT.clearHeight(), half - 1))) {
+            BlockState state = level.getBlockState(pos);
+            if (SWITCHED.contains(state.getBlock()) && state.getValue(TextureProperties.ACTIVE)) {
+                burning.add(pos.immutable());
+            }
+        }
+        return burning;
+    }
+
     private static int powerOnTold(TransmissionData data, CharterId charter) {
         return (int) data.progress(charter).fired().stream()
                 .filter(id -> id.getPath().equals("t02"))
@@ -444,9 +473,13 @@ public class TownPowerTest {
         helper.succeed();
     }
 
-    /** The layout's switched blocks are the ones the colony builds, and every one is out while there is no power. */
+    /**
+     * The layout's switched blocks are the ones the colony builds, and every one is out while there is no power. Of
+     * all the town's lamps and panels one is lit: the Continuity Office's emergency lamp (#2223), which is on no
+     * switched list, so the fuse and a chunk drawn again, as after a restart, leave it alone.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
-    public void theNewColonyIsDarkButForTheChapelCandle(GameTestHelper helper) {
+    public void theNewColonyIsDarkButForTheChapelCandleAndTheOfficeLamp(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         ColonySite.Placed colony = Colony.placed(level.getServer())
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
@@ -471,6 +504,20 @@ public class TownPowerTest {
                 }
                 expect(helper, state.getLightEmission() == 0, "%s", pos.toShortString() + " should give no light");
             }
+            BlockPos lamp = colony.center().offset(EMERGENCY_LAMP);
+            List<BlockPos> burning = burning(level, colony);
+            expect(
+                    helper,
+                    burning.equals(List.of(lamp)),
+                    "with no power only the office lamp at %s is lit, got %s",
+                    lamp.toShortString(),
+                    burning);
+            ChunkPos chunk = ChunkPos.containing(lamp);
+            TownLights.drawChunk(level.getServer(), chunk, TownPowers.on());
+            boolean throughTheFuse = burning(level, colony).contains(lamp);
+            TownLights.drawChunk(level.getServer(), chunk, new TownPower());
+            expect(helper, throughTheFuse, "the office lamp stays lit when the power goes on");
+            expect(helper, burning(level, colony).equals(List.of(lamp)), "and when the chunk is drawn dark again");
             BlockState candle = level.getBlockState(TestColony.anchor(colony, ColonyAnchor.CHAPEL_CANDLE));
             expect(helper, candle.getLightEmission() > 0, "%s", "the chapel candle burns with no power, got " + candle);
             BlockState contract = level.getBlockState(TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL));

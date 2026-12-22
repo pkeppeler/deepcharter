@@ -5,8 +5,11 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +20,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.config.PrepareSpawnTask;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -128,11 +133,24 @@ public final class MockPlayers {
             throw new IllegalStateException("MockPlayers.join must run on the server thread");
         }
         GameProfile profile = new GameProfile(id, name);
+        return connect(server, profile, ownerDone, loaded, (connection, cookie) -> {
+            ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
+            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            return player;
+        });
+    }
+
+    /** Puts the player {@code place} makes of a new connection on the server, and keeps them ticked. */
+    private static MockPlayer connect(
+            MinecraftServer server,
+            GameProfile profile,
+            BooleanSupplier ownerDone,
+            boolean loaded,
+            BiFunction<Connection, CommonListenerCookie, ServerPlayer> place) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-        ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
-        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        ServerPlayer player = place.apply(connection, cookie);
         MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone);
         if (loaded) {
             mock.markLoaded();
@@ -147,6 +165,26 @@ public final class MockPlayers {
      */
     public static MockPlayer joinUnloaded(GameTestHelper helper, String name) {
         return joinInStructure(helper, name, UUID.randomUUID(), false);
+    }
+
+    /**
+     * A player who has never been on the server, joining as vanilla's configuration phase joins one: {@code
+     * PrepareSpawnTask} finds their place when this is called, on this tick, and loads it over the next ticks. Poll the
+     * answer until it holds the mock, which is owned by the test.
+     */
+    public static Supplier<Optional<MockPlayer>> arrive(GameTestHelper helper, String name) {
+        GameTestInfo info = testInfo(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        PrepareSpawnTask task = new PrepareSpawnTask(server, new NameAndId(profile));
+        task.start(packet -> {});
+        return () -> {
+            task.keepAlive();
+            if (!task.tick()) {
+                return Optional.empty();
+            }
+            return Optional.of(connect(server, profile, info::isDone, true, task::spawnPlayer));
+        };
     }
 
     // GameTestHelper has no public accessor for its test, and this is the only way to know when it ends.

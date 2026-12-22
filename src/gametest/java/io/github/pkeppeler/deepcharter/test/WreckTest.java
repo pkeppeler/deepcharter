@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -28,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.SecondSeat;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
@@ -1142,19 +1144,87 @@ public class WreckTest {
             }
             respawned[0] = respawn(player);
             afterRespawnTick(helper, cleanup, () -> {
-                if (!near(respawned[0].position(), office.pos())) {
-                    throw failure(
-                            helper,
-                            "the crew should respawn at the office %s, respawned at %s",
-                            office.pos().toShortString(),
-                            respawned[0].position());
-                }
+                expectAtTheOffice(helper, respawned[0], office);
                 if (!bed.equals(respawned[0].getRespawnConfig())) {
                     throw failure(
                             helper,
                             "the redirect changes no player data: the bed should still be set, but the respawn point"
                                     + " is %s",
                             respawned[0].getRespawnConfig());
+                }
+            });
+        } catch (RuntimeException e) {
+            cleanup.run();
+            throw e;
+        }
+    }
+
+    /** Fails unless {@code player} is on an office spot, facing its door. */
+    private static void expectAtTheOffice(GameTestHelper helper, ServerPlayer player, GlobalPos office) {
+        if (!ColonySpawns.atSpot(office.pos(), player.position())) {
+            throw failure(
+                    helper,
+                    "the crew should respawn at the office %s, respawned at %s",
+                    office.pos().toShortString(),
+                    player.position());
+        }
+        if (player.getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
+            throw failure(helper, "the crew should face the office door, faces %s", player.getYRot());
+        }
+    }
+
+    /** Two who share a pod come back on two spots: from one, each would see only the inside of the other's head. */
+    @GameTest
+    public void aCrewOfTwoWakesOnTwoSpotsInTheOffice(GameTestHelper helper) {
+        GlobalPos office = Colony.respawnPoint(server(helper))
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        PodEntity pod = spawnOnFloor(helper);
+        SecondSeat.add(pod);
+        MockPlayer pilot = joinLoaded(helper, "wreck-pair-pilot", pod.position());
+        MockPlayer rider = joinLoaded(helper, "wreck-pair-rider", pod.position());
+        RespawnConfig bed = bedConfig(helper);
+        ServerPlayer[] respawned = {null, null};
+        Runnable cleanup = () -> {
+            pilot.leave();
+            rider.leave();
+            pod.discard();
+            clearBed(helper);
+            clearFloor(helper);
+        };
+        try {
+            for (MockPlayer mock : List.of(pilot, rider)) {
+                mock.player().setGameMode(GameType.SURVIVAL);
+                if (!mock.player().startRiding(pod, true, false)) {
+                    throw failure(
+                            helper, "%s could not board the pod", mock.player().getScoreboardName());
+                }
+            }
+            // One comes back through the spawn and one from a bed, so both ways to a spot are in the crew.
+            rider.player().setRespawnPosition(bed, false);
+            wreck(pod);
+            // The game test server moved the world spawn: put it back in the office while the pilot respawns.
+            MinecraftServer server = server(helper);
+            LevelData.RespawnData moved = server.getRespawnData();
+            server.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, office.pos(), 0f, 0f));
+            try {
+                respawned[0] = respawn(pilot.player());
+            } finally {
+                server.setRespawnData(moved);
+            }
+            Vec3 woke = respawned[0].position();
+            respawned[1] = respawn(rider.player());
+            afterRespawnTick(helper, cleanup, () -> {
+                for (ServerPlayer player : respawned) {
+                    if (!ColonySpawns.atSpot(office.pos(), player.position())) {
+                        throw failure(helper, "the crew should wake in the office, one is at %s", player.position());
+                    }
+                }
+                if (respawned[0].blockPosition().equals(respawned[1].blockPosition())) {
+                    throw failure(helper, "two crew wake in one block: %s", respawned[0].position());
+                }
+                if (!respawned[0].position().equals(woke)) {
+                    throw failure(
+                            helper, "the spot the respawn gave was left: %s, then %s", woke, respawned[0].position());
                 }
             });
         } catch (RuntimeException e) {
@@ -1182,13 +1252,7 @@ public class WreckTest {
             wreck(pod);
             respawned[0] = respawn(mock.player());
             afterRespawnTick(helper, cleanup, () -> {
-                if (!near(respawned[0].position(), office.pos())) {
-                    throw failure(
-                            helper,
-                            "the crew should respawn at the office %s, respawned at %s",
-                            office.pos().toShortString(),
-                            respawned[0].position());
-                }
+                expectAtTheOffice(helper, respawned[0], office);
                 if (respawned[0].getRespawnConfig() != null) {
                     throw failure(
                             helper,
