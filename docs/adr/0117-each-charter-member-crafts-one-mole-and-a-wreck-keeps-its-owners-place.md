@@ -4,6 +4,8 @@ status: accepted
 
 # Each charter member crafts one Mole, and a wreck keeps its owner's place
 
+*Partly superseded by [ADR 0200](0200-no-craft-stands-before-the-first-upgrade.md) (#2193): a Mole is issued to each player, not assembled from four crafted parts, and no founding Mole is repaired (#2196). One place a player and every wreck rule stand, and so does ADR 0104. Decided 2026-12-22 and not built yet: until its issue lands, the build still does what this ADR says.*
+
 Amended 2026-11-30 (#1805): the field repair kit (#1608) is closed as not planned. A wreck is not repaired where it lies; recovery is fetching it home, by a crewmate's tow or the rescue tug (#1627). The lines below that name the field kit, as a way to restore a wreck and as later counterplay, no longer apply.
 
 Amended 2026-12-06 (#1951): `assemble_mole` may take one argument, the UUID of an online crewmate on the presser's roster who holds no place, and then fills that crewmate's place with the parts from the presser's pack; without it, it fills the presser's own. The rule of one Mole a player is unchanged. The lines below that say the action takes no arguments and fills the pressing player's place describe the action without that argument.

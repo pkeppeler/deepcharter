@@ -12,6 +12,10 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 - **Visibility** follows the spec: the current chapter in full, the next chapter's title and Directives, everything further CLASSIFIED.
 - **Spec sheets** (the first time something is bought or crafted) use plain technical language on Company letterhead and carry no story, for example: *"PAD, PAIRED. Power cost rises with depth and mass. Carries players and pods with empty cargo bays. Mined materials cannot be transported."*
 
+## The handbook after the opening redesign
+
+Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md section 5](../SPEC.md#5-employee-handbook-and-teaching-the-rules)). The handbook stops teaching: it opens nearly empty and gains a page after the player does the thing the page covers, so it reads as the Company writing up what you have already done. One objective line on screen says what is next, and Hal talks you through it on the radio. The voice, margin notes and revisions do not change. The chapter text below is what ships today; #2202 and the issues that remove the crafted steps rewrite it.
+
 ## Front matter (Rev. 1)
 
 **Cover**

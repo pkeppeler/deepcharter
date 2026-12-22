@@ -156,20 +156,30 @@ Dates are Colony Years (CY). Now is CY 61.
 
 ## 8. Prosperity
 
-- **The town:** 400 bunks, all made up. The pay office, with stacks of uncollected pay stubs. The company store. The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
-- **Terminals:** fuel, ore processor, upgrades and the rest come back one by one as the charters repair them. The contract terminal never went dark: the only machine in town that never broke is the one that signs you up. (This is why a new charter can sign and get its handbook before anything is repaired.)
+- **The town:** 400 bunks, all made up. The pay office, with stacks of uncollected pay stubs (planned, #2205: it wakes as the Company Store). The company store. The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
+- **Terminals:** fuel, ore processor, upgrades and the rest come back one by one as the charters repair them. The contract terminal never went dark: the only machine that never broke is the one that signs you up. (This is why a new charter can sign and get its handbook before anything is repaired.) Planned (#2193): the other buildings wake by fuse, not by repair, and the lit terminal a new hand signs at stands at the road head.
 - **The Conduit** starts at the ore processor. It is an undiggable pipe stencilled COMPANY CONDUIT — DO NOT BREACH, at the same coordinates in every layer. It is a landmark through the whole game, and it ends in the Furnace.
 - **The Founder statue** stands in the square (section 4).
 - **The Continuity Office** is the colony's respawn point. *"Accidents happen! The Continuity Plan returns you to work at no cost to you."*
 - **The chapel** is small, with no denomination and one candle. It is never explained.
-- **The hangar** holds the founding Mole, MOLE-0001.
+- **The hangar** holds the founding Mole, MOLE-0001. (Planned, #2196: every player is issued a Mole, so no charter has to repair this one.)
 - **The records board** (proposal): a *Continuity Events* column (deaths), and after the finale, each charter's entry shows a lamp (renounced) or a bronze mask (Chairman).
+
+### The opening: the Haul Road and the dark town
+
+Planned ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), [SPEC.md section 4](SPEC.md#4-core-loop-and-progression)); not built.
+
+- **The lit contract terminal is the lure.** A new hand's first sight is dark, with one machine lit: the one that signs them up. It is the Company's light and the Company's welcome, a counterfeit of both (section 3). The lamps that come on one by one down the road come on only for someone who has signed.
+- **The Haul Road** runs west from Prosperity to the road head. On it: a broken-down hauler with a lamp, a fuel can and a fuse; a dead dig site with a row of parked Moles, and an old shaft over a vein.
+- **It hints and never explains.** Lunches laid out, lamps left behind, everyone gone at once. No bodies. No text on the road says why, and nothing there names the Night Shift for the player.
+- **The dark town.** Every Company lamp is out. The one light is the chapel candle, which was never the Company's, and nobody comments on it (section 6). The charter brings the Company's lights back itself, with a fuse at the west gate.
+- **Hal** is the voice on the radio of the first pod a player boards (section 9).
 
 ## 9. Cast
 
 - **Joy, Personnel** (acts 1–2). Every cheerful message and every bonus is one of her pre-recorded templates, with the system filling in your name. In act 2 the templates misfire. In the Lattice you hear **Template 0**, the one she recorded for herself. She is gone; her voice greets you at Head Office anyway.
 - **H. Colom, the Chairman** (act 3 and the finale). Augustin Fell under the mask. Victorian gravitas, treats you as his property, ridiculous underneath. His corporate words curdle as he talks: *"…consumed. Concluded."*
-- **Hal Brennan, MOLE-0117.** A friendly old hand who gives tips and retires on Friday after "twenty-two years." His last Friday was the Night Shift, when he went down after his wife's convoy. He is Retained, still on the radio under his pod's call sign though the pod lies in layer 4, and he doesn't know. In layer 4 you find his Mole, its last log entry dated that Friday.
+- **Hal Brennan, MOLE-0117.** A friendly old hand who gives tips and retires on Friday after "twenty-two years." His last Friday was the Night Shift, when he went down after his wife's convoy. He is Retained, still on the radio under his pod's call sign though the pod lies in layer 4, and he doesn't know. Planned (#2203): he is the voice on the first pod's radio from the first boarding and guides the new hand through driving, drilling, the vein, flying out and the dark town, so that finding his Mole lands. Nobody, Company or margin note, says he is dead. In layer 4 you find his Mole, its last log entry dated that Friday.
 - **Ines and Tomas Kell, the Prospector.** Ines's relay begs Tomas to turn his lamp on; her last Note is in the Hollows: *"It's quiet here. I'm going to stay a little."* The lampless figure on layer 2's rail line might be Tomas. The game never confirms it.
 - **The Badger's crew.** Abe Pell, Sonny Orrin and Kit Dace, three drillers who quit in CY 20 and walked down into the Hollows. Their wreck has grown into a shrine.
 - **Convoy Nine.** The drowned procession in layer 4, led by Captain Mags Okoro, Hal's wife, in HAULER-0009. Their beacons loop an original miners' hymn, their lamps are still lit under the water, and their faces through the glass are peaceful. *"Water's warm. Doesn't feel like drowning. Feels like being held."*
@@ -195,9 +205,9 @@ Altimeter tricks are presentation only; the real depth is always what the game u
 Zones: **Topsoil Claims → Stone Benches → Deep Claim.**
 
 - Hand-dug first-generation shafts, lunch pails, candle niches with stubs and prayer cards. The Conduit's casing runs down beside the colony.
-- Personnel pays milestone bonuses. Hal's first transmission: *"Somebody on the line."*
+- Personnel pays milestone bonuses. Hal is heard here (T08); planned (#2203), he has already been on the pod radio since the first boarding.
 - Near the floor, a two-second fragment: *"…don't look at the walls when it goes quiet…"*
-- Story beats: the bootstrap, the colony's first repairs, a world that feels merely abandoned.
+- Story beats: the opening (the bootstrap today), the colony waking, a world that feels merely abandoned.
 
 ### 2 · The Old Workings (scar tissue)
 
