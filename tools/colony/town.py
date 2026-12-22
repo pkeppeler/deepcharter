@@ -524,6 +524,9 @@ def pay_office(doors: list[Door]) -> Piece:
     walls = parts.cabin(p, -14, 14, -6, 22, 5, {"north": (-8,), "south": (-10,), "west": (18,), "east": (18,)}, dark("pay_office"))
     north = walls["north"]
     doors.append(Door("pay office", parts.door(p, north, -12), "north"))
+    # Shut until the Pay Office's fuse is in (SITES): TownLights takes the shutter away then.
+    for cell in SITES["pay_office"]["door"]:
+        p.set(*cell, state("shutter", facing="north"))
     p.fill(-13, 1, 17, -8, 1, 17, state("riveted_plate"))
     p.fill(-13, 2, 17, -8, 2, 17, state("grating"))
     for x in (-13, -11, -9, -7):
@@ -637,11 +640,12 @@ SWITCHED = ("deepcharter:wall_lamp", "deepcharter:floodlight", "deepcharter:furn
 
 
 def site_cells() -> set[tuple[int, int, int]]:
-    """The cells a site's own parts stand in, which no piece may fill: the breaker, the doorway and both halves of the terminal."""
+    """The cells a site's runtime parts stand in, which no piece may fill: the breaker and both halves of the terminal. (The
+    building's own piece fills its doorway with the shutter.)"""
     cells = set()
     for site in SITES.values():
         x, y, z = site["terminal"]
-        cells |= {site["breaker"], *site["door"], (x, y, z), (x, y + 1, z)}
+        cells |= {site["breaker"], (x, y, z), (x, y + 1, z)}
     return cells
 
 
