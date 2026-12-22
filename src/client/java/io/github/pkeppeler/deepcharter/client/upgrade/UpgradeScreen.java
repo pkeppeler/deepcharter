@@ -426,8 +426,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     /**
-     * A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195), with the first
-     * of {@code suffixes} that leaves them room, or none of them.
+     * A tier for sale that the account cannot pay for: its price and what is missing, on the row (#2195), with the
+     * first of {@code suffixes} that leaves them room, or none of them.
      */
     private Row shortRow(
             int tier, long price, long missing, List<Component> suffixes, List<Component> tips, int tierWidth) {
