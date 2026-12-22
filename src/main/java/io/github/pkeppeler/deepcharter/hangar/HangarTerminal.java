@@ -447,8 +447,8 @@ public final class HangarTerminal {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.
-        if (Wrecks.packHasNoRecipient(
-                server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player))) {
+        Optional<UUID> holder = data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player);
+        if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
             return refuse("pack_owner_away");
         }
         for (ComponentTrack track : ComponentTrack.values()) {
@@ -461,7 +461,7 @@ public final class HangarTerminal {
                                     wreck.getZ(),
                                     ComponentItems.stackOf(track, label))));
         }
-        handBackPack(server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player));
+        handBackPack(server, wreck, holder);
         Wrecks.salvage(context.player(), wreck);
         // What a strongbox kept (its pod had no owner when it went down, #1878) goes with the hold, to the scrapper.
         for (ItemStack kept : PodStrongbox.takeAll(wreck)) {
@@ -525,13 +525,14 @@ public final class HangarTerminal {
         }
         ARMED.remove(player.getUUID());
         long cost = HangarTuning.DEFAULT.writeOffCost();
-        Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
-        data.get().release(held.get().pod());
-        data.get().forgetIssue(player.getUUID());
+        // The debt first: a refused one then leaves the wreck as it was.
         Optional<CharterRefusal> refusal = Charters.borrow(server, charter.id(), cost);
         if (refusal.isPresent()) {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
+        Hangar.destroyWreck(server, data.get(), held.get().pod(), player.getUUID());
+        data.get().release(held.get().pod());
+        data.get().forgetIssue(player.getUUID());
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
         DebtNotices.tellBorrowed(server, player, charter, "write_off");
         // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
@@ -732,8 +733,8 @@ public final class HangarTerminal {
                     oreName(catalyst.get()));
         }
         // A restore ends the wreck: a pack stack goes to its pilot or the holder, so wait for one of them.
-        if (Wrecks.packHasNoRecipient(
-                server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player))) {
+        Optional<UUID> holder = data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player);
+        if (Wrecks.packHasNoRecipient(server, wreck, holder)) {
             return refuse("pack_owner_away");
         }
         try {
@@ -751,7 +752,7 @@ public final class HangarTerminal {
                 wreck.setCustomName(null);
             }
         }
-        handBackPack(server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player));
+        handBackPack(server, wreck, holder);
         catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
         if (onDebt) {
             buyOnDebt(server, player, charter, cost.money(), "restore");

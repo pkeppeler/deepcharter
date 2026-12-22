@@ -63,13 +63,13 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 >
 > *Margin, beside the ore processor:* Put your ear to the processor. Refineries don't sound like that. —R.
 
-### 3. Meet the Mole (repairing the founding pod)
+### 3. Meet the Mole (the issued pod)
 
-> In the hangar you'll find the Mole, the first pod Prosperity ever put to work. She needs a little love before she flies again. Each repair the hangar lists brings her closer. (If another charter has already repaired her, build your own: a tread assembly, a rotor hub, a drill head and a fuel injector, crafted from iron, copper and redstone, make one Mole for each of us at the hangar console, at no fee. A wrecked Mole keeps its owner's place, so tow her home to restore her for $100 or scrap her. If you cannot bring her home, the console can write her off.)
+> The Company issues each of us one Mole, free. When you join a charter yours is put in the hangar bay, fuelled. (The first one ever issued here is MOLE-0001, the first pod Prosperity put to work.) A wrecked Mole keeps its owner's place, so tow her home and restore her for $100: it is by far the cheapest way back. Scrap her and a new bare one costs the same. If you will not bring her home, you can write her off at the console: $2,000 goes on the charter's debt, and a bare Mole arrives at once. An account that cannot pay for a restore or a tug puts that on the debt too, and half of every sale pays it off. Each pod wears its own paint, so you can tell yours from a crewmate's. Park one by the console and press PAINT POD to pick another: the first coat is free, each one after costs a little.
 >
-> *Directives (draft):* Repair the Mole. · Board the Mole.
+> *Directives (draft):* Get your Mole. · Board the Mole.
 >
-> *Margin:* MOLE-0001. She's carried more of us than the bunkhouse has. Be good to her. —R.
+> *Margin:* The Mole. She's carried more of us than the bunkhouse has. Be good to her. —R.
 
 ### 4. Fuel Is Life (fuel, driving, flying and drilling)
 
@@ -81,7 +81,7 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 ### 5. Every Sale Counts (selling and upgrading)
 
-> Ore is heavy, so the Mole is your hauler. Bring ore to the ore processor to sell it; every sale is credited to your charter's account. Spend your earnings at the upgrade terminal on better parts. All parts are licensed to your charter and carry a Company serial number. Ore gets richer the farther down you go!
+> Ore is heavy, so the Mole is your hauler. Bring ore to the ore processor to sell it; every sale is credited to your charter's account (half goes to any debt first). Spend your earnings at the upgrade terminal on better parts. All parts are licensed to your charter and carry a Company serial number. Ore gets richer the farther down you go!
 >
 > *Directives (draft):* Sell ore at the ore processor. · Buy a component at the upgrade terminal. · Install it in the Mole.
 >
@@ -89,9 +89,9 @@ Planned ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202), [SPEC.md
 
 ### 6. Seeing Below (the scanner)
 
-> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor, or keep them for their set. Stand a plinth on the colony's pad and place one of each of a layer's six finds on it, for good: the whole charter shares it, and a whole set pays a reward the handbook's Notes describe. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.
+> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. The upgrade terminal sells your first scanner as soon as you have a haul to sell, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor, or keep them for their set. Stand a plinth on the colony's pad and place one of each of a layer's six finds on it, for good: the whole charter shares it, and a whole set pays a reward the handbook's Notes describe. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.
 >
-> *Directives (draft):* Craft a scanner unit from iron, copper and redstone. · Install a scanner. · Find ore with the scanner.
+> *Directives (draft):* Buy a scanner at the upgrade terminal. · Find ore with the scanner.
 >
 > *Margin:* If a shape on the scanner moves, it isn't ore. —R.
 

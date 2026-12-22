@@ -9,7 +9,7 @@
   "key": {
     "E": "deepcharter:einsteinium",
     "P": "deepcharter:platinium",
-    "L": "deepcharter:lights_unit",
+    "L": "minecraft:lantern",
     "C": "deepcharter:cobaltium",
     "V": "deepcharter:fuel_valve"
   },

@@ -201,14 +201,20 @@ public final class PodComponents {
 
     /**
      * Server only: makes {@code owner} the owner of a registered pod, which keeps its serial and parts (#2196). A pod
-     * that is unregistered, unreadable or the owner's already is left alone.
+     * that is unregistered, unreadable or the owner's already is left alone. The hull keeps its share of the maximum:
+     * a part that counts for one charter and not the other would otherwise mend the pod on the way back.
      */
     public static void transfer(PodEntity pod, CharterId owner) {
         requireServer(pod);
-        registration(pod)
-                .filter(now -> !now.owner().equals(owner))
-                .ifPresent(now -> change(
-                        pod, state -> new State(Optional.of(new Registration(owner, now.serial())), state.parts())));
+        registration(pod).filter(now -> !now.owner().equals(owner)).ifPresent(now -> {
+            float hull = pod.hull();
+            float maxHull = PodStats.of(pod).maxHull();
+            change(pod, state -> new State(Optional.of(new Registration(owner, now.serial())), state.parts()));
+            // A wreck has no hull to keep, and stays one.
+            if (hull > 0f) {
+                pod.setHull(hull * PodStats.of(pod).maxHull() / maxHull);
+            }
+        });
     }
 
     /** Server only: marks the pod as the wreck that holds {@link Serials#FAMOUS_PROSPECTOR}, for {@link #registerLoreWreck}. */
@@ -265,9 +271,10 @@ public final class PodComponents {
     }
 
     /**
-     * As {@link #install}, and the part it replaces drops as an item at the pod. A crafted unit fits through it ({@code
-     * PartFitting}): the only part a unit replaces is a void one of another charter, which is not the fitter's to use
-     * up. A purchase trades its old part in instead (#1661), with a plain {@link #install}.
+     * As {@link #install}, and the part it replaces drops as an item at the pod. A tier 1 unit ({@code PartFitting})
+     * and a tier 1 purchase fit through it: the only part either replaces is a void one of another charter, which is
+     * not theirs to use up. A purchase over the charter's own part trades it in instead (#1661), with a plain {@link
+     * #install}.
      */
     public static Optional<PartLabel> installAndDropReplaced(PodEntity pod, ItemStack stack) {
         Optional<PartLabel> replaced = install(pod, stack);

@@ -139,13 +139,13 @@ public class MoleSlotTest {
     }
 
     /** Presses Write Off twice, as the console asks: the first arms it, the second files it. */
-    private static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
+    static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
         HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
     }
 
-    private static HangarData data(GameTestHelper helper) {
+    static HangarData data(GameTestHelper helper) {
         return HangarData.readable(server(helper)).orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
     }
 
@@ -575,7 +575,7 @@ public class MoleSlotTest {
     }
 
     /** Makes {@code crew} a member of the charter of {@code director}, so the two share a charter and an account. */
-    private static void joinCharter(GameTestHelper helper, MockPlayer director, MockPlayer crew) {
+    static void joinCharter(GameTestHelper helper, MockPlayer director, MockPlayer crew) {
         CharterId charter = charterOf(helper, director).id();
         expect(
                 helper,
@@ -691,7 +691,7 @@ public class MoleSlotTest {
                 }));
     }
 
-    private static void stash(PodEntity pod, UUID pilot, ItemStack stack) {
+    static void stash(PodEntity pod, UUID pilot, ItemStack stack) {
         Versioned.modifyOrThrow(pod, WreckRegistry.PACK, pack -> {
             List<WreckPack.Entry> entries = new ArrayList<>(pack.entries());
             entries.add(new WreckPack.Entry(pilot, stack));

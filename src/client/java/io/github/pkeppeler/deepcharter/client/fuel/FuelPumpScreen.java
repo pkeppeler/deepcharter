@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.fuel;
 
 import io.github.pkeppeler.deepcharter.charter.CharterView;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -255,20 +256,47 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     }
 
     /**
-     * The readouts the tip must not cover: the account line and the tank line, as they stand once the intro has
-     * typed out.
+     * Where the readout lines go: the account, what the charter owes under it while it owes (#2196), the tank and the
+     * coolant. Where they would reach the purchase row (a small GUI under a long risk notice), the account and the tank
+     * share a row and the rows close up.
      */
-    public List<AboutTip.Rect> tipReadouts() {
-        int step = font.lineHeight + CrtTuning.current().lineSpacing();
+    private record Rows(int account, int debt, int tank, int coolant, boolean shared) {}
+
+    private Rows rows() {
         int introLines = Math.max(
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size(), 1);
-        int account = contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight() + introLines * step + GAP;
-        int tank = account + font.lineHeight + GAP;
-        int coolant = tank + font.lineHeight + GAP;
-        return List.of(
-                new AboutTip.Rect(contentLeft(MARGIN), account, contentWidth(MARGIN), font.lineHeight),
-                new AboutTip.Rect(contentLeft(MARGIN), tank, contentWidth(MARGIN), font.lineHeight),
-                new AboutTip.Rect(contentLeft(MARGIN), coolant, contentWidth(MARGIN), font.lineHeight));
+        int intro = contentTop(MARGIN)
+                + font.lineHeight
+                + 14
+                + noticeHeight()
+                + introLines * (font.lineHeight + CrtTuning.current().lineSpacing());
+        int debtRows = AccountText.debtLine().isPresent() ? 1 : 0;
+        int step = font.lineHeight + GAP;
+        int account = intro + GAP;
+        int coolant = account + (2 + debtRows) * step;
+        int purchases = contentBottom(MARGIN) - 2 * BUTTON_HEIGHT - GAP;
+        if (coolant + font.lineHeight <= purchases) {
+            return new Rows(account, account + step, coolant - step, coolant, false);
+        }
+        int close = font.lineHeight + 1;
+        int top = intro + GAP / 2;
+        return new Rows(top, top + close, top, top + (1 + debtRows) * close, true);
+    }
+
+    /**
+     * The readouts the tip must not cover, as they stand once the intro has typed out: the account, the tank, the
+     * coolant and, while the charter owes, the debt.
+     */
+    public List<AboutTip.Rect> tipReadouts() {
+        Rows rows = rows();
+        List<AboutTip.Rect> readouts = new ArrayList<>(List.of(
+                new AboutTip.Rect(contentLeft(MARGIN), rows.account(), contentWidth(MARGIN), font.lineHeight),
+                new AboutTip.Rect(contentLeft(MARGIN), rows.tank(), contentWidth(MARGIN), font.lineHeight),
+                new AboutTip.Rect(contentLeft(MARGIN), rows.coolant(), contentWidth(MARGIN), font.lineHeight)));
+        if (AccountText.debtLine().isPresent()) {
+            readouts.add(new AboutTip.Rect(contentLeft(MARGIN), rows.debt(), contentWidth(MARGIN), font.lineHeight));
+        }
+        return readouts;
     }
 
     /** The coolant rack of the pod at the pump (#1666), or that it has no coolant system; nothing with no pod. */
@@ -305,26 +333,22 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 contentTop(MARGIN),
                 contentRight(MARGIN));
         TerminalNoticeLine.draw(graphics, font, view, contentLeft(MARGIN), contentTop(MARGIN), contentWidth(MARGIN));
-        int below = drawTypewriter(
+        drawTypewriter(
                 graphics,
                 typewriter,
                 contentLeft(MARGIN),
                 contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight(),
                 contentWidth(MARGIN));
         Optional<PodEntity> pod = pod();
-        int y = below + GAP;
-        CrtDraw.glowText(
-                graphics,
-                font,
-                ClientCharter.view()
-                        .map(charter -> Component.translatable(
-                                        "screen.deepcharter.terminal.account", Money.format(balance()))
-                                .getString())
-                        .orElse(""),
-                contentLeft(MARGIN),
-                y,
-                tuning.phosphorColor());
-        y += font.lineHeight + GAP;
+        Rows rows = rows();
+        String account = ClientCharter.view()
+                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", Money.format(balance()))
+                        .getString())
+                .orElse("");
+        CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), rows.account(), tuning.phosphorColor());
+        AccountText.debtLine()
+                .ifPresent(debt -> CrtDraw.glowText(
+                        graphics, font, debt.getString(), contentLeft(MARGIN), rows.debt(), tuning.phosphorColor()));
         String tank = pod.map(found -> Component.translatable(
                                 "screen.deepcharter.fuel_pump.tank",
                                 String.format(Locale.ROOT, "%.1f", FuelPump.litres(found)),
@@ -333,8 +357,9 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         .getString())
                 .orElseGet(() -> Component.translatable("screen.deepcharter.fuel_pump.no_pod")
                         .getString());
-        CrtDraw.glowText(graphics, font, tank, contentLeft(MARGIN), y, tuning.phosphorColor());
-        y += font.lineHeight + GAP;
+        int tankX = contentLeft(MARGIN) + (rows.shared() ? CrtText.width(font, account) + 3 * GAP : 0);
+        CrtDraw.glowText(graphics, font, tank, tankX, rows.tank(), tuning.phosphorColor());
+        int y = rows.coolant();
         CrtDraw.glowText(graphics, font, coolantLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
         coolantLineY = y;
         refreshButtons(pod);

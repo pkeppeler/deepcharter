@@ -76,21 +76,27 @@ public final class HangarData extends SavedData {
      * @param wrecked the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
      *                loading the pod
      * @param filed   the write-off an older build filed for it; empty in all data of this build
+     * @param serial  the pod's serial, so a line can name a pod that is not loaded; empty in older data
      */
-    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<Filed> filed) {
+    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<Filed> filed, Optional<String> serial) {
         private static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("player").forGetter(Slot::player),
                         UUIDUtil.CODEC.fieldOf("pod").forGetter(Slot::pod),
                         Codec.BOOL.fieldOf("wrecked").forGetter(Slot::wrecked),
                         Filed.CODEC.optionalFieldOf("write_off").forGetter(slot -> Optional.empty()),
-                        Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()))
+                        Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()),
+                        Codec.STRING.optionalFieldOf("serial").forGetter(Slot::serial))
                 .apply(
                         instance,
-                        (player, pod, wrecked, filed, due) -> new Slot(
-                                player, pod, wrecked, filed.or(() -> due.map(at -> new Filed(Optional.empty()))))));
+                        (player, pod, wrecked, filed, due, serial) -> new Slot(
+                                player,
+                                pod,
+                                wrecked,
+                                filed.or(() -> due.map(at -> new Filed(Optional.empty()))),
+                                serial)));
 
         Slot withWrecked(boolean now) {
-            return new Slot(player, pod, now, filed);
+            return new Slot(player, pod, now, filed, serial);
         }
     }
 
@@ -246,8 +252,8 @@ public final class HangarData extends SavedData {
             return new State(derelict, founder, founded, held, moles, condemned, false, tugs, issued, writers);
         }
 
-        private State withCondemned(List<UUID> now) {
-            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs, issued, writers);
+        private State withCondemned(List<UUID> now, List<Writer> by) {
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs, issued, by);
         }
 
         private State withTugs(List<Tug> now) {
@@ -260,16 +266,26 @@ public final class HangarData extends SavedData {
                     derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, tugs, now, writers);
         }
 
-        private State withWriters(List<Writer> now) {
-            return new State(
-                    derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, tugs, issued, now);
-        }
-
         /** With {@code player} recorded as issued. */
         private State issuedTo(UUID player) {
             Set<UUID> all = new LinkedHashSet<>(issued);
             all.add(player);
             return withIssued(List.copyOf(all));
+        }
+
+        /** With the wreck {@code pod} condemned, written off by {@code writer}. */
+        private State condemning(UUID pod, UUID writer) {
+            List<UUID> wrecks = new ArrayList<>(condemned);
+            wrecks.add(pod);
+            List<Writer> by = new ArrayList<>(writers);
+            by.add(new Writer(pod, writer));
+            return withCondemned(wrecks, by);
+        }
+
+        /** With the place that {@code pod} holds free. */
+        private State withoutPlaceOf(UUID pod) {
+            return withMoles(
+                    moles.stream().filter(slot -> !slot.pod().equals(pod)).toList());
         }
 
         /** With {@code player} due a free Mole again. */
@@ -288,15 +304,8 @@ public final class HangarData extends SavedData {
                 if (slot.filed().isEmpty() || !slot.wrecked()) {
                     continue;
                 }
-                List<UUID> condemnedNow = new ArrayList<>(state.condemned);
-                condemnedNow.add(slot.pod());
-                List<Writer> writersNow = new ArrayList<>(state.writers);
-                writersNow.add(new Writer(slot.pod(), slot.player()));
-                state = state.withCondemned(condemnedNow)
-                        .withWriters(writersNow)
-                        .withMoles(state.moles.stream()
-                                .filter(other -> !other.pod().equals(slot.pod()))
-                                .toList())
+                state = state.condemning(slot.pod(), slot.player())
+                        .withoutPlaceOf(slot.pod())
                         .notIssuedTo(slot.player());
             }
             return state;
@@ -424,13 +433,13 @@ public final class HangarData extends SavedData {
      * Gives {@code player} their one place, held by {@code pod}. A player with a place already, or a pod that holds
      * one, throws.
      */
-    void claim(UUID player, UUID pod, boolean wrecked) {
+    void claim(UUID player, UUID pod, boolean wrecked, Optional<String> serial) {
         if (slotOf(player).isPresent() || slotHolding(pod).isPresent()) {
             throw new IllegalStateException("player " + player + " or pod " + pod + " holds a Mole place already");
         }
         change(old -> {
             List<Slot> moles = new ArrayList<>(old.moles());
-            moles.add(new Slot(player, pod, wrecked, Optional.empty()));
+            moles.add(new Slot(player, pod, wrecked, Optional.empty(), serial));
             return old.withMoles(moles).issuedTo(player);
         });
     }
@@ -474,8 +483,7 @@ public final class HangarData extends SavedData {
         if (slotHolding(pod).isEmpty()) {
             return;
         }
-        change(old -> old.withMoles(
-                old.moles().stream().filter(slot -> !slot.pod().equals(pod)).toList()));
+        change(old -> old.withoutPlaceOf(pod));
     }
 
     private void changeSlot(UUID pod, UnaryOperator<Slot> change) {
@@ -492,13 +500,7 @@ public final class HangarData extends SavedData {
         if (isCondemned(pod)) {
             return;
         }
-        change(old -> {
-            List<UUID> condemned = new ArrayList<>(old.condemned());
-            condemned.add(pod);
-            List<Writer> writers = new ArrayList<>(old.writers());
-            writers.add(new Writer(pod, writer));
-            return old.withCondemned(condemned).withWriters(writers);
-        });
+        change(old -> old.condemning(pod, writer));
     }
 
     boolean isCondemned(UUID pod) {
@@ -516,10 +518,9 @@ public final class HangarData extends SavedData {
     /** Forgets a condemned pod once it is destroyed. */
     void forgetCondemned(UUID pod) {
         if (isCondemned(pod)) {
-            change(old -> old.withCondemned(old.condemned().stream()
-                            .filter(id -> !id.equals(pod))
-                            .toList())
-                    .withWriters(old.writers().stream()
+            change(old -> old.withCondemned(
+                    old.condemned().stream().filter(id -> !id.equals(pod)).toList(),
+                    old.writers().stream()
                             .filter(writer -> !writer.pod().equals(pod))
                             .toList()));
         }

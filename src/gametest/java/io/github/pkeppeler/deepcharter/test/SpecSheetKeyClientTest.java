@@ -113,15 +113,15 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         CatalogueScene.openInventory(context);
         CataloguePanel panel = CatalogueScene.panel(context);
         CatalogueScene.clearSearch(context, panel);
-        Item drill = TerminalParts.PUMP_MOTOR;
+        Item motor = TerminalParts.PUMP_MOTOR;
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         int perPage = layout.shelf().perPage();
-        int index = CatalogueScene.indexOf(context, panel, drill);
+        int index = CatalogueScene.indexOf(context, panel, motor);
         CatalogueScene.showPage(context, panel, perPage, index / perPage);
         CatalogueScene.hover(context, CatalogueScene.gridCell(layout, index % perPage));
-        pressTheKeyAndSeeTheSheetOverTheCatalogue(context, panel, drill, false, "a hovered catalogue cell");
+        pressTheKeyAndSeeTheSheetOverTheCatalogue(context, panel, motor, false, "a hovered catalogue cell");
 
-        theHeldKeyKeepsTheSheet(context, () -> context.computeOnClient(client -> panel.sheetItem() == drill));
+        theHeldKeyKeepsTheSheet(context, () -> context.computeOnClient(client -> panel.sheetItem() == motor));
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         ClientWait.until(context, "the held key's sheet put away", client -> panel.sheetItem() == null);
 
@@ -275,25 +275,25 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
      */
     private static void overAChest(ClientGameTestContext context, TestSingleplayerContext singleplayer, Item latest) {
         // An item the fixtures teach recipes of, for the RECIPES link.
-        Item drill = TerminalParts.PUMP_MOTOR;
-        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(drill)));
+        Item motor = TerminalParts.PUMP_MOTOR;
+        ContainerScreen chest = CatalogueScene.openChest(context, singleplayer, List.of(new ItemStack(motor)));
         CatalogueScene.hover(
                 context,
                 CatalogueScene.slotCell(
-                        context, chest, slot -> slot.hasItem() && slot.getItem().is(drill)));
-        pressTheKeyAndSeeTheSheetOverTheScreen(context, chest, drill, false, "a hovered chest slot");
+                        context, chest, slot -> slot.hasItem() && slot.getItem().is(motor)));
+        pressTheKeyAndSeeTheSheetOverTheScreen(context, chest, motor, false, "a hovered chest slot");
         require(
                 context.computeOnClient(client -> ClientSession.player(client).containerMenu instanceof ChestMenu),
                 "the chest's menu stays open under the sheet");
 
         Rect drillSlot = CatalogueScene.slotCell(
-                context, chest, slot -> slot.hasItem() && slot.getItem().is(drill));
+                context, chest, slot -> slot.hasItem() && slot.getItem().is(motor));
         CatalogueScene.hover(context, drillSlot);
         theHeldKeyKeepsTheSheet(
                 context,
                 () -> context.computeOnClient(
-                        client -> client.gui.screen() instanceof SpecSheetScreen sheet && sheetShows(sheet, drill)));
-        theRecipesLinkShowsTheRecipesOverTheChest(context, chest, drill);
+                        client -> client.gui.screen() instanceof SpecSheetScreen sheet && sheetShows(sheet, motor)));
+        theRecipesLinkShowsTheRecipesOverTheChest(context, chest, motor);
 
         Container pack = slotsOfThePlayer(context);
         CatalogueScene.hover(

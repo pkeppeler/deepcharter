@@ -9,7 +9,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +41,9 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 
 /** Opens the inventory and finds and hovers the parts catalogue's cells, for the catalogue's client test and its evidence scenario. */
 public final class CatalogueScene {
+    /** The recipe iron and copper teach that these tests look up: a colony spare's, which needs the 3 by 3 grid. */
+    public static final Item TAUGHT = TerminalParts.PUMP_MOTOR;
+
     /** A small chest: three rows of nine. */
     private static final int CHEST_SLOTS = 27;
     /** An item icon, and so a slot's hit area. */
@@ -56,11 +59,11 @@ public final class CatalogueScene {
     }
 
     /**
-     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the scanner unit's recipe from what
-     * the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns the catalogue.
+     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the pump
+     * motor's recipe from what the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns
+     * the catalogue.
      */
-    public static CataloguePanel teachScannerRecipe(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    public static CataloguePanel teachMotorRecipe(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         ClientWait.until(context, "the player", client -> client.player != null && client.level != null);
         singleplayer.getServer().runCommand("give @p minecraft:iron_ingot 2");
         singleplayer.getServer().runCommand("give @p minecraft:copper_ingot 2");
@@ -73,10 +76,8 @@ public final class CatalogueScene {
         CataloguePanel panel = panel(context);
         ClientWait.until(
                 context,
-                "the scanner unit's recipe, taught by what the player holds",
-                client -> !panel.catalogue()
-                        .recipesFor(ScannerRegistry.SCANNER_UNIT)
-                        .isEmpty());
+                "the pump motor's recipe, taught by what the player holds",
+                client -> !panel.catalogue().recipesFor(TAUGHT).isEmpty());
         return panel;
     }
 
@@ -205,29 +206,30 @@ public final class CatalogueScene {
         });
     }
 
-    /** Opens the inventory with the recipe console showing: R on the scanner unit's cell once its recipe is taught. Returns the catalogue. */
+    /**
+     * Opens the inventory with the recipe console showing: R on the pump motor's cell once its recipe is taught.
+     * Returns the catalogue.
+     */
     public static CataloguePanel openRecipeConsole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = hoverScannerUnit(context, singleplayer);
+        CataloguePanel panel = hoverMotor(context, singleplayer);
         context.getInput().pressKey(InputConstants.KEY_R);
         ClientWait.until(context, "the recipe console", client -> panel.showsRecipePanel());
         return panel;
     }
 
     /**
-     * Opens the inventory once the scanner unit's recipe is taught, with an empty search, and hovers the scanner unit's cell on its page.
-     * Returns the catalogue.
+     * Opens the inventory once the pump motor's recipe is taught, with an empty search, and hovers the pump motor's
+     * cell on its page. Returns the catalogue.
      */
-    public static CataloguePanel hoverScannerUnit(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = teachScannerRecipe(context, singleplayer);
+    public static CataloguePanel hoverMotor(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        CataloguePanel panel = teachMotorRecipe(context, singleplayer);
         clearSearch(context, panel);
         ClientWait.until(
-                context,
-                "the scanner unit listed",
-                client -> panel.shownItems().contains(ScannerRegistry.SCANNER_UNIT));
+                context, "the pump motor listed", client -> panel.shownItems().contains(TAUGHT));
         CatalogueLayout layout = layout(context, panel);
         int perPage = layout.shelf().perPage();
-        int index = indexOf(context, panel, ScannerRegistry.SCANNER_UNIT);
+        int index = indexOf(context, panel, TAUGHT);
         showPage(context, panel, perPage, index / perPage);
         hover(context, gridCell(layout, index % perPage));
         return panel;

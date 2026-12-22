@@ -7,7 +7,6 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
@@ -206,21 +205,6 @@ public class SalvageBootstrapTest {
                 throw helper.assertionException(
                         "the yard holds %s crates beyond the colony pad, expected at least %s",
                         beyondThePad.size(), CRATES_BEYOND_THE_PAD / 2);
-            }
-            // #1945: six players' lots alone hold their six scanners, so the yard's own crates are left for the tier 1
-            // units and the crates nobody finds.
-            int players = SalvageLotsTest.playersCrates(level);
-            int lots = SalvageLotsTest.GROUP * SurfaceTuning.DEFAULT.lotCrates();
-            LOGGER.info(
-                    "[salvage] {} players' lots hold {} crates against their scanners' {}; the yard holds {} more",
-                    SalvageLotsTest.GROUP,
-                    lots,
-                    players,
-                    crates.size());
-            if (lots < players) {
-                throw helper.assertionException(
-                        "%s lots of %s crates fall short of the %s six players need for their scanners",
-                        SalvageLotsTest.GROUP, SurfaceTuning.DEFAULT.lotCrates(), players);
             }
             if (nearestOutside > 0) {
                 throw helper.assertionException(

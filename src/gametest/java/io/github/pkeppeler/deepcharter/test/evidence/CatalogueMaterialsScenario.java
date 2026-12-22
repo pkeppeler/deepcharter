@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -16,12 +15,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-catalogue-materials" for #1378: the recipe console's total materials. Holding two iron and two copper, R on the
- * scanner unit shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron it lacks as raw iron to smelt,
- * and the redstone, short, then the iron and copper held ({@code materials-total}); a row names its item on hover ({@code
- * materials-row}). With two raw iron and two redstone given, the console says the player has it all ({@code materials-all}), and M again
- * shows the recipe. Then, on the test fixtures, a ladder of seven materials fills the rows and the last says how many more
- * ({@code materials-more}); the wheel shows them ({@code materials-scrolled}).
+ * Evidence scenario "m2-catalogue-materials" for #1378: the recipe console's total materials. Holding two iron and two
+ * copper, R on the pump motor shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron
+ * it lacks as raw iron to smelt, and the redstone, short, then the iron and copper held ({@code materials-total}); a
+ * row names its item on hover ({@code materials-row}). With two raw iron and two redstone given, the console says the
+ * player has it all ({@code materials-all}), and M again shows the recipe. Then, on the test fixtures, a ladder of
+ * seven materials fills the rows and the last says how many more ({@code materials-more}); the wheel shows them ({@code
+ * materials-scrolled}).
  */
 public class CatalogueMaterialsScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;
@@ -37,7 +37,7 @@ public class CatalogueMaterialsScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.runOnClient(client -> CatalogueScreens.resetState());
-            CataloguePanel panel = CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> scanner(context, singleplayer, panel));
             context.setScreen(() -> null);
@@ -52,7 +52,7 @@ public class CatalogueMaterialsScenario extends EvidenceScenario {
         CatalogueScene.clearSearch(context, panel);
         context.waitTicks(2); // tick-wait: the catalogue lists what it knows before its cells are found
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        press(context, panel, ScannerRegistry.SCANNER_UNIT, InputConstants.KEY_R);
+        press(context, panel, CatalogueScene.TAUGHT, InputConstants.KEY_R);
         CatalogueScene.parkCursor(context, layout);
         hold(context);
         screenshot(context, "materials-recipe");

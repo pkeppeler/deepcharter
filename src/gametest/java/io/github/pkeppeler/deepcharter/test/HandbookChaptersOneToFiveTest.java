@@ -979,8 +979,8 @@ public class HandbookChaptersOneToFiveTest {
                                         3);
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
-                        args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
-                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        args.putInt(UpgradeTerminal.TIER_KEY, 2);
+                        // Tier 2 is sold over tier 1 (#1610).
                         PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                         expectCompleted(helper, server, "chapter 5", both, through(5));
@@ -1029,7 +1029,7 @@ public class HandbookChaptersOneToFiveTest {
         try {
             foundCharter(helper, server, late);
             expectCompleted(helper, server, "founding before any credit", List.of(late.player()), signedOn(Set.of()));
-            withThePowerOn(server, () -> HandbookTriggers.creditPower(server, late.player()));
+            withThePowerOn(server, () -> HandbookTriggers.creditPast(server, late.player()));
             expectCompleted(helper, server, "founding after the fuse", List.of(late.player()), signedOn(POWER_STEP));
             if (TownPower.get(server) != world) {
                 throw helper.assertionException("the world's own power should be back in place after the credit");
@@ -1058,9 +1058,9 @@ public class HandbookChaptersOneToFiveTest {
             foundCharter(helper, server, bystander);
             Set<Identifier> bystanderBefore = Set.copyOf(completed(server, bystander.player()));
             withThePowerOn(server, () -> {
-                HandbookTriggers.creditPower(server, late.player());
+                HandbookTriggers.creditPast(server, late.player());
                 Set<Identifier> once = Set.copyOf(completed(server, late.player()));
-                HandbookTriggers.creditPower(server, late.player());
+                HandbookTriggers.creditPast(server, late.player());
                 if (!once.equals(completed(server, late.player()))) {
                     throw helper.assertionException(
                             "a second credit should change nothing, got %s after %s",
@@ -1223,7 +1223,7 @@ public class HandbookChaptersOneToFiveTest {
                 }
                 riddenPod.tickCount = 0;
                 PodEvents.AFTER_TICK.invoker().afterTick(riddenPod);
-                withThePowerOn(server, () -> HandbookTriggers.creditPower(server, pilot.player()));
+                withThePowerOn(server, () -> HandbookTriggers.creditPast(server, pilot.player()));
             };
             WorldData.with(
                     server,

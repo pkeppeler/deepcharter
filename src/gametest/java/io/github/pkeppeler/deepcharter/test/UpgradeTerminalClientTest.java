@@ -41,10 +41,10 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for #73 and #1440: the upgrade screen says what a track does, what is fitted and what the next tier
- * gains, and a row for each tier above the one fitted (never the crafted tier 1): tier 2 locked until the unit is
- * fitted (#1610), with a line that opens the unit's recipe; a tier above the Mole's cap naming the chassis that takes
- * it (#1672); a purchase trading in the part it replaces, which is used up (#1661). A part the charter cannot pay for
- * is dead.
+ * gains, and a row for each tier above the one fitted: tier 1 for sale over a stock part, tier 2 locked until it is
+ * bought (#1610, #2195); a tier above the Mole's cap naming the chassis that takes it (#1672); a purchase trading in
+ * the part it replaces, which is used up (#1661). A pod with no scanner opens on the scanner. A part the charter cannot
+ * pay for is dead and says what it lacks. A find set's track has a line that opens its unit's catalogue page.
  */
 public class UpgradeTerminalClientTest implements FabricClientGameTest {
     private static final long ACCOUNT = 30_000;
@@ -80,29 +80,30 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     labels(context, screen).contains("DRILL  T0")
                             && labels(context, screen).contains("FUEL TANK  T0"),
                     "every track is listed with its installed tier, got " + labels(context, screen));
+            require(
+                    UpgradeShown.isChosen(screen, ComponentTrack.SCANNER),
+                    "a pod with no scanner opens on the scanner track");
 
             context.clickScreenButton("HULL  T0");
             ClientWait.until(
                     context, "the hull track lit", client -> UpgradeShown.isChosen(screen, ComponentTrack.HULL));
-            // #1610: tier 2 waits for the crafted tier 1, whose line names the unit; #1672: tier 3 names the chassis
-            // that takes it, and the tiers past it are no rows. The crafted tier 1 is no row either (#1440).
+            // #2195: tier 1 is for sale over the stock part; #1610: tier 2 waits for it; #1672: tier 3 names the
+            // chassis that takes it, and the tiers past it are no rows.
             List<String> hull = labels(context, screen);
             require(
-                    hull.contains("BUY TIER 2  $500  LOCKED")
+                    hull.contains("BUY TIER 1  $200")
+                            && hull.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
                             && hull.contains("TIER 3  $1,250  NEEDS A PROSPECTOR")
-                            && hull.contains("FIT A CRAFTED HULL UNIT FIRST")
-                            && hull.stream()
-                                    .noneMatch(label -> label.startsWith("TIER 1")
-                                            || label.startsWith("TIER 4")
-                                            || label.contains("CRAFTED, NOT SOLD")),
-                    "a bare hull shows tier 2 locked, tier 3 for a Prospector and the unit to fit, got " + hull);
+                            && hull.stream().noneMatch(label -> label.startsWith("TIER 4")),
+                    "a bare hull sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + hull);
             require(
-                    !button(context, screen, "BUY TIER 2  $500  LOCKED").active
+                    button(context, screen, "BUY TIER 1  $200").active
+                            && !button(context, screen, "TIER 2  $500  NEEDS TIER 1 FIRST").active
                             && !button(context, screen, "TIER 3  $1,250  NEEDS A PROSPECTOR").active,
-                    "neither row can be bought");
+                    "tier 1 alone can be bought");
             requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
 
-            // The crafted tier 1 hull and engine go in, as their units would; the screen reopens on the new view.
+            // The tier 1 hull and engine go in, as a purchase would; the screen reopens on the new view.
             singleplayer.getServer().runOnServer(server2 -> {
                 PodEntity pod = pod(server2, scene);
                 CharterId charter =
@@ -145,8 +146,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     labels(context, withHull).stream().noneMatch(label -> label.startsWith("BUY TIER")),
                     "a Mole at its cap has nothing more to buy on the hull, got " + labels(context, withHull));
 
-            // #483, #1440: the scanner's tier 1 is crafted, so its next purchase is locked until the unit is fitted,
-            // and the line naming the unit opens its recipe.
+            // #2195: the scanner's tier 1 is the first buy, and tier 2 waits for it.
             context.clickScreenButton("SCANNER  T0");
             ClientWait.until(
                     context,
@@ -154,34 +154,11 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(withHull, ComponentTrack.SCANNER));
             List<String> bare = labels(context, withHull);
             require(
-                    bare.contains("BUY TIER 2  $500  LOCKED")
-                            && bare.contains("FIT A CRAFTED SCANNER UNIT FIRST")
+                    bare.contains("BUY TIER 1  $100")
+                            && bare.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
                             && bare.stream().noneMatch(label -> label.startsWith("BUY TIER 3")),
-                    "the scanner shows tier 2 locked and what unlocks it, and nothing else for sale, got " + bare);
-            require(!button(context, withHull, "BUY TIER 2  $500  LOCKED").active, "the locked tier cannot be bought");
+                    "the scanner sells tier 1 and shows tier 2 locked, got " + bare);
             requireDrawn(context, withHull, "FITTED  NOTHING");
-            context.clickScreenButton("FIT A CRAFTED SCANNER UNIT FIRST");
-            ClientWait.screen(context, RecipeConsoleScreen.class);
-            context.runOnClient(client ->
-                    ClientSession.screen(client, RecipeConsoleScreen.class).onClose());
-            ClientWait.until(
-                    context,
-                    "the upgrade screen back from the recipe",
-                    client -> client.gui.screen() == withHull,
-                    client -> "screen " + client.gui.screen());
-
-            // The spoil hopper's one tier is crafted: nothing is for sale, and the line says how to get it.
-            context.runOnClient(client -> UpgradeShown.reveal(withHull, ComponentTrack.SPOIL_HOPPER));
-            context.clickScreenButton("SPOIL HOPPER  T0");
-            ClientWait.until(
-                    context,
-                    "the spoil hopper track selected",
-                    client -> UpgradeShown.isChosen(withHull, ComponentTrack.SPOIL_HOPPER));
-            List<String> hopper = labels(context, withHull);
-            require(
-                    hopper.contains("CRAFT A SPOIL HOPPER UNIT AND FIT IT")
-                            && hopper.stream().noneMatch(label -> label.startsWith("BUY")),
-                    "the spoil hopper sells nothing and says how to get one, got " + hopper);
 
             singleplayer.getServer().runOnServer(server2 -> {
                 ServerPlayer player = server2.getPlayerList().getPlayers().getFirst();
@@ -189,7 +166,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                 require(
                         UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server2, scene))
                                 .consumesAction(),
-                        "using the crafted unit on the pod should fit it");
+                        "using a held unit on the pod should fit it");
             });
             UpgradeScreen fitted = reopen(context, scene);
             context.clickScreenButton("SCANNER  T1");
@@ -199,8 +176,8 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(fitted, ComponentTrack.SCANNER));
             List<String> after = labels(context, fitted);
             require(
-                    after.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)")
-                            && after.stream().noneMatch(label -> label.contains("LOCKED")),
+                    after.contains("BUY TIER 2  $475  TRADES IN T1 (-$25)")
+                            && after.stream().noneMatch(label -> label.contains("NEEDS TIER")),
                     "a fitted scanner unlocks tier 2, got " + after);
             requireDrawn(context, fitted, "FITTED  TIER 1");
             // The gain names depth and width (#1507), wrapped between the two: "SCAN WIDTH" keeps its words together.
@@ -209,7 +186,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             require(
                     gain.contains("TIER 2  SCAN DEPTH 8 -> 32 M, SCAN\u00a0WIDTH 6 -> 24 M"),
                     "the scanner's gain should name its depth and width, drew " + gain);
-            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
+            context.clickScreenButton("BUY TIER 2  $475  TRADES IN T1 (-$25)");
             ClientWait.until(
                     context,
                     "the fitted tier 2 scanner",
@@ -220,9 +197,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                             .getServer()
                             .computeOnServer(server2 ->
                                     PodComponents.effectiveTier(pod(server2, scene), ComponentTrack.SCANNER) == 2),
-                    "the server installed the tier 2 scanner over the crafted one");
+                    "the server installed the tier 2 scanner over the tier 1");
 
-            // #712: the heat shield sells tiers 2 and 3; tier 2 waits for its unit and a Mole cannot take tier 3.
+            // #712: the heat shield sells tier 1, tier 2 waits for it and a Mole cannot take tier 3.
             context.runOnClient(client -> UpgradeShown.reveal(fitted, ComponentTrack.HEAT_SHIELD));
             context.clickScreenButton("HEAT SHIELD  T0");
             ClientWait.until(
@@ -231,9 +208,10 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(fitted, ComponentTrack.HEAT_SHIELD));
             List<String> shield = labels(context, fitted);
             require(
-                    shield.contains("BUY TIER 2  $1,250  LOCKED")
+                    shield.contains("BUY TIER 1  $750")
+                            && shield.contains("TIER 2  $1,250  NEEDS TIER 1 FIRST")
                             && shield.contains("TIER 3  $2,500  NEEDS A PROSPECTOR"),
-                    "the heat shield shows tier 2 locked and tier 3 for a Prospector, got " + shield);
+                    "the heat shield sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
                     context.computeOnClient(client -> DrawnText.of(fitted).stream()
                             .anyMatch(drawn -> drawn.text().contains("BURNS THE PACK'S BRICKS FIRST"))),
@@ -259,16 +237,40 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     context,
                     "the engine track selected",
                     client -> UpgradeShown.isChosen(broke, ComponentTrack.ENGINE));
+            require(
+                    labels(context, broke).stream().anyMatch(label -> label.startsWith("T2  $450  SHORT $450  LIFTS ")),
+                    "a part the account cannot pay for says what it lacks, got " + labels(context, broke));
             CrtButton unaffordable = context.computeOnClient(client -> broke.children().stream()
                     .filter(CrtButton.class::isInstance)
                     .map(CrtButton.class::cast)
                     .filter(button -> button.getMessage()
                             .getString()
                             .replaceFirst("^> ", "")
-                            .startsWith("BUY TIER 2"))
+                            .startsWith("T2  $450  SHORT"))
                     .findFirst()
                     .orElseThrow());
             require(!unaffordable.active, "a part the account cannot pay for is dead");
+
+            // A find set's track sells nothing: its line says which set gives the unit, and opens the unit's page.
+            context.runOnClient(client -> UpgradeShown.reveal(broke, ComponentTrack.STRONGBOX));
+            context.clickScreenButton("STRONGBOX  T0");
+            ClientWait.until(
+                    context,
+                    "the strongbox track selected",
+                    client -> UpgradeShown.isChosen(broke, ComponentTrack.STRONGBOX));
+            String lock = labels(context, broke).stream()
+                    .filter(label -> label.contains("LAYER 2"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no find set line in " + labels(context, broke)));
+            context.clickScreenButton(lock);
+            ClientWait.screen(context, RecipeConsoleScreen.class);
+            context.runOnClient(client ->
+                    ClientSession.screen(client, RecipeConsoleScreen.class).onClose());
+            ClientWait.until(
+                    context,
+                    "the upgrade screen back from the unit's page",
+                    client -> client.gui.screen() == broke,
+                    client -> "screen " + client.gui.screen());
             context.setScreen(() -> null);
         }
     }

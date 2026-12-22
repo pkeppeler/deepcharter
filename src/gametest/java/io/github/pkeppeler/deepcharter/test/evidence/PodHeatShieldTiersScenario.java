@@ -57,7 +57,7 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             UpgradeTerminalClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::setUp);
-            // The crafted tier 1 shield, which tier 2 is sold over (#1610).
+            // A tier 1 shield, which tier 2 is sold over (#1610).
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
                 PodComponents.install(

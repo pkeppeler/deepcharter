@@ -101,7 +101,7 @@ import org.lwjgl.sdl.SDLKeyboard;
  * drops a string wholly outside its scissor, so a missing string fails too).
  */
 public class PartsCatalogueClientTest implements FabricClientGameTest {
-    private static final Item DRILL = TerminalParts.PUMP_MOTOR;
+    private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
     /** The default window, 854 by 480 at GUI scale 2. */
     private static final int WIDTH = 427;
 
@@ -151,8 +151,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 !catalogue.items().contains(Items.CRAFTING_TABLE),
                 "a station is not an ingredient or a result, so it is not listed");
 
-        // A book that lacks the furnace recipe and the fuel valve does not list raw iron or the hub: nothing leaks from
-        // a recipe it does not hold.
+        // A book that lacks the furnace recipe and the fuel valve does not list raw iron or the valve: nothing leaks
+        // from a recipe it does not hold.
         ClientRecipeBook partial = new ClientRecipeBook();
         partial.add(CatalogueFixtures.entries().getFirst());
         partial.rebuildCollections();
@@ -161,7 +161,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 !some.items().contains(Items.RAW_IRON) && !some.items().contains(TerminalParts.FUEL_VALVE),
                 "a recipe the book lacks lists nothing, got " + some.items());
         require(
-                some.items().contains(DRILL) && some.items().contains(Items.REDSTONE),
+                some.items().contains(MOTOR) && some.items().contains(Items.REDSTONE),
                 "the one known recipe is listed");
         require(
                 PartsCatalogue.of(new ClientRecipeBook(), ContextMap.EMPTY)
@@ -230,14 +230,14 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
     }
 
     private static void theSearchMatchesNamesIdsAndNamespaces() {
-        require(CatalogueSearch.matches("", DRILL), "an empty search matches everything");
-        require(CatalogueSearch.matches("pump", DRILL), "a word matches inside the name");
-        require(CatalogueSearch.matches("PUMP", DRILL), "case does not matter");
-        require(CatalogueSearch.matches("pump motor", DRILL), "every word matches, in any order");
-        require(CatalogueSearch.matches("motor pump", DRILL), "every word matches, in any order");
-        require(!CatalogueSearch.matches("pump valve", DRILL), "one word that does not match fails the item");
+        require(CatalogueSearch.matches("", MOTOR), "an empty search matches everything");
+        require(CatalogueSearch.matches("pump", MOTOR), "a word matches inside the name");
+        require(CatalogueSearch.matches("PUMP", MOTOR), "case does not matter");
+        require(CatalogueSearch.matches("pump motor", MOTOR), "every word matches, in any order");
+        require(CatalogueSearch.matches("motor pump", MOTOR), "every word matches, in any order");
+        require(!CatalogueSearch.matches("pump valve", MOTOR), "one word that does not match fails the item");
         require(CatalogueSearch.matches("iron_ingot", Items.IRON_INGOT), "a word matches the id's path");
-        require(CatalogueSearch.matches("@deepcharter", DRILL), "@ matches the namespace");
+        require(CatalogueSearch.matches("@deepcharter", MOTOR), "@ matches the namespace");
         require(!CatalogueSearch.matches("@deepcharter", Items.IRON_INGOT), "a vanilla item is not in our namespace");
         require(CatalogueSearch.matches("@mine drill", Items.IRON_INGOT) == false, "@ and a word both have to match");
         List<Item> found = fixtures().items().stream()
@@ -264,12 +264,12 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 state.shown(catalogue, holding(), TABLE).isEmpty(),
                 "with nothing in hand nothing is craftable now: " + state.shown(catalogue, holding(), TABLE));
         List<Item> twoIron = state.shown(catalogue, holding(new ItemStack(Items.IRON_INGOT, 2)), TABLE);
-        require(twoIron.equals(List.of(DRILL)), "two iron make the pump motor the shapeless way, got " + twoIron);
-        List<Item> hub = state.shown(
+        require(twoIron.equals(List.of(MOTOR)), "two iron make the pump motor the shapeless way, got " + twoIron);
+        List<Item> valve = state.shown(
                 catalogue, holding(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.COPPER_INGOT, 2)), TABLE);
         require(
-                hub.equals(List.of(TerminalParts.FUEL_VALVE)),
-                "an iron and two copper make the fuel valve, got " + hub);
+                valve.equals(List.of(TerminalParts.FUEL_VALVE)),
+                "an iron and two copper make the fuel valve, got " + valve);
         List<Item> raw =
                 state.shown(catalogue, holding(new ItemStack(Items.RAW_IRON)), new Bench(RecipeBookType.FURNACE, 1, 1));
         require(raw.equals(List.of(Items.IRON_INGOT)), "raw iron smelts to the ingot, got " + raw);
@@ -289,12 +289,12 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 PartsCatalogue.of(List.of(CatalogueFixtures.entries().getFirst()), ContextMap.EMPTY);
         StackedItemContents enough = holding(
                 new ItemStack(Items.IRON_INGOT, 6), new ItemStack(Items.REDSTONE), new ItemStack(Items.COPPER_INGOT));
-        require(shapedOnly.craftable(DRILL, enough, TABLE), "the 3 x 3 pump motor is craftable at a crafting table");
+        require(shapedOnly.craftable(MOTOR, enough, TABLE), "the 3 x 3 pump motor is craftable at a crafting table");
         require(
-                shapedOnly.craftable(DRILL, enough, POCKET),
+                shapedOnly.craftable(MOTOR, enough, POCKET),
                 "and in the inventory's 2 x 2 grid too: what is in hand is what counts, the table is only where it is made");
         require(
-                !shapedOnly.craftable(DRILL, enough, new Bench(RecipeBookType.FURNACE, 1, 1)),
+                !shapedOnly.craftable(MOTOR, enough, new Bench(RecipeBookType.FURNACE, 1, 1)),
                 "a furnace screen does not craft it either");
         PartsCatalogue all = fixtures();
         require(
@@ -322,16 +322,16 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         CatalogueState state = new CatalogueState();
         state.toggleCraftableOnly();
         require(
-                state.shown(shapedOnly, enough, POCKET).equals(List.of(DRILL)),
+                state.shown(shapedOnly, enough, POCKET).equals(List.of(MOTOR)),
                 "a 3 x 3 recipe the inventory satisfies is listed at the 2 x 2 inventory, got "
                         + state.shown(shapedOnly, enough, POCKET));
         require(
-                shapedOnly.recipesFor(DRILL).getFirst().needsTable(),
+                shapedOnly.recipesFor(MOTOR).getFirst().needsTable(),
                 "the 3 x 3 pump motor needs the crafting table's grid");
-        require(shapedOnly.tableOnly(DRILL, enough, POCKET), "and it is marked with the table icon at the inventory");
+        require(shapedOnly.tableOnly(MOTOR, enough, POCKET), "and it is marked with the table icon at the inventory");
         PartsCatalogue all = fixtures();
         require(
-                !all.tableOnly(DRILL, holding(new ItemStack(Items.IRON_INGOT, 2)), POCKET),
+                !all.tableOnly(MOTOR, holding(new ItemStack(Items.IRON_INGOT, 2)), POCKET),
                 "a pump motor that the shapeless recipe makes in the 2 x 2 grid carries no table icon");
         require(
                 !all.recipesFor(TerminalParts.FUEL_VALVE).getFirst().needsTable(),
@@ -340,14 +340,14 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 state.craftableCount(shapedOnly, enough, POCKET) == 1,
                 "one item is craftable now, got " + state.craftableCount(shapedOnly, enough, POCKET));
         require(state.craftableCount(all, holding(), POCKET) == 0, "nothing in hand makes nothing");
-        StackedItemContents hub = holding(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.COPPER_INGOT, 2));
-        require(state.craftableCount(all, hub, POCKET) == 1, "an iron and two copper make the fuel valve alone");
+        StackedItemContents valve = holding(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.COPPER_INGOT, 2));
+        require(state.craftableCount(all, valve, POCKET) == 1, "an iron and two copper make the fuel valve alone");
         state.setQuery("zzz");
         require(
-                state.craftableCount(all, hub, POCKET) == 1,
+                state.craftableCount(all, valve, POCKET) == 1,
                 "the count is of the whole catalogue: the search does not change it");
         state.toggleCraftableOnly();
-        require(state.craftableCount(all, hub, POCKET) == 1, "nor does the switch");
+        require(state.craftableCount(all, valve, POCKET) == 1, "nor does the switch");
         require(
                 state.craftableCount(
                                 all, holding(new ItemStack(Items.RAW_IRON)), new Bench(RecipeBookType.FURNACE, 1, 1))
@@ -430,12 +430,12 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         PartsCatalogue catalogue = fixtures();
         CatalogueState state = new CatalogueState();
         require(state.lookup() == null && state.found(catalogue).isEmpty(), "nothing is looked up at first");
-        state.look(catalogue, DRILL, CatalogueState.Mode.RECIPES);
+        state.look(catalogue, MOTOR, CatalogueState.Mode.RECIPES);
         require(state.found(catalogue).size() == 2, "the pump motor has two known recipes");
         require(state.lookup() != null && lookedAt(state).index() == 0, "the first recipe is shown first");
-        state.look(catalogue, DRILL, CatalogueState.Mode.RECIPES);
+        state.look(catalogue, MOTOR, CatalogueState.Mode.RECIPES);
         require(lookedAt(state).index() == 1, "R on the same item steps to the next recipe");
-        state.look(catalogue, DRILL, CatalogueState.Mode.RECIPES);
+        state.look(catalogue, MOTOR, CatalogueState.Mode.RECIPES);
         require(lookedAt(state).index() == 0, "and wraps round");
         state.step(catalogue, -1);
         require(lookedAt(state).index() == 1, "stepping back wraps the other way");
@@ -453,18 +453,18 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 "raw iron is made by no known recipe, so a lookup finds none (and invents none)");
         state.look(catalogue, Items.DIAMOND_SWORD, CatalogueState.Mode.RECIPES);
         require(state.shownRecipe(catalogue) == null, "an item no known recipe touches shows no recipe");
-        var drill = catalogue.recipesFor(DRILL).getFirst();
+        var motor = catalogue.recipesFor(MOTOR).getFirst();
         require(
-                drill.columns() == 3 && drill.rows() == 3 && drill.cells().size() == 9,
+                motor.columns() == 3 && motor.rows() == 3 && motor.cells().size() == 9,
                 "the shaped recipe keeps its 3 x 3 grid");
-        require(drill.cells().get(7).isEmpty(), "the blank cell of the pattern is blank");
-        require(drill.station().equals("CRAFTING TABLE"), "the station is named in capitals, got " + drill.station());
+        require(motor.cells().get(7).isEmpty(), "the blank cell of the pattern is blank");
+        require(motor.station().equals("CRAFTING TABLE"), "the station is named in capitals, got " + motor.station());
         require(
-                drill.needs().size() == 3
-                        && drill.needs().getFirst().count() == 6
-                        && drill.needs().getFirst().choices().getFirst().is(Items.IRON_INGOT)
-                        && drill.needs().get(1).choices().getFirst().is(Items.REDSTONE),
-                "six cells take iron, then one redstone and one copper in grid order, got " + drill.needs());
+                motor.needs().size() == 3
+                        && motor.needs().getFirst().count() == 6
+                        && motor.needs().getFirst().choices().getFirst().is(Items.IRON_INGOT)
+                        && motor.needs().get(1).choices().getFirst().is(Items.REDSTONE),
+                "six cells take iron, then one redstone and one copper in grid order, got " + motor.needs());
         var smelt = catalogue.recipesFor(Items.IRON_INGOT).getFirst();
         require(smelt.columns() == 1 && smelt.rows() == 1, "a smelting recipe is one cell");
     }
@@ -494,18 +494,18 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             UUID steve = UUID.randomUUID();
             CatalogueFavourites favourites = CatalogueFavourites.in(file);
             require(favourites.items(alex).isEmpty(), "no favourites at first");
-            favourites.toggle(alex, DRILL);
-            require(favourites.items(alex).equals(List.of(DRILL)), "the first toggle stars the item");
+            favourites.toggle(alex, MOTOR);
+            require(favourites.items(alex).equals(List.of(MOTOR)), "the first toggle stars the item");
             favourites.toggle(alex, Items.IRON_INGOT);
             require(favourites.items(alex).contains(Items.IRON_INGOT), "a second item is starred");
             require(favourites.items(steve).isEmpty(), "another player does not share them");
             CatalogueFavourites again = CatalogueFavourites.in(file);
             require(
-                    again.items(alex).equals(List.of(DRILL, Items.IRON_INGOT)),
+                    again.items(alex).equals(List.of(MOTOR, Items.IRON_INGOT)),
                     "a new reading of the file keeps them, in the order starred, got " + again.items(alex));
-            require(again.items(alex).contains(DRILL) && !again.items(steve).contains(DRILL), "the file is per player");
-            again.toggle(alex, DRILL);
-            require(!again.items(alex).contains(DRILL), "the second toggle takes the star off");
+            require(again.items(alex).contains(MOTOR) && !again.items(steve).contains(MOTOR), "the file is per player");
+            again.toggle(alex, MOTOR);
+            require(!again.items(alex).contains(MOTOR), "the second toggle takes the star off");
             require(
                     CatalogueFavourites.in(file).items(alex).equals(List.of(Items.IRON_INGOT)),
                     "and that is saved too");
@@ -518,7 +518,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             CatalogueFavourites first = CatalogueFavourites.in(file);
             CatalogueFavourites second = CatalogueFavourites.in(file);
             require(first.items(jo).isEmpty(), "ids that name no item are not listed");
-            first.toggle(jo, DRILL);
+            first.toggle(jo, MOTOR);
             second.toggle(steve, Items.IRON_INGOT);
             String written = Files.readString(file);
             require(
@@ -526,7 +526,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                     "ids it cannot use are kept in the file, got " + written);
             CatalogueFavourites both = CatalogueFavourites.in(file);
             require(
-                    both.items(jo).equals(List.of(DRILL)) && both.items(steve).equals(List.of(Items.IRON_INGOT)),
+                    both.items(jo).equals(List.of(MOTOR)) && both.items(steve).equals(List.of(Items.IRON_INGOT)),
                     "the second client's write kept the first client's star, got " + written);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -544,8 +544,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 Files.writeString(file, content);
                 CatalogueFavourites favourites = CatalogueFavourites.in(file);
                 UUID alex = UUID.randomUUID();
-                favourites.toggle(alex, DRILL);
-                require(favourites.items(alex).contains(DRILL), "a favourite still works in memory over: " + content);
+                favourites.toggle(alex, MOTOR);
+                require(favourites.items(alex).contains(MOTOR), "a favourite still works in memory over: " + content);
                 require(
                         Files.readString(file).equals(content),
                         "the file is left as another build wrote it: " + content);
@@ -754,7 +754,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 left.state().setQuery("left over");
                 left.state().toggleCraftableOnly();
                 left.state().turn(1, 3);
-                left.state().look(left.catalogue(), DRILL, CatalogueState.Mode.RECIPES);
+                left.state().look(left.catalogue(), MOTOR, CatalogueState.Mode.RECIPES);
             });
             context.setScreen(() -> null);
             context.runOnClient(client ->
@@ -1122,9 +1122,9 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 client -> CatalogueFixtures.fill(ClientSession.player(client).getRecipeBook()));
         context.waitTicks(2);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
         require(
-                context.computeOnClient(client -> panel.hoveredItem()) == DRILL,
+                context.computeOnClient(client -> panel.hoveredItem()) == MOTOR,
                 "the cursor is on the pump motor's cell");
         List<Drawn> named = context.computeOnClient(client -> drawn(client, screen));
         Drawn strip = named.stream()
@@ -1182,14 +1182,14 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             CatalogueScene.hover(context, CatalogueScene.gridCell(layout, row * columns + columns - 1));
             theNameStripIsInsideTheCatalogueGlass(context, screen, panel, layout);
         }
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
         require(!context.computeOnClient(client -> panel.showsRecipePanel()), "no recipe panel until R or U");
         context.getInput().pressKey(InputConstants.KEY_R);
         context.waitTicks(1);
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());
         require(
-                lookup != null && lookup.item() == DRILL && lookup.mode() == CatalogueState.Mode.RECIPES,
+                lookup != null && lookup.item() == MOTOR && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "R on a hovered cell shows the recipes of its item, got " + lookup);
         require(context.computeOnClient(client -> panel.showsRecipePanel()), "the recipe panel is drawn");
         require(
@@ -1215,7 +1215,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 "the iron ingot is used by three known recipes");
 
         // The recipe panel's own cells hover too: the redstone in a recipe shows its recipes (none known) on R.
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         CatalogueLayout.Card card = layout.card();
         Rect firstCell = new Rect(card.left(), card.gridY(), 18, 18);
@@ -1264,19 +1264,19 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
     private static void aRealLeftAndRightClickOpenRecipesAndUses(
             ClientGameTestContext context, CataloguePanel panel, String where) {
         // Start on the other mode, so a click that does nothing cannot pass for the one asked.
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.USES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.USES));
         context.waitTicks(1);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         CatalogueState.Lookup left = context.computeOnClient(client -> lookedAt(panel.state()));
         require(
-                left.item() == DRILL && left.mode() == CatalogueState.Mode.RECIPES,
+                left.item() == MOTOR && left.mode() == CatalogueState.Mode.RECIPES,
                 "a real left click " + where + " opens the recipes of the item, got " + left);
         // Another item, one on the first page (the crafting table lists copper past it): the right click is not the
         // left's cell.
         Item other = context.computeOnClient(client -> panel.shownItems().stream()
-                .filter(item -> item != DRILL)
+                .filter(item -> item != MOTOR)
                 .findFirst()
                 .orElseThrow());
         CatalogueScene.hover(
@@ -1294,7 +1294,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         List<Item> opened = new ArrayList<>();
         context.runOnClient(client -> {
             SpecSheetHook.set(opened::add);
-            panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES);
+            panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES);
         });
         context.waitTicks(1);
         try {
@@ -1302,7 +1302,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             CatalogueScene.hover(context, layout.card().spec());
             context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(1);
-            require(opened.equals(List.of(DRILL)), "SPEC SHEET calls its hook with the item looked up, got " + opened);
+            require(opened.equals(List.of(MOTOR)), "SPEC SHEET calls its hook with the item looked up, got " + opened);
         } finally {
             context.runOnClient(client -> SpecSheetHook.set(SpecSheetOpener::show));
         }
@@ -1321,7 +1321,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         }
         CatalogueFavourites.shared().toggle(player, Items.IRON_INGOT);
         try {
-            context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.USES));
+            context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.USES));
             context.waitTicks(2);
             CatalogueLayout layout = CatalogueScene.layout(context, panel);
             CatalogueLook look = CatalogueLook.current();
@@ -1329,18 +1329,18 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             // A cell of the grid, a favourite, and the first ingredient and the result of the pump motor's 3 x
             // 3 recipe.
             Item other = context.computeOnClient(client -> panel.shownItems().stream()
-                    .filter(item -> item != DRILL && item != Items.IRON_INGOT)
+                    .filter(item -> item != MOTOR && item != Items.IRON_INGOT)
                     .findFirst()
                     .orElseThrow());
             Rect cell = CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, other));
             Rect favourite = new Rect(shelf.left(), shelf.favouritesY(), look.slotSize(), look.slotSize());
             clickAndExpectRecipes(context, panel, cell, other, "a catalogue cell");
-            context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.USES));
+            context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.USES));
             context.waitTicks(2);
             clickAndExpectRecipes(context, panel, favourite, Items.IRON_INGOT, "a favourite");
             // The server teaches its own recipe of the pump motor, which sorts before the fixtures: read the recipe the
             // card shows.
-            context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+            context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
             context.waitTicks(2);
             KnownRecipe shown = Objects.requireNonNull(
                     context.computeOnClient(client -> panel.state().shownRecipe(panel.catalogue())),
@@ -1424,7 +1424,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 List.of(new HandbookChapter.Entry(
                         directive,
                         Component.literal("Make a pump motor."),
-                        List.of(new HandbookChapter.Target(BuiltInRegistries.ITEM.getKey(DRILL), 1)))));
+                        List.of(new HandbookChapter.Target(BuiltInRegistries.ITEM.getKey(MOTOR), 1)))));
         List<HandbookPage> pages = HandbookPages.of(Map.of(chapterId, chapter), Set.of());
         HandbookScreen[] opened = new HandbookScreen[1];
         context.setScreen(() -> {
@@ -1443,7 +1443,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             }
         });
         Rect box = Objects.requireNonNull(
-                context.computeOnClient(client -> opened[0].indexCardItemBox(1, DRILL)),
+                context.computeOnClient(client -> opened[0].indexCardItemBox(1, MOTOR)),
                 "the chapter's index card lists the pump motor it needs");
         CatalogueScene.hover(context, box);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
@@ -1452,7 +1452,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         CataloguePanel panel = CatalogueScene.panel(context);
         CatalogueState.Lookup lookup = context.computeOnClient(client -> lookedAt(panel.state()));
         require(
-                lookup.item() == DRILL && lookup.mode() == CatalogueState.Mode.RECIPES,
+                lookup.item() == MOTOR && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "a click on a quest-book index card's item opens its recipes, got " + lookup);
         require(context.computeOnClient(client -> panel.sheetItem()) == null, "and no spec sheet");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -1464,7 +1464,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
 
     private static void theRecipePanelCanBePutAway(
             ClientGameTestContext context, AbstractContainerScreen<?> screen, CataloguePanel panel) {
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         require(context.computeOnClient(client -> panel.showsRecipePanel()), "the recipe panel is up");
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -1473,7 +1473,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> client.gui.screen()) == screen,
                 "and does not close the inventory the first time");
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         CatalogueLayout.Card card = CatalogueScene.layout(context, panel).card();
         CatalogueScene.hover(context, new Rect(card.left(), card.titleY(), 20, 9));
@@ -1488,13 +1488,13 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
     private static void theCatalogueOpensAtAnItem(ClientGameTestContext context) {
         context.setScreen(() -> null);
         context.waitTicks(2);
-        context.runOnClient(client -> CatalogueScreens.open(DRILL));
+        context.runOnClient(client -> CatalogueScreens.open(MOTOR));
         ClientWait.screen(context, InventoryScreen.class);
         context.waitTicks(3);
         CataloguePanel panel = CatalogueScene.panel(context);
         CatalogueState.Lookup lookup = context.computeOnClient(client -> lookedAt(panel.state()));
         require(
-                lookup.item() == DRILL && lookup.mode() == CatalogueState.Mode.RECIPES,
+                lookup.item() == MOTOR && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "open(item) opens the inventory at that item's recipes, got " + lookup);
         context.runOnClient(client -> CatalogueScreens.open(Items.IRON_INGOT));
         require(
@@ -1513,7 +1513,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         });
         Screen handbook = context.computeOnClient(client -> client.gui.screen());
         require(handbook instanceof HandbookScreen, "setup: the handbook is open, got " + handbook);
-        context.runOnClient(client -> CatalogueScreens.open(DRILL));
+        context.runOnClient(client -> CatalogueScreens.open(MOTOR));
         ClientWait.screen(context, InventoryScreen.class);
         context.waitTicks(3);
         // The first Escape puts the recipe panel away, the second closes the inventory.
@@ -1546,7 +1546,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                                     true)
                             == null),
                     "setup: the window is too small for the consoles at GUI scale 4");
-            context.runOnClient(client -> CatalogueScreens.open(DRILL));
+            context.runOnClient(client -> CatalogueScreens.open(MOTOR));
             context.waitTicks(3);
             require(
                     context.computeOnClient(client -> client.gui.screen()) == handbook,
@@ -1688,8 +1688,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());
         Set<Item> starred = Set.copyOf(CatalogueFavourites.shared().items(player));
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
-        require(context.computeOnClient(client -> panel.hoveredItem()) == DRILL, "the cursor is over an item " + where);
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
+        require(context.computeOnClient(client -> panel.hoveredItem()) == MOTOR, "the cursor is over an item " + where);
         sdlKeystroke(context, InputConstants.KEY_F, null, true);
         require(context.computeOnClient(client -> panel.searchFocused()), "Ctrl+F focuses the field " + where);
         // The text a key types clears a lookup, so R and U are checked as bare presses, before the typing.
@@ -1754,28 +1754,28 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         context.waitTicks(1);
         try {
             CatalogueScene.hover(
-                    context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, DRILL)));
+                    context, CatalogueScene.gridCell(layout, CatalogueScene.indexOf(context, panel, MOTOR)));
             context.getInput().pressKey(InputConstants.KEY_A);
             context.waitTicks(1);
             require(
-                    CatalogueFavourites.shared().items(player).contains(DRILL),
+                    CatalogueFavourites.shared().items(player).contains(MOTOR),
                     "A on a hovered cell stars its item for this player");
             Rect first = new Rect(layout.shelf().left(), layout.shelf().favouritesY(), 18, 18);
             CatalogueScene.hover(context, first);
             require(
-                    context.computeOnClient(client -> panel.hoveredItem()) == DRILL,
+                    context.computeOnClient(client -> panel.hoveredItem()) == MOTOR,
                     "the favourites row shows the starred item and hovering it finds it");
             context.getInput().pressKey(InputConstants.KEY_A);
             context.waitTicks(1);
-            require(!CatalogueFavourites.shared().items(player).contains(DRILL), "A on a favourite takes the star off");
+            require(!CatalogueFavourites.shared().items(player).contains(MOTOR), "A on a favourite takes the star off");
             context.getInput().pressKey(InputConstants.KEY_A);
             context.waitTicks(1);
             require(
                     CatalogueFavourites.shared().items(player).isEmpty(),
                     "with the cursor off the row, A does nothing");
         } finally {
-            if (CatalogueFavourites.shared().items(player).contains(DRILL)) {
-                CatalogueFavourites.shared().toggle(player, DRILL);
+            if (CatalogueFavourites.shared().items(player).contains(MOTOR)) {
+                CatalogueFavourites.shared().toggle(player, MOTOR);
             }
         }
         everyStringIsInsideItsGlass(context, screen, "after the favourites changed");
@@ -1803,7 +1803,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> panel.state().craftableOnly()),
                 "a click on the toggle turns the filter on");
         require(shown.contains(TerminalParts.FUEL_VALVE), "an iron and two copper make the fuel valve, got " + shown);
-        require(!shown.contains(DRILL), "but not the pump motor, which needs more iron, got " + shown);
+        require(!shown.contains(MOTOR), "but not the pump motor, which needs more iron, got " + shown);
         everyStringIsInsideItsGlass(context, screen, "with the craftable filter on");
         // The text check parked the cursor off the button.
         CatalogueScene.hover(context, layout.shelf().craftable());
@@ -1858,7 +1858,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         List<Item> shown = context.computeOnClient(client -> panel.shownItems());
         require(
-                shown.contains(nanobots) && shown.contains(DRILL) && !shown.contains(TerminalParts.FUEL_VALVE),
+                shown.contains(nanobots) && shown.contains(MOTOR) && !shown.contains(TerminalParts.FUEL_VALVE),
                 "eight iron and a redstone make the nanobots (3 x 3 only) and the pump motor, got " + shown);
         // The server teaches the vanilla recipes the iron opens too, so the list is longer than the two fixtures.
         require(
@@ -1869,7 +1869,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> panel.marksTable(nanobots)),
                 "the nanobots, made only at the table, carry the table icon at the inventory");
         require(
-                context.computeOnClient(client -> !panel.marksTable(DRILL)),
+                context.computeOnClient(client -> !panel.marksTable(MOTOR)),
                 "the pump motor the 2 x 2 grid makes carries none");
         everyStringIsInsideItsGlass(context, screen, "with a table recipe craftable now");
 
@@ -1920,7 +1920,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 state.toggleCraftableOnly();
             }
             state.turn(1, 3);
-            state.look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES);
+            state.look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES);
             client.gui.setScreen(null);
             client.gui.setScreen(new InventoryScreen(ClientSession.player(client)));
             CataloguePanel again = panelOf(shown(client));
@@ -1954,7 +1954,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(state.craftableOnly(), where + " keeps the craftable switch");
         require(state.page(3) == 1, where + " keeps the page, got " + state.page(3));
         require(
-                lookedAt(state).item() == DRILL && lookedAt(state).mode() == CatalogueState.Mode.RECIPES,
+                lookedAt(state).item() == MOTOR && lookedAt(state).mode() == CatalogueState.Mode.RECIPES,
                 where + " keeps the open recipe");
     }
 
@@ -1967,7 +1967,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
 
     private static void thePanelsFollowTheWindowSize(ClientGameTestContext context, AbstractContainerScreen<?> screen) {
         CataloguePanel panel = context.computeOnClient(client -> panelOf(screen));
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         for (int width : new int[] {NARROWEST, WIDTH}) {
             context.runOnClient(client -> screen.resize(width, HEIGHT));
             context.waitTicks(2);
@@ -2026,7 +2026,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         context.waitTicks(3);
         AbstractContainerScreen<?> table = screen(context);
         CataloguePanel panel = CatalogueScene.panel(context);
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), MOTOR, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         require(context.computeOnClient(client -> panel.layout() != null), "the crafting table has the panels");
         aRealLeftAndRightClickOpenRecipesAndUses(context, panel, "on the crafting table");

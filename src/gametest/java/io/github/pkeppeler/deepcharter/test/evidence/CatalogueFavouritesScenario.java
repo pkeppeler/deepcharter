@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueFavourites;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
-import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -14,9 +13,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.item.Item;
 
 /**
- * Evidence scenario "m2-catalogue-favourites" for #1266 (c): the favourites row empty, with its hint ({@code favourites-empty}); A on
- * the scanner unit stars it ({@code favourites-key}); its recipe shows a full star, and a click on it takes the star off and the hint
- * comes back ({@code favourites-unstarred}); a second click stars it again ({@code favourites-star}).
+ * Evidence scenario "m2-catalogue-favourites" for #1266 (c): the favourites row empty, with its hint ({@code
+ * favourites-empty}); A on the pump motor stars it ({@code favourites-key}); its recipe shows a full star, and a click
+ * on it takes the star off and the hint comes back ({@code favourites-unstarred}); a second click stars it again
+ * ({@code favourites-star}).
  */
 public class CatalogueFavouritesScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;
@@ -31,7 +31,7 @@ public class CatalogueFavouritesScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CataloguePanel panel = CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             unstarAll(context);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> record(context, panel));
@@ -59,7 +59,7 @@ public class CatalogueFavouritesScenario extends EvidenceScenario {
         screenshot(context, "favourites-empty");
 
         int perPage = layout.shelf().perPage();
-        int index = CatalogueScene.indexOf(context, panel, ScannerRegistry.SCANNER_UNIT);
+        int index = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
         CatalogueScene.showPage(context, panel, perPage, index / perPage);
         CatalogueScene.hover(context, CatalogueScene.gridCell(layout, index % perPage));
         hold(context);

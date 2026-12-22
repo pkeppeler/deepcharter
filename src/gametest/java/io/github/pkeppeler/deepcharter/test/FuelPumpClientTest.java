@@ -9,25 +9,34 @@ import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -158,6 +167,7 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                     afterRefusal == 0f,
                     "a purchase with an empty account must not fuel the pod, fuel is " + afterRefusal);
             coolantRow(context, singleplayer, screen, scene);
+            debtAtTheSmallestGui(context, singleplayer, screen, scene);
             context.setScreen(() -> null);
         }
     }
@@ -230,6 +240,69 @@ public class FuelPumpClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
                         .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
                 "a full rack greys LOAD COOLANT and says so");
+    }
+
+    /**
+     * In debt (#2196) the pump keeps its price line and draws what is owed under the account. At 320 by 240, under the
+     * longest risk notice and with the coolant line showing, every line stays on the screen and clear of the buttons.
+     */
+    private static void debtAtTheSmallestGui(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, FuelPumpScreen screen, Scene scene) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> require(
+                        Charters.borrow(server, scene.charter(), 999_999).isEmpty(), "borrowing should succeed"));
+        ClientWait.until(
+                context,
+                "the debt on the client",
+                client ->
+                        ClientCharter.view().map(charter -> charter.debt() > 0).orElse(false),
+                client -> "charter " + ClientCharter.view());
+        context.runOnClient(client -> {
+            PodEntity pod = clientPod(client, scene).orElseThrow();
+            PodChoice.Option shown = new PodChoice.Option(pod.getUUID(), "MOLE-0001", Optional.empty());
+            screen.update(new TerminalView(
+                    scene.pump(),
+                    TerminalTypes.FUEL_PUMP.id(),
+                    Optional.empty(),
+                    Stream.concat(
+                                    OutpostRisks.lines(
+                                            Optional.of(new Ratings(5, 5, 5, 5)),
+                                            new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES))
+                                            .stream(),
+                                    OutpostRiskNotices.lines(new Unattended(9999, 442, true, 9999)).stream())
+                            .toList(),
+                    new PodChoice(List.of(shown), Optional.of(shown.id()))));
+            screen.resize(320, 240);
+        });
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            List<DrawnText.Drawn> drawn = DrawnText.of(screen);
+            require(
+                    drawn.stream().anyMatch(line -> line.text().startsWith("DEBT $")),
+                    "the pump shows the debt: " + drawn);
+            String coolant = FuelPumpScreen.coolantLine(clientPod(client, scene));
+            require(
+                    !coolant.isEmpty() && drawn.stream().anyMatch(line -> coolant.equals(line.text())),
+                    "the coolant line shows: " + drawn);
+            List<Button> buttons = ClientChecks.buttons(screen);
+            for (DrawnText.Drawn line : drawn) {
+                ClientChecks.textLeavesScreen(
+                                screen,
+                                "a pump line",
+                                line.box().x(),
+                                line.box().y(),
+                                line.text())
+                        .or(() -> ClientChecks.textUnderButton(
+                                "a pump line", line.box().x(), line.box().y(), line.text(), buttons))
+                        .ifPresent(problem -> require(
+                                false,
+                                "in debt at 320 by 240: " + problem + " | " + drawn + " | "
+                                        + buttons.stream()
+                                                .map(b -> b.getMessage().getString() + "@" + b.getY())
+                                                .toList()));
+            }
+        });
     }
 
     /**

@@ -19,6 +19,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -28,7 +30,6 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
-import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
@@ -60,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #73: a purchase debits the price less the trade-in of the part it replaces, which is used up
  * (#1661); a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers
- * are sold in order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
+ * are sold in order from tier 1 (#1610, #2195); a refused purchase changes nothing.
  *
  * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The town's power
  * is swapped on for the length of a test, which does all its work in its first tick.
@@ -83,8 +84,8 @@ public class UpgradeTerminalTest {
             try {
                 int carriedBefore = carried(scene.player());
                 fitUnit(helper, scene, ComponentTrack.HULL);
-                expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull over the crafted one");
-                // The crafted tier 1 is worth $200 in a trade-in, so a quarter of it comes off.
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull over the tier 1");
+                // Tier 1 is $200, so a quarter of it comes off.
                 expectEqual(helper, "account after the 500 hull less the 50 trade-in", 9_550, balance(helper, scene));
                 PartLabel first =
                         PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
@@ -250,19 +251,24 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * The tier rules apply in one order: tier 1 is crafted; a part as good or better is no upgrade (a tier 3 swapped
-     * back to a Mole by Move Parts); a tier over the cap is refused before a skipped one. A line renders with its
-     * arguments in place, and every shipped chassis has a name to give.
+     * The tier rules apply in one order: a find set's reward is not sold; a part as good or better is no upgrade (a
+     * tier 3 swapped back to a Mole by Move Parts); a tier over the cap is refused before a skipped one. A line renders
+     * with its arguments in place, and every shipped chassis has a name to give.
      */
     @GameTest
     public void theTierRulesApplyInOrderAndTheirLinesRenderTheirArguments(GameTestHelper helper) {
         ComponentTrack hull = ComponentTrack.HULL;
-        expectSame(helper, kind(hull, 1, 0, 2), Optional.of(TierRefusal.Kind.CRAFTED), "tier 1");
+        expectSame(helper, kind(hull, 1, 0, 2), Optional.empty(), "tier 1 over the stock part");
+        expectSame(
+                helper,
+                kind(ComponentTrack.STRONGBOX, 1, 0, 2),
+                Optional.of(TierRefusal.Kind.NOT_SOLD),
+                "a find set's reward");
         expectSame(
                 helper, kind(hull, 3, 3, 2), Optional.of(TierRefusal.Kind.NOT_AN_UPGRADE), "a held tier 3 on a Mole");
         expectSame(helper, kind(hull, 4, 1, 2), Optional.of(TierRefusal.Kind.OVER_CAP), "over the cap and skipping");
         expectSame(helper, kind(hull, 3, 1, 3), Optional.of(TierRefusal.Kind.SKIPS_TIER), "skipping tier 2");
-        expectSame(helper, kind(hull, 2, 0, 2), Optional.of(TierRefusal.Kind.SKIPS_TIER), "tier 2 with no unit");
+        expectSame(helper, kind(hull, 2, 0, 2), Optional.of(TierRefusal.Kind.SKIPS_TIER), "tier 2 with no tier 1");
         expectSame(helper, kind(hull, 2, 1, 2), Optional.empty(), "tier 2 over tier 1");
         expectSame(
                 helper,
@@ -289,6 +295,50 @@ public class UpgradeTerminalTest {
 
     private static Optional<TierRefusal.Kind> kind(ComponentTrack track, int tier, int held, int cap) {
         return TierRefusal.of(track, tier, held, cap).map(TierRefusal::kind);
+    }
+
+    /**
+     * #2195: the money a stock Mole's first layer 1 haul earns buys a scanner at the terminal, and two more hauls with
+     * what is left buy the drill's tier 1.
+     */
+    @GameTest
+    public void theFirstHaulBuysAScannerAndTwoMoreHaulsADrill(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            long haul = (long) Math.floor(EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0)
+                    .net());
+            Scene scene = scene(helper, haul);
+            try {
+                expectDone(helper, buy(scene, ComponentTrack.SCANNER, 1), "the scanner with the first haul");
+                expectEqual(
+                        helper,
+                        "the scanner is fitted",
+                        1,
+                        PodComponents.effectiveTier(scene.pod(), ComponentTrack.SCANNER));
+                if (Charters.deposit(helper.getLevel().getServer(), scene.charter(), 2 * haul)
+                        .isPresent()) {
+                    throw failure(helper, "depositing two more hauls should succeed");
+                }
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "a drill within two more hauls");
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /** A trade-in only takes money off a price, so buying parts never gains money (#2195). */
+    @GameTest
+    public void noTradeInIsWorthMoreThanThePriceItComesOff(GameTestHelper helper) {
+        for (ComponentTrack track : ComponentTrack.values()) {
+            for (int tier = 2; tier <= track.maxTier(); tier++) {
+                long credit = UpgradeTuning.DEFAULT.tradeInCredit(track, tier - 1);
+                long paid = UpgradeTuning.DEFAULT.priceOver(track, tier, tier - 1);
+                if (credit > UpgradeTuning.DEFAULT.price(track, tier - 1) || paid <= 0) {
+                    throw failure(helper, "%s tier %d: credit $%d, paid $%d", track.id(), tier, credit, paid);
+                }
+            }
+        }
+        helper.succeed();
     }
 
     /** #1672: on a Prospector (cap 3) the same tier 3 engine is sold, over tier 2; tier 4 needs a Badger (#2164). */
@@ -337,7 +387,7 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * #1028: the passive listener is the one part whose tier 1 is sold, not crafted (the user's decision of
+     * #1028: the passive listener is sold from tier 1 (the user's decision of
      * 2026-12-04). A Prospector buys it at its price over nothing and works it; a Mole, which has no navigator seat,
      * is refused with the reason, charged nothing and fitted nothing. The view tells the screen which pod has the seat.
      */
@@ -652,79 +702,44 @@ public class UpgradeTerminalTest {
         });
     }
 
-    /** #483, #536: tier 1 of every track is fitted from a crafted unit, so the terminal does not sell it, whatever the account holds. */
-    @GameTest
-    public void theTierOneOfEveryTrackIsCraftedAndNotSoldAtTheTerminal(GameTestHelper helper) {
-        withRepairedTerminal(helper, () -> {
-            Scene scene = scene(helper, 10_000);
-            try {
-                for (ComponentTrack track : ComponentTrack.values()) {
-                    if (!track.crafted()) {
-                        // The passive listener's tier 1 is sold (#1028): its own test buys it.
-                        continue;
-                    }
-                    expectEqual(
-                            helper,
-                            track + ": the price table has no price for the crafted tier",
-                            0,
-                            UpgradeTuning.DEFAULT.price(track, 1));
-                    expectRefused(helper, TerminalRefusal.ACTION_REFUSED, buy(scene, track, 1), "a tier 1 " + track);
-                    expectSame(
-                            helper,
-                            UpgradeTerminal.buy(
-                                    helper.getLevel().getServer(), scene.player(), scene.terminal(), track, 1),
-                            // The fossil sensor needs a navigator seat, which the scene's Mole lacks (#1878): it
-                            // is refused for that first, before its tier.
-                            Optional.of(Component.translatable(
-                                    track == ComponentTrack.FOSSIL_SENSOR
-                                            ? "deepcharter.upgrade.refusal.no_navigator_seat"
-                                            : "deepcharter.upgrade.refusal.crafted")),
-                            "the reason for " + track);
-                    expectEqual(helper, "the account", 10_000, balance(helper, scene));
-                    if (PodComponents.partOf(scene.pod(), track).isPresent()) {
-                        throw failure(helper, "a refused %s must not be installed", track);
-                    }
-                }
-                helper.succeed();
-            } finally {
-                clean(helper, scene);
-            }
-        });
-    }
-
     /**
-     * #1610: tier 2 of every track is sold only over the crafted tier 1 of the charter's (it was every track but the
-     * scanner, #536), and the refusal names the unit; once it is fitted, tier 2 sells at its price and trades it in.
+     * #2195: the terminal sells tier 1 of every sold track at its price, and tier 2 only over it; a find set's reward
+     * is refused whatever the account holds.
      */
     @GameTest
-    public void tierTwoOfEveryTrackIsSoldOnlyOverTheCraftedTierOne(GameTestHelper helper) {
+    public void tierOneOfEveryTrackIsSoldAndTierTwoOnlyOverIt(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
-            Scene scene = scene(helper, 100_000);
+            Scene scene = scene(helper, 1_000_000, PodRegistry.PROSPECTOR);
             try {
                 MinecraftServer server = helper.getLevel().getServer();
                 long spent = 0;
-                int tracks = 0;
                 for (ComponentTrack track : ComponentTrack.values()) {
-                    // The return gauge (#1275) is sold from tier 1: ReturnGaugeTest buys both its tiers.
-                    if (track.maxTier() < 2 || !track.crafted()) {
+                    if (track.source() == ComponentTrack.Source.FIND_SET) {
+                        expectRefused(
+                                helper, TerminalRefusal.ACTION_REFUSED, buy(scene, track, 1), "a tier 1 " + track);
+                        expectSame(
+                                helper,
+                                UpgradeTerminal.buy(server, scene.player(), scene.terminal(), track, 1),
+                                Optional.of(Component.translatable("deepcharter.upgrade.refusal.not_sold")),
+                                "the reason for " + track);
                         continue;
                     }
-                    tracks++;
-                    expectSame(
-                            helper,
-                            UpgradeTerminal.buy(server, scene.player(), scene.terminal(), track, 2),
-                            Optional.of(Component.translatable(
-                                    "deepcharter.upgrade.refusal.skips_tier.unit",
-                                    Component.translatable(PartUnits.unit(track).getDescriptionId()))),
-                            "tier 2 " + track + " with no tier 1 fitted");
-                    expectEqual(helper, track + ": nothing charged", 100_000 - spent, balance(helper, scene));
-                    fitUnit(helper, scene, track);
-                    expectDone(helper, buy(scene, track, 2), "buying tier 2 " + track + " over tier 1");
-                    spent += UpgradeTuning.DEFAULT.priceOver(track, 2, 1);
-                    expectEqual(helper, track + " at its price", 100_000 - spent, balance(helper, scene));
-                    expectEqual(helper, track + " works as tier 2", 2, PodComponents.effectiveTier(scene.pod(), track));
+                    if (track.maxTier() > 1) {
+                        expectSame(
+                                helper,
+                                UpgradeTerminal.buy(server, scene.player(), scene.terminal(), track, 2),
+                                Optional.of(Component.translatable("deepcharter.upgrade.refusal.skips_tier", 1)),
+                                "tier 2 " + track + " with no tier 1 fitted");
+                    }
+                    expectDone(helper, buy(scene, track, 1), "buying tier 1 " + track);
+                    spent += UpgradeTuning.DEFAULT.price(track, 1);
+                    expectEqual(helper, track + " at its price", 1_000_000 - spent, balance(helper, scene));
+                    if (track.maxTier() > 1) {
+                        expectDone(helper, buy(scene, track, 2), "buying tier 2 " + track + " over tier 1");
+                        spent += UpgradeTuning.DEFAULT.priceOver(track, 2, 1);
+                        expectEqual(helper, track + " less the trade-in", 1_000_000 - spent, balance(helper, scene));
+                    }
                 }
-                expectEqual(helper, "the tracks with a tier 2", 14, tracks);
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
                 }
@@ -760,9 +775,9 @@ public class UpgradeTerminalTest {
         });
     }
 
-    /** #483: the tiers above the crafted one are purchases, and need the crafted one fitted to the pod (and working for the charter) first. */
+    /** #483: the tiers above tier 1 need tier 1 fitted to the pod (and working for the charter) first. */
     @GameTest
-    public void aHigherScannerTierIsBoughtAfterTheCraftedOneIsFitted(GameTestHelper helper) {
+    public void aHigherScannerTierIsBoughtAfterTierOneIsFitted(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             try {
@@ -770,10 +785,7 @@ public class UpgradeTerminalTest {
                 expectSame(
                         helper,
                         UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.SCANNER, 2),
-                        Optional.of(Component.translatable(
-                                "deepcharter.upgrade.refusal.skips_tier.unit",
-                                Component.translatable(
-                                        PartUnits.unit(ComponentTrack.SCANNER).getDescriptionId()))),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.skips_tier", 1)),
                         "the reason for tier 2 with no scanner");
                 expectRefused(
                         helper,
@@ -816,7 +828,7 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): the crafted unit goes over
+     * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): tier 1 goes over
      * it, and it drops, being that charter's property; then tier 2 sells over the unit.
      */
     @GameTest
@@ -900,8 +912,12 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /**
+     * A pod whose owner is dormant or gone is anyone's to use, but a part sold there would be stamped for the buyer and
+     * count for nothing, so the terminal sells none and says whose the pod is.
+     */
     @GameTest
-    public void aPodOfADormantOrMissingOwnerIsAnyones(GameTestHelper helper) {
+    public void aPodOfADormantOrMissingOwnerIsSoldNoPart(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             PodEntity dormantPod = null;
@@ -911,18 +927,10 @@ public class UpgradeTerminalTest {
                 // Missing: the owner id belongs to no charter.
                 PodEntity missing = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 PodComponents.register(missing, CharterId.random());
-                Scene toMissing = new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), missing);
-                fitUnit(helper, toMissing, ComponentTrack.DRILL);
-                expectDone(
+                expectNoSale(
                         helper,
-                        buy(toMissing, ComponentTrack.DRILL, 2),
-                        "buying for a pod whose owner charter is gone");
-                if (PodComponents.partOf(missing, ComponentTrack.DRILL)
-                                .map(PartLabel::tier)
-                                .orElse(0)
-                        != 2) {
-                    throw failure(helper, "the part should be in the pod of the missing owner");
-                }
+                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), missing),
+                        "a pod whose owner charter is gone");
                 missing.discard();
 
                 // Dormant: the only member left.
@@ -942,25 +950,66 @@ public class UpgradeTerminalTest {
                 }
                 dormantPod = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 PodComponents.register(dormantPod, dormant);
-                Scene toDormant =
-                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), dormantPod);
-                fitUnit(helper, toDormant, ComponentTrack.ENGINE);
-                expectDone(
+                expectNoSale(
                         helper,
-                        buy(toDormant, ComponentTrack.ENGINE, 2),
-                        "buying for a pod whose owner charter is dormant");
-                if (PodComponents.partOf(dormantPod, ComponentTrack.ENGINE)
-                                .map(PartLabel::tier)
-                                .orElse(0)
-                        != 2) {
-                    throw failure(helper, "the part should be in the pod of the dormant owner");
-                }
+                        new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), dormantPod),
+                        "a pod whose owner charter is dormant");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
                 if (dormantPod != null) {
                     dormantPod.discard();
                 }
+            }
+        });
+    }
+
+    private static void expectNoSale(GameTestHelper helper, Scene scene, String what) {
+        MinecraftServer server = helper.getLevel().getServer();
+        long before = balance(helper, scene);
+        expectSame(
+                helper,
+                UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.DRILL, 1),
+                Optional.of(Component.translatable("deepcharter.upgrade.refusal.not_your_pod")),
+                "buying for " + what);
+        expectEqual(helper, what + ": nothing charged", before, balance(helper, scene));
+        if (PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isPresent()) {
+            throw failure(helper, "%s: no part should be fitted", what);
+        }
+        UpgradeView view = UpgradeTerminal.view(
+                server,
+                scene.player(),
+                Charters.charterOfOrThrow(server, scene.player().getUUID()),
+                scene.terminal());
+        if (view.pod().isPresent() || !view.foreignPod()) {
+            throw failure(helper, "%s: the screen should say the pod is another charter's, got %s", what, view);
+        }
+    }
+
+    /** #2195: tier 1 over another charter's void part drops that part with its label; the account pays once. */
+    @GameTest
+    public void tierOneOverAVoidPartDropsItAndChargesOnce(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                CharterId other = otherCharter(helper);
+                PodComponents.install(scene.pod(), ComponentItems.mint(server, ComponentTrack.HULL, 2, other));
+                PartLabel voided =
+                        PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 1), "buying tier 1 over a void part");
+                expectEqual(
+                        helper,
+                        "tier 1 is paid once",
+                        10_000 - UpgradeTuning.DEFAULT.price(ComponentTrack.HULL, 1),
+                        balance(helper, scene));
+                List<PartLabel> dropped = drops(helper, scene);
+                if (!dropped.equals(List.of(voided))) {
+                    throw failure(helper, "the void part %s should drop, dropped %s", voided, dropped);
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
             }
         });
     }
@@ -1256,7 +1305,7 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * Fits the charter's crafted tier 1 of {@code track}, as its unit would: the tier the terminal sells tier 2 over
+     * Fits the charter's tier 1 of {@code track}, as a purchase would: the tier the terminal sells tier 2 over
      * (#1610).
      */
     private static void fitUnit(GameTestHelper helper, Scene scene, ComponentTrack track) {

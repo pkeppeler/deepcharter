@@ -271,7 +271,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                     drill.contains(figure),
                     "the drill part reads tier " + tier + "'s " + figure + ", it draws " + drill);
             require(
-                    drill.contains(price == 0 ? "T" + tier + " CRAFTED" : "T" + tier + " $" + figure(price)),
+                    drill.contains("T" + tier + " $" + figure(price)),
                     "the drill part reads tier " + tier + "'s price of $" + price + ", it draws " + drill);
         }
         // The figures themselves, written out, so a tuning that moves must move this too.
@@ -385,8 +385,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> (AbstractContainerScreen<?>) client.gui.screen()),
                 "the inventory is open");
         CataloguePanel panel = CatalogueScene.panel(context);
-        Item drill = TerminalParts.PUMP_MOTOR;
-        context.runOnClient(client -> panel.state().look(panel.catalogue(), drill, CatalogueState.Mode.RECIPES));
+        Item motor = TerminalParts.PUMP_MOTOR;
+        context.runOnClient(client -> panel.state().look(panel.catalogue(), motor, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         require(context.computeOnClient(client -> panel.sheetItem()) == null, "no sheet is open before the button");
@@ -394,18 +394,18 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(2);
         require(
-                context.computeOnClient(client -> panel.sheetItem()) == drill,
+                context.computeOnClient(client -> panel.sheetItem()) == motor,
                 "SPEC SHEET opens the sheet of the item looked up");
-        sheetIsWholeInsideItsGlass(context, screen, panel, drill, "from the button at the default window");
+        sheetIsWholeInsideItsGlass(context, screen, panel, motor, "from the button at the default window");
 
         // The sheet sizes itself to the window, and the panels draw down to the narrowest window.
         for (int width : new int[] {NARROWEST, WIDTH}) {
             context.runOnClient(client -> screen.resize(width, HEIGHT));
             context.waitTicks(2);
             require(
-                    context.computeOnClient(client -> panel.sheetItem()) == drill,
+                    context.computeOnClient(client -> panel.sheetItem()) == motor,
                     "a resize keeps the sheet open at " + width);
-            sheetIsWholeInsideItsGlass(context, screen, panel, drill, "at " + width + " by " + HEIGHT);
+            sheetIsWholeInsideItsGlass(context, screen, panel, motor, "at " + width + " by " + HEIGHT);
         }
 
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -421,12 +421,12 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         CatalogueScene.hover(context, layout.card().spec());
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(2);
-        require(context.computeOnClient(client -> panel.sheetItem()) == drill, "the button opens it again");
+        require(context.computeOnClient(client -> panel.sheetItem()) == motor, "the button opens it again");
         // A click on the sheet's text does not lose it; the close switch puts it away.
         CatalogueScene.hover(context, Objects.requireNonNull(context.computeOnClient(client -> panel.sheetGlass())));
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         require(
-                context.computeOnClient(client -> panel.sheetItem()) == drill,
+                context.computeOnClient(client -> panel.sheetItem()) == motor,
                 "a click on the sheet's glass leaves the sheet open");
         CatalogueScene.hover(
                 context, Objects.requireNonNull(context.computeOnClient(client -> panel.sheetCloseSwitch())));
@@ -437,8 +437,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 "the click is the sheet's own, and the inventory stays open");
 
         // A click off the console, on the screen's edge, puts it away too.
-        context.runOnClient(client -> SpecSheetOpener.show(drill));
-        ClientWait.until(context, "the sheet again", client -> panel.sheetItem() == drill);
+        context.runOnClient(client -> SpecSheetOpener.show(motor));
+        ClientWait.until(context, "the sheet again", client -> panel.sheetItem() == motor);
         ClientCursor.moveTo(context, SCREEN_EDGE, SCREEN_EDGE);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
         require(
@@ -448,12 +448,12 @@ public class SpecSheetClientTest implements FabricClientGameTest {
 
     /** The Recipes link of a sheet shows the item's recipes in the catalogue: over the inventory, over hidden panels, and from a sheet of its own. */
     private static void theRecipesLinkOpensTheRecipes(ClientGameTestContext context) {
-        Item drill = TerminalParts.PUMP_MOTOR;
+        Item motor = TerminalParts.PUMP_MOTOR;
         CatalogueScene.openInventory(context);
         CataloguePanel panel = CatalogueScene.panel(context);
         context.runOnClient(client -> panel.state().clear());
-        context.runOnClient(client -> SpecSheetOpener.show(drill));
-        ClientWait.until(context, "the sheet over the inventory", client -> panel.sheetItem() == drill);
+        context.runOnClient(client -> SpecSheetOpener.show(motor));
+        ClientWait.until(context, "the sheet over the inventory", client -> panel.sheetItem() == motor);
         require(
                 context.computeOnClient(client -> panel.state().lookup()) == null,
                 "setup: nothing is looked up before the link");
@@ -464,7 +464,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());
         require(
-                lookup != null && lookup.item() == drill && lookup.mode() == CatalogueState.Mode.RECIPES,
+                lookup != null && lookup.item() == motor && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "and shows the item's recipes, got " + lookup);
         require(context.computeOnClient(client -> panel.showsRecipePanel()), "in the recipe console");
 
@@ -473,8 +473,8 @@ public class SpecSheetClientTest implements FabricClientGameTest {
             panel.state().clear();
             panel.state().toggleHidden();
         });
-        context.runOnClient(client -> SpecSheetOpener.show(drill));
-        ClientWait.until(context, "the sheet over the hidden panels", client -> panel.sheetItem() == drill);
+        context.runOnClient(client -> SpecSheetOpener.show(motor));
+        ClientWait.until(context, "the sheet over the hidden panels", client -> panel.sheetItem() == motor);
         require(context.computeOnClient(client -> !panel.panelsShown()), "setup: the panels are put away");
         CatalogueScene.hover(
                 context, Objects.requireNonNull(context.computeOnClient(client -> panel.sheetRecipesLink())));
@@ -486,7 +486,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
 
         // A sheet of its own, with no inventory open: the link opens the inventory at the recipes.
         context.setScreen(() -> null);
-        context.runOnClient(client -> SpecSheetOpener.show(drill));
+        context.runOnClient(client -> SpecSheetOpener.show(motor));
         ClientWait.screen(context, SpecSheetScreen.class);
         context.waitTicks(2);
         CatalogueScene.hover(
@@ -500,7 +500,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         CatalogueState.Lookup there =
                 context.computeOnClient(client -> opened.state().lookup());
         require(
-                there != null && there.item() == drill && there.mode() == CatalogueState.Mode.RECIPES,
+                there != null && there.item() == motor && there.mode() == CatalogueState.Mode.RECIPES,
                 "from a sheet of its own the link opens the inventory at the recipes, got " + there);
         context.runOnClient(client -> opened.state().clear());
     }

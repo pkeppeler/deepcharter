@@ -11,8 +11,6 @@ import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
-import io.github.pkeppeler.deepcharter.test.BootstrapCost.Needs;
-import io.github.pkeppeler.deepcharter.test.BootstrapCost.Spread;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
@@ -42,25 +40,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): what one player, a charter
- * and a group of six need from the crates, measured from the shipped recipes and the real loot table ({@link
- * BootstrapCost}); that a lot covers a player's scanner; that founding, joining, reviving and a login each
- * grant one lot through their real events, and a second event none; that the real tick sets a queued patch down on yard
- * ground, moves one off the yard, and gives up one with no ground, telling its owner; and that unreadable lots never
- * throw. The worldgen count is {@link SalvageBootstrapTest}'s survey, which also checks the lots and the yard hold the
- * group's need.
+ * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): that founding, joining,
+ * reviving and a login each grant one lot through their real events, and a second event none; that the real tick sets
+ * a queued patch down on yard ground, moves one off the yard, and gives up one with no ground, telling its owner; and
+ * that unreadable lots never throw. The worldgen count is {@link SalvageBootstrapTest}'s survey.
  */
 public class SalvageLotsTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(SalvageLotsTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
-    /**
-     * The group the host sized the crates for (#1945, user comment): six players, in as many charters as they found.
-     */
-    static final int GROUP = 6;
     /** A point of the sample world's yard ring and one inside its pad, east of the colony's centre at the origin. */
     private static final BlockPos IN_THE_RING = new BlockPos(130, 0, 0);
 
@@ -84,46 +72,6 @@ public class SalvageLotsTest {
     private static final int PATCHES_PER_LOT = LOT_CRATES / PATCH_CRATES;
     private static final int SPREAD = 4;
     private static final int LAST_REROLL = 16;
-
-    /**
-     * What a player crafts before their first dig beside the free Mole the Company issues (#2196): the scanner unit
-     * the handbook asks for.
-     */
-    static Needs player() {
-        return BootstrapCost.needs("scanner_unit");
-    }
-
-    /** Six players' own scanners. */
-    private static Needs players() {
-        Needs total = Needs.NONE;
-        for (int member = 0; member < GROUP; member++) {
-            total = total.plus(player());
-        }
-        return total;
-    }
-
-    /** The crates six players need for their own scanners alone, for 9 starts in 10. */
-    static int playersCrates(ServerLevel level) {
-        return BootstrapCost.crates(level, players()).ninetieth();
-    }
-
-    @GameTest(maxTicks = 400)
-    public void aLotHoldsAPlayersScannerAndTheMeasureIsLogged(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Spread player = BootstrapCost.crates(level, player());
-        Spread group = BootstrapCost.crates(level, players());
-        LOGGER.info("[salvage-lots] needs: a scanner {}", player());
-        LOGGER.info("[salvage-lots] crates: a scanner {}; {} players' scanners {}", player, GROUP, group);
-        int lot = SurfaceTuning.DEFAULT.lotCrates();
-        if (lot < player.ninetieth()) {
-            throw failure(
-                    helper,
-                    "a lot of %s crates holds a scanner for fewer than 9 players in 10: it takes %s",
-                    lot,
-                    player.ninetieth());
-        }
-        helper.succeed();
-    }
 
     @GameTest
     public void theLotsRingIsTheYards(GameTestHelper helper) {

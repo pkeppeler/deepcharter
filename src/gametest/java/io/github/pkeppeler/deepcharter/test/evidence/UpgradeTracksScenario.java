@@ -25,7 +25,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Evidence scenario "upgrade-tracks" (#1440): the upgrade terminal with some tracks fitted and some not. The Mole has a
- * crafted drill unit fitted (tier 1) and a bought tier 2 hull; its engine is stock, and it has no scanner and no spoil
+ * drill unit fitted (tier 1) and a bought tier 2 hull; its engine is stock, and it has no scanner and no spoil
  * hopper. The pilot opens the terminal and picks each of those tracks in turn; one still of each ({@code track-<id>}).
  * It clicks only the track buttons, whose labels did not change, so the same scenario records the screen before and
  * after the change.
@@ -64,10 +64,12 @@ public class UpgradeTracksScenario extends EvidenceScenario {
                         .consumesAction()) {
                     throw new AssertionError("the drill unit should fit the Mole");
                 }
-                UpgradeTerminal.buy(server, player, scene.terminal(), ComponentTrack.HULL, 2)
-                        .ifPresent(refusal -> {
-                            throw new AssertionError("buying the tier 2 hull: " + refusal.getString());
-                        });
+                for (int tier = 1; tier <= 2; tier++) {
+                    UpgradeTerminal.buy(server, player, scene.terminal(), ComponentTrack.HULL, tier)
+                            .ifPresent(refusal -> {
+                                throw new AssertionError("buying a hull tier: " + refusal.getString());
+                            });
+                }
             });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);

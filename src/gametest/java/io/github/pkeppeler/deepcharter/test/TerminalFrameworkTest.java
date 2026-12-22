@@ -391,7 +391,7 @@ public class TerminalFrameworkTest {
                                 helper.getLevel(),
                                 member.player(),
                                 new BlockHitResult(Vec3.atCenterOf(pump), Direction.UP, pump, false)));
-        paths.put("handbook power credit", () -> HandbookTriggers.creditPower(server, member.player()));
+        paths.put("handbook power credit", () -> HandbookTriggers.creditPast(server, member.player()));
         paths.put("terminal that needs no power", () -> {
             int opened = OPENED_LOG.size();
             expectDone(

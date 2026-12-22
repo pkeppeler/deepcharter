@@ -12,8 +12,7 @@ import net.minecraft.network.chat.MutableComponent;
 /**
  * What the upgrade terminal offers a parked pod on one track (#1440): what is fitted, a row for each tier above it, and
  * what locks them. Every row's rule is {@link TierRefusal#of}, the one {@link UpgradeTerminal#buy} decides by, so the
- * screen and the server cannot disagree. The crafted tier 1 is never a row (ADR 0048, ADR 0053); the passive
- * listener's sold tier 1 is (#1028).
+ * screen and the server cannot disagree. A find set's track has no row (#1878).
  *
  * @param track the track
  * @param slot  the pod's part on it, as the view carries it
@@ -22,15 +21,11 @@ import net.minecraft.network.chat.MutableComponent;
  * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
  */
 public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat) {
-    /** Why the track offers nothing to buy yet: the charter has no part of it fitted, so tier 2 waits for the unit. */
+    /** Why the track offers nothing to buy at all. */
     public enum Lock {
-        /** A part of the charter's is fitted: the rows follow from it. */
+        /** The terminal sells the track's tiers, or a part of the charter's is fitted: the rows follow from it. */
         NONE,
-        /** Tier 2 is sold only over the crafted tier 1 (#1610), which is not fitted. */
-        FIT_FIRST,
-        /** The track's one tier is crafted, so there is nothing to buy. */
-        CRAFT_ONLY,
-        /** The track's one tier is a find set's reward (#1878): no recipe makes it and nothing sells it. */
+        /** The track's one tier is a find set's reward (#1878): no terminal sells it. */
         FIND_SET
     }
 
@@ -41,7 +36,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
      * @param refusal why the terminal would refuse it, or empty when it sells it
      */
     public record Row(int tier, Optional<TierRefusal> refusal) {
-        /** What a row says: the rows start above the tier held and at tier 2, so no other refusal reaches one. */
+        /** What a row says: the rows start above the tier held, so no other refusal reaches one. */
         public enum State {
             FOR_SALE,
             /** Sold only over the tier below, which is not held (#1610). */
@@ -51,7 +46,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         }
 
         public Row {
-            refusal.filter(r -> r.kind() == TierRefusal.Kind.CRAFTED || r.kind() == TierRefusal.Kind.NOT_AN_UPGRADE)
+            refusal.filter(r -> r.kind() == TierRefusal.Kind.NOT_SOLD || r.kind() == TierRefusal.Kind.NOT_AN_UPGRADE)
                     .ifPresent(r -> {
                         throw new IllegalArgumentException("a tier row is never " + r.kind() + ": tier " + tier);
                     });
@@ -99,39 +94,28 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         return fitted() ? slot.installed() : 0;
     }
 
-    /** {@link Lock#FIT_FIRST} exactly when {@link TierRefusal#of} refuses tier 2 for want of the unit. */
+    /** {@link Lock#FIND_SET} exactly on a find set's track with no part of it fitted. */
     public Lock lock() {
-        if (!takes() || !track.crafted()) {
-            return Lock.NONE;
-        }
-        if (track.maxTier() == 1) {
-            return fitted()
-                    ? Lock.NONE
-                    : track.source() == ComponentTrack.Source.FIND_SET ? Lock.FIND_SET : Lock.CRAFT_ONLY;
-        }
-        boolean wantsUnit = TierRefusal.of(track, 2, held(), cap)
-                .filter(refusal -> refusal.kind() == TierRefusal.Kind.SKIPS_TIER && held() == 0)
-                .isPresent();
-        return wantsUnit ? Lock.FIT_FIRST : Lock.NONE;
+        return takes() && !fitted() && track.source() == ComponentTrack.Source.FIND_SET ? Lock.FIND_SET : Lock.NONE;
     }
 
     /**
-     * A row for each tier above the one held, from the first sold tier (2, or the listener's 1), up to the first one
-     * over the cap: that one names the chassis that takes it, and the tiers past it would say no more.
+     * A row for each tier above the one held, up to the first one over the cap: that one names the chassis that takes
+     * it, and the tiers past it would say no more. A find set's track has none.
      */
     public List<Row> rows() {
-        if (!takes()) {
+        if (!takes() || track.source() == ComponentTrack.Source.FIND_SET) {
             return List.of();
         }
         int last = Math.min(track.maxTier(), cap + 1);
-        return IntStream.rangeClosed(Math.max(track.firstSoldTier(), held() + 1), last)
+        return IntStream.rangeClosed(held() + 1, last)
                 .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap)))
                 .toList();
     }
 
-    /** The next tier up from the one held, from the first sold tier; empty when the top tier is held. */
+    /** The next tier up from the one held; empty when the top tier is held. */
     public Optional<Integer> next() {
-        int tier = Math.max(track.firstSoldTier(), held() + 1);
+        int tier = held() + 1;
         return tier <= track.maxTier() ? Optional.of(tier) : Optional.empty();
     }
 
@@ -174,7 +158,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
                 UpgradeStat.gains(track, slot.effective(), tier, tankScale())));
     }
 
-    /** What unlocks the track, naming its crafted unit; empty when it is not locked. */
+    /** Which find set gives the track's unit; empty when it is not locked. */
     public Optional<Component> lockLine() {
         return lockLine("");
     }
@@ -187,12 +171,6 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
     private Optional<Component> lockLine(String wording) {
         return switch (lock()) {
             case NONE -> Optional.empty();
-            case FIT_FIRST ->
-                Optional.of(
-                        Component.translatable("screen.deepcharter.upgrade.locked.fit_first" + wording, unitName()));
-            case CRAFT_ONLY ->
-                Optional.of(
-                        Component.translatable("screen.deepcharter.upgrade.locked.craft_only" + wording, unitName()));
             case FIND_SET ->
                 Optional.of(Component.translatable(
                         "screen.deepcharter.upgrade.locked.find_set" + wording, findSetLayer(), unitName()));

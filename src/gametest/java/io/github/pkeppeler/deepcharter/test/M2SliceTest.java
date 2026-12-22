@@ -305,8 +305,7 @@ public class M2SliceTest {
                                 Terminals.act(first, terminal, OreProcessor.SELL_INVENTORY, new CompoundTag()),
                                 "selling the ore");
 
-                        // Chapter 5 again: a part is bought at the upgrade terminal (tier 1 of every part is crafted,
-                        // so the first purchase is a tier 2).
+                        // Chapter 5 again: a part is bought at the upgrade terminal, over its tier 1.
                         TerminalBlock.place(
                                 helper.getLevel(),
                                 terminal,
@@ -314,12 +313,12 @@ public class M2SliceTest {
                                 3);
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.LIGHTS.id());
-                        args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
-                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        args.putInt(UpgradeTerminal.TIER_KEY, 2);
+                        // Tier 2 is sold over tier 1 (#1610).
                         PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying lights");
 
-                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then ore is in view from
+                        // Chapter 6: a scanner unit is fitted to the Mole, then ore is in view from
                         // the pilot's seat.
                         HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));

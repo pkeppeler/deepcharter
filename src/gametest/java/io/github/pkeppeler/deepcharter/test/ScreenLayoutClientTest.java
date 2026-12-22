@@ -218,9 +218,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A pod with nothing fitted and a cap below the best tiers: each track offers every tier it sells, the tiers above
-     * the cap carry the longest labels, and a track that waits for its crafted unit shows its locked row and the unit's
-     * line.
+     * A pod with nothing fitted and a cap below the best tiers: each track offers its tier 1, shows the tiers over it
+     * locked, and the tiers above the cap carry the longest labels.
      */
     private static UpgradeView upgradeView() {
         List<UpgradeView.Slot> slots = new ArrayList<>();
@@ -758,6 +757,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             TerminalView online = onlineView(type, features());
             String name = type.id().getPath() + " online, in debt";
             check(context, new Case(name, () -> TerminalScreens.create(online)), problems);
+            problems.addAll(context.computeOnClient(
+                    client -> debtLineMissing(name, Objects.requireNonNull(client.gui.screen(), name))));
             // The processor's order pager meets its heading at 320 wide with or without a debt.
             if (type == TerminalTypes.ORE_PROCESSOR) {
                 continue;
@@ -767,6 +768,16 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             problems.addAll(context.computeOnClient(client ->
                     problemsOf(name + " at 320", Objects.requireNonNull(client.gui.screen(), name), List.of())));
         }
+    }
+
+    /** A terminal of a charter in debt that draws no line saying so. Run on the client thread, typed out. */
+    private static List<String> debtLineMissing(String name, Screen screen) {
+        String start =
+                Component.translatable("screen.deepcharter.terminal.debt", "").getString();
+        String word = start.substring(0, start.indexOf(' ') + 1);
+        return DrawnText.of(screen).stream().anyMatch(line -> line.text().startsWith(word))
+                ? List.of()
+                : List.of(name + " shows no debt line");
     }
 
     /**

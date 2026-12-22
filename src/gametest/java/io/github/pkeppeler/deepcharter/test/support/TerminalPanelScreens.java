@@ -31,7 +31,7 @@ public final class TerminalPanelScreens {
     public static final String CONTRACT = "contract";
 
     /**
-     * The directive {@code HandbookTriggers.creditPower} completes for the first world's powered town, some ticks after
+     * The directive {@code HandbookTriggers.creditPast} completes for the first world's powered town, some ticks after
      * the scene is set up; its "Directive complete" slip then draws over whatever screen is open (#1390).
      */
     private static final List<Identifier> SCENE_DIRECTIVES =

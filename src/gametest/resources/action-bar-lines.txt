@@ -262,7 +262,6 @@ deepcharter.upgrade.refusal.*
 deepcharter.upgrade.refusal.over_cap  2 | 3 | @deepcharter.chassis.prospector
 deepcharter.upgrade.refusal.over_cap.none  3 | 6
 deepcharter.upgrade.refusal.skips_tier  5
-deepcharter.upgrade.refusal.skips_tier.unit  @item.deepcharter.locator_unit
 deepcharter.market.refusal.*
 deepcharter.market.refusal.no_order_ore  @item.deepcharter.einsteinium
 deepcharter.market.refusal.no_ore_in_cargo  @item.deepcharter.einsteinium

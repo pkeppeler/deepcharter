@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -48,13 +49,14 @@ import net.minecraft.world.level.Level;
  *
  * <ul>
  *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade
- *   terminal and a Mole bought at
- *       the hangar complete the directive of the player who did it, for the player's charter.</li>
- *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in:
- *       {@link #creditPower} completes the power directive of every online player whose charter has not done it.</li>
+ *       terminal and a Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for
+ *       the player's charter.</li>
+ *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in, and a
+ *       player who brought their Mole to a new charter is never issued one there: {@link #creditPast} completes those
+ *       directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
  *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
- *   <li>A scanner or spoil hopper fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link
+ *   <li>A scanner or spoil hopper fitted from a unit ({@link UpgradeEvents#FITTED}) or bought ({@link
  *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
  *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
  *   complete the directive of the player who did it.</li>
@@ -132,17 +134,14 @@ public final class HandbookTriggers {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % HandbookTuning.DEFAULT.triggerPollTicks() == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    creditPower(server, player);
+                    creditPast(server, player);
                     pollPlayer(server, player);
                 }
             }
         });
     }
 
-    /**
-     * A part fitted from its crafted unit or bought at the upgrade terminal: the scanner and the spoil hopper are
-     * steps.
-     */
+    /** A part fitted from a unit or bought at the upgrade terminal: the scanner and the spoil hopper are steps. */
     private static void onFitted(ServerPlayer player, ComponentTrack track) {
         if (track == ComponentTrack.SCANNER) {
             Directives.fire(player, INSTALL_SCANNER);
@@ -179,16 +178,25 @@ public final class HandbookTriggers {
     }
 
     /**
-     * Completes, for {@code player}'s charter, the power directive when the town already has power. Public so that a
-     * test can credit one player, and not every player on the server, from a power state it installs for one tick. Does
-     * nothing while the saved power, charters or progress are unreadable.
+     * Completes, for {@code player}'s charter, the directives that were done before the charter could do them: the power
+     * directive when the town already has power, and the Mole directive when the player already has their Mole. Public
+     * so that a test can credit one player, and not every player on the server, from a state it installs for one tick.
+     * Does nothing for a state that is unreadable.
      */
-    public static void creditPower(MinecraftServer server, ServerPlayer player) {
+    public static void creditPast(MinecraftServer server, ServerPlayer player) {
         TownPower power = TownPower.get(server);
         if (power.isReadable()
                 && power.powered()
                 && !HandbookProgress.completedFor(server, player.getUUID()).contains(POWER_TOWN)) {
             Directives.fire(player, POWER_TOWN);
+        }
+
+        // A player who brought their Mole to a new charter is never issued one there, so having it completes the step.
+        if (!HandbookProgress.completedFor(server, player.getUUID()).contains(REPAIR_MOLE)
+                && HangarData.readable(server)
+                        .flatMap(data -> data.slotOf(player.getUUID()))
+                        .isPresent()) {
+            Directives.fire(player, REPAIR_MOLE);
         }
     }
 

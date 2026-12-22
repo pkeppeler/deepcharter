@@ -1,6 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
-/** Registers the part items, the crafted units, the upgrade terminal's action and its view feature. */
+/** Registers the part items, the units, the upgrade terminal's action and its view feature. */
 public final class UpgradeRegistry {
     private UpgradeRegistry() {}
 

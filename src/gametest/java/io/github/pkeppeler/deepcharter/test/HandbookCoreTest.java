@@ -446,7 +446,7 @@ public class HandbookCoreTest {
         paths.put("tick poll", () -> HandbookProgress.sweep(player));
         paths.put("sync", () -> HandbookSyncPayload.send(server, player));
         paths.put("directive fired", () -> Directives.fire(player, CUSTOM_DIRECTIVE));
-        paths.put("power credit", () -> HandbookTriggers.creditPower(server, player));
+        paths.put("power credit", () -> HandbookTriggers.creditPast(server, player));
         paths.put("progress read", () -> {
             if (!HandbookProgress.completedFor(server, player.getUUID()).isEmpty()) {
                 throw helper.assertionException("unreadable data reads as empty");

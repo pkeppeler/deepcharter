@@ -97,17 +97,17 @@ public class HandbookChaptersSixToNineTest {
 
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
-    /** Chapter 6's craft step, under the id it had in chapter 1 (#1431). */
+    /**
+     * Chapter 6's old craft step (#1431), retired when the terminal began to sell the scanner (#2195). Saves hold it.
+     */
     private static final String CRAFT_SCANNER = "deepcharter:handbook/welcome/craft_scanner";
 
     /**
-     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives. Chapter 6's first step
-     * kept the id it had in chapter 1 when it moved here (#1431, ADR 0133).
+     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives.
      */
     private static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:seeing_below",
                     List.of(
-                            CRAFT_SCANNER,
                             "deepcharter:handbook/seeing_below/install_scanner",
                             "deepcharter:handbook/seeing_below/find_ore"),
             "deepcharter:staying_safe",
@@ -139,12 +139,11 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor, or keep them for their set. Stand a plinth on the colony's pad and place one of each of a layer's six finds on it, for good: the whole charter shares it, and a whole set pays a reward the handbook's Notes describe. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.");
+                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. The upgrade terminal sells your first scanner as soon as you have a haul to sell, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor, or keep them for their set. Stand a plinth on the colony's pad and place one of each of a layer's six finds on it, for good: the whole charter shares it, and a whole set pays a reward the handbook's Notes describe. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put(
-                "deepcharter.handbook.directive.welcome.craft_scanner",
-                "Craft a scanner unit from iron, copper and redstone.");
-        CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Install a scanner.");
+                "deepcharter.handbook.directive.seeing_below.install_scanner",
+                "Buy a scanner at the upgrade terminal.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore with the scanner.");
         CANON.put(base + "staying_safe.title", "Staying Safe on the Claim");
         CANON.put(
@@ -154,7 +153,9 @@ public class HandbookChaptersSixToNineTest {
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull at the colony.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");
         // #1667: the lava loop, a step at a time, before the Deep Claim where lava starts.
-        CANON.put("deepcharter.handbook.directive.staying_safe.fit_hopper", "Fit a spoil hopper to your pod.");
+        CANON.put(
+                "deepcharter.handbook.directive.staying_safe.fit_hopper",
+                "Buy a spoil hopper at the upgrade terminal.");
         CANON.put(
                 "deepcharter.handbook.directive.staying_safe.fuse_brick",
                 "Fuse spoil into slag brick at the ore processor.");
@@ -162,7 +163,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "first_breach.title", "Your First Breach");
         CANON.put(
                 base + "first_breach.text.1",
-                "At the floor of the Claim you'll meet a breach: a hard crust between layers. Any drill can get through, slowly, and it's hard on the hull and the heat. Top up your fuel and repair your hull first. On the other side are the Old Workings, Prosperity's original mine levels and a proud part of our heritage.");
+                "At the floor of the Claim you'll meet a breach: a hard crust between layers. Any drill can get through, slowly, and it's hard on the hull and the heat. Top up your fuel and repair your hull first. The upgrade terminal sells a breach brace, which patches the hull at the crust. On the other side are the Old Workings, Prosperity's original mine levels and a proud part of our heritage.");
         CANON.put(base + "first_breach.margin", "Every breach is a door. We didn't put the doors there. —R.");
         CANON.put("deepcharter.handbook.directive.first_breach.breach_workings", "Breach into the Old Workings.");
         CANON.put(base + "company_property.title", "Recovering Company Property");
@@ -362,26 +363,20 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * #1431: the craft step moved from chapter 1 to chapter 6 under its old id, so saved progress needs no carry. A
-     * crew that crafted the scanner in chapter 1 finds it done in chapter 6 and is on the fitting; a crew that had done
-     * the rest of chapter 1 but not the scanner has finished chapter 1; and a crew past chapter 5 with no scanner is on
-     * it.
+     * #2195: chapter 6's craft step is gone. A save that holds its id reads as before: the crew is on the fitting
+     * whether it had crafted the scanner or not.
      */
     @GameTest
-    public void savedProgressFromBeforeTheMoveReadsTheCraftStepInChapterSix(GameTestHelper helper) {
+    public void savedProgressHoldingTheRetiredCraftStepReadsAsBefore(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         String chapterTwo = "deepcharter:handbook/back_online/power_town";
         Set<String> oldChapterOne = new LinkedHashSet<>(through(1));
         oldChapterOne.add(CRAFT_SCANNER);
         expectCurrentStep(helper, server, oldChapterOne, chapterTwo, "chapter 1 done with the scanner");
         expectCurrentStep(helper, server, through(1), chapterTwo, "chapter 1 without the scanner");
-        expectCurrentStep(
-                helper,
-                server,
-                through(5, CRAFT_SCANNER),
-                "deepcharter:handbook/seeing_below/install_scanner",
-                "a scanner crafted before chapter 6");
-        expectCurrentStep(helper, server, through(5), CRAFT_SCANNER, "chapter 5 done with no scanner");
+        String install = "deepcharter:handbook/seeing_below/install_scanner";
+        expectCurrentStep(helper, server, through(5, CRAFT_SCANNER), install, "a scanner crafted before it was sold");
+        expectCurrentStep(helper, server, through(5), install, "chapter 5 done with no scanner");
         helper.succeed();
     }
 
@@ -476,7 +471,7 @@ public class HandbookChaptersSixToNineTest {
 
     /**
      * The scripted run: two players on one charter do what each chapter asks, and the chapters complete one after the other, for both
-     * of them at each step. The scanner is fitted from the unit chapter 1 crafted and the hull repaired at the repair station, through the
+     * of them at each step. The scanner is fitted from a unit and the hull repaired at the repair station, through the
      * real terminal actions; the breach crossing and the restore are the events those features fire (a real crossing is
      * {@code BreachCrossingTest}'s, a real restore is the next test's), and the pods and the players are really in the layers.
      */
@@ -546,7 +541,7 @@ public class HandbookChaptersSixToNineTest {
                 HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
                 HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
 
-                // Chapter 6: a scanner unit is crafted and fitted to the Mole, then finds ore.
+                // Chapter 6: a scanner unit is fitted to the Mole, then finds ore.
                 PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 pods.add(mole);
                 PodComponents.register(mole, charter);
@@ -558,17 +553,13 @@ public class HandbookChaptersSixToNineTest {
                         3);
                 CompoundTag args = new CompoundTag();
                 args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
-                args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
-                // Tier 2 is sold over the crafted tier 1 (#1610).
+                args.putInt(UpgradeTerminal.TIER_KEY, 2);
+                // Tier 2 is sold over tier 1 (#1610).
                 PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
                 HandbookChaptersOneToFiveTest.expectDone(
                         helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                 HandbookChaptersOneToFiveTest.expectCompleted(
                         helper, server, "buying a part that is not a scanner", both, through(5));
-                // The scanner is crafted here, beside the fitting, not in chapter 1 (#1431).
-                HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
-                HandbookChaptersOneToFiveTest.expectCompleted(
-                        helper, server, "crafting a scanner unit", both, through(5, CRAFT_SCANNER));
                 first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                 expect(
                         helper,
@@ -580,7 +571,7 @@ public class HandbookChaptersSixToNineTest {
                         server,
                         "fitting a scanner",
                         both,
-                        through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
+                        through(5, directive("seeing_below", "install_scanner")));
                 BlockPos ore = mole.blockPosition().above(2);
                 helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                 poll(mole);
@@ -589,7 +580,7 @@ public class HandbookChaptersSixToNineTest {
                         server,
                         "a scanner nobody is flying",
                         both,
-                        through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
+                        through(5, directive("seeing_below", "install_scanner")));
                 expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                 // room-carver: removes a block this test placed itself in the overworld test structure, not
                 // layer rock
@@ -600,7 +591,7 @@ public class HandbookChaptersSixToNineTest {
                         server,
                         "flying a scanner with no ore in view",
                         both,
-                        through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
+                        through(5, directive("seeing_below", "install_scanner")));
                 helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                 poll(mole);
                 HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 6", both, through(6));

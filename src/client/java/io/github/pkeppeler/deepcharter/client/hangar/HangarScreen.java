@@ -52,7 +52,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int GAP = 4;
     private static final int CLOSE_WIDTH = 56;
     private static final int MILLIS_PER_TICK = 50;
-    /** One wrapped line of the restore prices, where it is drawn. */
+    /** One wrapped line of the restore prices or the Mole's status, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
 
     private TerminalView view;
@@ -158,7 +158,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         badgerCatalyst.count(),
                         oreName(badgerCatalyst))
                 .getString();
-        List<String> status = CrtText.wrap(font, moleLine(hangar), contentWidth(MARGIN));
+        List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it.
         List<String> wrapped = wrecked ? List.of() : wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
