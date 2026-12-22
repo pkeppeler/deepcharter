@@ -20,8 +20,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFr
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -456,8 +456,7 @@ public class TowJobTest {
         try {
             CharterId charter = charterOf(helper, member).id();
             PodComponents.register(pod, charter);
-            PodComponents.install(
-                    pod, ComponentItems.mint(server(helper), ComponentTrack.LOCATOR, 1, charter));
+            PodComponents.install(pod, ComponentItems.mint(server(helper), ComponentTrack.LOCATOR, 1, charter));
             WreckLocator.Reading reading = WreckLocator.locate(site.level(), pod);
             expect(
                     helper,

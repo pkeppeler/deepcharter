@@ -312,9 +312,7 @@ public final class TowJob {
                     switch (lesson) {
                         case TUG ->
                             Component.translatable(
-                                    job.tugUsed()
-                                            ? "deepcharter.hangar.job.tug"
-                                            : "deepcharter.hangar.job.tug_free",
+                                    job.tugUsed() ? "deepcharter.hangar.job.tug" : "deepcharter.hangar.job.tug_free",
                                     Component.keybind("key.jump"));
                         case HOOK -> Component.translatable("deepcharter.hangar.job.hook");
                         case CLIMB ->
