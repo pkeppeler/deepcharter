@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -132,11 +133,24 @@ public final class MockPlayers {
             throw new IllegalStateException("MockPlayers.join must run on the server thread");
         }
         GameProfile profile = new GameProfile(id, name);
+        return connect(server, profile, ownerDone, loaded, (connection, cookie) -> {
+            ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
+            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            return player;
+        });
+    }
+
+    /** Puts the player {@code place} makes of a new connection on the server, and keeps them ticked. */
+    private static MockPlayer connect(
+            MinecraftServer server,
+            GameProfile profile,
+            BooleanSupplier ownerDone,
+            boolean loaded,
+            BiFunction<Connection, CommonListenerCookie, ServerPlayer> place) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-        ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
-        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        ServerPlayer player = place.apply(connection, cookie);
         MockPlayer mock = new MockPlayer(server, player, connection, channel, ownerDone);
         if (loaded) {
             mock.markLoaded();
@@ -169,14 +183,7 @@ public final class MockPlayers {
             if (!task.tick()) {
                 return Optional.empty();
             }
-            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-            Connection connection = new Connection(PacketFlow.SERVERBOUND);
-            EmbeddedChannel channel = new EmbeddedChannel(connection);
-            ServerPlayer player = task.spawnPlayer(connection, cookie);
-            MockPlayer mock = new MockPlayer(server, player, connection, channel, info::isDone);
-            mock.markLoaded();
-            ACTIVE.add(mock);
-            return Optional.of(mock);
+            return Optional.of(connect(server, profile, info::isDone, true, task::spawnPlayer));
         };
     }
 

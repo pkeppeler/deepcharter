@@ -67,10 +67,18 @@ public final class ColonySpawns {
         return search(level, worldSpawn, FIRST_ARRIVAL, vanilla);
     }
 
-    /** Where a player who has no respawn point of their own comes back. */
-    public static CompletableFuture<Vec3> comeBack(
-            ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
-        return search(level, worldSpawn, ColonyAnchor.CONTINUITY_OFFICE, vanilla);
+    /**
+     * Where a player who has no respawn point of their own comes back. It runs the server's tasks while the chunk
+     * loads, as vanilla's own search does at a respawn.
+     */
+    public static Vec3 comeBack(ServerLevel level, BlockPos worldSpawn, Supplier<Vec3> vanilla) {
+        CompletableFuture<Vec3> at = search(
+                level,
+                worldSpawn,
+                ColonyAnchor.CONTINUITY_OFFICE,
+                () -> CompletableFuture.completedFuture(vanilla.get()));
+        level.getServer().managedBlock(at::isDone);
+        return at.join();
     }
 
     /**

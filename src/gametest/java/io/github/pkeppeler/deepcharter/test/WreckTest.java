@@ -1144,16 +1144,7 @@ public class WreckTest {
             }
             respawned[0] = respawn(player);
             afterRespawnTick(helper, cleanup, () -> {
-                if (!ColonySpawns.atSpot(office.pos(), respawned[0].position())) {
-                    throw failure(
-                            helper,
-                            "the crew should respawn at the office %s, respawned at %s",
-                            office.pos().toShortString(),
-                            respawned[0].position());
-                }
-                if (respawned[0].getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
-                    throw failure(helper, "the crew should face the office door, faces %s", respawned[0].getYRot());
-                }
+                expectAtTheOffice(helper, respawned[0], office);
                 if (!bed.equals(respawned[0].getRespawnConfig())) {
                     throw failure(
                             helper,
@@ -1168,6 +1159,20 @@ public class WreckTest {
         }
     }
 
+    /** Fails unless {@code player} is on an office spot, facing its door. */
+    private static void expectAtTheOffice(GameTestHelper helper, ServerPlayer player, GlobalPos office) {
+        if (!ColonySpawns.atSpot(office.pos(), player.position())) {
+            throw failure(
+                    helper,
+                    "the crew should respawn at the office %s, respawned at %s",
+                    office.pos().toShortString(),
+                    player.position());
+        }
+        if (player.getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
+            throw failure(helper, "the crew should face the office door, faces %s", player.getYRot());
+        }
+    }
+
     /** Two who share a pod come back on two spots: from one, each would see only the inside of the other's head. */
     @GameTest
     public void aCrewOfTwoWakesOnTwoSpotsInTheOffice(GameTestHelper helper) {
@@ -1179,7 +1184,6 @@ public class WreckTest {
         MockPlayer rider = joinLoaded(helper, "wreck-pair-rider", pod.position());
         RespawnConfig bed = bedConfig(helper);
         ServerPlayer[] respawned = {null, null};
-        Vec3[] woke = {null};
         Runnable cleanup = () -> {
             pilot.leave();
             rider.leave();
@@ -1207,7 +1211,7 @@ public class WreckTest {
             } finally {
                 server.setRespawnData(moved);
             }
-            woke[0] = respawned[0].position();
+            Vec3 woke = respawned[0].position();
             respawned[1] = respawn(rider.player());
             afterRespawnTick(helper, cleanup, () -> {
                 for (ServerPlayer player : respawned) {
@@ -1218,12 +1222,9 @@ public class WreckTest {
                 if (respawned[0].blockPosition().equals(respawned[1].blockPosition())) {
                     throw failure(helper, "two crew wake in one block: %s", respawned[0].position());
                 }
-                if (!respawned[0].position().equals(woke[0])) {
+                if (!respawned[0].position().equals(woke)) {
                     throw failure(
-                            helper,
-                            "the spot the respawn gave was left: %s, then %s",
-                            woke[0],
-                            respawned[0].position());
+                            helper, "the spot the respawn gave was left: %s, then %s", woke, respawned[0].position());
                 }
             });
         } catch (RuntimeException e) {
@@ -1251,16 +1252,7 @@ public class WreckTest {
             wreck(pod);
             respawned[0] = respawn(mock.player());
             afterRespawnTick(helper, cleanup, () -> {
-                if (!ColonySpawns.atSpot(office.pos(), respawned[0].position())) {
-                    throw failure(
-                            helper,
-                            "the crew should respawn at the office %s, respawned at %s",
-                            office.pos().toShortString(),
-                            respawned[0].position());
-                }
-                if (respawned[0].getYRot() != ColonySpawns.OFFICE_DOOR.toYRot()) {
-                    throw failure(helper, "the crew should face the office door, faces %s", respawned[0].getYRot());
-                }
+                expectAtTheOffice(helper, respawned[0], office);
                 if (respawned[0].getRespawnConfig() != null) {
                     throw failure(
                             helper,

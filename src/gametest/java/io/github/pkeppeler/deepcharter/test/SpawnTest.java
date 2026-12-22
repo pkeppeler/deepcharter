@@ -16,9 +16,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -61,6 +61,22 @@ public class SpawnTest {
 
     static {
         ColonyEvents.BUILT.register((server, colony) -> BUILT_SPAWN.compareAndSet(null, server.getRespawnData()));
+    }
+
+    /** Runs {@code check} once the place of every player arriving has loaded, and succeeds. */
+    private static void onceArrived(
+            GameTestHelper helper, List<Supplier<Optional<MockPlayer>>> arriving, Consumer<List<ServerPlayer>> check) {
+        List<ServerPlayer> joined = new ArrayList<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    while (joined.size() < arriving.size()) {
+                        Optional<MockPlayer> next = arriving.get(joined.size()).get();
+                        expect(helper, next.isPresent(), "player %s is still loading", joined.size());
+                        joined.add(next.orElseThrow().player());
+                    }
+                })
+                .thenExecute(() -> check.accept(joined))
+                .thenSucceed();
     }
 
     /** Runs {@code body} with the world spawn at {@code spawn}, and puts the old one back on the same tick. */
@@ -124,41 +140,28 @@ public class SpawnTest {
         ColonySpawns.forgetPromises();
         Supplier<Optional<MockPlayer>> arriving =
                 withSpawn(server, colonySpawn(helper), () -> MockPlayers.arrive(helper, "arrives"));
-        AtomicReference<@Nullable MockPlayer> joined = new AtomicReference<>();
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    if (joined.get() == null) {
-                        arriving.get().ifPresent(joined::set);
-                    }
-                    expect(helper, joined.get() != null, "the new player's place is still loading");
-                })
-                .thenExecute(() -> {
-                    ServerPlayer player = Objects.requireNonNull(joined.get()).player();
-                    expectOnTheOfficeFloor(helper, player, office);
-                    player.setGameMode(GameType.SURVIVAL);
-                    float health = player.getHealth();
-                    // West through the door. A step is pushed down as it goes, so a drop anywhere would show.
-                    for (int i = 0; i < STEPS && player.getX() > office.getX() - OUTSIDE + 0.5; i++) {
-                        player.move(MoverType.SELF, new Vec3(-STEP, -STEP, 0));
-                        expect(
-                                helper,
-                                player.getY() == office.getY(),
-                                "the walk out left the floor at %s",
-                                player.position());
-                    }
-                    expect(
-                            helper,
-                            player.getX() <= office.getX() - OUTSIDE + 0.5,
-                            "the player could not walk out of the office: stopped at %s",
-                            player.position());
-                    expect(
-                            helper,
-                            player.getHealth() == health,
-                            "walking out cost health: %s of %s",
-                            player.getHealth(),
-                            health);
-                })
-                .thenSucceed();
+        onceArrived(helper, List.of(arriving), players -> {
+            ServerPlayer player = players.getFirst();
+            expectOnTheOfficeFloor(helper, player, office);
+            player.setGameMode(GameType.SURVIVAL);
+            float health = player.getHealth();
+            // West through the door. A step is pushed down as it goes, so a drop anywhere would show.
+            for (int i = 0; i < STEPS && player.getX() > office.getX() - OUTSIDE + 0.5; i++) {
+                player.move(MoverType.SELF, new Vec3(-STEP, -STEP, 0));
+                expect(helper, player.getY() == office.getY(), "the walk out left the floor at %s", player.position());
+            }
+            expect(
+                    helper,
+                    player.getX() <= office.getX() - OUTSIDE + 0.5,
+                    "the player could not walk out of the office: stopped at %s",
+                    player.position());
+            expect(
+                    helper,
+                    player.getHealth() == health,
+                    "walking out cost health: %s of %s",
+                    player.getHealth(),
+                    health);
+        });
     }
 
     /**
@@ -182,37 +185,24 @@ public class SpawnTest {
             }
             return arriving;
         });
-        List<MockPlayer> joined = new ArrayList<>();
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    while (joined.size() < arriving.size()) {
-                        Optional<MockPlayer> next = arriving.get(joined.size()).get();
-                        expect(helper, next.isPresent(), "player %s is still loading", joined.size());
-                        joined.add(next.orElseThrow());
-                    }
-                })
-                .thenExecute(() -> {
-                    long apart = joined.stream()
-                            .map(mock -> mock.player().blockPosition())
-                            .distinct()
-                            .count();
-                    expect(helper, apart == joined.size(), "%s players share %s spots", joined.size(), apart);
-                    for (MockPlayer mock : joined) {
-                        expect(
-                                helper,
-                                mock.player().getBlockX() == office.getX(),
-                                "players who arrive together stand in one row, one is at %s",
-                                mock.player().position());
-                        ServerPlayer player = mock.player();
-                        expectOnTheOfficeFloor(helper, player, office);
-                        expect(
-                                helper,
-                                !player.blockPosition().equals(office),
-                                "%s was put inside the block on the spot",
-                                player.getScoreboardName());
-                    }
-                })
-                .thenSucceed();
+        onceArrived(helper, arriving, players -> {
+            long apart =
+                    players.stream().map(ServerPlayer::blockPosition).distinct().count();
+            expect(helper, apart == players.size(), "%s players share %s spots", players.size(), apart);
+            for (ServerPlayer player : players) {
+                expect(
+                        helper,
+                        player.getBlockX() == office.getX(),
+                        "players who arrive together stand in one row, one is at %s",
+                        player.position());
+                expectOnTheOfficeFloor(helper, player, office);
+                expect(
+                        helper,
+                        !player.blockPosition().equals(office),
+                        "%s was put inside the block on the spot",
+                        player.getScoreboardName());
+            }
+        });
     }
 
     /** Kills a fresh survival player and presses Respawn, with the world spawn at {@code spawn}. */
@@ -378,17 +368,7 @@ public class SpawnTest {
         LevelData.RespawnData moved = movedSpawn(helper);
         Supplier<Optional<MockPlayer>> arriving =
                 withSpawn(helper.getLevel().getServer(), moved, () -> MockPlayers.arrive(helper, "moved-new"));
-        AtomicReference<@Nullable MockPlayer> joined = new AtomicReference<>();
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    if (joined.get() == null) {
-                        arriving.get().ifPresent(joined::set);
-                    }
-                    expect(helper, joined.get() != null, "the new player's place is still loading");
-                })
-                .thenExecute(() -> expectInTheColumn(
-                        helper, Objects.requireNonNull(joined.get()).player(), moved.pos()))
-                .thenSucceed();
+        onceArrived(helper, List.of(arriving), players -> expectInTheColumn(helper, players.getFirst(), moved.pos()));
     }
 
     @GameTest(environment = OFFICE)

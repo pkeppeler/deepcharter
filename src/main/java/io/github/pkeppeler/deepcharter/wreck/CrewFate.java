@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -146,13 +145,9 @@ final class CrewFate {
      */
     private static void moveToOffice(ServerLevel overworld, ServerPlayer player, BlockPos office) {
         boolean placed = player.level() == overworld && ColonySpawns.atSpot(office, player.position());
-        CompletableFuture<Vec3> spot = placed
-                ? CompletableFuture.completedFuture(player.position())
-                : ColonySpawns.comeBack(
-                        overworld, office, () -> CompletableFuture.completedFuture(Vec3.atBottomCenterOf(office)));
-        // Runs the server's tasks while the chunk loads, as vanilla's own search does at a respawn.
-        overworld.getServer().managedBlock(spot::isDone);
-        Vec3 at = spot.join();
+        Vec3 at = placed
+                ? player.position()
+                : ColonySpawns.comeBack(overworld, office, () -> Vec3.atBottomCenterOf(office));
         float door = ColonySpawns.OFFICE_DOOR.toYRot();
         player.teleportTo(overworld, at.x, at.y, at.z, Set.of(), door, 0f, true);
     }
