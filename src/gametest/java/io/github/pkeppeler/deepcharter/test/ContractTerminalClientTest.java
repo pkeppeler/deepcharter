@@ -92,6 +92,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             aDirectorTurnsApprovalOnFromTheScreen(context, two, charter);
             anotherPlayerAppliesAndIsDenied(context, two, mock, charter);
             anotherPlayerAppliesAndIsApproved(context, two, mock, real, charter);
+            aDirectorRemovesACrewMemberFromTheScreen(context, two, mock, charter);
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
             aFormerMemberSeesTheDormantCharterAndRevivesIt(context, two, mock, real);
         }
@@ -304,6 +305,69 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         });
         context.clickScreenButton("APPROVAL: OFF");
         awaitState(context, open -> ContractShown.hasButton(open, "APPROVAL: ON"));
+    }
+
+    /**
+     * #2213: the crew list behind the header button; one press arms a removal under the member's name and takes no
+     * second press for a moment, and the second removes them. Approval is on here, so the list offers no way to turn
+     * it on; with approval off it does.
+     */
+    private static void aDirectorRemovesACrewMemberFromTheScreen(
+            ClientGameTestContext context, TwoPlayerServer two, UUID mock, Charter charter) {
+        String upper = MOCK_NAME.toUpperCase(Locale.ROOT);
+        context.clickScreenButton("CREW: 1");
+        require(
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "REMOVE " + upper)
+                        && !ContractShown.hasButton(screen(context), "TURN APPROVAL ON")),
+                "the crew list names the member, and with approval on offers nothing about it");
+
+        context.clickScreenButton("REMOVE " + upper);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(
+                context.computeOnClient(client -> !ContractShown.isActive(screen(context), "CONFIRM REMOVE " + upper)),
+                "the second press is not taken at once");
+        require(onRoster(two, mock), "one press removes nobody");
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        // The server counts ticks and the screen milliseconds, so a slow test client must not be relied on for both.
+        two.server()
+                .runOnServer(server -> ContractTerminal.ageArming(
+                        Charters.findOrThrow(server, charter.id())
+                                .orElseThrow()
+                                .director()
+                                .orElseThrow(),
+                        ContractState.CONFIRM_DELAY_TICKS));
+        context.clickScreenButton("CONFIRM REMOVE " + upper);
+        awaitState(context, open -> !ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(!onRoster(two, mock), "the second press removes the member");
+
+        two.server()
+                .runOnServer(server -> require(
+                        Charters.setOpen(
+                                        server,
+                                        Charters.findOrThrow(server, charter.id())
+                                                .orElseThrow()
+                                                .director()
+                                                .orElseThrow(),
+                                        true)
+                                .isEmpty(),
+                        "turning approval off"));
+        two.server()
+                .runOnServer(server -> require(
+                        Charters.signOn(server, mock, charter.id()).isEmpty(),
+                        "the removed player can join an open charter"));
+        awaitState(context, open -> ContractShown.hasButton(open, "TURN APPROVAL ON"));
+        context.clickScreenButton("TURN APPROVAL ON");
+        awaitState(context, open -> !ContractShown.hasButton(open, "TURN APPROVAL ON"));
+        context.clickScreenButton("BACK");
+        require(
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "APPROVAL: ON")),
+                "BACK returns to the Director's screen");
+    }
+
+    private static boolean onRoster(TwoPlayerServer two, UUID player) {
+        return two.server()
+                .computeOnServer(
+                        server -> Charters.charterOfOrThrow(server, player).isPresent());
     }
 
     private static boolean outpostsShared(TwoPlayerServer two, Charter charter) {

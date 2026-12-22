@@ -167,6 +167,8 @@ public final class ContractTerminal {
         }
         // The second click of a double click is not a confirmation.
         if (now - armed.at() < ContractState.CONFIRM_DELAY_TICKS) {
+            // A server that lags has counted fewer ticks than the screen's clock: tell it how long is left.
+            refresh(server, director);
             return Optional.empty();
         }
         ARMED.remove(director);

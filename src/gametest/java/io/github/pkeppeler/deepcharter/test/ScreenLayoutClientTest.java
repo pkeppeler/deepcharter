@@ -93,6 +93,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -165,6 +166,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static final long BALANCE = 999_999_999L;
     /** How many times the paged order sheet lists each work order: more rows than one page of it holds at {@link #HEIGHT}. */
     private static final int ORDER_SHEET_ENTRIES = 5;
+
+    private static final int LONG_CREW = 12;
+    private static final int PLAYER_NAME_LENGTH = 16;
 
     /** One thing to check after a screen is open: a track chosen, a page turned. */
     private record Variant(String name, VariantStep step) {}
@@ -609,7 +613,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             context.runOnClient(client -> ((ContractScreen) screen).show(state));
                             return List.of();
                         }))
-                        .toList();
+                        .collect(Collectors.toCollection(ArrayList::new));
+                variants.add(new Variant("crew list, more than fit", ScreenLayoutClientTest::longCrewList));
             } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
                 variants = upgradeTrackVariants(false);
             } else if (type == TerminalTypes.ORE_PROCESSOR) {
@@ -897,7 +902,42 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         false,
                         false,
                         Optional.empty(),
-                        ContractState.Crew.NONE));
+                        longCrew()));
+    }
+
+    /** A crew of more than any window lists, with the longest names, one removal armed. */
+    private static ContractState.Crew longCrew() {
+        List<String> names = new ArrayList<>(Collections.nCopies(LONG_CREW - 1, "W".repeat(PLAYER_NAME_LENGTH)));
+        names.addFirst("M".repeat(PLAYER_NAME_LENGTH));
+        return new ContractState.Crew(
+                names, Optional.of("M".repeat(PLAYER_NAME_LENGTH)), ContractState.ARM_WINDOW_TICKS);
+    }
+
+    /** Opens the Director's crew list, open charter and all, and checks it again at {@value #NARROW_WIDTH} wide. */
+    private static List<String> longCrewList(ClientGameTestContext context, Screen screen) {
+        context.runOnClient(client -> ((ContractScreen) screen)
+                .show(new ContractState(
+                        ContractState.Role.DIRECTOR,
+                        "W".repeat(NAME_LENGTH),
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        false,
+                        true,
+                        Optional.of("deepcharter.charter.refusal.not_your_crew"),
+                        longCrew())));
+        context.clickScreenButton("CREW: " + LONG_CREW);
+        return context.computeOnClient(client -> {
+            int width = screen.width;
+            int height = screen.height;
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            List<String> found = problemsOf("contract crew list at " + NARROW_WIDTH, screen, List.of());
+            screen.resize(width, height);
+            return found;
+        });
     }
 
     /**

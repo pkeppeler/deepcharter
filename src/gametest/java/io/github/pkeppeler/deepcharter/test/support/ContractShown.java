@@ -70,6 +70,13 @@ public final class ContractShown {
         return labels(screen).contains(label);
     }
 
+    /** Whether the button labelled {@code label} takes a press now. */
+    public static boolean isActive(ContractScreen screen, String label) {
+        return ClientChecks.buttons(screen).stream()
+                .anyMatch(button ->
+                        button.active && button.getMessage().getString().equals(label));
+    }
+
     /** The applicants on the Director's list, in capitals as the buttons show them. */
     public static List<String> applicants(ContractScreen screen) {
         return labels(screen).stream()
