@@ -73,7 +73,8 @@ public final class TransmissionTriggers {
     /**
      * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a
      * town that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and
-     * a charter is sent it only once. False, sending nothing, before the town is lit.
+     * a charter is sent it only once. False, sending nothing, before the town is lit. With unreadable transmission data
+     * nothing is sent and the answer is true: there is nothing left to poll for.
      */
     // test-seam: TransmissionsTest polls with a power of its own
     public static boolean pollPower(MinecraftServer server) {
@@ -81,6 +82,10 @@ public final class TransmissionTriggers {
             return false;
         }
         TransmissionData data = TransmissionData.get(server);
+        if (!data.isReadable()) {
+            // Logged once there. It cannot become readable while the server runs, so the polling stops.
+            return true;
+        }
         Charters.allOrThrow(server).stream()
                 .filter(charter -> !data.progress(charter.id()).fired().contains(FOUNDED_LIT))
                 .forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));

@@ -876,6 +876,10 @@ public class TransmissionsTest {
         TransmissionData world = server.getDataStorage().computeIfAbsent(TransmissionData.TYPE);
         Map<String, Runnable> paths = new LinkedHashMap<>();
         paths.put("zone poll", () -> TransmissionTriggers.pollZones(server));
+        paths.put(
+                "power poll",
+                () -> WorldData.with(
+                        server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server)));
         paths.put("login", () -> Transmissions.deliverOnLogin(server, crew.player()));
         paths.put("crossing", () -> BreachEvents.CROSSED.invoker().onCrossed(crew.player(), one, two, 1, 2));
         paths.put("fire", () -> Transmissions.fire(charter, id("t01")));
