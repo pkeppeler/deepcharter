@@ -36,6 +36,7 @@ public final class RampUpCommands {
         source.sendSuccess(
                 () -> Component.translatable(KEY + "header", RampUp.clock(RampUpTuning.DEFAULT.diveTargetTicks())),
                 false);
+        source.sendSuccess(() -> Component.translatable(KEY + "legend"), false);
         for (RampUpData.Entry entry : data.entries()) {
             source.sendSuccess(() -> row(server, entry), false);
         }

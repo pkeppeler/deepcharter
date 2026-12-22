@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.rampup;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
-import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
@@ -42,10 +41,9 @@ public final class RampUp {
             }
         });
         TerminalEvents.ACTED.register((server, type, player, action) -> {
+            // Not a work order's delivery: it succeeds for any part of a round and pays only when the round completes.
             if (type == TerminalTypes.ORE_PROCESSOR
-                    && (action.equals(OreProcessor.SELL_CARGO)
-                            || action.equals(OreProcessor.SELL_INVENTORY)
-                            || action.equals(WorkOrders.DELIVER))) {
+                    && (action.equals(OreProcessor.SELL_CARGO) || action.equals(OreProcessor.SELL_INVENTORY))) {
                 reached(player, RampUpMark.SALE);
             }
         });
@@ -89,6 +87,10 @@ public final class RampUp {
     }
 
     private static void reached(ServerPlayer player, RampUpMark mark) {
+        // A creative or spectator player is testing, not playing (m2-rules), and must not spoil their own row.
+        if (!player.gameMode.isSurvival()) {
+            return;
+        }
         RampUpData data = RampUpData.get(player.level().getServer());
         if (!data.isReadable()) {
             return;

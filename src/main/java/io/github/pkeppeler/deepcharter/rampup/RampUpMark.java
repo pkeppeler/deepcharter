@@ -5,14 +5,19 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * The steps of a player's opening that are timed, each once. This is the one place that says what each mark means;
- * {@link RampUp} listens for them. The names are saved in the world, so they never change.
+ * {@link RampUp} listens for them. Only survival and adventure play counts. The names are saved in the world, so they
+ * never change. A new mark needs a new {@link RampUpData#VERSION}, and a decision about the players who are already
+ * past that step.
  */
 public enum RampUpMark implements StringRepresentable {
     /** The player first pilots a pod, any chassis. A passenger does not get it. */
     POD("pod"),
     /** A pod's drill first breaks rock while the player pilots it. Hand tools and charges do not count. */
     DIG("dig"),
-    /** The first sale at an ore processor that the player makes: a cargo or pack sale, or a delivered work order. */
+    /**
+     * The first ore the player sells at an ore processor, the colony's or an outpost's: a cargo or pack sale. A work
+     * order's delivery is not a sale.
+     */
     SALE("sale"),
     /** The first part the player buys at the upgrade terminal. */
     UPGRADE("upgrade"),

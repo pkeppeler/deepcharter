@@ -6,6 +6,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -100,7 +102,7 @@ public class RampUpTest {
         Vec3 at = new Vec3(DRILL_X + 1, FLOOR, Z + 1);
         String name = "RampDriller";
         LogCapture log = LogCapture.start("Ramp-up: " + name + " ");
-        MockPlayer mock = MockPlayers.join(helper, name);
+        MockPlayer mock = survivor(helper, name);
         mock.teleportTo(level, at, 0f, 0f);
         Arrival<PodEntity> arrival = new Arrival<>("pod", "the far chunk ticks");
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> {
@@ -142,8 +144,8 @@ public class RampUpTest {
         ServerLevel level = TestLayers.level(helper, 1);
         room(level, CREW_X);
         Vec3 at = new Vec3(CREW_X + 1, FLOOR, Z + 1);
-        MockPlayer pilot = MockPlayers.join(helper, "RampPilot");
-        MockPlayer passenger = MockPlayers.join(helper, "RampRider");
+        MockPlayer pilot = survivor(helper, "RampPilot");
+        MockPlayer passenger = survivor(helper, "RampRider");
         pilot.teleportTo(level, at, 0f, 0f);
         passenger.teleportTo(level, at, 0f, 0f);
         Arrival<PodEntity> arrival = new Arrival<>("pod", "the far chunk ticks");
@@ -152,6 +154,7 @@ public class RampUpTest {
             if (!pilot.player().startRiding(pod) || !passenger.player().startRiding(pod)) {
                 throw failure(helper, "both should mount the Prospector");
             }
+            pilot.setInput(SPRINT);
             arrival.set(pod);
         });
         TestTicks.each(helper, () -> {
@@ -162,7 +165,8 @@ public class RampUpTest {
             if (rider.containsKey(RampUpMark.POD) || rider.containsKey(RampUpMark.DIG)) {
                 throw failure(helper, "a passenger should get no pilot's mark, got %s", rider);
             }
-            if (!marks(helper, pilot.player()).containsKey(RampUpMark.POD)) {
+            // The drill has to have broken rock, or a passenger's missing dig says nothing.
+            if (!marks(helper, pilot.player()).containsKey(RampUpMark.DIG)) {
                 return;
             }
             arrival.get().discard();
@@ -175,7 +179,7 @@ public class RampUpTest {
     /** On the surface a pilot has a pod and has made no dive. */
     @GameTest(maxTicks = 100)
     public void aPodOnTheSurfaceIsNoDive(GameTestHelper helper) {
-        MockPlayer mock = MockPlayers.join(helper, "RampSurface");
+        MockPlayer mock = survivor(helper, "RampSurface");
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
         if (!mock.player().startRiding(pod)) {
             throw failure(helper, "the pilot could not mount the pod");
@@ -226,6 +230,7 @@ public class RampUpTest {
             UUID id = first.player().getUUID();
             first.leave();
             MockPlayer again = MockPlayers.join(helper, "RampSeller", id);
+            again.player().setGameMode(GameType.SURVIVAL);
             expectMarks(helper, again.player(), expected);
             if (entry(helper, again.player()).orElseThrow().played() < 3 * START) {
                 throw failure(helper, "a relog should keep the play time, got %s", entry(helper, again.player()));
@@ -234,6 +239,71 @@ public class RampUpTest {
             again.leave();
             second.leave();
             helper.succeed();
+        });
+    }
+
+    /**
+     * A cargo sale is a sale. A part of a work order pays nothing, so it is none, and the next real sale still
+     * counts.
+     */
+    @GameTest
+    public void aCargoSaleIsASaleAndAPartDeliveryIsNot(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withTerminals(server, () -> {
+            MockPlayer hauler = shopper(helper, "RampHauler");
+            MockPlayer giver = shopper(helper, "RampGiver");
+            PodEntity pod = ownPod(helper, hauler);
+            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            playedFor(hauler.player(), START);
+            BlockPos processor = visit(helper, hauler, PROCESSOR, TerminalTypes.ORE_PROCESSOR);
+            expectDone(helper, Terminals.act(hauler.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+            expectMarks(helper, hauler.player(), Map.of(RampUpMark.SALE, START));
+
+            playedFor(giver.player(), START);
+            visit(helper, giver, PROCESSOR, TerminalTypes.ORE_PROCESSOR);
+            giver.player().getInventory().add(OreRegistry.stack(WorkOrder.FOUNDERS_HANDS.ore()));
+            CompoundTag order = new CompoundTag();
+            order.putString(WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
+            expectDone(helper, Terminals.act(giver.player(), processor, WorkOrders.DELIVER, order));
+            expectMarks(helper, giver.player(), Map.of());
+
+            playedFor(giver.player(), 2 * START);
+            sell(helper, giver);
+            expectMarks(helper, giver.player(), Map.of(RampUpMark.SALE, 2 * START));
+            pod.discard();
+            hauler.leave();
+            giver.leave();
+            helper.succeed();
+        });
+    }
+
+    /** Creative and spectator play is a test of something, not the player's opening. */
+    @GameTest(maxTicks = 100)
+    public void creativeAndSpectatorPlayIsNotTimed(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer mock = shopper(helper, "RampMaker");
+        mock.player().setGameMode(GameType.CREATIVE);
+        withTerminals(server, () -> sell(helper, mock));
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        if (!mock.player().startRiding(pod)) {
+            throw failure(helper, "the pilot could not mount the pod");
+        }
+        TestTicks.each(helper, () -> {
+            // Two looks at the pod in creative, then two in spectator, and only then survival.
+            if (pod.tickCount == 41) {
+                expectMarks(helper, mock.player(), Map.of());
+                mock.player().setGameMode(GameType.SPECTATOR);
+                mock.player().startRiding(pod);
+            } else if (pod.tickCount == 82) {
+                expectMarks(helper, mock.player(), Map.of());
+                playedFor(mock.player(), START);
+                mock.player().setGameMode(GameType.SURVIVAL);
+                mock.player().startRiding(pod);
+            } else if (pod.tickCount > 82 && marks(helper, mock.player()).containsKey(RampUpMark.POD)) {
+                pod.discard();
+                mock.leave();
+                helper.succeed();
+            }
         });
     }
 
@@ -272,7 +342,8 @@ public class RampUpTest {
         WorldData.with(server, RampUpData.TYPE, data, () -> {
             String printed = command(server);
             for (String line : List.of(
-                    "Target: first dive by 20:00.",
+                    "(idle time counts). Target: first dive by 20:00.",
+                    "dive = first aboard a pod in layer 1 or deeper, any seat.\n",
                     "RampQuick (offline, played 33:20) | pod 3:00 | dig not yet | sale not yet | upgrade not yet"
                             + " | dive 12:03\n",
                     "| dive 21:30 | OVER THE TARGET\n",
@@ -354,13 +425,18 @@ public class RampUpTest {
     }
 
     private static MockPlayer shopper(GameTestHelper helper, String name) {
-        MockPlayer mock = MockPlayers.join(helper, name);
-        mock.player().setGameMode(GameType.SURVIVAL);
+        MockPlayer mock = survivor(helper, name);
         MinecraftServer server = helper.getLevel().getServer();
         String charter = name + " " + UUID.randomUUID().toString().substring(0, 8);
         if (Charters.found(server, mock.player().getUUID(), charter).isPresent()) {
             throw failure(helper, "founding a charter for %s should succeed", name);
         }
+        return mock;
+    }
+
+    private static MockPlayer survivor(GameTestHelper helper, String name) {
+        MockPlayer mock = MockPlayers.join(helper, name);
+        mock.player().setGameMode(GameType.SURVIVAL);
         return mock;
     }
 

@@ -1,5 +1,6 @@
 {
-  "deepcharter.rampup.header": "Ramp-up, in each player's own play time. Target: first dive by %s.",
+  "deepcharter.rampup.header": "Ramp-up, in each player's own play time (idle time counts). Target: first dive by %s.",
+  "deepcharter.rampup.legend": "pod = drove one; dig = its drill broke rock; sale = ore sold at the ore processor; upgrade = bought at the upgrade terminal; dive = first aboard a pod in layer 1 or deeper, any seat.",
   "deepcharter.rampup.mark": " | %s %s",
   "deepcharter.rampup.mark.dig": "dig",
   "deepcharter.rampup.mark.dive": "dive",
