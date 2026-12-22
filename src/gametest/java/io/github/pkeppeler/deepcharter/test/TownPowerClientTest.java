@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -89,6 +91,7 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     client -> client.level != null
                             && client.level.getBlockState(pump).getValue(TextureProperties.ACTIVE));
             // Power off again, as a new world is, for a measured lighting.
+            // world-data: the test's own world, saved and reopened with the power off; no other test sees it
             singleplayer
                     .getServer()
                     .runOnServer(server -> server.getDataStorage().set(TownPower.TYPE, new TownPower()));
@@ -176,11 +179,5 @@ public class TownPowerClientTest implements FabricClientGameTest {
 
     private static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayers().getFirst();
-    }
-
-    private static void require(boolean ok, String what) {
-        if (!ok) {
-            throw new AssertionError(what);
-        }
     }
 }
