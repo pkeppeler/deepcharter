@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -30,10 +31,12 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Company issues every player one Mole (#2196). An online player on a charter who is due one ({@link
+ * The Company issues every player one Mole (#2196). In a world with a Haul Road a player near its motor pool gets
+ * theirs there, nearly dry (#2201). Otherwise an online player on a charter who is due one ({@link
  * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
  * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The
  * first one in a world is the derelict of the bay, MOLE-0001. It costs nothing and there is no other way to a
@@ -42,6 +45,12 @@ import net.minecraft.world.phys.Vec3;
 public final class MoleIssue {
     /** How often, in ticks, a Mole that could not be issued at once is tried again: a second. */
     private static final int CHECK_TICKS = 20;
+
+    /** Past a full pool, the bays whose front the overflow is looked for before: the west end, clear of the shaft. */
+    private static final int OVERFLOW_BAYS = 2;
+
+    /** How far out of those bays, in blocks: the middle of the road. */
+    private static final int OVERFLOW_OUT = 7;
 
     /** Players told the bay is full, so they are told once a server run. */
     private static final Set<UUID> TOLD_FULL = new HashSet<>();
@@ -83,10 +92,16 @@ public final class MoleIssue {
         if (data.isEmpty() || charter.isEmpty() || !data.get().isDue(player.getUUID())) {
             return false;
         }
+        Optional<HaulRoad> road = HaulRoad.of(server);
+        if (road.isPresent() && atMotorPool(player, road.get())) {
+            return issueAtMotorPool(server, data.get(), charter.get(), player, road.get());
+        }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
         // Until the bay's entities are loaded, a place in it cannot be told free, nor the derelict found.
         if (anchor.isPresent() && !inTown(player, anchor.get()) && TOLD_AWAY.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("deepcharter.hangar.mole_waits"));
+            boolean down = road.isPresent() && nearerThePool(player, road.get(), anchor.get());
+            player.sendSystemMessage(Component.translatable(
+                    down ? "deepcharter.hangar.mole_waits_pool" : "deepcharter.hangar.mole_waits"));
         }
         if (anchor.isEmpty()
                 || !inTown(player, anchor.get())
@@ -109,10 +124,113 @@ public final class MoleIssue {
     }
 
     private static boolean inTown(ServerPlayer player, BlockPos anchor) {
-        double dx = player.getX() - anchor.getX();
-        double dz = player.getZ() - anchor.getZ();
-        double reach = HangarTuning.DEFAULT.deliveryRadius();
-        return player.level() == player.level().getServer().overworld() && dx * dx + dz * dz <= reach * reach;
+        return player.level() == player.level().getServer().overworld()
+                && within(player, anchor, HangarTuning.DEFAULT.deliveryRadius());
+    }
+
+    private static boolean within(ServerPlayer player, BlockPos of, double reach) {
+        double dx = player.getX() - of.getX();
+        double dz = player.getZ() - of.getZ();
+        return dx * dx + dz * dz <= reach * reach;
+    }
+
+    /** The middle of the row of bays. */
+    private static BlockPos poolMiddle(HaulRoad road) {
+        BlockPos first = road.stalls().getFirst().pos();
+        BlockPos last = road.stalls().getLast().pos();
+        return new BlockPos((first.getX() + last.getX()) / 2, first.getY(), (first.getZ() + last.getZ()) / 2);
+    }
+
+    private static boolean atMotorPool(ServerPlayer player, HaulRoad road) {
+        return player.level() == player.level().getServer().overworld()
+                && within(player, poolMiddle(road), HangarTuning.DEFAULT.motorPoolReach());
+    }
+
+    private static boolean nearerThePool(ServerPlayer player, HaulRoad road, BlockPos hangar) {
+        BlockPos pool = poolMiddle(road);
+        return player.position().distanceToSqr(Vec3.atBottomCenterOf(pool))
+                < player.position().distanceToSqr(Vec3.atBottomCenterOf(hangar));
+    }
+
+    /**
+     * Puts {@code owner}'s Mole in the first free bay of the motor pool, nearly dry (#2201), and past the bays on the
+     * road before them when every bay is taken, so nobody waits for another to drive off. False, issuing nothing,
+     * until the bays' entities are loaded.
+     */
+    private static boolean issueAtMotorPool(
+            MinecraftServer server, HangarData data, Charter charter, ServerPlayer owner, HaulRoad road) {
+        ServerLevel level = server.overworld();
+        for (HaulRoad.Spot stall : road.stalls()) {
+            if (!level.isPositionEntityTicking(stall.pos()) || !level.areEntitiesLoaded(ChunkPos.pack(stall.pos()))) {
+                return false;
+            }
+        }
+        if (!Serials.get(server).isReadable()) {
+            return false;
+        }
+        int bay = 0;
+        Optional<Vec3> slot = Optional.empty();
+        float facing = road.stalls().getFirst().facing().toYRot();
+        for (int i = 0; i < road.stalls().size() && slot.isEmpty(); i++) {
+            HaulRoad.Spot stall = road.stalls().get(i);
+            Vec3 at = Vec3.atBottomCenterOf(stall.pos());
+            if (isFree(level, at)) {
+                slot = Optional.of(at);
+                bay = i + 1;
+            }
+        }
+        for (int i = 0; i < OVERFLOW_BAYS && slot.isEmpty(); i++) {
+            BlockPos before =
+                    road.stalls().get(i).pos().relative(road.stalls().get(i).facing(), OVERFLOW_OUT);
+            slot = Hangar.freeSlot(level, before, Chassis.MOLE);
+        }
+        if (slot.isEmpty()) {
+            return false;
+        }
+        PodEntity pod = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
+        if (pod == null) {
+            return false;
+        }
+        Vec3 at = slot.get();
+        pod.snapTo(at.x, at.y, at.z, facing, 0f);
+        PodComponents.register(pod, charter.id());
+        if (!level.addFreshEntity(pod)) {
+            return false;
+        }
+        boolean first = data.isFirstIssue(owner.getUUID());
+        pod.setFuel(HangarTuning.DEFAULT.motorPoolFuel());
+        String serial = record(data, charter, owner, pod);
+        owner.sendSystemMessage(
+                bay > 0
+                        ? Component.translatable("deepcharter.hangar.issued_pool", serial, bay)
+                        : Component.translatable("deepcharter.hangar.issued_beside_pool", serial));
+        if (first) {
+            SpareFuel.owe(owner);
+        }
+        announce(server, charter, owner, pod);
+        return true;
+    }
+
+    private static boolean isFree(ServerLevel level, Vec3 at) {
+        AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(at);
+        return level.noCollision(box)
+                // entity-query: the bays are by the player the issue is for, so their chunks are entity-ticking
+                && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
+    }
+
+    /** Records {@code pod} as {@code owner}'s one Mole and {@code charter}'s pod, and answers its serial. */
+    private static String record(HangarData data, Charter charter, ServerPlayer owner, PodEntity pod) {
+        Optional<String> serial = PodComponents.registration(pod).map(PodComponents.Registration::serial);
+        data.claim(owner.getUUID(), pod.getUUID(), false, serial);
+        data.hold(charter.id(), pod.getUUID());
+        DeepCharter.LOGGER.info(
+                "Issued the Mole {} to player {} of charter {}", serial.orElseThrow(), owner.getUUID(), charter.id());
+        return serial.orElseThrow();
+    }
+
+    private static void announce(MinecraftServer server, Charter charter, ServerPlayer owner, PodEntity pod) {
+        Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
+        HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
     }
 
     /**
@@ -151,25 +269,17 @@ public final class MoleIssue {
             }
         }
         boolean first = data.isFirstIssue(owner.getUUID());
-        data.claim(
-                owner.getUUID(),
-                pod.getUUID(),
-                false,
-                PodComponents.registration(pod).map(PodComponents.Registration::serial));
-        data.hold(charter.id(), pod.getUUID());
+        String serial = record(data, charter, owner, pod);
         if (derelict.isPresent()) {
             data.setFounder(charter.id());
             data.markFounded();
         }
-        String serial = PodComponents.registration(pod).orElseThrow().serial();
-        DeepCharter.LOGGER.info("Issued the Mole {} to player {} of charter {}", serial, owner.getUUID(), charter.id());
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
         if (first) {
             stockSpareFuel(pod, owner);
         }
-        Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
-        HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
+        announce(server, charter, owner, pod);
         return Optional.empty();
     }
 
@@ -177,7 +287,7 @@ public final class MoleIssue {
      * A first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
      * dive needs beyond a tank. A slot that is not empty, or cannot be read, is left alone.
      */
-    private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
+    static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
         Container slot = PodFuelSlot.container(pod);
         if (!PodFuelSlot.isReadable(pod) || !slot.isEmpty()) {
             return;

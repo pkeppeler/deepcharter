@@ -47,7 +47,12 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
- * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230)
+ * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230); one issued at the motor
+ *                         pool gets it at the player's first sale instead (#2201)
+ * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
+ *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
+ * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a
+ *                         bay and not to get home, until the hauler's can fills it
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -59,7 +64,9 @@ public record HangarTuning(
         long repaintPrice,
         int dockSettleTicks,
         double deliveryRadius,
-        int spareBiofuel) {
+        int spareBiofuel,
+        double motorPoolReach,
+        float motorPoolFuel) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -79,7 +86,9 @@ public record HangarTuning(
             25,
             40,
             64,
-            4);
+            4,
+            96,
+            5);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}

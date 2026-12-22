@@ -116,6 +116,8 @@ public final class Hangar {
         ServerEntityEvents.ENTITY_UNLOAD.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_UNLOADS);
         ServerEntityEvents.ENTITY_UNLOAD.register(AFTER_UNLOADS, Hangar::onUnload);
         MoleIssue.register();
+        SpareFuel.register();
+        RoadArrival.register();
     }
 
     /** A wreck was made a working pod again: its place says so. */

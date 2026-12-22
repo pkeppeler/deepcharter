@@ -6,10 +6,13 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.ChunkPos;
@@ -27,9 +30,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * moved off the office, and when the office has no room.
  */
 public final class ColonySpawns {
-    /** Where a player who has never been on the server arrives. #2201 moves this, and the respawn stays. */
-    private static final ColonyAnchor FIRST_ARRIVAL = ColonyAnchor.CONTINUITY_OFFICE;
-
     /** The side of the office its door on the square is on, which a player put in the office faces. */
     public static final Direction OFFICE_DOOR = Direction.WEST;
 
@@ -53,6 +53,27 @@ public final class ColonySpawns {
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> PROMISED.clear());
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> faceTown(handler.getPlayer()));
+    }
+
+    /**
+     * Turns a player who has just arrived at the road head to face the town: vanilla turns a new player the way of the
+     * world spawn, which is the office's door. Public so that a test can turn a player it has put there.
+     */
+    public static void faceTown(ServerPlayer player) {
+        if (player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) > 0) {
+            return;
+        }
+        HaulRoad.of(player.level().getServer())
+                .flatMap(road -> road.spawnSpots().stream()
+                        .filter(spot -> spot.pos().equals(player.blockPosition()))
+                        .findFirst())
+                .ifPresent(spot -> player.connection.teleport(
+                        player.getX(),
+                        player.getY(),
+                        player.getZ(),
+                        spot.facing().toYRot(),
+                        0f));
     }
 
     /** Forgets the spots handed out, so a test starts with an empty office. */
@@ -61,10 +82,51 @@ public final class ColonySpawns {
         PROMISED.clear();
     }
 
-    /** Where a new player whose world spawn is {@code worldSpawn} arrives. */
+    /**
+     * Where a new player whose world spawn is {@code worldSpawn} arrives: a spot at the Haul Road's head (#2201), or in
+     * the office in a world that has no road.
+     */
     public static CompletableFuture<Vec3> firstArrival(
             ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
-        return search(level, worldSpawn, FIRST_ARRIVAL, vanilla);
+        Optional<HaulRoad> road = place(level, worldSpawn).flatMap(colony -> HaulRoad.of(level.getServer()));
+        if (road.isEmpty()) {
+            return search(level, worldSpawn, ColonyAnchor.CONTINUITY_OFFICE, vanilla);
+        }
+        BlockPos head = road.get().roadHead().pos();
+        return level.getChunkSource()
+                .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(head), 2)
+                .thenComposeAsync(
+                        loaded -> roadSpot(level, road.get())
+                                .map(CompletableFuture::completedFuture)
+                                .orElseGet(vanilla),
+                        level.getServer());
+    }
+
+    /** The first spot at the road head that is free, and the first at all when every one is taken. */
+    private static Optional<Vec3> roadSpot(ServerLevel level, HaulRoad road) {
+        int now = level.getServer().getTickCount();
+        PROMISED.values().removeIf(at -> now - at >= PROMISE_TICKS);
+        Optional<Vec3> shared = Optional.empty();
+        for (HaulRoad.Spot spot : road.spawnSpots()) {
+            Optional<Vec3> feet = feetAt(level, spot.pos());
+            if (feet.isEmpty()) {
+                continue;
+            }
+            if (!PROMISED.containsKey(spot.pos()) && !occupied(level, feet.get())) {
+                PROMISED.put(spot.pos(), now);
+                return feet;
+            }
+            shared = shared.or(() -> feet);
+        }
+        return shared;
+    }
+
+    /**
+     * A free spot on the floor by {@code wanted}, whose chunk is loaded, for a player moved there; empty when there is
+     * none.
+     */
+    public static Optional<Vec3> spotBy(ServerLevel level, BlockPos wanted) {
+        return roomAt(level, wanted);
     }
 
     /**

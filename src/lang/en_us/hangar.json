@@ -99,5 +99,13 @@
   "screen.deepcharter.hangar.take_mole_free": "FREE MOLE",
   "screen.deepcharter.hangar.welcome": "HANGAR ONLINE. POINT AT A ROW FOR DETAILS.",
   "screen.deepcharter.hangar.write_off": "WRITE OFF: $%s DEBT",
-  "screen.deepcharter.hangar.write_off_confirm": "CONFIRM: $%s DEBT"
+  "screen.deepcharter.hangar.write_off_confirm": "CONFIRM: $%s DEBT",
+  "deepcharter.hangar.mole_waits_pool": "Your Mole waits at the motor pool, down the road toward town. Follow the lamps.",
+  "deepcharter.hangar.issued_pool": "Your Mole, %s, is in bay %s, nearly dry. Use the hauler's fuel can on it.",
+  "deepcharter.hangar.issued_beside_pool": "Your Mole, %s, stands by the bays, nearly dry. Use the hauler's fuel can on it.",
+  "deepcharter.hangar.spare_fuel_pack": "Spare fuel: %s biofuel is in your pack. It goes in the pod's fuel slot.",
+  "deepcharter.hangar.road_way_back": "Your shift is out of town: west through the gate, along the lamps.",
+  "deepcharter.hangar.road_way_back_unsigned": "Sign on at the lit terminal at the road head, out the west gate.",
+  "deepcharter.hangar.wreck_in_the_dark": "The hangar is dark. Put the gate fuse in: then its console restores or tows your Mole.",
+  "deepcharter.hangar.refusal.no_report": "Sign on first, at the road head"
 }

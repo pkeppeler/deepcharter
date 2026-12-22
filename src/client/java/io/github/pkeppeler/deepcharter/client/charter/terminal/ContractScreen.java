@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
@@ -53,7 +54,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** The y, from the top of the rows, of a Director's approval button, under the applications. */
     private static final int APPROVAL_Y = ContractTerminalTuning.DEFAULT.applicantRows() * ROW_PITCH;
 
-    private final TerminalView view;
+    private TerminalView view;
     private final Typewriter typewriter;
     private Optional<ContractState> state = Optional.empty();
     private @Nullable CrtTextField nameField;
@@ -75,9 +76,19 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return view.pos().equals(other.pos()) && view.type().equals(other.type());
     }
 
-    /** The server's answer to a press carries no news for this screen: the {@link ContractState} that follows does. */
+    /**
+     * The server's answer to a press. Its one news for this screen is whether the road head offers the way to town; the
+     * {@link ContractState} that follows carries the rest.
+     */
     @Override
-    public void update(TerminalView newer) {}
+    public void update(TerminalView newer) {
+        view = newer;
+        rebuildWidgets();
+    }
+
+    private boolean offersRoad() {
+        return view.feature(ContractView.class).map(ContractView::road).orElse(false);
+    }
 
     /** Shows what the server last said about the player. */
     public void show(ContractState newer) {
@@ -126,6 +137,15 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         int columnWidth = columnWidth();
         int rightX = left + columnWidth + COLUMN_GAP;
         int actionX = left + CLOSE_WIDTH + 6;
+        if (offersRoad()) {
+            addRenderableWidget(new CrtButton(
+                    left,
+                    closeY - ROW_PITCH,
+                    2 * columnWidth + COLUMN_GAP,
+                    ROW_HEIGHT,
+                    Component.translatable("screen.deepcharter.contract.report_straight"),
+                    button -> send(ContractActions.REPORT_STRAIGHT, "")));
+        }
         switch (shown.role()) {
             case NONE -> {
                 CrtTextField name = addRenderableWidget(new CrtTextField(
@@ -384,6 +404,15 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
                         rowsTop() + APPROVAL_Y + (ROW_HEIGHT - font.lineHeight) / 2 + 1,
                         tuning.phosphorColor()));
+        if (state.isPresent() && offersRoad()) {
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    Component.translatable("screen.deepcharter.contract.road").getString(),
+                    contentLeft(MARGIN),
+                    contentBottom(MARGIN) - ROW_HEIGHT - ROW_PITCH - font.lineHeight - 4,
+                    tuning.phosphorColor());
+        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 }
