@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -16,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.IntConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -26,6 +28,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,13 +46,15 @@ public class SurfaceDrillTest {
     private static final int Z = 53_004;
     private static final int SURFACE_X = 53_004;
     private static final int EDGE_X = 53_036;
+    private static final int PLANKS_X = 53_068;
+    private static final int CRUST_X = 53_100;
     private static final float STONE_HARDNESS = 1.5f;
 
     /** Feet on the surface band's lowest rows: the slab's three rows are all above layer 1. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aSidewaysSlabInTheSurfaceBandBoresFast(GameTestHelper helper) {
         int feetY = CampaignBands.SURFACE.minY() + 2;
-        bore(helper, SURFACE_X, feetY, ticks -> {
+        bore(helper, SURFACE_X, feetY, Optional.empty(), ticks -> {
             int layerTicks = layerTicks(helper, feetY);
             expect(
                     helper,
@@ -65,13 +70,36 @@ public class SurfaceDrillTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aSlabThatStraddlesTheEdgeTakesTheLayersTime(GameTestHelper helper) {
         int feetY = CampaignBands.LAYER_1.maxY();
-        bore(helper, EDGE_X, feetY, ticks -> {
+        bore(helper, EDGE_X, feetY, Optional.empty(), ticks -> {
             expect(
                     helper,
                     ticks >= layerTicks(helper, feetY) - 1,
                     "a slab reaching into layer 1 should take %s ticks, it took %s",
                     layerTicks(helper, feetY),
                     ticks);
+            helper.succeed();
+        });
+    }
+
+    /** A wall a player built takes its own time, though the rest of the slab is ground. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSlabWithABuiltBlockBoresAtTheNormalPace(GameTestHelper helper) {
+        slowSlab(helper, PLANKS_X, Blocks.OAK_PLANKS.defaultBlockState());
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSlabWithCrustBoresAtTheNormalPace(GameTestHelper helper) {
+        slowSlab(helper, CRUST_X, LayerBlocks.BREACH_CRUST.defaultBlockState());
+    }
+
+    private static void slowSlab(GameTestHelper helper, int x, BlockState odd) {
+        int feetY = CampaignBands.SURFACE.minY() + 2;
+        bore(helper, x, feetY, Optional.of(odd), ticks -> {
+            int full = PodDrill.drillTicks(
+                    PodStats.base(),
+                    odd.getDestroySpeed(sample(helper), BlockPos.ZERO),
+                    Depth.of(sample(helper), feetY));
+            expect(helper, ticks >= full - 1, "a slab with %s should take %s ticks, it took %s", odd, full, ticks);
             helper.succeed();
         });
     }
@@ -84,7 +112,7 @@ public class SurfaceDrillTest {
     }
 
     /** Seats a pilot in a pod standing in stone, pushes it east into the wall and reports the ticks the slab took. */
-    private static void bore(GameTestHelper helper, int x, int feetY, IntConsumer onBored) {
+    private static void bore(GameTestHelper helper, int x, int feetY, Optional<BlockState> odd, IntConsumer onBored) {
         ServerLevel level = sample(helper);
         Vec3 start = new Vec3(x, feetY, Z);
         BlockPos ahead = new BlockPos(x + 1, feetY, Z);
@@ -93,6 +121,7 @@ public class SurfaceDrillTest {
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(start), () -> {
             RoomCarver.carve(level, x - 3, x + 5, feetY - 2, feetY + 5, Z - 3, Z + 3, Blocks.STONE);
             RoomCarver.carve(level, x - 2, x, feetY, feetY + 3, Z - 2, Z + 1, Blocks.AIR);
+            odd.ifPresent(state -> level.setBlockAndUpdate(ahead, state));
             PodEntity pod = TestEntities.create(PodRegistry.POD, level);
             pod.setPos(start);
             pod.setYRot(-90f);

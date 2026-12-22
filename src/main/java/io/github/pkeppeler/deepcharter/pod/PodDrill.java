@@ -50,6 +50,13 @@ public final class PodDrill {
     public static final TagKey<Block> POD_PASSES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
 
+    /**
+     * The natural ground of the campaign world's surface band, which the drill bores fast (#2230). Not what a player
+     * builds: held W bores a slab of a wall or a chest too fast to let go.
+     */
+    public static final TagKey<Block> SURFACE_GROUND =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "surface_ground"));
+
     private static final double ALIGNED = 1e-6;
 
     /** Ticks spent on one slab; a different slab or direction starts over, as soon as the pod faces it. */
@@ -275,35 +282,36 @@ public final class PodDrill {
         }
 
         /**
-         * The whole slab is in the campaign world's surface band, above layer 1: its lowest cell is, and every layer is
-         * below the band. Not the flat or uncharted overworld, which has no layer under it in one level.
+         * The slab is in the campaign world's surface band, above layer 1 (its lowest cell is, and every layer is below
+         * the band), and holds nothing but {@link #SURFACE_GROUND}. Not the flat or uncharted overworld, which has no
+         * layer under it in one level.
          */
-        private boolean inSurfaceBand(int lowestY) {
+        private boolean isFastGround(int lowestY) {
             return LayerChain.isCampaign(level)
                     && LayerChain.bandAt(level, lowestY)
                             .filter(band -> !band.isLayer())
-                            .isPresent();
+                            .isPresent()
+                    && cells.stream()
+                            .map(this::state)
+                            .filter(Slab::breakable)
+                            .allMatch(state -> state.is(SURFACE_GROUND));
         }
 
         int drillTicks(PodStats stats) {
             int lowestY = cells.stream().mapToInt(BlockPos::getY).min().orElseThrow();
             int depth = Depth.of(level, lowestY);
-            boolean surface = inSurfaceBand(lowestY);
             int ticks = 1;
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (state.is(HazardBlocks.UNDIGGABLE)) {
                     ticks = Math.max(ticks, PodRockBite.drillTicks(stats, depth));
                 } else if (breakable(state)) {
-                    int block = PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth);
-                    if (surface && !isCrust(state)) {
-                        block = (int)
-                                Math.ceil(block / PodTuning.DEFAULT.drill().surfaceBandSpeed());
-                    }
-                    ticks = Math.max(ticks, block);
+                    ticks = Math.max(ticks, PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth));
                 }
             }
-            return ticks;
+            return isFastGround(lowestY)
+                    ? (int) Math.ceil(ticks / PodTuning.DEFAULT.drill().surfaceBandSpeed())
+                    : ticks;
         }
 
         /** A full bay, or cargo that cannot be read, loses the ore: a drill that refused would trap the pod in its own tunnel (SPEC: only ore is kept). */
