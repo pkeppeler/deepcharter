@@ -97,6 +97,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** Whether the last layout shows the parts, whose list the scroll hint speaks of. */
+    private boolean showsTracks;
     /** Whether the player asked for the fuses or the parts; empty until they do, and then the pod decides. */
     private Optional<Boolean> fusesAsked = Optional.empty();
     /** True once the first view with a pod has chosen the track the screen opens on. */
@@ -192,11 +194,14 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                         .orElse(listTop())
                 + rowGap;
         List<Building> shut = shutBuildings();
-        boolean showFuses = !shut.isEmpty() && fusesAsked.orElse(shownPod.isEmpty());
+        // With no pod parked there are no parts to choose, so the fuses are what the screen has.
+        boolean showFuses = !shut.isEmpty() && (shownPod.isEmpty() || fusesAsked.orElse(false));
+        boolean toggles = !shut.isEmpty() && shownPod.isPresent();
+        showsTracks = shownPod.isPresent() && !showFuses;
         if (showFuses) {
             closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth) + rowGap);
         }
-        hintX = tierX + (shut.isEmpty() ? 1 : 2) * (CLOSE_WIDTH + COLUMN_GAP);
+        hintX = tierX + (toggles ? 2 : 1) * (CLOSE_WIDTH + COLUMN_GAP);
         hintY = closeY + (rowHeight - font.lineHeight) / 2;
         addRenderableWidget(new CrtButton(
                 tierX,
@@ -205,7 +210,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 rowHeight,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
-        if (!shut.isEmpty()) {
+        if (toggles) {
             addRenderableWidget(new CrtButton(
                     tierX + CLOSE_WIDTH + COLUMN_GAP,
                     closeY,
@@ -672,7 +677,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentTop(MARGIN) + font.lineHeight + 10,
                 contentWidth(MARGIN));
         CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
-        scroll.hint().ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
+        scroll.hint()
+                .filter(_ -> showsTracks)
+                .ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
         for (Text text : texts) {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }
