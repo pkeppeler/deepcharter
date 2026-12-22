@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityTypes;
@@ -144,6 +145,15 @@ public final class ColonySpawns {
                 && Math.abs(feet.z - office.getZ() - 0.5) <= 2
                 && up >= 0
                 && up <= LOW;
+    }
+
+    /** Whether another player stands inside {@code player}. */
+    public static boolean sharesSpot(ServerLevel level, ServerPlayer player) {
+        return level.players().stream()
+                .anyMatch(other -> other != player
+                        && other.isAlive()
+                        && !other.isSpectator()
+                        && other.getBoundingBox().intersects(player.getBoundingBox()));
     }
 
     private static boolean occupied(ServerLevel level, Vec3 feet) {

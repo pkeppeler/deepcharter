@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -44,7 +43,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -90,13 +88,6 @@ public class TownPowerTest {
     private static final BlockPos RACK = new BlockPos(3, 1, 1);
     /** The office's emergency lamp from the pad's centre, as tools/colony/town.py places it. */
     private static final BlockPos EMERGENCY_LAMP = new BlockPos(15, 4, -2);
-
-    private static final Set<Block> SWITCHED = Set.of(
-            ColonyKit.WALL_LAMP,
-            ColonyKit.FLOODLIGHT,
-            ColonyKit.FURNACE_HATCH,
-            ColonyKit.GAUGE_PANEL,
-            ColonyBlocks.COMPANY_LAMP);
 
     @GameTest
     public void theFuseFromTheBoxPowersTheTownOnce(GameTestHelper helper) {
@@ -269,6 +260,35 @@ public class TownPowerTest {
         helper.succeed();
     }
 
+    /** The notice outlives the server run that migrated the save, and a player is told it once ever (#2217). */
+    @GameTest
+    public void theNoticeReachesAPlayerWhoFirstJoinsInALaterRun(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer crew = player(helper, "Latecomer", helper.absolutePos(BREAKER));
+        TownPower[] world = {reload(load(entry("fuel_pump", "pump_motor", "fuel_valve")))};
+        WorldData.with(server, TownPower.TYPE, world[0], () -> PowerMigrationNotice.tell(crew.player()));
+        world[0] = reload(world[0]);
+        WorldData.with(server, TownPower.TYPE, world[0], () -> PowerMigrationNotice.tell(crew.player()));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    long told = crew.chatMessages().stream()
+                            .filter(line -> line.getContents() instanceof TranslatableContents words
+                                    && words.getKey().startsWith("message.deepcharter.power_notice"))
+                            .count();
+                    expect(helper, told == 1, "told once across two later runs, got %s", told);
+                })
+                .thenSucceed();
+    }
+
+    private static TownPower reload(TownPower world) {
+        return TownPower.CODEC
+                .parse(
+                        NbtOps.INSTANCE,
+                        TownPower.CODEC.encodeStart(NbtOps.INSTANCE, world).getOrThrow())
+                .getOrThrow();
+    }
+
     @GameTest
     public void aRepairedOldWorldIsToldOnceWhatReplacedTheParts(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -423,16 +443,26 @@ public class TownPowerTest {
         helper.succeed();
     }
 
-    /** Every lit block of the kinds the town's power switches, on the colony's pad. */
+    /**
+     * Every block on the colony's pad that gives light (lamps, light blocks, lit signs and any other), but the chapel
+     * candle and the contract terminal, which burn with no power. Read from what stands there, not from the switched
+     * list, so a light left off that list by mistake is counted (#2217).
+     */
     private static List<BlockPos> burning(ServerLevel level, ColonySite.Placed colony) {
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         BlockPos centre = colony.center();
+        BlockPos candle = TestColony.anchor(colony, ColonyAnchor.CHAPEL_CANDLE);
+        BlockPos contract = TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL);
         List<BlockPos> burning = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(
                 centre.offset(-half, 1, -half),
                 centre.offset(half - 1, ColonyTuning.DEFAULT.clearHeight(), half - 1))) {
             BlockState state = level.getBlockState(pos);
-            if (SWITCHED.contains(state.getBlock()) && state.getValue(TextureProperties.ACTIVE)) {
+            // A terminal is two blocks tall, so its upper half is as exempt as its anchor.
+            if (state.getLightEmission() > 0
+                    && !pos.equals(candle)
+                    && !pos.equals(contract)
+                    && !pos.equals(contract.above())) {
                 burning.add(pos.immutable());
             }
         }
