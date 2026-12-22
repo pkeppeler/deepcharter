@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
@@ -10,6 +11,8 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.handbook.Directives;
+import io.github.pkeppeler.deepcharter.handbook.ShiftStartLine;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -19,8 +22,10 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -55,6 +60,22 @@ public class FirstStepsScenario extends EvidenceScenario {
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
 
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.teleportTo(
+                        server.overworld(),
+                        office.getX() + 0.5,
+                        office.getY(),
+                        office.getZ() + 0.5,
+                        Set.of(),
+                        WEST,
+                        0f,
+                        true);
+                ShiftStartLine.greet(server, player);
+            });
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the chunks settle and the chat line arrives
+            frame(context);
+            screenshot(context, "00-join-line-in-the-office");
             Vec3 door = Vec3.atBottomCenterOf(office.west(5));
             still(context, singleplayer, door, WEST, "01-office-door");
             still(context, singleplayer, door, NORTH - 35f, "02-office-door-turned-right");
@@ -90,11 +111,22 @@ public class FirstStepsScenario extends EvidenceScenario {
             BlockPos breaker = breaker(singleplayer);
             Vec3 onTheRoad = new Vec3(breaker.getX() + 7.5, breaker.getY(), breaker.getZ() - 2 + 0.5);
             still(context, singleplayer, onTheRoad, WEST, "10-breaker-from-the-road-dark");
+            // The test pack's sample chapter stands before chapter 1: done, so the popup names a step of the game.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                Directives.fire(player, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/sample/custom"));
+                CriteriaTriggers.SLEPT_IN_BED.trigger(player);
+            });
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the poll records the sample steps and their popups arrive
+            context.runOnClient(client -> client.gui.toastManager().clear());
             singleplayer.getServer().runOnServer(server -> {
                 if (!Terminals.powerOn(server.getPlayerList().getPlayers().getFirst())) {
                     throw new AssertionError("the power should go on");
                 }
             });
+            // Before the light has crossed the town and the power-on arrives, which would cover the popup.
+            context.waitTicks(SETTLE_TICKS / 2); // tick-wait: the popup slides in on a fixed animation
+            screenshot(context, "15-popup-names-the-next-step");
             context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
                     + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
             still(context, singleplayer, onTheRoad, WEST, "11-breaker-from-the-road-lit");
@@ -107,6 +139,22 @@ public class FirstStepsScenario extends EvidenceScenario {
                     anchor(singleplayer, ColonyAnchor.HANGAR).east(10));
             still(context, singleplayer, bay, WEST, "14-the-hangar-bay");
 
+            context.setScreen(() -> null);
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.gui.toastManager().clear();
+            });
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (Charters.leave(server, player.getUUID()).isPresent()
+                        || Charters.found(server, player.getUUID(), "Lit Town Charter")
+                                .isPresent()) {
+                    throw new AssertionError("leaving and founding again should succeed");
+                }
+            });
+            context.waitTicks(SETTLE_TICKS * 3); // tick-wait: the welcome types on a fixed animation
+            screenshot(context, "16-lit-town-welcome");
+            context.runOnClient(client -> TransmissionOverlay.reset());
             open(context, page -> page instanceof HandbookPage.Chapter map && map.number() == 1);
             screenshot(context, "07-chapter-1");
             open(context, page -> page instanceof HandbookPage.ChapterText text && text.number() == 1);

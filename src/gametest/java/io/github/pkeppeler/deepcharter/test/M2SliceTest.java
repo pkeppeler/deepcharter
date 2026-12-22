@@ -59,7 +59,6 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -279,18 +278,12 @@ public class M2SliceTest {
                         poll(mole);
                         ColonySite.Placed colony = Colony.placed(server).orElseThrow();
                         mole.setFlying(false);
-                        mole.setDrilling(true);
-                        mole.setDrillDirection(Direction.DOWN);
-                        mole.setPos(
-                                mole.getX(), colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks(), mole.getZ());
+                        mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
                         poll(mole);
-                        mole.setDrilling(false);
                         mole.setPos(Vec3.atBottomCenterOf(colony.center()));
                         poll(mole);
 
-                        // Chapter 5: the drill puts ore in the bay (#853), sell ore, buy a part.
-                        mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
-                        poll(mole);
+                        // Chapter 3: sell the ore, buy a part.
                         first.stopRiding();
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
                         mole.setPos(Vec3.atBottomCenterOf(terminal).add(2, 0, 2));

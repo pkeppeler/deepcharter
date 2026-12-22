@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -33,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -50,8 +48,8 @@ import net.minecraft.world.level.Level;
  *       terminal complete the directive of that player, for the player's charter.</li>
  *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in: {@link
  *       #creditPast} completes that directive of every online player whose charter has not done it.</li>
- *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
- *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
+ *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, ore in
+ *       the bay of the pod its pilot drives (the first dive), and returning to the colony after that.</li>
  *   <li>A scanner or spoil hopper fitted from a unit ({@link UpgradeEvents#FITTED}) or bought ({@link
  *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
  *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
@@ -70,7 +68,7 @@ import net.minecraft.world.level.Level;
  * {@link HandbookProgress#completedFor} log unreadable saved data once and do nothing.
  */
 public final class HandbookTriggers {
-    private static final Identifier POWER_TOWN = directive("back_online/power_town");
+    static final Identifier POWER_TOWN = directive("back_online/power_town");
     private static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
     private static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
@@ -274,11 +272,13 @@ public final class HandbookTriggers {
         if (colony.isEmpty()) {
             return;
         }
+        // Ore in the bay, not a depth: the surface rock holds none, so this is the dive that reached some.
         fireOnce(
                 player,
                 done,
                 DRILL_DOWN,
-                pod.drilling() && pod.drillDirection() == Direction.DOWN && deepEnough(pod, colony.get()));
+                player == pod.getControllingPassenger()
+                        && !pod.cargo().entries().isEmpty());
         fireOnce(player, done, RETURN_TO_COLONY, done.contains(DRILL_DOWN) && inColony(pod, colony.get()));
     }
 
@@ -286,25 +286,6 @@ public final class HandbookTriggers {
         if (happened && !done.contains(directive)) {
             Directives.fire(player, directive);
         }
-    }
-
-    /**
-     * Below the colony's ground by the tuned depth, or in a layer, which is deeper still: the layer is the band at the pod's Y, so a
-     * pod in a layer band of the campaign world counts, and one in the surface band does not until it is that far down. A level outside
-     * the chain (the Nether, the End) counts at any height.
-     */
-    private static boolean deepEnough(PodEntity pod, ColonySite.Placed colony) {
-        Level level = pod.level();
-        if (LayerChain.layerAt(level, pod.getBlockY()).isPresent()) {
-            return true;
-        }
-        return !isOverworldBand(level, pod.getBlockY())
-                || pod.getY() <= colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks();
-    }
-
-    /** Whether {@code y} in {@code level} is in the surface band of the chain, which the colony's ground is measured in. */
-    private static boolean isOverworldBand(Level level, int y) {
-        return LayerChain.bandAt(level, y).filter(band -> !band.isLayer()).isPresent();
     }
 
     /** On the colony's pad: inside its square, from just under the ground to the height it is cleared to. */

@@ -21,8 +21,8 @@ import net.minecraft.world.entity.Entity;
  * mapped here to its transmission:
  *
  * <ul>
- *   <li>a charter founded: T01 (its own wording when the town has power already), then the power-on if the world has
- *       had it ({@link Transmissions#replayTo});
+ *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo}). In a town
+ *       that has power already it is sent T01's lit wording alone, and never the power-on;
  *   <li>the town lit after the fuse went in: T02, to every charter. It pays nothing: no cash comes before the first
  *       dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
@@ -49,7 +49,12 @@ public final class TransmissionTriggers {
         TransmissionData data = TransmissionData.get(server);
         TownPower power = TownPower.get(server);
         boolean powered = power.isReadable() && power.powered();
-        Transmissions.fire(server, data, charter.id(), powered ? FOUNDED_LIT : FOUNDED);
+        if (powered) {
+            // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
+            Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
+            return;
+        }
+        Transmissions.fire(server, data, charter.id(), FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
 
@@ -76,7 +81,9 @@ public final class TransmissionTriggers {
             return false;
         }
         TransmissionData data = TransmissionData.get(server);
-        Charters.allOrThrow(server).forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
+        Charters.allOrThrow(server).stream()
+                .filter(charter -> !data.progress(charter.id()).fired().contains(FOUNDED_LIT))
+                .forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
         return true;
     }
 

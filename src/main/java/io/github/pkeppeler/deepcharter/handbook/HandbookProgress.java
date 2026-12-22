@@ -4,19 +4,17 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.core.Holder;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,17 +42,12 @@ public final class HandbookProgress {
     public static final Identifier JOIN_CHARTER =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter");
 
-    /** The players told since they logged in that Directives wait on a charter ({@link #waitsOnACharter}). */
-    private static final Set<UUID> TOLD = ConcurrentHashMap.newKeySet();
-
     private HandbookProgress() {}
 
     /** Syncs progress to clients, mirrors it into advancements, and polls vanilla criteria. */
     static void register() {
         HandbookSyncPayload.register();
         ServerPlayerEvents.JOIN.register(player -> refresh(player.level().getServer(), player));
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> TOLD.remove(handler.getPlayer().getUUID()));
         CharterEvents.FOUNDED.register((server, charter) -> refreshAll(server, charter.roster()));
         CharterEvents.REVIVED.register((server, charter, director) -> refreshAll(server, List.of(director)));
         CharterEvents.JOINED.register((server, charter, player) -> refreshAll(server, List.of(player)));
@@ -88,8 +81,8 @@ public final class HandbookProgress {
 
     /**
      * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished. A player
-     * on no charter completes nothing: founding or joining one is the first step, and the first such deed says so
-     * ({@link #waitsOnACharter}). Does nothing while the saved charters or progress are unreadable.
+     * on no charter completes nothing: founding or joining one is the first step. Does nothing while the saved charters
+     * or progress are unreadable.
      */
     public static void sweep(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
@@ -100,9 +93,6 @@ public final class HandbookProgress {
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         Set<Identifier> directives = HandbookChapters.directivesOrEmpty(server);
         if (charter.isEmpty()) {
-            if (!TOLD.contains(player.getUUID()) && didAStepAlone(server, player, directives)) {
-                waitsOnACharter(player);
-            }
             return;
         }
         HandbookProgressData data = readable.get();
@@ -165,35 +155,16 @@ public final class HandbookProgress {
     }
 
     /**
-     * Whether {@code player}, on no charter, has met the advancement of a step they have not saved as their own: a deed
-     * that completed nothing. Only a step's vanilla criteria (picking up or crafting an item) meet one on no charter,
-     * since {@link Directives#fire} triggers nothing there. False while their saved progress is unreadable.
+     * In a town that has its power already, records the fuse's step with the charter step, so both reach the client at
+     * once and one popup names what is left. Returns whether it was new.
      */
-    private static boolean didAStepAlone(MinecraftServer server, ServerPlayer player, Set<Identifier> directives) {
-        Optional<PersonalHandbookData> personal = readablePersonal(server);
-        if (personal.isEmpty()) {
-            return false;
-        }
-        Set<Identifier> saved = personal.get().directives(player.getUUID());
-        for (Identifier directive : directives) {
-            AdvancementHolder advancement = server.getAdvancements().get(directive);
-            if (!saved.contains(directive)
-                    && advancement != null
-                    && player.getAdvancements().getOrStartProgress(advancement).isDone()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Tells {@code player}, who is on no charter and did a step's deed, that Directives wait on a charter: once until
-     * they log out. In chat, never the action bar, so it cannot replace a refusal or a hazard line sent there.
-     */
-    private static void waitsOnACharter(ServerPlayer player) {
-        if (TOLD.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("deepcharter.handbook.waits_on_a_charter"));
-        }
+    private static boolean signedOnToALitTown(
+            MinecraftServer server, Set<Identifier> directives, HandbookProgressData data, Charter charter) {
+        TownPower power = TownPower.get(server);
+        return directives.contains(HandbookTriggers.POWER_TOWN)
+                && power.isReadable()
+                && power.powered()
+                && data.complete(charter.id(), HandbookTriggers.POWER_TOWN);
     }
 
     /** The personal data, or empty (logged once) when it is of a version this build cannot read. */
@@ -224,6 +195,7 @@ public final class HandbookProgress {
         if (data.isPresent()
                 && charter.isPresent()
                 && signedOn(HandbookChapters.directivesOrEmpty(server), data.get(), charter.get())) {
+            signedOnToALitTown(server, HandbookChapters.directivesOrEmpty(server), data.get(), charter.get());
             // The player is sent theirs below, after the mirror.
             charter.get().roster().stream()
                     .filter(member -> !member.equals(player.getUUID()))

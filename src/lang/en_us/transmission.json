@@ -16,11 +16,11 @@
   "deepcharter.transmission.sender.prospector_0002": "PROSPECTOR-0002",
   "deepcharter.transmission.sender.unknown": "[SOURCE UNKNOWN]",
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
-  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. By its left post: put a fuse from the box in the breaker.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! From the contract terminal, turn left. Just before the gate, take a fuse from the box and put it in the breaker.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01.when": "On founding the charter",
-  "deepcharter.transmission.t02.body": "The power is back on! Your Mole is in the hangar, fuelled. Drill down by the gate, then sell at the ore processor.",
+  "deepcharter.transmission.t02.body": "The power is back on! The HANGAR is on the first street from the gate.",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",
-  "deepcharter.transmission.t06.body": "Your first Mole is in the hangar! Climb in. Everything under Prosperity is yours to dig.",
+  "deepcharter.transmission.t06.body": "Your first Mole is at the HANGAR, first street from the gate. Everything under Prosperity is yours to dig.",
   "deepcharter.transmission.t06.when": "On taking charge of a Mole",
   "deepcharter.transmission.t07.body": "Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!",
   "deepcharter.transmission.t08.body": "Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.",
@@ -50,6 +50,6 @@
   "screen.deepcharter.transmission_log.rows": "%s-%s OF %s - SCROLL",
   "screen.deepcharter.transmission_log.title": "Comms log",
   "screen.deepcharter.transmission_log.title_charter": "Comms log — %s",
-  "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. Turn left from this screen, then left at the first street: your Mole is in the HANGAR.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01_lit.when": "On founding the charter"
 }

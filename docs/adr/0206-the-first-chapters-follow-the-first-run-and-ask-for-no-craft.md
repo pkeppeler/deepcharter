@@ -15,6 +15,11 @@ Issue [#2218](https://github.com/pkeppeler/deepcharter/issues/2218), after [ADR 
 - **No saved data moves.** Every step a chapter still lists is one an older save may hold, and no chapter an older save could read is classified by the new order. A saved id that no chapter lists is kept and ignored.
 - **A charter founded in a lit town gets its own welcome, `t01_lit`,** which asks for no fuse. Its handbook step completes by itself, as before.
 
+- **A finished step's popup names the next one**, and a player who joins on no charter inside the Continuity Office is told in chat how to reach the contract terminal. The line takes the place of "Directives wait on a charter": every shipped step is completed by the mod's own code, which does nothing on no charter, so no deed could raise that line any more.
+- **In a lit town the fuse's step is recorded with the charter step**, so one popup names what is left, and the founder is sent `t01_lit` alone: never the power-on.
+
+- **The dig step is done by ore in the bay, not by a depth.** The surface rock holds no ore and layer 1 starts 128 down, so a step done at ten blocks sent a crew back to sell with an empty hold. An older save that has the step keeps it. The first dive needs a pod that can reach that depth and return, which has its own issue.
+
 ## Considered options
 
 - **Rename the directive ids after their new chapters.** Rejected: every rename needs a carry in two saved stores, and a player never sees an id.

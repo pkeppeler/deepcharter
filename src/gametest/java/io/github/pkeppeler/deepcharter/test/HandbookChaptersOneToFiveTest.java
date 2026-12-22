@@ -62,7 +62,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -70,6 +69,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -305,59 +305,70 @@ public class HandbookChaptersOneToFiveTest {
     /**
      * Every directive whose advancement completes on an obtained or crafted item names what the step asks for in
      * {@code targets} (not its ingredients), so its index card shows it and a click opens the shown item's recipe
-     * (#1260). Every item or {@code any_of} choice is real and accepted by the advancement, and every item or tag the
-     * advancement accepts is covered by some slot, so the card neither shows what the step does not ask for nor leaves
-     * out what finishes it. A new directive of that kind that names no item fails here. No shipped step is of that kind
-     * since #2218. Directives that a {@code deepcharter:directive} trigger completes name no item, so they are out of
-     * scope.
+     * (#1260). No shipped step is of that kind since #2218, so the rule is also run on planted entries, which shows it
+     * still refuses a step that names too little or too much.
      */
     @GameTest
     public void everyItemDirectiveNamesTheRealItemsItAsksFor(GameTestHelper helper) {
         for (HandbookChapter chapter : shipped(helper.getLevel().getServer()).values()) {
             for (HandbookChapter.Entry entry : chapter.directives()) {
-                List<String> accepted = acceptedItems(entry.id());
-                if (accepted.isEmpty()) {
-                    continue;
-                }
-                if (entry.targets().isEmpty()) {
-                    throw helper.assertionException(
-                            "directive %s is completed by an item but names no target item", entry.id());
-                }
-                Set<String> covered = new HashSet<>();
-                for (HandbookChapter.TargetSlot slot : entry.targets()) {
-                    List<HandbookChapter.Choice> choices = switch (slot) {
-                        case HandbookChapter.Target target -> List.of(new HandbookChapter.Choice(target.item(), false));
-                        case HandbookChapter.AnyOf any -> any.choices();
-                    };
-                    for (HandbookChapter.Choice choice : choices) {
-                        String written = (choice.tag() ? "#" : "") + choice.id();
-                        if (choice.items().isEmpty()) {
-                            throw helper.assertionException(
-                                    "directive %s names %s, which is no registered item or a tag with none",
-                                    entry.id(), written);
-                        }
-                        if (choice.tag()
-                                ? !accepted.contains(written)
-                                : accepted.stream()
-                                        .noneMatch(predicate -> accepts(
-                                                predicate, choice.items().getFirst()))) {
-                            throw helper.assertionException(
-                                    "directive %s names %s, which its advancement does not ask for (%s)",
-                                    entry.id(), written, accepted);
-                        }
-                        covered.add(written);
-                    }
-                }
-                for (String predicate : accepted) {
-                    if (!covered.contains(predicate)) {
-                        throw helper.assertionException(
-                                "directive %s is finished by %s, but no target covers it (%s)",
-                                entry.id(), predicate, covered);
-                    }
-                }
+                targetsFault(entry, acceptedItems(entry.id())).ifPresent(fault -> {
+                    throw helper.assertionException("%s", fault);
+                });
             }
         }
+        HandbookChapter.Entry bare =
+                new HandbookChapter.Entry(id("deepcharter:planted"), Component.literal("planted"), List.of());
+        HandbookChapter.Entry torch = new HandbookChapter.Entry(
+                id("deepcharter:planted"),
+                Component.literal("planted"),
+                List.of(new HandbookChapter.Target(Identifier.withDefaultNamespace("torch"), 1)));
+        if (targetsFault(bare, List.of("minecraft:torch")).isEmpty()
+                || targetsFault(torch, List.of("minecraft:stick")).isEmpty()
+                || targetsFault(torch, List.of("minecraft:torch", "minecraft:stick"))
+                        .isEmpty()
+                || targetsFault(torch, List.of("minecraft:torch")).isPresent()) {
+            throw helper.assertionException("the rule should refuse no target, a wrong one and a missing one only");
+        }
         helper.succeed();
+    }
+
+    /** Why {@code entry}'s targets do not match the items its advancement accepts, or empty when they do. */
+    private static Optional<String> targetsFault(HandbookChapter.Entry entry, List<String> accepted) {
+        if (accepted.isEmpty()) {
+            return Optional.empty();
+        }
+        if (entry.targets().isEmpty()) {
+            return Optional.of("directive " + entry.id() + " is completed by an item but names no target item");
+        }
+        Set<String> covered = new HashSet<>();
+        for (HandbookChapter.TargetSlot slot : entry.targets()) {
+            List<HandbookChapter.Choice> choices = switch (slot) {
+                case HandbookChapter.Target target -> List.of(new HandbookChapter.Choice(target.item(), false));
+                case HandbookChapter.AnyOf any -> any.choices();
+            };
+            for (HandbookChapter.Choice choice : choices) {
+                String written = (choice.tag() ? "#" : "") + choice.id();
+                if (choice.items().isEmpty()) {
+                    return Optional.of("directive " + entry.id() + " names " + written
+                            + ", which is no registered item or a tag with none");
+                }
+                if (choice.tag()
+                        ? !accepted.contains(written)
+                        : accepted.stream()
+                                .noneMatch(predicate ->
+                                        accepts(predicate, choice.items().getFirst()))) {
+                    return Optional.of("directive " + entry.id() + " names " + written
+                            + ", which its advancement does not ask for (" + accepted + ")");
+                }
+                covered.add(written);
+            }
+        }
+        return accepted.stream()
+                .filter(predicate -> !covered.contains(predicate))
+                .findFirst()
+                .map(predicate -> "directive " + entry.id() + " is finished by " + predicate
+                        + ", but no target covers it (" + covered + ")");
     }
 
     /**
@@ -718,7 +729,7 @@ public class HandbookChaptersOneToFiveTest {
                         expectCompleted(helper, server, "chapter 1", both, through(1));
                         expectRoadAt(helper, server, first, 1);
 
-                        // Chapter 2: flight, a ten block bore, and home again. Returning counts only after the bore.
+                        // Chapter 2: flight, ore in the bay, and home again. Returning counts only with the ore.
                         pod.setFlying(true);
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
@@ -730,24 +741,19 @@ public class HandbookChaptersOneToFiveTest {
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(helper, server, "being home before the bore", both, flown);
-                        pod.setDrilling(true);
-                        pod.setDrillDirection(Direction.DOWN);
-                        pod.setPos(
-                                pod.getX(),
-                                colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks() + 1,
-                                pod.getZ());
+                        pod.setPos(pod.getX(), colony.groundY() - 10, pod.getZ());
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(helper, server, "nine blocks down", both, flown);
-                        pod.setPos(pod.getX(), colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks(), pod.getZ());
+                        expectCompleted(helper, server, "ten blocks down with an empty bay", both, flown);
+                        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                        pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(
                                 helper,
                                 server,
-                                "ten blocks down",
+                                "ore in the bay",
                                 both,
                                 with(flown, directive("fuel_is_life", "drill_down")));
-                        pod.setDrilling(false);
                         pod.setPos(Vec3.atBottomCenterOf(colony.center()));
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(helper, server, "chapter 2", both, through(2));
