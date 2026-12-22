@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.repair;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
@@ -526,9 +527,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      */
     public List<TextLine> textLines() {
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
-                        .getString())
+                .map(charter -> AccountText.withDebt(
+                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
+                        charter))
                 .orElse("");
         List<TextLine> lines = new ArrayList<>();
         lines.add(new TextLine(account, contentLeft(MARGIN), introBottom() + GAP));

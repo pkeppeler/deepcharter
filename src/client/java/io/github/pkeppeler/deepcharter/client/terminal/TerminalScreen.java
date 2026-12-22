@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -83,9 +84,9 @@ public final class TerminalScreen extends CrtScreen implements TerminalViewScree
                 contentTop(MARGIN) + font.lineHeight + 14,
                 contentWidth(MARGIN));
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable(
-                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
-                        .getString())
+                .map(charter -> AccountText.withDebt(
+                        Component.translatable("screen.deepcharter.terminal.account", Money.format(charter.balance())),
+                        charter))
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

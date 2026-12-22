@@ -7,6 +7,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.numbers.FixedFormat;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.scores.DisplaySlot;
@@ -45,6 +46,7 @@ public final class CharterSidebar {
 
     static final String TITLE_KEY = "sidebar.deepcharter.charters.title";
     static final String MONEY_KEY = "sidebar.deepcharter.charters.money";
+    static final String DEBT_KEY = "sidebar.deepcharter.charters.debt";
 
     /** The most characters (code points, so an emoji is one) of a charter's name the row shows. */
     public static final int NAME_CHARS = 14;
@@ -130,7 +132,7 @@ public final class CharterSidebar {
     private static void write(Scoreboard scoreboard, Objective objective, Charter charter) {
         ScoreAccess score = scoreboard.getOrCreatePlayerScore(holder(charter), objective, true);
         score.display(Component.literal(shownName(charter.name())));
-        score.numberFormatOverride(new FixedFormat(money(charter.account())));
+        score.numberFormatOverride(new FixedFormat(money(charter.account(), charter.debt())));
         score.set((int) Math.min(charter.account(), Integer.MAX_VALUE));
     }
 
@@ -146,8 +148,16 @@ public final class CharterSidebar {
         return name.substring(0, name.offsetByCodePoints(0, NAME_CHARS - 1)) + "\u2026";
     }
 
-    /** The balance as the row shows it, "$12,345": exact past the score's int range. */
-    public static Component money(long balance) {
-        return Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
+    /** The balance as the row shows it, "$12,345", with what the charter owes the Company after it while it owes. */
+    public static Component money(long balance, long debt) {
+        MutableComponent row =
+                Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
+        return debt == 0
+                ? row
+                : Component.empty()
+                        .append(row)
+                        .append(" ")
+                        .append(Component.translatable(DEBT_KEY, Money.format(debt))
+                                .withStyle(ChatFormatting.RED));
     }
 }

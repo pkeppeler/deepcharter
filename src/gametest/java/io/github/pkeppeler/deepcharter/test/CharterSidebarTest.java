@@ -282,7 +282,7 @@ public class CharterSidebarTest {
                 .getString();
         NumberFormat format = row.numberFormat();
         Component money = format == null ? Component.empty() : format.format(row.value());
-        Component expectedMoney = CharterSidebar.money(balance);
+        Component expectedMoney = CharterSidebar.money(balance, charter.debt());
         String expectedName = CharterSidebar.shownName(charter.name());
         if (codePoints(charter.name()) > CharterSidebar.NAME_CHARS
                 && (codePoints(expectedName) != CharterSidebar.NAME_CHARS || !expectedName.endsWith("\u2026"))) {

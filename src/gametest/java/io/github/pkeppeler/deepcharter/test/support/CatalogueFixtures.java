@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.ClientRecipeBook;
@@ -18,9 +18,9 @@ import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 
 /**
- * Four known recipes for the catalogue tests, built by hand so a test knows exactly what the catalogue may list: a drill head
- * (3 x 3 shaped, and a second, shapeless way to make it), a rotor hub (shapeless) and an iron ingot (smelted). Their ids start high so
- * a recipe the server adds to the same client's book never takes one's place.
+ * Four known recipes for the catalogue tests, built by hand so a test knows exactly what the catalogue may list: a pump
+ * motor (3 x 3 shaped, and a second, shapeless way to make it), a fuel valve (shapeless) and an iron ingot (smelted).
+ * Their ids start high so a recipe the server adds to the same client's book never takes one's place.
  */
 public final class CatalogueFixtures {
     /** The first id of the fixtures. */
@@ -47,7 +47,7 @@ public final class CatalogueFixtures {
                                 3,
                                 3,
                                 List.of(iron, redstone, iron, iron, copper, iron, iron, NONE, iron),
-                                item(HangarParts.DRILL_HEAD),
+                                item(TerminalParts.PUMP_MOTOR),
                                 TABLE),
                         java.util.OptionalInt.empty(),
                         RecipeBookCategories.CRAFTING_MISC,
@@ -62,14 +62,14 @@ public final class CatalogueFixtures {
                                 Ingredient.of(Items.IRON_INGOT)))),
                 new RecipeDisplayEntry(
                         new RecipeDisplayId(FIRST_ID + 1),
-                        new ShapelessCraftingRecipeDisplay(List.of(iron, iron), item(HangarParts.DRILL_HEAD), TABLE),
+                        new ShapelessCraftingRecipeDisplay(List.of(iron, iron), item(TerminalParts.PUMP_MOTOR), TABLE),
                         java.util.OptionalInt.empty(),
                         RecipeBookCategories.CRAFTING_MISC,
                         Optional.of(List.of(Ingredient.of(Items.IRON_INGOT), Ingredient.of(Items.IRON_INGOT)))),
                 new RecipeDisplayEntry(
                         new RecipeDisplayId(FIRST_ID + 2),
                         new ShapelessCraftingRecipeDisplay(
-                                List.of(iron, copper, copper), item(HangarParts.ROTOR_HUB), TABLE),
+                                List.of(iron, copper, copper), item(TerminalParts.FUEL_VALVE), TABLE),
                         java.util.OptionalInt.empty(),
                         RecipeBookCategories.CRAFTING_MISC,
                         Optional.of(List.of(
@@ -131,8 +131,8 @@ public final class CatalogueFixtures {
     /** Every item the fixtures name: what the catalogue lists when it knows these and nothing else. */
     public static List<Item> items() {
         return List.of(
-                HangarParts.DRILL_HEAD,
-                HangarParts.ROTOR_HUB,
+                TerminalParts.PUMP_MOTOR,
+                TerminalParts.FUEL_VALVE,
                 Items.COPPER_INGOT,
                 Items.IRON_INGOT,
                 Items.RAW_IRON,

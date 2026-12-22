@@ -32,19 +32,21 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 3 adds whether a charter's outposts are open to other charters (#752). 2 adds each charter's former members (#168). Versions 1
-     * and 2 are still read: their charters start with no former members and with their outposts closed.
+     * 4 adds what each charter owes the Company (#2196). 3 adds whether a charter's outposts are open to other charters
+     * (#752). 2 adds each charter's former members (#168). Versions 1 to 3 are still read: their charters start with no
+     * former members, with their outposts closed and owing nothing.
      */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     private static final int FIRST_VERSION = 1;
     private static final int SECOND_VERSION = 2;
+    private static final int THIRD_VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "charters");
     private static final MapCodec<List<Charter>> BODY = Charter.CODEC.listOf().fieldOf("charters");
-    // Version 1 has the same body minus "former_members" and "outposts_shared", and version 2 minus "outposts_shared":
-    // Charter.CODEC reads each as empty or false, so the one body codec reads all three.
+    // Older versions have the same body minus "former_members" (before 2), "outposts_shared" (before 3) and "debt"
+    // (before 4): Charter.CODEC reads each as empty, false or zero, so the one body codec reads them all.
     private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY));
+            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<CharterData> CODEC = VERSIONED_CODEC.xmap(CharterData::new, CharterData::versioned);
@@ -237,6 +239,53 @@ public final class CharterData extends SavedData {
             return Optional.of(CharterRefusal.INSUFFICIENT_FUNDS);
         }
         return change(id, found -> found.withAccount(found.account() - amount));
+    }
+
+    /**
+     * Takes {@code amount}, which must be positive, from the account, and puts what the account cannot cover on the
+     * charter's debt to the Company (#2196). Never refused for want of money.
+     */
+    public Optional<CharterRefusal> spendOnCredit(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        return change(id, found -> {
+            long paid = Math.min(found.account(), amount);
+            return found.withAccount(found.account() - paid).withDebt(Math.addExact(found.debt(), amount - paid));
+        });
+    }
+
+    /**
+     * Credits a sale of {@code amount}, which must be positive: half of it, rounded up, pays the debt until the debt is
+     * clear, and the rest goes to the account.
+     */
+    public Optional<CharterRefusal> sell(CharterId id, long amount) {
+        return creditPayingDebt(id, amount, (amount + 1) / 2);
+    }
+
+    /**
+     * Gives back {@code amount}, which must be positive, that the charter paid: it pays off debt first, and the rest
+     * goes to the account.
+     */
+    public Optional<CharterRefusal> refund(CharterId id, long amount) {
+        return creditPayingDebt(id, amount, amount);
+    }
+
+    private Optional<CharterRefusal> creditPayingDebt(CharterId id, long amount, long mostToDebt) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        Optional<Charter> charter = find(id);
+        if (charter.isPresent()) {
+            long toAccount = amount - Math.min(charter.get().debt(), mostToDebt);
+            if (charter.get().account() > Long.MAX_VALUE - toAccount) {
+                return Optional.of(CharterRefusal.ACCOUNT_FULL);
+            }
+        }
+        return change(id, found -> {
+            long toDebt = Math.min(found.debt(), mostToDebt);
+            return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
+        });
     }
 
     /** Raises the deepest point to {@code depth} if that is deeper than the record. A shallower depth changes nothing. */

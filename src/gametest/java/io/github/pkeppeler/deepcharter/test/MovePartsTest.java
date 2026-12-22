@@ -6,8 +6,8 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearF
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
-import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.repairTheConsole;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
@@ -107,7 +107,7 @@ public class MovePartsTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aFullSetMovesFromAMoleToAProspectorAndTheDisplacedPartsGoBack(GameTestHelper helper) {
         withFreshWorld(helper, () -> {
-            repairTheConsole(helper);
+            foundTheHangar(helper);
             MockPlayer pilot = member(helper, "Mover");
             BlockPos console = console(helper, pilot);
             CharterId charter = charterOf(helper, pilot).id();
@@ -202,7 +202,7 @@ public class MovePartsTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aProspectorsPartsMoveUpToABadgerWhereATierFourWorksInFull(GameTestHelper helper) {
         withFreshWorld(helper, () -> {
-            repairTheConsole(helper);
+            foundTheHangar(helper);
             MockPlayer pilot = member(helper, "BadgerMover");
             BlockPos console = console(helper, pilot);
             CharterId charter = charterOf(helper, pilot).id();
@@ -265,7 +265,7 @@ public class MovePartsTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aMovedStrongboxLeavesItsContentsAndTheConsoleSaysSo(GameTestHelper helper) {
         withFreshWorld(helper, () -> {
-            repairTheConsole(helper);
+            foundTheHangar(helper);
             MockPlayer pilot = member(helper, "Boxer");
             BlockPos console = console(helper, pilot);
             CharterId charter = charterOf(helper, pilot).id();
@@ -337,7 +337,7 @@ public class MovePartsTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aMoveNeedsTwoWorkingPodsOfTheCharterAndSomethingToMove(GameTestHelper helper) {
         withFreshWorld(helper, () -> {
-            repairTheConsole(helper);
+            foundTheHangar(helper);
             MockPlayer pilot = member(helper, "Lone");
             BlockPos console = console(helper, pilot);
             CharterId charter = charterOf(helper, pilot).id();
@@ -419,7 +419,7 @@ public class MovePartsTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aPartThatGoesBackOverTheSmallerCapIsCountedAndFuelAndHullCarryOver(GameTestHelper helper) {
         withFreshWorld(helper, () -> {
-            repairTheConsole(helper);
+            foundTheHangar(helper);
             MockPlayer pilot = member(helper, "Swapper");
             BlockPos console = console(helper, pilot);
             CharterId charter = charterOf(helper, pilot).id();

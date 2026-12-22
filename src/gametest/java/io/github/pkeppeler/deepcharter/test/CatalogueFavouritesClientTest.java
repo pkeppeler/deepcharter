@@ -13,7 +13,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
-import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -50,7 +50,7 @@ import net.minecraft.world.item.Items;
  * file at once, read back from disk the way {@link CatalogueFavourites} keeps it.
  */
 public class CatalogueFavouritesClientTest implements FabricClientGameTest {
-    private static final Item DRILL = HangarParts.DRILL_HEAD;
+    private static final Item DRILL = TerminalParts.PUMP_MOTOR;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -213,7 +213,7 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
                 "with a favourite the hint gives way to its cell");
         require(starsIn(context, row(layout)).isEmpty(), "and its star with it");
 
-        // The recipe console of the drill head: its star is full while the item is a favourite.
+        // The recipe console of the pump motor: its star is full while the item is a favourite.
         context.runOnClient(client -> panel.state().look(panel.catalogue(), DRILL, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
         Rect star = layout.card().star();
@@ -307,7 +307,7 @@ public class CatalogueFavouritesClientTest implements FabricClientGameTest {
                 "the chest's console shows a hollow star, drew " + starsIn(context, star));
         CatalogueScene.hover(context, star);
         RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
-        require(onDisk(context, player).equals(List.of(DRILL)), "a click on its star stars the drill head, on disk");
+        require(onDisk(context, player).equals(List.of(DRILL)), "a click on its star stars the pump motor, on disk");
         require(
                 starsIn(context, star).equals(List.of(CatalogueLook.STAR)),
                 "and the star is full, drew " + starsIn(context, star));

@@ -446,7 +446,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Cicatrium Only");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
@@ -531,7 +531,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "First Prospector");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
@@ -611,7 +611,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Restorer");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
@@ -691,7 +691,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Second Claimant");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     FoundingMoleHangarTest.deposit(helper, owner, 2 * PRICE);
@@ -821,7 +821,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Namesake");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
@@ -857,7 +857,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MinecraftServer server = FoundingMoleHangarTest.server(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Short Of It");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
@@ -915,7 +915,7 @@ public class ProspectorChassisTest {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
+                    FoundingMoleHangarTest.foundTheHangar(helper);
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Mole Restorer");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =

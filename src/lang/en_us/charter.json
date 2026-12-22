@@ -59,6 +59,7 @@
   "screen.deepcharter.contract.status.director": "DIRECTOR OF %s. APPLICATIONS WAITING: %s.",
   "screen.deepcharter.contract.status.none": "NO CHARTER ON FILE. FOUND ONE, OR APPLY TO ONE.",
   "screen.deepcharter.contract.withdraw": "WITHDRAW",
+  "sidebar.deepcharter.charters.debt": "-$%s owed",
   "sidebar.deepcharter.charters.money": "$%s",
   "sidebar.deepcharter.charters.title": "CHARTER ACCOUNTS"
 }
