@@ -626,11 +626,22 @@ SWITCHED = ("deepcharter:wall_lamp", "deepcharter:floodlight", "deepcharter:furn
             "deepcharter:company_lamp")
 
 
+# The one lamp the power does not switch (#2223): the Continuity Office's own battery lamp, inside its west door on the north
+# side, so the room a new player starts in can be seen before the fuse goes in.
+EMERGENCY_LAMP = (15, 4, -2)
+
+
 def lights(built: Town) -> list[tuple[tuple[int, int, int], str]]:
     """Every block of the built town that the power switches, as (position, block id), in position order: the lamps and
-    glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The chapel's candle burns without it."""
+    glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The chapel's candle and the office's
+    emergency lamp burn without it."""
     found = []
-    for pos, (name, props) in world(built).items():
+    cells = world(built)
+    if cells.get(EMERGENCY_LAMP, ("",))[0] != "deepcharter:wall_lamp":
+        raise ValueError(f"the emergency lamp at {EMERGENCY_LAMP} is not a wall lamp")
+    for pos, (name, props) in cells.items():
+        if pos == EMERGENCY_LAMP:
+            continue
         lit_sign = name == "deepcharter:enamel_sign" and signs.lit(int(props["tile"]))
         if name in SWITCHED or name == "minecraft:light" or lit_sign:
             found.append((pos, name))

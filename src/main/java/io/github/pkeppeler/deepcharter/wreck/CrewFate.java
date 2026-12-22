@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,8 +26,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What happens to a pod's crew when the pod becomes a wreck: they die, as a Continuity Event, with vanilla's drops, and
- * a player wakes at the Continuity Office. The player's respawn point is not changed: the player is marked before the
- * kill and moved to the office after the respawn. A mark lost on a restart leaves the player at their bed.
+ * a player wakes at the Continuity Office, each on a spot of their own ({@link ColonySpawns}). The player's respawn
+ * point is not changed: the player is marked before the kill and moved to the office after the respawn. A mark lost on
+ * a restart leaves the player at their bed.
  *
  * <p>A player whose client is still loading is immune to all damage, so a kill can fail. A member that survives is
  * killed again each server tick, for up to {@link #RETRY_TICKS} ticks, and a warning is logged if that fails too.
@@ -132,11 +135,26 @@ final class CrewFate {
         for (UUID id : ids) {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null && office.isPresent()) {
-                Vec3 at = Vec3.atBottomCenterOf(office.get().pos());
-                float door = ColonySpawns.OFFICE_DOOR.toYRot();
-                player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), door, 0f, true);
+                moveToOffice(server.overworld(), player, office.get().pos());
             }
         }
+    }
+
+    /**
+     * Turns a crew member to the office door on a spot of their own. One with no bed was put on a spot by the respawn
+     * and keeps it; any other is given one, so that no two of a crew stand in one block.
+     */
+    private static void moveToOffice(ServerLevel overworld, ServerPlayer player, BlockPos office) {
+        boolean placed = player.level() == overworld && ColonySpawns.atSpot(office, player.position());
+        CompletableFuture<Vec3> spot = placed
+                ? CompletableFuture.completedFuture(player.position())
+                : ColonySpawns.comeBack(
+                        overworld, office, () -> CompletableFuture.completedFuture(Vec3.atBottomCenterOf(office)));
+        // Runs the server's tasks while the chunk loads, as vanilla's own search does at a respawn.
+        overworld.getServer().managedBlock(spot::isDone);
+        Vec3 at = spot.join();
+        float door = ColonySpawns.OFFICE_DOOR.toYRot();
+        player.teleportTo(overworld, at.x, at.y, at.z, Set.of(), door, 0f, true);
     }
 
     private static boolean isStillAlive(Entity member) {

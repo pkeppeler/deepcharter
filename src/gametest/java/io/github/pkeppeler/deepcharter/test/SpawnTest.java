@@ -42,6 +42,12 @@ import org.jspecify.annotations.Nullable;
  * world spawn before its first test, so each test puts back the spawn the colony set for the tick it reads it in.
  */
 public class SpawnTest {
+    /**
+     * The batch of the tests that stand a player on an office spot and read where: another test's player left there
+     * over a tick would take the spot.
+     */
+    private static final String OFFICE = "deepcharter-test:spawn_office";
+
     /** The world spawn as the colony's build left it. */
     private static final AtomicReference<LevelData.@Nullable RespawnData> BUILT_SPAWN = new AtomicReference<>();
     /** A vanilla yaw of 90 faces west, where the office's door on the square is. */
@@ -229,7 +235,7 @@ public class SpawnTest {
         });
     }
 
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aPlayerWhoDiesWithNoBedComesBackOnTheOfficeFloor(GameTestHelper helper) {
         BlockPos office = office(helper);
         MockPlayer mock = MockPlayers.join(helper, "comes-back");
@@ -239,7 +245,7 @@ public class SpawnTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aPlayerWithARespawnPointOfTheirOwnComesBackThere(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "has-a-bed");
         BlockPos own = helper.absolutePos(new BlockPos(1, 1, 1));
@@ -259,7 +265,7 @@ public class SpawnTest {
     }
 
     /** With no colony, the same spawn takes vanilla's path, to the top of the column: the roof. */
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aWorldWithNoColonyKeepsVanillasSpawn(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos office = office(helper);
@@ -293,7 +299,7 @@ public class SpawnTest {
         }
     }
 
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aCarpetOnTheSpotIsStoodOn(GameTestHelper helper) {
         BlockPos office = office(helper);
         ServerPlayer reborn = respawnAmong(
@@ -308,10 +314,10 @@ public class SpawnTest {
         helper.succeed();
     }
 
-    @GameTest
-    public void fireCobwebAndPowderSnowAreNoSpot(GameTestHelper helper) {
+    @GameTest(environment = OFFICE)
+    public void fireCampfireCobwebAndPowderSnowAreNoSpot(GameTestHelper helper) {
         BlockPos office = office(helper);
-        for (Block hazard : List.of(Blocks.FIRE, Blocks.COBWEB, Blocks.POWDER_SNOW)) {
+        for (Block hazard : List.of(Blocks.FIRE, Blocks.CAMPFIRE, Blocks.COBWEB, Blocks.POWDER_SNOW)) {
             ServerPlayer reborn = respawnAmong(helper, "by-a-hazard", Map.of(office, hazard.defaultBlockState()));
             expect(
                     helper,
@@ -324,7 +330,7 @@ public class SpawnTest {
     }
 
     /** With every spot taken the office has no answer, and vanilla's stands. */
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void anOfficeWithNoRoomLeavesVanillasSpawn(GameTestHelper helper) {
         ServerLevel overworld = helper.getLevel().getServer().overworld();
         BlockPos office = office(helper);
@@ -359,7 +365,7 @@ public class SpawnTest {
                 player.position());
     }
 
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aDeathAfterTheWorldSpawnMovedComesBackThere(GameTestHelper helper) {
         LevelData.RespawnData moved = movedSpawn(helper);
         ServerPlayer reborn = dieAndRespawn(helper, MockPlayers.join(helper, "moved-back"), moved);
@@ -385,15 +391,15 @@ public class SpawnTest {
                 .thenSucceed();
     }
 
-    @GameTest
+    @GameTest(environment = OFFICE)
     public void aPlayerStandingOnTheSpotIsNotJoinedInIt(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos office = office(helper);
         MockPlayer there = MockPlayers.join(server, "standing", server.overworld(), Vec3.atBottomCenterOf(office));
+        TestCleanups.onFinish(helper, there::leave);
         MockPlayer mock = MockPlayers.join(helper, "beside");
         ServerPlayer reborn = dieAndRespawn(helper, mock, colonySpawn(helper));
         Vec3 at = reborn.position();
-        there.leave();
         mock.leave();
         expect(
                 helper,

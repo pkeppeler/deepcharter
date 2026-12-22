@@ -15,6 +15,7 @@ status: accepted
 - **A spot is a sturdy floor with room for a player.** A shape up to half a block, such as a carpet, is stood on. Fire, campfires, cobweb and powder snow are no spot. With no spot at all, vanilla's search runs.
 - **The first arrival is its own value**, `ColonySpawns.FIRST_ARRIVAL`, so [#2201](https://github.com/pkeppeler/deepcharter/issues/2201) can move it to the road head and leave the respawn in the office.
 - **Players in the office face its west door:** the world spawn is saved with that yaw, and a wreck's crew is turned the same way. A world built before this keeps facing south, the crew apart.
+- **A wreck's crew take spots the same way.** `CrewFate` leaves a member who is on an office spot, as a respawn with no bed puts them, and asks `ColonySpawns` for one for any other.
 
 ## Considered Options
 

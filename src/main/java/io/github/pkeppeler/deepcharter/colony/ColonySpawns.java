@@ -129,6 +129,15 @@ public final class ColonySpawns {
         return shared;
     }
 
+    /** Whether {@code feet} are on the floor where the spots by {@code office} are. */
+    public static boolean atSpot(BlockPos office, Vec3 feet) {
+        double up = feet.y - office.getY();
+        return Math.abs(feet.x - office.getX() - 0.5) <= 2
+                && Math.abs(feet.z - office.getZ() - 0.5) <= 2
+                && up >= 0
+                && up <= LOW;
+    }
+
     private static boolean occupied(ServerLevel level, Vec3 feet) {
         AABB box = EntityTypes.PLAYER.getDimensions().makeBoundingBox(feet);
         return level.players().stream()

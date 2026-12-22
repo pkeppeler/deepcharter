@@ -64,6 +64,8 @@ public class SpawnScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "spawn-3-outside");
 
+            // A fast run would still hold the player's own spot for them, and move them aside.
+            singleplayer.getServer().runOnServer(server -> ColonySpawns.forgetPromises());
             PlayerDeaths.strikeUntilDead(context, singleplayer, DamageSources::generic);
             context.runOnClient(client -> ClientSession.player(client).respawn());
             ClientWait.until(
