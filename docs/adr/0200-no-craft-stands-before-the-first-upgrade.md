@@ -28,7 +28,7 @@ Only these parts. Everything else in each ADR stands.
 | [0048](0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md) | The scanner unit is crafted; the terminal does not sell scanner tier 1 | A unit a player holds still fits by use; tiers are bought in order |
 | [0053](0053-tier-1-of-every-pod-part-is-a-crafted-unit-fitted-by-use-like-the-scanners.md) | Every first-tier part is crafted and none is sold | Fit by use (held units and find-set reward units); the parts whose tier 1 was already sold; the ore processor's WITHDRAW ORE |
 | [0014](0014-terminal-repair-is-one-world-wide-chain.md) | Terminals are repaired by inserting crafted parts, in a prerequisite chain | Power is one world-wide, versioned state; the access policy; terminals cannot be broken |
-| [0117](0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md) | A Mole is assembled from four crafted parts, and the founding Mole is repaired | One place a player, and every wreck rule; [ADR 0104](0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md) stands |
+| [0117](0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md) | A Mole is assembled from four crafted parts, and the founding Mole is repaired | One place a player, and the wreck rules (the write-off's wait is dropped by #2196, not by this ADR); [ADR 0104](0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md) stands |
 | [0132](0132-the-charter-step-comes-first-and-a-charter-has-always-done-it.md) | Chapter 1 as the way a new player is told to sign on, with the gathering and crafting steps behind it | A player on no charter completes no Directive; a charter has always done the charter step |
 
 ## Considered options

@@ -232,7 +232,7 @@ A story message sent to the whole charter when its deepest point reaches a trigg
 _Avoid_: message, radio call
 
 **Company credit**:
-The debt a charter takes on for a tug, a Mole restore or a write-off it cannot pay. Half of every sale pays it off. It buys nothing else. Planned.
+The debt a charter takes on for a tug or a Mole restore it cannot pay, and for every write-off. Half of every sale pays it off. It buys nothing else. Planned.
 _Avoid_: loan, overdraft, scrip
 
 **Records board**:
