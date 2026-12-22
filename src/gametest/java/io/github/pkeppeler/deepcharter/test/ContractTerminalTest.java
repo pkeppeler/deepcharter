@@ -812,7 +812,7 @@ public class ContractTerminalTest {
         ContractState armed = state(server, director.player());
         if (!onCrew(server, crewed.id(), member)
                 || !armed.crew().armed().equals(Optional.of("Removed"))
-                || !armed.crew().confirmLocked()) {
+                || armed.crew().armedTicksLeft() != ContractState.ARM_WINDOW_TICKS) {
             throw failure(helper, "one press should remove nobody and arm the removal, got %s", armed.crew());
         }
         expectDone(helper, pressRemove(director, pos, "Removed"), "a second press at once");
@@ -918,8 +918,8 @@ public class ContractTerminalTest {
                 .encodeStart(NbtOps.INSTANCE, CharterData.get(server))
                 .getOrThrow();
         CharterData loaded = CharterData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        Tag again = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
-        if (!((CompoundTag) saved).contains("removals") || !saved.equals(again)) {
+        Tag resaved = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+        if (!((CompoundTag) saved).contains("removals") || !saved.equals(resaved)) {
             throw failure(helper, "an untold removal should survive a save and load, got %s", saved);
         }
         MockPlayer back = MockPlayers.join(helper, "Away", id);

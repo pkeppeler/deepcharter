@@ -80,11 +80,6 @@ public record ContractState(
                         "an armed removal and its ticks left go together, got " + armed + " and " + armedTicksLeft);
             }
         }
-
-        /** True while the armed removal is still too new for its second press. */
-        public boolean confirmLocked() {
-            return armedTicksLeft > ARM_WINDOW_TICKS - CONFIRM_DELAY_TICKS;
-        }
     }
 
     public enum Role {
