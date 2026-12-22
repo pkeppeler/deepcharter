@@ -13,7 +13,8 @@ import net.minecraft.sounds.SoundSource;
 
 /**
  * The sound of a terminal button, played to the player who pressed it and to no one else: the sale and purchase sounds of the
- * actions below, and the error sound of every refusal. An action not listed here makes no sound of its own.
+ * actions below, and the error sound of every refusal. An action not listed here makes no sound of its own: a new
+ * Mole sounds as a purchase only when it cost money, which {@code HangarTerminal} plays itself.
  *
  * <p>A pod that comes to rest with terminals in reach plays the confirm tone to everyone seated in it
  * ({@link TerminalEvents#IN_REACH}, #1880).
@@ -33,7 +34,6 @@ public final class TerminalSounds {
             Map.entry(FuelPump.FILL, DeepSound.UI_PURCHASE),
             Map.entry(UpgradeTerminal.BUY, DeepSound.UI_PURCHASE),
             Map.entry(RepairStation.BUY, DeepSound.UI_PURCHASE),
-            Map.entry(HangarTerminal.TAKE_MOLE, DeepSound.UI_PURCHASE),
             Map.entry(HangarTerminal.RESTORE_WRECK, DeepSound.UI_PURCHASE),
             Map.entry(HangarTerminal.SCRAP_WRECK, DeepSound.UI_PURCHASE),
             Map.entry(HangarTerminal.WRITE_OFF, DeepSound.UI_PURCHASE));

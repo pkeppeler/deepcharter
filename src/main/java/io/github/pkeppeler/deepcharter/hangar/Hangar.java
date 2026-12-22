@@ -37,6 +37,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -110,6 +111,7 @@ public final class Hangar {
                         .map(data -> data.isCondemned(pod.getUUID()))
                         .orElse(false));
         PodEvents.AFTER_TICK.register(Hangar::watchTug);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> tellOwedMove(handler.getPlayer()));
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
         // Last: a removal listener that throws then leaves the place held.
@@ -186,6 +188,13 @@ public final class Hangar {
         if (data.isEmpty() || charter.isEmpty()) {
             return;
         }
+        // A rescue tug out is theirs too: they must still be able to board it (#2217).
+        data.get().tugOf(player).ifPresent(tug -> {
+            HangarTerminal.disarm(tug.pod());
+            WreckSightings.reassign(server, tug.pod(), charter.get().id());
+            podOf(server, tug.pod())
+                    .ifPresent(pod -> PodComponents.transfer(pod, charter.get().id()));
+        });
         data.get().slotOf(player).ifPresent(slot -> {
             HangarTerminal.disarm(slot.pod());
             moveMole(server, data.get(), slot, charter.get().id());
@@ -197,18 +206,37 @@ public final class Hangar {
 
     /**
      * Records the Mole of {@code slot} as {@code charter}'s. When another charter held it, its owner is told, as the
-     * parts that charter bought stop working: from the hangar's record, so also for a pod that is not loaded.
+     * parts that charter bought stop working: from the hangar's record, so also for a pod that is not loaded. An owner
+     * who is offline is told at their next login.
      */
     private static void moveMole(MinecraftServer server, HangarData data, HangarData.Slot slot, CharterId charter) {
         boolean changed = data.state().held().stream()
                 .anyMatch(held -> !held.charter().equals(charter) && held.pods().contains(slot.pod()));
         data.moveHeld(charter, slot.pod());
-        ServerPlayer owner = server.getPlayerList().getPlayer(slot.player());
-        if (changed && owner != null) {
-            owner.sendSystemMessage(slot.serial()
-                    .map(serial -> Component.translatable("deepcharter.hangar.mole_came", serial))
-                    .orElseGet(() -> Component.translatable("deepcharter.hangar.mole_came_unnamed")));
+        if (!changed) {
+            return;
         }
+        ServerPlayer owner = server.getPlayerList().getPlayer(slot.player());
+        if (owner == null) {
+            data.oweMoveNotice(slot.player());
+        } else {
+            tellMoved(owner, slot);
+        }
+    }
+
+    private static void tellMoved(ServerPlayer owner, HangarData.Slot slot) {
+        owner.sendSystemMessage(slot.serial()
+                .map(serial -> Component.translatable("deepcharter.hangar.mole_came", serial))
+                .orElseGet(() -> Component.translatable("deepcharter.hangar.mole_came_unnamed")));
+    }
+
+    /** Tells a joining player of a move of their Mole that happened while they were away. Never throws. */
+    private static void tellOwedMove(ServerPlayer player) {
+        HangarData.readable(player.level().getServer()).ifPresent(data -> {
+            if (data.takeMoveNotice(player.getUUID())) {
+                data.slotOf(player.getUUID()).ifPresent(slot -> tellMoved(player, slot));
+            }
+        });
     }
 
     /**
@@ -482,11 +510,20 @@ public final class Hangar {
     }
 
     private static void onLoad(Entity entity, ServerLevel level) {
-        if (!(entity instanceof PodEntity pod) || pod.chassis().isTug()) {
+        if (!(entity instanceof PodEntity pod)) {
             return;
         }
         Optional<HangarData> data = HangarData.readable(level.getServer());
         if (data.isEmpty()) {
+            return;
+        }
+        if (pod.chassis().isTug()) {
+            // Its buyer may have changed charter while it was away.
+            data.get().state().tugs().stream()
+                    .filter(tug -> tug.pod().equals(pod.getUUID()))
+                    .findFirst()
+                    .flatMap(tug -> Charters.readableCharterOf(level.getServer(), tug.player()))
+                    .ifPresent(charter -> PodComponents.transfer(pod, charter.id()));
             return;
         }
         if (data.get().isCondemned(pod.getUUID())) {

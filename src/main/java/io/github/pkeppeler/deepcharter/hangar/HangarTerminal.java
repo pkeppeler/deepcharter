@@ -19,6 +19,8 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
@@ -205,8 +207,12 @@ public final class HangarTerminal {
         if (refused.isPresent()) {
             return refuse(refused.get());
         }
-        if (!free) {
+        // Only a Mole that cost money sounds bought (#2217).
+        if (free) {
+            SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
+        } else {
             buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice(), "mole");
+            SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         }
         return Optional.empty();
     }

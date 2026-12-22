@@ -246,11 +246,13 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
         int tierX = close.getX();
         int top = screen.columnTextLeft().isPresent() ? Integer.MAX_VALUE : 0;
         int bottom = 0;
+        int lines = 0;
         for (DrawnText.Drawn line : DrawnText.of(screen)) {
             // The column's own lines: at the tiers' edge and above Close, not the header or the scroll hint.
             if (line.box().x() != tierX || line.box().y() >= close.getY() + close.getHeight()) {
                 continue;
             }
+            lines++;
             top = Math.min(top, line.box().y());
             bottom = Math.max(bottom, line.box().y() + line.box().height());
             if (line.box().y() + line.box().height() > bottomEdge) {
@@ -258,6 +260,10 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             }
             ClientChecks.textUnderButton("line", line.box().x(), line.box().y(), line.text(), buttons)
                     .ifPresent(message -> problems.add(when + ": " + message));
+        }
+        // A column with no line found would pass every check below, so it fails.
+        if (lines == 0) {
+            problems.add(when + ": found no line of the column at x " + tierX);
         }
         for (Button button : buttons) {
             if (button != close && button.getX() == tierX) {

@@ -18,6 +18,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFr
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -33,6 +34,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -42,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -220,6 +223,117 @@ public class RescueTugHangarTest {
                             helper,
                             act(pilot.player(), console, HangarTerminal.BUY_TUG),
                             "buying a tug once the stranded one is released");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    /** Releasing a stranded tug frees the tug alone: the member's Mole place stays, so no second free Mole (#2217). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theOperatorsReleaseOfATugKeepsTheMole(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "TugAndMole");
+                    BlockPos console = console(helper, pilot);
+                    deposit(helper, pilot, HangarTuning.DEFAULT.tugPrice());
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.TAKE_MOLE), "taking the free Mole");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
+                    server.getCommands()
+                            .performPrefixedCommand(
+                                    server.createCommandSourceStack(), "deepcharter hangar release TugAndMole");
+                    HangarData data = HangarData.readable(server)
+                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    expect(helper, data.tugOf(pilot.player().getUUID()).isEmpty(), "the tug is freed");
+                    expect(
+                            helper,
+                            data.slotOf(pilot.player().getUUID()).isPresent()
+                                    && !data.isDue(pilot.player().getUUID()),
+                            "the Mole place stays and no free Mole is due");
+                    expectRefused(
+                            helper,
+                            act(pilot.player(), console, HangarTerminal.TAKE_MOLE),
+                            "a second Mole after releasing a tug");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    /** The free Mole costs nothing, so it does not sound bought (#2217). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theFreeMoleDoesNotSoundBought(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "QuietHire");
+                    BlockPos console = console(helper, pilot);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.TAKE_MOLE), "taking the free Mole");
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                !pilot.soundsHeard()
+                                                .contains(DeepSound.UI_PURCHASE
+                                                        .event()
+                                                        .location())
+                                        && pilot.soundsHeard()
+                                                .contains(DeepSound.UI_CONFIRM
+                                                        .event()
+                                                        .location()),
+                                "a free Mole confirms without the purchase sound, heard %s",
+                                pilot.soundsHeard());
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /** A rescue tug goes with its pilot to a new charter, loaded or not, so they can still board it (#2217). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTugFollowsItsOwnerToANewCharter(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    for (boolean away : new boolean[] {false, true}) {
+                        MockPlayer pilot = member(helper, away ? "Far Tugger" : "Tugger");
+                        UUID id = pilot.player().getUUID();
+                        BlockPos console = console(helper, pilot);
+                        deposit(helper, pilot, HangarTuning.DEFAULT.tugPrice());
+                        expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
+                        UUID tugId = HangarData.readable(server)
+                                .flatMap(data -> data.tugOf(id))
+                                .orElseThrow(() -> failure(helper, "no tug on record"))
+                                .pod();
+                        PodEntity tug = madeSince(helper, before).stream()
+                                .filter(pod -> pod.getUUID().equals(tugId))
+                                .findFirst()
+                                .orElseThrow(() -> failure(helper, "the tug is not in the bay"));
+                        if (away) {
+                            tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                        }
+                        expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                        expect(
+                                helper,
+                                Charters.found(server, id, "Tug After " + away).isEmpty(),
+                                "founding another");
+                        if (away) {
+                            ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(tug, server.overworld());
+                        }
+                        Charter after = charterOf(helper, pilot);
+                        expect(
+                                helper,
+                                PodComponents.registration(tug)
+                                        .map(registration ->
+                                                registration.owner().equals(after.id()))
+                                        .orElse(false),
+                                "the tug is the new charter's (away: %s): %s",
+                                away,
+                                PodComponents.registration(tug));
+                        tug.discard();
+                    }
                     clearFloor(helper);
                     helper.succeed();
                 }));

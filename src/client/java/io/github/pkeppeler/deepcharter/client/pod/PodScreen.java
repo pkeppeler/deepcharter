@@ -282,14 +282,33 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             graphics.setTooltipForNextFrame(
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
         }
-        if (hovered instanceof SlottedMenu.RuleSlot typed
-                && !hovered.hasItem()
-                && menu.getCarried().isEmpty()
-                && typed.rule().ghost().isPresent()) {
-            // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
-            graphics.setTooltipForNextFrame(
-                    font, ghostTooltip(font, typed.rule().ghost().get().label()), mouseX, mouseY);
+        if (hovered != null) {
+            List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
+            if (!tip.isEmpty()) {
+                graphics.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+            }
         }
+    }
+
+    /**
+     * What an empty slot's tooltip says under the cursor: what is there, and on a part slot that a fitted part stays,
+     * said before the player drops a unit on it (#2217). Empty for a filled slot, a slot with nothing to say, and a
+     * carried stack over anything but a part slot.
+     */
+    // test-seam: PodScreenClientTest reads the hint
+    public List<FormattedCharSequence> emptySlotTooltip(Slot slot) {
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        if (!(slot instanceof SlottedMenu.RuleSlot typed) || slot.hasItem()) {
+            return lines;
+        }
+        if (menu.getCarried().isEmpty()) {
+            // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
+            typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+        }
+        if (isPart(slot)) {
+            lines.addAll(ghostTooltip(font, Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good")));
+        }
+        return lines;
     }
 
     /** A ghost slot's tooltip, wrapped at {@link #GHOST_TOOLTIP_WIDTH}. */

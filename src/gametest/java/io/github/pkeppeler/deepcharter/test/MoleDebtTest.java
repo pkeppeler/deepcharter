@@ -604,6 +604,53 @@ public class MoleDebtTest {
                 }));
     }
 
+    /** A player signed on while offline is told their Mole moved at their next login, once (#2217). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlayerSignedOnWhileOfflineIsToldAtTheirNextLogin(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer director = member(helper, "Night Director");
+                    MockPlayer pilot = member(helper, "Night Hire");
+                    UUID id = pilot.player().getUUID();
+                    PodEntity mole = issue(helper, before, pilot);
+                    CharterId target = charterOf(helper, director).id();
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                    expect(helper, Charters.apply(server, id, target).isEmpty(), "applying");
+                    pilot.leave();
+                    expect(
+                            helper,
+                            Charters.approve(server, director.player().getUUID(), id)
+                                    .isEmpty(),
+                            "approving an offline applicant");
+                    MockPlayer back = MockPlayers.join(helper, "Night Hire", id);
+                    helper.runAfterDelay(3, () -> {
+                        long told = back.chatMessages().stream()
+                                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                                        && contents.getKey().equals("deepcharter.hangar.mole_came"))
+                                .count();
+                        expect(helper, told == 1, "told once at login, got %s", told);
+                        back.leave();
+                        MockPlayer again = MockPlayers.join(helper, "Night Hire", id);
+                        helper.runAfterDelay(3, () -> {
+                            expect(
+                                    helper,
+                                    again.chatMessages().stream()
+                                            .noneMatch(line -> line.getContents()
+                                                            instanceof TranslatableContents contents
+                                                    && contents.getKey().equals("deepcharter.hangar.mole_came")),
+                                    "not told a second time");
+                            mole.discard();
+                            again.leave();
+                            clearFloor(helper);
+                            helper.succeed();
+                        });
+                    });
+                }));
+    }
+
     private static CharterId owner(PodEntity pod) {
         return PodComponents.registration(pod).orElseThrow().owner();
     }
