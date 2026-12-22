@@ -52,9 +52,9 @@ import net.minecraft.util.Mth;
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
  * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
  * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. A find set's
- * track has no row, only a line naming its set, which opens the unit's catalogue page. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
- * TrackOffer}). The screen decides nothing: the server checks every purchase, and answers with a new {@link
- * UpgradeView}.
+ * track has no row, only a line naming its set, which opens the unit's catalogue page. Each tier row follows the
+ * server's own rule ({@link TierRefusal#of}, through {@link TrackOffer}). The screen decides nothing: the server checks
+ * every purchase, and answers with a new {@link UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */

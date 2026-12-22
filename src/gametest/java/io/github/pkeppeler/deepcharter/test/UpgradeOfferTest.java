@@ -200,7 +200,9 @@ public class UpgradeOfferTest {
                 .toList();
     }
 
-    /** Every sold track offers its tier 1 to a pod with no part of it; a fitted or void part is read as the server does. */
+    /**
+     * Every sold track offers its tier 1 to a pod with no part of it; a fitted or void part is read as the server does.
+     */
     @GameTest
     public void tierOneIsOfferedOverAStockPartAndTiersSellInOrder(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {

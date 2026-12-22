@@ -13,9 +13,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.item.Item;
 
 /**
- * Evidence scenario "m2-catalogue-favourites" for #1266 (c): the favourites row empty, with its hint ({@code favourites-empty}); A on
- * the servo unit stars it ({@code favourites-key}); its recipe shows a full star, and a click on it takes the star off and the hint
- * comes back ({@code favourites-unstarred}); a second click stars it again ({@code favourites-star}).
+ * Evidence scenario "m2-catalogue-favourites" for #1266 (c): the favourites row empty, with its hint ({@code
+ * favourites-empty}); A on the servo unit stars it ({@code favourites-key}); its recipe shows a full star, and a click
+ * on it takes the star off and the hint comes back ({@code favourites-unstarred}); a second click stars it again
+ * ({@code favourites-star}).
  */
 public class CatalogueFavouritesScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;

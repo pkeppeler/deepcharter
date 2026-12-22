@@ -24,7 +24,10 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
         NOT_AN_UPGRADE,
         /** The tier is above the pod's chassis cap, so it would do nothing more in this pod (#1672). */
         OVER_CAP,
-        /** The pod lacks the charter's tier below: tiers are bought in order, the first over the stock part or none (#1610). */
+        /**
+         * The pod lacks the charter's tier below: tiers are bought in order, the first over the stock part or none
+         * (#1610).
+         */
         SKIPS_TIER;
 
         /** The refusal line's lang key, {@code deepcharter.upgrade.refusal.<kind>}. */

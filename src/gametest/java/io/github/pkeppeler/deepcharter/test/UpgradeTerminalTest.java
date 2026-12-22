@@ -251,9 +251,9 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * The tier rules apply in one order: a find set's reward is not sold; a part as good or better is no upgrade (a tier 3 swapped
-     * back to a Mole by Move Parts); a tier over the cap is refused before a skipped one. A line renders with its
-     * arguments in place, and every shipped chassis has a name to give.
+     * The tier rules apply in one order: a find set's reward is not sold; a part as good or better is no upgrade (a
+     * tier 3 swapped back to a Mole by Move Parts); a tier over the cap is refused before a skipped one. A line renders
+     * with its arguments in place, and every shipped chassis has a name to give.
      */
     @GameTest
     public void theTierRulesApplyInOrderAndTheirLinesRenderTheirArguments(GameTestHelper helper) {
@@ -703,8 +703,8 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * #2195: the terminal sells tier 1 of every sold track at its price, and tier 2 only over it; a find set's reward is
-     * refused whatever the account holds.
+     * #2195: the terminal sells tier 1 of every sold track at its price, and tier 2 only over it; a find set's reward
+     * is refused whatever the account holds.
      */
     @GameTest
     public void tierOneOfEveryTrackIsSoldAndTierTwoOnlyOverIt(GameTestHelper helper) {

@@ -17,7 +17,10 @@ import net.minecraft.world.item.Item;
  * (#1653). ScanSlice is plain shared code and its ore tag is data.
  */
 public final class ScannerRegistry {
-    /** The loose scanner: a deep crate gives one (#2195). Using it on the player's pod fits the part; see {@link io.github.pkeppeler.deepcharter.upgrade.PartFitting}. */
+    /**
+     * The loose scanner: a deep crate gives one (#2195). Using it on the player's pod fits the part; see {@link
+     * io.github.pkeppeler.deepcharter.upgrade.PartFitting}.
+     */
     public static final Item SCANNER_UNIT = unit();
 
     /** A survey slip (#1653): read, it marks one undug find on its reader's scanner. */

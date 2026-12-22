@@ -13,9 +13,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the servo unit, then on the iron ingot, then U on
- * the copper ({@code history-third}); Backspace goes back to the iron ({@code history-back-key}) and a click on the back knob under the
- * recipe goes back to the servo unit ({@code history-back-knob}), where the knob, with nothing left, goes dull.
+ * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the servo unit, then on the iron
+ * ingot, then U on the copper ({@code history-third}); Backspace goes back to the iron ({@code history-back-key}) and a
+ * click on the back knob under the recipe goes back to the servo unit ({@code history-back-knob}), where the knob, with
+ * nothing left, goes dull.
  */
 public class CatalogueHistoryScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;

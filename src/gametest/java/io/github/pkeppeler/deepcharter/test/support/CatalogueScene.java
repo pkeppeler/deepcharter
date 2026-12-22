@@ -59,8 +59,9 @@ public final class CatalogueScene {
     }
 
     /**
-     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the servo unit's recipe from what
-     * the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns the catalogue.
+     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the servo
+     * unit's recipe from what the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns
+     * the catalogue.
      */
     public static CataloguePanel teachScannerRecipe(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
@@ -206,7 +207,10 @@ public final class CatalogueScene {
         });
     }
 
-    /** Opens the inventory with the recipe console showing: R on the servo unit's cell once its recipe is taught. Returns the catalogue. */
+    /**
+     * Opens the inventory with the recipe console showing: R on the servo unit's cell once its recipe is taught.
+     * Returns the catalogue.
+     */
     public static CataloguePanel openRecipeConsole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         CataloguePanel panel = hoverScannerUnit(context, singleplayer);
@@ -216,8 +220,8 @@ public final class CatalogueScene {
     }
 
     /**
-     * Opens the inventory once the servo unit's recipe is taught, with an empty search, and hovers the servo unit's cell on its page.
-     * Returns the catalogue.
+     * Opens the inventory once the servo unit's recipe is taught, with an empty search, and hovers the servo unit's
+     * cell on its page. Returns the catalogue.
      */
     public static CataloguePanel hoverScannerUnit(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         CataloguePanel panel = teachScannerRecipe(context, singleplayer);

@@ -37,9 +37,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 
 /**
- * Server GameTests for #483: the scanner unit (a deep crate gives one, or a player holds one from before tier 1 was sold, #2195) fits a tier 1
- * scanner when it is used on the pod of the player's own charter. It is stamped for the charter like a bought part, and a refused use changes
- * nothing. The terminal's side of the rule is in {@link UpgradeTerminalTest}.
+ * Server GameTests for #483: the scanner unit (a deep crate gives one, or a player holds one from before tier 1 was
+ * sold, #2195) fits a tier 1 scanner when it is used on the pod of the player's own charter. It is stamped for the
+ * charter like a bought part, and a refused use changes nothing. The terminal's side of the rule is in {@link
+ * UpgradeTerminalTest}.
  */
 public class ScannerFittingTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();

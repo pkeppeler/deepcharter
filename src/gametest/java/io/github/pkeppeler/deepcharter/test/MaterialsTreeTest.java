@@ -76,8 +76,8 @@ public class MaterialsTreeTest {
     }
 
     /**
-     * A recipe that takes a copper block, seven copper ingots and a redstone, the case these tests are about (no shipped
-     * recipe has it since the block recipe's went, #2195).
+     * A recipe that takes a copper block, seven copper ingots and a redstone, the case these tests are about (no
+     * shipped recipe has it since the block recipe's went, #2195).
      */
     private static KnownRecipe blockRecipe(GameTestHelper helper) {
         List<SlotDisplay> cells = new ArrayList<>(List.of(times(item(Items.COPPER_INGOT), 7)));

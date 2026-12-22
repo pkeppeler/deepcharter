@@ -64,7 +64,10 @@ public class EconomyAffordabilityTest {
     private static final int HEAT_SHIELD_TIER_TWO_RUNS = 4;
 
     private static final int HEAT_SHIELD_TIER_THREE_RUNS = 2;
-    /** The radiator matters from layer 3 on, and its tier 2 costs what the others' tier 3 does: this many layer 2 runs of a Mole with tier 2 parts, at most. */
+    /**
+     * The radiator matters from layer 3 on, and its tier 2 costs what the others' tier 3 does: this many layer 2 runs
+     * of a Mole with tier 2 parts, at most.
+     */
     private static final int RADIATOR_RUNS = 5;
     /**
      * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The
@@ -207,8 +210,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The liner (#339) is the lava ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at most {@value #LINER_TIER_TWO_RUNS} runs.
-     * The run is a hopper pod's (the liner lines from its rack, which the hopper fills) with the liner's drill penalty, so a dearer liner is a slower income.
+     * The liner (#339) is the lava ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at
+     * most {@value #LINER_TIER_TWO_RUNS} runs. The run is a hopper pod's (the liner lines from its rack, which the
+     * hopper fills) with the liner's drill penalty, so a dearer liner is a slower income.
      */
     @GameTest
     public void theLinerTierTwoIsAffordableAfterItsLayerTwoRuns(GameTestHelper helper) {
@@ -231,8 +235,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The heat shield (#712) is the lava ladder's rung 3 and is bought in layer 2 or below: tier 2 ($1,250, the best a Mole takes) in at most {@value #HEAT_SHIELD_TIER_TWO_RUNS}
-     * runs of a Mole with tier 2 parts, tier 3 ($2,500, a Prospector's) in at most {@value #HEAT_SHIELD_TIER_THREE_RUNS} layer 2 runs of a Prospector with tier 3 parts.
+     * The heat shield (#712) is the lava ladder's rung 3 and is bought in layer 2 or below: tier 2 ($1,250, the best a
+     * Mole takes) in at most {@value #HEAT_SHIELD_TIER_TWO_RUNS} runs of a Mole with tier 2 parts, tier 3 ($2,500, a
+     * Prospector's) in at most {@value #HEAT_SHIELD_TIER_THREE_RUNS} layer 2 runs of a Prospector with tier 3 parts.
      */
     @GameTest
     public void theHeatShieldTiersTwoAndThreeAreAffordableAfterTheirLayerTwoRuns(GameTestHelper helper) {
@@ -561,8 +566,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The seep sounder (#373) is the gas ladder's second rung and is bought in layer 2: a run there pays for tier 2 in at most
-     * {@value #SOUNDER_TIER_TWO_RUNS} runs. The run is a Mole's with tier 2 parts and the sounder's drill penalty, so a dearer sounder is a slower income.
+     * The seep sounder (#373) is the gas ladder's second rung and is bought in layer 2: a run there pays for tier 2 in
+     * at most {@value #SOUNDER_TIER_TWO_RUNS} runs. The run is a Mole's with tier 2 parts and the sounder's drill
+     * penalty, so a dearer sounder is a slower income.
      */
     @GameTest
     public void theSounderTierTwoIsAffordableAfterItsLayerTwoRuns(GameTestHelper helper) {
@@ -873,8 +879,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * Each tier costs at least twice the one below from tier 3. Tier 2 costs more than tier 1 and no more is asked: tier 1
-     * is what it cost before it was crafted (#2195), which the heat shield's $750 and the coolant's $400 do not halve.
+     * Each tier costs at least twice the one below from tier 3. Tier 2 costs more than tier 1 and no more is asked:
+     * tier 1 is what it cost before it was crafted (#2195), which the heat shield's $750 and the coolant's $400 do not
+     * halve.
      */
     @GameTest
     public void everyTierCostsMoreThanTheOneBelow(GameTestHelper helper) {

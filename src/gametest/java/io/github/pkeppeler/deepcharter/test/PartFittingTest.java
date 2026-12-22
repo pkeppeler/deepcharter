@@ -50,10 +50,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for the units: a unit (of any track but the scanner, the passive listener and the return gauge; a deep crate gives one, or a player
- * holds one from before tier 1 was sold, #2195) is fitted by using it on the pod of the player's own charter, as the scanner's is
- * ({@link ScannerFittingTest}). A fit is stamped for the charter, moves the pod's stats like a bought part, and a refused use changes nothing.
- * The terminal's side (every tier is sold, in order) is in {@link UpgradeTerminalTest}.
+ * Server GameTests for the units: a unit (of any track but the scanner, the passive listener and the return gauge; a
+ * deep crate gives one, or a player holds one from before tier 1 was sold, #2195) is fitted by using it on the pod of
+ * the player's own charter, as the scanner's is ({@link ScannerFittingTest}). A fit is stamped for the charter, moves
+ * the pod's stats like a bought part, and a refused use changes nothing. The terminal's side (every tier is sold, in
+ * order) is in {@link UpgradeTerminalTest}.
  */
 public class PartFittingTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
@@ -618,7 +619,10 @@ public class PartFittingTest {
         }
     }
 
-    /** Every tier 1 costs what it did before it was crafted (the scanner's: under one first haul), and tier 2 keeps its price (#2195). */
+    /**
+     * Every tier 1 costs what it did before it was crafted (the scanner's: under one first haul), and tier 2 keeps its
+     * price (#2195).
+     */
     @GameTest
     public void theTierOneAndTwoPricesAreTheOnesTheTracksHad(GameTestHelper helper) {
         Map<ComponentTrack, Long> tierOne = Map.ofEntries(

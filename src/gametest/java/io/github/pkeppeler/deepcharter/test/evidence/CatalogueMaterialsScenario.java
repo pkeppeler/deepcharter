@@ -15,12 +15,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-catalogue-materials" for #1378: the recipe console's total materials. Holding two iron and two copper, R on the
- * servo unit shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron it lacks as raw iron to smelt,
- * and the redstone, short, then the iron and copper held ({@code materials-total}); a row names its item on hover ({@code
- * materials-row}). With two raw iron and two redstone given, the console says the player has it all ({@code materials-all}), and M again
- * shows the recipe. Then, on the test fixtures, a ladder of seven materials fills the rows and the last says how many more
- * ({@code materials-more}); the wheel shows them ({@code materials-scrolled}).
+ * Evidence scenario "m2-catalogue-materials" for #1378: the recipe console's total materials. Holding two iron and two
+ * copper, R on the servo unit shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron
+ * it lacks as raw iron to smelt, and the redstone, short, then the iron and copper held ({@code materials-total}); a
+ * row names its item on hover ({@code materials-row}). With two raw iron and two redstone given, the console says the
+ * player has it all ({@code materials-all}), and M again shows the recipe. Then, on the test fixtures, a ladder of
+ * seven materials fills the rows and the last says how many more ({@code materials-more}); the wheel shows them ({@code
+ * materials-scrolled}).
  */
 public class CatalogueMaterialsScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 12;

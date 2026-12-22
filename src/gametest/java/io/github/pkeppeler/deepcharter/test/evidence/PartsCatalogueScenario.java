@@ -18,14 +18,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-parts-catalogue" for #846: the inventory with the parts catalogue, five items starred, and the recipe of the
- * servo unit shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a hover and then a search typed
- * (stills {@code console-recipe}, {@code console-hover} and {@code console-search}). The recipes are the ones the server taught from
- * what the player holds (ADR 0070), not a fixture.
+ * Evidence scenario "m2-parts-catalogue" for #846: the inventory with the parts catalogue, five items starred, and the
+ * recipe of the servo unit shown (R on its cell, with two iron and two copper in hand so the have/need rows differ), a
+ * hover and then a search typed (stills {@code console-recipe}, {@code console-hover} and {@code console-search}). The
+ * recipes are the ones the server taught from what the player holds (ADR 0070), not a fixture.
  *
- * <p>Then #1258: a long name whole on three lines of the name strip ({@code console-long-name}), the "craftable now" switch with its
- * count and the servo unit, made only at a crafting table, marked with a table ({@code console-craftable}), and the same state after
- * the inventory was closed and opened again ({@code console-remembered}).
+ * <p>Then #1258: a long name whole on three lines of the name strip ({@code console-long-name}), the "craftable now"
+ * switch with its count and the servo unit, made only at a crafting table, marked with a table ({@code
+ * console-craftable}), and the same state after the inventory was closed and opened again ({@code console-remembered}).
  */
 public class PartsCatalogueScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
@@ -138,7 +138,9 @@ public class PartsCatalogueScenario extends EvidenceScenario {
         });
     }
 
-    /** Stars the servo unit and four more of {@code page}, the ones not starred already (a run keeps its favourites). */
+    /**
+     * Stars the servo unit and four more of {@code page}, the ones not starred already (a run keeps its favourites).
+     */
     private void star(ClientGameTestContext context, CataloguePanel panel, CatalogueLayout layout, int page) {
         UUID player =
                 context.computeOnClient(client -> ClientSession.player(client).getUUID());

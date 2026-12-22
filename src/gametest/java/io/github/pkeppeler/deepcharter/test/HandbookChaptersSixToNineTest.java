@@ -96,7 +96,9 @@ public class HandbookChaptersSixToNineTest {
 
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
-    /** Chapter 6's old craft step (#1431), retired when the terminal began to sell the scanner (#2195). Saves hold it. */
+    /**
+     * Chapter 6's old craft step (#1431), retired when the terminal began to sell the scanner (#2195). Saves hold it.
+     */
     private static final String CRAFT_SCANNER = "deepcharter:handbook/welcome/craft_scanner";
 
     /**

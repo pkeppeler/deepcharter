@@ -853,9 +853,9 @@ public class ObtainableItemsTest {
     /**
      * What our code hands a player in the colony outside any loot table or recipe, each read from the terminal that
      * hands it out, so a sale that is no longer registered stops counting: the consumables the repair station has a buy
-     * row for, the parts the upgrade terminal sells, the crates the ore processor presses from spoil and the slag brick it fuses from it, the handbook
-     * each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}), and the find sets' reward
-     * units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
+     * row for, the parts the upgrade terminal sells, the crates the ore processor presses from spoil and the slag brick
+     * it fuses from it, the handbook each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}),
+     * and the find sets' reward units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
