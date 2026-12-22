@@ -124,6 +124,7 @@ public class BrickworksScenario extends EvidenceScenario {
             server.getPlayerList().getPlayers().getFirst().teleportTo(one, X, floor, Z + 1, Set.of(), 180f, 30f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
+        ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 4);
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
