@@ -8,19 +8,27 @@
       "id": "deepcharter:handbook/every_sale_counts/sell_ore",
       "text": {
         "translate": "deepcharter.handbook.directive.every_sale_counts.sell_ore"
-      }
+      },
+      "place": "ore_processor"
     },
     {
       "id": "deepcharter:handbook/every_sale_counts/buy_component",
       "text": {
         "translate": "deepcharter.handbook.directive.every_sale_counts.buy_component"
-      }
+      },
+      "place": "upgrade_terminal"
     },
     {
       "id": "deepcharter:handbook/fuel_is_life/refuel_mole",
       "text": {
         "translate": "deepcharter.handbook.directive.fuel_is_life.refuel_mole"
-      }
+      },
+      "place": "fuel_pump"
     }
+  ],
+  "pages": [
+    "deepcharter:handbook/every_sale_counts/sell_ore",
+    "deepcharter:handbook/every_sale_counts/sell_ore",
+    "deepcharter:handbook/every_sale_counts/buy_component"
   ]
 }

@@ -58,7 +58,7 @@ public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5";
     /** The Fuel Is Life page on the climb home (#1275), which quotes what a climb of 100 m burns. */
-    private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.6";
+    private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.3";
     /** The lava loop's page (#1667), which names the lining key as the player has it bound. */
     private static final String LAVA_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.3";
     /** The page on the hull's defences, which quotes the cells a coolant canister quenches. */

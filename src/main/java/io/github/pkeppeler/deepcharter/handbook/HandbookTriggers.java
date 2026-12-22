@@ -69,7 +69,7 @@ import net.minecraft.world.level.Level;
  */
 public final class HandbookTriggers {
     static final Identifier POWER_TOWN = directive("back_online/power_town");
-    private static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
+    static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
     private static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
     private static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");

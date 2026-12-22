@@ -28,7 +28,7 @@ public final class HandbookPages {
      * The cover, the issue slip, the Founder's letter, the contents (one page for each {@link #CONTENTS_PER_PAGE}
      * chapters), the controls pages ({@link HandbookControls}), the pages of each chapter, the end page, then the pages
      * of Appendix A. A chapter the player may read in full has a page for each text key the language file holds for it
-     * ({@link HandbookScreen#textKey}), then a page for each sheet of controls {@link HandbookControls} binds into it,
+     * ({@link HandbookScreen#textKey}) whose step is done ({@link HandbookChapter#pages}), then a page for each sheet of controls {@link HandbookControls} binds into it,
      * then its page of directives; any other chapter has its page of directives only. Appendix A has a page for each
      * key of {@link HandbookScreen#contractKey}.
      *
@@ -66,6 +66,9 @@ public final class HandbookPages {
             if (visibility.get(index) == HandbookVisibility.FULL) {
                 int textParts = pagesOf(part -> HandbookScreen.textKey(chapter.getKey(), part));
                 for (int part = 1; part <= textParts; part++) {
+                    if (!bound(chapter.getValue(), part, completed)) {
+                        continue;
+                    }
                     pages.add(new HandbookPage.ChapterText(
                             index + 1, chapter.getKey(), chapter.getValue(), part, textParts));
                 }
@@ -111,6 +114,12 @@ public final class HandbookPages {
                                     (part - 1) * PENCILS_PER_PAGE, Math.min(entries.size(), part * PENCILS_PER_PAGE))));
         }
         return List.copyOf(bound);
+    }
+
+    /** Whether text page {@code part} of {@code chapter} is in the book: the step that binds it is done (ADR 0208). */
+    private static boolean bound(HandbookChapter chapter, int part, Set<Identifier> completed) {
+        return chapter.pages().isEmpty()
+                || (part <= chapter.pages().size() && completed.contains(chapter.pages().get(part - 1)));
     }
 
     /** How many pages in a row, counted from 1, the language file has a key for. */

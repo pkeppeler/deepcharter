@@ -25,39 +25,65 @@ import net.minecraft.world.item.Item;
  * @param order      where the chapter stands in the handbook, lowest first
  * @param title      the chapter title
  * @param directives what the chapter asks of the crew, in the order shown; never empty, ids unique
+ * @param pages      for text page {@code n} of the chapter (from 1), the directive that binds it into the book once done:
+ *                   the entry at {@code n - 1}. Empty: every text page is bound while the chapter is open.
  */
-public record HandbookChapter(int order, Component title, List<Entry> directives) {
+public record HandbookChapter(int order, Component title, List<Entry> directives, List<Identifier> pages) {
     public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(
                     instance -> instance.group(
                                     Codec.INT.fieldOf("order").forGetter(HandbookChapter::order),
                                     ComponentSerialization.CODEC
                                             .fieldOf("title")
                                             .forGetter(HandbookChapter::title),
-                                    Entry.CODEC.listOf().fieldOf("directives").forGetter(HandbookChapter::directives))
+                                    Entry.CODEC.listOf().fieldOf("directives").forGetter(HandbookChapter::directives),
+                                    Identifier.CODEC
+                                            .listOf()
+                                            .optionalFieldOf("pages", List.of())
+                                            .forGetter(HandbookChapter::pages))
                             .apply(instance, HandbookChapter::new))
             .validate(HandbookChapter::validate);
 
     public HandbookChapter {
         directives = List.copyOf(directives);
+        pages = List.copyOf(pages);
+    }
+
+    /** A chapter whose text pages are all bound while it is open. */
+    public HandbookChapter(int order, Component title, List<Entry> directives) {
+        this(order, title, directives, List.of());
     }
 
     /**
      * One directive: its id, which is also the id of its advancement, the line the handbook shows, and what the step
      * asks the player to obtain or craft, one slot each (never the ingredients of one). {@code targets} is for the
      * quest map's index card only, where a click opens the shown item's recipe: nothing here takes the items.
+     * {@code place} is where the step is done, for the objective line's arrow, and {@code aboard} says it is done
+     * from a pod's seat (ADR 0208).
      */
-    public record Entry(Identifier id, Component text, List<TargetSlot> targets) {
+    public record Entry(
+            Identifier id,
+            Component text,
+            List<TargetSlot> targets,
+            Optional<ObjectivePlace> place,
+            boolean aboard) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Identifier.CODEC.fieldOf("id").forGetter(Entry::id),
                         ComponentSerialization.CODEC.fieldOf("text").forGetter(Entry::text),
                         TargetSlot.CODEC
                                 .listOf()
                                 .optionalFieldOf("targets", List.of())
-                                .forGetter(Entry::targets))
+                                .forGetter(Entry::targets),
+                        ObjectivePlace.CODEC.optionalFieldOf("place").forGetter(Entry::place),
+                        Codec.BOOL.optionalFieldOf("aboard", false).forGetter(Entry::aboard))
                 .apply(instance, Entry::new));
 
         public Entry {
             targets = List.copyOf(targets);
+        }
+
+        /** A step with no place, done on foot or from a seat alike. */
+        public Entry(Identifier id, Component text, List<TargetSlot> targets) {
+            this(id, text, targets, Optional.empty(), false);
         }
     }
 
