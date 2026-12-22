@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "active=false,facing=north,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet"
+    },
+    "active=false,facing=north,half=upper": {
+      "model": "deepcharter:block/contract_terminal"
+    },
+    "active=false,facing=east,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 90
+    },
+    "active=false,facing=east,half=upper": {
+      "model": "deepcharter:block/contract_terminal",
+      "y": 90
+    },
+    "active=false,facing=south,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 180
+    },
+    "active=false,facing=south,half=upper": {
+      "model": "deepcharter:block/contract_terminal",
+      "y": 180
+    },
+    "active=false,facing=west,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 270
+    },
+    "active=false,facing=west,half=upper": {
+      "model": "deepcharter:block/contract_terminal",
+      "y": 270
+    },
+    "active=true,facing=north,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet"
+    },
+    "active=true,facing=north,half=upper": {
+      "model": "deepcharter:block/contract_terminal_active"
+    },
+    "active=true,facing=east,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 90
+    },
+    "active=true,facing=east,half=upper": {
+      "model": "deepcharter:block/contract_terminal_active",
+      "y": 90
+    },
+    "active=true,facing=south,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 180
+    },
+    "active=true,facing=south,half=upper": {
+      "model": "deepcharter:block/contract_terminal_active",
+      "y": 180
+    },
+    "active=true,facing=west,half=lower": {
+      "model": "deepcharter:block/terminal_cabinet",
+      "y": 270
+    },
+    "active=true,facing=west,half=upper": {
+      "model": "deepcharter:block/contract_terminal_active",
+      "y": 270
+    }
+  }
+}

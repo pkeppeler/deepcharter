@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -41,9 +42,12 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -55,6 +59,10 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -361,6 +369,41 @@ public class PadTest {
                 throw failure(helper, "a refused trip must cost nothing");
             }
         });
+    }
+
+    @GameTest
+    public void theFuseStopsTurningUpOnceTheHoistHouseIsAwake(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        LootTable table = server.reloadableRegistries()
+                .getLootTable(ResourceKey.create(
+                        Registries.LOOT_TABLE,
+                        Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "crates/deep_layer_3")));
+        BuildingPower awake = new BuildingPower();
+        awake.wake(Building.HOIST_HOUSE, 0);
+        WorldData.with(server, BuildingPower.TYPE, new BuildingPower(), () -> {
+            if (fuses(helper, table) == 0) {
+                throw failure(helper, "a shut Hoist House's fuse should turn up in layer 3 crates");
+            }
+        });
+        WorldData.with(server, BuildingPower.TYPE, awake, () -> {
+            if (fuses(helper, table) != 0) {
+                throw failure(helper, "no fuse should turn up once the Hoist House is awake");
+            }
+        });
+        helper.succeed();
+    }
+
+    private static int fuses(GameTestHelper helper, LootTable table) {
+        LootParams params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .create(LootContextParamSets.CHEST);
+        int found = 0;
+        for (long seed = 1; seed <= 200; seed++) {
+            found += (int) table.getRandomItems(params, seed).stream()
+                    .filter(stack -> stack.is(Building.HOIST_HOUSE.fuse()))
+                    .count();
+        }
+        return found;
     }
 
     @GameTest(maxTicks = MAX_TICKS)

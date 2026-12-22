@@ -56,6 +56,7 @@ public class LootTableDropsTest {
     /** The one item that each single-item block drops: independent literals, not read from the registry. */
     private static final Map<String, String> SINGLE_DROP = Map.ofEntries(
             Map.entry("basalt_outcrop", "basalt_outcrop"),
+            Map.entry("pad_plate", "pad_plate"),
             Map.entry("bronzium_ore", "bronzium"),
             Map.entry("cicatrium_ore", "cicatrium"),
             Map.entry("cobaltium_ore", "cobaltium"),
@@ -572,7 +573,8 @@ public class LootTableDropsTest {
                     "deepcharter:shaped_charge",
                     "deepcharter:hull_nanobots",
                     "deepcharter:thrown_decoy",
-                    "deepcharter:bolt"),
+                    "deepcharter:bolt",
+                    "deepcharter:hoist_house_fuse"),
             4,
             crateItems(
                     "deepcharter:scrap_iron",
