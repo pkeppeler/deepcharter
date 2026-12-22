@@ -437,7 +437,8 @@ public class CharterCoreTest {
                     List.of(player),
                     0,
                     0,
-                    false);
+                    false,
+                    true);
         } catch (IllegalArgumentException e) {
             threw = String.valueOf(e.getMessage()).contains("former member");
         }
@@ -510,8 +511,8 @@ public class CharterCoreTest {
         }
         expectDone(helper, data.setOutpostsShared(director, true), "the Director opening the outposts");
         Tag written = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
-        if (!(written instanceof CompoundTag compound) || compound.getIntOr("version", 0) != 3) {
-            throw failure(helper, "the data is written back as version 3, got %s", written);
+        if (!(written instanceof CompoundTag compound) || compound.getIntOr("version", 0) != CharterData.VERSION) {
+            throw failure(helper, "the data is written back as version %s, got %s", CharterData.VERSION, written);
         }
         CharterData loaded = CharterData.CODEC.parse(NbtOps.INSTANCE, written).getOrThrow();
         if (!loaded.find(id).orElseThrow().outpostsShared()) {
@@ -534,6 +535,45 @@ public class CharterCoreTest {
             throw failure(helper, "a refused change leaves the setting as it was");
         }
         helper.succeed();
+    }
+
+    @GameTest
+    public void aCharterSavedBeforeApprovalCouldBeTurnedOffKeepsAskingUntilItsDirectorOpensIt(GameTestHelper helper) {
+        CharterId id = CharterId.random();
+        UUID director = UUID.randomUUID();
+        CompoundTag three = versionOne(id, director, false);
+        three.putInt("version", 3);
+        CharterData data = CharterData.CODEC.parse(NbtOps.INSTANCE, three).getOrThrow();
+        if (!data.isReadable() || data.find(id).orElseThrow().open()) {
+            throw failure(helper, "version 3 is still read, asking for approval");
+        }
+        UUID early = UUID.randomUUID();
+        expectDone(helper, data.signOn(early, id), "asking to join an old charter");
+        if (!data.find(id).orElseThrow().applications().equals(List.of(early))) {
+            throw failure(helper, "an old charter takes an application, got %s", data.find(id));
+        }
+        CharterData closed = reload(data);
+        if (closed.find(id).orElseThrow().open()) {
+            throw failure(helper, "approval stays on through a save and a load");
+        }
+        expectDone(helper, closed.setOpen(director, true), "the Director opening it");
+        CharterData open = reload(closed);
+        Charter charter = open.find(id).orElseThrow();
+        if (!charter.open() || !charter.crew().equals(List.of(early))) {
+            throw failure(
+                    helper, "the open setting and the signed-on applicant survive a save and a load: %s", charter);
+        }
+        UUID late = UUID.randomUUID();
+        expectDone(helper, open.signOn(late, id), "joining the opened charter");
+        if (!open.find(id).orElseThrow().crew().equals(List.of(early, late))) {
+            throw failure(helper, "an open charter signs a player on at once, got %s", open.find(id));
+        }
+        helper.succeed();
+    }
+
+    private static CharterData reload(CharterData data) {
+        Tag written = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        return CharterData.CODEC.parse(NbtOps.INSTANCE, written).getOrThrow();
     }
 
     @GameTest
@@ -805,6 +845,7 @@ public class CharterCoreTest {
         String name = uniqueName();
 
         run(server, director, "found \"" + name + "\"");
+        expectDone(helper, Charters.setOpen(server, director.player().getUUID(), false), "turning approval on");
         run(server, crew, "apply \"" + name + "\"");
         run(server, director, "approve CmdCrew");
         run(server, director, "account deposit \"" + name + "\" 90");
@@ -834,6 +875,7 @@ public class CharterCoreTest {
         expectText(helper, "2 charters", CharterCommands.count(CharterCommands.Noun.CHARTER, 2));
 
         run(server, director, "found \"" + name + "\"");
+        expectDone(helper, Charters.setOpen(server, director.player().getUUID(), false), "turning approval on");
         run(server, crew, "apply \"" + name + "\"");
         expectLine(
                 helper,

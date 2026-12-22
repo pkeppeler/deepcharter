@@ -88,6 +88,8 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     "the server has the typed charter, directed by the client, got " + charter);
 
             aDirectorTogglesTheOutpostSharingFromTheScreen(context, two, charter);
+            aPlayerJoinsAnOpenCharterWithoutTheDirector(context, two, mock, charter);
+            aDirectorTurnsApprovalOnFromTheScreen(context, two, charter);
             anotherPlayerAppliesAndIsDenied(context, two, mock, charter);
             anotherPlayerAppliesAndIsApproved(context, two, mock, real, charter);
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
@@ -124,7 +126,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             screen.init(GUI_WIDTH, GUI_HEIGHT);
             String name = "W".repeat(LONG_NAME);
             screen.show(new ContractState(
-                    Role.DIRECTOR, name, List.of(), 0, List.of(), 0, List.of(), 7, false, Optional.empty()));
+                    Role.DIRECTOR, name, List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
             String line = screen.statusLine().getString();
             require(
                     line.startsWith("DIRECTOR OF W") && line.contains("...") && !line.contains(name),
@@ -137,19 +139,19 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     "the cut line fits the content width, '" + line + "' is " + CrtText.width(client.font, line));
             require(screen.statusLine().getString().equals(line), "the second read of the line is the same");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, true, Optional.empty()));
+                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, true, false, Optional.empty()));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS SHARED."),
                     "a crew member is told the outposts are shared, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, Optional.empty()));
+                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, false, Optional.empty()));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS PRIVATE."),
                     "a crew member is told the outposts are private, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.DIRECTOR, "ACME", List.of(), 0, List.of(), 0, List.of(), 7, false, Optional.empty()));
+                    Role.DIRECTOR, "ACME", List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
             require(
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
                     "a short name is left whole, got '" + screen.statusLine().getString() + "'");
@@ -211,6 +213,36 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         require(!outpostsShared(two, charter), "the second press closes them again");
     }
 
+    /**
+     * #2197: a new charter is open, so the mock's one request makes it crew with nothing for the Director to answer.
+     */
+    private static void aPlayerJoinsAnOpenCharterWithoutTheDirector(
+            ClientGameTestContext context, TwoPlayerServer two, UUID mock, Charter charter) {
+        two.server().runOnServer(server -> {
+            require(Charters.signOn(server, mock, charter.id()).isEmpty(), "the mock's join should succeed");
+            require(
+                    Charters.charterOfOrThrow(server, mock).orElseThrow().id().equals(charter.id()),
+                    "one request makes the mock crew of an open charter");
+            require(Charters.leave(server, mock).isEmpty(), "the mock leaving should succeed");
+        });
+        require(
+                context.computeOnClient(
+                        client -> ContractShown.applicants(screen(context)).isEmpty()),
+                "the Director has no application to answer");
+    }
+
+    private static void aDirectorTurnsApprovalOnFromTheScreen(
+            ClientGameTestContext context, TwoPlayerServer two, Charter charter) {
+        context.clickScreenButton("APPROVAL: OFF");
+        awaitState(context, open -> ContractShown.hasButton(open, "APPROVAL: ON"));
+        require(
+                !two.server()
+                        .computeOnServer(server -> Charters.findOrThrow(server, charter.id())
+                                .orElseThrow()
+                                .open()),
+                "the press turns approval on at the server");
+    }
+
     private static boolean outpostsShared(TwoPlayerServer two, Charter charter) {
         return two.server()
                 .computeOnServer(server ->
@@ -220,7 +252,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static void anotherPlayerAppliesAndIsDenied(
             ClientGameTestContext context, TwoPlayerServer two, UUID mock, Charter charter) {
         two.server().runOnServer(server -> {
-            require(Charters.apply(server, mock, charter.id()).isEmpty(), "the mock's application should succeed");
+            require(Charters.signOn(server, mock, charter.id()).isEmpty(), "the mock's application should succeed");
         });
         awaitState(context, open -> ContractShown.applicants(open).equals(List.of(MOCK_NAME.toUpperCase(Locale.ROOT))));
         context.clickScreenButton("DENY " + MOCK_NAME.toUpperCase(Locale.ROOT));
@@ -237,7 +269,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
 
     private static void anotherPlayerAppliesAndIsApproved(
             ClientGameTestContext context, TwoPlayerServer two, UUID mock, UUID real, Charter charter) {
-        two.server().runOnServer(server -> Charters.apply(server, mock, charter.id()));
+        two.server().runOnServer(server -> Charters.signOn(server, mock, charter.id()));
         awaitState(context, open -> ContractShown.applicants(open).equals(List.of(MOCK_NAME.toUpperCase(Locale.ROOT))));
         context.clickScreenButton("APPROVE " + MOCK_NAME.toUpperCase(Locale.ROOT));
         awaitState(context, open -> ContractShown.applicants(open).isEmpty());
@@ -311,6 +343,16 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         });
         awaitState(context, ContractShown::isCrew);
 
+        context.clickScreenButton("LEAVE CHARTER");
+        awaitState(context, ContractShown::hasNoCharter);
+
+        // #2197: the Director opens the charter, and the listed button now joins with one press.
+        two.server().runOnServer(server -> {
+            require(Charters.setOpen(server, mock, true).isEmpty(), "the mock Director turning approval off");
+        });
+        awaitState(context, open -> ContractShown.offersJoin(open, CHARTER));
+        context.clickScreenButton("JOIN: " + CHARTER.toUpperCase(Locale.ROOT));
+        awaitState(context, ContractShown::isCrew);
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
         boolean left = two.server()

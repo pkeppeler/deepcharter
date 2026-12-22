@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.charter.terminal;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -26,9 +27,10 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The contract terminal's screen: found a charter, apply to one, revive a dormant one it was once a member of, answer applications as Director, and leave. What it shows
- * is the last {@link ContractState} the server sent; until the first one arrives it shows only the greeting. It decides nothing:
- * every press is a request, the server checks it, and a refusal comes back in the next state, shown under the status.
+ * The contract terminal's screen: found a charter, join one, revive a dormant one it was once a member of, answer
+ * applications and set approval as Director, and leave. What it shows is the last {@link ContractState} the server
+ * sent; until the first one arrives it shows only the greeting. It decides nothing: every press is a request, the
+ * server checks it, and a refusal comes back in the next state, shown under the status.
  *
  * <p>It implements {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
  * survives.
@@ -47,6 +49,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int MAX_LABEL_NAME = 18;
     /** The y, from the top of the rows, under the name field and the found button, where the revive rows start. */
     private static final int BELOW_FOUND = 2 * ROW_PITCH + 2;
+    /** The y, from the top of the rows, of a Director's approval button, under the applications. */
+    private static final int APPROVAL_Y = ContractTerminalTuning.DEFAULT.applicantRows() * ROW_PITCH;
 
     private final TerminalView view;
     private final Typewriter typewriter;
@@ -117,7 +121,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
             return;
         }
         ContractState shown = state.get();
-        int columnWidth = Math.min(COLUMN_WIDTH, (contentWidth(MARGIN) - COLUMN_GAP) / 2);
+        int columnWidth = columnWidth();
         int rightX = left + columnWidth + COLUMN_GAP;
         int actionX = left + CLOSE_WIDTH + 6;
         switch (shown.role()) {
@@ -146,13 +150,16 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         BELOW_FOUND,
                         "screen.deepcharter.contract.revive",
                         ContractActions.REVIVE);
-                rows(
-                        shown.charters(),
-                        rightX,
-                        columnWidth,
-                        0,
-                        "screen.deepcharter.contract.apply",
-                        ContractActions.APPLY);
+                for (int i = 0; i < shown.charters().size(); i++) {
+                    ContractState.Listing listed = shown.charters().get(i);
+                    row(
+                            listed.name(),
+                            rightX,
+                            columnWidth,
+                            i * ROW_PITCH,
+                            listed.open() ? "screen.deepcharter.contract.join" : "screen.deepcharter.contract.apply",
+                            ContractActions.APPLY);
+                }
             }
             case APPLICANT -> leaveButton(actionX, closeY, "screen.deepcharter.contract.withdraw");
             case CREW -> leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
@@ -171,6 +178,17 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         0,
                         "screen.deepcharter.contract.deny",
                         ContractActions.DENY);
+                addRenderableWidget(new CrtButton(
+                        left,
+                        rowsTop() + APPROVAL_Y,
+                        columnWidth,
+                        ROW_HEIGHT,
+                        Component.translatable(
+                                shown.open()
+                                        ? "screen.deepcharter.contract.approval.toggle_off"
+                                        : "screen.deepcharter.contract.approval.toggle_on"),
+                        button -> send(
+                                shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
                 leaveButton(actionX, closeY, "screen.deepcharter.contract.leave");
                 int shareX = actionX + ACTION_WIDTH + 6;
                 addRenderableWidget(new CrtButton(
@@ -189,6 +207,10 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         }
     }
 
+    private int columnWidth() {
+        return Math.min(COLUMN_WIDTH, (contentWidth(MARGIN) - COLUMN_GAP) / 2);
+    }
+
     private void leaveButton(int x, int y, String labelKey) {
         addRenderableWidget(new CrtButton(
                 x,
@@ -202,17 +224,19 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** One button per name in a column, {@code offsetY} pixels below the top of the rows, each sending its action with the full name. */
     private void rows(List<String> names, int x, int columnWidth, int offsetY, String labelKey, Identifier action) {
         for (int i = 0; i < names.size(); i++) {
-            String name = names.get(i);
-            String shownName = name.length() > MAX_LABEL_NAME ? name.substring(0, MAX_LABEL_NAME) + ".." : name;
-            Component label = Component.translatable(labelKey, shownName.toUpperCase(Locale.ROOT));
-            addRenderableWidget(new CrtButton(
-                    x,
-                    rowsTop() + offsetY + i * ROW_PITCH,
-                    columnWidth,
-                    ROW_HEIGHT,
-                    label,
-                    button -> send(action, name)));
+            row(names.get(i), x, columnWidth, offsetY + i * ROW_PITCH, labelKey, action);
         }
+    }
+
+    private void row(String name, int x, int columnWidth, int offsetY, String labelKey, Identifier action) {
+        String shownName = name.length() > MAX_LABEL_NAME ? name.substring(0, MAX_LABEL_NAME) + ".." : name;
+        addRenderableWidget(new CrtButton(
+                x,
+                rowsTop() + offsetY,
+                columnWidth,
+                ROW_HEIGHT,
+                Component.translatable(labelKey, shownName.toUpperCase(Locale.ROOT)),
+                button -> send(action, name)));
     }
 
     private void send(Identifier action, String name) {
@@ -247,7 +271,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 fitted(
                         shown.charter(),
                         name -> Component.translatable(
-                                        "screen.deepcharter.contract.status.director", name, shown.applicantCount())
+                                        shown.open() && shown.applicantCount() == 0
+                                                ? "screen.deepcharter.contract.status.director_open"
+                                                : "screen.deepcharter.contract.status.director",
+                                        name,
+                                        shown.applicantCount())
                                 .append(
                                         shown.applicantCount()
                                                         > shown.applicants().size()
@@ -332,6 +360,16 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                 .getString(),
                         contentLeft(MARGIN),
                         rowsTop() + BELOW_FOUND + shown.revivable().size() * ROW_PITCH + 3,
+                        tuning.phosphorColor()));
+        state.filter(shown ->
+                        shown.role() == ContractState.Role.DIRECTOR && !shown.open() && shown.applicantCount() > 0)
+                .ifPresent(shown -> CrtDraw.glowText(
+                        graphics,
+                        font,
+                        Component.translatable("screen.deepcharter.contract.approval.admits")
+                                .getString(),
+                        contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
+                        rowsTop() + APPROVAL_Y + (ROW_HEIGHT - font.lineHeight) / 2 + 1,
                         tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

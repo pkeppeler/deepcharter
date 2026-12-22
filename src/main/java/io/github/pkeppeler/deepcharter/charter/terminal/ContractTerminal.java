@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -27,8 +28,9 @@ import net.minecraft.server.players.NameAndId;
 
 /**
  * The contract terminal (lore canon section 8): the one terminal that never went dark. It is always online and any player may
- * use it, charter or not, because a player with no charter founds one here. A player can found a charter, apply to one, revive a dormant
- * one they were once a member of, answer an application as Director, and leave. Every action goes through {@link Charters}, the same calls as the operator commands.
+ * use it, charter or not, because a player with no charter founds one here. A player can found a charter, join one,
+ * revive a dormant one they were once a member of, answer an application or turn approval on and off as Director, and
+ * leave. Every action goes through {@link Charters}, the same calls as the operator commands.
  *
  * <p>The block is {@code deepcharter:contract_terminal} ({@link #TYPE}). The colony places it at its plinth.
  *
@@ -64,7 +66,7 @@ public final class ContractTerminal {
                 ContractActions.APPLY,
                 context -> onCharterNamed(
                         context,
-                        id -> Charters.apply(context.server(), context.player().getUUID(), id)));
+                        id -> Charters.signOn(context.server(), context.player().getUUID(), id)));
         // Only a former member may revive; the rule is CharterData's, so a name typed by hand gets the same refusal as
         // a button.
         TerminalActions.register(
@@ -87,6 +89,8 @@ public final class ContractTerminal {
         });
         TerminalActions.register(TYPE, ContractActions.SHARE_OUTPOSTS, context -> setOutpostsShared(context, true));
         TerminalActions.register(TYPE, ContractActions.KEEP_OUTPOSTS, context -> setOutpostsShared(context, false));
+        TerminalActions.register(TYPE, ContractActions.REQUIRE_APPROVAL, context -> setOpen(context, false));
+        TerminalActions.register(TYPE, ContractActions.OPEN_SIGNING, context -> setOpen(context, true));
         TerminalActions.register(TYPE, ContractActions.LEAVE, context -> {
             // Withdrawing an application fires no charter event, so the Director's list and the applicant's status are
             // refreshed here.
@@ -133,10 +137,25 @@ public final class ContractTerminal {
                 context,
                 Charters.setOutpostsShared(context.server(), context.player().getUUID(), shared));
         if (refusal.isEmpty()) {
-            Charters.charterOfOrThrow(context.server(), context.player().getUUID())
-                    .ifPresent(charter -> charter.roster().forEach(member -> refresh(context.server(), member)));
+            refreshRoster(context);
         }
         return refusal;
+    }
+
+    /** The Director turns approval off or on; the roster, and everyone choosing a charter, is shown the new setting. */
+    private static Optional<Component> setOpen(TerminalAction.Context context, boolean open) {
+        Optional<Component> refusal = report(
+                context, Charters.setOpen(context.server(), context.player().getUUID(), open));
+        if (refusal.isEmpty()) {
+            refreshRoster(context);
+            refreshUnaffiliated(context.server());
+        }
+        return refusal;
+    }
+
+    private static void refreshRoster(TerminalAction.Context context) {
+        Charters.charterOfOrThrow(context.server(), context.player().getUUID())
+                .ifPresent(charter -> charter.roster().forEach(member -> refresh(context.server(), member)));
     }
 
     private static Optional<Component> answer(TerminalAction.Context context, Optional<UUID> applicant, Answer answer) {
@@ -204,11 +223,12 @@ public final class ContractTerminal {
                         List.of(),
                         0,
                         charter.outpostsShared(),
+                        charter.open(),
                         Optional.empty());
             }
             List<String> applicants = charter.applications().stream()
                     .map(applicant -> displayName(server, applicant))
-                    .limit(rows)
+                    .limit(ContractTerminalTuning.DEFAULT.applicantRows())
                     .toList();
             return new ContractState(
                     ContractState.Role.DIRECTOR,
@@ -220,6 +240,7 @@ public final class ContractTerminal {
                     applicants,
                     charter.applications().size(),
                     charter.outpostsShared(),
+                    charter.open(),
                     Optional.empty());
         }
         Optional<Charter> applied = CharterData.get(server).applicationOf(player);
@@ -234,21 +255,27 @@ public final class ContractTerminal {
                     List.of(),
                     0,
                     false,
+                    false,
                     Optional.empty());
         }
-        List<String> open = names(server, charter -> !charter.dormant());
+        List<ContractState.Listing> joinable = Charters.allOrThrow(server).stream()
+                .filter(charter -> !charter.dormant())
+                .sorted(Comparator.comparing((Charter charter) -> charter.name().toLowerCase(Locale.ROOT)))
+                .map(charter -> new ContractState.Listing(charter.name(), charter.open()))
+                .toList();
         List<String> revivable = names(server, charter -> charter.dormant() && charter.formerMember(player));
         return new ContractState(
                 ContractState.Role.NONE,
                 "",
-                open.stream().limit(rows).toList(),
-                open.size(),
+                joinable.stream().limit(rows).toList(),
+                joinable.size(),
                 revivable.stream()
                         .limit(ContractTerminalTuning.DEFAULT.revivableRows())
                         .toList(),
                 revivable.size(),
                 List.of(),
                 0,
+                false,
                 false,
                 Optional.empty());
     }

@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 public final class ContractActions {
     /** Found a charter named {@code args.name}. */
     public static final Identifier FOUND = id("charter_found");
-    /** Apply to the charter named {@code args.name}. */
+    /** Join the charter named {@code args.name}: at once when it is open, else as an application. */
     public static final Identifier APPLY = id("charter_apply");
     /** Revive the dormant charter named {@code args.name}, as one of its former members. */
     public static final Identifier REVIVE = id("charter_revive");
@@ -21,6 +21,10 @@ public final class ContractActions {
     public static final Identifier SHARE_OUTPOSTS = id("charter_share_outposts");
     /** As Director, close the charter's outposts to other charters again. */
     public static final Identifier KEEP_OUTPOSTS = id("charter_keep_outposts");
+    /** As Director, approve each player who asks to join before they are on the charter. */
+    public static final Identifier REQUIRE_APPROVAL = id("charter_require_approval");
+    /** As Director, turn approval off again, which signs on everyone waiting. */
+    public static final Identifier OPEN_SIGNING = id("charter_open_signing");
     /** The key of the name in the args of every action that takes one. */
     public static final String NAME_KEY = "name";
 

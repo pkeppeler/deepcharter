@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -80,14 +81,13 @@ public final class CharterCommands {
         if (charter.isEmpty()) {
             return refuse(context, CharterRefusal.NO_SUCH_CHARTER);
         }
+        UUID player = player(context).getUUID();
+        CharterId id = charter.get().id();
+        Optional<CharterRefusal> refusal = Charters.signOn(server(context), player, id);
+        boolean signedOn = refusal.isEmpty()
+                && Charters.findOrThrow(server(context), id).orElseThrow().onRoster(player);
         return report(
-                context,
-                Charters.apply(
-                        server(context),
-                        player(context).getUUID(),
-                        charter.get().id()),
-                "apply",
-                charter.get().name());
+                context, refusal, signedOn ? "sign_on" : "apply", charter.get().name());
     }
 
     private static int revive(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

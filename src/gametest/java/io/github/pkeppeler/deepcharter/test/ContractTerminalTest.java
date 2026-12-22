@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
@@ -15,6 +17,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +36,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #72: the contract terminal is always online and open to a player with no charter, each of its six
+ * Server GameTests for #72: the contract terminal is always online and open to a player with no charter, each of its
  * actions does what {@code Charters} does and shows the player where they stand, and a request it cannot trust changes nothing.
  */
 public class ContractTerminalTest {
@@ -82,6 +85,18 @@ public class ContractTerminalTest {
         }
     }
 
+    /** Turns approval on for the charter {@code director} directs, so a press on it files an application. */
+    private static void requireApproval(GameTestHelper helper, ServerPlayer director, BlockPos pos) {
+        expectDone(
+                helper,
+                Terminals.act(director, pos, ContractActions.REQUIRE_APPROVAL, new CompoundTag()),
+                "the Director turning approval on");
+    }
+
+    private static List<String> listed(ContractState state) {
+        return state.charters().stream().map(ContractState.Listing::name).toList();
+    }
+
     private static ContractState state(MinecraftServer server, ServerPlayer player) {
         return ContractTerminal.stateOf(server, player.getUUID());
     }
@@ -125,6 +140,7 @@ public class ContractTerminalTest {
         ServerPlayer applicant = visitor(helper, "Applicant", pos).player();
         String charter = uniqueName("Applicants");
         expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        requireApproval(helper, director, pos);
 
         expectDone(helper, Terminals.act(applicant, pos, ContractActions.APPLY, name(charter)), "applying");
         ContractState waiting = state(server, applicant);
@@ -160,6 +176,7 @@ public class ContractTerminalTest {
         ServerPlayer crew = visitor(helper, "Sharecrew", pos).player();
         String charter = uniqueName("Sharers");
         expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        requireApproval(helper, director, pos);
         expectDone(helper, Terminals.act(crew, pos, ContractActions.APPLY, name(charter)), "applying");
         expectDone(helper, Terminals.act(director, pos, ContractActions.APPROVE, name("Sharecrew")), "approving");
         if (state(server, director).outpostsShared() || state(server, crew).outpostsShared()) {
@@ -201,6 +218,7 @@ public class ContractTerminalTest {
         ServerPlayer first = visitor(helper, "Hopeful", pos).player();
         String charter = uniqueName("Judged");
         expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        requireApproval(helper, director, pos);
         expectDone(helper, Terminals.act(first, pos, ContractActions.APPLY, name(charter)), "applying");
         expectDone(helper, Terminals.act(director, pos, ContractActions.DENY, name("Hopeful")), "denying");
         expectRole(helper, server, first, Role.NONE, "after a denial");
@@ -222,6 +240,7 @@ public class ContractTerminalTest {
         ServerPlayer stranger = visitor(helper, "Stranger", pos).player();
         String charter = uniqueName("Careful");
         expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        requireApproval(helper, director, pos);
         int charters = Charters.allOrThrow(server).size();
 
         CompoundTag wrongType = new CompoundTag();
@@ -282,12 +301,171 @@ public class ContractTerminalTest {
     }
 
     @GameTest
+    public void onePressJoinsANewCharter(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        ServerPlayer director = visitor(helper, "Welcomer", pos).player();
+        ServerPlayer joiner = visitor(helper, "Walkin", pos).player();
+        // A name that sorts first, so the row cap cannot hide it.
+        String charter = "!" + uniqueName("Open");
+        expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        if (!state(server, joiner).charters().contains(new ContractState.Listing(charter, true))) {
+            throw failure(
+                    helper,
+                    "a new charter is listed as open, got %s",
+                    state(server, joiner).charters());
+        }
+        PUSHED.clear();
+
+        expectDone(helper, Terminals.act(joiner, pos, ContractActions.APPLY, name(charter)), "joining");
+        expectRole(helper, server, joiner, Role.CREW, "after one press");
+        if (!Charters.charterOfOrThrow(server, director.getUUID())
+                .orElseThrow()
+                .applications()
+                .isEmpty()) {
+            throw failure(helper, "joining an open charter files no application");
+        }
+        expectPushed(helper, joiner, state -> state.role() == Role.CREW, "the joiner's screen shows them as crew");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void onlyTheDirectorSetsApprovalAndTheSettingDecidesWhatAPressDoes(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        ServerPlayer director = visitor(helper, "Gatekeeper", pos).player();
+        ServerPlayer crew = visitor(helper, "Gatehand", pos).player();
+        ServerPlayer later = visitor(helper, "Latecomer", pos).player();
+        ServerPlayer watcher = visitor(helper, "Onlooker", pos).player();
+        String charter = "!" + uniqueName("Gated");
+        expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        expectDone(helper, Terminals.act(crew, pos, ContractActions.APPLY, name(charter)), "joining");
+        expectRefused(
+                helper,
+                Terminals.act(crew, pos, ContractActions.REQUIRE_APPROVAL, new CompoundTag()),
+                "a crew member turning approval on");
+        if (!state(server, director).open()) {
+            throw failure(helper, "a refused crew member changes nothing");
+        }
+        PUSHED.clear();
+
+        requireApproval(helper, director, pos);
+        if (state(server, director).open()) {
+            throw failure(helper, "the Director's state should show approval on");
+        }
+        expectPushed(
+                helper,
+                watcher,
+                state -> state.charters().contains(new ContractState.Listing(charter, false)),
+                "a player choosing a charter is shown that it now takes applications");
+        // The press is the one the client's stale JOIN button would send: the server reads the setting itself.
+        expectDone(helper, Terminals.act(later, pos, ContractActions.APPLY, name(charter)), "applying");
+        expectRole(helper, server, later, Role.APPLICANT, "with approval on");
+        expectDone(helper, Terminals.act(director, pos, ContractActions.APPROVE, name("Latecomer")), "approving");
+        expectRole(helper, server, later, Role.CREW, "after approval");
+        expectRefused(
+                helper,
+                Terminals.act(crew, pos, ContractActions.OPEN_SIGNING, new CompoundTag()),
+                "a crew member turning approval off");
+        expectRefused(
+                helper,
+                Terminals.act(watcher, pos, ContractActions.OPEN_SIGNING, new CompoundTag()),
+                "a player with no charter turning approval off");
+        if (state(server, director).open()) {
+            throw failure(helper, "a refused player changes nothing");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void turningApprovalOffSignsOnEveryoneWaiting(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        ServerPlayer director = visitor(helper, "Opener", pos).player();
+        ServerPlayer first = visitor(helper, "Queuehead", pos).player();
+        ServerPlayer second = visitor(helper, "Queuetail", pos).player();
+        String charter = uniqueName("Queued");
+        expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(charter)), "founding");
+        requireApproval(helper, director, pos);
+        expectDone(helper, Terminals.act(first, pos, ContractActions.APPLY, name(charter)), "applying");
+        expectDone(helper, Terminals.act(second, pos, ContractActions.APPLY, name(charter)), "applying");
+        CharterId id = Charters.charterOfOrThrow(server, director.getUUID())
+                .orElseThrow()
+                .id();
+        List<UUID> joined = new ArrayList<>();
+        // Fabric events cannot be unregistered, so the listener holds only the id (#698).
+        CharterEvents.JOINED.register((s, changed, player) -> {
+            if (changed.id().equals(id)) {
+                joined.add(player);
+            }
+        });
+        PUSHED.clear();
+
+        expectDone(
+                helper,
+                Terminals.act(director, pos, ContractActions.OPEN_SIGNING, new CompoundTag()),
+                "turning approval off");
+        Charter after = Charters.findOrThrow(server, id).orElseThrow();
+        List<UUID> both = List.of(first.getUUID(), second.getUUID());
+        if (!after.open() || !after.crew().equals(both) || !after.applications().isEmpty()) {
+            throw failure(helper, "both applicants are crew, longest waiting first, got %s", after);
+        }
+        if (!joined.equals(both)) {
+            throw failure(helper, "each of them joins once, got %s", joined);
+        }
+        expectPushed(helper, first, state -> state.role() == Role.CREW, "the applicant's screen shows them as crew");
+        expectPushed(helper, director, state -> state.applicantCount() == 0, "the Director's list empties");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aPlayerWhoCannotJoinIsRefusedByAnOpenCharter(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos pos = place(helper);
+        ServerPlayer open = visitor(helper, "Openboss", pos).player();
+        ServerPlayer closed = visitor(helper, "Closedboss", pos).player();
+        ServerPlayer waiting = visitor(helper, "Waiter", pos).player();
+        ServerPlayer gone = visitor(helper, "Quitter", pos).player();
+        String openName = uniqueName("Wide");
+        String closedName = uniqueName("Narrow");
+        String dormantName = "!" + uniqueName("Asleep");
+        expectDone(helper, Terminals.act(open, pos, ContractActions.FOUND, name(openName)), "founding");
+        expectDone(helper, Terminals.act(closed, pos, ContractActions.FOUND, name(closedName)), "founding");
+        requireApproval(helper, closed, pos);
+        expectDone(helper, Terminals.act(gone, pos, ContractActions.FOUND, name(dormantName)), "founding");
+        expectDone(helper, Terminals.act(gone, pos, ContractActions.LEAVE, new CompoundTag()), "leaving");
+
+        expectRefused(
+                helper,
+                Terminals.act(closed, pos, ContractActions.APPLY, name(openName)),
+                "a player on a charter joining another");
+        expectDone(helper, Terminals.act(waiting, pos, ContractActions.APPLY, name(closedName)), "applying");
+        expectRefused(
+                helper,
+                Terminals.act(waiting, pos, ContractActions.APPLY, name(openName)),
+                "a player with an application open joining another charter");
+        expectRole(helper, server, waiting, Role.APPLICANT, "after the refusal");
+        if (listed(state(server, gone)).contains(dormantName)) {
+            throw failure(helper, "a dormant charter is not offered to join");
+        }
+        expectRefused(
+                helper,
+                Terminals.act(gone, pos, ContractActions.APPLY, name(dormantName)),
+                "joining a dormant charter that is open");
+        if (Charters.charterOfOrThrow(server, gone.getUUID()).isPresent()) {
+            throw failure(helper, "a refused join changes nothing");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void theListsAreCappedAndSayHowManyExist(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos pos = place(helper);
         ServerPlayer viewer = visitor(helper, "Browser", pos).player();
         ServerPlayer director = visitor(helper, "Crowded", pos).player();
         int cap = ContractTerminalTuning.DEFAULT.listedRows();
+        int applicantCap = ContractTerminalTuning.DEFAULT.applicantRows();
         int before = state(server, viewer).charterCount();
         for (int i = 0; i < cap + 2; i++) {
             if (Charters.found(server, UUID.randomUUID(), uniqueName("Listed")).isPresent()) {
@@ -314,11 +492,11 @@ public class ContractTerminalTest {
             }
         }
         ContractState waiting = state(server, director);
-        if (waiting.applicants().size() != cap || waiting.applicantCount() != cap + 2) {
+        if (waiting.applicants().size() != applicantCap || waiting.applicantCount() != cap + 2) {
             throw failure(
                     helper,
                     "the applicants listed are capped at %s and counted in full, got %s of %s",
-                    cap,
+                    applicantCap,
                     waiting.applicants().size(),
                     waiting.applicantCount());
         }
@@ -356,6 +534,7 @@ public class ContractTerminalTest {
         ServerPlayer director = visitor(helper, "Keeper", pos).player();
         ServerPlayer applicant = visitor(helper, "Wavering", pos).player();
         expectDone(helper, Terminals.act(director, pos, ContractActions.FOUND, name(uniqueName("Kept"))), "founding");
+        requireApproval(helper, director, pos);
         expectDone(
                 helper,
                 Terminals.act(
@@ -394,7 +573,7 @@ public class ContractTerminalTest {
         expectPushed(
                 helper,
                 viewer,
-                state -> state.role() == Role.NONE && state.charters().contains(charter),
+                state -> state.role() == Role.NONE && listed(state).contains(charter),
                 "a newly founded charter appears for a player on no charter");
 
         PUSHED.clear();
@@ -404,7 +583,7 @@ public class ContractTerminalTest {
         expectPushed(
                 helper,
                 viewer,
-                state -> state.role() == Role.NONE && !state.charters().contains(charter),
+                state -> state.role() == Role.NONE && !listed(state).contains(charter),
                 "a dormant charter leaves the list");
         helper.succeed();
     }
@@ -418,6 +597,7 @@ public class ContractTerminalTest {
         ServerPlayer applicant = visitor(helper, "Candidate", pos).player();
         expectDone(
                 helper, Terminals.act(directorA, pos, ContractActions.FOUND, name(uniqueName("Alpha"))), "founding A");
+        requireApproval(helper, directorA, pos);
         expectDone(
                 helper, Terminals.act(directorB, pos, ContractActions.FOUND, name(uniqueName("Beta"))), "founding B");
         Charter a = Charters.charterOfOrThrow(server, directorA.getUUID()).orElseThrow();
@@ -458,7 +638,7 @@ public class ContractTerminalTest {
         if (offered.role() != Role.NONE
                 || !offered.revivable().equals(List.of(charter))
                 || offered.revivableCount() != 1
-                || offered.charters().contains(charter)) {
+                || listed(offered).contains(charter)) {
             throw failure(
                     helper,
                     "the former member is offered the dormant charter to revive and not to apply to, got %s",
@@ -507,7 +687,7 @@ public class ContractTerminalTest {
         expectPushed(
                 helper,
                 outsider,
-                state -> state.role() == Role.NONE && state.charters().contains(charter),
+                state -> state.role() == Role.NONE && listed(state).contains(charter),
                 "the revived charter now takes applications");
         expectRefused(
                 helper,

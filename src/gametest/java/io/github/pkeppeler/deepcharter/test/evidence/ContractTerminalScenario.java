@@ -19,12 +19,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Evidence scenario "m2-contract-terminal" for #72: on a dedicated server a player walks up to the contract terminal, types a
- * charter name and founds the charter, a second player applies, and the Director approves. Stills of the empty file, the
- * Director's list with one application, and the charter with two people.
+ * Evidence scenario "m2-contract-terminal" for #72 and #2197: on a dedicated server another player has a charter, and
+ * the client joins it with one press. The client then leaves, founds a charter of their own, turns approval on, and
+ * approves the other player. Stills of the open charter on offer, the client as its crew, the new Director's screen,
+ * the application with approval on, and the charter with two people.
  */
 public class ContractTerminalScenario extends EvidenceScenario {
-    private static final String CHARTER = "Riggs and Sons";
+    private static final String OTHERS = "Riggs and Sons";
+    private static final String CHARTER = "Deep Diggers";
     private static final String MOCK_NAME = "MockPilot";
     private static final int TICKS_PER_FRAME = 3;
     private static final int TYPING_FRAMES = 30;
@@ -49,19 +51,29 @@ public class ContractTerminalScenario extends EvidenceScenario {
                 return at;
             });
 
+            two.server().runOnServer(server -> {
+                Charters.found(server, mock, OTHERS);
+            });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(terminal)));
             ClientWait.screen(context, ContractScreen.class);
-            awaitState(context, ContractShown::hasNoCharter);
+            awaitState(context, open -> ContractShown.offersJoin(open, OTHERS));
             ContractScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, ContractScreen.class));
             for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 clearToastsAndFrame(context);
             }
-            hold(context);
-            clearToasts(context);
-            screenshot(context, "contract-no-charter");
+            settled(context, "contract-no-charter");
 
+            context.clickScreenButton("JOIN: " + OTHERS.toUpperCase(Locale.ROOT));
+            awaitState(context, ContractShown::isCrew);
+            settled(context, "contract-joined");
+
+            context.clickScreenButton("LEAVE CHARTER");
+            awaitState(context, ContractShown::hasNoCharter);
+            two.server().runOnServer(server -> {
+                Charters.leave(server, mock);
+            });
             for (int length = 1; length <= CHARTER.length(); length++) {
                 String typed = CHARTER.substring(0, length);
                 context.runOnClient(
@@ -73,35 +85,33 @@ public class ContractTerminalScenario extends EvidenceScenario {
             hold(context);
             context.clickScreenButton("FOUND CHARTER");
             awaitState(context, open -> ContractShown.directs(open, CHARTER));
-            hold(context);
+            settled(context, "contract-director-open");
 
+            context.clickScreenButton("APPROVAL: OFF");
+            awaitState(context, open -> ContractShown.hasButton(open, "APPROVAL: ON"));
+            hold(context);
             two.server().runOnServer(server -> {
-                UUID director = server.getPlayerList().getPlayers().stream()
-                        .map(ServerPlayer::getUUID)
-                        .filter(uuid -> !uuid.equals(mock))
-                        .findFirst()
-                        .orElseThrow();
-                Charters.apply(
+                Charters.signOn(
                         server,
                         mock,
-                        Charters.charterOfOrThrow(server, director)
-                                .orElseThrow()
-                                .id());
+                        Charters.findByName(server, CHARTER).orElseThrow().id());
             });
             awaitState(
                     context,
                     open -> ContractShown.applicants(open).equals(List.of(MOCK_NAME.toUpperCase(Locale.ROOT))));
-            hold(context);
-            clearToasts(context);
-            screenshot(context, "contract-application");
+            settled(context, "contract-application");
 
             context.clickScreenButton("APPROVE " + MOCK_NAME.toUpperCase(Locale.ROOT));
             awaitState(context, open -> ContractShown.applicants(open).isEmpty());
-            hold(context);
-            clearToasts(context);
-            screenshot(context, "contract-approved");
+            settled(context, "contract-approved");
             context.setScreen(() -> null);
         }
+    }
+
+    private void settled(ClientGameTestContext context, String name) {
+        hold(context);
+        clearToasts(context);
+        screenshot(context, name);
     }
 
     private static void awaitState(ClientGameTestContext context, Predicate<ContractScreen> wanted) {

@@ -26,7 +26,7 @@ public final class CharterEvents {
                 }
             });
 
-    /** The Director approved an application: the player is now crew. */
+    /** A player became crew of a charter: it was open, or its Director approved their application. */
     public static final Event<Joined> JOINED =
             EventFactory.createArrayBacked(Joined.class, listeners -> (server, charter, player) -> {
                 for (Joined listener : listeners) {
