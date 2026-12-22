@@ -159,7 +159,10 @@ public final class Charters {
         return changeMoney(server, id, () -> CharterData.get(server).spend(id, amount));
     }
 
-    /** As {@link #spend}, but what the account cannot cover goes on the charter's debt: see {@link CharterData#spendOnCredit}. */
+    /**
+     * As {@link #spend}, but what the account cannot cover goes on the charter's debt: see {@link
+     * CharterData#spendOnCredit}.
+     */
     public static Optional<CharterRefusal> spendOnCredit(MinecraftServer server, CharterId id, long amount) {
         return changeMoney(server, id, () -> CharterData.get(server).spendOnCredit(id, amount));
     }

@@ -34,9 +34,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The Company issues every player one Mole (#2196). An online player on a charter who is due one ({@link
  * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
- * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The first one in a world is the founding Mole, the derelict of
- * the bay. It costs nothing and there is no other way to a second free one: a written-off wreck is owed a replacement,
- * on the charter that paid, and every other loss is bought back at the console.
+ * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The
+ * first one in a world is the founding Mole, the derelict of the bay. It costs nothing and there is no other way to a
+ * second free one: a written-off wreck is owed a replacement, on the charter that paid, and every other loss is bought
+ * back at the console.
  */
 public final class MoleIssue {
     /** How often, in ticks, a Mole that could not be issued at once is tried again: a second. */

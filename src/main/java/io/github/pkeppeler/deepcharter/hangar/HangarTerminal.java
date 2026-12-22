@@ -58,7 +58,8 @@ import net.minecraft.world.phys.Vec3;
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
  * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod
  * ({@link #PAINT_POD}, #1601). Only the paint takes an argument, the paint's id, which the server checks; every other
- * action takes none, so the client sends nothing else the server must trust. The console is a pod terminal ({@link PodPick}): the pod it paints is the one its pod switch names.
+ * action takes none, so the client sends nothing else the server must trust. The console is a pod terminal ({@link
+ * PodPick}): the pod it paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
  * changes nothing. The catalyst and money go last.
@@ -256,7 +257,9 @@ public final class HangarTerminal {
         return Optional.empty();
     }
 
-    /** Takes {@code price} from the charter, on credit for what its account cannot cover, and says what was borrowed. */
+    /**
+     * Takes {@code price} from the charter, on credit for what its account cannot cover, and says what was borrowed.
+     */
     private static void buyOnCredit(MinecraftServer server, ServerPlayer player, Charter charter, long price) {
         Optional<CharterRefusal> refusal = Charters.spendOnCredit(server, charter.id(), price);
         if (refusal.isPresent()) {

@@ -274,7 +274,10 @@ public class FoundingMoleHangarTest {
         return total;
     }
 
-    /** A hangar record in which the founding Mole is handed over, as the saved form of an empty one with {@code founded} set. */
+    /**
+     * A hangar record in which the founding Mole is handed over, as the saved form of an empty one with {@code
+     * founded} set.
+     */
     private static HangarData foundedHangar() {
         CompoundTag saved = ((CompoundTag) HangarData.CODEC
                         .encodeStart(NbtOps.INSTANCE, new HangarData())

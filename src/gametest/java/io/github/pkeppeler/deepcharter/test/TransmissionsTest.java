@@ -1153,9 +1153,9 @@ public class TransmissionsTest {
     }
 
     /**
-     * The event triggers of the script: each colony terminal's repair fires its transmission (T05 for any further one). T06 is
-     * the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
-     * Called on the hooks' handlers, not the events, so no other feature's listener changes the shared world.
+     * The event triggers of the script: each colony terminal's repair fires its transmission (T05 for any further one).
+     * T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}). Called on the
+     * hooks' handlers, not the events, so no other feature's listener changes the shared world.
      */
     @GameTest
     public void eachRepairFiresItsTransmission(GameTestHelper helper) {

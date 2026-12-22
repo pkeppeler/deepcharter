@@ -14,7 +14,9 @@ import net.minecraft.server.level.ServerPlayer;
 public final class CompanyCredit {
     private CompanyCredit() {}
 
-    /** After a purchase on credit: how much the account could not cover, and what is owed now. Silent if nothing was. */
+    /**
+     * After a purchase on credit: how much the account could not cover, and what is owed now. Silent if nothing was.
+     */
     public static void tellBorrowed(MinecraftServer server, ServerPlayer player, Charter before) {
         Charters.readableFind(server, before.id()).ifPresent(now -> {
             long borrowed = now.debt() - before.debt();

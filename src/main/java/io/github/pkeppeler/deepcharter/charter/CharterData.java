@@ -32,8 +32,9 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 4 adds what each charter owes the Company (#2196). 3 adds whether a charter's outposts are open to other charters (#752). 2 adds each charter's former members (#168). Versions 1
-     * to 3 are still read: their charters start with no former members, with their outposts closed and owing nothing.
+     * 4 adds what each charter owes the Company (#2196). 3 adds whether a charter's outposts are open to other charters
+     * (#752). 2 adds each charter's former members (#168). Versions 1 to 3 are still read: their charters start with no
+     * former members, with their outposts closed and owing nothing.
      */
     public static final int VERSION = 4;
 

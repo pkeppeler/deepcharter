@@ -18,9 +18,9 @@ import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 
 /**
- * Four known recipes for the catalogue tests, built by hand so a test knows exactly what the catalogue may list: a pump motor
- * (3 x 3 shaped, and a second, shapeless way to make it), a fuel valve (shapeless) and an iron ingot (smelted). Their ids start high so
- * a recipe the server adds to the same client's book never takes one's place.
+ * Four known recipes for the catalogue tests, built by hand so a test knows exactly what the catalogue may list: a pump
+ * motor (3 x 3 shaped, and a second, shapeless way to make it), a fuel valve (shapeless) and an iron ingot (smelted).
+ * Their ids start high so a recipe the server adds to the same client's book never takes one's place.
  */
 public final class CatalogueFixtures {
     /** The first id of the fixtures. */

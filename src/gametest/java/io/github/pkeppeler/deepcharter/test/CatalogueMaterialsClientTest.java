@@ -38,10 +38,10 @@ import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 /**
  * Client GameTest for #1378: the recipe console's total materials. The switch first: M shows them for the recipe shown, and any other
  * lookup (another item, back, put away) shows the recipe again. Then the real game, holding two iron and two copper and knowing only the
- * {@link CatalogueFixtures}: M on the pump motor's recipe lists raw iron and redstone short (the iron it lacks smelted from raw iron, the
- * two it holds taken), then the iron and the copper it holds; a row is an item R looks up; M again shows the recipe. The hub, all held,
- * says so, and follows the inventory as the server changes it; an item with no known recipe has nothing to break down; seven materials scroll under the wheel; and a chest's console has M
- * too.
+ * {@link CatalogueFixtures}: M on the pump motor's recipe lists raw iron and redstone short (the iron it lacks smelted
+ * from raw iron, the two it holds taken), then the iron and the copper it holds; a row is an item R looks up; M again
+ * shows the recipe. The hub, all held, says so, and follows the inventory as the server changes it; an item with no
+ * known recipe has nothing to break down; seven materials scroll under the wheel; and a chest's console has M too.
  */
 public class CatalogueMaterialsClientTest implements FabricClientGameTest {
     private static final Item DRILL = TerminalParts.PUMP_MOTOR;
