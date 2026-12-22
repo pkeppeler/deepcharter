@@ -2640,14 +2640,6 @@
         "at": [
           15,
           4,
-          -2
-        ],
-        "block": "deepcharter:wall_lamp"
-      },
-      {
-        "at": [
-          15,
-          4,
           2
         ],
         "block": "deepcharter:wall_lamp"
