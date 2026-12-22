@@ -6,8 +6,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The crafted parts that repaired the terminals before one fuse powered the town (#2198, ADR 0204). A saved hold,
- * strongbox, wreck pack or find set that holds one must still load, so each id now reads as one of the vanilla metals it
- * was made from, as {@code hangar/RetiredItems} does for the Mole's parts.
+ * strongbox, wreck pack or find set that holds one must still load, so each id now reads as one of the vanilla metals
+ * it was made from, as {@code hangar/RetiredItems} does for the Mole's parts.
  */
 final class RetiredParts {
     private RetiredParts() {}
