@@ -26,6 +26,7 @@ public enum Building {
      * @param openBefore whether a town lit before this building had a door could use what is now behind it; such a
      *                   world loads with it awake, so that nobody loses what they could do yesterday
      */
+    // const-param: each entry of the list has its own values; the later buildings vary all three
     Building(String id, long fusePrice, boolean openBefore) {
         this.id = id;
         this.fusePrice = fusePrice;
