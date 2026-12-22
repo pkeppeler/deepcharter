@@ -127,8 +127,8 @@ public final class HangarData extends SavedData {
      * @param founder  the charter that was issued the derelict Mole
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
-     * @param issued   every player who has had their free Mole and is due no other, none twice; a player with a place is
-     *                 always one. A write-off takes the player off it. Absent before version 5 (the players with a place).
+     * @param issued   every player who has had their free Mole and is due no other, none twice; a player with a place
+     * is always one. A write-off takes the player off it. Absent before version 5 (the players with a place).
      * @param writers  who wrote off each condemned wreck. Absent before version 5 (none).
      * @param moles    the Mole of each player who has one. Absent from data saved before the one-Mole rule (it
      * reads as

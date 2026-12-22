@@ -477,11 +477,11 @@ public final class HangarTerminal {
 
     /**
      * Writes off the player's own wreck, wherever it lies, on the second press: {@link HangarTuning#writeOffCost} goes
-     * on the charter's debt (its cash is not touched), the wreck is destroyed with its parts and cargo, and a bare Mole
-     * is put in the bay at once, or as soon as the bay has a place ({@link MoleIssue}). Only a recorded wreck can be
-     * written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way home. The packs it holds are
-     * handed back first. A loaded wreck that holds data this build cannot
-     * read is refused (#2118); one that is not loaded is condemned, and kept if it proves unreadable when it loads.
+     * on the charter's debt (its cash is not touched), the wreck is destroyed with its parts and cargo, and a bare
+     * Mole is put in the bay at once, or as soon as the bay has a place ({@link MoleIssue}). Only a recorded wreck can
+     * be written off: a working Mole that is merely stuck cannot, so no one writes a pod off to skip the way home. The
+     * packs it holds are handed back first. A loaded wreck that holds data this build cannot read is refused (#2118);
+     * one that is not loaded is condemned, and kept if it proves unreadable when it loads.
      */
     private static Optional<Component> writeOff(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -659,8 +659,8 @@ public final class HangarTerminal {
     }
 
     /**
-     * Gives the wreck's pack back to its pilots, or to {@code holder} for a pilot who is away, and tells each player who
-     * got stacks.
+     * Gives the wreck's pack back to its pilots, or to {@code holder} for a pilot who is away, and tells each player
+     * who got stacks.
      */
     static void handBackPack(MinecraftServer server, PodEntity wreck, Optional<UUID> holder) {
         Wrecks.returnPack(server, wreck, holder).forEach((id, count) -> {

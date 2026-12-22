@@ -105,7 +105,9 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         return typewriter(() -> text, hook);
     }
 
-    /** As {@link #typewriter(Component, Typewriter.LetterHook)}, for a text that may change while the screen is open. */
+    /**
+     * As {@link #typewriter(Component, Typewriter.LetterHook)}, for a text that may change while the screen is open.
+     */
     protected Typewriter typewriter(Supplier<Component> text, Typewriter.LetterHook hook) {
         if (inLayout) {
             throw new IllegalStateException(

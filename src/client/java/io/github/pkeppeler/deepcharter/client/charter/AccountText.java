@@ -4,8 +4,8 @@ import io.github.pkeppeler.deepcharter.market.Money;
 import net.minecraft.network.chat.Component;
 
 /**
- * The line a terminal opens with. While the charter owes the Company (#2196) it says what is owed and how it is paid, in
- * place of the welcome, so a terminal shows the debt on a line of its own and needs no more room.
+ * The line a terminal opens with. While the charter owes the Company (#2196) it says what is owed and how it is paid,
+ * in place of the welcome, so a terminal shows the debt on a line of its own and needs no more room.
  */
 public final class AccountText {
     private AccountText() {}
