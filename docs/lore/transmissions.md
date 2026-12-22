@@ -17,6 +17,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
   - Relays, a wreck's beacon repeating a dead crew's last words: `▌AUTOMATIC RELAY — POD <serial> — LOOP <n>` … `▌RELAY RESTARTS`. Relays repeat once a day from the moment they were recorded, so the loop counter is the number of days since.
 - **Senders:** `PERSONNEL, H. COLOM & CO.` (Joy), `POD MOLE-0117` (Hal, live), `[SOURCE UNKNOWN]` (fragments and Roz), `[MANY SOURCES]` (the Lattice), `THE CHAIRMAN`, `H. COLOM & CO.` (system), `CHECKPOINT 6, H. COLOM & CO.`, `HEAD OFFICE`.
 - **Milestones:** T01–T18 ship with the vertical slice (M2). The rest arrive with their layers.
+- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, so #2198 refits T02–T05 to one power-on. #2196 and #2202 change what T01 and T06 refer to.
 
 ## Act 1: the Claim and the Old Workings
 
@@ -50,7 +51,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!
 
 **T08 · L1 Stone Benches · Hal** (`▌INCOMING — POD MOLE-0117`)
-> Well, I'll be. Somebody on the line. Haven't heard a new voice down here in years. Name's Hal. Hal Brennan. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
+> Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
 
 **T09 · L1 Stone Benches, lower half · Personnel · B2**
 > Look at you go! [CHARTER] is already outpacing projections. A productivity bonus has been credited. Personnel would like to remind you that unexplained sounds in the Claim are almost always settling rock.
