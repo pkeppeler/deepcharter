@@ -55,6 +55,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -65,6 +66,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -527,6 +529,80 @@ public class MoleDebtTest {
                             "the writer is handed it, and the wreck goes");
                     clearFloor(helper);
                     helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void movingAwayAndBackNeverMendsOrFuelsTheMole(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    List<MockPlayer> pilots = new ArrayList<>();
+                    for (boolean away : new boolean[] {false, true}) {
+                        MinecraftServer server = server(helper);
+                        MockPlayer pilot = member(helper, away ? "Far Patcher" : "Patcher");
+                        UUID id = pilot.player().getUUID();
+                        pilots.add(pilot);
+                        PodEntity mole = issue(helper, before, pilot);
+                        CharterId first = charterOf(helper, pilot).id();
+                        for (ComponentTrack track : List.of(ComponentTrack.HULL, ComponentTrack.FUEL_TANK)) {
+                            PodComponents.install(
+                                    mole, ComponentItems.stackOf(track, new PartLabel(2, first, "P-" + track.id())));
+                        }
+                        mole.damageHull(mole.maxHull() / 2);
+                        mole.setFuel(mole.fuel() / 2);
+                        float hull = mole.hull();
+                        float fuel = mole.fuel();
+                        float share = hull / mole.maxHull();
+
+                        if (away) {
+                            mole.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                        }
+                        expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                        expect(
+                                helper,
+                                Charters.found(server, id, "Patch " + away).isEmpty(),
+                                "founding another");
+                        if (away) {
+                            ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(mole, helper.getLevel());
+                        }
+                        expect(
+                                helper,
+                                Math.abs(mole.hull() / mole.maxHull() - share) < 0.001f,
+                                "the hull keeps its share without the part: %s of %s",
+                                mole.hull(),
+                                mole.maxHull());
+                        expect(helper, Charters.leave(server, id).isEmpty(), "leaving again");
+                        expect(helper, Charters.revive(server, id, first).isEmpty(), "going back");
+                        if (away) {
+                            ServerEntityEvents.ENTITY_LOAD.invoker().onLoad(mole, helper.getLevel());
+                        }
+                        expect(
+                                helper,
+                                mole.hull() <= hull + 0.01f && mole.fuel() <= fuel + 0.01f,
+                                "neither rose: hull %s from %s, fuel %s from %s",
+                                mole.hull(),
+                                hull,
+                                mole.fuel(),
+                                fuel);
+                        expect(helper, Charters.leave(server, id).isEmpty(), "leaving once more");
+                        expect(helper, Charters.revive(server, id, first).isEmpty(), "rejoining the same charter");
+                        mole.discard();
+                    }
+                    clearFloor(helper);
+                    // A mock reads its chat on its own tick. Told once for each real move, away and back, and nothing
+                    // for rejoining the charter the Mole is already with.
+                    helper.runAfterDelay(2, () -> {
+                        for (MockPlayer pilot : pilots) {
+                            long told = pilot.chatMessages().stream()
+                                    .filter(line -> line.getContents() instanceof TranslatableContents contents
+                                            && contents.getKey().equals("deepcharter.hangar.mole_came"))
+                                    .count();
+                            expect(helper, told == 2, "told of each move and of no rejoin, got %s", told);
+                        }
+                        helper.succeed();
+                    });
                 }));
     }
 

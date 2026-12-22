@@ -188,11 +188,27 @@ public final class Hangar {
         }
         data.get().slotOf(player).ifPresent(slot -> {
             HangarTerminal.disarm(slot.pod());
-            data.get().moveHeld(charter.get().id(), slot.pod());
+            moveMole(server, data.get(), slot, charter.get().id());
             WreckSightings.reassign(server, slot.pod(), charter.get().id());
             podOf(server, slot.pod())
                     .ifPresent(pod -> PodComponents.transfer(pod, charter.get().id()));
         });
+    }
+
+    /**
+     * Records the Mole of {@code slot} as {@code charter}'s. When another charter held it, its owner is told, as the
+     * parts that charter bought stop working: from the hangar's record, so also for a pod that is not loaded.
+     */
+    private static void moveMole(MinecraftServer server, HangarData data, HangarData.Slot slot, CharterId charter) {
+        boolean changed = data.state().held().stream()
+                .anyMatch(held -> !held.charter().equals(charter) && held.pods().contains(slot.pod()));
+        data.moveHeld(charter, slot.pod());
+        ServerPlayer owner = server.getPlayerList().getPlayer(slot.player());
+        if (changed && owner != null) {
+            owner.sendSystemMessage(slot.serial()
+                    .map(serial -> Component.translatable("deepcharter.hangar.mole_came", serial))
+                    .orElseGet(() -> Component.translatable("deepcharter.hangar.mole_came_unnamed")));
+        }
     }
 
     /**
@@ -482,7 +498,9 @@ public final class Hangar {
                 .slotHolding(pod.getUUID())
                 .flatMap(slot -> Charters.readableCharterOf(level.getServer(), slot.player()))
                 .ifPresent(charter -> {
-                    data.get().moveHeld(charter.id(), pod.getUUID());
+                    data.get()
+                            .slotHolding(pod.getUUID())
+                            .ifPresent(slot -> moveMole(level.getServer(), data.get(), slot, charter.id()));
                     PodComponents.transfer(pod, charter.id());
                 });
         // A pod registered before the hangar recorded every registration is recorded when it loads.
@@ -513,7 +531,11 @@ public final class Hangar {
         founder.flatMap(Charter::director)
                 .filter(director -> data.slotOf(director).isEmpty()
                         && data.slotHolding(pod.getUUID()).isEmpty())
-                .ifPresent(director -> data.claim(director, pod.getUUID(), Wrecks.isWreck(pod)));
+                .ifPresent(director -> data.claim(
+                        director,
+                        pod.getUUID(),
+                        Wrecks.isWreck(pod),
+                        PodComponents.registration(pod).map(PodComponents.Registration::serial)));
         data.settleFoundingPlace();
     }
 

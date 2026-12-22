@@ -1923,7 +1923,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 **Problem.** A friends' server of five players in three charters found the crates short on a new map, and two players asked for more. Every player's first pod comes from the yard: the colony's terminals once a world, and a Mole each (the four hangar parts repair the founding Mole or craft each other member's own, [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)), with a scanner beside it. The press ([#470](#renewable-salvage-470-a)) needs a working pod and a hopper, so it does not help before the first pod. The host asked for crates sized for a group of about six, in as many charters as they found.
 
-**Since #2195 and #2196** no player crafts anything before their first dig: the Mole is issued and the first upgrades are bought. The crates owe only the terminals' parts, until #2198. The figures and the alternatives below are what the lot was sized against.
+**Since #2195 and #2196** the Mole is issued and the first upgrades are bought, so before the first dig the crates owe only the terminals' parts, until #2198.
 
 **Measured** (`SalvageLotsTest` from the shipped recipes and the real loot table over 1,500 starts; `SalvageBootstrapTest`'s 12-chunk survey of the sample world):
 

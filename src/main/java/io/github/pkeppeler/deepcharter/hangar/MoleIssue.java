@@ -146,7 +146,11 @@ public final class MoleIssue {
                 return Optional.of("pod_failed");
             }
         }
-        data.claim(owner.getUUID(), pod.getUUID(), false);
+        data.claim(
+                owner.getUUID(),
+                pod.getUUID(),
+                false,
+                PodComponents.registration(pod).map(PodComponents.Registration::serial));
         data.hold(charter.id(), pod.getUUID());
         if (derelict.isPresent()) {
             data.setFounder(charter.id());

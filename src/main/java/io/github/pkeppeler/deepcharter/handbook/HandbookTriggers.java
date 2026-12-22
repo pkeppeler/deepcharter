@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -201,6 +202,13 @@ public final class HandbookTriggers {
         creditRepair(repairs, player, done, TerminalTypes.FUEL_PUMP, REPAIR_FUEL_PUMP);
         creditRepair(repairs, player, done, TerminalTypes.ORE_PROCESSOR, REPAIR_ORE_PROCESSOR);
         creditRepair(repairs, player, done, TerminalTypes.UPGRADE_TERMINAL, REPAIR_UPGRADE_TERMINAL);
+        // A player who brought their Mole to a new charter is never issued one there, so having it completes the step.
+        if (!done.contains(REPAIR_MOLE)
+                && HangarData.readable(server)
+                        .flatMap(data -> data.slotOf(player.getUUID()))
+                        .isPresent()) {
+            Directives.fire(player, REPAIR_MOLE);
+        }
     }
 
     /**
