@@ -18,10 +18,10 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The units: one item for each {@link ComponentTrack#hasUnit} track, which {@link PartFitting} turns into a part when
- * it is used on the player's pod. No recipe makes one (#2195): a deep crate or a find set gives it, and one a player
- * holds from before tier 1 was sold still fits. The scanner's unit is {@link ScannerRegistry#SCANNER_UNIT} and the
- * others are registered here as {@code <track>_unit}. A unit carries no label: its serial and charter are stamped when
- * it is fitted.
+ * it is used on the player's pod. No recipe makes one (#2195). Deep crates and find sets give some tracks' units; the
+ * rest are only what a player holds from before tier 1 was sold, which still fits. The scanner's unit is {@link
+ * ScannerRegistry#SCANNER_UNIT} and the others are registered here as {@code <track>_unit}. A unit carries no label:
+ * its serial and charter are stamped when it is fitted.
  *
  * <p>A unit is tier 1 unless it carries {@link #UNIT_TIER}: a deep crate's free unit (#1653) is of its layer's tier,
  * and fits over the tier below it as the upgrade terminal sells it.
