@@ -162,7 +162,7 @@ Progression is money: sell ore at terminals, buy pod upgrades. The first haul bu
 
 The **Employee Handbook** is a company-issued onboarding manual.
 
-**Planned (#2202): the handbook stops teaching.** It opens nearly empty and gains a page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with a direction where it has a place, on foot and seated, and can be hidden. Each control is prompted where it is first needed, with its bound key. At most about 150 words are required reading before the first dig. The controls pages and Notes stay. Where the rest of this section differs, it describes today's handbook.
+**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides it and shows it again. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig. The controls pages and Notes stay.
 
 - **Getting it:** every player is given it on joining, before any charter, and gets another if it is lost. It is bound to you. Open it from the item or a keybind.
 - **Terminals:** colony and outpost terminals also show the charter's open Directives.
@@ -202,9 +202,9 @@ No Directive up to the first purchase needs a crafted item ([ADR 0206](adr/0206-
 ### Directives and progress
 
 - **Directives** are the handbook's objectives, shown as a **quest map**: a tab down the side for the intro and one for each chapter on every page, and each chapter a fixed flowchart sheet: nothing on it drags, pans or zooms (playtest 3, #962). They complete automatically from game events: item obtained, block placed or repaired, layer entered, item crafted, or a custom trigger from our code.
-- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages stay as the manual.
+- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages are a short reference, each bound into the book once its step is done.
 - The handbook has a controls page after the contents: how to use the handbook, the parts catalogue, the pod and the scanner, with each key read live from the player's bindings, so a rebind shows.
-- A completed step shows a themed popup. Today nothing is pinned on screen; the objective line reverses this (planned, #2202). The book opens where the player left it, and L opens it as well as H.
+- A completed step shows a themed popup. The one thing pinned on screen is the objective line. The book opens where the player left it, and L opens it as well as H.
 - Directives give no rewards. The employer's transmission bonuses still exist separately.
 - Progress is shared by the charter, with personal read marks for each player.
 - **The first step is a charter** ([#1585](https://github.com/pkeppeler/deepcharter/issues/1585)): chapter 1 opens with founding a charter or joining one at the contract terminal, and every other step waits on it. A player on no charter completes no Directive. Planned: a new player signs on at the road head's terminal (#2201).
@@ -217,7 +217,7 @@ One job each. They can point at each other; a transmission can unlock a handbook
 
 | Channel | Job |
 |---------|-----|
-| Handbook | How to progress (Directives). Planned (#2202): a reference; the objective line says what is next. |
+| Handbook | A reference and a record of Directives; the objective line says what is next. |
 | Work orders | Repeatable money tasks. Planned (#2207): the repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
 | Transmissions | The story. The comms log (K) keeps every one received. |
 

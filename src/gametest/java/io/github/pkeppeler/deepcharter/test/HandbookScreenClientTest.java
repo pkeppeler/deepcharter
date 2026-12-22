@@ -296,24 +296,25 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     private static void textPagesComeBeforeTheirChapterAndOnlyForFullChapters() {
         List<HandbookPage> pages = HandbookPages.of(realChapters(), done(1));
         require(
-                keysFrom("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.") == 6,
-                "fuel_is_life has six text keys in the language file");
+                keysFrom("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.") == 5,
+                "fuel_is_life has five text keys in the language file");
         require(
-                keysFrom("deepcharter.handbook.chapter.deepcharter.welcome.text.") == 1,
-                "welcome has one text key in the language file");
+                keysFrom("deepcharter.handbook.chapter.deepcharter.welcome.text.") == 3,
+                "welcome has three text keys in the language file");
         List<String> chapterPages = pages.stream()
                 .filter(page -> page instanceof HandbookPage.ChapterText || page instanceof HandbookPage.Chapter)
                 .map(HandbookScreenClientTest::describe)
                 .toList();
         List<String> expected = List.of(
-                "text:welcome:1/1",
+                "text:welcome:1/3",
+                "text:welcome:2/3",
+                "text:welcome:3/3",
                 "chapter:welcome:FULL",
-                "text:fuel_is_life:1/6",
-                "text:fuel_is_life:2/6",
-                "text:fuel_is_life:3/6",
-                "text:fuel_is_life:4/6",
-                "text:fuel_is_life:5/6",
-                "text:fuel_is_life:6/6",
+                "text:fuel_is_life:1/5",
+                "text:fuel_is_life:2/5",
+                "text:fuel_is_life:3/5",
+                "text:fuel_is_life:4/5",
+                "text:fuel_is_life:5/5",
                 "chapter:fuel_is_life:FULL",
                 "chapter:every_sale_counts:PREVIEW",
                 "chapter:seeing_below:CLASSIFIED",

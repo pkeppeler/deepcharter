@@ -119,35 +119,48 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
         boolean needsSeat = entry.aboard() || name.equals("meet_the_mole.board_mole");
         if (needsSeat && riding.isEmpty()) {
-            if (HangarData.readable(server)
-                    .filter(data -> data.slotOf(player.getUUID()).isEmpty())
-                    .isPresent()) {
-                return at(server, player, key("mole.get"), Optional.of(ObjectivePlace.HANGAR));
-            }
-            return at(server, player, key("mole.board", use()), Optional.of(ObjectivePlace.MOLE));
+            return toMole(server, player);
         }
         // A rider who does not drive her is asked nothing of the controls they do not have.
         if (entry.aboard() && riding.filter(pod -> pod.getControllingPassenger() != player).isPresent()) {
             return new ObjectiveLine(key("ride_along"), Optional.empty());
         }
         if (name.equals("every_sale_counts.sell_ore") && !hasOre(player, mole)) {
-            return riding.isPresent()
-                    ? at(server, player, key("fuel_is_life.drill_down", sprint()), Optional.of(ObjectivePlace.DIG_YARD))
-                    : at(server, player, key("mole.board", use()), Optional.of(ObjectivePlace.MOLE));
+            return dig(server, player);
         }
         if (name.equals("every_sale_counts.buy_component")) {
             long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
             if (charter.account() < price) {
-                return at(
-                        server,
-                        player,
-                        key("sell_more", Money.format(price)),
-                        Optional.of(ObjectivePlace.ORE_PROCESSOR));
+                return hasOre(player, mole)
+                        ? at(
+                                server,
+                                player,
+                                key("sell_more", Money.format(price)),
+                                Optional.of(ObjectivePlace.ORE_PROCESSOR))
+                        : dig(server, player);
             }
         }
         // Underground the arrow would point through rock at a town far overhead: the words say up.
         Optional<ObjectivePlace> place = underground ? Optional.empty() : entry.place();
         return at(server, player, key(name, keys(name)), place);
+    }
+
+    /** What a player with nothing to sell does: get to a Mole, and drill. */
+    private static ObjectiveLine dig(MinecraftServer server, ServerPlayer player) {
+        if (riding(player).isPresent()) {
+            return at(server, player, key("fuel_is_life.drill_down", sprint()), Optional.of(ObjectivePlace.DIG_YARD));
+        }
+        return toMole(server, player);
+    }
+
+    /** On foot with a step done from a seat: to their Mole, or to the hangar for one. */
+    private static ObjectiveLine toMole(MinecraftServer server, ServerPlayer player) {
+        boolean none = HangarData.readable(server)
+                .filter(data -> data.slotOf(player.getUUID()).isEmpty())
+                .isPresent();
+        return none
+                ? at(server, player, key("mole.get"), Optional.of(ObjectivePlace.HANGAR))
+                : at(server, player, key("mole.board", use()), Optional.of(ObjectivePlace.MOLE));
     }
 
     private static ObjectiveLine named(MinecraftServer server, ServerPlayer player, HandbookChapter.Entry entry) {

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -84,6 +85,15 @@ public class ObjectiveLineTest {
         }
     }
 
+    /** Marks the test pack's sample chapter done: it stands before chapter 1 and is no step of the game's. */
+    private static void sampleDone(
+            MinecraftServer server, Charter charter, HandbookProgressData progress) {
+        HandbookChapters.all(server).stream()
+                .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> progress.complete(charter.id(), entry.id()));
+    }
+
     private static BlockPos anchor(GameTestHelper helper, MinecraftServer server, ColonyAnchor anchor) {
         return Colony.anchor(server, anchor)
                 .orElseThrow(() -> helper.assertionException("the colony was not built"));
@@ -114,6 +124,7 @@ public class ObjectiveLineTest {
                                 .orElseThrow();
                         HandbookProgressData progress = HandbookProgressData.get(server);
 
+                        sampleDone(server, charter, progress);
                         expect(helper, server, founder, "fuse.take", null, "a dark town, no fuse in hand");
                         founder.player().getInventory().add(new ItemStack(TownFuse.ITEM));
                         expect(helper, server, founder, "back_online.power_town", null, "a fuse in hand");
@@ -151,10 +162,12 @@ public class ObjectiveLineTest {
                                 anchor(helper, server, ColonyAnchor.ORE_PROCESSOR),
                                 "ore in the pack");
                         progress.complete(charter.id(), step("every_sale_counts/sell_ore"));
-                        expect(helper, server, founder, "sell_more", null, "an empty account");
+                        expect(helper, server, founder, "sell_more", null, "ore in the pack and an empty account");
+                        founder.player().getInventory().clearContent();
+                        expect(helper, server, founder, "fuel_is_life.drill_down", null, "no money and no ore");
 
                         // A crewmate has the charter's progress, and no Mole yet: told where one is.
-                        Charters.apply(server, mate.player().getUUID(), charter.id());
+                        Charters.signOn(server, mate.player().getUUID(), charter.id());
                         expect(helper, server, mate, "mole.get", null, "a crewmate on foot");
                     } finally {
                         founder.player().stopRiding();
@@ -176,6 +189,12 @@ public class ObjectiveLineTest {
                 .run(() -> {
                     try {
                         HandbookChaptersOneToFiveTest.foundCharter(helper, server, founder);
+                        Charter charter = Charters.charterOfOrThrow(
+                                        server, founder.player().getUUID())
+                                .orElseThrow();
+                        HandbookProgressData progress = HandbookProgressData.get(server);
+                        sampleDone(server, charter, progress);
+                        progress.complete(charter.id(), step("back_online/power_town"));
                         expect(helper, server, founder, "mole.get", null, "a lit town");
                     } finally {
                         founder.leave();
