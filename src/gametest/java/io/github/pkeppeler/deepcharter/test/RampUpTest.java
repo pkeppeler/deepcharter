@@ -55,8 +55,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #2199: each player's first pod, dig, sale, upgrade and dive are timed once, at their own play time,
- * through the game's own events, and {@code /deepcharter rampup} prints them.
+ * Server GameTests for #2199: each player's first pod, dig, sale, upgrade and dive are timed once, at their own play
+ * time, through the game's own events, and {@code /deepcharter rampup} prints them.
  */
 public class RampUpTest {
     private static final int Z = 3000;
@@ -195,8 +195,8 @@ public class RampUpTest {
     }
 
     /**
-     * Two players sell and buy at real terminals. Each mark keeps its first time through a second sale, a relog and nothing
-     * of one player's reaches the other.
+     * Two players sell and buy at real terminals. Each mark keeps its first time through a second sale, a relog and
+     * nothing of one player's reaches the other.
      */
     @GameTest
     public void salesAndUpgradesAreTimedOnceForEachPlayerAndSurviveARelog(GameTestHelper helper) {

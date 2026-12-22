@@ -10,8 +10,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * {@code /deepcharter rampup}, an operator command: one row for each player who has joined the world, online or not, with the
- * play time of each {@link RampUpMark} and whether their first dive is over the target.
+ * {@code /deepcharter rampup}, an operator command: one row for each player who has joined the world, online or not,
+ * with the play time of each {@link RampUpMark} and whether their first dive is over the target.
  */
 public final class RampUpCommands {
     private static final String KEY = "deepcharter.rampup.";

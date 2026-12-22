@@ -20,9 +20,10 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Records each {@link RampUpMark} once for each player, at their own play time, and writes it to the server log. The time is
- * vanilla's play-time statistic of this world: it stops while they are offline and survives death, relogging and restarts.
- * It listens to the events of the features that own each deed, so no feature calls this one. Nothing here is sent to a client.
+ * Records each {@link RampUpMark} once for each player, at their own play time, and writes it to the server log. The
+ * time is vanilla's play-time statistic of this world: it stops while they are offline and survives death, relogging
+ * and restarts. It listens to the events of the features that own each deed, so no feature calls this one. Nothing
+ * here is sent to a client.
  *
  * <p>Every callback is on a gameplay path, so none of them throws: unreadable saved data is logged once and skipped.
  */
@@ -114,8 +115,8 @@ public final class RampUp {
     }
 
     /**
-     * The player's row with their name and play time of now, not yet saved. A player with no row who has already played here
-     * did so before anything timed them, so their new row is not measured.
+     * The player's row with their name and play time of now, not yet saved. A player with no row who has already
+     * played here did so before anything timed them, so their new row is not measured.
      */
     private static RampUpData.Entry current(RampUpData data, ServerPlayer player) {
         long played = playTime(player);

@@ -19,9 +19,11 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * The opening times of every player who has joined, saved with the world so that the command can list those who are offline.
+ * The opening times of every player who has joined, saved with the world so that the command can list those who are
+ * offline.
  *
- * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back unchanged (ADR 0007).
+ * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back
+ * unchanged (ADR 0007).
  */
 public final class RampUpData extends SavedData {
     public static final int VERSION = 1;
@@ -39,8 +41,8 @@ public final class RampUpData extends SavedData {
      * One player.
      *
      * @param name     the name they last joined with
-     * @param measured false for a player who had already played in this world when they were first seen: they may have taken
-     *                 steps nobody timed, so none of theirs is ever timed
+     * @param measured false for a player who had already played in this world when they were first seen: they may
+     *                 have taken steps nobody timed, so none of theirs is ever timed
      * @param played   their play time when they were last seen leaving or reaching a mark, in ticks
      * @param marks    the play time, in ticks, at which each mark was first reached
      */
@@ -79,7 +81,9 @@ public final class RampUpData extends SavedData {
         return server.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    /** False (logged once) when the saved data is of a version this build cannot read: every other method then throws. */
+    /**
+     * False (logged once) when the saved data is of a version this build cannot read: every other method then throws.
+     */
     public boolean isReadable() {
         return state.isReadable();
     }
