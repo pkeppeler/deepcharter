@@ -33,14 +33,14 @@ Pillars, ranked. The higher one wins a conflict.
 
 - **Surface:** our own regolith plains, craters and terraced mesas, under a sky held at deep night, with the fog kept far (#1606, [art direction](design/art-direction.md), [ADR 0120](adr/0120-the-surface-sky-is-held-at-the-deep-night-with-the-dusks-fog-distances.md)). It is dry and bare: no sea, no grass, no trees, no animals, within the tall-world limits of [ADR 0029](adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md). No monster lives on it, vanilla or ours: the colony's emptiness is the dread ([CREATURES.md](CREATURES.md#surface), decided in the creatures session on 2026-11-21, which replaced the plan to reskin the vanilla night monsters). The surface has no ore and no vanilla ore is promised near it: early metal is salvage (see Bootstrap in section 4, [ADR 0047](adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)), and the first ores are the layers'. The only life on it is pale fungal stalks on crater floors and in patches among the salvage crates (#855). No villages or settlements besides the colony. No Nether or End; the depths replace them.
 - **Never called Mars:** the world may look like Mars, but the game never calls it Mars (lore guardrail).
-- **Colony:** one derelict mining colony per world, at spawn, named Prosperity. The contract terminal works from the start. Today its other terminals are repaired with crafted parts, once per world: when any charter fixes one, every charter can use it.
-- **The dark town, planned (#2198):** every Company lamp and floodlight is out and the terminals are dead. The chapel candle is the only light in town, and the Continuity Office is always on. There are two contract terminals with the same job: the road head's is lit from the start, and the town's is dark with the rest and comes on with the gate. Until the road exists (#2200), the town's is the lit one. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate and starts the pump, ore processor, upgrade terminal, repair station and hangar.
+- **Colony:** one derelict mining colony per world, at spawn, named Prosperity. One gate fuse, put in once per world, starts its other terminals for every charter (below).
+- **The dark town** ([ADR 0204](adr/0204-one-fuse-powers-the-town.md)): every Company lamp, floodlight, lit sign and glowing panel is out and the terminals are dead. The chapel candle is the only light in town, and the Continuity Office is always on. There are two contract terminals with the same job: the road head's is lit from the start, and the town's is dark with the rest and comes on with the gate. Until the road exists (#2200), the town's is the lit one. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate over a few seconds and starts the pump, ore processor, upgrade terminal, repair station and hangar, for every charter. Until the road exists the fuse lies in a box beside the breaker, which gives another to anyone who carries none while the power is off.
 - **The Haul Road, planned (#2200):** the west road runs on from the colony to a road head, far enough out that the town is a dark shape on the horizon. Its stops, in order: the road head with the lit contract terminal; a broken-down hauler with a lamp, a fuel can and the gate fuse; a dead dig site with the motor pool (a row of parked Moles) and an old shaft over a visible vein. Lamps light one by one ahead of a player who has signed on. The stops hint that everyone left at once: lunches laid out, lamps left behind. No bodies and no explanation.
 - **Buildings wake by fuse, planned (#2205):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power.** No fuse found in the dig locks repairs, restores, the tug, respawn or food. The gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place.
 
 | Depth | Building | What it gives |
 |-------|----------|---------------|
-| The gate (#2198) | Pump, ore processor, upgrade terminal, repair station, hangar | The core loop |
+| The gate | Pump, ore processor, upgrade terminal, repair station, hangar | The core loop |
 | Middle of layer 1 (#2205) | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
 | Bottom of layer 1, where lava starts (#2206) | The Brickworks | Slag bricks and crate pressing, on the ore processor's screen |
 | Top of layer 2 (#2207) | Personnel Office | Repeatable work orders (on the ore processor's screen), the records board |
@@ -138,14 +138,14 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 
 Today's opening, which the plan above replaces. The salvage, stalks and crafting stay for tools, building and outposts.
 
-- Start from the colony's salvage and fungal "wood". This replaces "start like normal Minecraft" on the user's art direction ([art direction](design/art-direction.md) section 11, decided with the user on 2026-10-08, issue #225, PR #234; built in [#245](https://github.com/pkeppeler/deepcharter/issues/245)). Salvage crates supply wood, cloth and scrap (scrap iron and scrap copper, melted in a furnace) and redstone. They are littered round the colony within a set block radius, not only at it (none stand on the pad or its margin): the radius is one number, `min_inclusive` and `max_exclusive` of `data/deepcharter/worldgen/density_function/surface/yard.json`: a ring from 100 to 160 blocks, which starts past the colony's pad and its graded margin. Hardy alien fungal stalks on crater floors, in patches among the crates, and in the caves of layer 1, are gatherable stand-ins for trees: a stalk presses into four planks, burns, and chars to charcoal. A new player reaches tools, a light and the first terminal repair with no tree and no ore.
+- Start from the colony's salvage and fungal "wood". This replaces "start like normal Minecraft" on the user's art direction ([art direction](design/art-direction.md) section 11, decided with the user on 2026-10-08, issue #225, PR #234; built in [#245](https://github.com/pkeppeler/deepcharter/issues/245)). Salvage crates supply wood, cloth and scrap (scrap iron and scrap copper, melted in a furnace) and redstone. They are littered round the colony within a set block radius, not only at it (none stand on the pad or its margin): the radius is one number, `min_inclusive` and `max_exclusive` of `data/deepcharter/worldgen/density_function/surface/yard.json`: a ring from 100 to 160 blocks, which starts past the colony's pad and its graded margin. Hardy alien fungal stalks on crater floors, in patches among the crates, and in the caves of layer 1, are gatherable stand-ins for trees: a stalk presses into four planks, burns, and chars to charcoal. A new player reaches tools and a light with no tree and no ore.
 - The first scanner is bought, not crafted: the first haul pays for tier 1 at the upgrade terminal (section 7, Scanner; [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md)). The handbook asks for it in chapter 6, Seeing Below.
-- Today, repair the colony's terminals one by one (fuel pump, then ore processor, then upgrade terminal, and so on). Each is a crafting goal; the employer gets in touch as they come back online. Planned (#2198): one gate fuse replaces this.
+- Bring the town back with one fuse (section 3): the pump, ore processor, upgrade terminal, repair station and hangar start together, and the employer gets in touch. Nothing is crafted for it. A Mole runs on the fuel it was issued, or on solid fuel, until then.
 - Each player is issued a Mole, free, in the colony hangar (#2196; section 7, Getting more pods). The first one issued in a world is the hangar's derelict, MOLE-0001.
 
 ### Economy
 
-Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The terminals' repair still comes before it until #2198 lands. Crafting remains for tools, building and outposts.
+Progression is money: sell ore at terminals, buy pod upgrades. The first haul buys a scanner (#2195). The fuse comes before it (#2198). Crafting remains for tools, building and outposts.
 
 - **Debt:** a charter that cannot pay for a tug or a Mole restore takes it on debt, and every write-off goes on debt. Half of every sale pays the debt until it is clear, and the terminals and the sidebar show it. The tug is always sold on debt, whatever is owed. Nothing else is. The last member of a charter that owes cannot leave it.
 
@@ -170,7 +170,7 @@ The **Employee Handbook** is a company-issued onboarding manual.
 ### Chapters
 
 1. Bootstrap crafting
-2. Repairing the colony terminals one by one
+2. Powering the town with the gate fuse
 3. Repairing the Mole
 4. Fuel, driving, flying and drilling
 5. Selling and upgrading
@@ -308,7 +308,7 @@ The original's rules, in 3D.
 ### Fuel and stranded
 
 - Fuel is the clock. It drains even idle while anyone is aboard, faster while moving and drilling. A parked pod with nobody aboard burns none. A beep warns when low.
-- Early fuel is crafted (coal, charcoal, biofuel). Later it is bought at the pump.
+- Fuel is bought at the pump, which starts with the gate fuse. Coal, charcoal and biofuel held to a pod work anywhere.
 - Running dry leaves the pod stranded: powered off and dark until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home.
 - No one else rescues a stranded pod, for free or for a fee. Not getting stranded is the player's job, and the game guarantees no way out ([ADR 0104](adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md), user decisions of 2026-11-25 and 2026-11-26).
 
@@ -425,7 +425,7 @@ Original lore with the original game's shape (a cheerful employer, vanishing min
 
 | Act | Layers | Beats |
 |-----|--------|-------|
-| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you repair Prosperity (planned, #2198: while you bring it back with fuses); the first garbled relays; something moving in the dark. |
+| 1 | 1–2 | The employer's cheerful Personnel pays bonuses while you bring Prosperity back with fuses; the first garbled relays; something moving in the dark. |
 | 2 | 3–5 | Wrecks and relays of the vanished crews; the Employment Contract's fine print is unredacted; the Chairman's name echoes backwards in the Lattice. |
 | 3 | 6–7 | The Chairman takes over the charter's account: orders to turn back, every threat with a receipt; THE EYES. |
 | Finale | 8 | Head Office, the reveal, the two-phase boss and the choice. |
@@ -463,7 +463,7 @@ The walkable-interior prototype is dropped ([ADR 0004](adr/0004-pods-are-vehicle
 
 ### Vertical slice (for the friends)
 
-Surface, repairing the colony, the Mole, the onboarding handbook (implied by the handbook's scope), layers 1–2, terminals, the scanner, fuel and wreck rules, charters. About 5–10 hours of play.
+Surface, powering the colony, the Mole, the onboarding handbook (implied by the handbook's scope), layers 1–2, terminals, the scanner, fuel and wreck rules, charters. About 5–10 hours of play.
 
 ## 17. Dev tooling
 

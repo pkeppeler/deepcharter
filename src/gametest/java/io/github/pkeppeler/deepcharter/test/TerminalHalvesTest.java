@@ -1,14 +1,15 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #857: a terminal is two blocks high, like a door. A player places both halves or neither, breaking either
  * half in creative takes both and drops nothing, the block entity lives in the lower half, using either half opens the terminal,
- * and the lit screen follows the type's repair on both halves.
+ * and the lit screen follows the town's power on both halves.
  */
 public class TerminalHalvesTest {
     private static final List<String> OPENED = new ArrayList<>();
@@ -169,7 +170,7 @@ public class TerminalHalvesTest {
     @GameTest
     public void usingEitherHalfOpensTheTerminal(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "halves-user");
-        try {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
             BlockPos lower = new BlockPos(1, 1, 1);
             placeBoth(helper, TerminalTypes.FUEL_PUMP, lower);
             BlockPos at = helper.absolutePos(lower);
@@ -191,33 +192,30 @@ public class TerminalHalvesTest {
                             up == 0 ? "lower" : "upper", OPENED);
                 }
             }
-        } finally {
-            mock.leave();
-        }
+        });
+        mock.leave();
         helper.succeed();
     }
 
     @GameTest
-    public void bothHalvesLightWhenTheirTypeIsRepaired(GameTestHelper helper) {
+    public void bothHalvesLightWhenTheTownHasPower(GameTestHelper helper) {
         BlockPos lower = new BlockPos(1, 1, 1);
         placeBoth(helper, TerminalTypes.FUEL_PUMP, lower);
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, new RepairState(), () -> {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, new TownPower(), () -> {
             BlockPos at = helper.absolutePos(lower);
             TerminalActivity.sync(helper.getLevel(), at);
             for (int up = 0; up <= 1; up++) {
                 if (helper.getLevel().getBlockState(at.above(up)).getValue(TextureProperties.ACTIVE)) {
                     throw helper.assertionException(
-                            "an unrepaired pump should be dark in its %s half", up == 0 ? "lower" : "upper");
+                            "a pump with no power should be dark in its %s half", up == 0 ? "lower" : "upper");
                 }
             }
-            for (var part : TerminalTypes.FUEL_PUMP.parts()) {
-                RepairState.get(helper.getLevel().getServer()).insert(TerminalTypes.FUEL_PUMP, part);
-            }
+            WorldData.replace(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on());
             TerminalActivity.sync(helper.getLevel(), at.above());
             for (int up = 0; up <= 1; up++) {
                 if (!helper.getLevel().getBlockState(at.above(up)).getValue(TextureProperties.ACTIVE)) {
                     throw helper.assertionException(
-                            "a repaired pump should be lit in its %s half", up == 0 ? "lower" : "upper");
+                            "a pump with power should be lit in its %s half", up == 0 ? "lower" : "upper");
                 }
             }
         });

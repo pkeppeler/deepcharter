@@ -25,10 +25,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
@@ -37,6 +37,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
@@ -69,9 +70,10 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for #77: the derelict Mole in the hangar, which is the first Mole issued (#2196), and the restore of
  * a wreck. {@link MoleSlotTest} has the one-Mole rule.
  *
- * <p>The hangar data, the repair state and the serials are one each per world. A test that changes them swaps in fresh ones for
- * its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its work inside one
- * tick after the hangar's chunk ticks, so no two of them overlap. A test discards every pod it made, and none of the world's.
+ * <p>The hangar data, the town's power and the serials are one each per world. A test that changes them swaps in fresh
+ * ones for its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its
+ * work inside one tick after the hangar's chunk ticks, so no two of them overlap. A test discards every pod it made,
+ * and none of the world's.
  */
 public class FoundingMoleHangarTest {
     /** Ticks after the hangar's chunk ticks within which the derelict Mole's entities must load. */
@@ -148,12 +150,15 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard));
     }
 
-    /** Runs {@code body} with a fresh hangar record, repair state and serials, and puts the world's own back after. */
+    /**
+     * Runs {@code body} with a fresh hangar record, a powered town (the console needs it) and fresh serials, and puts
+     * the world's own back after.
+     */
     static void withFreshWorld(GameTestHelper helper, Runnable body) {
         MinecraftServer server = server(helper);
         WorldData.swap(server)
                 .with(HangarData.TYPE, new HangarData())
-                .with(RepairState.TYPE, new RepairState())
+                .with(TownPower.TYPE, TownPowers.on())
                 .with(Serials.TYPE, new Serials())
                 .run(body);
     }
@@ -336,7 +341,12 @@ public class FoundingMoleHangarTest {
 
                     // The colony was built once, so it is not built again: the event fires again only here.
                     ColonySite.Placed placed = Colony.placed(server).orElseThrow();
-                    ColonyEvents.BUILT.invoker().onBuilt(server, placed);
+                    // Fired in the dark, as the world is: a powered town would be drawn lit and left so.
+                    WorldData.with(
+                            server,
+                            TownPower.TYPE,
+                            new TownPower(),
+                            () -> ColonyEvents.BUILT.invoker().onBuilt(server, placed));
                     expect(
                             helper,
                             podsInTheHangar(helper).size() == pods
@@ -742,7 +752,12 @@ public class FoundingMoleHangarTest {
                             helper,
                             server.overworld().getBlockState(hangarConsole).is(HangarTerminal.TYPE.block()),
                             "the console is placed although the hangar data is unreadable");
-                    ColonyEvents.BUILT.invoker().onBuilt(server, placed);
+                    // Fired in the dark, as the world is: a powered town would be drawn lit and left so.
+                    WorldData.with(
+                            server,
+                            TownPower.TYPE,
+                            new TownPower(),
+                            () -> ColonyEvents.BUILT.invoker().onBuilt(server, placed));
                     expect(helper, !MoleIssue.issue(server, player.player()), "nothing is issued");
                     expectRefused(
                             helper,

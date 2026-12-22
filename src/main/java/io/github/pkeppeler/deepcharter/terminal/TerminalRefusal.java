@@ -12,18 +12,10 @@ public enum TerminalRefusal {
     /** A seated player asked for a terminal and none is within reach of their pod. */
     NONE_IN_REACH,
     NOT_ON_A_CHARTER,
-    /** An action that needs a working terminal, at one that is not repaired yet. */
-    UNREPAIRED,
-    /** A part for a terminal whose predecessor in the repair order is not repaired yet. */
-    PREREQUISITE_UNREPAIRED,
-    ALREADY_REPAIRED,
-    NOT_A_PART,
-    /** A part of this terminal, put into another part's slot. */
-    WRONG_SLOT,
-    ALREADY_INSERTED,
-    MISSING_PART,
+    /** A terminal that needs the town's power, before the fuse is in. */
+    NO_POWER,
     NO_SUCH_ACTION,
-    /** The world's saved repair data is of a version this build cannot read, so no terminal that needs repair state works. */
+    /** The world's saved power data is of a version this build cannot read, so no terminal that needs power works. */
     STATE_UNREADABLE,
     /** The action's own handler refused: the player was told why. */
     ACTION_REFUSED;

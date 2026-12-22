@@ -269,7 +269,7 @@ public final class Hangar {
     }
 
     /**
-     * Places the console on every build, since a rebuild clears the pad (its repair lives in {@code RepairState}), and the
+     * Places the console on every build, since a rebuild clears the pad (its power lives in {@code TownPower}), and the
      * derelict Mole once. A colony built before the hangar existed is not given one.
      */
     public static void onBuilt(MinecraftServer server, ColonySite.Placed colony) {

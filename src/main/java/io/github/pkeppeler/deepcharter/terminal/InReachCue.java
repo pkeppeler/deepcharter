@@ -26,13 +26,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Says where to stop (#1880). The moment a pod comes to rest, everyone seated in it reads on the action bar which
  * terminals they can open from the seat ({@link SeatedTerminals#openable}), named left to right as the pilot sees them.
- * On the service apron's stop line that names the pump, the processor and the repair station at once, with the confirm
- * tone ({@link TerminalEvents#IN_REACH}), so a first-time pilot knows they are parked right without trying one; the
- * brass stop line is hard to see from the apron's mouth.
+ * On the service apron's stop line that names the pump, the processor, the upgrade terminal and the repair station at
+ * once, with the confirm tone ({@link TerminalEvents#IN_REACH}), so a first-time pilot knows they are parked right
+ * without trying one; the brass stop line is hard to see from the apron's mouth.
  *
  * <p>A stop short of that reads as short: when a terminal the pilot can see stands near but out of reach, the line
  * names it after the ones in reach, to drive closer to, and no tone plays. The first cue after a player joins also
- * says, in chat, how to open one.
+ * says, in chat, how to open one. A terminal with no power is never named: with nothing in reach that runs, the line
+ * says where the fuse goes, with no tone.
  *
  * <p>A cue is not repeated while the pod stays near where it was given and the same terminals are in reach and near, so
  * a pilot nudging the pod in the bay is not told again. Leaving the seat forgets it, so sitting back down cues again.
@@ -59,8 +60,8 @@ public final class InReachCue {
     private static final Set<UUID> TOLD = new HashSet<>();
 
     /** The terminals a cue named: those in reach, and those near but out of it. */
-    private record Named(Set<BlockPos> inReach, Set<BlockPos> closer) {
-        static final Named NONE = new Named(Set.of(), Set.of());
+    private record Named(Set<BlockPos> inReach, Set<BlockPos> closer, Set<BlockPos> dead) {
+        static final Named NONE = new Named(Set.of(), Set.of(), Set.of());
     }
 
     private static final class Seated {
@@ -128,15 +129,31 @@ public final class InReachCue {
         if (inReach.isEmpty()) {
             return;
         }
-        List<BlockPos> closer = closer(player, pod);
-        Named found = new Named(Set.copyOf(inReach), Set.copyOf(closer));
+        List<BlockPos> serving = serving(player, inReach);
+        List<BlockPos> closer = serving.isEmpty() ? List.of() : serving(player, closer(player, pod));
+        Named found = serving.isEmpty()
+                ? new Named(Set.of(), Set.of(), Set.copyOf(inReach))
+                : new Named(Set.copyOf(serving), Set.copyOf(closer), Set.of());
         seated.done = true;
         if (found.equals(seated.cued)) {
             return;
         }
         seated.cued = found;
         seated.cuedAt = now;
-        cue(player, pod, inReach, closer);
+        if (serving.isEmpty()) {
+            // action-bar: deepcharter.terminal.refusal.no_power
+            player.sendOverlayMessage(TerminalRefusal.NO_POWER.message());
+        } else {
+            cue(player, pod, serving, closer);
+        }
+    }
+
+    /** The terminals of {@code positions} that run now: a dead one is not named as one to use. */
+    private static List<BlockPos> serving(ServerPlayer player, List<BlockPos> positions) {
+        return positions.stream()
+                .filter(pos -> player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                        && Terminals.canServe(player.level().getServer(), terminal.type()))
+                .toList();
     }
 
     /**

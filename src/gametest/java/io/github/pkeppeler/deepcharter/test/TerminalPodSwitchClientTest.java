@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -20,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -136,7 +136,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
     }
 
     /**
-     * On the server: a charter with $20, a repaired pump two blocks east of the player, a repair station north, an
+     * On the server: a charter with $20, a powered pump two blocks east of the player, a repair station north, an
      * upgrade terminal south and an ore processor north-east, and two of its pods parked west, the nearer with 2
      * litres and the farther with 8.
      */
@@ -150,7 +150,6 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                 .id();
         require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
         BlockPos at = player.blockPosition();
-        // In the order of the repair chain: a terminal takes its parts only once the one before it is repaired.
         BlockPos pump = terminal(server, TerminalTypes.FUEL_PUMP, at.relative(Direction.EAST, 2));
         BlockPos processor = terminal(
                 server,
@@ -163,10 +162,9 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         return new Scene(pump, station, upgrade, processor, name(near), name(far));
     }
 
-    /** Places a repaired terminal of {@code type} at {@code pos}. */
+    /** Places a terminal of {@code type} at {@code pos}, with the town powered. */
     private static BlockPos terminal(MinecraftServer server, TerminalType type, BlockPos pos) {
-        RepairState repairs = RepairState.get(server);
-        type.parts().forEach(part -> repairs.insert(type, part));
+        TownPowers.switchOn(server);
         server.overworld().setBlock(pos, type.block().defaultBlockState(), 3);
         return pos;
     }

@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -19,6 +18,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -42,8 +42,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.HandbookChaptersOneToFiveTest;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
@@ -58,7 +56,6 @@ import io.github.pkeppeler.deepcharter.test.support.M2SliceEndState;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
-import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -101,8 +98,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -242,7 +237,7 @@ public class M2SliceScenario extends EvidenceScenario {
             List<Runnable> beats = List.of(
                     this::foundTheCharter,
                     this::starterItems,
-                    this::repairColonyTerminals,
+                    this::powerTheTown,
                     this::repairFoundingMole,
                     this::refuel,
                     this::boardAndDrillDown,
@@ -327,36 +322,24 @@ public class M2SliceScenario extends EvidenceScenario {
             readHandbook("welcome", "03-handbook-chapter-1-welcome");
         }
 
-        private void repairColonyTerminals() {
-            say("3. Handbook chapter 2. SHORTCUT: the parts are handed over, not crafted. They go in through the"
-                    + " real terminal screens.");
+        private void powerTheTown() {
+            say("3. Handbook chapter 2. SHORTCUT: the gate fuse goes into the breaker from the server. Every core"
+                    + " terminal comes on.");
+            BlockPos breaker = onServer(server ->
+                    TownLights.breaker(server).orElseThrow(() -> new AssertionError("the colony has no breaker")));
+            stand(Vec3.atBottomCenterOf(breaker.north(4)), Vec3.atCenterOf(breaker));
+            ctx.waitTicks(40);
+            snap(HOLD_FRAMES);
+            still("04-town-dark");
             onServer(server -> {
-                ServerPlayer real = real(server);
-                for (TerminalType type : List.of(
-                        TerminalTypes.FUEL_PUMP,
-                        TerminalTypes.ORE_PROCESSOR,
-                        TerminalTypes.UPGRADE_TERMINAL,
-                        TerminalTypes.REPAIR_STATION)) {
-                    type.parts().forEach(part -> stash(real, new ItemStack(part)));
+                if (!Terminals.powerOn(real(server))) {
+                    throw new AssertionError("the power should go on");
                 }
                 return null;
             });
-            repairTerminal(TerminalTypes.FUEL_PUMP, ColonyAnchor.FUEL_PUMP, FuelPumpScreen.class, "04-pump-repaired");
-            repairTerminal(
-                    TerminalTypes.ORE_PROCESSOR,
-                    ColonyAnchor.ORE_PROCESSOR,
-                    OreProcessorScreen.class,
-                    "05-ore-processor-repaired");
-            repairTerminal(
-                    TerminalTypes.UPGRADE_TERMINAL,
-                    ColonyAnchor.UPGRADE_TERMINAL,
-                    UpgradeScreen.class,
-                    "06-upgrade-terminal-repaired");
-            repairTerminal(
-                    TerminalTypes.REPAIR_STATION,
-                    ColonyAnchor.REPAIR_STATION,
-                    RepairStationScreen.class,
-                    "07-repair-station-repaired");
+            ctx.waitTicks(onServer(TownLights::lightingTicks) + 20);
+            snap(HOLD_FRAMES);
+            still("05-town-powered");
             awaitServer(server -> chapterDone(server, "back_online"));
             readHandbook("back_online", "08-handbook-chapter-2-back-online");
         }
@@ -1395,35 +1378,6 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         // ---------------------------------------------------------------- UI helpers
-
-        private void repairTerminal(
-                TerminalType type, ColonyAnchor anchor, Class<? extends Screen> online, String name) {
-            BlockPos pos = TestColony.anchor(site.colony(), anchor);
-            // Two blocks out from the side the terminal faces, its screen in view (the apron's three face it, #1435).
-            Direction facing = onServer(
-                    server -> server.overworld().getBlockState(pos).getValue(BlockStateProperties.HORIZONTAL_FACING));
-            openTerminal(
-                    Vec3.atBottomCenterOf(pos).add(facing.getStepX() * 2, 0, facing.getStepZ() * 2),
-                    pos,
-                    RepairScreen.class);
-            snap(HOLD_FRAMES);
-            insertParts(type.parts());
-            ClientWait.screen(ctx, online);
-            snap(HOLD_FRAMES);
-            still(name);
-            ctx.setScreen(() -> null);
-        }
-
-        /** Shift-clicks each of {@code parts} from the inventory into its slot of the open repair screen. */
-        private void insertParts(List<Item> parts) {
-            RepairScreen screen = ctx.computeOnClient(client -> ClientSession.screen(client, RepairScreen.class));
-            for (Item part : parts) {
-                Slot held = ctx.computeOnClient(client -> SlotClicks.inventorySlot(screen.getMenu(), part));
-                SlotClicks.shiftClick(ctx, screen, held);
-                ctx.waitTicks(8);
-                snap(2);
-            }
-        }
 
         /** Opens the handbook at the chapter's directives, takes a still, and closes it. */
         private void readHandbook(String chapter, String still) {

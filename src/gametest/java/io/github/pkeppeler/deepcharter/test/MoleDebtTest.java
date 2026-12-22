@@ -44,9 +44,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -653,9 +651,6 @@ public class MoleDebtTest {
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     MinecraftServer server = server(helper);
-                    for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                        type.parts().forEach(part -> RepairState.get(server).insert(type, part));
-                    }
                     MockPlayer seller = member(helper, "Debtor");
                     console(helper, seller);
                     BlockPos processor = helper.absolutePos(new BlockPos(1, 2, 1));

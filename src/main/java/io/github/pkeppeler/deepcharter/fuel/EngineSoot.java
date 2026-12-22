@@ -176,7 +176,7 @@ public final class EngineSoot {
     /**
      * Server only: whether the pod may not launch. It is limp at the colony, where the drill stops with a line until
      * the engine is serviced or scraped, and only while the colony's repair station can act ({@link
-     * Terminals#canServe}): both ways out are its actions, so before it is repaired, or when its repair state or the
+     * Terminals#canServe}): both ways out are its actions, so while it has no power, or when the saved power or the
      * charters cannot be read, a limp pod launches, slow and thirsty (ADR 0097). Below the surface a limp pod drills,
      * drives and climbs as it can.
      */
@@ -321,7 +321,7 @@ public final class EngineSoot {
 
     /**
      * The service {@code account} dollars buy now: empty for a clean engine, or when the account cannot pay for a
-     * litre. Either side: the repair screen shows it from the synced soot and the charter's balance.
+     * litre. Either side: the repair station's screen shows it from the synced soot and the charter's balance.
      */
     public static Optional<ServiceQuote> quote(PodEntity pod, long account) {
         float soot = soot(pod);

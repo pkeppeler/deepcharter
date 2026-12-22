@@ -13,17 +13,18 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.SeatedTerminalPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -31,8 +32,15 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -40,6 +48,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -70,6 +79,7 @@ public class ServiceApronTest {
     private static final String PUMP = "deepcharter.terminal.short.fuel_pump";
     private static final String PROCESSOR = "deepcharter.terminal.short.ore_processor";
     private static final String STATION = "deepcharter.terminal.short.repair_station";
+    private static final String UPGRADE = "deepcharter.terminal.short.upgrade_terminal";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
 
     /** A service terminal of the apron and where the colony stands it. */
@@ -128,6 +138,8 @@ public class ServiceApronTest {
             arrival.set(pod);
         });
 
+        // The cue reads the world's power from its end-of-tick listener, and this test has a batch of its own.
+        TownPowers.forListeners(server, MAX_TICKS);
         Phase[] phase = {Phase.MOUTH};
         Vec3[] last = {street};
         int[] still = {0};
@@ -171,6 +183,9 @@ public class ServiceApronTest {
                                 List.of(
                                         new Service(TerminalTypes.FUEL_PUMP, pump),
                                         new Service(TerminalTypes.ORE_PROCESSOR, processor),
+                                        new Service(
+                                                TerminalTypes.UPGRADE_TERMINAL,
+                                                TestColony.anchor(colony, ColonyAnchor.UPGRADE_TERMINAL)),
                                         new Service(TerminalTypes.REPAIR_STATION, station)));
                         phase[0] = Phase.CUED;
                     }
@@ -196,6 +211,9 @@ public class ServiceApronTest {
                                 pilot.chatMessages());
                         pod.ejectPassengers();
                         pod.discard();
+                        TownPowers.forListeners(server, 0);
+                        // A chunk that loaded on a powered tick was drawn lit.
+                        TownLights.draw(server, TownPower.get(server));
                         helper.succeed();
                     }
                 }
@@ -206,8 +224,7 @@ public class ServiceApronTest {
 
     /**
      * The parked Mole stops short of the processor, inside the lane, counts as parked at each service terminal and is
-     * within the seat's reach of each, and its pilot opens each one by facing it, on one tick, with the colony's
-     * terminals repaired for that tick only.
+     * within the seat's reach of each, and its pilot opens each one by facing it, on one tick.
      */
     private static void parked(
             GameTestHelper helper, MockPlayer pilot, PodEntity pod, BlockPos processor, List<Service> services) {
@@ -234,15 +251,7 @@ public class ServiceApronTest {
                     pos,
                     box);
         }
-        RepairState repaired = new RepairState();
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            type.parts().forEach(part -> repaired.insert(type, part));
-        }
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired, () -> {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> {
             for (Service service : services) {
                 TerminalType type = service.type();
                 BlockPos pos = service.pos();
@@ -265,7 +274,7 @@ public class ServiceApronTest {
     }
 
     /**
-     * Whether the cue of #1880 has come: the moment the Mole came to rest the action bar named the three service
+     * Whether the cue of #1880 has come: the moment the Mole came to rest the action bar named the four
      * terminals left to right as the pilot sees them, the confirm tone played, and chat said how to open one. False
      * until the action bar line arrives; the chat and the tone lag it by a tick.
      */
@@ -279,20 +288,22 @@ public class ServiceApronTest {
         List<List<String>> names = names(lines.getFirst());
         expect(
                 helper,
-                names.equals(List.of(List.of(PUMP, PROCESSOR, STATION))),
-                "the cue should name the pump, the processor and the repair station left to right, named %s",
+                names.equals(List.of(List.of(PUMP, PROCESSOR, UPGRADE, STATION))),
+                "the cue should name the apron's four terminals left to right, named %s",
                 names);
         expect(
                 helper,
                 pilot.soundsHeard().contains(DeepSound.UI_CONFIRM.event().location()),
                 "the cue should play the confirm tone, heard %s",
                 pilot.soundsHeard());
+        expectListed(helper, lines.getFirst());
         return true;
     }
 
     /**
      * Whether the Mole, at rest on the road at the apron's mouth, has been told it stopped short: the pump and the
-     * repair station are in reach, the processor at the back is the one to drive closer to, and no confirm tone played.
+     * repair station are in reach, the processor and the upgrade terminal at the
+     * back are the ones to drive closer to, and no confirm tone played.
      * Chat says how to open a terminal, since this is the first cue. False until the line arrives.
      */
     private static boolean atTheMouth(GameTestHelper helper, MockPlayer pilot) {
@@ -305,8 +316,8 @@ public class ServiceApronTest {
         List<List<String>> names = names(lines.getFirst());
         expect(
                 helper,
-                names.equals(List.of(List.of(PUMP, STATION), List.of(PROCESSOR))),
-                "at the mouth the cue should name the pump and the station in reach and the processor closer, named %s",
+                names.equals(List.of(List.of(PUMP, STATION), List.of(PROCESSOR, UPGRADE))),
+                "at the mouth the cue should name the pump and the station in reach and the two at the back closer, named %s",
                 names);
         expect(
                 helper,
@@ -317,6 +328,34 @@ public class ServiceApronTest {
                 pilot.actionBarMessages(),
                 pilot.soundsHeard());
         return true;
+    }
+
+    /**
+     * The client's width check takes the widest arguments from action-bar-lines.txt, so the list must hold this cue,
+     * the widest the game builds: every terminal of the apron.
+     */
+    private static void expectListed(GameTestHelper helper, Component cue) {
+        String built = ((TranslatableContents) cue.getContents()).getArgs()[0] instanceof Component names
+                ? names.getString()
+                : "";
+        String listed;
+        try (InputStream lines = ServiceApronTest.class.getResourceAsStream("/action-bar-lines.txt")) {
+            listed = new String(Objects.requireNonNull(lines).readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> line.startsWith(IN_REACH + " "))
+                    .map(line -> line.substring(IN_REACH.length()).strip())
+                    .findFirst()
+                    .orElse("");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        expect(
+                helper,
+                Set.of(built.split(", ")).equals(Set.of(listed.split(", "))),
+                "action-bar-lines.txt lists %s for %s, the apron's cue is %s",
+                listed,
+                IN_REACH,
+                built);
     }
 
     private static List<Opened> openedBy(MockPlayer pilot) {

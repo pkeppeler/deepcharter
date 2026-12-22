@@ -7,10 +7,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The scene of the outpost's client tests and evidence scenarios (#320): the bottom of a shaft at the floor of a layer
  * that takes the kit (layer 1's unless a caller names another), in the world's first player's charter, with the
- * colony's pump and processor repaired, and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
+ * town powered, and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
  */
 public final class OutpostScene {
     private static final int X = 6200;
@@ -58,7 +54,7 @@ public final class OutpostScene {
 
     /**
      * Stages the shaft bottom at the floor of {@code layer} and puts the first player at it, a charter founded, the
-     * terminals repaired and the kit in hand.
+     * town powered and the kit in hand.
      */
     public static Scene stage(MinecraftServer server, int layer) {
         ServerLevel one = TestLayers.level(server, layer);
@@ -83,10 +79,7 @@ public final class OutpostScene {
         if (Charters.deposit(server, charter, START_BALANCE).isPresent()) {
             throw new AssertionError("the deposit should succeed");
         }
-        RepairState repairs = RepairState.get(server);
-        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-            type.parts().forEach(part -> repairs.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         player.teleportTo(one, floor.getX() + 1.0, floor.getY() + 1, floor.getZ() + 1.0, Set.of(), 0f, 0f, true);
         player.getInventory().setItem(player.getInventory().getSelectedSlot(), new ItemStack(OutpostRegistry.KIT));
         return new Scene(layer, floor, charter);

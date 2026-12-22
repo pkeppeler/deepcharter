@@ -5,7 +5,7 @@ A kit block is one of a few kinds (cube, facing, pillar). Its textures are recip
 drawn by tools/textures/texgen.py into textures/block/colony/. The display-only pieces (the statue, sheave wheels, the trussed
 conveyor) are states of one block, colony_sculpture, which is never placed: block-display entities draw it, scaled and turned.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from models import Box, Model, cube_all
@@ -15,7 +15,7 @@ TEX = f"{NS}:block/colony/"
 FACINGS = {"north": 0, "east": 90, "south": 180, "west": 270}
 AXES = ("x", "y", "z")
 # The number of tile states of the enamel sign; KitSignBlock.TILES in Java. signs.py says what each tile shows.
-SIGN_TILES = 55
+SIGN_TILES = 60
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,8 @@ class KitBlock:
     blockstate: Callable[[], dict]
     models: Callable[[], dict[str, Model]]
     item_model: str
+    # The value a structure gets for a property it does not name.
+    defaults: dict[str, str] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -33,7 +35,7 @@ class KitBlock:
 
     def state(self, **props: str) -> tuple[str, dict[str, str]]:
         """A block state of this block, as a structure palette names it. Every property must be given and valid."""
-        given = {k: str(v) for k, v in props.items()}
+        given = {**self.defaults, **{k: str(v) for k, v in props.items()}}
         if set(given) != set(self.properties):
             raise ValueError(f"{self.name} has properties {sorted(self.properties)}, got {sorted(given)}")
         for key, value in given.items():
@@ -93,16 +95,16 @@ def pillar(name: str, english: str, build: Callable[[], Model]) -> KitBlock:
 
 # ---------------------------------------------------------------------------------------------------------------- shapes
 
-def framed_cube(front: str, glow: str | None = None, halo_colour: str | None = None) -> Model:
+def framed_cube(front: str, glow: str | None = None, halo_colour: str | None = None, lit: bool = True) -> Model:
     """A full block whose north face is front (with an optional glow layer over it, and an optional halo of a light colour in front
     of that) and whose other faces are side."""
     side = "riveted_plate"
     textures = {"front": tex(front), "side": tex(side), "particle": tex(side)}
     boxes = [Box((0, 0, 0), (16, 16, 16), {"north": "#front", "*": "#side"}, cull=True)]
-    if glow:
+    if glow and lit:
         textures["glow"] = tex(glow)
         boxes.append(Box((0, 0, -0.01), (16, 16, 0), {"north": "#glow"}, glow=True))
-    if halo_colour:
+    if halo_colour and lit:
         textures["halo"] = halo(halo_colour)
         boxes.append(halo_z(-0.8, (-4, 20), (-4, 20), both=False))
     return Model(textures, boxes)
@@ -227,39 +229,118 @@ def halo_z(z: float, x: tuple[float, float], y: tuple[float, float], both: bool 
     return Box((x[0], y[0], z), (x[1], y[1], z), faces, glow=True, full_uv=True)
 
 
-def wall_lamp() -> Model:
-    """A caged sodium lamp on an arm, fixed to the wall behind it (south) and facing north."""
-    t = {"iron": tex("lamp_iron"), "lit": tex("lamp_lit"), "particle": tex("lamp_iron"), "halo": halo("sodium")}
-    return Model(t, [
+def wall_lamp(lit: bool = True) -> Model:
+    """A caged sodium lamp on an arm, fixed to the wall behind it (south) and facing north. Out, its glass is dark iron and
+    nothing about it glows."""
+    t = {"iron": tex("lamp_iron"), "lit": tex("lamp_lit" if lit else "lamp_iron"), "particle": tex("lamp_iron")}
+    boxes = [
         Box((6, 4, 13), (10, 12, 16), {"*": "#iron"}),
         Box((7, 10, 6), (9, 11.5, 13), {"*": "#iron"}),
         Box((5, 6.5, 4), (11, 10, 9), {"*": "#iron"}),
-        Box((5.5, 3, 4.5), (10.5, 6.5, 8.5), {"*": "#lit", "up": None}, glow=True),
+        Box((5.5, 3, 4.5), (10.5, 6.5, 8.5), {"*": "#lit", "up": None}, glow=lit),
         Box((6.5, 2.5, 5.5), (9.5, 3, 7.5), {"*": "#iron"}),
-        halo_x((-7, 17), (-4, 20)),
-        halo_z(5, (-4, 20), (-7, 17)),
-    ], ambient_occlusion=False)
+    ]
+    if lit:
+        t["halo"] = halo("sodium")
+        boxes += [halo_x((-7, 17), (-4, 20)), halo_z(5, (-4, 20), (-7, 17))]
+    return Model(t, boxes, ambient_occlusion=False)
 
 
-def floodlight() -> Model:
+def floodlight(lit: bool = True) -> Model:
     """A floodlight box on a yoke, its lens tilted down to the north."""
-    t = {"iron": tex("lamp_iron"), "lens": tex("flood_lens"), "particle": tex("lamp_iron"), "halo": halo("sodium")}
-    return Model(t, [
+    t = {"iron": tex("lamp_iron"), "lens": tex("flood_lens" if lit else "lamp_iron"), "particle": tex("lamp_iron")}
+    boxes = [
         Box((7, 0, 9), (9, 6, 11), {"*": "#iron"}),
         Box((3, 5, 4), (13, 13, 12), {"*": "#iron"}, rotation=(-25, 0, 0), pivot=(8, 9, 8)),
-        Box((3.5, 5.5, 3.95), (12.5, 12.5, 4), {"north": "#lens"}, rotation=(-25, 0, 0), pivot=(8, 9, 8), glow=True),
-        halo_z(2.5, (-5, 21), (-3, 21)),
-        halo_x((-3, 21), (-8, 16)),
-    ], ambient_occlusion=False)
+        Box((3.5, 5.5, 3.95), (12.5, 12.5, 4), {"north": "#lens"}, rotation=(-25, 0, 0), pivot=(8, 9, 8), glow=lit),
+    ]
+    if lit:
+        t["halo"] = halo("sodium")
+        boxes += [halo_z(2.5, (-5, 21), (-3, 21)), halo_x((-3, 21), (-8, 16))]
+    return Model(t, boxes, ambient_occlusion=False)
 
 
-def sign_tile(index: int) -> Model:
+def lume_band() -> Model:
+    """Hazard paint with luminous chevrons on every side: it glows faintly of itself and gives no light, so the gate is
+    found in a town with no power."""
+    t = {"base": tex("hazard_band"), "glow": tex("lume_stripes"), "particle": tex("hazard_band")}
+    return Model(t, [Box((0, 0, 0), (16, 16, 16), {"*": "#base"}, cull=True),
+                     Box((-0.01, 0, -0.01), (16.01, 16, 16.01), {"north": "#glow", "south": "#glow", "east": "#glow",
+                                                                 "west": "#glow"}, glow=True)])
+
+
+def breaker(on: bool) -> Model:
+    """The gate breaker, facing north: an iron cabinet on a footing, a fuse socket in its face and a knife lever beside
+    it. Off, the socket is empty, ringed in luminous paint, and the lever hangs down. On, the fuse is in, the lever is up
+    and the pilot lamp burns."""
+    t = {"iron": tex("lamp_iron"), "plate": tex("riveted_plate_red"), "brass": tex("brass_trim"),
+         "hazard": tex("hazard_band"), "lume": tex("lume"), "particle": tex("riveted_plate_red")}
+    boxes = [
+        Box((1, 0, 6), (15, 2, 15), {"*": "#iron"}),
+        Box((2, 2, 7), (14, 15, 14), {"*": "#plate"}),
+        Box((1.5, 15, 6.5), (14.5, 16, 14.5), {"*": "#hazard"}),
+        # The socket's brass surround, open in the middle.
+        Box((3, 11.5, 6.5), (9, 12.5, 7), {"*": "#brass"}),
+        Box((3, 5.5, 6.5), (9, 6.5, 7), {"*": "#brass"}),
+        Box((3, 6.5, 6.5), (4, 11.5, 7), {"*": "#brass"}),
+        Box((8, 6.5, 6.5), (9, 11.5, 7), {"*": "#brass"}),
+        # A luminous arrow under the socket, so it is found in the dark.
+        Box((3.5, 3.5, 6.9), (8.5, 4.5, 7), {"north": "#lume"}, glow=True),
+        Box((5, 4.5, 6.9), (7, 5, 7), {"north": "#lume"}, glow=True),
+        # The lever's pivot.
+        Box((10.5, 8, 6), (12.5, 10, 7), {"*": "#iron"}),
+    ]
+    if on:
+        t["fuse"] = tex("fuse_ceramic")
+        t["pilot"] = tex("lamp_lit")
+        boxes += [
+            Box((4.5, 7, 5.5), (7.5, 11, 7), {"*": "#fuse"}),
+            Box((4.25, 7, 5.25), (7.75, 8, 7), {"*": "#brass"}),
+            Box((4.25, 10, 5.25), (7.75, 11, 7), {"*": "#brass"}),
+            Box((11, 9, 4.5), (12, 14, 6), {"*": "#iron"}),
+            Box((10, 13, 3.5), (13, 15, 5.5), {"*": "#hazard"}),
+            Box((10.5, 3.5, 6.5), (12.5, 5.5, 7), {"*": "#pilot"}, glow=True),
+        ]
+    else:
+        boxes += [
+            Box((11, 4, 4.5), (12, 9, 6), {"*": "#iron"}),
+            Box((10, 3, 3.5), (13, 5, 5.5), {"*": "#hazard"}),
+            Box((11, 3.5, 3.4), (12, 4.5, 3.5), {"north": "#lume"}, glow=True),
+        ]
+    return Model(t, boxes, ambient_occlusion=False)
+
+
+def fuse_rack(full: bool) -> Model:
+    """The fuse box beside the breaker: a low open iron box on legs, the spare gate fuse lying across it, its band painted
+    luminous. Empty once the breaker has its fuse."""
+    t = {"iron": tex("lamp_iron"), "plate": tex("riveted_plate"), "hazard": tex("hazard_band"),
+         "particle": tex("riveted_plate")}
+    boxes = [Box((x, 0, z), (x + 2, 5, z + 2), {"*": "#iron"}) for x in (2, 12) for z in (4, 10)]
+    boxes += [
+        Box((1, 5, 3), (15, 6, 13), {"*": "#plate"}),
+        Box((1, 6, 3), (15, 8, 4), {"*": "#hazard"}),
+        Box((1, 6, 12), (15, 8, 13), {"*": "#plate"}),
+        Box((1, 6, 4), (2, 8, 12), {"*": "#plate"}),
+        Box((14, 6, 4), (15, 8, 12), {"*": "#plate"}),
+    ]
+    if full:
+        t.update({"fuse": tex("fuse_ceramic"), "brass": tex("brass_trim"), "lume": tex("lume")})
+        boxes += [
+            Box((4, 7, 5.5), (12, 11, 10.5), {"*": "#fuse"}),
+            Box((3, 6.5, 5), (5, 11.5, 11), {"*": "#brass"}),
+            Box((11, 6.5, 5), (13, 11.5, 11), {"*": "#brass"}),
+            Box((7, 6.9, 5.4), (9, 11.1, 10.6), {"*": "#lume"}, glow=True),
+        ]
+    return Model(t, boxes, ambient_occlusion=False)
+
+
+def sign_tile(index: int, lit: bool = True) -> Model:
     """One tile of a Company sign: a plate 2 units thick against the wall behind it (south), its face to the north, with the lit
-    letters of a lit sign drawn full-bright over it."""
+    letters of a lit sign drawn full-bright over it while it has power."""
     import signs
     t = {"face": tex(f"sign/tile_{index}"), "edge": tex("sign_edge"), "particle": tex("sign_edge")}
     boxes = [Box((0, 0, 14), (16, 16, 16), {"north": "#face", "*": "#edge"})]
-    if signs.lit(index):
+    if signs.lit(index) and lit:
         t["glow"] = tex(f"sign/tile_{index}_glow")
         boxes.append(Box((0, 0, 13.98), (16, 16, 14), {"north": "#glow"}, glow=True))
     return Model(t, boxes)
@@ -329,14 +410,35 @@ def _joint(name: str, english: str, texture: str) -> KitBlock:
                     lambda: {core: joint_core(texture), arm: joint_arm(texture), name: joint_item(texture)}, model_id(name))
 
 
+def switched(name: str, english: str, build: Callable[[bool], Model], default: str = "true") -> KitBlock:
+    """A block that faces one of four ways and is switched: build(True) is its model while active, build(False) while not."""
+    off = f"{name}_off"
+
+    def states():
+        variants = facing_variants(model_id(name), ",active=true")
+        variants.update(facing_variants(model_id(off), ",active=false"))
+        return {"variants": dict(sorted(variants.items()))}
+
+    return KitBlock(name, english, {"facing": tuple(FACINGS), "active": ("false", "true")}, states,
+                    lambda: {name: build(True), off: build(False)}, model_id(name), {"active": default})
+
+
 def _signs() -> KitBlock:
     def states():
         variants = {}
         for i in range(SIGN_TILES):
-            variants.update(facing_variants(model_id(f"sign_{i}"), f",tile={i}"))
+            variants.update(facing_variants(model_id(f"sign_{i}"), f",active=true,tile={i}"))
+            variants.update(facing_variants(model_id(f"sign_{i}_off"), f",active=false,tile={i}"))
         return {"variants": dict(sorted(variants.items()))}
-    return KitBlock("enamel_sign", "Enamel Sign", {"facing": tuple(FACINGS), "tile": tuple(str(i) for i in range(SIGN_TILES))},
-                    states, lambda: {f"sign_{i}": sign_tile(i) for i in range(SIGN_TILES)}, model_id("sign_0"))
+
+    def models():
+        built = {f"sign_{i}": sign_tile(i) for i in range(SIGN_TILES)}
+        built.update({f"sign_{i}_off": sign_tile(i, False) for i in range(SIGN_TILES)})
+        return built
+
+    return KitBlock("enamel_sign", "Enamel Sign",
+                    {"facing": tuple(FACINGS), "active": ("false", "true"), "tile": tuple(str(i) for i in range(SIGN_TILES))},
+                    states, models, model_id("sign_0"), {"active": "true"})
 
 
 def _ore_car() -> KitBlock:
@@ -371,10 +473,16 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
     cube("grating", "Steel Grating"),
     cube("brass_trim", "Brass Trim"),
     facing("window_glass", "Company Window", lambda: window("window_glass", "riveted_plate")),
-    facing("furnace_hatch", "Crusher Hatch", lambda: framed_cube("furnace_hatch", "furnace_hatch_glow")),
-    facing("gauge_panel", "Gauge Panel", lambda: framed_cube("gauge_panel", "gauge_panel_glow", "sodium")),
-    facing("wall_lamp", "Company Wall Lamp", wall_lamp),
-    facing("floodlight", "Company Floodlight", floodlight),
+    switched("furnace_hatch", "Crusher Hatch",
+             lambda lit: framed_cube("furnace_hatch", "furnace_hatch_glow", lit=lit)),
+    switched("gauge_panel", "Gauge Panel",
+             lambda lit: framed_cube("gauge_panel", "gauge_panel_glow", "sodium", lit=lit)),
+    switched("wall_lamp", "Company Wall Lamp", wall_lamp),
+    switched("floodlight", "Company Floodlight", floodlight),
+    KitBlock("lume_band", "Luminous Hazard Band", {}, lambda: {"variants": {"": {"model": model_id("lume_band")}}},
+             lambda: {"lume_band": lume_band()}, model_id("lume_band")),
+    switched("breaker", "Gate Breaker", breaker, "false"),
+    switched("fuse_rack", "Fuse Box", fuse_rack),
     facing("railing", "Catwalk Railing", railing),
     facing("steel_ladder", "Steel Ladder", steel_ladder),
     facing("brace", "Lattice Brace", lambda: brace("lattice")),

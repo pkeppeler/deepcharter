@@ -93,7 +93,7 @@ public class RealInputTypingClientTest implements FabricClientGameTest {
 
     private static void anRTypedOverAnItemShowsItsRecipes(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, int typesR) {
-        CataloguePanel panel = CatalogueScene.hoverServoUnit(context, singleplayer);
+        CataloguePanel panel = CatalogueScene.hoverMotor(context, singleplayer);
         RealInput.type(context, Character.toString(typesR));
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());
@@ -101,7 +101,7 @@ public class RealInputTypingClientTest implements FabricClientGameTest {
                 lookup != null
                         && lookup.item() == CatalogueScene.TAUGHT
                         && lookup.mode() == CatalogueState.Mode.RECIPES,
-                Character.toString(typesR) + " typed over the servo unit fires the catalogue's recipes key, got "
+                Character.toString(typesR) + " typed over the pump motor fires the catalogue's recipes key, got "
                         + lookup);
         context.setScreen(() -> null);
     }

@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "m2-catalogue-materials" for #1378: the recipe console's total materials. Holding two iron and two
- * copper, R on the servo unit shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron
+ * copper, R on the pump motor shows its recipe ({@code materials-recipe}); M shows what it takes in all: the two iron
  * it lacks as raw iron to smelt, and the redstone, short, then the iron and copper held ({@code materials-total}); a
  * row names its item on hover ({@code materials-row}). With two raw iron and two redstone given, the console says the
  * player has it all ({@code materials-all}), and M again shows the recipe. Then, on the test fixtures, a ladder of
@@ -37,7 +37,7 @@ public class CatalogueMaterialsScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.runOnClient(client -> CatalogueScreens.resetState());
-            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> scanner(context, singleplayer, panel));
             context.setScreen(() -> null);

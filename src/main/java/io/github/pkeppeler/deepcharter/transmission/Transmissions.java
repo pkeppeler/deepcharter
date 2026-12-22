@@ -43,6 +43,12 @@ public final class Transmissions {
 
     private static final Set<Identifier> REPORTED_MISSING = new HashSet<>();
 
+    /** Removed with the part repairs (#2198): a charter of an older world has them saved, which is no fault. */
+    private static final Set<Identifier> RETIRED = Set.of(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t03"),
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t04"),
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t05"));
+
     private Transmissions() {}
 
     static void started(MinecraftServer server) {
@@ -232,11 +238,26 @@ public final class Transmissions {
     private static void fileThenSend(
             MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player) {
         TransmissionData.Progress progress = data.progress(charter.id());
-        int filed = progress.unsent(player.getUUID()).size() - 1;
-        if (filed > 0) {
-            data.markSent(charter.id(), player.getUUID(), progress.fired().size() - 1);
+        List<Identifier> unsent = progress.unsent(player.getUUID());
+        // The latest the data file still lists plays: one since removed would leave the player with nothing to hear.
+        int latest = latestListed(unsent);
+        int filed = (int) unsent.stream()
+                .limit(Math.max(latest, 0))
+                .filter(id -> TransmissionCatalog.find(id).isPresent())
+                .count();
+        if (latest > 0) {
+            data.markSent(charter.id(), player.getUUID(), progress.fired().size() - unsent.size() + latest);
         }
-        sendUnsent(server, data, charter, player, Math.max(filed, 0));
+        sendUnsent(server, data, charter, player, filed);
+    }
+
+    private static int latestListed(List<Identifier> ids) {
+        for (int i = ids.size() - 1; i >= 0; i--) {
+            if (TransmissionCatalog.find(ids.get(i)).isPresent()) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -258,7 +279,7 @@ public final class Transmissions {
             Optional<Transmission> transmission = TransmissionCatalog.find(id);
             if (transmission.isEmpty()) {
                 // A transmission removed from the data file: skip it for good, saying so once.
-                if (REPORTED_MISSING.add(id)) {
+                if (!RETIRED.contains(id) && REPORTED_MISSING.add(id)) {
                     DeepCharter.LOGGER.error(
                             "Transmission {} is saved for charter {} but the data file no longer lists it: skipped",
                             id,
@@ -270,7 +291,7 @@ public final class Transmissions {
                         ServerPlayNetworking.send(
                                 player,
                                 new TransmissionPayload(
-                                        id, charter.name(), director, i == unsent.size() - 1 ? filed : 0));
+                                        id, charter.name(), director, i == latestListed(unsent) ? filed : 0));
                     }
                 } catch (RuntimeException e) {
                     DeepCharter.LOGGER.error(

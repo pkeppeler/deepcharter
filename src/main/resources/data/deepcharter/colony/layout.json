@@ -139,6 +139,16 @@
       ],
       "blocks": 510,
       "displays": 0
+    },
+    {
+      "structure": "deepcharter:colony/gate",
+      "offset": [
+        -39,
+        1,
+        -9
+      ],
+      "blocks": 26,
+      "displays": 0
     }
   ],
   "later": [
@@ -220,9 +230,9 @@
       0
     ],
     "upgrade_terminal": [
-      0,
+      -22,
       1,
-      -8
+      -14
     ]
   },
   "facings": {
@@ -365,6 +375,2637 @@
       "height": 2
     }
   ],
+  "power": {
+    "breaker": [
+      -36,
+      1,
+      -3
+    ],
+    "fuse_rack": [
+      -36,
+      1,
+      -2
+    ],
+    "glow_level": 5,
+    "lights": [
+      {
+        "at": [
+          -40,
+          1,
+          -28
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -40,
+          1,
+          -9
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -40,
+          1,
+          -3
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -39,
+          6,
+          -8
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -39,
+          6,
+          -7
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -39,
+          6,
+          -6
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -39,
+          6,
+          -5
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -39,
+          6,
+          -4
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -38,
+          7,
+          -9
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -38,
+          7,
+          -3
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -31,
+          4,
+          4
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -31,
+          4,
+          10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -30,
+          1,
+          -3
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          1
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          3
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          5
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          7
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          9
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          11
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          3,
+          13
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -30,
+          10,
+          0
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -30,
+          10,
+          14
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -29,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -29,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -28,
+          3,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          3,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          3,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          3,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          3,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          6,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          6,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          6,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          6,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -28,
+          6,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -27,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -27,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -26,
+          1,
+          -28
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -26,
+          1,
+          -9
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -26,
+          4,
+          -1
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -26,
+          4,
+          15
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -25,
+          4,
+          -26
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -25,
+          6,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          6,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          6,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          6,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -25,
+          6,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -23,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -23,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          -29
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          -26
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          -23
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          3,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          6,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          6,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          6,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          6,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -22,
+          6,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -21,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -21,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -20,
+          4,
+          -32
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -20,
+          4,
+          -21
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -20,
+          4,
+          -1
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -20,
+          4,
+          15
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          -29
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          -26
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          -23
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -19,
+          6,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          6,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          6,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          6,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -19,
+          6,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          -29
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          -26
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          -23
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          0
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          3,
+          14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -17,
+          6,
+          2
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          6,
+          5
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          6,
+          8
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          6,
+          11
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -17,
+          6,
+          13
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -16,
+          3,
+          1
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -16,
+          3,
+          3
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -16,
+          3,
+          11
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -16,
+          3,
+          13
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -16,
+          10,
+          0
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -16,
+          10,
+          14
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -15,
+          1,
+          -30
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -15,
+          1,
+          -12
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -15,
+          1,
+          2
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -15,
+          3,
+          -26
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          4,
+          -29
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          4,
+          2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          4,
+          12
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          5,
+          6
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -14,
+          1,
+          11
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          -12,
+          3,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -12,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -12,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -12,
+          3,
+          21
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -11,
+          3,
+          -33
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -10,
+          3,
+          -35
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -10,
+          3,
+          -31
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -10,
+          4,
+          9
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -10,
+          4,
+          23
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -10,
+          8,
+          -36
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -10,
+          8,
+          -30
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -9,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -9,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -9,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -9,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -9,
+          3,
+          21
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -9,
+          4,
+          4
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -9,
+          4,
+          10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -8,
+          3,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -8,
+          3,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -8,
+          4,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -8,
+          4,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -8,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -8,
+          6,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -8,
+          12,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -8,
+          18,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -8,
+          23,
+          -18
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -8,
+          23,
+          -10
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -7,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -7,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -7,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -7,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -7,
+          3,
+          21
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -7,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -6,
+          4,
+          -37
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -6,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -5,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -5,
+          3,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -5,
+          3,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -5,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -5,
+          4,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -5,
+          4,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -5,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -5,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -4,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -4,
+          4,
+          19
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -4,
+          30,
+          -16
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -3,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -3,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -3,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -3,
+          6,
+          -3
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -3,
+          6,
+          3
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          -3,
+          29,
+          -15
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -2,
+          3,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -2,
+          3,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -2,
+          4,
+          -37
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -2,
+          4,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -2,
+          4,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -2,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          -1,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -1,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -1,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -1,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -1,
+          3,
+          22
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -1,
+          4,
+          -29
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          0,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          0,
+          6,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          0,
+          12,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          0,
+          18,
+          -11
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          0,
+          23,
+          -18
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          0,
+          23,
+          -10
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          1,
+          3,
+          -36
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          1,
+          3,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          1,
+          3,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          1,
+          3,
+          -30
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          1,
+          4,
+          -34
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          1,
+          4,
+          -31
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          1,
+          5,
+          13
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          2,
+          3,
+          -35
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          2,
+          3,
+          -33
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          2,
+          3,
+          -31
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          2,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          2,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          2,
+          3,
+          22
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          2,
+          4,
+          -16
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          2,
+          5,
+          13
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          2,
+          8,
+          -36
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          2,
+          8,
+          -30
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          3,
+          3,
+          -20
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          3,
+          3,
+          -18
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          3,
+          3,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          3,
+          3,
+          -12
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          3,
+          3,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          3,
+          4,
+          25
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          3,
+          5,
+          13
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          3,
+          6,
+          -3
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          3,
+          6,
+          3
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          3,
+          10,
+          -21
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          3,
+          10,
+          -11
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          3,
+          17,
+          -34
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          4,
+          2,
+          -11
+        ],
+        "block": "deepcharter:gauge_panel"
+      },
+      {
+        "at": [
+          4,
+          3,
+          -21
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          4,
+          3,
+          -11
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          4,
+          4,
+          -16
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          4,
+          5,
+          13
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          5,
+          2,
+          -11
+        ],
+        "block": "deepcharter:gauge_panel"
+      },
+      {
+        "at": [
+          5,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          5,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          5,
+          3,
+          22
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          5,
+          5,
+          13
+        ],
+        "block": "deepcharter:enamel_sign"
+      },
+      {
+        "at": [
+          5,
+          17,
+          -36
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          5,
+          17,
+          -32
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          6,
+          3,
+          -21
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          6,
+          3,
+          -10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          6,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          7,
+          4,
+          -22
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          7,
+          4,
+          -20
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          7,
+          4,
+          -12
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          7,
+          4,
+          -10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          7,
+          17,
+          -34
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          8,
+          3,
+          -21
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          8,
+          3,
+          -11
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          8,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          8,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          8,
+          3,
+          22
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          9,
+          4,
+          -12
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          9,
+          4,
+          -10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          9,
+          4,
+          4
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          9,
+          4,
+          10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          9,
+          12,
+          -18
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          9,
+          12,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          9,
+          12,
+          -16
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          9,
+          12,
+          -15
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          10,
+          3,
+          -21
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          10,
+          4,
+          9
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          10,
+          4,
+          19
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          10,
+          12,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          10,
+          12,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          11,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          11,
+          5,
+          -10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          11,
+          12,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          11,
+          12,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          12,
+          1,
+          11
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          12,
+          4,
+          -22
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          12,
+          4,
+          -20
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          12,
+          12,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          12,
+          12,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          13,
+          3,
+          0
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          13,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          13,
+          4,
+          15
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          13,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          13,
+          12,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          13,
+          12,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          14,
+          3,
+          -21
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          14,
+          4,
+          -12
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          14,
+          4,
+          -10
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          14,
+          12,
+          -18
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          14,
+          12,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          14,
+          12,
+          -16
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          14,
+          12,
+          -15
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          15,
+          4,
+          -16
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          15,
+          4,
+          -2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          15,
+          4,
+          2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          16,
+          3,
+          -20
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          16,
+          3,
+          -18
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          16,
+          3,
+          -14
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          16,
+          3,
+          -12
+        ],
+        "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          16,
+          3,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          16,
+          4,
+          21
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          16,
+          4,
+          23
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          16,
+          10,
+          -21
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          16,
+          10,
+          -11
+        ],
+        "block": "deepcharter:floodlight"
+      },
+      {
+        "at": [
+          17,
+          4,
+          -16
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          17,
+          21,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          18,
+          4,
+          -5
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          18,
+          4,
+          -3
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          18,
+          4,
+          3
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          18,
+          4,
+          5
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          19,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          19,
+          4,
+          15
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          19,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          19,
+          21,
+          -20
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          19,
+          21,
+          -16
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          21,
+          4,
+          -2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          21,
+          4,
+          2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          21,
+          4,
+          18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          21,
+          21,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          22,
+          1,
+          11
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          22,
+          4,
+          17
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          23,
+          4,
+          -2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          23,
+          4,
+          2
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          25,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          25,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          25,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          25,
+          4,
+          22
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          28,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          28,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          29,
+          3,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          29,
+          4,
+          22
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          31,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          31,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          32,
+          1,
+          11
+        ],
+        "block": "deepcharter:company_lamp"
+      },
+      {
+        "at": [
+          33,
+          4,
+          13
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          33,
+          4,
+          22
+        ],
+        "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          34,
+          3,
+          16
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          34,
+          3,
+          19
+        ],
+        "block": "minecraft:light"
+      },
+      {
+        "at": [
+          37,
+          4,
+          17
+        ],
+        "block": "deepcharter:wall_lamp"
+      }
+    ]
+  },
   "rooms": [
     {
       "piece": "works",

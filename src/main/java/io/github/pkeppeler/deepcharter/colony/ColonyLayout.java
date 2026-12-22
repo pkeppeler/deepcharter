@@ -12,6 +12,7 @@ import java.io.UncheckedIOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -33,7 +34,8 @@ public record ColonyLayout(
         List<Piece> later,
         Map<ColonyAnchor, BlockPos> anchors,
         Map<ColonyAnchor, Direction> facings,
-        List<ColonyRoad> roads) {
+        List<ColonyRoad> roads,
+        Optional<Power> power) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -68,6 +70,32 @@ public record ColonyLayout(
         }
     }
 
+    /** One block the town's power switches ({@link TownLights}). */
+    public record Light(BlockPos at, Identifier block) {
+        private static final Codec<Light> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        BlockPos.CODEC.fieldOf("at").forGetter(Light::at),
+                        Identifier.CODEC.fieldOf("block").forGetter(Light::block))
+                .apply(instance, Light::new));
+    }
+
+    /**
+     * What the town's power runs: where the breaker and the fuse box stand, and the blocks it switches.
+     *
+     * @param glowLevel the light of the dim glow that stands in a dark room
+     */
+    public record Power(BlockPos breaker, BlockPos fuseRack, int glowLevel, List<Light> lights) {
+        private static final Codec<Power> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        BlockPos.CODEC.fieldOf("breaker").forGetter(Power::breaker),
+                        BlockPos.CODEC.fieldOf("fuse_rack").forGetter(Power::fuseRack),
+                        Codec.INT.fieldOf("glow_level").forGetter(Power::glowLevel),
+                        Light.CODEC.listOf().fieldOf("lights").forGetter(Power::lights))
+                .apply(instance, Power::new));
+
+        public Power {
+            lights = List.copyOf(lights);
+        }
+    }
+
     /**
      * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or
      * faces a terminal up or down.
@@ -86,7 +114,9 @@ public record ColonyLayout(
                     ColonyRoad.CODEC
                             .listOf()
                             .optionalFieldOf("roads", List.of())
-                            .forGetter(ColonyLayout::roads))
+                            .forGetter(ColonyLayout::roads),
+                    // Optional, so a data pack's layout from before #2198 still reads: its colony has no breaker.
+                    Power.CODEC.optionalFieldOf("power").forGetter(ColonyLayout::power))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {

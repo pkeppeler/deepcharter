@@ -9,10 +9,7 @@ import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud.Tone;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
@@ -20,7 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Pocket;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.util.List;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -87,10 +84,7 @@ public class SuitTimerScenario extends EvidenceScenario {
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel level = TestLayers.level(server, 1);
                 SuitScenes.unbuiltHall(level, hallFloor);
-                RepairState repairs = RepairState.get(server);
-                for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                    type.parts().forEach(part -> repairs.insert(type, part));
-                }
+                TownPowers.switchOn(server);
                 // world-data: the scenario's world is its own, and the hall is a record the kit cannot make here
                 server.getDataStorage()
                         .set(

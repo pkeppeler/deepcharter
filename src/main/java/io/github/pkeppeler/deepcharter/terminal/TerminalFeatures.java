@@ -23,7 +23,8 @@ public final class TerminalFeatures {
 
     /**
      * Makes the feature of a terminal's view for one player, on the server thread, whenever the server sends the view of a
-     * repaired terminal: on open and after each action. It must not change anything, and must not throw on unreadable saved data.
+     * terminal that works: on open and after each action. It must not change anything, and must not throw on unreadable
+     * saved data.
      */
     @FunctionalInterface
     public interface Supplier<T extends TerminalFeature> {

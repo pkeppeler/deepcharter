@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.PlayerDeaths;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -367,9 +368,10 @@ public class ContinuityClientTest implements FabricClientGameTest {
         PlayerDeaths.strikeUntilDead(context, singleplayer, DamageSources::lava);
     }
 
-    /** Places an unrepaired fuel pump beside the player and opens it, as a click on it would: its repair screen. */
+    /** Powers the town, places a fuel pump beside the player and opens it, as a click on it would. */
     private static void openTerminal(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         BlockPos pump = singleplayer.getServer().computeOnServer(server -> {
+            TownPowers.switchOn(server);
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             BlockPos at = player.blockPosition().relative(Direction.EAST, 2);
             TerminalBlock.place(

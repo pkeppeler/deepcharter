@@ -89,8 +89,8 @@ class Piece:
 
     def room(self, x0: int, y0: int, z0: int, x1: int, y1: int, z1: int, dark: bool = False) -> None:
         """Records the box x0..x1, y0..y1, z0..z1 as a room: the air inside a building's walls, from its floor row to the row under its
-        roof. The layout file lists every room, and ColonyInteriorLightTest checks that no cell of one is at block light 0 and that a
-        dark one holds no lamp."""
+        roof. The layout file lists every room, and ColonyInteriorLightTest checks that with the power on no cell of one is at block
+        light 0 and that a dark one holds no lamp."""
         self.rooms.append(((x0, y0, z0), (x1, y1, z1), dark))
 
     def get(self, x: int, y: int, z: int) -> State | None:

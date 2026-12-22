@@ -11,10 +11,6 @@ import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import io.github.pkeppeler.deepcharter.test.BootstrapCost.Needs;
-import io.github.pkeppeler.deepcharter.test.BootstrapCost.Spread;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
@@ -40,30 +36,19 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): that a group's lots hold what
- * it crafts before its first dig, measured from the shipped recipes and the real loot table ({@link BootstrapCost});
- * that founding, joining, reviving and a login each
- * grant one lot through their real events, and a second event none; that the real tick sets a queued patch down on yard
- * ground, moves one off the yard, and gives up one with no ground, telling its owner; and that unreadable lots never
- * throw. The worldgen count is {@link SalvageBootstrapTest}'s survey, which also checks the lots and the yard hold the
- * group's need.
+ * Server GameTests for the salvage lots of #1945 (ADR 0158, mechanics.md "Salvage lots"): that founding, joining,
+ * reviving and a login each grant one lot through their real events, and a second event none; that the real tick sets
+ * a queued patch down on yard ground, moves one off the yard, and gives up one with no ground, telling its owner; and
+ * that unreadable lots never throw. The worldgen count is {@link SalvageBootstrapTest}'s survey.
  */
 public class SalvageLotsTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(SalvageLotsTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
-    /**
-     * The group the host sized the crates for (#1945, user comment): six players, in as many charters as they found.
-     */
-    static final int GROUP = 6;
     /** A point of the sample world's yard ring and one inside its pad, east of the colony's centre at the origin. */
     private static final BlockPos IN_THE_RING = new BlockPos(130, 0, 0);
 
@@ -87,51 +72,6 @@ public class SalvageLotsTest {
     private static final int PATCHES_PER_LOT = LOT_CRATES / PATCH_CRATES;
     private static final int SPREAD = 4;
     private static final int LAST_REROLL = 16;
-
-    /** The colony's four terminals: their parts are crafted once per world, by whichever charter gets there first. */
-    static Needs terminals() {
-        Needs total = Needs.NONE;
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            for (Item part : type.parts()) {
-                total = total.plus(BootstrapCost.needs(BootstrapCost.path(part)));
-            }
-        }
-        return total;
-    }
-
-    /**
-     * What the group crafts before its first dig: the terminals' parts and nothing for each player, as the Company
-     * issues the Mole (#2196) and sells the first upgrades (#2195).
-     */
-    static Needs group() {
-        return terminals();
-    }
-
-    /** The crates the group needs, for 9 starts in 10, from the real loot table. */
-    static int groupCrates(ServerLevel level) {
-        return BootstrapCost.crates(level, group()).ninetieth();
-    }
-
-    @GameTest(maxTicks = 400)
-    public void sixLotsHoldTheTerminalsAndTheMeasureIsLogged(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Spread group = BootstrapCost.crates(level, group());
-        int lots = GROUP * SurfaceTuning.DEFAULT.lotCrates();
-        LOGGER.info("[salvage-lots] needs: terminals {}; crates: {}; {} lots hold {}", group(), group, GROUP, lots);
-        if (lots < group.ninetieth()) {
-            throw failure(
-                    helper,
-                    "%s lots hold the terminals for fewer than 9 starts in 10: %s crates, it takes %s",
-                    GROUP,
-                    lots,
-                    group.ninetieth());
-        }
-        helper.succeed();
-    }
 
     @GameTest
     public void theLotsRingIsTheYards(GameTestHelper helper) {

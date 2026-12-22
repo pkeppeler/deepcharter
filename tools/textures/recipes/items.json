@@ -721,23 +721,6 @@
       "..dddddddddddd",
       "..kkkkkkkkkkkk"]}},
 
-    "item/crusher_gear": {"template": "sprite", "args": {"legend": {
-      "h": "steel.6", "l": "steel.5", "m": "steel.4", "d": "steel.3", "k": "steel.2", "r": "rust.3", "R": "rust.2"}, "rows": [
-      "",
-      "......hl.lm",
-      "...hl.hllmm.dk",
-      "...hllllmmmmdk",
-      "....lllmmmmmd",
-      ".hhllmmkkkmmmddk",
-      ".hlllmk...kmmddk",
-      "...lmk.....kmd",
-      "...lmk.....kmd",
-      ".hllmk.....kmdrk",
-      ".hlmmmk...kmddRk",
-      "....mmmkkkmdddr",
-      "...mmmmmmddddk",
-      "...mk.mmddd.dk",
-      "......dd.dk"]}},
     "item/fuel_valve": {"template": "sprite", "args": {"legend": {
       "h": "signal.4", "l": "signal.3", "m": "signal.2", "d": "signal.1", "s": "steel.5", "t": "steel.4", "u": "steel.3", "k": "steel.2", "b": "brass.4", "c": "brass.2"}, "rows": [
       "",
@@ -799,104 +782,6 @@
       "...dddddddd",
       "...kk....kk",
       "..kkkkkkkkkk"]}},
-    "item/repair_circuit": {"template": "sprite", "args": {"legend": {
-      "g": "phosphor.2", "G": "phosphor.1", "t": "brass.5", "T": "brass.3", "c": "steel.1", "C": "steel.3", "r": "signal.3", "h": "phosphor.3"}, "rows": [
-      "", "",
-      ".hhhhhhhhhhhhh",
-      ".hgggggggggggG",
-      ".hgtttgCCCgggG",
-      ".hggtgCccCgttG",
-      ".hgCCtCccCtgGG",
-      ".hgCcgtCCtgggG",
-      ".hgCcggttggrgG",
-      ".hgggtttgCCCgG",
-      ".hgggtggCcccgG",
-      ".hgtttggCCCCgG",
-      ".hgggggggggggG",
-      ".GGGGGGGGGGGGG",
-      "..T.T.T.T.T.T"]}},
-    "item/servo_unit": {"template": "sprite", "args": {"legend": {
-      "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "b": "brass.5", "c": "brass.3", "e": "enamel.3", "f": "company.2", "x": "rubber.2"}, "rows": [
-      "",
-      "......bbbbbb",
-      ".......cbbc",
-      "........cc",
-      "...hhhhhhhhhk",
-      "...hllllllldk",
-      "...hleeeeeldk",
-      "...hlefffeldk",
-      "...hleeeeeldk",
-      "...hlmmmmmmdk",
-      "..xhlmmmmmmdkx",
-      "..xhlmmmmmmdkx",
-      "...hdddddddkk",
-      "...kkkkkkkkk"]}},
-    "item/smelter_coil": {"template": "sprite", "args": {"legend": {
-      "h": "copper.5", "l": "copper.4", "m": "copper.3", "d": "copper.2", "k": "copper.1", "s": "steel.4", "t": "steel.2", "o": "sodium.3"}, "rows": [
-      "",
-      ".......st",
-      ".......st",
-      "...hhllmmmd",
-      "..kdddddddk",
-      "...hhllmmmd",
-      "..kdddddddk",
-      "...hhllmmmd",
-      "..kdddddddk",
-      "...hhllmmmd",
-      "..kdddddddk",
-      "...hhllmmmd",
-      "..kdddddddk",
-      ".......st",
-      ".......st"]}},
-    "item/socket_array": {"template": "sprite", "args": {"legend": {
-      "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "v": "void", "b": "brass.4", "c": "brass.2"}, "rows": [
-      "", "",
-      ".hhhhhhhhhhhhk",
-      ".hlllllllllldk",
-      ".hlbvmbvmbvmdk",
-      ".hlvcmvcmvcmdk",
-      ".hlmmmmmmmmmdk",
-      ".hlbvmbvmbvmdk",
-      ".hlvcmvcmvcmdk",
-      ".hlmmmmmmmmmdk",
-      ".hlbvmbvmbvmdk",
-      ".hlvcmvcmvcmdk",
-      ".hdddddddddddk",
-      ".kkkkkkkkkkkkk"]}},
-    "item/upgrade_board": {"template": "sprite", "args": {"legend": {
-      "g": "cold.2", "G": "cold.1", "h": "cold.3", "t": "brass.5", "T": "brass.3", "c": "steel.1", "C": "steel.3", "l": "phosphor.4"}, "rows": [
-      "", "",
-      ".hhhhhhhhhhhhh",
-      ".hgggggggggggG",
-      ".hgCCCCgtttggG",
-      ".hgCccCgggtggG",
-      ".hgCccCtttttgG",
-      ".hgCCCCgggggGG",
-      ".hggtgggCCCCgG",
-      ".hgttttgCcccgG",
-      ".hggtgggCcccgG",
-      ".hgggglgCCCCgG",
-      ".hgggggggggggG",
-      ".GGGGGGGGGGGGG",
-      "..T.T.T.T.T.T"]}},
-    "item/welding_arm": {"template": "sprite", "args": {"legend": {
-      "h": "hazard.3", "l": "hazard.2", "m": "hazard.1", "s": "steel.5", "t": "steel.3", "k": "steel.1", "w": "warm.3", "o": "cold.4", "O": "cold.5"}, "rows": [
-      "",
-      "..........sst",
-      ".........hltt",
-      "........hlmk",
-      ".......hlmk",
-      "......sstk",
-      ".....hlstk",
-      "....hlmk",
-      "...hlmk",
-      "..sstk",
-      "..stkhh",
-      "..tk.hlmm",
-      "......sst..O",
-      "......tksoOw",
-      ".........Oo",
-      ".....kkkkk"]}},
 
     "item/dynamite": {"template": "sprite", "args": {"legend": {
       "h": "signal.4", "l": "signal.3", "m": "signal.2", "d": "signal.1", "e": "enamel.3", "f": "company.2", "w": "warm.3", "y": "sodium.4", "c": "dust.2", "k": "iron.2"}, "rows": [
@@ -1260,6 +1145,7 @@
       ".....eRRrd",
       ".....eRRrd",
       ".....dddd",
-      "......kkk"]}}
+      "......kkk"]}},
+    "item/fuse": {"template": "sprite", "args": {"legend": {"c": "enamel.3", "s": "enamel.1", "b": "brass.4", "d": "brass.2", "l": "cold.4"}, "rows": ["", "", "..........bb", "........bbbbbd", ".......dbbbbd", "......ccdbbd", ".....llccdd", ".....cllcc", ".....ccllc", "....bbccll", "..dbbbbccs", ".dbbbbds", "..bbbbd", "....bd", "", ""]}}
   }
 }

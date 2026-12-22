@@ -41,8 +41,8 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 
 /** Opens the inventory and finds and hovers the parts catalogue's cells, for the catalogue's client test and its evidence scenario. */
 public final class CatalogueScene {
-    /** The recipe iron and copper teach that these tests look up: a terminal part's, which needs the 3 by 3 grid. */
-    public static final Item TAUGHT = TerminalParts.SERVO_UNIT;
+    /** The recipe iron and copper teach that these tests look up: a colony spare's, which needs the 3 by 3 grid. */
+    public static final Item TAUGHT = TerminalParts.PUMP_MOTOR;
 
     /** A small chest: three rows of nine. */
     private static final int CHEST_SLOTS = 27;
@@ -59,11 +59,11 @@ public final class CatalogueScene {
     }
 
     /**
-     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the servo
-     * unit's recipe from what the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns
+     * Gives the player two iron and two copper, opens the inventory and waits until the server has taught the pump
+     * motor's recipe from what the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns
      * the catalogue.
      */
-    public static CataloguePanel teachServoRecipe(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    public static CataloguePanel teachMotorRecipe(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         ClientWait.until(context, "the player", client -> client.player != null && client.level != null);
         singleplayer.getServer().runCommand("give @p minecraft:iron_ingot 2");
         singleplayer.getServer().runCommand("give @p minecraft:copper_ingot 2");
@@ -76,7 +76,7 @@ public final class CatalogueScene {
         CataloguePanel panel = panel(context);
         ClientWait.until(
                 context,
-                "the servo unit's recipe, taught by what the player holds",
+                "the pump motor's recipe, taught by what the player holds",
                 client -> !panel.catalogue().recipesFor(TAUGHT).isEmpty());
         return panel;
     }
@@ -207,26 +207,26 @@ public final class CatalogueScene {
     }
 
     /**
-     * Opens the inventory with the recipe console showing: R on the servo unit's cell once its recipe is taught.
+     * Opens the inventory with the recipe console showing: R on the pump motor's cell once its recipe is taught.
      * Returns the catalogue.
      */
     public static CataloguePanel openRecipeConsole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = hoverServoUnit(context, singleplayer);
+        CataloguePanel panel = hoverMotor(context, singleplayer);
         context.getInput().pressKey(InputConstants.KEY_R);
         ClientWait.until(context, "the recipe console", client -> panel.showsRecipePanel());
         return panel;
     }
 
     /**
-     * Opens the inventory once the servo unit's recipe is taught, with an empty search, and hovers the servo unit's
+     * Opens the inventory once the pump motor's recipe is taught, with an empty search, and hovers the pump motor's
      * cell on its page. Returns the catalogue.
      */
-    public static CataloguePanel hoverServoUnit(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = teachServoRecipe(context, singleplayer);
+    public static CataloguePanel hoverMotor(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        CataloguePanel panel = teachMotorRecipe(context, singleplayer);
         clearSearch(context, panel);
         ClientWait.until(
-                context, "the servo unit listed", client -> panel.shownItems().contains(TAUGHT));
+                context, "the pump motor listed", client -> panel.shownItems().contains(TAUGHT));
         CatalogueLayout layout = layout(context, panel);
         int perPage = layout.shelf().perPage();
         int index = indexOf(context, panel, TAUGHT);

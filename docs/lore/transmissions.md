@@ -6,7 +6,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 
 - **Depth triggers** fire once per charter, the first time any member reaches that zone (the charter's deepest point). Breach triggers fire on a charter's first crossing.
 - **Event triggers:**
-  - Terminal repairs are world-wide, so a charter founded after a repair receives that repair's transmission when it is founded, queued in order.
+  - The power is world-wide, so a charter founded after the gate fuse went in receives its transmission (T02) when it is founded, queued in order, with no bonus.
   - Finale events are per charter.
 - **Delivery:** every transmission goes to the whole charter. When several fire at once, they queue in ID order.
 - **Template fields** are filled from the charter: `[CHARTER]`, `[DIRECTOR]` (finale only), `[CREW]` (a member's name; the Lattice cycles through all of them), `[DEATHS]` (the charter's Continuity Events).
@@ -17,32 +17,21 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
   - Relays, a wreck's beacon repeating a dead crew's last words: `▌AUTOMATIC RELAY — POD <serial> — LOOP <n>` … `▌RELAY RESTARTS`. Relays repeat once a day from the moment they were recorded, so the loop counter is the number of days since.
 - **Senders:** `PERSONNEL, H. COLOM & CO.` (Joy), `POD MOLE-0117` (Hal, live), `[SOURCE UNKNOWN]` (fragments and Roz), `[MANY SOURCES]` (the Lattice), `THE CHAIRMAN`, `H. COLOM & CO.` (system), `CHECKPOINT 6, H. COLOM & CO.`, `HEAD OFFICE`.
 - **Milestones:** T01–T18 ship with the vertical slice (M2). The rest arrive with their layers.
-- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, so #2198 refits T02–T05 to one power-on. #2196 and #2202 change what T01 and T06 refer to.
+- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, and T02 is its message. #2196 and #2202 change what T01 and T06 refer to.
 
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded · Personnel**
-> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! You'll find Prosperity a little quiet. Our terminals have been offline since the Night Shift, and we're counting on you to bring them back. Your Employee Handbook is bound to you, as it has been since you arrived. It can't be lost, so don't try! Chapter 1 will get you started.
+> Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! Prosperity has been dark since the Night Shift, and we're counting on you. There's a spare fuse in the box by the breaker at the west gate. Put it in! Your Employee Handbook is bound to you and can't be lost, so don't try!
 >
 > We're so glad you're here. Have a productive shift!
 >
 > — Joy, Personnel, on behalf of H. Colom, Chairman
 
-**T02 · Event: fuel pump repaired · Personnel · B1**
-> The fuel pump is back online, which means YOU are officially in business! A signing bonus has been credited to your charter. Fuel is the lifeblood of every Colom pod, so fill up often. Have a productive shift!
+**T02 · Event: the gate fuse goes in · Personnel**
+> The power is back on, which means YOU are officially in business! Your Mole is waiting in the hangar. Fuel it at the pump, dig, and sell your haul at the ore processor. The upgrade terminal is open too.
 
-**T03 · Event: ore processor repaired · Personnel**
-> The ore processor is working again! Every ore you sell now travels by Conduit to Head Office for refining. You may hear it from time to time. That's just the sound of Prosperity!
-
-**T04 · Event: upgrade terminal repaired · Personnel · B1**
-> The upgrade terminal is open for business! Better parts mean deeper work, and deeper work means better pay. Remember: all components remain the property of H. Colom & Co., licensed to your charter for its exclusive use. Please don't scratch off the serial numbers.
-
-**T05 · Event: each further terminal repaired · Personnel** (rotate)
-> Another terminal back online! Prosperity thanks you.
-
-> Prosperity is getting brighter every day!
-
-> That's one less thing in the dark!
+T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
 **T06 · Event: a charter's first Mole issued · Personnel**
 > Your charter's first Mole is in the bay! Prosperity has put more crews underground in Moles than we can count. Take good care of yours. The ground beneath the colony is full of opportunity, and it's all yours to dig.

@@ -13,17 +13,17 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -63,8 +63,8 @@ import net.minecraft.world.phys.Vec3;
  * (#1661); a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers
  * are sold in order from tier 1 (#1610, #2195); a refused purchase changes nothing.
  *
- * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The world's repair
- * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its first tick.
+ * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The town's power
+ * is swapped on for the length of a test, which does all its work in its first tick.
  */
 public class UpgradeTerminalTest {
     private static final AtomicInteger CHARTERS = new AtomicInteger();
@@ -1226,13 +1226,13 @@ public class UpgradeTerminalTest {
     }
 
     @GameTest
-    public void aTerminalThatIsNotRepairedSellsNothing(GameTestHelper helper) {
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, new RepairState(), () -> {
+    public void aTerminalWithNoPowerSellsNothing(GameTestHelper helper) {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, new TownPower(), () -> {
             Scene scene = scene(helper, 10_000);
             try {
                 expectRefused(
                         helper,
-                        TerminalRefusal.UNREPAIRED,
+                        TerminalRefusal.NO_POWER,
                         buy(scene, ComponentTrack.HULL, 2),
                         "a purchase at an offline terminal");
                 expectEqual(helper, "the account", 10_000, balance(helper, scene));
@@ -1266,15 +1266,7 @@ public class UpgradeTerminalTest {
 
     private static void withRepairedTerminal(GameTestHelper helper, Runnable body) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState fresh = new RepairState();
-        for (TerminalType type :
-                List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, TerminalTypes.UPGRADE_TERMINAL)) {
-            type.parts()
-                    .forEach(part -> fresh.insert(type, part).ifPresent(refusal -> {
-                        throw new IllegalStateException("repairing " + type.id() + ": " + refusal);
-                    }));
-        }
-        WorldData.with(server, RepairState.TYPE, fresh, body);
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static Scene scene(GameTestHelper helper, long account) {

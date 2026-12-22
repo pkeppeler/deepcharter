@@ -35,11 +35,11 @@ import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -368,6 +369,11 @@ public class HandbookChaptersSixToNineTest {
     @GameTest
     public void savedProgressHoldingTheRetiredCraftStepReadsAsBefore(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
+        String chapterTwo = "deepcharter:handbook/back_online/power_town";
+        Set<String> oldChapterOne = new LinkedHashSet<>(through(1));
+        oldChapterOne.add(CRAFT_SCANNER);
+        expectCurrentStep(helper, server, oldChapterOne, chapterTwo, "chapter 1 done with the scanner");
+        expectCurrentStep(helper, server, through(1), chapterTwo, "chapter 1 without the scanner");
         String install = "deepcharter:handbook/seeing_below/install_scanner";
         expectCurrentStep(helper, server, through(5, CRAFT_SCANNER), install, "a scanner crafted before it was sold");
         expectCurrentStep(helper, server, through(5), install, "chapter 5 done with no scanner");
@@ -488,376 +494,337 @@ public class HandbookChaptersSixToNineTest {
 
     private static void runTheChapters(
             GameTestHelper helper, MinecraftServer server, ServerLevel one, ServerLevel two) {
-        WorldData.with(
-                server,
-                RepairState.TYPE,
-                HandbookChaptersOneToFiveTest.repairedFor(
-                        TerminalTypes.FUEL_PUMP,
-                        TerminalTypes.ORE_PROCESSOR,
-                        TerminalTypes.UPGRADE_TERMINAL,
-                        TerminalTypes.REPAIR_STATION),
-                () -> {
-                    List<PodEntity> pods = new ArrayList<>();
-                    BlockPos terminal = helper.absolutePos(TERMINAL);
-                    MockPlayer director = MockPlayers.join(helper, "Director");
-                    MockPlayer crew = MockPlayers.join(helper, "Crew");
-                    MockPlayer drifter = MockPlayers.join(helper, "Drifter");
-                    MockPlayer rival = charterMember(helper, "Rival");
-                    try {
-                        ServerPlayer first = director.player();
-                        ServerPlayer second = crew.player();
-                        for (MockPlayer mock : List.of(director, crew, drifter)) {
-                            mock.player().setGameMode(GameType.SURVIVAL);
-                        }
-                        HandbookChaptersOneToFiveTest.foundCharter(helper, server, director);
-                        CharterId charter = Charters.charterOfOrThrow(server, first.getUUID())
-                                .orElseThrow()
-                                .id();
-                        expect(
-                                helper,
-                                Charters.apply(server, second.getUUID(), charter)
-                                                .isEmpty()
-                                        && Charters.approve(server, first.getUUID(), second.getUUID())
-                                                .isEmpty()
-                                        && Charters.deposit(server, charter, 20_000)
-                                                .isEmpty(),
-                                "the second player should join the charter, which is then funded");
-                        List<ServerPlayer> both = List.of(first, second);
-                        // Chapters 1 to 5 are done by their own test; here they are done so that chapter 6 is the one
-                        // the crew is on.
-                        for (Item item : List.of(
-                                HandbookChaptersOneToFiveTest.ours("fungal_stalk"),
-                                Items.CRAFTING_TABLE,
-                                Items.STONE_AXE,
-                                HandbookChaptersOneToFiveTest.ours("scrap_iron"),
-                                Items.CHARCOAL,
-                                Items.IRON_INGOT,
-                                Items.TORCH)) {
-                            HandbookChaptersOneToFiveTest.give(first, item);
-                        }
-                        for (String directive : through(5)) {
-                            if (!directive.contains("/welcome/")) {
-                                Directives.fire(first, id(directive));
-                            }
-                        }
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "chapters 1 to 5", both, through(5));
-                        HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, first, 5);
-                        HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
-                        HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
-
-                        // Chapter 6: a scanner unit is fitted to the Mole, then finds ore.
-                        PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
-                        pods.add(mole);
-                        PodComponents.register(mole, charter);
-                        mole.setPos(Vec3.atBottomCenterOf(terminal).add(2, 0, 2));
-                        TerminalBlock.place(
-                                helper.getLevel(),
-                                terminal,
-                                TerminalTypes.UPGRADE_TERMINAL.block().defaultBlockState(),
-                                3);
-                        CompoundTag args = new CompoundTag();
-                        args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
-                        args.putInt(UpgradeTerminal.TIER_KEY, 2);
-                        // Tier 2 is sold over tier 1 (#1610).
-                        PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
-                        HandbookChaptersOneToFiveTest.expectDone(
-                                helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "buying a part that is not a scanner", both, through(5));
-                        first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
-                        expect(
-                                helper,
-                                UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
-                                        .consumesAction(),
-                                "the scanner unit should fit the Mole");
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "fitting a scanner",
-                                both,
-                                through(5, directive("seeing_below", "install_scanner")));
-                        BlockPos ore = mole.blockPosition().above(2);
-                        helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
-                        poll(mole);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "a scanner nobody is flying",
-                                both,
-                                through(5, directive("seeing_below", "install_scanner")));
-                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
-                        // room-carver: removes a block this test placed itself in the overworld test structure, not
-                        // layer rock
-                        helper.getLevel().setBlock(ore, Blocks.AIR.defaultBlockState(), 3);
-                        poll(mole);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "flying a scanner with no ore in view",
-                                both,
-                                through(5, directive("seeing_below", "install_scanner")));
-                        helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
-                        poll(mole);
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 6", both, through(6));
-                        // room-carver: removes a block this test placed itself in the overworld test structure, not
-                        // layer rock
-                        helper.getLevel().setBlock(ore, Blocks.AIR.defaultBlockState(), 3);
-                        HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 6);
-
-                        // Chapter 7: the hull is repaired at the station, and the crew reaches the Deep Claim.
-                        first.stopRiding();
-                        HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
-                        TerminalBlock.place(
-                                helper.getLevel(),
-                                terminal,
-                                TerminalTypes.REPAIR_STATION.block().defaultBlockState(),
-                                3);
-                        mole.damageHull(mole.maxHull() / 2);
-                        HandbookChaptersOneToFiveTest.expectDone(
-                                helper,
-                                Terminals.act(first, terminal, RepairStation.REPAIR_TOTAL, new CompoundTag()),
-                                "repairing the hull");
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "the hull repair",
-                                both,
-                                through(6, directive("staying_safe", "repair_hull")));
-
-                        // The lava loop (#1667): fit the hopper, fuse a brick, line a slab. Each deed's neighbour does
-                        // nothing: a hull bought, ore sold, and a pod with brick that has laid none.
-                        UpgradeEvents.FITTED.invoker().onFitted(server, first, mole, ComponentTrack.HULL, 1);
-                        TerminalEvents.ACTED
-                                .invoker()
-                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.SELL_CARGO);
-                        PodLining.modify(mole, state -> new PodLining.State(0, 4, 0, false, false));
-                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
-                        poll(mole);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "the lava loop's neighbours",
-                                both,
-                                through(6, directive("staying_safe", "repair_hull")));
-                        first.stopRiding();
-                        first.setItemInHand(
-                                InteractionHand.MAIN_HAND,
-                                new ItemStack(HandbookChaptersOneToFiveTest.ours("spoil_hopper_unit")));
-                        expect(
-                                helper,
-                                UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
-                                        .consumesAction(),
-                                "the spoil hopper unit should fit the Mole");
-                        TerminalEvents.ACTED
-                                .invoker()
-                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
-                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
-                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
-                        poll(mole);
-                        first.stopRiding();
-                        Set<String> lavaLoop = through(
-                                6,
-                                directive("staying_safe", "repair_hull"),
-                                directive("staying_safe", "fit_hopper"),
-                                directive("staying_safe", "fuse_brick"),
-                                directive("staying_safe", "line_slab"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "the lava loop", both, lavaLoop);
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "standing on the surface", both, lavaLoop);
-                        director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 0), SITE + 0.5), 0, 0);
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "the top of the Claim", both, lavaLoop);
-                        director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5), 0, 0);
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 7", both, through(7));
-                        HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 7);
-
-                        // Chapter 8: the first breach, from the Claim into the Old Workings.
-                        BreachEvents.CROSSED.invoker().onCrossed(first, two, one, 2, 1);
-                        BreachEvents.CROSSED.invoker().onCrossed(first, two, two, 2, 3);
-                        PodEntity carried =
-                                podIn(helper, one, PodRegistry.POD, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5));
-                        pods.add(carried);
-                        BreachEvents.CROSSED.invoker().onCrossed(carried, one, two, 1, 2);
-                        BreachEvents.CROSSED.invoker().onCrossed(drifter.player(), one, two, 1, 2);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "a crossing that is not the first descent by a player of the charter",
-                                both,
-                                through(7));
-                        BreachEvents.CROSSED.invoker().onCrossed(first, one, two, 1, 2);
-                        director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5), 0, 0);
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 8", both, through(8));
-                        HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 8);
-
-                        // Chapter 9: find the Prospector in the Workings, tow it to the colony, restore it, and take it
-                        // to the floor.
-                        director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
-                        double near = HandbookTuning.DEFAULT.findProspectorBlocks() / 2.0;
-                        double far = HandbookTuning.DEFAULT.findProspectorBlocks() + 6.0;
-                        PodEntity farWreck = podIn(
-                                helper,
-                                two,
-                                PodRegistry.PROSPECTOR,
-                                new Vec3(SITE + 0.5 + far, zoneY(two, 2, 2), SITE + 0.5));
-                        PodEntity workingProspector = podIn(
-                                helper,
-                                two,
-                                PodRegistry.PROSPECTOR,
-                                new Vec3(SITE + 0.5 + near, zoneY(two, 2, 2), SITE + 0.5));
-                        PodEntity moleWreck = podIn(
-                                helper,
-                                two,
-                                PodRegistry.POD,
-                                new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5 + near));
-                        pods.addAll(List.of(farWreck, workingProspector, moleWreck));
-                        farWreck.damageHull(farWreck.maxHull());
-                        moleWreck.damageHull(moleWreck.maxHull());
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "a far wreck, a working Prospector and a wrecked Mole",
-                                both,
-                                through(8));
-                        PodEntity wreck = podIn(
-                                helper,
-                                two,
-                                PodRegistry.PROSPECTOR,
-                                new Vec3(SITE + 0.5 - near, zoneY(two, 2, 2), SITE + 0.5));
-                        pods.add(wreck);
-                        wreck.damageHull(wreck.maxHull());
-                        expect(helper, Wrecks.isWreck(wreck), "the Prospector should be a wreck");
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "coming upon the wreck",
-                                both,
-                                through(8, directive("company_property", "find_prospector")));
-
-                        director.teleportTo(
-                                server.overworld(),
-                                Vec3.atBottomCenterOf(
-                                        Colony.placed(server).orElseThrow().center()),
-                                0,
-                                0);
-                        ColonySite.Placed colony = Colony.placed(server).orElseThrow();
-                        Vec3 pad = Vec3.atBottomCenterOf(colony.center());
-                        PodEntity tower = helper.spawn(PodRegistry.POD, 2, 1, 2);
-                        PodEntity wreckHome = helper.spawn(PodRegistry.PROSPECTOR, 4, 1, 4);
-                        PodEntity otherTower = helper.spawn(PodRegistry.POD, 6, 1, 2);
-                        PodEntity moleHome = helper.spawn(PodRegistry.POD, 8, 1, 2);
-                        PodEntity unhitched = helper.spawn(PodRegistry.PROSPECTOR, 6, 1, 6);
-                        pods.addAll(List.of(tower, wreckHome, otherTower, moleHome, unhitched));
-                        wreckHome.damageHull(wreckHome.maxHull());
-                        moleHome.damageHull(moleHome.maxHull());
-                        Set<String> found = through(8, directive("company_property", "find_prospector"));
-                        tower.setPos(pad);
-                        wreckHome.setPos(pad.add(2, 0, 0));
-                        PodTowing.attach(tower, wreckHome);
-                        poll(wreckHome);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "a Prospector towed by a pod with nobody at the controls", both, found);
-                        expect(helper, first.startRiding(tower, true, false), "the player should board the tower");
-                        otherTower.setPos(pad.add(0, 0, 4));
-                        moleHome.setPos(pad.add(0, 0, 6));
-                        PodTowing.attach(otherTower, moleHome);
-                        expect(
-                                helper,
-                                second.startRiding(otherTower, true, false),
-                                "the crew should board the other tower");
-                        poll(moleHome);
-                        unhitched.setPos(pad.add(0, 0, -3));
-                        poll(unhitched);
-                        wreckHome.setPos(pad.add(60, 0, 0));
-                        poll(wreckHome);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "a Mole towed home, a Prospector that is not towed, and one towed far from the colony",
-                                both,
-                                found);
-                        wreckHome.setPos(pad.add(2, 0, 0));
-                        expect(
-                                helper,
-                                rival.player().startRiding(wreckHome, true, false),
-                                "the rival should board the towed Prospector");
-                        Vec3 beforePoll = wreckHome.position();
-                        poll(wreckHome);
-                        expectTowCredited(helper, server, first, wreckHome, tower, colony, beforePoll);
-                        Set<String> towed = with(found, directive("company_property", "tow_prospector"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "towing home", both, towed);
-                        expect(
-                                helper,
-                                !completed(server, rival).contains(id(directive("company_property", "tow_prospector"))),
-                                "a rider of the towed Prospector, of another charter, did not tow it: %s",
-                                completed(server, rival));
-                        rival.player().stopRiding();
-                        second.stopRiding();
-
-                        // The hangar restores it, and it is the charter's to fly.
-                        HangarEvents.RESTORED.invoker().onRestored(server, first, mole);
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "restoring a Mole", both, towed);
-                        HangarEvents.RESTORED.invoker().onRestored(server, drifter.player(), wreckHome);
-                        first.stopRiding();
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "a restore by a player on no charter", both, towed);
-                        HangarEvents.RESTORED.invoker().onRestored(server, second, wreckHome);
-                        Set<String> restored = with(towed, directive("company_property", "restore_prospector"));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "restoring the Prospector", both, restored);
-                        expect(
-                                helper,
-                                completed(server, drifter).isEmpty(),
-                                "a player on no charter completes nothing (#1585), got %s",
-                                completed(server, drifter));
-
-                        // The floor of the Workings counts only from a Prospector's seat.
-                        director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
-                        HandbookTriggers.pollPlayer(server, first);
-                        PodEntity workingMole =
-                                podIn(helper, two, PodRegistry.POD, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5));
-                        pods.add(workingMole);
-                        expect(helper, first.startRiding(workingMole, true, false), "the player should board the Mole");
-                        HandbookTriggers.pollPlayer(server, first);
-                        first.stopRiding();
-                        workingProspector.setPos(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5);
-                        director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5), 0, 0);
-                        expect(
-                                helper,
-                                first.startRiding(workingProspector, true, false),
-                                "the player should board the Prospector");
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "on foot, in a Mole and in a Prospector high in the Workings",
-                                both,
-                                restored);
-                        first.stopRiding();
-                        workingProspector.setPos(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5);
-                        director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
-                        expect(
-                                helper,
-                                first.startRiding(workingProspector, true, false),
-                                "the player should board the Prospector");
-                        HandbookTriggers.pollPlayer(server, first);
-                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 9", both, through(9));
-                        HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 9);
-                        helper.succeed();
-                    } finally {
-                        pods.forEach(PodEntity::discard);
-                        director.leave();
-                        crew.leave();
-                        drifter.leave();
-                        rival.leave();
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
+            List<PodEntity> pods = new ArrayList<>();
+            BlockPos terminal = helper.absolutePos(TERMINAL);
+            MockPlayer director = MockPlayers.join(helper, "Director");
+            MockPlayer crew = MockPlayers.join(helper, "Crew");
+            MockPlayer drifter = MockPlayers.join(helper, "Drifter");
+            MockPlayer rival = charterMember(helper, "Rival");
+            try {
+                ServerPlayer first = director.player();
+                ServerPlayer second = crew.player();
+                for (MockPlayer mock : List.of(director, crew, drifter)) {
+                    mock.player().setGameMode(GameType.SURVIVAL);
+                }
+                HandbookChaptersOneToFiveTest.foundCharter(helper, server, director);
+                CharterId charter = Charters.charterOfOrThrow(server, first.getUUID())
+                        .orElseThrow()
+                        .id();
+                expect(
+                        helper,
+                        Charters.apply(server, second.getUUID(), charter).isEmpty()
+                                && Charters.approve(server, first.getUUID(), second.getUUID())
+                                        .isEmpty()
+                                && Charters.deposit(server, charter, 20_000).isEmpty(),
+                        "the second player should join the charter, which is then funded");
+                List<ServerPlayer> both = List.of(first, second);
+                // Chapters 1 to 5 are done by their own test; here they are done so that chapter 6 is the one
+                // the crew is on.
+                for (Item item : List.of(
+                        HandbookChaptersOneToFiveTest.ours("fungal_stalk"),
+                        Items.CRAFTING_TABLE,
+                        Items.STONE_AXE,
+                        HandbookChaptersOneToFiveTest.ours("scrap_iron"),
+                        Items.CHARCOAL,
+                        Items.IRON_INGOT,
+                        Items.TORCH)) {
+                    HandbookChaptersOneToFiveTest.give(first, item);
+                }
+                for (String directive : through(5)) {
+                    if (!directive.contains("/welcome/")) {
+                        Directives.fire(first, id(directive));
                     }
-                });
+                }
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapters 1 to 5", both, through(5));
+                HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, first, 5);
+                HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
+                HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
+
+                // Chapter 6: a scanner unit is fitted to the Mole, then finds ore.
+                PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
+                pods.add(mole);
+                PodComponents.register(mole, charter);
+                mole.setPos(Vec3.atBottomCenterOf(terminal).add(2, 0, 2));
+                TerminalBlock.place(
+                        helper.getLevel(),
+                        terminal,
+                        TerminalTypes.UPGRADE_TERMINAL.block().defaultBlockState(),
+                        3);
+                CompoundTag args = new CompoundTag();
+                args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
+                args.putInt(UpgradeTerminal.TIER_KEY, 2);
+                // Tier 2 is sold over tier 1 (#1610).
+                PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
+                HandbookChaptersOneToFiveTest.expectDone(
+                        helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "buying a part that is not a scanner", both, through(5));
+                first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
+                expect(
+                        helper,
+                        UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
+                                .consumesAction(),
+                        "the scanner unit should fit the Mole");
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "fitting a scanner",
+                        both,
+                        through(5, directive("seeing_below", "install_scanner")));
+                BlockPos ore = mole.blockPosition().above(2);
+                helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
+                poll(mole);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "a scanner nobody is flying",
+                        both,
+                        through(5, directive("seeing_below", "install_scanner")));
+                expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                // room-carver: removes a block this test placed itself in the overworld test structure, not
+                // layer rock
+                helper.getLevel().setBlock(ore, Blocks.AIR.defaultBlockState(), 3);
+                poll(mole);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "flying a scanner with no ore in view",
+                        both,
+                        through(5, directive("seeing_below", "install_scanner")));
+                helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
+                poll(mole);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 6", both, through(6));
+                // room-carver: removes a block this test placed itself in the overworld test structure, not
+                // layer rock
+                helper.getLevel().setBlock(ore, Blocks.AIR.defaultBlockState(), 3);
+                HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 6);
+
+                // Chapter 7: the hull is repaired at the station, and the crew reaches the Deep Claim.
+                first.stopRiding();
+                HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
+                TerminalBlock.place(
+                        helper.getLevel(),
+                        terminal,
+                        TerminalTypes.REPAIR_STATION.block().defaultBlockState(),
+                        3);
+                mole.damageHull(mole.maxHull() / 2);
+                HandbookChaptersOneToFiveTest.expectDone(
+                        helper,
+                        Terminals.act(first, terminal, RepairStation.REPAIR_TOTAL, new CompoundTag()),
+                        "repairing the hull");
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "the hull repair", both, through(6, directive("staying_safe", "repair_hull")));
+
+                // The lava loop (#1667): fit the hopper, fuse a brick, line a slab. Each deed's neighbour does
+                // nothing: a hull bought, ore sold, and a pod with brick that has laid none.
+                UpgradeEvents.FITTED.invoker().onFitted(server, first, mole, ComponentTrack.HULL, 1);
+                TerminalEvents.ACTED
+                        .invoker()
+                        .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.SELL_CARGO);
+                PodLining.modify(mole, state -> new PodLining.State(0, 4, 0, false, false));
+                expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                poll(mole);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "the lava loop's neighbours",
+                        both,
+                        through(6, directive("staying_safe", "repair_hull")));
+                first.stopRiding();
+                first.setItemInHand(
+                        InteractionHand.MAIN_HAND,
+                        new ItemStack(HandbookChaptersOneToFiveTest.ours("spoil_hopper_unit")));
+                expect(
+                        helper,
+                        UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
+                                .consumesAction(),
+                        "the spoil hopper unit should fit the Mole");
+                TerminalEvents.ACTED
+                        .invoker()
+                        .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
+                PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                poll(mole);
+                first.stopRiding();
+                Set<String> lavaLoop = through(
+                        6,
+                        directive("staying_safe", "repair_hull"),
+                        directive("staying_safe", "fit_hopper"),
+                        directive("staying_safe", "fuse_brick"),
+                        directive("staying_safe", "line_slab"));
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "the lava loop", both, lavaLoop);
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "standing on the surface", both, lavaLoop);
+                director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 0), SITE + 0.5), 0, 0);
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "the top of the Claim", both, lavaLoop);
+                director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5), 0, 0);
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 7", both, through(7));
+                HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 7);
+
+                // Chapter 8: the first breach, from the Claim into the Old Workings.
+                BreachEvents.CROSSED.invoker().onCrossed(first, two, one, 2, 1);
+                BreachEvents.CROSSED.invoker().onCrossed(first, two, two, 2, 3);
+                PodEntity carried =
+                        podIn(helper, one, PodRegistry.POD, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5));
+                pods.add(carried);
+                BreachEvents.CROSSED.invoker().onCrossed(carried, one, two, 1, 2);
+                BreachEvents.CROSSED.invoker().onCrossed(drifter.player(), one, two, 1, 2);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "a crossing that is not the first descent by a player of the charter",
+                        both,
+                        through(7));
+                BreachEvents.CROSSED.invoker().onCrossed(first, one, two, 1, 2);
+                director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5), 0, 0);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 8", both, through(8));
+                HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 8);
+
+                // Chapter 9: find the Prospector in the Workings, tow it to the colony, restore it, and take it
+                // to the floor.
+                director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
+                double near = HandbookTuning.DEFAULT.findProspectorBlocks() / 2.0;
+                double far = HandbookTuning.DEFAULT.findProspectorBlocks() + 6.0;
+                PodEntity farWreck = podIn(
+                        helper, two, PodRegistry.PROSPECTOR, new Vec3(SITE + 0.5 + far, zoneY(two, 2, 2), SITE + 0.5));
+                PodEntity workingProspector = podIn(
+                        helper, two, PodRegistry.PROSPECTOR, new Vec3(SITE + 0.5 + near, zoneY(two, 2, 2), SITE + 0.5));
+                PodEntity moleWreck =
+                        podIn(helper, two, PodRegistry.POD, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5 + near));
+                pods.addAll(List.of(farWreck, workingProspector, moleWreck));
+                farWreck.damageHull(farWreck.maxHull());
+                moleWreck.damageHull(moleWreck.maxHull());
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "a far wreck, a working Prospector and a wrecked Mole", both, through(8));
+                PodEntity wreck = podIn(
+                        helper, two, PodRegistry.PROSPECTOR, new Vec3(SITE + 0.5 - near, zoneY(two, 2, 2), SITE + 0.5));
+                pods.add(wreck);
+                wreck.damageHull(wreck.maxHull());
+                expect(helper, Wrecks.isWreck(wreck), "the Prospector should be a wreck");
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "coming upon the wreck",
+                        both,
+                        through(8, directive("company_property", "find_prospector")));
+
+                director.teleportTo(
+                        server.overworld(),
+                        Vec3.atBottomCenterOf(
+                                Colony.placed(server).orElseThrow().center()),
+                        0,
+                        0);
+                ColonySite.Placed colony = Colony.placed(server).orElseThrow();
+                Vec3 pad = Vec3.atBottomCenterOf(colony.center());
+                PodEntity tower = helper.spawn(PodRegistry.POD, 2, 1, 2);
+                PodEntity wreckHome = helper.spawn(PodRegistry.PROSPECTOR, 4, 1, 4);
+                PodEntity otherTower = helper.spawn(PodRegistry.POD, 6, 1, 2);
+                PodEntity moleHome = helper.spawn(PodRegistry.POD, 8, 1, 2);
+                PodEntity unhitched = helper.spawn(PodRegistry.PROSPECTOR, 6, 1, 6);
+                pods.addAll(List.of(tower, wreckHome, otherTower, moleHome, unhitched));
+                wreckHome.damageHull(wreckHome.maxHull());
+                moleHome.damageHull(moleHome.maxHull());
+                Set<String> found = through(8, directive("company_property", "find_prospector"));
+                tower.setPos(pad);
+                wreckHome.setPos(pad.add(2, 0, 0));
+                PodTowing.attach(tower, wreckHome);
+                poll(wreckHome);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "a Prospector towed by a pod with nobody at the controls", both, found);
+                expect(helper, first.startRiding(tower, true, false), "the player should board the tower");
+                otherTower.setPos(pad.add(0, 0, 4));
+                moleHome.setPos(pad.add(0, 0, 6));
+                PodTowing.attach(otherTower, moleHome);
+                expect(helper, second.startRiding(otherTower, true, false), "the crew should board the other tower");
+                poll(moleHome);
+                unhitched.setPos(pad.add(0, 0, -3));
+                poll(unhitched);
+                wreckHome.setPos(pad.add(60, 0, 0));
+                poll(wreckHome);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper,
+                        server,
+                        "a Mole towed home, a Prospector that is not towed, and one towed far from the colony",
+                        both,
+                        found);
+                wreckHome.setPos(pad.add(2, 0, 0));
+                expect(
+                        helper,
+                        rival.player().startRiding(wreckHome, true, false),
+                        "the rival should board the towed Prospector");
+                Vec3 beforePoll = wreckHome.position();
+                poll(wreckHome);
+                expectTowCredited(helper, server, first, wreckHome, tower, colony, beforePoll);
+                Set<String> towed = with(found, directive("company_property", "tow_prospector"));
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "towing home", both, towed);
+                expect(
+                        helper,
+                        !completed(server, rival).contains(id(directive("company_property", "tow_prospector"))),
+                        "a rider of the towed Prospector, of another charter, did not tow it: %s",
+                        completed(server, rival));
+                rival.player().stopRiding();
+                second.stopRiding();
+
+                // The hangar restores it, and it is the charter's to fly.
+                HangarEvents.RESTORED.invoker().onRestored(server, first, mole);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "restoring a Mole", both, towed);
+                HangarEvents.RESTORED.invoker().onRestored(server, drifter.player(), wreckHome);
+                first.stopRiding();
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "a restore by a player on no charter", both, towed);
+                HangarEvents.RESTORED.invoker().onRestored(server, second, wreckHome);
+                Set<String> restored = with(towed, directive("company_property", "restore_prospector"));
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "restoring the Prospector", both, restored);
+                expect(
+                        helper,
+                        completed(server, drifter).isEmpty(),
+                        "a player on no charter completes nothing (#1585), got %s",
+                        completed(server, drifter));
+
+                // The floor of the Workings counts only from a Prospector's seat.
+                director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
+                HandbookTriggers.pollPlayer(server, first);
+                PodEntity workingMole =
+                        podIn(helper, two, PodRegistry.POD, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5));
+                pods.add(workingMole);
+                expect(helper, first.startRiding(workingMole, true, false), "the player should board the Mole");
+                HandbookTriggers.pollPlayer(server, first);
+                first.stopRiding();
+                workingProspector.setPos(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5);
+                director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 0), SITE + 0.5), 0, 0);
+                expect(
+                        helper,
+                        first.startRiding(workingProspector, true, false),
+                        "the player should board the Prospector");
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(
+                        helper, server, "on foot, in a Mole and in a Prospector high in the Workings", both, restored);
+                first.stopRiding();
+                workingProspector.setPos(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5);
+                director.teleportTo(two, new Vec3(SITE + 0.5, zoneY(two, 2, 2), SITE + 0.5), 0, 0);
+                expect(
+                        helper,
+                        first.startRiding(workingProspector, true, false),
+                        "the player should board the Prospector");
+                HandbookTriggers.pollPlayer(server, first);
+                HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 9", both, through(9));
+                HandbookChaptersOneToFiveTest.expectRoadAt(helper, server, second, 9);
+                helper.succeed();
+            } finally {
+                pods.forEach(PodEntity::discard);
+                director.leave();
+                crew.leave();
+                drifter.leave();
+                rival.leave();
+            }
+        });
     }
 
     /**
