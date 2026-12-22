@@ -137,9 +137,8 @@ public class FirstDiveScenario extends EvidenceScenario {
                 }
             }
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            // Ticked one at a time: the pilot holds jump as soon as the pod drops fast, as into a cave, and lets go
-            // once
-            // it sinks slowly, so the landing is braked.
+            // Ticked one at a time. The pilot holds jump when the pod drops fast, as into a cave, and lets go when it
+            // sinks slowly, so the landing is braked.
             boolean braking = false;
             boolean braked = false;
             boolean landed = true;
