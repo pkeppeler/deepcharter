@@ -188,8 +188,11 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return Optional.ofNullable(Minecraft.getInstance().player).map(LocalPlayer::getUUID);
     }
 
-    /** Shows {@code shown}, and remembers it for the player. */
+    /** Shows {@code shown}, and remembers it for the player. The Store has one list and no tabs. */
     public void showTab(Tab shown) {
+        if (store()) {
+            return;
+        }
         tab = shown;
         playerId().ifPresent(id -> LAST_TAB.put(id, shown));
         rebuildWidgets();
