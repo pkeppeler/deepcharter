@@ -228,8 +228,9 @@ public class BuildingTest {
                     Buildings.wake(buyer.player(), Building.PAY_OFFICE);
                     act(buyer.player(), terminal, FuseSale.BUY, args);
                     expect(helper, account(server, charter) == 50, "no fuse for a building that has power");
-                    TownLights.draw(server, TownPower.get(server));
                 });
+        // Waking it opened the real colony's door: draw it back from the world's own state.
+        TownLights.draw(server, TownPower.get(server));
         helper.succeed();
     }
 

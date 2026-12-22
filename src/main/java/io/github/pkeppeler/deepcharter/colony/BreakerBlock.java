@@ -59,7 +59,7 @@ final class BreakerBlock extends KitFacingBlock {
             Optional<Building> building =
                     TownLights.buildingWithBreaker(serverPlayer.level().getServer(), pos);
             if (building.isPresent()) {
-                wake(serverPlayer, building.get(), stack);
+                wake(serverPlayer, building.get(), stack, state, pos);
             } else if (stack.is(TownFuse.ITEM)) {
                 insert(serverPlayer, stack, state, pos);
             } else {
