@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHolder;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.IOException;
@@ -26,13 +27,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -296,5 +300,27 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
             throw new UncheckedIOException(
                     "Could not read the texture " + texture + " of the pod model " + geo.source(), e);
         }
+    }
+
+    /** A Mole that a player on foot looks at says whose it is (#2196). */
+    @Override
+    public boolean shouldShowName(PodEntity pod, double distanceSquared) {
+        Minecraft client = Minecraft.getInstance();
+        return pod.getAttached(PodHolder.TYPE) != null
+                && pod == entityRenderDispatcher.crosshairPickEntity
+                && client.player != null
+                && !client.player.isPassenger();
+    }
+
+    @Override
+    protected Component getNameTag(PodEntity pod) {
+        PodHolder holder = Objects.requireNonNull(pod.getAttached(PodHolder.TYPE), "shown only with a holder");
+        Player viewer = Minecraft.getInstance().player;
+        String serial = PodComponents.registration(pod)
+                .map(PodComponents.Registration::serial)
+                .orElse("");
+        return viewer != null && viewer.getUUID().equals(holder.player())
+                ? Component.translatable("label.deepcharter.pod.yours", serial)
+                : Component.translatable("label.deepcharter.pod.theirs", serial, holder.name());
     }
 }

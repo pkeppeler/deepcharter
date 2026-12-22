@@ -258,6 +258,34 @@ public class CharterSidebarTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void aCharterInDebtHasASecondRowUnderItUntilTheDebtIsPaid(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID director = UUID.randomUUID();
+        String name = "Owing " + director.toString().substring(0, 6);
+        if (Charters.found(server, director, name).isPresent()) {
+            throw failure(helper, "founding should succeed");
+        }
+        Charter charter = Charters.findByName(server, name).orElseThrow();
+        Scoreboard scoreboard = server.getScoreboard();
+        Objective objective = CharterSidebar.objective(scoreboard);
+        if (Charters.borrow(server, charter.id(), 2_000).isPresent()) {
+            throw failure(helper, "borrowing should succeed");
+        }
+        ReadOnlyScoreInfo owed = scoreboard.getPlayerScoreInfo(CharterSidebar.debtHolder(charter), objective);
+        NumberFormat format = owed == null ? null : owed.numberFormat();
+        if (owed == null || format == null || !format.format(owed.value()).equals(CharterSidebar.debt(2_000))) {
+            throw failure(helper, "the debt should have a row of its own, got %s", owed);
+        }
+        if (Charters.sell(server, charter.id(), 4_000).isPresent()) {
+            throw failure(helper, "selling should succeed");
+        }
+        if (scoreboard.getPlayerScoreInfo(CharterSidebar.debtHolder(charter), objective) != null) {
+            throw failure(helper, "a paid debt should lose its row");
+        }
+        helper.succeed();
+    }
+
     /** {@code charter}'s row shows its name and {@code balance}, exactly, and sorts by it. */
     private static void expectRow(
             GameTestHelper helper, MinecraftServer server, Charter charter, long balance, String when) {
@@ -279,7 +307,7 @@ public class CharterSidebarTest {
                 .getString();
         NumberFormat format = row.numberFormat();
         Component money = format == null ? Component.empty() : format.format(row.value());
-        Component expectedMoney = CharterSidebar.money(balance, charter.debt());
+        Component expectedMoney = CharterSidebar.money(balance);
         String expectedName = CharterSidebar.shownName(charter.name());
         if (codePoints(charter.name()) > CharterSidebar.NAME_CHARS
                 && (codePoints(expectedName) != CharterSidebar.NAME_CHARS || !expectedName.endsWith("\u2026"))) {

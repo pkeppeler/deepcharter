@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodHolder;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -45,6 +46,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -145,6 +147,31 @@ public final class Hangar {
         if (pod.level() instanceof ServerLevel level) {
             HangarData.readable(level.getServer()).ifPresent(data -> data.markWrecked(pod.getUUID(), wrecked));
         }
+    }
+
+    /** Puts on each loaded Mole whose it is, for its label ({@link PodHolder}). Never throws. */
+    static void labelMoles(MinecraftServer server) {
+        HangarData.readable(server)
+                .ifPresent(data -> data.state()
+                        .moles()
+                        .forEach(slot -> podOf(server, slot.pod()).ifPresent(pod -> {
+                            PodHolder holder = new PodHolder(slot.player(), nameOf(server, slot.player()));
+                            if (!holder.equals(pod.getAttached(PodHolder.TYPE))) {
+                                pod.setAttached(PodHolder.TYPE, holder);
+                            }
+                        })));
+    }
+
+    private static String nameOf(MinecraftServer server, UUID player) {
+        ServerPlayer online = server.getPlayerList().getPlayer(player);
+        if (online != null) {
+            return online.getGameProfile().name();
+        }
+        return server.services()
+                .nameToIdCache()
+                .get(player)
+                .map(NameAndId::name)
+                .orElse("?");
     }
 
     /**

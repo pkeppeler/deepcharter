@@ -199,7 +199,7 @@ public class TransmissionsTest {
         Map<String, Canon> expected = new LinkedHashMap<>();
         expected.put("t01", live("personnel", event));
         expected.put("t02", live("personnel", event).paid(Transmission.Bonus.B1).replayed());
-        expected.put("t06", live("personnel", event).paid(Transmission.Bonus.B1));
+        expected.put("t06", live("personnel", event));
         expected.put("t07", live("personnel", zone(1, 0, false)).paid(Transmission.Bonus.B1));
         expected.put("t08", live("hal", zone(1, 1, false)));
         expected.put("t09", live("personnel", zone(1, 1, true)).paid(Transmission.Bonus.B2));

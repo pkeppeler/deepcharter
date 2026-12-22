@@ -171,6 +171,16 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
 
                 singleplayer.getServer().runOnServer(server -> {
                     foundOffline(server, LONG_NAME, 9_999_999);
+                    // Its debt takes a row of its own, so a long name and a big balance still fit.
+                    if (Charters.borrow(
+                                    server,
+                                    Charters.findByName(server, LONG_NAME)
+                                            .orElseThrow()
+                                            .id(),
+                                    10_000)
+                            .isPresent()) {
+                        throw new AssertionError("borrowing should succeed");
+                    }
                     for (int crew = 1; crew <= MAX_ROWS - 2; crew++) {
                         foundOffline(server, "Crew " + crew, crew);
                     }
