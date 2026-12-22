@@ -10,8 +10,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * Where the Haul Road's stops are (#2200): the one answer for every other feature, so none holds coordinates of its own.
- * The road runs west from the colony, level at the pad's height, and a traveller walking toward town meets the road head,
+ * Where the Haul Road's stops are (#2200): the one answer for every other feature, so none holds coordinates of its
+ * own.
+ * The road runs west from the colony, level at the pad's height, and a traveller walking toward town meets the road
+ * head,
  * the hauler and the dead dig site in that order. Every position is a block of the overworld.
  *
  * <p>Only a world whose colony was built with the road has one: {@link #of} is empty in an older world, before the
@@ -19,7 +21,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * pack that changes the layout later moves nothing.
  *
  * @param roadHead   the middle of the road at its far end, the block a player's feet are in, facing the town
- * @param spawnSpots eight spots by the road head where players stand, each a feet block and the way to face; no two share
+ * @param spawnSpots eight spots by the road head where players stand, each a feet block and the way to face; no two
+ *                   share
  *                   a block
  * @param terminal   the road head's contract terminal: the block its lower half is in and the way its screen faces
  * @param hauler     the broken-down hauler's toolbox: its block and the way its front faces

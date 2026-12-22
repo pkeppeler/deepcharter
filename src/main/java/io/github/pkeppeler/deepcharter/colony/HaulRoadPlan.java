@@ -7,7 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The layout file's {@code haul_road} (tools/colony/road.py writes it): what {@link ColonyBuilder} builds west of the pad
+ * The layout file's {@code haul_road} (tools/colony/road.py writes it): what {@link ColonyBuilder} builds west of the
+ * pad
  * in a new world. Every position is an offset from the pad's centre.
  *
  * @param road  the road's paving, laid past the pad as {@link ColonyRoad} says
