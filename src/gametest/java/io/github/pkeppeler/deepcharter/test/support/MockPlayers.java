@@ -5,8 +5,10 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +19,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.config.PrepareSpawnTask;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -147,6 +151,33 @@ public final class MockPlayers {
      */
     public static MockPlayer joinUnloaded(GameTestHelper helper, String name) {
         return joinInStructure(helper, name, UUID.randomUUID(), false);
+    }
+
+    /**
+     * A player who has never been on the server, joining as vanilla's configuration phase joins one: {@code
+     * PrepareSpawnTask} finds their place when this is called, on this tick, and loads it over the next ticks. Poll the
+     * answer until it holds the mock, which is owned by the test.
+     */
+    public static Supplier<Optional<MockPlayer>> arrive(GameTestHelper helper, String name) {
+        GameTestInfo info = testInfo(helper);
+        MinecraftServer server = helper.getLevel().getServer();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        PrepareSpawnTask task = new PrepareSpawnTask(server, new NameAndId(profile));
+        task.start(packet -> {});
+        return () -> {
+            task.keepAlive();
+            if (!task.tick()) {
+                return Optional.empty();
+            }
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            EmbeddedChannel channel = new EmbeddedChannel(connection);
+            ServerPlayer player = task.spawnPlayer(connection, cookie);
+            MockPlayer mock = new MockPlayer(server, player, connection, channel, info::isDone);
+            mock.markLoaded();
+            ACTIVE.add(mock);
+            return Optional.of(mock);
+        };
     }
 
     // GameTestHelper has no public accessor for its test, and this is the only way to know when it ends.
