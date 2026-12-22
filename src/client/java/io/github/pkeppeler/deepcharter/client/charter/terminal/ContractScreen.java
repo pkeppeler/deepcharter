@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The contract terminal's screen: found a charter, join one, revive a dormant one it was once a member of, answer
  * applications, remove crew and set approval as Director, and leave. What it shows is the last {@link ContractState}
- * the server sent; until the first one arrives it shows only the greeting. It decides nothing: every press is a request, the
- * server checks it, and a refusal comes back in the next state, shown under the status.
+ * the server sent; until the first one arrives it shows only the greeting. It decides nothing: every press is a
+ * request, the server checks it, and a refusal comes back in the next state, shown under the status.
  *
  * <p>It implements {@link TerminalViewScreen}, so the server's answer to a press updates it in place and the name being typed
  * survives.

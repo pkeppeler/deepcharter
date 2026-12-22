@@ -35,9 +35,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 public final class CharterData extends SavedData {
     /**
      * 6 adds the removals a player is still to be told of (#2213). 5 adds what it owes the Company (#2196). 4 adds
-     * whether a charter is open, joined without approval (#2197). 3 adds whether its outposts are open to other charters (#752). 2 adds its former members (#168). Versions 1 to 5
-     * are still read: their charters start with no former members (before 2), with their outposts closed (before 3) and
-     * asking for approval, and no removal waits to be told (before 6).
+     * whether a charter is open, joined without approval (#2197). 3 adds whether its outposts are open to other
+     * charters (#752). 2 adds its former members (#168). Versions 1 to 5 are still read: their charters start with no
+     * former members (before 2), with their outposts closed (before 3) and asking for approval, and no removal waits to
+     * be told (before 6).
      */
     public static final int VERSION = 6;
 
