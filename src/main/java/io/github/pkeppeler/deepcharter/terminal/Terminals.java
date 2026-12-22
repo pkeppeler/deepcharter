@@ -75,7 +75,8 @@ public final class Terminals {
 
     /**
      * Whether a terminal of {@code type} runs now: its saved data is readable, it has the power it needs and the
-     * building it stands in is awake. When false it refuses every request, so a gate that holds a pod or player until it acts holds only while this is true. Safe
+     * building it stands in is awake. When false it refuses every request, so a gate that holds a pod or player until
+     * it acts holds only while this is true. Safe
      * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
@@ -114,7 +115,8 @@ public final class Terminals {
     }
 
     /**
-     * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()} blocks of its
+     * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()}
+     * blocks of its
      * middle, and neither flying nor drilling. Safe on both sides, but it knows no owners: the server serves from
      * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal serves and shows the pod {@link PodPick}
      * picks from it.
@@ -160,7 +162,8 @@ public final class Terminals {
 
     /**
      * The pods of {@link #parkedPods(Level, BlockPos)} that {@code charter}, the acting player's if on one, may use
-     * ({@link PodComponents#mayAccess}). The charter's own pods come first, then unowned ones, each nearest first: a stranger's
+     * ({@link PodComponents#mayAccess}). The charter's own pods come first, then unowned ones, each nearest first: a
+     * stranger's
      * unowned pod parked nearer never hides the player's own.
      */
     public static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
