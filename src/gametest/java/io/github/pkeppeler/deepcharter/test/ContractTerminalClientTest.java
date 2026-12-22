@@ -346,11 +346,15 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
 
-        // #2197: the Director opens the charter, and the listed button now joins with one press.
+        // #2197: an application pending, the Director opens the charter at their terminal: here, by the same call.
+        context.clickScreenButton("APPLY: " + CHARTER.toUpperCase(Locale.ROOT));
+        awaitState(context, open -> ContractShown.applied(open, CHARTER));
         two.server().runOnServer(server -> {
             require(Charters.setOpen(server, mock, true).isEmpty(), "the mock Director turning approval off");
         });
-        awaitState(context, open -> ContractShown.offersJoin(open, CHARTER));
+        awaitState(context, ContractShown::isCrew);
+        context.clickScreenButton("LEAVE CHARTER");
+        awaitState(context, open -> ContractShown.hasNoCharter(open) && ContractShown.offersJoin(open, CHARTER));
         context.clickScreenButton("JOIN: " + CHARTER.toUpperCase(Locale.ROOT));
         awaitState(context, ContractShown::isCrew);
         context.clickScreenButton("LEAVE CHARTER");
