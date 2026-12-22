@@ -178,10 +178,10 @@ public final class HandbookTriggers {
     }
 
     /**
-     * Completes, for {@code player}'s charter, the directives that were done before the charter could do them: the power
-     * directive when the town already has power, and the Mole directive when the player already has their Mole. Public
-     * so that a test can credit one player, and not every player on the server, from a state it installs for one tick.
-     * Does nothing for a state that is unreadable.
+     * Completes, for {@code player}'s charter, the directives that were done before the charter could do them: the
+     * power directive when the town already has power, and the Mole directive when the player already has their Mole.
+     * Public so that a test can credit one player, and not every player on the server, from a state it installs for one
+     * tick. Does nothing for a state that is unreadable.
      */
     public static void creditPast(MinecraftServer server, ServerPlayer player) {
         TownPower power = TownPower.get(server);

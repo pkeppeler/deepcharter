@@ -124,7 +124,7 @@ public class SalvageRenewalTest {
         helper.succeed();
     }
 
-    /** The press is not a starvation: the iron of a tow cable, the dearest iron item a charter makes more than once, comes within a few runs. */
+    /** The press is no starvation: a tow cable's iron, the dearest a charter needs more than once, comes within a few runs. */
     @GameTest
     public void aTowCablesIronIsPressedWithinAFewRuns(GameTestHelper helper) {
         double ironPerCrate = mean(meanDrops(helper), item("scrap_iron"));
