@@ -54,7 +54,8 @@ public class MachineAndChapterStingsTest {
     private static final Identifier ONLINE = id("terminal.online");
     private static final Identifier PHRASE = id("hymn.chapter");
     private static final Identifier SAMPLE_CHAPTER = id("sample");
-    private static final Identifier BACK_ONLINE = id("back_online");
+    private static final Identifier WELCOME = id("welcome");
+    private static final Identifier BOARD_MOLE = id("handbook/meet_the_mole/board_mole");
     private static final Identifier COLONY_HYMN = id("hymn.colony");
     private static final Identifier LAYER_1_HYMN = id("hymn.layer_1");
     private static final Identifier SLEEP = id("handbook/sample/sleep");
@@ -340,7 +341,8 @@ public class MachineAndChapterStingsTest {
         MockPlayer fitter = survivor(helper, "ChapterFitter");
         found(helper, fitter);
         HymnMomentsProbe.forget(fitter.player());
-        // Chapter 2 asks only for the fuse, so putting it in finishes it.
+        // With the Mole boarded, chapter 1 lacks only the fuse, so putting it in finishes it.
+        Directives.fire(fitter.player(), BOARD_MOLE);
         BlockPos terminal = place(helper, TerminalTypes.UPGRADE_TERMINAL);
         Vec3[] at = new Vec3[1];
         int chord = SoundTuning.DEFAULT.terminalOnlineTicks();
@@ -353,9 +355,9 @@ public class MachineAndChapterStingsTest {
                 .thenExecute(() -> expect(
                         helper,
                         heardAt(fitter, at[0]).equals(List.of(POWER_ON, ONLINE))
-                                && completedFor(fitter).equals(List.of(BACK_ONLINE))
+                                && completedFor(fitter).equals(List.of(WELCOME))
                                 && heard(fitter, PHRASE) == 0,
-                        "the fuse plays power-on and chord and ends chapter 2, heard %s here and %s, completed %s",
+                        "the fuse plays power-on and chord and ends chapter 1, heard %s here and %s, completed %s",
                         heardAt(fitter, at[0]),
                         fitter.soundsHeard(),
                         completedFor(fitter)))

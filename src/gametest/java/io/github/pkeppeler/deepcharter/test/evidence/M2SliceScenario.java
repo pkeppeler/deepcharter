@@ -43,7 +43,6 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
-import io.github.pkeppeler.deepcharter.test.HandbookChaptersOneToFiveTest;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -236,7 +235,6 @@ public class M2SliceScenario extends EvidenceScenario {
         private void play() {
             List<Runnable> beats = List.of(
                     this::foundTheCharter,
-                    this::starterItems,
                     this::powerTheTown,
                     this::repairFoundingMole,
                     this::refuel,
@@ -304,26 +302,8 @@ public class M2SliceScenario extends EvidenceScenario {
             });
         }
 
-        private void starterItems() {
-            say("2. Handbook chapter 1. SHORTCUT: a stalk, a crafting table, stone tools, scrap, charcoal, iron and a"
-                    + " torch are handed over, not gathered.");
-            onServer(server -> {
-                ServerPlayer real = real(server);
-                stash(real, new ItemStack(HandbookChaptersOneToFiveTest.ours("fungal_stalk"), 4));
-                stash(real, new ItemStack(Items.CRAFTING_TABLE));
-                stash(real, new ItemStack(Items.STONE_PICKAXE));
-                stash(real, new ItemStack(HandbookChaptersOneToFiveTest.ours("scrap_iron"), 3));
-                stash(real, new ItemStack(Items.CHARCOAL));
-                stash(real, new ItemStack(Items.IRON_INGOT, 3));
-                stash(real, new ItemStack(Items.TORCH));
-                return null;
-            });
-            awaitServer(server -> chapterDone(server, "welcome"));
-            readHandbook("welcome", "03-handbook-chapter-1-welcome");
-        }
-
         private void powerTheTown() {
-            say("3. Handbook chapter 2. SHORTCUT: the gate fuse goes into the breaker from the server. Every core"
+            say("3. Handbook chapter 1. SHORTCUT: the gate fuse goes into the breaker from the server. Every core"
                     + " terminal comes on.");
             BlockPos breaker = onServer(server ->
                     TownLights.breaker(server).orElseThrow(() -> new AssertionError("the colony has no breaker")));
@@ -340,12 +320,11 @@ public class M2SliceScenario extends EvidenceScenario {
             ctx.waitTicks(onServer(TownLights::lightingTicks) + 20);
             snap(HOLD_FRAMES);
             still("05-town-powered");
-            awaitServer(server -> chapterDone(server, "back_online"));
-            readHandbook("back_online", "08-handbook-chapter-2-back-online");
+            awaitServer(server -> directiveDone(server, "back_online/power_town"));
         }
 
         private void repairFoundingMole() {
-            say("4. Handbook chapter 3. The Company has issued MOLE-0001 to the charter's founder: it is"
+            say("4. Handbook chapter 1. The Company has issued MOLE-0001 to the charter's founder: it is"
                     + " repaired and registered to the charter.");
             BlockPos console = onServer(server ->
                     HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar")));
@@ -404,7 +383,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void boardAndDrillDown() {
-            say("6. Handbook chapter 3 and 4. Board the Mole, fly it, drill down through the floor and into layer"
+            say("6. Handbook chapters 1 and 2. Board the Mole, fly it, drill down through the floor and into layer"
                     + " 1, then climb back home. SHORTCUT: the Mole is moved to bare ground off the pad, because"
                     + " the pad is Company plate and the drill refuses it. Four ore blocks are planted under the"
                     + " bore, and the long bore down to the floor of the world is skipped.");
@@ -518,10 +497,10 @@ public class M2SliceScenario extends EvidenceScenario {
             awaitServer(server -> directiveDone(server, "fuel_is_life/return_to_colony"));
             snap(HOLD_FRAMES);
             still("19-back-in-the-colony");
-            awaitServer(server -> chapterDone(server, "meet_the_mole") && chapterDone(server, "fuel_is_life"));
+            awaitServer(server -> chapterDone(server, "welcome") && chapterDone(server, "fuel_is_life"));
             dismount();
-            readHandbook("meet_the_mole", "20-handbook-chapter-3-meet-the-mole");
-            readHandbook("fuel_is_life", "21-handbook-chapter-4-fuel-is-life");
+            readHandbook("welcome", "20-handbook-chapter-1-welcome");
+            readHandbook("fuel_is_life", "21-handbook-chapter-2-fuel-is-life");
         }
 
         /**
@@ -630,7 +609,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void sellOre() {
-            say("7. Handbook chapter 5. The ore the drill brought up is sold at the real ore processor.");
+            say("7. Handbook chapter 3. The ore the drill brought up is sold at the real ore processor.");
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
             stand(TestColony.beforeProcessor(site.colony()), Vec3.atCenterOf(processor));
             ctx.waitTicks(30);
@@ -651,7 +630,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over, and the Mole is set"
+            say("8. Handbook chapters 3 and 4. SHORTCUT: $400 and a scanner unit are handed over, and the Mole is set"
                     + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
                     + " the lights are bought on the real upgrade screen.");
             onServer(server -> {
@@ -709,11 +688,11 @@ public class M2SliceScenario extends EvidenceScenario {
             still("26-lights-bought");
             ctx.setScreen(() -> null);
             awaitServer(server -> chapterDone(server, "every_sale_counts"));
-            readHandbook("every_sale_counts", "27-handbook-chapter-5-every-sale-counts");
+            readHandbook("every_sale_counts", "27-handbook-chapter-3-every-sale-counts");
         }
 
         private void diveToTheDeepClaim() {
-            say("9. Handbook chapters 6 and 7. SHORTCUT: the Mole is lowered to a room at the floor of layer 1, in"
+            say("9. Handbook chapters 4 and 5. SHORTCUT: the Mole is lowered to a room at the floor of layer 1, in"
                     + " the Deep Claim, with ore planted in its walls. The camera has night vision so the dark can"
                     + " be seen.");
             onServer(server -> {
@@ -762,12 +741,12 @@ public class M2SliceScenario extends EvidenceScenario {
             still("29-scanner-sees-ore");
             awaitServer(server -> chapterDone(server, "seeing_below"));
             dismount();
-            readHandbook("seeing_below", "30-handbook-chapter-6-seeing-below");
+            readHandbook("seeing_below", "30-handbook-chapter-4-seeing-below");
             board(mole.get());
         }
 
         private void crossTheBreach() {
-            say("10. Handbook chapter 8. The Mole is refuelled with coal, then the real drill bores the stone and"
+            say("10. Handbook chapter 6. The Mole is refuelled with coal, then the real drill bores the stone and"
                     + " the crust and crosses the breach. SHORTCUT: the coal is handed over.");
             refuelWithCoal();
             snap(HOLD_FRAMES);
@@ -1114,7 +1093,7 @@ public class M2SliceScenario extends EvidenceScenario {
          * did none of them, so the chapter never closed (#1887).
          */
         private void lavaLoop() {
-            say("15. Chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is handed over and used on the Mole, and"
+            say("15. Chapter 5, the lava loop. SHORTCUT: a spoil hopper unit is handed over and used on the Mole, and"
                     + " its bay gets the spoil a bore would keep. The real processor makes slag brick. The step counts"
                     + " any lined brick, lava or not: the pilot lines one with the real key.");
             int bricks = 2;
@@ -1152,7 +1131,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void repairHullAndRestore() {
-            say("15. Handbook chapter 7. The crust cost the Mole hull. SHORTCUT: the Mole is moved by hand to the"
+            say("15. Handbook chapter 5. The crust cost the Mole hull. SHORTCUT: the Mole is moved by hand to the"
                     + " repair station.");
             BlockPos station = TestColony.anchor(site.colony(), ColonyAnchor.REPAIR_STATION);
             freeWreckFromTowCable();
@@ -1179,8 +1158,8 @@ public class M2SliceScenario extends EvidenceScenario {
             ctx.setScreen(() -> null);
             lavaLoop();
             awaitServer(server -> chapterDone(server, "staying_safe") && chapterDone(server, "first_breach"));
-            readHandbook("staying_safe", "44-handbook-chapter-7-staying-safe");
-            readHandbook("first_breach", "45-handbook-chapter-8-first-breach");
+            readHandbook("staying_safe", "44-handbook-chapter-5-staying-safe");
+            readHandbook("first_breach", "45-handbook-chapter-6-first-breach");
 
             say(
                     "16. The wreck is in reach of the hangar console. SHORTCUT: $2,500 and the bay locker's 1 Einsteinium are"
@@ -1304,7 +1283,7 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void theOldWorkingsFloor() {
-            say("18. Handbook chapter 9. Both crew board the restored Prospector. SHORTCUT: it is carried to the"
+            say("18. Handbook chapter 7. Both crew board the restored Prospector. SHORTCUT: it is carried to the"
                     + " floor of the Old Workings.");
             StructureSite site =
                     onServer(server -> LayerStructures.prospector(TestLayers.level(server, StructureKind.WRECK.layer()))
@@ -1349,7 +1328,7 @@ public class M2SliceScenario extends EvidenceScenario {
             snap(HOLD_FRAMES);
             still("55-the-prospector-on-the-floor-of-the-old-workings");
             awaitServer(server -> chapterDone(server, "company_property"));
-            readHandbook("company_property", "56-handbook-chapter-9-company-property");
+            readHandbook("company_property", "56-handbook-chapter-7-company-property");
 
             onServer(server -> {
                 M2SliceEndState.require(server, charter.get(), pod(server, prospector.get()));

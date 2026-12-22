@@ -55,9 +55,9 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
      * against it, so a sheet bound into the wrong chapter, or a new one bound with no line here, fails.
      */
     private static final Map<String, String> CHAPTER_OF_SHEET = Map.of(
-            "flying", "meet_the_mole",
-            "pod_screen", "meet_the_mole",
-            "cockpit", "meet_the_mole",
+            "flying", "fuel_is_life",
+            "pod_screen", "fuel_is_life",
+            "cockpit", "fuel_is_life",
             "fuel_tab", "fuel_is_life",
             "tow", "fuel_is_life",
             "cargo", "every_sale_counts",
@@ -164,8 +164,8 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         rebind(pages, HandbookKeys.OPEN, InputConstants.KEY_J, FRONT, "[H]", "[J]");
         rebind(pages, CatalogueKeys.SPEC_SHEET, InputConstants.KEY_K, FRONT, "[J]", "[K]");
         rebind(pages, CatalogueKeys.MATERIALS, InputConstants.KEY_N, FRONT, "[M]", "[N]");
-        rebind(pages, options.keyUp, InputConstants.KEY_I, "meet_the_mole", "[W]", "[I]");
-        rebind(pages, options.keySprint, InputConstants.KEY_O, "meet_the_mole", "[Left Control]", "[O]");
+        rebind(pages, options.keyUp, InputConstants.KEY_I, "fuel_is_life", "[W]", "[I]");
+        rebind(pages, options.keySprint, InputConstants.KEY_O, "fuel_is_life", "[Left Control]", "[O]");
     }
 
     private static void rebind(

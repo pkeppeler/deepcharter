@@ -8,12 +8,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
-import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
-import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
-import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
-import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
 import io.github.pkeppeler.deepcharter.layer.Depth;
@@ -31,7 +27,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -440,59 +435,6 @@ public class BandReadersTest {
                 helper.succeed();
             }
         });
-    }
-
-    // ---- HandbookTriggers.deepEnough ----
-
-    /** A bore below the pad's ground by the tuned depth counts in the surface band; any Y in a layer band counts, and a bore near the ground does not. */
-    @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = MAX_TICKS)
-    public void aPodInALayerBandCountsAsDeepEnough(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        MinecraftServer server = level.getServer();
-        ColonySite.Placed colony = Colony.placed(server).orElseThrow(() -> failure(helper, "the colony was not built"));
-        MockPlayer mock = MockPlayers.join(helper, "band-deep");
-        if (Charters.found(
-                        server,
-                        mock.player().getUUID(),
-                        "Band Deep " + UUID.randomUUID().toString().substring(0, 8))
-                .isPresent()) {
-            throw failure(helper, "founding the charter should succeed");
-        }
-        int x = 23384;
-        BlockPos spot = new BlockPos(x, ONE.minY() + 100, Z);
-        mock.teleportTo(level, Vec3.atBottomCenterOf(spot), 0f, 0f);
-        FarChunks.awaitEntityTicking(helper, level, spot, () -> {
-            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-            pod.setPos(Vec3.atBottomCenterOf(spot));
-            level.addFreshEntity(pod);
-            if (!mock.player().startRiding(pod, true, false)) {
-                throw failure(helper, "the player should board the pod");
-            }
-            pod.setDrilling(true);
-            pod.setDrillDirection(Direction.DOWN);
-            String drillDown = HandbookChaptersOneToFiveTest.directive("fuel_is_life", "drill_down");
-            pod.setPos(x, colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks() + 1.0, Z);
-            tickHandbook(pod);
-            expect(
-                    helper,
-                    !completed(server, mock, drillDown),
-                    "a bore 9 blocks under the pad, in the surface band, counted as deep enough");
-            pod.setPos(Vec3.atBottomCenterOf(spot));
-            tickHandbook(pod);
-            expect(helper, completed(server, mock, drillDown), "a bore in layer 1's band did not count as deep enough");
-            pod.discard();
-            helper.succeed();
-        });
-    }
-
-    private static boolean completed(MinecraftServer server, MockPlayer mock, String directive) {
-        return HandbookProgress.completedFor(server, mock.player().getUUID()).stream()
-                .anyMatch(id -> id.toString().equals(directive));
-    }
-
-    private static void tickHandbook(PodEntity pod) {
-        pod.tickCount = 0;
-        PodEvents.AFTER_TICK.invoker().afterTick(pod);
     }
 
     // ---- WorkOrders.offered and CockpitReading.deepestBlocks, from the band table ----

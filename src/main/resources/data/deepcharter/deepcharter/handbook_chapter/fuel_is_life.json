@@ -1,15 +1,9 @@
 {
-  "order": 4,
+  "order": 2,
   "title": {
     "translate": "deepcharter.handbook.chapter.deepcharter.fuel_is_life.title"
   },
   "directives": [
-    {
-      "id": "deepcharter:handbook/fuel_is_life/refuel_mole",
-      "text": {
-        "translate": "deepcharter.handbook.directive.fuel_is_life.refuel_mole"
-      }
-    },
     {
       "id": "deepcharter:handbook/fuel_is_life/fly_mole",
       "text": {

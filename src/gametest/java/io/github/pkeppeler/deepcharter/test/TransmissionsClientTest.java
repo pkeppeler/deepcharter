@@ -237,8 +237,7 @@ public class TransmissionsClientTest implements FabricClientGameTest {
                     client -> seen());
             String body = context.computeOnClient(client -> TransmissionOverlay.bodyFull());
             require(
-                    body.contains("congratulations on founding " + TWO_PLAYER_NAME + "!")
-                            && !body.contains("[CHARTER]"),
+                    body.contains("Welcome to H. Colom & Co., " + TWO_PLAYER_NAME + "!") && !body.contains("[CHARTER]"),
                     "The charter is " + TWO_PLAYER_NAME + ", the text is: " + body);
             ClientWait.until(
                     context, "the transmission typed out", client -> TransmissionOverlay.typed(), client -> seen());

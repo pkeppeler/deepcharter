@@ -6,10 +6,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -34,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -43,27 +40,22 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
 /**
- * Completes the directives of chapters 1 to 9 from what happens in the game, through {@link Directives#fire}. The directives of
- * chapter 1 are vanilla criteria and need nothing here (see their advancements). The rest listen to the events of the features
- * that own the deed, so no feature calls the handbook.
+ * Completes the directives of the chapters from what happens in the game, through {@link Directives#fire}. It listens
+ * to the events of the features that own the deed, so no feature calls the handbook.
  *
  * <ul>
- *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade
- *       terminal and a Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for
- *       the player's charter.</li>
- *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in, and a
- *       player who brought their Mole to a new charter is never issued one there: {@link #creditPast} completes those
- *       directives of every online player whose charter has not done them.</li>
- *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
- *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
+ *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor and a purchase at the upgrade
+ *       terminal complete the directive of that player, for the player's charter.</li>
+ *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in: {@link
+ *       #creditPast} completes that directive of every online player whose charter has not done it.</li>
+ *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, ore in
+ *       the bay of the pod its pilot drives (the first dive), and returning to the colony after that.</li>
  *   <li>A scanner or spoil hopper fitted from a unit ({@link UpgradeEvents#FITTED}) or bought ({@link
  *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
  *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
  *   complete the directive of the player who did it.</li>
  *   <li>A pod with a rider is polled on the same ticks for the lava loop ({@link PodLining}): it has a spoil hopper,
  *       and it has laid a slag brick, by hand or by its liner.</li>
- *   <li>A pod with a pilot whose bay holds ore (drilled in, as the player's pack is too heavy to haul it) is polled on the same ticks,
- *       until the pilot's charter has hauled ore (#853).</li>
  *   <li>A pod with a pilot who has a working scanner is polled on the same ticks, until its charter has found ore: the scanner's own
  *       slice, read from the chunks that are loaded, holds an ore. A towed Prospector is polled the same way: once it is in the
  *       colony, its tower's players tow it home.</li>
@@ -76,17 +68,14 @@ import net.minecraft.world.level.Level;
  * {@link HandbookProgress#completedFor} log unreadable saved data once and do nothing.
  */
 public final class HandbookTriggers {
-    private static final Identifier POWER_TOWN = directive("back_online/power_town");
-    private static final Identifier REPAIR_MOLE = directive("meet_the_mole/repair_mole");
+    static final Identifier POWER_TOWN = directive("back_online/power_town");
     private static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
     private static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
     private static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");
     private static final Identifier RETURN_TO_COLONY = directive("fuel_is_life/return_to_colony");
-    private static final Identifier HAUL_ORE = directive("every_sale_counts/haul_ore");
     private static final Identifier SELL_ORE = directive("every_sale_counts/sell_ore");
     private static final Identifier BUY_COMPONENT = directive("every_sale_counts/buy_component");
-    private static final Identifier INSTALL_COMPONENT = directive("every_sale_counts/install_component");
     private static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
     private static final Identifier FIND_ORE = directive("seeing_below/find_ore");
     private static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
@@ -125,7 +114,6 @@ public final class HandbookTriggers {
         UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> onFitted(player, track));
         UpgradeEvents.FITTED.register((server, player, pod, track, tier) -> onFitted(player, track));
         BreachEvents.CROSSED.register(HandbookTriggers::onCrossed);
-        HangarEvents.ISSUED.register((server, player, pod) -> Directives.fire(player, REPAIR_MOLE));
         HangarEvents.RESTORED.register((server, player, pod) -> {
             if (pod.chassis().equals(Chassis.PROSPECTOR)) {
                 Directives.fire(player, RESTORE_PROSPECTOR);
@@ -160,9 +148,7 @@ public final class HandbookTriggers {
             // The processor refuses a fuse that makes no brick, so an action that went through made one.
             Directives.fire(player, FUSE_BRICK);
         } else if (type == TerminalTypes.UPGRADE_TERMINAL && action.equals(UpgradeTerminal.BUY)) {
-            // The terminal installs what it sells, in the same action.
             Directives.fire(player, BUY_COMPONENT);
-            Directives.fire(player, INSTALL_COMPONENT);
         } else if (type == TerminalTypes.REPAIR_STATION
                 && (action.equals(RepairStation.REPAIR) || action.equals(RepairStation.REPAIR_TOTAL))) {
             Directives.fire(player, REPAIR_HULL);
@@ -178,10 +164,9 @@ public final class HandbookTriggers {
     }
 
     /**
-     * Completes, for {@code player}'s charter, the directives that were done before the charter could do them: the
-     * power directive when the town already has power, and the Mole directive when the player already has their Mole.
-     * Public so that a test can credit one player, and not every player on the server, from a state it installs for one
-     * tick. Does nothing for a state that is unreadable.
+     * Completes, for {@code player}'s charter, the power directive when the town had power before the charter could do
+     * it. Public so that a test can credit one player, and not every player on the server, from a state it installs for
+     * one tick. Does nothing for a state that is unreadable.
      */
     public static void creditPast(MinecraftServer server, ServerPlayer player) {
         TownPower power = TownPower.get(server);
@@ -189,14 +174,6 @@ public final class HandbookTriggers {
                 && power.powered()
                 && !HandbookProgress.completedFor(server, player.getUUID()).contains(POWER_TOWN)) {
             Directives.fire(player, POWER_TOWN);
-        }
-
-        // A player who brought their Mole to a new charter is never issued one there, so having it completes the step.
-        if (!HandbookProgress.completedFor(server, player.getUUID()).contains(REPAIR_MOLE)
-                && HangarData.readable(server)
-                        .flatMap(data -> data.slotOf(player.getUUID()))
-                        .isPresent()) {
-            Directives.fire(player, REPAIR_MOLE);
         }
     }
 
@@ -262,9 +239,6 @@ public final class HandbookTriggers {
         if (!done.contains(FIND_ORE) && seesOre.get()) {
             Directives.fire(player, FIND_ORE);
         }
-        if (!done.contains(HAUL_ORE) && !pod.cargo().entries().isEmpty()) {
-            Directives.fire(player, HAUL_ORE);
-        }
         // A pod that has the hopper, however it came by it: a pilot who fitted one before the step existed has done it.
         fireOnce(player, done, FIT_HOPPER, PodLining.hasHopper(pod));
         // A lining that has laid a brick, by hand or by the liner, running or ended.
@@ -298,11 +272,13 @@ public final class HandbookTriggers {
         if (colony.isEmpty()) {
             return;
         }
+        // Ore in the bay, not a depth: the surface rock holds none, so this is the dive that reached some.
         fireOnce(
                 player,
                 done,
                 DRILL_DOWN,
-                pod.drilling() && pod.drillDirection() == Direction.DOWN && deepEnough(pod, colony.get()));
+                player == pod.getControllingPassenger()
+                        && !pod.cargo().entries().isEmpty());
         fireOnce(player, done, RETURN_TO_COLONY, done.contains(DRILL_DOWN) && inColony(pod, colony.get()));
     }
 
@@ -310,25 +286,6 @@ public final class HandbookTriggers {
         if (happened && !done.contains(directive)) {
             Directives.fire(player, directive);
         }
-    }
-
-    /**
-     * Below the colony's ground by the tuned depth, or in a layer, which is deeper still: the layer is the band at the pod's Y, so a
-     * pod in a layer band of the campaign world counts, and one in the surface band does not until it is that far down. A level outside
-     * the chain (the Nether, the End) counts at any height.
-     */
-    private static boolean deepEnough(PodEntity pod, ColonySite.Placed colony) {
-        Level level = pod.level();
-        if (LayerChain.layerAt(level, pod.getBlockY()).isPresent()) {
-            return true;
-        }
-        return !isOverworldBand(level, pod.getBlockY())
-                || pod.getY() <= colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks();
-    }
-
-    /** Whether {@code y} in {@code level} is in the surface band of the chain, which the colony's ground is measured in. */
-    private static boolean isOverworldBand(Level level, int y) {
-        return LayerChain.bandAt(level, y).filter(band -> !band.isLayer()).isPresent();
     }
 
     /** On the colony's pad: inside its square, from just under the ground to the height it is cleared to. */

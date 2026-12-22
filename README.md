@@ -202,9 +202,9 @@ The parts catalogue lists the items your charter knows, with recipes and uses. H
 
 Each Company item has a spec sheet with its ratings, read from the game's own numbers.
 
-![The handbook's quest map: chapter 3 as a flowchart with a pencilled note](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/quest-map.png?raw=true)
+![The handbook's quest map: a chapter as a flowchart with a pencilled note](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/quest-map.png?raw=true)
 
-The handbook's quest map draws each chapter's directives as a flowchart. After chapter 9, each Note you find draws a pencil path from earlier miners. You finish it by reaching the place it points to.
+The handbook's quest map draws each chapter's directives as a flowchart. After chapter 7, each Note you find draws a pencil path from earlier miners. You finish it by reaching the place it points to.
 
 To refresh these images, see [docs/tooling/readme-tour.md](docs/tooling/readme-tour.md).
 

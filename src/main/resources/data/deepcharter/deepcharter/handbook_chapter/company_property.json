@@ -1,5 +1,5 @@
 {
-  "order": 9,
+  "order": 7,
   "title": {
     "translate": "deepcharter.handbook.chapter.deepcharter.company_property.title"
   },
@@ -16,7 +16,10 @@
         "translate": "deepcharter.handbook.directive.company_property.tow_prospector"
       },
       "targets": [
-        { "item": "deepcharter:tow_cable", "count": 1 }
+        {
+          "item": "deepcharter:tow_cable",
+          "count": 1
+        }
       ]
     },
     {

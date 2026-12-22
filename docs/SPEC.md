@@ -139,7 +139,7 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 Today's opening, which the plan above replaces. The salvage, stalks and crafting stay for tools, building and outposts.
 
 - Start from the colony's salvage and fungal "wood". This replaces "start like normal Minecraft" on the user's art direction ([art direction](design/art-direction.md) section 11, decided with the user on 2026-10-08, issue #225, PR #234; built in [#245](https://github.com/pkeppeler/deepcharter/issues/245)). Salvage crates supply wood, cloth and scrap (scrap iron and scrap copper, melted in a furnace) and redstone. They are littered round the colony within a set block radius, not only at it (none stand on the pad or its margin): the radius is one number, `min_inclusive` and `max_exclusive` of `data/deepcharter/worldgen/density_function/surface/yard.json`: a ring from 100 to 160 blocks, which starts past the colony's pad and its graded margin. Hardy alien fungal stalks on crater floors, in patches among the crates, and in the caves of layer 1, are gatherable stand-ins for trees: a stalk presses into four planks, burns, and chars to charcoal. A new player reaches tools and a light with no tree and no ore.
-- The first scanner is bought, not crafted: the first haul pays for tier 1 at the upgrade terminal (section 7, Scanner; [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md)). The handbook asks for it in chapter 6, Seeing Below.
+- The first scanner is bought, not crafted: the first haul pays for tier 1 at the upgrade terminal (section 7, Scanner; [ADR 0200](adr/0200-no-craft-stands-before-the-first-upgrade.md)). The handbook asks for it in chapter 3 as the first part to buy, and in chapter 4, Seeing Below.
 - Bring the town back with one fuse (section 3): the pump, ore processor, upgrade terminal, repair station and hangar start together, and the employer gets in touch. Nothing is crafted for it. A Mole runs on the fuel it was issued, or on solid fuel, until then.
 - Each player is issued a Mole, free, in the colony hangar (#2196; section 7, Getting more pods). The first one issued in a world is the hangar's derelict, MOLE-0001.
 
@@ -169,15 +169,15 @@ The **Employee Handbook** is a company-issued onboarding manual.
 
 ### Chapters
 
-1. Bootstrap crafting
-2. Powering the town with the gate fuse
-3. Repairing the Mole
-4. Fuel, driving, flying and drilling
-5. Selling and upgrading
-6. The scanner
-7. Layer 1's hazards
-8. Your first breach
-9. Salvaging the Prospector wreck in layer 2, ending at layer 2's floor
+1. Signing on, the gate fuse and boarding your Mole
+2. Flying and drilling
+3. Selling, buying the first part and refuelling; camp and salvage work is a page here
+4. The scanner
+5. Layer 1's hazards
+6. Your first breach
+7. Salvaging the Prospector wreck in layer 2, ending at layer 2's floor
+
+No Directive up to the first purchase needs a crafted item ([ADR 0206](adr/0206-the-first-chapters-follow-the-first-run-and-ask-for-no-craft.md)).
 
 ### Voice and visibility
 

@@ -64,7 +64,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static final int HEIGHT = 240;
     private static final int MIN_WIDTH = 200;
     private static final int MIN_HEIGHT = 100;
-    private static final List<String> IDS = List.of("welcome", "back_online", "meet_the_mole", "fuel_is_life");
+    private static final List<String> IDS = List.of("welcome", "fuel_is_life", "every_sale_counts", "seeing_below");
     /** Chapter 1 has six steps; the first five are done, so the sixth is the current step. */
     private static final int FIRST_CHAPTER_STEPS = 6;
 
@@ -411,7 +411,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     /**
-     * In the real game, with the shipped chapter 1: each step that asks for an item shows exactly the items it names,
+     * In the real game, with the shipped chapters: each step that asks for an item shows exactly the items it names,
      * with a count each (never the ingredients), and a click on the first of them opens that item's recipes in the
      * parts catalogue (#1260).
      */
@@ -423,7 +423,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
                     .forEach(entry -> chapters.put(entry.key().identifier(), entry.value()));
             return chapters;
         });
-        List<HandbookChapter.Entry> steps = shipped.values().iterator().next().directives();
+        List<HandbookChapter.Entry> steps = shipped.values().stream()
+                .flatMap(chapter -> chapter.directives().stream())
+                .toList();
         int clicked = 0;
         for (int i = 0; i < steps.size(); i++) {
             HandbookChapter.Entry step = steps.get(i);
@@ -432,13 +434,17 @@ public class QuestMapClientTest implements FabricClientGameTest {
             }
             Set<Identifier> before = new HashSet<>();
             steps.subList(0, i).forEach(earlier -> before.add(earlier.id()));
+            int number = 1
+                    + (int) shipped.values().stream()
+                            .takeWhile(chapter -> !chapter.directives().contains(step))
+                            .count();
             context.runOnClient(client -> {
                 List<HandbookPage> pages = HandbookPages.of(shipped, before);
                 HandbookScreen screen =
                         new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
                 screen.init(WIDTH, HEIGHT);
                 for (int index = 0; index < pages.size(); index++) {
-                    if (pages.get(index) instanceof HandbookPage.Chapter map && map.number() == 1) {
+                    if (pages.get(index) instanceof HandbookPage.Chapter map && map.number() == number) {
                         screen.goTo(index);
                     }
                 }
@@ -467,8 +473,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             clicked++;
         }
-        int chapterOne = HandbookChaptersOneToFiveTest.chapterOneItemSteps().size();
-        require(clicked >= chapterOne, "chapter 1 has at least " + chapterOne + " item steps, clicked " + clicked);
+        require(clicked >= 2, "the towing and brick steps ask for items, clicked " + clicked);
     }
 
     /**
@@ -670,12 +675,10 @@ public class QuestMapClientTest implements FabricClientGameTest {
         return done;
     }
 
-    /** The nine chapters with the step counts they ship with, under their real ids so their margin notes are real. */
+    /** The seven chapters with the step counts they ship with, under their real ids so their margin notes are real. */
     private static Map<Identifier, HandbookChapter> shippedLike() {
         List<String> ids = List.of(
                 "welcome",
-                "back_online",
-                "meet_the_mole",
                 "fuel_is_life",
                 "every_sale_counts",
                 "seeing_below",

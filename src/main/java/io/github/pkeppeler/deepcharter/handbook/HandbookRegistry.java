@@ -50,6 +50,7 @@ public final class HandbookRegistry {
         HandbookChapters.register();
         ServerLifecycleEvents.SERVER_STARTED.register(HandbookChapters::validate);
         HandbookProgress.register();
+        ShiftStartLine.register();
         HandbookReadPayload.register();
         Notes.register();
         OpenNotePayload.register();

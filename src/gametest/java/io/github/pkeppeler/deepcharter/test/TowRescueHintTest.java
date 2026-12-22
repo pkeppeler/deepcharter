@@ -355,7 +355,7 @@ public class TowRescueHintTest {
     @GameTest
     public void theHandbookTeachesTheWindowAndReachTheCableHas(GameTestHelper helper) {
         String page = HandbookChaptersOneToFiveTest.lang()
-                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.3")
+                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
                 .getAsString();
         int seconds = TowTuning.DEFAULT.pickTicks() / 20;
         expect(helper, page.contains("within " + seconds + " seconds"), "the page says the %d second window", seconds);
