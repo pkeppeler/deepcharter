@@ -41,28 +41,22 @@ public class HangarClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
-            record Shown(
-                    HangarView.MoleState mole, int writeOffTicksLeft, int armedTicksLeft, String key, int arguments) {}
+            record Shown(HangarView.MoleState mole, int armedTicksLeft, String key, int arguments) {}
             for (Shown shown : new Shown[] {
-                new Shown(HangarView.MoleState.NONE, 0, 0, "screen.deepcharter.hangar.mole.none", 0),
-                new Shown(HangarView.MoleState.DUE, 0, 0, "screen.deepcharter.hangar.mole.due", 0),
-                new Shown(
-                        HangarView.MoleState.OWED_ELSEWHERE, 0, 0, "screen.deepcharter.hangar.mole.owed_elsewhere", 0),
-                new Shown(HangarView.MoleState.ELSEWHERE, 0, 0, "screen.deepcharter.hangar.mole.elsewhere", 0),
-                new Shown(HangarView.MoleState.WORKING, 0, 0, "screen.deepcharter.hangar.mole.working", 0),
-                new Shown(HangarView.MoleState.WRECKED, 0, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
+                new Shown(HangarView.MoleState.NONE, 0, "screen.deepcharter.hangar.mole.none", 0),
+                new Shown(HangarView.MoleState.DUE, 0, "screen.deepcharter.hangar.mole.due", 0),
+                new Shown(HangarView.MoleState.OWED_ELSEWHERE, 0, "screen.deepcharter.hangar.mole.owed_elsewhere", 0),
+                new Shown(HangarView.MoleState.ELSEWHERE, 0, "screen.deepcharter.hangar.mole.elsewhere", 0),
+                new Shown(HangarView.MoleState.WORKING, 0, "screen.deepcharter.hangar.mole.working", 0),
+                new Shown(HangarView.MoleState.WRECKED, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
                 // Armed for five minutes, so the screen is still armed when the test has looked.
-                new Shown(HangarView.MoleState.WRECKED, 0, 6_000, "screen.deepcharter.hangar.mole.armed", 2),
-                new Shown(HangarView.MoleState.WRITING_OFF, 24_000, 0, "screen.deepcharter.hangar.mole.writing_off", 1)
+                new Shown(HangarView.MoleState.WRECKED, 6_000, "screen.deepcharter.hangar.mole.armed", 1)
             }) {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(new HangarView(
-                                shown.mole(),
-                                shown.writeOffTicksLeft(),
-                                shown.armedTicksLeft(),
-                                HangarView.PaintOffer.NO_POD)),
+                        Optional.<TerminalFeature>of(
+                                new HangarView(shown.mole(), shown.armedTicksLeft(), HangarView.PaintOffer.NO_POD)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {

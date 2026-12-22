@@ -438,6 +438,7 @@ public class CharterCoreTest {
                     0,
                     0,
                     false,
+                    true,
                     0);
         } catch (IllegalArgumentException e) {
             threw = String.valueOf(e.getMessage()).contains("former member");
@@ -535,6 +536,77 @@ public class CharterCoreTest {
             throw failure(helper, "a refused change leaves the setting as it was");
         }
         helper.succeed();
+    }
+
+    @GameTest
+    public void aCharterSavedBeforeApprovalCouldBeTurnedOffKeepsAskingUntilItsDirectorOpensIt(GameTestHelper helper) {
+        CharterId id = CharterId.random();
+        UUID director = UUID.randomUUID();
+        CompoundTag three = versionOne(id, director, false);
+        three.putInt("version", 3);
+        CharterData data = CharterData.CODEC.parse(NbtOps.INSTANCE, three).getOrThrow();
+        if (!data.isReadable() || data.find(id).orElseThrow().open()) {
+            throw failure(helper, "version 3 is still read, asking for approval");
+        }
+        UUID early = UUID.randomUUID();
+        expectDone(helper, data.signOn(early, id), "asking to join an old charter");
+        if (!data.find(id).orElseThrow().applications().equals(List.of(early))) {
+            throw failure(helper, "an old charter takes an application, got %s", data.find(id));
+        }
+        CharterData closed = reload(data);
+        if (closed.find(id).orElseThrow().open()) {
+            throw failure(helper, "approval stays on through a save and a load");
+        }
+        expectDone(helper, closed.setOpen(director, true), "the Director opening it");
+        CharterData open = reload(closed);
+        Charter charter = open.find(id).orElseThrow();
+        if (!charter.open() || !charter.crew().equals(List.of(early))) {
+            throw failure(
+                    helper, "the open setting and the signed-on applicant survive a save and a load: %s", charter);
+        }
+        UUID late = UUID.randomUUID();
+        expectDone(helper, open.signOn(late, id), "joining the opened charter");
+        if (!open.find(id).orElseThrow().crew().equals(List.of(early, late))) {
+            throw failure(helper, "an open charter signs a player on at once, got %s", open.find(id));
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void approvalStaysOnThroughEveryOtherChangeToACharter(GameTestHelper helper) {
+        CharterData data = new CharterData();
+        UUID director = UUID.randomUUID();
+        UUID crew = UUID.randomUUID();
+        CharterId id = CharterId.random();
+        expectDone(helper, data.found(director, uniqueName(), id), "founding");
+        expectDone(helper, data.setOpen(director, false), "turning approval on");
+        expectDone(helper, data.apply(crew, id), "applying");
+        expectDone(helper, data.approve(director, crew), "approving");
+        expectStillAsking(helper, data, id, "an approval");
+        expectDone(helper, data.deposit(id, 10), "a deposit");
+        expectStillAsking(helper, data, id, "a deposit");
+        expectDone(helper, data.spend(id, 5), "a spend");
+        expectDone(helper, data.recordDeepestPoint(id, 7), "a new deepest point");
+        expectDone(helper, data.setOutpostsShared(director, true), "sharing the outposts");
+        expectStillAsking(helper, data, id, "a spend, a depth and the outpost setting");
+        expectDone(helper, data.leave(director), "the Director leaving with crew");
+        expectStillAsking(helper, data, id, "the Director leaving");
+        expectDone(helper, data.leave(crew), "the last member leaving");
+        expectStillAsking(helper, data, id, "going dormant");
+        expectDone(helper, data.revive(director, id), "reviving");
+        expectStillAsking(helper, data, id, "a revival");
+        helper.succeed();
+    }
+
+    private static void expectStillAsking(GameTestHelper helper, CharterData data, CharterId id, String what) {
+        if (data.find(id).orElseThrow().open()) {
+            throw failure(helper, "approval should stay on through %s", what);
+        }
+    }
+
+    private static CharterData reload(CharterData data) {
+        Tag written = CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        return CharterData.CODEC.parse(NbtOps.INSTANCE, written).getOrThrow();
     }
 
     @GameTest
@@ -806,6 +878,7 @@ public class CharterCoreTest {
         String name = uniqueName();
 
         run(server, director, "found \"" + name + "\"");
+        expectDone(helper, Charters.setOpen(server, director.player().getUUID(), false), "turning approval on");
         run(server, crew, "apply \"" + name + "\"");
         run(server, director, "approve CmdCrew");
         run(server, director, "account deposit \"" + name + "\" 90");
@@ -824,6 +897,42 @@ public class CharterCoreTest {
     }
 
     @GameTest
+    public void theApplyCommandJoinsAnOpenCharterAndSaysSoOnce(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "OpenCmdBoss");
+        MockPlayer crew = MockPlayers.join(helper, "OpenCmdHand");
+        String name = uniqueName();
+        run(server, director, "found \"" + name + "\"");
+
+        List<Component> answered = run(server, crew, LevelBasedPermissionSet.GAMEMASTER, "apply \"" + name + "\"");
+
+        if (Charters.charterOfOrThrow(server, crew.player().getUUID()).isEmpty()) {
+            throw failure(helper, "apply on an open charter should make the player crew");
+        }
+        if (!answered.isEmpty()) {
+            throw failure(helper, "the command should leave the line to the join notice, said %s", answered);
+        }
+        String joined = "Signed on with " + name;
+        String told = "OpenCmdHand signed on with " + name;
+        // Chat is read on the mock's tick, so it lags.
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    expectOnce(helper, crew, joined);
+                    expectOnce(helper, director, told);
+                })
+                .thenSucceed();
+    }
+
+    private static void expectOnce(GameTestHelper helper, MockPlayer player, String line) {
+        long times = player.chatMessages().stream()
+                .filter(message -> message.getString().equals(line))
+                .count();
+        if (times != 1) {
+            throw failure(helper, "expected the line \"%s\" once, saw it %s times", line, times);
+        }
+    }
+
+    @GameTest
     public void countsReadSingularForOneAndPluralOtherwise(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer director = MockPlayers.join(helper, "CountDirector");
@@ -835,6 +944,7 @@ public class CharterCoreTest {
         expectText(helper, "2 charters", CharterCommands.count(CharterCommands.Noun.CHARTER, 2));
 
         run(server, director, "found \"" + name + "\"");
+        expectDone(helper, Charters.setOpen(server, director.player().getUUID(), false), "turning approval on");
         run(server, crew, "apply \"" + name + "\"");
         expectLine(
                 helper,

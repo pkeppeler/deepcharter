@@ -507,7 +507,7 @@ Swap **(c)**.
 
 ### Hangar Console screen
 
-Source `client/hangar/HangarScreen.java`. Assembles a player's one Mole from four parts, restores or scraps the nearest wreck, and writes off the player's own wreck.
+Source `client/hangar/HangarScreen.java`. Sells a bare Mole to a player who has none (the first is issued free), restores or scraps the nearest wreck, and writes off the player's own wreck for debt.
 
 ![screen-hangar-console-online](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/screen-hangar-console-online.png?raw=true)
 

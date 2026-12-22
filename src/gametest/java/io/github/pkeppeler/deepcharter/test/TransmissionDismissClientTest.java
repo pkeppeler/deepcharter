@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.StoppedSounds;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -94,6 +95,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
                 for (String fired : List.of("t07", "t08")) {
                     Transmissions.fire(server, charter, id(fired));
                 }
+                UnpaidBonuses.moleTransmission(server, player);
             });
 
             try (StoppedSounds stops = StoppedSounds.listen()) {
@@ -154,6 +156,8 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
     }
 
     private static void aPressClearsADirectivePopup(ClientGameTestContext context) {
+        // The founding's own popups, the sign-on and the issued Mole, would hold the screen ahead of this one.
+        context.runOnClient(client -> client.gui.toastManager().clear());
         long[] addedAt = new long[1];
         StepToast popup = context.computeOnClient(client -> {
             StepToast added = StepToast.of(Component.literal("Sign on: found a charter at the contract terminal."));

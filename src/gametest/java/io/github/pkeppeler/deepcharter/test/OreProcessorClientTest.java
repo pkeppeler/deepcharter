@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -617,6 +618,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");
+        UnpaidBonuses.of(server, player);
         BlockPos processor = player.blockPosition().relative(Direction.EAST, 2);
         TerminalBlock.place(
                 server.overworld(),

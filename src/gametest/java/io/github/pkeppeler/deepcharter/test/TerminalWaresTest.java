@@ -45,6 +45,8 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_leave", "leaving or withdrawing, no price"),
             Map.entry("contract_terminal/charter_share_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_keep_outposts", "a Director's setting, no price"),
+            Map.entry("contract_terminal/charter_require_approval", "a Director's setting, no price"),
+            Map.entry("contract_terminal/charter_open_signing", "a Director's setting, no price"),
             Map.entry(
                     "hangar_console/scrap_wreck",
                     "takes the player's own wreck apart into its parts and hold, for no money either way"),

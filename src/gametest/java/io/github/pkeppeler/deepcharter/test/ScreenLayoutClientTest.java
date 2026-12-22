@@ -72,6 +72,7 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -199,8 +200,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
-                HangarTerminal.TYPE,
-                new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, HangarView.PaintOffer.REPAINT));
+                HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -705,6 +705,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
+            // The free Mole (#2196) is issued at the end of this tick, and its T06 bonus would top up the deposit.
+            TransmissionData data = TransmissionData.get(server);
+            TransmissionCatalog.all().stream()
+                    .filter(transmission -> transmission.bonus().isPresent())
+                    .forEach(transmission -> data.fire(charter, transmission));
             require(Charters.deposit(server, charter, BALANCE).isEmpty(), "the deposit should succeed");
         });
         ClientWait.until(
@@ -791,19 +796,22 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** The contract terminal at each role, with the longest names and as many rows as it lists. */
     private static List<ContractState> contractStates() {
         String name = "W".repeat(NAME_LENGTH);
-        List<String> names = Collections.nCopies(ContractTerminalTuning.DEFAULT.listedRows(), name);
-        int total = names.size() + 5;
+        List<ContractState.Listing> listings = Collections.nCopies(
+                ContractTerminalTuning.DEFAULT.listedRows(), new ContractState.Listing(name, false));
+        List<String> names = Collections.nCopies(ContractTerminalTuning.DEFAULT.applicantRows(), name);
+        int total = listings.size() + 5;
         List<String> revivable = Collections.nCopies(ContractTerminalTuning.DEFAULT.revivableRows(), name);
         return List.of(
                 new ContractState(
                         ContractState.Role.NONE,
                         "",
-                        names,
+                        listings,
                         total,
                         revivable,
                         revivable.size() + 2,
                         List.of(),
                         0,
+                        false,
                         false,
                         Optional.of("screen.deepcharter.contract.refused")),
                 new ContractState(
@@ -816,6 +824,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         List.of(),
                         0,
                         false,
+                        false,
                         Optional.empty()),
                 new ContractState(
                         ContractState.Role.CREW,
@@ -827,6 +836,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         List.of(),
                         0,
                         false,
+                        false,
                         Optional.empty()),
                 new ContractState(
                         ContractState.Role.DIRECTOR,
@@ -837,6 +847,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         names,
                         total,
+                        false,
                         false,
                         Optional.empty()));
     }
@@ -1010,7 +1021,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
         for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
-            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, 0, offer);
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, offer);
             PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
             cases.add(new Case(
                     "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),

@@ -32,21 +32,25 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class CharterData extends SavedData {
     /**
-     * 4 adds what each charter owes the Company (#2196). 3 adds whether a charter's outposts are open to other charters
-     * (#752). 2 adds each charter's former members (#168). Versions 1 to 3 are still read: their charters start with no
-     * former members, with their outposts closed and owing nothing.
+     * 5 adds what it owes the Company (#2196). 4 adds whether a charter is open, joined without approval (#2197). 3
+     * adds whether its outposts are open to other charters (#752). 2 adds its former members (#168). Versions 1 to 4
+     * are still read: their charters start with no former members (before 2), with their outposts closed (before 3) and
+     * asking for approval.
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private static final int FIRST_VERSION = 1;
     private static final int SECOND_VERSION = 2;
     private static final int THIRD_VERSION = 3;
+    private static final int FOURTH_VERSION = 4;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "charters");
     private static final MapCodec<List<Charter>> BODY = Charter.CODEC.listOf().fieldOf("charters");
-    // Older versions have the same body minus "former_members" (before 2), "outposts_shared" (before 3) and "debt"
-    // (before 4): Charter.CODEC reads each as empty, false or zero, so the one body codec reads them all.
-    private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY));
+    // Older versions have the same body minus the fields added since ("former_members", "outposts_shared", "open",
+    // "debt"): Charter.CODEC reads each as empty or false, so the one body codec reads them all.
+    private static final Codec<Versioned<List<Charter>>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            BODY,
+            Map.of(FIRST_VERSION, BODY, SECOND_VERSION, BODY, THIRD_VERSION, BODY, FOURTH_VERSION, BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<CharterData> CODEC = VERSIONED_CODEC.xmap(CharterData::new, CharterData::versioned);
@@ -136,7 +140,25 @@ public final class CharterData extends SavedData {
         return Optional.empty();
     }
 
-    /** {@code applicant} applies to join charter {@code id} as crew. The Director approves or denies it. */
+    /**
+     * {@code player} asks to join charter {@code id}: an open charter signs them on as its newest crew member, any
+     * other takes an application. The charter's setting is read here, so no caller decides it.
+     */
+    public Optional<CharterRefusal> signOn(UUID player, CharterId id) {
+        Optional<CharterRefusal> refusal = apply(player, id);
+        if (refusal.isEmpty()) {
+            Charter applied = find(id).orElseThrow();
+            if (applied.open()) {
+                replace(applied.withNewCrew(player));
+            }
+        }
+        return refusal;
+    }
+
+    /**
+     * Files {@code applicant}'s application to charter {@code id}, which the Director approves or denies. A player's
+     * own request goes through {@link #signOn}, which an open charter answers at once.
+     */
     public Optional<CharterRefusal> apply(UUID applicant, CharterId id) {
         Optional<Charter> charter = find(id);
         if (charter.isEmpty()) {
@@ -255,20 +277,20 @@ public final class CharterData extends SavedData {
         });
     }
 
+    /** Adds {@code amount}, which must be positive, to the charter's debt, and leaves its account alone (#2196). */
+    public Optional<CharterRefusal> borrow(CharterId id, long amount) {
+        if (amount <= 0) {
+            return Optional.of(CharterRefusal.INVALID_AMOUNT);
+        }
+        return change(id, found -> found.withDebt(Math.addExact(found.debt(), amount)));
+    }
+
     /**
      * Credits a sale of {@code amount}, which must be positive: half of it, rounded up, pays the debt until the debt is
      * clear, and the rest goes to the account.
      */
     public Optional<CharterRefusal> sell(CharterId id, long amount) {
         return creditPayingDebt(id, amount, (amount + 1) / 2);
-    }
-
-    /**
-     * Gives back {@code amount}, which must be positive, that the charter paid: it pays off debt first, and the rest
-     * goes to the account.
-     */
-    public Optional<CharterRefusal> refund(CharterId id, long amount) {
-        return creditPayingDebt(id, amount, amount);
     }
 
     private Optional<CharterRefusal> creditPayingDebt(CharterId id, long amount, long mostToDebt) {
@@ -303,6 +325,26 @@ public final class CharterData extends SavedData {
             return Optional.of(CharterRefusal.NOT_THE_DIRECTOR);
         }
         replace(charter.get().withOutpostsShared(shared));
+        return Optional.empty();
+    }
+
+    /**
+     * The Director of {@code director}'s charter turns approval off ({@code open}) or on. Only the Director may.
+     * Turning it off signs on everyone already waiting, in the order they applied: they asked to join a charter that
+     * now takes anyone.
+     */
+    public Optional<CharterRefusal> setOpen(UUID director, boolean open) {
+        Optional<Charter> charter = charterOf(director).filter(found -> found.isDirector(director));
+        if (charter.isEmpty()) {
+            return Optional.of(CharterRefusal.NOT_THE_DIRECTOR);
+        }
+        Charter changed = charter.get().withOpen(open);
+        if (open) {
+            for (UUID applicant : charter.get().applications()) {
+                changed = changed.withNewCrew(applicant);
+            }
+        }
+        replace(changed);
         return Optional.empty();
     }
 

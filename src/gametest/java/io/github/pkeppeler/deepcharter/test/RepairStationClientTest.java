@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnpaidBonuses;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -310,6 +311,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
                 Charters.found(server, player.getUUID(), "Emendation Test Charter")
                         .isEmpty(),
                 "founding should succeed");
+        UnpaidBonuses.of(server, player);
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
         TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();

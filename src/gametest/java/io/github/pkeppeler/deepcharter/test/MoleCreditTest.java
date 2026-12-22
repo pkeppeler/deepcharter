@@ -34,14 +34,17 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -53,11 +56,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #2196: the Company issues each player one Mole, free, and no charter change issues a second; a
- * player with no money gets their Mole back by tug or by write-off on Company credit; half of every sale pays the debt,
+ * player with no money gets their Mole back by tug or by write-off on debt; half of every sale pays the debt,
  * which stays with the charter; and worlds saved before either rule still load.
  */
 public class MoleCreditTest {
@@ -184,6 +189,7 @@ public class MoleCreditTest {
                     BlockPos console = console(helper, pilot);
                     drain(helper, pilot);
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+                    mole.setFuel(0f);
                     mole.damageHull(mole.maxHull());
                     expectRefused(
                             helper,
@@ -212,7 +218,12 @@ public class MoleCreditTest {
                             act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring with $0, on credit");
 
-                    expect(helper, !Wrecks.isWreck(mole) && mole.hull() > 0f, "the Mole works again");
+                    expect(
+                            helper,
+                            !Wrecks.isWreck(mole)
+                                    && mole.hull() > 0f
+                                    && mole.fuel() == PodTuning.DEFAULT.shell().fullFuel(),
+                            "the Mole works again, with a full tank to earn with");
                     expect(
                             helper,
                             balance(helper, pilot) == 0 && debt(helper, pilot) == tugPrice + restore,
@@ -225,30 +236,92 @@ public class MoleCreditTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aPlayerWithNoMoneyGetsABareMoleByWriteOffOnTheCharterThatOwesForIt(GameTestHelper helper) {
+    public void aPlayerWithNoMoneyGetsAFuelledMoleByWriteOff(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Broke Writer");
+                    PodEntity mole = issue(helper, before, pilot);
+                    BlockPos console = console(helper, pilot);
+                    drain(helper, pilot);
+                    mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+                    mole.setFuel(0f);
+                    mole.damageHull(mole.maxHull());
+
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off with $0");
+
+                    PodEntity next = madeSince(helper, before).stream()
+                            .filter(made -> !made.isRemoved())
+                            .findFirst()
+                            .orElseThrow();
+                    expect(
+                            helper,
+                            !Wrecks.isWreck(next)
+                                    && next.fuel() == PodTuning.DEFAULT.shell().fullFuel()
+                                    && debt(helper, pilot) == HangarTuning.DEFAULT.writeOffCost(),
+                            "a working, fuelled Mole for $2,000 of debt: %s",
+                            charterOf(helper, pilot));
+                    expect(helper, !MoleIssue.issue(server(helper), pilot.player()), "and there is only one");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckOfACharterThePlayerLeftCannotBeWrittenOffFromAnother(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
                     MinecraftServer server = server(helper);
-                    MockPlayer pilot = member(helper, "Broke Writer");
+                    MockPlayer pilot = member(helper, "Deserter");
+                    UUID id = pilot.player().getUUID();
+                    PodEntity mole = issue(helper, before, pilot);
+                    mole.damageHull(mole.maxHull());
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                    expect(helper, Charters.found(server, id, "Clean Slate").isEmpty(), "founding another");
+                    BlockPos console = console(helper, pilot);
+
+                    expectRefused(
+                            helper,
+                            act(pilot.player(), console, HangarTerminal.WRITE_OFF),
+                            "writing off the old charter's wreck");
+
+                    expect(helper, debt(helper, pilot) == 0 && !mole.isRemoved(), "nothing happened to either");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aReplacementTheBayCouldNotTakeWaitsOnTheCharterThatOwesForIt(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "Full Bay");
                     UUID id = pilot.player().getUUID();
                     PodEntity mole = issue(helper, before, pilot);
                     CharterId first = charterOf(helper, pilot).id();
                     BlockPos console = console(helper, pilot);
-                    drain(helper, pilot);
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
                     mole.damageHull(mole.maxHull());
-
+                    fillTheBay(helper);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "filing with $0");
-                    long cost = HangarTuning.DEFAULT.writeOffCost();
-                    expect(helper, debt(helper, pilot) == cost, "the write-off is owed");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    expect(
+                            helper,
+                            data(helper).slotOf(id).isEmpty()
+                                    && data(helper).owedAt(id).equals(Optional.of(first)),
+                            "with no place in the bay, the Mole is owed");
 
-                    // The pilot walks away from the debt before the day is out: the replacement stays with it.
+                    // The pilot walks away from the debt: the replacement stays with it.
                     expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
-                    expect(helper, Charters.found(server, id, "Clean Slate").isEmpty(), "founding another");
-                    Hangar.settleWriteOffs(server, Long.MAX_VALUE);
+                    expect(helper, Charters.found(server, id, "Elsewhere").isEmpty(), "founding another");
+                    madeSince(helper, before).forEach(PodEntity::discard);
                     stand(helper, pilot, anchor(helper));
                     expect(helper, !MoleIssue.issue(server, pilot.player()), "no replacement on the new charter");
                     console(helper, pilot);
@@ -259,43 +332,26 @@ public class MoleCreditTest {
 
                     expect(helper, Charters.leave(server, id).isEmpty(), "leaving the new charter");
                     expect(helper, Charters.revive(server, id, first).isEmpty(), "going back");
-                    expect(helper, debt(helper, pilot) == cost, "the debt waited through dormancy");
-                    PodEntity next = issue(helper, before, pilot);
                     expect(
                             helper,
-                            !Wrecks.isWreck(next) && debt(helper, pilot) == cost,
-                            "the replacement works and costs nothing more");
-                    expect(helper, !MoleIssue.issue(server, pilot.player()), "and there is only one");
+                            debt(helper, pilot) == HangarTuning.DEFAULT.writeOffCost(),
+                            "the debt waited through dormancy");
+                    issue(helper, before, pilot);
                     clearFloor(helper);
                     helper.succeed();
                 }));
     }
 
-    @GameTest(maxTicks = MAX_TICKS)
-    public void restoringAWreckBeforeItsWriteOffIsDueTakesTheDebtBack(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    MockPlayer pilot = member(helper, "Second Thoughts");
-                    PodEntity mole = issue(helper, before, pilot);
-                    BlockPos console = console(helper, pilot);
-                    drain(helper, pilot);
-                    mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
-                    mole.damageHull(mole.maxHull());
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "filing");
-
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.RESTORE_WRECK), "restoring");
-
-                    expect(
-                            helper,
-                            debt(helper, pilot) == HangarTuning.DEFAULT.newMolePrice() && balance(helper, pilot) == 0,
-                            "only the restore is owed: %s",
-                            charterOf(helper, pilot));
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
+    /** Parks Moles in the bay until it has no free place. */
+    private static void fillTheBay(GameTestHelper helper) {
+        ServerLevel overworld = server(helper).overworld();
+        for (Optional<Vec3> slot = Hangar.freeSlot(overworld, anchor(helper), Chassis.MOLE);
+                slot.isPresent();
+                slot = Hangar.freeSlot(overworld, anchor(helper), Chassis.MOLE)) {
+            PodEntity filler = TestEntities.create(PodRegistry.POD, overworld, EntitySpawnReason.TRIGGERED);
+            filler.setPos(slot.get());
+            overworld.addFreshEntity(filler);
+        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -381,7 +437,7 @@ public class MoleCreditTest {
         expect(helper, loaded.dormant() && loaded.debt() == 700, "a dormant charter still owes: %s", loaded);
 
         CompoundTag older = saved.copy();
-        older.putInt("version", 3);
+        older.putInt("version", 4);
         older.getListOrEmpty("charters").getCompoundOrEmpty(0).remove("debt");
         CharterData read = CharterData.CODEC.parse(NbtOps.INSTANCE, older).getOrThrow();
         expect(

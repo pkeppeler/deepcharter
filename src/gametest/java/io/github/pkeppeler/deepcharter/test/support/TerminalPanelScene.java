@@ -41,6 +41,7 @@ public final class TerminalPanelScene {
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Riggs and Sons").isEmpty(), "founding should succeed");
+        UnpaidBonuses.of(server, player);
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
         require(Charters.deposit(server, charter.id(), ACCOUNT).isEmpty(), "funding should succeed");
         TownPowers.switchOn(server);

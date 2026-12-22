@@ -219,7 +219,6 @@ deepcharter.hangar.refusal.missing_catalyst.badger  1 | @item.deepcharter.fermiu
 deepcharter.hangar.refusal.missing_catalyst.prospector  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst.badger  8,000 | 1 | @item.deepcharter.fermium
 deepcharter.hangar.refusal.missing_money_and_catalyst.prospector  2,500 | 1 | @item.deepcharter.einsteinium
-deepcharter.hangar.refusal.mole_writing_off  20
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
 deepcharter.hangar.refusal.move_too_many  15 | 24
@@ -237,7 +236,7 @@ deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.scrapped
 deepcharter.hangar.write_off_armed  30
-deepcharter.hangar.write_off_filed  2,000 | 20
+deepcharter.hangar.written_off  2,000
 message.deepcharter.repair.bad_amount
 message.deepcharter.repair.engine_clean
 message.deepcharter.repair.engine_unreadable

@@ -50,7 +50,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
     private static final int CLOSE_WIDTH = 56;
-    private static final int TICKS_PER_MINUTE = 1200;
     private static final int MILLIS_PER_TICK = 50;
     private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
     /** One wrapped line of the restore prices, where it is drawn. */
@@ -229,9 +228,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private String moleLine(HangarView hangar) {
         if (armed()) {
             return Component.translatable(
-                            "screen.deepcharter.hangar.mole.armed",
-                            Money.format(HangarTuning.DEFAULT.writeOffCost()),
-                            HangarTuning.DEFAULT.writeOffTicks() / TICKS_PER_MINUTE)
+                            "screen.deepcharter.hangar.mole.armed", Money.format(HangarTuning.DEFAULT.writeOffCost()))
                     .getString();
         }
         return switch (hangar.mole()) {
@@ -249,11 +246,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 Component.translatable("screen.deepcharter.hangar.mole.working").getString();
             case WRECKED ->
                 Component.translatable("screen.deepcharter.hangar.mole.wrecked").getString();
-            case WRITING_OFF ->
-                Component.translatable(
-                                "screen.deepcharter.hangar.mole.writing_off",
-                                (hangar.writeOffTicksLeft() + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE)
-                        .getString();
         };
     }
 

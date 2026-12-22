@@ -13,26 +13,30 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param role       where the player stands with the charters
  * @param charter    the charter the player is on or applied to, empty for {@link Role#NONE}
- * @param charters   for {@link Role#NONE}: the charters that can take an application, at most {@link ContractTerminalTuning#listedRows()}
- * @param charterCount every charter that can take an application, so a screen can say that more exist than it lists
+ * @param charters   for {@link Role#NONE}: the charters that can be joined, at most {@link
+ *                   ContractTerminalTuning#listedRows()}
+ * @param charterCount every charter that can be joined, so a screen can say that more exist than it lists
  * @param revivable  for {@link Role#NONE}: the dormant charters the player was once a member of and may revive, at most
  *                   {@link ContractTerminalTuning#revivableRows()}
  * @param revivableCount every such charter, listed or not
- * @param applicants for {@link Role#DIRECTOR}: the names of the players waiting for an answer, at most {@link ContractTerminalTuning#listedRows()}
+ * @param applicants for {@link Role#DIRECTOR}: the names of the players waiting for an answer, at most {@link
+ *                   ContractTerminalTuning#applicantRows()}
  * @param applicantCount every application waiting, listed or not
  * @param outpostsShared for a Director or crew member: whether the charter's outposts are open to other charters; false otherwise
+ * @param open       for a Director or crew member: whether a player joins the charter without approval; false otherwise
  * @param notice     the translation key of the refusal the last request met, or empty
  */
 public record ContractState(
         Role role,
         String charter,
-        List<String> charters,
+        List<Listing> charters,
         int charterCount,
         List<String> revivable,
         int revivableCount,
         List<String> applicants,
         int applicantCount,
         boolean outpostsShared,
+        boolean open,
         Optional<String> notice) {
     /** Longest name or key sent: a player name is at most 16 characters, and a charter name is capped by {@code CharterTuning}. */
     private static final int MAX_TEXT = 128;
@@ -49,12 +53,22 @@ public record ContractState(
         DIRECTOR
     }
 
+    /**
+     * A charter a player can join.
+     *
+     * @param open true when one press joins it, false when the press files an application
+     */
+    public record Listing(String name, boolean open) {
+        static final StreamCodec<ByteBuf, Listing> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(MAX_TEXT), Listing::name, ByteBufCodecs.BOOL, Listing::open, Listing::new);
+    }
+
     public static final StreamCodec<ByteBuf, ContractState> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.idMapper(ContractState::roleAt, Role::ordinal),
             ContractState::role,
             ByteBufCodecs.stringUtf8(MAX_TEXT),
             ContractState::charter,
-            ByteBufCodecs.stringUtf8(MAX_TEXT).apply(ByteBufCodecs.list(MAX_LIST)),
+            Listing.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LIST)),
             ContractState::charters,
             ByteBufCodecs.VAR_INT,
             ContractState::charterCount,
@@ -68,6 +82,8 @@ public record ContractState(
             ContractState::applicantCount,
             ByteBufCodecs.BOOL,
             ContractState::outpostsShared,
+            ByteBufCodecs.BOOL,
+            ContractState::open,
             ByteBufCodecs.optional(ByteBufCodecs.stringUtf8(MAX_TEXT)),
             ContractState::notice,
             ContractState::new);
@@ -99,6 +115,7 @@ public record ContractState(
                 applicants,
                 applicantCount,
                 outpostsShared,
+                open,
                 Optional.of(key));
     }
 }

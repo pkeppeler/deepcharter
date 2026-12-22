@@ -1,7 +1,7 @@
 {
-  "deepcharter.credit.borrowed": "On Company credit: $%s. You owe $%s; half of every sale pays it off.",
-  "deepcharter.credit.cleared": "$%s of that sale paid off the last of your Company debt.",
-  "deepcharter.credit.repaid": "$%s of that sale paid your Company debt. You still owe $%s.",
+  "deepcharter.debt.borrowed": "$%s went on the debt. You owe the Company $%s; half of every sale pays it off.",
+  "deepcharter.debt.cleared": "$%s of that sale paid off the last of your debt.",
+  "deepcharter.debt.repaid": "$%s of that sale paid your debt. You still owe $%s.",
   "deepcharter.market.fused": "Fused %s slag brick: %s to the pod's rack, %s to your pack",
   "deepcharter.market.notice.pods": "Works every parked hold: %s and %s",
   "deepcharter.market.notice.pods_more": "Works every parked hold: %s, %s and %s more",

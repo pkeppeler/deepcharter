@@ -14,9 +14,13 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookEvents;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
+import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
+import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.handbook.NotesData;
+import io.github.pkeppeler.deepcharter.handbook.PencilPaths;
+import io.github.pkeppeler.deepcharter.handbook.PencilPathsData;
 import io.github.pkeppeler.deepcharter.handbook.PersonalHandbookData;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -345,6 +349,55 @@ public class ProgressBeforeCharterTest {
                 throw failure(helper, "a Note the joiner brought is unread for the director");
             }
         });
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anApplicantApprovedWhileAwayBringsWhatTheyMadeAlone(GameTestHelper helper) {
+        signedOnWhileAway(
+                helper,
+                (server, director, applicant) ->
+                        expectDone(helper, Charters.approve(server, director.getUUID(), applicant), "approving"));
+    }
+
+    @GameTest
+    public void anApplicantSignedOnByApprovalTurnedOffWhileAwayBringsWhatTheyMadeAlone(GameTestHelper helper) {
+        signedOnWhileAway(
+                helper,
+                (server, director, applicant) ->
+                        expectDone(helper, Charters.setOpen(server, director.getUUID(), true), "turning approval off"));
+    }
+
+    private interface SignOn {
+        void run(MinecraftServer server, ServerPlayer director, UUID applicant);
+    }
+
+    /** An applicant with a Note, a recipe and a pencil path of their own logs off, is signed on, and logs in again. */
+    private static void signedOnWhileAway(GameTestHelper helper, SignOn signOn) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer director = MockPlayers.join(helper, "Director").player();
+        MockPlayer away = MockPlayers.join(helper, "Away");
+        UUID applicant = away.player().getUUID();
+        CharterId id = found(helper, server, director);
+        expectDone(helper, Charters.setOpen(server, director.getUUID(), false), "turning approval on");
+        Notes.find(away.player(), FIRST);
+        Identifier recipe = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "signed-on-while-away");
+        KnownRecipesData.get(server).addToPlayer(applicant, Set.of(recipe));
+        PencilPathsData.get(server).addToPlayer(applicant, List.of(PencilPaths.OLD_SHAFT.id()));
+        expectDone(helper, Charters.apply(server, applicant, id), "applying");
+        away.leave();
+
+        signOn.run(server, director, applicant);
+        ServerPlayer back = MockPlayers.join(helper, "Away", applicant).player();
+
+        expectNotes(helper, server, director, List.of(FIRST));
+        expectNotes(helper, server, back, List.of(FIRST));
+        if (!KnownRecipes.knownFor(server, director.getUUID()).contains(recipe)) {
+            throw failure(helper, "the charter should know the recipe the applicant knew alone");
+        }
+        if (!PencilPathsData.get(server).charter(id).contains(PencilPaths.OLD_SHAFT.id())) {
+            throw failure(helper, "the charter should hold the applicant's pencil path");
+        }
         helper.succeed();
     }
 
