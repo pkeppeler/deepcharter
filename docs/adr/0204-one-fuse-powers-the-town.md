@@ -13,7 +13,7 @@ Issue [#2198](https://github.com/pkeppeler/deepcharter/issues/2198), part of the
 - **The town's look is derived, not stored.** `colony/TownLights` lights a block when the power is on and the light has had time to reach it from the breaker. A relog, an unloaded chunk or a restart half way through needs no extra state: a loading chunk is drawn again from the power. The layout names every switched block (`tools/colony/town.py`), so nothing a player built is touched.
 - **The breaker and the fuse box are not colony anchors.** A colony saves every anchor and is unreadable without one, so a new anchor would break old worlds. They stand at offsets from the pad's centre that the layout names, and a colony built before them gets them at its next start.
 - **The fuse box hands out a fuse to anyone who carries none while the power is off.** That is the whole way back from a lost fuse until the Haul Road gives the fuse a home (#2200).
-- **Putting the fuse in takes a charter,** so the signing bonus and the handbook step have someone to go to.
+- **Putting the fuse in takes a charter,** so the handbook step has someone to go to. The power-on pays no bonus: no cash comes before the first dig.
 - **No monster needs keeping out of the dark town:** no surface biome lists one ([ADR 0036](0036-the-surface-is-generated-from-data-by-a-replaced-overworld-dimension.md)).
 
 ## Considered options

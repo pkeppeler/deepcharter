@@ -28,8 +28,8 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 >
 > — Joy, Personnel, on behalf of H. Colom, Chairman
 
-**T02 · Event: the gate fuse goes in · Personnel · B1**
-> The power is back on, which means YOU are officially in business! The pump, the ore processor, the upgrade terminal, the repair station and the hangar are all open to your charter. A signing bonus has been credited. Please do not ask where the fuse went.
+**T02 · Event: the gate fuse goes in · Personnel**
+> The power is back on, which means YOU are officially in business! The pump, the ore processor, the upgrade terminal, the repair station and the hangar are all open to your charter. Please do not ask where the fuse went.
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 

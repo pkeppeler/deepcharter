@@ -198,7 +198,7 @@ public class TransmissionsTest {
         Transmission.Trigger event = new Transmission.Trigger.Event();
         Map<String, Canon> expected = new LinkedHashMap<>();
         expected.put("t01", live("personnel", event));
-        expected.put("t02", live("personnel", event).paid(Transmission.Bonus.B1).replayed());
+        expected.put("t02", live("personnel", event).replayed());
         expected.put("t06", live("personnel", event));
         expected.put("t07", live("personnel", zone(1, 0, false)).paid(Transmission.Bonus.B1));
         expected.put("t08", live("hal", zone(1, 1, false)));
@@ -662,7 +662,7 @@ public class TransmissionsTest {
         CharterId charter = directCharter(helper, UUID.randomUUID());
 
         for (int repeat = 0; repeat < 3; repeat++) {
-            Transmissions.fire(server, data, charter, id("t02"));
+            Transmissions.fire(server, data, charter, id("t07"));
         }
         if (account(helper, charter) != 100) {
             throw helper.assertionException("B1 is $100, credited once: the account is %s", account(helper, charter));
@@ -675,14 +675,15 @@ public class TransmissionsTest {
         if (account(helper, charter) != 850) {
             throw helper.assertionException("B3 is $500: the account is %s", account(helper, charter));
         }
-        for (String name : List.of("t02", "t09", "t17", "t02")) {
+        for (String name : List.of("t07", "t09", "t17", "t07")) {
             Transmissions.fire(server, data, charter, id(name));
         }
         if (account(helper, charter) != 850) {
             throw helper.assertionException("nothing is credited twice: the account is %s", account(helper, charter));
         }
 
-        // A charter founded later is replayed t02, which carries B1, and is not paid for it.
+        // A charter founded later is replayed the power-on, and is paid nothing.
+        Transmissions.fire(server, data, charter, id("t02"));
         CharterId later = directCharter(helper, UUID.randomUUID());
         Transmissions.replayTo(server, data, later);
         if (!data.progress(later).fired().equals(ids("t02")) || account(helper, later) != 0) {
@@ -1151,12 +1152,12 @@ public class TransmissionsTest {
     }
 
     /**
-     * The fuse's event of the script: T02 goes to the charter that put it in, with its bonus, and to every other
-     * charter with none. Called on the hook's handler, not the event, so no other feature's listener changes the shared
+     * The fuse's event of the script: T02 goes to every charter, and pays nothing before the first dig.
+     * Called on the hook's handler, not the event, so no other feature's listener changes the shared
      * world. T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
      */
     @GameTest
-    public void thePowerOnGoesToEveryCharterAndPaysTheOneThatPutTheFuseIn(GameTestHelper helper) {
+    public void thePowerOnGoesToEveryCharterAndPaysNoCash(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         withFreshWorldData(
                 helper,
@@ -1168,10 +1169,10 @@ public class TransmissionsTest {
                     TransmissionTriggers.onPowered(server, crew.player());
                     if (!deliveredTo(crew).equals(ids("t01", "t02"))
                             || !deliveredTo(other).equals(ids("t01", "t02"))
-                            || account(helper, fitters) != Transmission.Bonus.B1.amount()
+                            || account(helper, fitters) != 0
                             || account(helper, neighbours) != 0) {
                         throw helper.assertionException(
-                                "both charters should hear T02 and only the fitter's be paid B1: %s with %s, %s with %s",
+                                "both charters should hear T02 and neither be paid: %s with %s, %s with %s",
                                 deliveredTo(crew),
                                 account(helper, fitters),
                                 deliveredTo(other),

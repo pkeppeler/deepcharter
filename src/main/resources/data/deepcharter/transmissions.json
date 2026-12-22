@@ -15,7 +15,6 @@
 			"trigger": {
 				"type": "event"
 			},
-			"bonus": "b1",
 			"replay": true
 		},
 		{

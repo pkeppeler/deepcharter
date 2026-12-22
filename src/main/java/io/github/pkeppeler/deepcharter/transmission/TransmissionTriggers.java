@@ -18,8 +18,7 @@ import net.minecraft.world.entity.Entity;
  *
  * <ul>
  *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo});
- *   <li>the town's power switched on: T02, to the charter that put the fuse in with its bonus, and to every other
- *       charter with none;
+ *   <li>the town's power switched on: T02, to every charter. It pays nothing: no cash comes before the first dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
  *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
  * </ul>
@@ -43,7 +42,9 @@ public final class TransmissionTriggers {
         Transmissions.replayTo(server, data, charter.id());
     }
 
-    /** The fuse went in: the charter of {@code player} earns the power-on, and every other charter hears it too. */
+    /**
+     * The fuse went in: the charter of {@code player} hears the power-on first, and every other charter hears it too.
+     */
     public static void onPowered(MinecraftServer server, ServerPlayer player) {
         if (!Charters.isReadable(server)) {
             return;
