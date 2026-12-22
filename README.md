@@ -40,11 +40,11 @@ The tour follows one run, in the order of the game loop.
 
 ![The statue of the Host on its plinth in the middle of the Pithead Works town, with the hangar and the ore house beside it](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/colony-square.png?raw=true)
 
-You start in Prosperity, a run-down Company mining town built on the spawn: the Pithead Works. The Host's statue stands in the square, ten blocks tall, and the hangar, ore house, pay office and the rest ring it on a pad of rust-red regolith. Its machines are offline. You repair them one by one, and each one that comes back is a new way to earn. The sky is held at night, near black with hard stars.
+You start in Prosperity, a run-down Company mining town built on the spawn: the Pithead Works. The Host's statue stands in the square, ten blocks tall, and the hangar, ore house, pay office and the rest ring it on a pad of rust-red regolith. The town is dark and its machines are dead. One fuse in the breaker at the west gate lights it and starts them all, and then you can earn. The sky is held at night, near black with hard stars.
 
 ![The hangar, seen across the square](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/colony-hangar.png?raw=true)
 
-The hangar holds the founding pod, dark until your charter repairs it.
+The hangar issues each player one pod, free.
 
 ### 2. Your pod
 

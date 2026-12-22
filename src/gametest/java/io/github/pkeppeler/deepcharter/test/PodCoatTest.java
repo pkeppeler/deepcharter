@@ -16,17 +16,18 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -73,7 +74,7 @@ public class PodCoatTest {
     /** Ticks the pod needs, once its chunk ticks, to fall through the shaft and cross. */
     private static final int CROSSING_TICKS = 200;
 
-    /** A repaired console with the charter's pod parked at it. */
+    /** A powered console with the charter's pod parked at it. */
     private record Scene(
             MockPlayer mock,
             CharterId charter,
@@ -483,15 +484,13 @@ public class PodCoatTest {
     }
 
     /**
-     * Runs {@code body} with the console repaired, then puts the world's repair state back and clears the pod away. The
+     * Runs {@code body} with the console powered, then puts the world's power back and clears the pod away. The
      * test passes once every refusal line the body expected has reached the player's action bar, which the mock records
      * a tick later.
      */
     private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
-        RepairState fresh = new RepairState();
-        HangarTerminal.TYPE.parts().forEach(part -> fresh.insert(HangarTerminal.TYPE, part));
         try {
-            WorldData.with(server(helper), RepairState.TYPE, fresh, () -> body.accept(scene));
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> body.accept(scene));
         } finally {
             scene.pod().discard();
         }

@@ -8,7 +8,7 @@ import math
 from dataclasses import dataclass
 
 TILE = 16
-TILES = 55
+TILES = 60
 
 FONT = {
     "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
@@ -125,6 +125,7 @@ SIGN_TEXTS = {
     "personnel": ("PERSONNEL", "brass"),
     "chapel": ("CHAPEL", "brass"),
     "continuity": ("CONTINUITY", "brass"),
+    "gate": ("PROSPERITY", "lit"),
 }
 
 

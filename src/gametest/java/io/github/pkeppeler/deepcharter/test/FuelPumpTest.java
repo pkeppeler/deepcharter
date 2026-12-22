@@ -17,15 +17,16 @@ import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -85,11 +86,9 @@ public class FuelPumpTest {
         }
     }
 
-    /** Runs {@code body} with the pump repaired and puts the world's own repair state back after. */
+    /** Runs {@code body} with the pump powered and puts the world's own power back after. */
     private static void withRepairedPump(MinecraftServer server, Runnable body) {
-        RepairState fresh = new RepairState();
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> fresh.insert(TerminalTypes.FUEL_PUMP, part));
-        WorldData.with(server, RepairState.TYPE, fresh, body);
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static Scene scene(GameTestHelper helper, long balance) {
@@ -391,16 +390,16 @@ public class FuelPumpTest {
     }
 
     @GameTest
-    public void anUnrepairedPumpSellsNothing(GameTestHelper helper) {
+    public void anUnpoweredPumpSellsNothing(GameTestHelper helper) {
         Scene scene = scene(helper, 50);
         try {
             scene.pod().setFuel(0f);
             WorldData.with(
                     helper.getLevel().getServer(),
-                    RepairState.TYPE,
-                    new RepairState(),
+                    TownPower.TYPE,
+                    new TownPower(),
                     () -> expectRefused(
-                            helper, TerminalRefusal.UNREPAIRED, buy(scene, 1), "buying from an unrepaired pump"));
+                            helper, TerminalRefusal.NO_POWER, buy(scene, 1), "buying from an unpowered pump"));
             expectEqual(helper, "dollars", 50, balance(helper, scene.charter()));
             helper.succeed();
         } finally {

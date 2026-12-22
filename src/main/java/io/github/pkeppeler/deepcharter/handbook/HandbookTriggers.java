@@ -20,10 +20,10 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
@@ -48,11 +48,12 @@ import net.minecraft.world.level.Level;
  * that own the deed, so no feature calls the handbook.
  *
  * <ul>
- *   <li>A terminal repaired, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a
- *       Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for the player's
- *       charter.</li>
- *   <li>A terminal is repaired for every charter at once, so a charter that began after the repair has nothing left to repair:
- *       {@link #creditRepairs} completes the repair directives of every online player whose charter has not done them.</li>
+ *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade
+ *       terminal and a Mole issued or bought ({@link HangarEvents#ISSUED}) complete the directive of that player, for
+ *       the player's charter.</li>
+ *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in, and a
+ *       player who brought their Mole to a new charter is never issued one there: {@link #creditPast} completes those
+ *       directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
  *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
  *   <li>A scanner or spoil hopper fitted from a unit ({@link UpgradeEvents#FITTED}) or bought ({@link
@@ -75,9 +76,7 @@ import net.minecraft.world.level.Level;
  * {@link HandbookProgress#completedFor} log unreadable saved data once and do nothing.
  */
 public final class HandbookTriggers {
-    private static final Identifier REPAIR_FUEL_PUMP = directive("back_online/repair_fuel_pump");
-    private static final Identifier REPAIR_ORE_PROCESSOR = directive("back_online/repair_ore_processor");
-    private static final Identifier REPAIR_UPGRADE_TERMINAL = directive("back_online/repair_upgrade_terminal");
+    private static final Identifier POWER_TOWN = directive("back_online/power_town");
     private static final Identifier REPAIR_MOLE = directive("meet_the_mole/repair_mole");
     private static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
     private static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
@@ -120,7 +119,7 @@ public final class HandbookTriggers {
     }
 
     static void init() {
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> onRepaired(type, player));
+        TerminalEvents.POWERED.register((server, player) -> Directives.fire(player, POWER_TOWN));
         TerminalEvents.ACTED.register((server, type, player, action) -> onActed(type, player, action));
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, HandbookTriggers::onPodTick);
         UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> onFitted(player, track));
@@ -135,7 +134,7 @@ public final class HandbookTriggers {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % HandbookTuning.DEFAULT.triggerPollTicks() == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    creditRepairs(server, player);
+                    creditPast(server, player);
                     pollPlayer(server, player);
                 }
             }
@@ -148,16 +147,6 @@ public final class HandbookTriggers {
             Directives.fire(player, INSTALL_SCANNER);
         } else if (track == ComponentTrack.SPOIL_HOPPER) {
             Directives.fire(player, FIT_HOPPER);
-        }
-    }
-
-    private static void onRepaired(TerminalType type, ServerPlayer player) {
-        if (type == TerminalTypes.FUEL_PUMP) {
-            Directives.fire(player, REPAIR_FUEL_PUMP);
-        } else if (type == TerminalTypes.ORE_PROCESSOR) {
-            Directives.fire(player, REPAIR_ORE_PROCESSOR);
-        } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
-            Directives.fire(player, REPAIR_UPGRADE_TERMINAL);
         }
     }
 
@@ -189,21 +178,21 @@ public final class HandbookTriggers {
     }
 
     /**
-     * Completes, for {@code player}'s charter, the repair directive of each terminal that is already repaired and that the charter
-     * has not done. Public so that a test can credit one player, and not every player on the server, from a repair state it
-     * installs for one tick. Does nothing while the saved repairs, charters or progress are unreadable.
+     * Completes, for {@code player}'s charter, the directives that were done before the charter could do them: the
+     * power directive when the town already has power, and the Mole directive when the player already has their Mole.
+     * Public so that a test can credit one player, and not every player on the server, from a state it installs for one
+     * tick. Does nothing for a state that is unreadable.
      */
-    public static void creditRepairs(MinecraftServer server, ServerPlayer player) {
-        RepairState repairs = RepairState.get(server);
-        if (!repairs.isReadable()) {
-            return;
+    public static void creditPast(MinecraftServer server, ServerPlayer player) {
+        TownPower power = TownPower.get(server);
+        if (power.isReadable()
+                && power.powered()
+                && !HandbookProgress.completedFor(server, player.getUUID()).contains(POWER_TOWN)) {
+            Directives.fire(player, POWER_TOWN);
         }
-        Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
-        creditRepair(repairs, player, done, TerminalTypes.FUEL_PUMP, REPAIR_FUEL_PUMP);
-        creditRepair(repairs, player, done, TerminalTypes.ORE_PROCESSOR, REPAIR_ORE_PROCESSOR);
-        creditRepair(repairs, player, done, TerminalTypes.UPGRADE_TERMINAL, REPAIR_UPGRADE_TERMINAL);
+
         // A player who brought their Mole to a new charter is never issued one there, so having it completes the step.
-        if (!done.contains(REPAIR_MOLE)
+        if (!HandbookProgress.completedFor(server, player.getUUID()).contains(REPAIR_MOLE)
                 && HangarData.readable(server)
                         .flatMap(data -> data.slotOf(player.getUUID()))
                         .isPresent()) {
@@ -248,13 +237,6 @@ public final class HandbookTriggers {
                         player.getBoundingBox().inflate(HandbookTuning.DEFAULT.findProspectorBlocks()),
                         pod -> pod.chassis().equals(Chassis.PROSPECTOR) && Wrecks.isWreck(pod))
                 .isEmpty();
-    }
-
-    private static void creditRepair(
-            RepairState repairs, ServerPlayer player, Set<Identifier> done, TerminalType type, Identifier directive) {
-        if (!done.contains(directive) && repairs.repaired(type)) {
-            Directives.fire(player, directive);
-        }
     }
 
     private static void onPodTick(PodEntity pod) {

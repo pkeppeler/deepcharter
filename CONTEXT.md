@@ -37,11 +37,11 @@ The vanilla-style frontier world above the layers, with no settlements besides t
 _Avoid_: overworld
 
 **Colony**:
-Prosperity, the one derelict mining colony per world, at spawn. Today its terminals are repaired once for every charter. Planned: its buildings wake by fuse instead.
+Prosperity, the one derelict mining colony per world, at spawn. One fuse at the west gate lights it and starts its terminals for every charter. Planned: its other buildings wake by fuse too.
 _Avoid_: town, base, hub
 
 **Terminal**:
-A Company machine where you sell ore, buy fuel and upgrades, repair, or sign contracts. Most are dead until repaired (planned: until a fuse powers them).
+A Company machine where you sell ore, buy fuel and upgrades, repair, or sign contracts. Most are dead until the gate fuse powers the town.
 _Avoid_: shop, store, vendor
 
 **Haul Road**:

@@ -12,7 +12,7 @@ import net.minecraft.sounds.SoundSource;
 public final class SoundPackets {
     private SoundPackets() {}
 
-    static void playTo(ServerPlayer player, DeepSound sound) {
+    public static void playTo(ServerPlayer player, DeepSound sound) {
         playTo(player, sound, SoundSource.PLAYERS);
     }
 

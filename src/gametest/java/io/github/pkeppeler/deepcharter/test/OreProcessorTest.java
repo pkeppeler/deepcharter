@@ -19,18 +19,18 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
  * parked at it and from the player's inventory; a player on no charter, a full account and unreadable cargo are refused and
  * nothing is consumed.
  *
- * <p>The repair state is one per world, so each test swaps in a fresh one with the processor repaired, and does all its work
+ * <p>The town's power is one per world, so each test swaps in a powered one, and does all its work
  * inside its first tick, as the terminal framework tests do.
  */
 public class OreProcessorTest {
@@ -67,13 +67,7 @@ public class OreProcessorTest {
     private static final String NOTHING_TO_SELL = "deepcharter.market.refusal.nothing_to_sell";
 
     private static void withProcessorOnline(MinecraftServer server, Runnable body) {
-        RepairState fresh = new RepairState();
-        WorldData.with(server, RepairState.TYPE, fresh, () -> {
-            for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                type.parts().forEach(part -> fresh.insert(type, part));
-            }
-            body.run();
-        });
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
     }
 
     private static MockPlayer player(GameTestHelper helper, String name, boolean onCharter) {

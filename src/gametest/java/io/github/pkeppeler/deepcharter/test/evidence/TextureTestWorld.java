@@ -11,7 +11,6 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -56,7 +55,6 @@ import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -383,8 +381,9 @@ final class TextureTestWorld {
     }
 
     /**
-     * A small sealed room with three terminals against its south wall, facing north: the fuel pump repaired (online, its screen
-     * lit), the ore processor broken (its red standby lamp) and the contract terminal; a Company rock each side; a pod lamp.
+     * A small sealed room with three terminals against its south wall, facing north: the fuel pump and the ore
+     * processor with no power (their red standby lamps) and the contract terminal, lit; a Company rock each side; a pod
+     * lamp.
      */
     void buildTerminalRoom() {
         serverDo(server -> {
@@ -395,10 +394,6 @@ final class TextureTestWorld {
                     TERMINAL_ROOM.offset(-4, 0, -4),
                     TERMINAL_ROOM.offset(4, 4, 3),
                     Blocks.AIR.defaultBlockState());
-            RepairState repairs = RepairState.get(level.getServer());
-            for (Item part : TerminalTypes.FUEL_PUMP.parts()) {
-                repairs.insert(TerminalTypes.FUEL_PUMP, part);
-            }
             List<TerminalType> row =
                     List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, ContractTerminal.TYPE);
             for (int i = 0; i < row.size(); i++) {

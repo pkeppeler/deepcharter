@@ -13,9 +13,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the servo unit, then on the iron
+ * Evidence scenario "m2-catalogue-history" for #1266 (b): the recipe history. R on the pump motor, then on the iron
  * ingot, then U on the copper ({@code history-third}); Backspace goes back to the iron ({@code history-back-key}) and a
- * click on the back knob under the recipe goes back to the servo unit ({@code history-back-knob}), where the knob, with
+ * click on the back knob under the recipe goes back to the pump motor ({@code history-back-knob}), where the knob, with
  * nothing left, goes dull.
  */
 public class CatalogueHistoryScenario extends EvidenceScenario {
@@ -32,7 +32,7 @@ public class CatalogueHistoryScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.runOnClient(client -> CatalogueScreens.resetState());
-            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> record(context, panel));
             context.setScreen(() -> null);

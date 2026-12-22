@@ -125,7 +125,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         rebuildWidgets();
     }
 
-    /** The parked pod as the server sent it with the view. A repaired upgrade terminal carries it; the screen draws "no pod" if it is missing. */
+    /**
+     * The parked pod as the server sent it with the view. A powered upgrade terminal carries it; the screen draws "no
+     * pod" if it is missing.
+     */
     public Optional<UpgradeView> upgrade() {
         return view.feature(UpgradeView.class);
     }

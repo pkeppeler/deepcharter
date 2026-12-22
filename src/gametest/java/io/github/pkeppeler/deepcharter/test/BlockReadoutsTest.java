@@ -119,7 +119,8 @@ public class BlockReadoutsTest {
     @GameTest
     public void aTerminalSaysHowToUseIt(GameTestHelper helper) {
         for (Block block : new Block[] {ContractTerminal.TYPE.block(), TerminalTypes.FUEL_PUMP.block()}) {
-            Readout readout = readout(helper, block.defaultBlockState(), helper.getLevel());
+            BlockState online = block.defaultBlockState().setValue(TextureProperties.ACTIVE, true);
+            Readout readout = readout(helper, online, helper.getLevel());
             expectWords(
                     helper,
                     readout,
@@ -260,7 +261,7 @@ public class BlockReadoutsTest {
     }
 
     @GameTest
-    public void anOfflineTerminalStillSaysRightClickBecauseItOpensToTakeParts(GameTestHelper helper) {
+    public void aTerminalWithNoPowerSaysSo(GameTestHelper helper) {
         BlockState offline = TerminalTypes.FUEL_PUMP.block().defaultBlockState();
         if (offline.getValue(TextureProperties.ACTIVE)) {
             throw helper.assertionException("the fuel pump should start offline");
@@ -270,8 +271,8 @@ public class BlockReadoutsTest {
                 helper,
                 readout,
                 TerminalTypes.FUEL_PUMP.block().getDescriptionId(),
-                Optional.of("hint.deepcharter.right_click_use"),
-                "an offline terminal");
+                Optional.of("hint.deepcharter.no_power"),
+                "a terminal with no power");
         helper.succeed();
     }
 }

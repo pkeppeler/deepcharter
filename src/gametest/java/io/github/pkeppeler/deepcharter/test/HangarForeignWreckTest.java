@@ -13,11 +13,12 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -120,7 +121,7 @@ public class HangarForeignWreckTest {
         helper.succeed();
     }
 
-    /** A repaired console, a player on a charter with money, and a Mole wreck of {@code owner} 15 blocks away. */
+    /** A powered console, a player on a charter with money, and a Mole wreck of {@code owner} 15 blocks away. */
     private static Scene scene(GameTestHelper helper, CharterId owner) {
         for (int x = 0; x <= APART + 2; x++) {
             for (int z = 0; z <= 4; z++) {
@@ -169,12 +170,10 @@ public class HangarForeignWreckTest {
         return new Scene(mock, charter, console, wreck);
     }
 
-    /** Runs {@code body} with the console repaired, then puts the world's repair state back and clears the wreck. */
+    /** Runs {@code body} with the console powered, then puts the world's power back and clears the wreck. */
     private static void run(GameTestHelper helper, Scene scene, Runnable body) {
-        RepairState fresh = new RepairState();
-        HangarTerminal.TYPE.parts().forEach(part -> fresh.insert(HangarTerminal.TYPE, part));
         try {
-            WorldData.with(server(helper), RepairState.TYPE, fresh, body);
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), body);
         } finally {
             scene.wreck().discard();
         }

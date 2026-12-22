@@ -68,6 +68,7 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     }
 
     /** Adds the player's inventory with its top left {@link #FRAME} from the left and {@code y} down: the rows, then the hotbar under them. */
+    // const-param: each menu puts the inventory under its own slots; the pod screen is the only one today
     protected final void addPlayerInventory(Inventory inventory, int y) {
         inventoryStart = slots.size();
         addStandardInventorySlots(inventory, FRAME, y);

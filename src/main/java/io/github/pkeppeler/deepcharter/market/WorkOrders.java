@@ -34,8 +34,8 @@ import net.minecraft.world.level.Level;
  * A one-shot order then takes nothing more; a repeatable one opens its next round at once ({@link WorkOrderData#add}).
  *
  * <p>Every refusal comes before any ore is taken, including a reward that a full account could not take. The reward is paid last.
- * The terminal has already checked the player's range, the charter and the repair state. A hold whose saved cargo is unreadable is
- * skipped, and counts for nothing.
+ * The terminal has already checked the player's range, the charter and the town's power. A hold whose saved cargo is
+ * unreadable is skipped, and counts for nothing.
  */
 public final class WorkOrders {
     /** The action: hand in the ore of the order named by {@link #ORDER_KEY}. */

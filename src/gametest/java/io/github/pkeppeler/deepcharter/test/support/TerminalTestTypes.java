@@ -14,14 +14,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.Items;
 
 /**
  * Terminal types for the tests, registered by the test mod only so that no test handler ever sits on a production terminal.
  * A terminal block can only be registered while mods initialise, which is why this is an entrypoint.
  *
  * <ul>
- *   <li>{@link #REPAIRABLE}: for charters, one part (a flint), with the {@link #PING} and {@link #DENY} actions;</li>
+ *   <li>{@link #POWERED}: for charters, needs the town's power, with the {@link #PING} and {@link #DENY} actions;</li>
  *   <li>{@link #OPEN}: always online, for anyone, with {@link #PING} and a {@link Note} as its view feature.</li>
  * </ul>
  */
@@ -29,8 +28,8 @@ public final class TerminalTestTypes implements ModInitializer {
     public static final Identifier PING = Identifier.fromNamespaceAndPath("deepcharter_test", "ping");
     public static final Identifier DENY = Identifier.fromNamespaceAndPath("deepcharter_test", "deny");
 
-    public static final TerminalType REPAIRABLE = TerminalTypes.register(
-            Identifier.fromNamespaceAndPath("deepcharter_test", "repairable_terminal"), List.of(Items.FLINT));
+    public static final TerminalType POWERED =
+            TerminalTypes.register(Identifier.fromNamespaceAndPath("deepcharter_test", "powered_terminal"));
     public static final TerminalType OPEN = TerminalTypes.registerAlwaysOnline(
             Identifier.fromNamespaceAndPath("deepcharter_test", "open_terminal"), TerminalType.Access.ANYONE);
 
@@ -44,7 +43,7 @@ public final class TerminalTestTypes implements ModInitializer {
     private static Optional<Optional<Charter>> lastPinger = Optional.empty();
 
     static {
-        for (TerminalType type : List.of(REPAIRABLE, OPEN)) {
+        for (TerminalType type : List.of(POWERED, OPEN)) {
             TerminalActions.register(type, PING, context -> {
                 pings++;
                 lastPinger = Optional.of(context.charter());
@@ -53,7 +52,7 @@ public final class TerminalTestTypes implements ModInitializer {
         }
         TerminalFeatures.register(
                 OPEN, Note.STREAM_CODEC, (server, player, charter, pos) -> new Note("at " + pos.toShortString()));
-        TerminalActions.register(REPAIRABLE, DENY, context -> Optional.of(Component.literal("denied for the test")));
+        TerminalActions.register(POWERED, DENY, context -> Optional.of(Component.literal("denied for the test")));
     }
 
     /** How many times a {@link #PING} handler has run. */

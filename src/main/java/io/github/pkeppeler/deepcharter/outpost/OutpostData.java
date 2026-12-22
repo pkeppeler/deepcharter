@@ -26,7 +26,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  *
  * <p>The saved form has a {@link #VERSION}. Version 1 saved no dimension; it reads with the dimension of the outpost's layer, and the next
  * save is version 2. Data of another version loads as unreadable, is written back unchanged, and every use of it
- * throws, as for {@code RepairState}: callers on a callback check {@link #isReadable()} first.
+ * throws, as for {@code TownPower}: callers on a callback check {@link #isReadable()} first.
  */
 public final class OutpostData extends SavedData {
     public static final int VERSION = 2;
@@ -89,7 +89,7 @@ public final class OutpostData extends SavedData {
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<OutpostData> CODEC = VERSIONED_CODEC.xmap(OutpostData::new, OutpostData::versioned);
-    // Datafixer type: as for RepairState, vanilla's fixers find nothing of theirs in a file that carries our
+    // Datafixer type: as for TownPower, vanilla's fixers find nothing of theirs in a file that carries our
     // own version.
     public static final SavedDataType<OutpostData> TYPE =
             new SavedDataType<>(ID, OutpostData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);

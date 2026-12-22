@@ -10,13 +10,14 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
@@ -48,7 +49,7 @@ import net.minecraft.world.phys.Vec3;
 public class TerminalPodPickTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
 
-    /** A repaired pump with two of the charter's pods parked at it, {@code near} nearer than {@code far}. */
+    /** A powered pump with two of the charter's pods parked at it, {@code near} nearer than {@code far}. */
     private record Scene(MockPlayer mock, BlockPos pump, PodEntity near, PodEntity far) {
         ServerPlayer player() {
             return mock.player();
@@ -96,12 +97,10 @@ public class TerminalPodPickTest {
                 .id();
     }
 
-    /** Runs {@code body} with the pump repaired, then puts the world's repair state back and clears the pods away. */
+    /** Runs {@code body} with the pump powered, then puts the world's power back and clears the pods away. */
     private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
-        RepairState fresh = new RepairState();
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> fresh.insert(TerminalTypes.FUEL_PUMP, part));
         try {
-            WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, fresh, () -> body.accept(scene));
+            WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), () -> body.accept(scene));
             helper.succeed();
         } finally {
             scene.near().discard();
@@ -304,12 +303,10 @@ public class TerminalPodPickTest {
     @GameTest
     public void pilotingAPodMakesItTheDefaultAndEndsThePick(GameTestHelper helper) {
         Scene scene = scene(helper);
-        RepairState fresh = new RepairState();
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> fresh.insert(TerminalTypes.FUEL_PUMP, part));
         WorldData.with(
                 helper.getLevel().getServer(),
-                RepairState.TYPE,
-                fresh,
+                TownPower.TYPE,
+                TownPowers.on(),
                 () -> expectDone(
                         helper,
                         select(scene, scene.pump(), scene.near().getUUID().toString()),
