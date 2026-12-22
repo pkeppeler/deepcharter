@@ -155,7 +155,10 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
                         "depth_and_haul",
                         entry.deepest(),
                         entry.hauled()
-                                .map(dollars -> text("hauled", Money.format(dollars)) + mark)
+                                .map(dollars -> Component.translatable(
+                                                        "screen.deepcharter.records.hauled", Money.format(dollars))
+                                                .getString()
+                                        + mark)
                                 .orElseGet(() -> text("unknown"))),
                 text(
                         "counts",
