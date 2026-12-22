@@ -267,7 +267,7 @@ public final class CharterData extends SavedData {
      * Takes {@code amount}, which must be positive, from the account, and puts what the account cannot cover on the
      * charter's debt to the Company (#2196). Never refused for want of money.
      */
-    public Optional<CharterRefusal> spendOnCredit(CharterId id, long amount) {
+    public Optional<CharterRefusal> spendOnDebt(CharterId id, long amount) {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }

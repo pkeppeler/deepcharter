@@ -83,7 +83,7 @@ public class HangarScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(
                             server -> HangarPods.derelict(server).orElseThrow().position());
-            // The Company issues the founding Mole to the charter's founder, who is in town.
+            // The Company issues MOLE-0001 to the charter's founder, who is in town.
             lookAt(singleplayer, console, derelict);
             await(
                     context,
@@ -98,10 +98,10 @@ public class HangarScenario extends EvidenceScenario {
                             .orElseThrow()
                             .serial());
             if (!serial.equals("MOLE-0001")) {
-                throw new AssertionError("the founding Mole should be MOLE-0001, it is " + serial);
+                throw new AssertionError("the first Mole issued should be MOLE-0001, it is " + serial);
             }
             context.waitTicks(60);
-            still(context, "founding-mole-issued");
+            still(context, "mole-0001-issued");
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);

@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -1075,7 +1076,9 @@ public class MoleSlotTest {
                     PodEntity back =
                             TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
                     back.setUUID(pod);
+                    back.setHull(0f);
                     back.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    back.cargo().tryAdd(back, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3));
                     LogCapture log = LogCapture.start(pod.toString());
                     boolean added = false;
                     for (WreckStore store : WreckStore.values()) {
@@ -1090,12 +1093,20 @@ public class MoleSlotTest {
                                 helper,
                                 !back.isRemoved()
                                         && store.keptUnread(back)
-                                        && data(helper).state().condemned().contains(pod),
-                                "a condemned wreck that loads with its %s unreadable is kept, the %s as it was read,"
+                                        && data(helper).state().condemned().contains(pod)
+                                        && PodTowing.refusal(tower(helper), back)
+                                                .isPresent(),
+                                "a condemned wreck that loads with its %s unreadable is kept and cannot be towed, the %s as it was read,"
                                         + " and stays condemned",
                                 store,
                                 store);
+                        expectRefused(
+                                helper,
+                                act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                                "restoring a written-off wreck");
+                        Wrecks.salvage(owner.player(), back);
                         mend.run();
+                        expect(helper, back.cargo().count(OreType.IRONIUM) == 3, "nothing is salvaged from it");
                     }
                     expect(
                             helper,
@@ -1112,6 +1123,11 @@ public class MoleSlotTest {
                     clearFloor(helper);
                     finish(helper, told);
                 }));
+    }
+
+    /** A working pod beside a wreck at the floor's middle, to try a cable from. */
+    private static PodEntity tower(GameTestHelper helper) {
+        return helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 5.5));
     }
 
     private static HangarView viewOf(GameTestHelper helper, MockPlayer owner, BlockPos console) {

@@ -390,7 +390,8 @@ public final class PodTowing {
         // Both are read before the test, so each unreadable pod is logged.
         boolean towerReadable = Versioned.readable(tower, STATE).isPresent();
         boolean towedReadable = Versioned.readable(towed, STATE).isPresent();
-        if (!towerReadable || !towedReadable) {
+        // A written-off wreck is kept only for what cannot be read, so it says the same.
+        if (!towerReadable || !towedReadable || PodEvents.WRITTEN_OFF.invoker().isWrittenOff(towed)) {
             return Optional.of(Refusal.UNREADABLE);
         }
         if (isTowed(towed)) {

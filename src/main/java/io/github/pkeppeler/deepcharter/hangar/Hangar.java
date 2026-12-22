@@ -97,6 +97,10 @@ public final class Hangar {
         ColonyEvents.BUILT.register(Hangar::onBuilt);
         ServerEntityEvents.ENTITY_LOAD.register(Hangar::onLoad);
         PodEvents.REGISTERED.register(Hangar::onRegistered);
+        PodEvents.WRITTEN_OFF.register(pod -> pod.level() instanceof ServerLevel level
+                && HangarData.readable(level.getServer())
+                        .map(data -> data.isCondemned(pod.getUUID()))
+                        .orElse(false));
         PodEvents.AFTER_TICK.register(Hangar::watchTug);
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
@@ -215,7 +219,7 @@ public final class Hangar {
                 .map(PodEntity.class::cast);
     }
 
-    /** True for the founding Mole until it is issued: it is not for sale as a wreck. */
+    /** True for the derelict Mole until it is issued: it is not for sale as a wreck. */
     static boolean isUnrepairedDerelict(HangarData data, PodEntity pod) {
         HangarData.State state = data.state();
         return !state.founded() && state.derelict().equals(Optional.of(pod.getUUID()));

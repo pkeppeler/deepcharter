@@ -66,7 +66,7 @@ import net.minecraft.world.phys.Vec3;
  * changes nothing. The catalyst and money go last.
  *
  * <p>A rescue tug, a Mole restore and a new Mole are never refused for want of money: what the account cannot cover
- * goes on the charter's debt ({@code Charters.spendOnCredit}, #2196). A write-off goes on the debt whole ({@code
+ * goes on the charter's debt ({@code Charters.spendOnDebt}, #2196). A write-off goes on the debt whole ({@code
  * Charters.borrow}). Nothing else does.
  */
 public final class HangarTerminal {
@@ -193,7 +193,7 @@ public final class HangarTerminal {
 
     /**
      * Puts a bare Mole in the bay for the presser, who must hold no place: free when they are due one ({@link
-     * HangarData#isDue}, so a full bay is no loss), else for {@link HangarTuning#newMolePrice}, on Company credit for
+     * HangarData#isDue}, so a full bay is no loss), else for {@link HangarTuning#newMolePrice}, on debt for
      * what the account cannot cover. A player owed a replacement on another charter is refused.
      */
     private static Optional<Component> takeMole(TerminalAction.Context context) {
@@ -221,18 +221,18 @@ public final class HangarTerminal {
             return refuse(refused.get());
         }
         if (!free) {
-            buyOnCredit(server, player, charter, HangarTuning.DEFAULT.newMolePrice());
+            buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice());
         }
         return Optional.empty();
     }
 
     /**
-     * Takes {@code price} from the charter, on credit for what its account cannot cover, and says what was borrowed.
+     * Takes {@code price} from the charter, on debt for what its account cannot cover, and says what was borrowed.
      */
-    private static void buyOnCredit(MinecraftServer server, ServerPlayer player, Charter charter, long price) {
-        Optional<CharterRefusal> refusal = Charters.spendOnCredit(server, charter.id(), price);
+    private static void buyOnDebt(MinecraftServer server, ServerPlayer player, Charter charter, long price) {
+        Optional<CharterRefusal> refusal = Charters.spendOnDebt(server, charter.id(), price);
         if (refusal.isPresent()) {
-            throw new IllegalStateException("a purchase on credit was refused: " + refusal.get());
+            throw new IllegalStateException("a purchase on debt was refused: " + refusal.get());
         }
         DebtNotices.tellBorrowed(server, player, charter);
     }
@@ -280,7 +280,7 @@ public final class HangarTerminal {
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
-        buyOnCredit(server, context.player(), charter, price);
+        buyOnDebt(server, context.player(), charter, price);
         data.get().holdTug(context.player().getUUID(), tug.getUUID());
         context.player()
                 .sendOverlayMessage(Component.translatable(
@@ -390,6 +390,7 @@ public final class HangarTerminal {
                 .stream()
                 .filter(pod -> Wrecks.isWreck(pod)
                         && !Hangar.isUnrepairedDerelict(data, pod)
+                        && !data.isCondemned(pod.getUUID())
                         && pod.position().distanceTo(console) <= tuning.wreckRadius())
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)))
                 .toList();
@@ -709,9 +710,9 @@ public final class HangarTerminal {
         // Only a chassis with a catalyst can be short of one: a Mole restore takes money alone (#1609). Short of both,
         // the refusal names both, so a player does not learn the second only after fixing the first.
         Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
-        // A Mole restore sells on Company credit (#2196): only a bigger chassis can be short of money.
-        boolean onCredit = wreck.chassis().equals(Chassis.MOLE);
-        boolean moneyShort = !onCredit && charter.account() < cost.money();
+        // A Mole restore sells on debt (#2196): only a bigger chassis can be short of money.
+        boolean onDebt = wreck.chassis().equals(Chassis.MOLE);
+        boolean moneyShort = !onDebt && charter.account() < cost.money();
         boolean catalystShort = catalyst.isPresent()
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
                         < catalyst.get().count();
@@ -757,8 +758,8 @@ public final class HangarTerminal {
         }
         handBackPack(server, data.get(), wreck);
         catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
-        if (onCredit) {
-            buyOnCredit(server, player, charter, cost.money());
+        if (onDebt) {
+            buyOnDebt(server, player, charter, cost.money());
             // A player with nothing must be able to earn again: a Mole leaves the console with a full tank (#2196).
             wreck.setFuel(PodTuning.DEFAULT.shell().fullFuel());
         } else {

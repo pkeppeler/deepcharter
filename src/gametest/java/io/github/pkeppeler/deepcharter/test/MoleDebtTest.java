@@ -67,7 +67,7 @@ import net.minecraft.world.phys.Vec3;
  * player with no money gets their Mole back by tug or by write-off on debt; half of every sale pays the debt,
  * which stays with the charter; and worlds saved before either rule still load.
  */
-public class MoleCreditTest {
+public class MoleDebtTest {
     private static BlockPos anchor(GameTestHelper helper) {
         return Colony.anchor(server(helper), ColonyAnchor.HANGAR)
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
@@ -137,6 +137,34 @@ public class MoleCreditTest {
                             !MoleIssue.issue(server, director.player()) && !MoleIssue.issue(server, crew.player()),
                             "no second Mole");
                     expect(helper, debt(helper, director) == 0, "an issued Mole is free");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlayerSignedOnWhileOfflineIsIssuedAMoleWhenTheyLogIn(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer director = member(helper, "Open Director");
+                    UUID joiner = UUID.randomUUID();
+                    expect(
+                            helper,
+                            Charters.signOn(
+                                            server,
+                                            joiner,
+                                            charterOf(helper, director).id())
+                                    .isEmpty(),
+                            "an open charter signs an offline player on");
+                    expect(helper, data(helper).slotOf(joiner).isEmpty(), "nothing is issued while they are away");
+
+                    MockPlayer back = MockPlayers.join(helper, "Latecomer", joiner);
+                    issue(helper, before, back);
+
+                    expect(helper, data(helper).slotOf(joiner).isPresent(), "their Mole is theirs on login");
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -218,7 +246,7 @@ public class MoleCreditTest {
                     expectDone(
                             helper,
                             act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring with $0, on credit");
+                            "restoring with $0, on debt");
 
                     expect(
                             helper,
@@ -357,7 +385,7 @@ public class MoleCreditTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void onlyAMoleRestoreSellsOnCredit(GameTestHelper helper) {
+    public void onlyAMoleRestoreGoesOnDebt(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -402,7 +430,7 @@ public class MoleCreditTest {
                     long price = OreType.GOLDIUM.value();
                     // Owes one dollar more than half of one sale, so the first sale leaves a dollar.
                     long owed = (price + 1) / 2 + 1;
-                    expect(helper, Charters.spendOnCredit(server, charter, owed).isEmpty(), "borrowing");
+                    expect(helper, Charters.spendOnDebt(server, charter, owed).isEmpty(), "borrowing");
 
                     give(seller.player(), OreRegistry.item(OreType.GOLDIUM), 1);
                     expectDone(helper, act(seller.player(), processor, OreProcessor.SELL_INVENTORY), "selling");
@@ -430,7 +458,7 @@ public class MoleCreditTest {
         UUID director = UUID.randomUUID();
         CharterId id = CharterId.random();
         expect(helper, data.found(director, "Ledger", id).isEmpty(), "founding");
-        expect(helper, data.spendOnCredit(id, 700).isEmpty(), "borrowing");
+        expect(helper, data.spendOnDebt(id, 700).isEmpty(), "borrowing");
         expect(helper, data.leave(director).isEmpty(), "going dormant");
         CompoundTag saved = (CompoundTag)
                 CharterData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
@@ -447,8 +475,12 @@ public class MoleCreditTest {
         CharterData read = CharterData.CODEC.parse(NbtOps.INSTANCE, older).getOrThrow();
         expect(
                 helper,
-                read.isReadable() && read.find(id).orElseThrow().debt() == 0,
-                "a world saved before credit loads owing nothing");
+                read.isReadable()
+                        && read.find(id).orElseThrow().debt() == 0
+                        && read.find(id).orElseThrow().open() == loaded.open()
+                        && loaded.open(),
+                "a version 4 charter keeps its open setting and owes nothing: %s",
+                read.find(id));
         helper.succeed();
     }
 

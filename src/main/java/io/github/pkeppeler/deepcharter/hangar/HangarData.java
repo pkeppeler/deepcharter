@@ -126,7 +126,7 @@ public final class HangarData extends SavedData {
      * The hangar's saved state.
      *
      * @param derelict the founding Mole's pod, once placed: the hangar places it once, so a world that has one never gets a second
-     * @param founder  the charter that was issued the founding Mole
+     * @param founder  the charter that was issued the derelict Mole
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
      * @param issued   every player who has had their free Mole, none twice; a player with a place is always one.
@@ -377,7 +377,7 @@ public final class HangarData extends SavedData {
         change(old -> old.withDerelict(pod));
     }
 
-    /** Records the charter that got the founding Mole. It is the first one: a second call throws. */
+    /** Records the charter that got the derelict Mole. It is the first one: a second call throws. */
     void setFounder(CharterId charter) {
         if (state().founder().isPresent()) {
             throw new IllegalStateException("the founding Mole has a founder already");

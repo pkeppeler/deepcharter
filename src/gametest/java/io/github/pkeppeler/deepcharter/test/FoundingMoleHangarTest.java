@@ -275,7 +275,7 @@ public class FoundingMoleHangarTest {
     }
 
     /**
-     * A hangar record in which the founding Mole is handed over, as the saved form of an empty one with {@code
+     * A hangar record in which the derelict Mole is handed over, as the saved form of an empty one with {@code
      * founded} set.
      */
     private static HangarData foundedHangar() {
@@ -288,7 +288,7 @@ public class FoundingMoleHangarTest {
     }
 
     /**
-     * Hands the founding Mole over, as if someone had had it: the world's hangar record is the one {@link
+     * Hands the derelict Mole over, as if someone had had it: the world's hangar record is the one {@link
      * #withFreshWorld} swapped in.
      */
     static void foundTheHangar(GameTestHelper helper) {
@@ -389,7 +389,7 @@ public class FoundingMoleHangarTest {
                             helper,
                             registration.owner().equals(charterOf(helper, first).id())
                                     && registration.serial().equals("MOLE-0001"),
-                            "the founding Mole is the first hire's charter's, as MOLE-0001: %s",
+                            "the derelict is the first hire's charter's, as MOLE-0001: %s",
                             registration);
                     expect(
                             helper,
@@ -530,6 +530,10 @@ public class FoundingMoleHangarTest {
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     MinecraftServer server = server(helper);
+                    // The world's own derelict is not in the fresh records, where it would be an ownerless wreck in
+                    // reach, so it stands out of reach for this tick.
+                    List<PodEntity> worlds = podsInTheHangar(helper);
+                    worlds.forEach(pod -> pod.setPos(pod.position().add(0, 100, 0)));
                     Hangar.onBuilt(server, Colony.placed(server).orElseThrow());
                     BlockPos console = HangarConsole.find(server)
                             .orElseThrow(() -> failure(helper, "the hangar should have a console"));
@@ -558,12 +562,13 @@ public class FoundingMoleHangarTest {
                                     && Wrecks.isWreck(derelict)
                                     && PodComponents.registration(derelict).isEmpty(),
                             "the charter's wreck is restored and the derelict is left alone");
+                    worlds.forEach(pod -> pod.setPos(pod.position().subtract(0, 100, 0)));
                     helper.succeed();
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aShortRestoreGoesOnCreditAndAnotherChartersWreckIsRefused(GameTestHelper helper) {
+    public void aShortRestoreGoesOnDebtAndAnotherChartersWreckIsRefused(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -578,7 +583,7 @@ public class FoundingMoleHangarTest {
 
                     deposit(helper, owner, RICH);
 
-                    // A dollar short: a Mole restore goes on Company credit.
+                    // A dollar short: a Mole restore goes on debt.
                     MockPlayer poor = member(helper, "Poor");
                     stand(helper, poor, console);
                     PodEntity poorWreck =
@@ -607,7 +612,7 @@ public class FoundingMoleHangarTest {
                             Wrecks.isWreck(wreck) && balance(helper, stranger) == RICH,
                             "a restore of another charter's wreck changes nothing");
 
-                    // The founding Mole is not a wreck to buy back: it is issued. The real
+                    // The derelict is not a wreck to buy back: it is issued. The real
                     // console stands beside it.
                     // This world's own derelict is not in the fresh hangar record, so it stands out of reach while the
                     // fresh one is tested.

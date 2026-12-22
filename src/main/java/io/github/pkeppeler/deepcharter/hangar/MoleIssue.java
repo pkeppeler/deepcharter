@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  * The Company issues every player one Mole (#2196). An online player on a charter who is due one ({@link
  * HangarData#isDue}) gets it in the hangar bay while they are in town ({@link HangarTuning#deliveryRadius}): at the end
  * of the tick in which they joined the charter, or else as soon as they are there and the bay has a free place. The
- * first one in a world is the founding Mole, the derelict of the bay. It costs nothing and there is no other way to a
+ * first one in a world is the derelict of the bay, MOLE-0001. It costs nothing and there is no other way to a
  * second free one: a written-off wreck is owed a replacement, on the charter that paid, and every other loss is bought
  * back at the console.
  */
@@ -78,7 +78,7 @@ public final class MoleIssue {
             return false;
         }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
-        // Until the bay's entities are loaded, a place in it cannot be told free, nor the founding Mole found.
+        // Until the bay's entities are loaded, a place in it cannot be told free, nor the derelict found.
         if (anchor.isEmpty()
                 || !inTown(player, anchor.get())
                 || !server.overworld().isPositionEntityTicking(anchor.get())
@@ -151,7 +151,7 @@ public final class MoleIssue {
     }
 
     /**
-     * The founding Mole, if it is still the unrepaired derelict the hangar placed, near enough the bay to be handed
+     * The derelict Mole, if it is still the unrepaired derelict the hangar placed, near enough the bay to be handed
      * over. A world whose derelict was towed off, or whose founding is already under way, gets a new pod instead.
      */
     private static Optional<PodEntity> derelictToIssue(MinecraftServer server, HangarData data, BlockPos anchor) {

@@ -362,17 +362,17 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void repairFoundingMole() {
-            say("4. Handbook chapter 3. The Company has issued the founding Mole to the charter's founder: it is"
+            say("4. Handbook chapter 3. The Company has issued MOLE-0001 to the charter's founder: it is"
                     + " repaired and registered to the charter.");
             BlockPos console = onServer(server ->
                     HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar")));
             Vec3 derelict = onServer(server -> HangarPods.derelict(server)
-                    .orElseThrow(() -> new AssertionError("the founding Mole is not in the hangar"))
+                    .orElseThrow(() -> new AssertionError("MOLE-0001 is not in the hangar"))
                     .position());
             stand(Vec3.atBottomCenterOf(console.west(2)), derelict.add(0, 1, 0));
             ctx.waitTicks(60);
             snap(HOLD_FRAMES);
-            still("09-founding-mole-in-the-hangar");
+            still("09-mole-0001-in-the-hangar");
             stand(Vec3.atBottomCenterOf(console.west(2)), Vec3.atCenterOf(console));
             ctx.waitTicks(20);
             useKey();
@@ -387,7 +387,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 PodEntity pod = HangarPods.derelict(server).orElseThrow();
                 String serial = PodComponents.registration(pod).orElseThrow().serial();
                 if (!serial.equals("MOLE-0001")) {
-                    throw new AssertionError("the founding Mole should be MOLE-0001, it is " + serial);
+                    throw new AssertionError("the first Mole issued should be MOLE-0001, it is " + serial);
                 }
                 return pod.getUUID();
             }));

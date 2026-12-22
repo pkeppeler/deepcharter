@@ -35,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "issued-mole-credit" for #2196: a new hire founds a charter and the founding Mole is issued to them
+ * Evidence scenario "issued-mole-debt" for #2196: a new hire founds a charter and MOLE-0001 is issued to them
  * in the hangar bay, with its chat line. With $0 and the Mole a wreck, the console still sells a rescue tug, on Company
  * credit: the console's account line and the sidebar show the debt. Then ore is sold at the processor and half of it
  * pays the debt.
@@ -43,13 +43,13 @@ import net.minecraft.world.phys.Vec3;
  * <p>SHORTCUT: the account is emptied, the Mole's hull is zeroed where it stands, and the ore processor's repair parts
  * are put straight into the repair state.
  */
-public class CompanyCreditScenario extends EvidenceScenario {
+public class IssuedMoleDebtScenario extends EvidenceScenario {
     private static final int WAIT_TICKS = 400;
     private static final int SETTLE_TICKS = 40;
 
     @Override
     protected String name() {
-        return "issued-mole-credit";
+        return "issued-mole-debt";
     }
 
     @Override
@@ -104,7 +104,7 @@ public class CompanyCreditScenario extends EvidenceScenario {
             context.clickScreenButton("RESCUE TUG: $" + HangarTuning.DEFAULT.tugPrice());
             await(context, singleplayer, server -> debt(server) > 0);
             context.waitTicks(SETTLE_TICKS); // tick-wait: the new view and the account reach the screen
-            still(context, "a-tug-on-company-credit");
+            still(context, "a-tug-on-debt");
             context.setScreen(() -> null);
             stand(singleplayer, console, bay.add(0, 1, 0));
             context.waitTicks(SETTLE_TICKS); // tick-wait: the chat line and the sidebar draw over the world
@@ -122,7 +122,7 @@ public class CompanyCreditScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
-            long owed = singleplayer.getServer().computeOnServer(CompanyCreditScenario::debt);
+            long owed = singleplayer.getServer().computeOnServer(IssuedMoleDebtScenario::debt);
             context.runOnClient(client -> ClientPlayNetworking.send(
                     new TerminalActionPayload(processor, OreProcessor.SELL_INVENTORY, new CompoundTag())));
             await(context, singleplayer, server -> debt(server) < owed);
