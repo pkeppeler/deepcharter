@@ -92,7 +92,7 @@ public class SpawnTest {
         }
     }
 
-    /** Runs {@code body} as in a world whose colony was built before the Haul Road, whose new players keep the office. */
+    /** Runs {@code body} as in a world built before the Haul Road, whose new players keep the office. */
     private static <T> T withNoRoad(MinecraftServer server, Supplier<T> body) {
         AtomicReference<@Nullable T> result = new AtomicReference<>();
         WorldData.with(server, HaulRoadData.TYPE, new HaulRoadData(), () -> result.set(body.get()));
