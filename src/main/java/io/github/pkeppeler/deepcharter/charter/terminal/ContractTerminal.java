@@ -267,7 +267,10 @@ public final class ContractTerminal {
         return onlyNamed(context.server(), charter.get().applications(), name.get());
     }
 
-    /** The one player of {@code players} with this name. Two with one name: none, so nobody answers or removes the wrong one. */
+    /**
+     * The one player of {@code players} with this name. Two with one name: none, so nobody answers or removes the wrong
+     * one.
+     */
     private static Optional<UUID> onlyNamed(MinecraftServer server, List<UUID> players, String name) {
         List<UUID> matches = players.stream()
                 .filter(player -> Charters.displayName(server, player).equals(name))

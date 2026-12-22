@@ -218,7 +218,10 @@ public final class Charters {
                 findOrThrow(server, removal.charter()).orElseThrow().name());
     }
 
-    /** A player's name: the online one, else the server's cache of names, else the start of the id, which nobody can mistake for a name. */
+    /**
+     * A player's name: the online one, else the server's cache of names, else the start of the id, which nobody can
+     * mistake for a name.
+     */
     public static String displayName(MinecraftServer server, UUID player) {
         ServerPlayer online = server.getPlayerList().getPlayer(player);
         if (online != null) {
