@@ -11,6 +11,7 @@ public final class TerminalRegistry {
 
     public static void register() {
         TerminalParts.register();
+        RetiredParts.register();
         TerminalTypes.register();
         MenuRefusalPayload.register();
         TerminalViewPayload.register();
