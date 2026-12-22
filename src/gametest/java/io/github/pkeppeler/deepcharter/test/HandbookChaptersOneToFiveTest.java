@@ -112,7 +112,10 @@ public class HandbookChaptersOneToFiveTest {
                             "deepcharter:handbook/every_sale_counts/buy_component",
                             "deepcharter:handbook/fuel_is_life/refuel_mole"));
 
-    /** Steps a chapter listed before #2218 and none lists now: the bootstrap's, the Mole the Company hands out, and two the first sale and buy made. */
+    /**
+     * Steps a chapter listed before #2218 and none lists now: the bootstrap's, the Mole the Company hands out, and two
+     * the first sale and buy made.
+     */
     static final List<String> RETIRED = List.of(
             "deepcharter:handbook/meet_the_mole/repair_mole",
             "deepcharter:handbook/welcome/gather_wood",
