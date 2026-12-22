@@ -274,16 +274,33 @@ public final class PodDrill {
             return true;
         }
 
+        /**
+         * The whole slab is in the campaign world's surface band, above layer 1: its lowest cell is, and every layer is
+         * below the band. Not the flat or uncharted overworld, which has no layer under it in one level.
+         */
+        private boolean inSurfaceBand(int lowestY) {
+            return LayerChain.isCampaign(level)
+                    && LayerChain.bandAt(level, lowestY)
+                            .filter(band -> !band.isLayer())
+                            .isPresent();
+        }
+
         int drillTicks(PodStats stats) {
-            int depth = Depth.of(
-                    level, cells.stream().mapToInt(BlockPos::getY).min().orElseThrow());
+            int lowestY = cells.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+            int depth = Depth.of(level, lowestY);
+            boolean surface = inSurfaceBand(lowestY);
             int ticks = 1;
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (state.is(HazardBlocks.UNDIGGABLE)) {
                     ticks = Math.max(ticks, PodRockBite.drillTicks(stats, depth));
                 } else if (breakable(state)) {
-                    ticks = Math.max(ticks, PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth));
+                    int block = PodDrill.drillTicks(stats, state.getDestroySpeed(level, pos), depth);
+                    if (surface && !isCrust(state)) {
+                        block = (int)
+                                Math.ceil(block / PodTuning.DEFAULT.drill().surfaceBandSpeed());
+                    }
+                    ticks = Math.max(ticks, block);
                 }
             }
             return ticks;

@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -36,6 +37,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -121,6 +123,18 @@ public class MoleSlotTest {
             }
             helper.succeed();
         });
+    }
+
+    /** Only a player's first Mole has biofuel in its fuel slot (#2230). */
+    private static void expectSpareFuel(GameTestHelper helper, PodEntity mole, int count, String what) {
+        ItemStack slot = PodFuelSlot.container(mole).getItem(0);
+        expect(
+                helper,
+                count == 0 ? slot.isEmpty() : slot.is(FuelRegistry.BIOFUEL) && slot.getCount() == count,
+                "%s should carry %s biofuel, it carries %s",
+                what,
+                count,
+                slot);
     }
 
     /** Takes a Mole at the console, free or bought, which must work; returns it. */
@@ -376,6 +390,7 @@ public class MoleSlotTest {
                                                     .money(),
                             "a Mole after a scrap costs at least a restore, %s was taken",
                             funds - balance(helper, owner));
+                    expectSpareFuel(helper, next, 0, "a bought Mole");
                     next.discard();
                     clearFloor(helper);
                     finish(helper, told);
@@ -456,6 +471,7 @@ public class MoleSlotTest {
                                     && next.cargo().count(OreType.IRONIUM) == 0
                                     && next.fuel() == PodTuning.DEFAULT.shell().fullFuel(),
                             "the new Mole is whole, bare and fuelled");
+                    expectSpareFuel(helper, next, 0, "a write-off's Mole");
                     expect(
                             helper,
                             helper.getLevel()
@@ -1233,6 +1249,7 @@ public class MoleSlotTest {
                 paid.slotOf(player).isEmpty() && paid.state().condemned().contains(pod) && paid.isDue(player),
                 "a paid write-off frees the place, condemns the wreck and leaves the player due a Mole: %s",
                 paid.state());
+        expect(helper, paid.state().reissued().contains(player), "and that Mole is not their first: %s", paid.state());
 
         // The first build of the rule saved a bare due time, with no payer: the next Mole is free on any charter.
         HangarData bare = oldWriteOff(player, pod, 1, slot -> slot.putLong("write_off_due", 4_242L));
@@ -1241,6 +1258,31 @@ public class MoleSlotTest {
                 bare.slotOf(player).isEmpty() && bare.state().condemned().contains(pod) && bare.isDue(player),
                 "a bare due time frees the place and leaves the player due a Mole: %s",
                 bare.state());
+        helper.succeed();
+    }
+
+    /** A version 5 hangar, saved before reissues were recorded (#2230), loads with none, and keeps who had a Mole. */
+    @GameTest
+    public void aHangarSavedBeforeReissuesWereRecordedLoadsWithNone(GameTestHelper helper) {
+        UUID player = UUID.randomUUID();
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.putInt("version", 5);
+        saved.remove("reissued");
+        ListTag issued = new ListTag();
+        issued.add(UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
+        saved.put("issued", issued);
+        HangarData loaded = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                loaded.isReadable()
+                        && loaded.state().reissued().isEmpty()
+                        && !loaded.isDue(player)
+                        && loaded.state().issued().equals(List.of(player)),
+                "a version 5 hangar loads with no reissue and keeps its issues: %s",
+                loaded.state());
         helper.succeed();
     }
 
@@ -1292,6 +1334,11 @@ public class MoleSlotTest {
                             helper,
                             data(helper).slotOf(owner.player().getUUID()).isEmpty(),
                             "the operator command frees the place");
+                    expectSpareFuel(
+                            helper,
+                            take(helper, before, owner, console, "the released pilot's next Mole"),
+                            0,
+                            "a Mole after an operator release");
                     clearFloor(helper);
                     finish(helper, told);
                 }));

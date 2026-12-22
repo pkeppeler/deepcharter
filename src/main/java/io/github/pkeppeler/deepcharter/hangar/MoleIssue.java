@@ -6,9 +6,11 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -24,7 +26,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -146,6 +150,7 @@ public final class MoleIssue {
                 return Optional.of("pod_failed");
             }
         }
+        boolean first = data.isFirstIssue(owner.getUUID());
         data.claim(
                 owner.getUUID(),
                 pod.getUUID(),
@@ -160,9 +165,26 @@ public final class MoleIssue {
         DeepCharter.LOGGER.info("Issued the Mole {} to player {} of charter {}", serial, owner.getUUID(), charter.id());
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
+        if (first) {
+            stockSpareFuel(pod, owner);
+        }
         Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
         HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
         return Optional.empty();
+    }
+
+    /**
+     * A player's first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
+     * dive needs beyond one tank. A slot that is not empty, or cannot be read, is left alone.
+     */
+    private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
+        Container slot = PodFuelSlot.container(pod);
+        if (!PodFuelSlot.isReadable(pod) || !slot.isEmpty()) {
+            return;
+        }
+        int count = HangarTuning.DEFAULT.spareBiofuel();
+        slot.setItem(0, new ItemStack(FuelRegistry.BIOFUEL, count));
+        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count));
     }
 
     /**

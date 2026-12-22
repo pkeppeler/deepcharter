@@ -53,9 +53,16 @@ public record PodTuning(Shell shell, Movement movement, Drill drill, Cargo cargo
      * @param alignSpeed       blocks per tick the pod slides to centre itself in its bore
      * @param doublingDepth    metres below sea level at which a block takes twice its surface time: the original's
      *                         1,000 ft (#1604)
+     * @param surfaceBandSpeed times as fast as usual that the drill bores rock in the campaign world's surface band,
+     *                         above layer 1, where there is no ore to find (#2230)
      */
-    public record Drill(float ticksPerHardness, float crustHullDamage, double alignSpeed, double doublingDepth) {
-        public static final Drill DEFAULT = new Drill(16f, 8f, 0.1, 305.0);
+    public record Drill(
+            float ticksPerHardness,
+            float crustHullDamage,
+            double alignSpeed,
+            double doublingDepth,
+            double surfaceBandSpeed) {
+        public static final Drill DEFAULT = new Drill(16f, 8f, 0.1, 305.0, 12.0);
     }
 
     /** Bay size. Ore mass shares a unit with enginePower (100 = no lift at all) and lives in {@code OreType}. */
