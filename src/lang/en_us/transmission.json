@@ -16,11 +16,11 @@
   "deepcharter.transmission.sender.prospector_0002": "PROSPECTOR-0002",
   "deepcharter.transmission.sender.unknown": "[SOURCE UNKNOWN]",
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
-  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., and congratulations on founding [CHARTER]! Prosperity has been dark since the Night Shift, and we're counting on you. There's a spare fuse in the box by the breaker at the west gate. Put it in! Your Employee Handbook is bound to you and can't be lost, so don't try!\n\nWe're so glad you're here. Have a productive shift!\n\n— Joy, Personnel, on behalf of H. Colom, Chairman",
+  "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! Turn left from this screen and walk to the gate. A fuse from the box goes in the breaker. Put it in!\n\n— Joy, Personnel",
   "deepcharter.transmission.t01.when": "On founding the charter",
-  "deepcharter.transmission.t02.body": "The power is back on, which means YOU are officially in business! Your Mole is waiting in the hangar. Fuel it at the pump, dig, and sell your haul at the ore processor. The upgrade terminal is open too.",
+  "deepcharter.transmission.t02.body": "The power is back on! Your Mole is in the hangar, fuelled. Drill down by the gate, then sell at the ore processor.",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",
-  "deepcharter.transmission.t06.body": "Your charter's first Mole is in the bay! Prosperity has put more crews underground in Moles than we can count. Take good care of yours. The ground beneath the colony is full of opportunity, and it's all yours to dig.",
+  "deepcharter.transmission.t06.body": "Your first Mole is in the hangar! Climb in. Everything under Prosperity is yours to dig.",
   "deepcharter.transmission.t06.when": "On taking charge of a Mole",
   "deepcharter.transmission.t07.body": "Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!",
   "deepcharter.transmission.t08.body": "Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.",
@@ -49,5 +49,7 @@
   "screen.deepcharter.transmission_log.replay": "REPLAY",
   "screen.deepcharter.transmission_log.rows": "%s-%s OF %s - SCROLL",
   "screen.deepcharter.transmission_log.title": "Comms log",
-  "screen.deepcharter.transmission_log.title_charter": "Comms log — %s"
+  "screen.deepcharter.transmission_log.title_charter": "Comms log — %s",
+  "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on and your Mole is in the hangar, fuelled. Drill down by the gate and bring up ore.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01_lit.when": "On founding the charter"
 }

@@ -97,7 +97,7 @@ public final class HandbookControls {
 
     private static final List<ChapterSheets> CHAPTER_SHEETS = List.of(
             new ChapterSheets(
-                    chapter("meet_the_mole"),
+                    chapter("fuel_is_life"),
                     List.of(
                             new Sheet(
                                     "flying",
@@ -131,10 +131,7 @@ public final class HandbookControls {
                                                     List.of(options -> options.keyShift, options -> options.keyUse)),
                                             new Row("seated", List.of(options -> options.keyInventory)),
                                             new Row("terminal", List.of(options -> options.keyUse)))),
-                            new Sheet("cockpit", List.of(new Row("readouts"))))),
-            new ChapterSheets(
-                    chapter("fuel_is_life"),
-                    List.of(
+                            new Sheet("cockpit", List.of(new Row("readouts"))),
                             new Sheet(
                                     "fuel_tab",
                                     List.of(

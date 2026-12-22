@@ -43,8 +43,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
 /**
- * Completes the directives of chapters 1 to 9 from what happens in the game, through {@link Directives#fire}. The directives of
- * chapter 1 are vanilla criteria and need nothing here (see their advancements). The rest listen to the events of the features
+ * Completes the directives of the chapters from what happens in the game, through {@link Directives#fire}. It listens to the events of the features
  * that own the deed, so no feature calls the handbook.
  *
  * <ul>
@@ -62,8 +61,6 @@ import net.minecraft.world.level.Level;
  *   complete the directive of the player who did it.</li>
  *   <li>A pod with a rider is polled on the same ticks for the lava loop ({@link PodLining}): it has a spoil hopper,
  *       and it has laid a slag brick, by hand or by its liner.</li>
- *   <li>A pod with a pilot whose bay holds ore (drilled in, as the player's pack is too heavy to haul it) is polled on the same ticks,
- *       until the pilot's charter has hauled ore (#853).</li>
  *   <li>A pod with a pilot who has a working scanner is polled on the same ticks, until its charter has found ore: the scanner's own
  *       slice, read from the chunks that are loaded, holds an ore. A towed Prospector is polled the same way: once it is in the
  *       colony, its tower's players tow it home.</li>
@@ -83,10 +80,8 @@ public final class HandbookTriggers {
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
     private static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");
     private static final Identifier RETURN_TO_COLONY = directive("fuel_is_life/return_to_colony");
-    private static final Identifier HAUL_ORE = directive("every_sale_counts/haul_ore");
     private static final Identifier SELL_ORE = directive("every_sale_counts/sell_ore");
     private static final Identifier BUY_COMPONENT = directive("every_sale_counts/buy_component");
-    private static final Identifier INSTALL_COMPONENT = directive("every_sale_counts/install_component");
     private static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
     private static final Identifier FIND_ORE = directive("seeing_below/find_ore");
     private static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
@@ -160,9 +155,7 @@ public final class HandbookTriggers {
             // The processor refuses a fuse that makes no brick, so an action that went through made one.
             Directives.fire(player, FUSE_BRICK);
         } else if (type == TerminalTypes.UPGRADE_TERMINAL && action.equals(UpgradeTerminal.BUY)) {
-            // The terminal installs what it sells, in the same action.
             Directives.fire(player, BUY_COMPONENT);
-            Directives.fire(player, INSTALL_COMPONENT);
         } else if (type == TerminalTypes.REPAIR_STATION
                 && (action.equals(RepairStation.REPAIR) || action.equals(RepairStation.REPAIR_TOTAL))) {
             Directives.fire(player, REPAIR_HULL);
@@ -261,9 +254,6 @@ public final class HandbookTriggers {
         Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
         if (!done.contains(FIND_ORE) && seesOre.get()) {
             Directives.fire(player, FIND_ORE);
-        }
-        if (!done.contains(HAUL_ORE) && !pod.cargo().entries().isEmpty()) {
-            Directives.fire(player, HAUL_ORE);
         }
         // A pod that has the hopper, however it came by it: a pilot who fitted one before the step existed has done it.
         fireOnce(player, done, FIT_HOPPER, PodLining.hasHopper(pod));

@@ -50,9 +50,8 @@ public class QuestMapScenario extends EvidenceScenario {
     private static final int SMALL_GUI_SCALE = 4;
     /** Turns allowed through one chapter's controls before the walk gives up. */
     private static final int MAX_TURNS = 40;
-    /** The chapters with controls bound into them (#1414), each full once chapters 4 and 5 are done. */
-    private static final List<String> CONTROLS_CHAPTERS =
-            List.of("meet_the_mole", "fuel_is_life", "every_sale_counts", "seeing_below");
+    /** The chapters with controls bound into them (#1414), each full once chapters 2 and 3 are done. */
+    private static final List<String> CONTROLS_CHAPTERS = List.of("fuel_is_life", "every_sale_counts", "seeing_below");
 
     private static final String LONG_STEP =
             "Carry the whole of a very long instruction through the hatch, past the second sump pump and "
@@ -75,17 +74,9 @@ public class QuestMapScenario extends EvidenceScenario {
                 }
             });
 
-            // the charter and two steps done, the current step is the stone tools: one any-of slot, its icon cycling
-            // through the tools
+            // several steps at once are a handover, not news; the last alone is the popup
             complete(context, singleplayer, 1, 3);
-            open(context, 1);
-            context.runOnClient(client -> client.gui.toastManager().clear());
-            hold(context);
-            screenshot(context, "quest-card-stone-tools");
-
-            // five steps at once are a handover, not news; the sixth alone is the popup
-            complete(context, singleplayer, 1, 5);
-            complete(context, singleplayer, 1, 6);
+            complete(context, singleplayer, 1, 4);
             context.waitTicks(TOAST_SETTLE_TICKS);
             frame(context);
             screenshot(context, "step-popup");
@@ -108,13 +99,6 @@ public class QuestMapScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "quest-map-chapter-1");
 
-            // the iron smelted, the current step is the light: a torch or a lantern, two items to click
-            complete(context, singleplayer, 1, 7);
-            open(context, 1);
-            context.runOnClient(client -> client.gui.toastManager().clear());
-            hold(context);
-            screenshot(context, "quest-card-light");
-
             complete(context, singleplayer, 1, Integer.MAX_VALUE);
             complete(context, singleplayer, 2, Integer.MAX_VALUE);
             open(context, 3);
@@ -122,7 +106,6 @@ public class QuestMapScenario extends EvidenceScenario {
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
             screenshot(context, "quest-map-chapter-3");
-            // chapter 4 has the most steps ahead of it of any current chapter: the tightest fit
             complete(context, singleplayer, 3, Integer.MAX_VALUE);
             open(context, 4);
             context.runOnClient(client -> client.gui.toastManager().clear());

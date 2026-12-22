@@ -258,7 +258,10 @@ public class ProgressBeforeCharterTest {
                 .keySet()
                 .forEach(criterion -> director.getAdvancements().revoke(first, criterion));
         HandbookProgressData saved = new HandbookProgressData();
-        HandbookChaptersOneToFiveTest.chapterOneItemSteps().forEach(step -> saved.complete(id, Identifier.parse(step)));
+        Objects.requireNonNull(HandbookChaptersOneToFiveTest.PINNED.get("deepcharter:welcome")).stream()
+                .map(Identifier::parse)
+                .filter(step -> !step.equals(JOIN_CHARTER))
+                .forEach(step -> saved.complete(id, step));
         List<Identifier> announced = new ArrayList<>();
         ANNOUNCED.put(director.getUUID(), announced);
         try {

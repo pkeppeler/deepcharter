@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -23,8 +24,11 @@ import net.minecraft.world.level.gamerules.GameRules;
  * mod's directive advancements still complete, and the locator bar is off in a fresh world (ADR 0067).
  */
 public class NoVanillaAdvancementsTest {
-    private static final Identifier GATHER_WOOD =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/gather_wood");
+    private static final Identifier SHIPPED =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter");
+    /** The test pack's directive that a vanilla criterion completes; no shipped step is one since #2218. */
+    private static final Identifier SLEEP =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/sample/sleep");
 
     @GameTest
     public void noMinecraftAdvancementIsLoadedAndTheDirectivesAre(GameTestHelper helper) {
@@ -36,17 +40,17 @@ public class NoVanillaAdvancementsTest {
         if (!vanilla.isEmpty()) {
             throw helper.assertionException("vanilla advancements are loaded: %s", vanilla);
         }
-        if (server.getAdvancements().get(GATHER_WOOD) == null) {
-            throw helper.assertionException("the directive advancement %s is not loaded", GATHER_WOOD);
+        if (server.getAdvancements().get(SHIPPED) == null) {
+            throw helper.assertionException("the directive advancement %s is not loaded", SHIPPED);
         }
-        if (server.getAdvancements().tree().get(GATHER_WOOD) == null) {
-            throw helper.assertionException("the directive advancement %s is not in the tree", GATHER_WOOD);
+        if (server.getAdvancements().tree().get(SHIPPED) == null) {
+            throw helper.assertionException("the directive advancement %s is not in the tree", SHIPPED);
         }
         helper.succeed();
     }
 
     @GameTest
-    public void gettingALogUnlocksNoVanillaRecipeButCompletesTheDirectiveAdvancement(GameTestHelper helper) {
+    public void gettingALogUnlocksNoVanillaRecipeAndAVanillaCriterionStillCompletesADirective(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "Logger");
         ServerPlayer player = mock.player();
@@ -58,12 +62,13 @@ public class NoVanillaAdvancementsTest {
         if (player.getRecipeBook().contains(oakPlanks)) {
             throw helper.assertionException("getting an oak log unlocked the vanilla oak planks recipe");
         }
-        AdvancementHolder directive = server.getAdvancements().get(GATHER_WOOD);
+        AdvancementHolder directive = server.getAdvancements().get(SLEEP);
         if (directive == null) {
-            throw helper.assertionException("the directive advancement %s is not loaded", GATHER_WOOD);
+            throw helper.assertionException("the directive advancement %s is not loaded", SLEEP);
         }
+        CriteriaTriggers.SLEPT_IN_BED.trigger(player);
         if (!player.getAdvancements().getOrStartProgress(directive).isDone()) {
-            throw helper.assertionException("getting an oak log did not complete %s", GATHER_WOOD);
+            throw helper.assertionException("sleeping did not complete %s", SLEEP);
         }
         helper.succeed();
     }

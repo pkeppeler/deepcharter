@@ -79,82 +79,67 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #81: chapters 1 to 5 and their directives are pinned, their lang text is real, and a scripted run by a
- * two-player charter completes the five chapters in order, the directives fired from the real events of the game.
+ * Server GameTests for #81 and #2218: the chapters of the first run (sign on and the Mole, the first dig, the first sale)
+ * and their directives are pinned, their lang text is real, and a scripted run by a two-player charter completes the
+ * three in order, the directives fired from the real events of the game.
  */
 public class HandbookChaptersOneToFiveTest {
     private static final String SAMPLE = "sample";
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
     /**
-     * The permanent ids: a world's saved progress names these directives. The one rename since they were pinned is
-     * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
-     * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
-     * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
-     * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
-     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
-     * Chapter 2's three repair steps became one, {@code power_town}, when one fuse replaced the repairs (#2198, ADR
-     * 0204): a world with the power on credits it to every charter.
+     * The permanent ids: a world's saved progress names these directives. A step keeps its id when a chapter is
+     * redrawn (#2218, ADR 0206), so an id no longer says which chapter lists it. The steps that no chapter lists any
+     * more ({@link #RETIRED}) stay in old saves and are ignored.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
                     List.of(
                             "deepcharter:handbook/welcome/join_charter",
-                            "deepcharter:handbook/welcome/gather_wood",
-                            "deepcharter:handbook/welcome/craft_crafting_table",
-                            "deepcharter:handbook/welcome/craft_stone_tools",
-                            "deepcharter:handbook/welcome/gather_scrap",
-                            "deepcharter:handbook/welcome/smelt_charcoal",
-                            "deepcharter:handbook/welcome/smelt_iron",
-                            "deepcharter:handbook/welcome/make_light"),
-            "deepcharter:back_online", List.of("deepcharter:handbook/back_online/power_town"),
-            "deepcharter:meet_the_mole",
-                    List.of(
+                            "deepcharter:handbook/back_online/power_town",
                             "deepcharter:handbook/meet_the_mole/repair_mole",
                             "deepcharter:handbook/meet_the_mole/board_mole"),
             "deepcharter:fuel_is_life",
                     List.of(
-                            "deepcharter:handbook/fuel_is_life/refuel_mole",
                             "deepcharter:handbook/fuel_is_life/fly_mole",
                             "deepcharter:handbook/fuel_is_life/drill_down",
                             "deepcharter:handbook/fuel_is_life/return_to_colony"),
             "deepcharter:every_sale_counts",
                     List.of(
-                            "deepcharter:handbook/every_sale_counts/haul_ore",
                             "deepcharter:handbook/every_sale_counts/sell_ore",
                             "deepcharter:handbook/every_sale_counts/buy_component",
-                            "deepcharter:handbook/every_sale_counts/install_component"));
+                            "deepcharter:handbook/fuel_is_life/refuel_mole"));
 
-    /** Chapter 1's pinned directives, in order. */
-    static List<String> chapterOne() {
-        return Objects.requireNonNull(PINNED.get("deepcharter:welcome"), "chapter 1 is pinned");
-    }
+    /** Steps a chapter listed before #2218 and none lists now: the bootstrap's, and two the first sale and buy made. */
+    static final List<String> RETIRED = List.of(
+            "deepcharter:handbook/welcome/gather_wood",
+            "deepcharter:handbook/welcome/craft_crafting_table",
+            "deepcharter:handbook/welcome/craft_stone_tools",
+            "deepcharter:handbook/welcome/gather_scrap",
+            "deepcharter:handbook/welcome/smelt_charcoal",
+            "deepcharter:handbook/welcome/smelt_iron",
+            "deepcharter:handbook/welcome/make_light",
+            "deepcharter:handbook/every_sale_counts/haul_ore",
+            "deepcharter:handbook/every_sale_counts/install_component");
 
-    /** Chapter 1's steps that ask for an item: all but the first, founding or joining a charter (#1585). */
+    /** Chapter 1's item steps as stores saved before #2218 knew them, which the older carries name. */
     static List<String> chapterOneItemSteps() {
-        return chapterOne().stream()
-                .filter(directive -> !directive.equals(directive("welcome", "join_charter")))
+        return RETIRED.stream()
+                .filter(directive -> directive.startsWith("deepcharter:handbook/welcome/"))
                 .toList();
     }
 
-    static final List<String> ORDER = List.of(
-            "deepcharter:welcome",
-            "deepcharter:back_online",
-            "deepcharter:meet_the_mole",
-            "deepcharter:fuel_is_life",
-            "deepcharter:every_sale_counts");
+    static final List<String> ORDER =
+            List.of("deepcharter:welcome", "deepcharter:fuel_is_life", "deepcharter:every_sale_counts");
 
     /** The chapters of this issue by id in handbook order, leaving out the sample chapter that the test mod adds in front. */
     static Map<String, HandbookChapter> shipped(MinecraftServer server) {
@@ -294,61 +279,12 @@ public class HandbookChaptersOneToFiveTest {
         return HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
     }
 
-    /**
-     * A fungal stalk smelted in a real furnace, fuelled by another stalk, completes chapter 1's charcoal step once the
-     * player takes the charcoal out of the furnace (#1423).
-     */
-    @GameTest(maxTicks = 600)
-    public void smeltingAFungalStalkIntoCharcoalCompletesItsDirective(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        Identifier charcoal = id(directive("welcome", "smelt_charcoal"));
-        MockPlayer burner = MockPlayers.join(helper, "Burner");
-        foundCharter(helper, server, burner);
-        ServerPlayer player = burner.player();
-        BlockPos at = helper.absolutePos(TERMINAL);
-        helper.getLevel().setBlock(at, Blocks.FURNACE.defaultBlockState(), 3);
-        if (!(helper.getLevel().getBlockEntity(at) instanceof FurnaceBlockEntity furnace)) {
-            throw helper.assertionException("no furnace at %s", at);
-        }
-        furnace.setItem(FURNACE_INPUT, new ItemStack(ours("fungal_stalk")));
-        furnace.setItem(FURNACE_FUEL, new ItemStack(ours("fungal_stalk")));
-        boolean[] taken = {false};
-        helper.succeedWhen(() -> {
-            if (!taken[0]) {
-                if (!furnace.getItem(FURNACE_RESULT).is(Items.CHARCOAL)) {
-                    throw helper.assertionException("waiting for the stalk to smelt");
-                }
-                if (completed(server, player).contains(charcoal)) {
-                    throw helper.assertionException("the step completed before the charcoal was taken");
-                }
-                player.openMenu(furnace);
-                player.containerMenu.clicked(FURNACE_RESULT, 0, ContainerInput.QUICK_MOVE, player);
-                taken[0] = true;
-            }
-            if (!player.getInventory().contains(new ItemStack(Items.CHARCOAL))) {
-                throw helper.assertionException(
-                        "the charcoal should be in the player's pack; the furnace's output holds %s, the open menu is %s",
-                        furnace.getItem(FURNACE_RESULT), player.containerMenu);
-            }
-            if (!completed(server, player).contains(charcoal)) {
-                throw helper.assertionException(
-                        "taking the charcoal should complete %s, got %s", charcoal, completed(server, player));
-            }
-        });
-    }
-
-    /** The slots of a furnace, which are also its menu's first three slots. */
-    private static final int FURNACE_INPUT = 0;
-
-    private static final int FURNACE_FUEL = 1;
-    private static final int FURNACE_RESULT = 2;
-
     @GameTest
-    public void chaptersOneToFiveAndTheirDirectivesArePinnedInOrder(GameTestHelper helper) {
+    public void theFirstRunsChaptersAndTheirDirectivesArePinnedInOrder(GameTestHelper helper) {
         Map<String, HandbookChapter> chapters = shipped(helper.getLevel().getServer());
-        // Chapters 6 to 9 follow these five (#84).
-        List<String> firstFive = new ArrayList<>(chapters.keySet()).subList(0, ORDER.size());
-        if (!firstFive.equals(ORDER)) {
+        // The chapters of #84 follow these.
+        List<String> first = new ArrayList<>(chapters.keySet()).subList(0, ORDER.size());
+        if (!first.equals(ORDER)) {
             throw helper.assertionException(
                     "the first chapters should be %s in order, got %s", ORDER, chapters.keySet());
         }
@@ -374,19 +310,17 @@ public class HandbookChaptersOneToFiveTest {
      * {@code targets} (not its ingredients), so its index card shows it and a click opens the shown item's recipe
      * (#1260). Every item or {@code any_of} choice is real and accepted by the advancement, and every item or tag the
      * advancement accepts is covered by some slot, so the card neither shows what the step does not ask for nor leaves
-     * out what finishes it. A new directive of that kind that names no item fails here. Directives that a
+     * out what finishes it. A new directive of that kind that names no item fails here. No shipped step is of that kind since #2218. Directives that a
      * {@code deepcharter:directive} trigger completes name no item, so they are out of scope.
      */
     @GameTest
     public void everyItemDirectiveNamesTheRealItemsItAsksFor(GameTestHelper helper) {
-        int itemDirectives = 0;
         for (HandbookChapter chapter : shipped(helper.getLevel().getServer()).values()) {
             for (HandbookChapter.Entry entry : chapter.directives()) {
                 List<String> accepted = acceptedItems(entry.id());
                 if (accepted.isEmpty()) {
                     continue;
                 }
-                itemDirectives++;
                 if (entry.targets().isEmpty()) {
                     throw helper.assertionException(
                             "directive %s is completed by an item but names no target item", entry.id());
@@ -424,11 +358,6 @@ public class HandbookChaptersOneToFiveTest {
                     }
                 }
             }
-        }
-        if (itemDirectives < chapterOneItemSteps().size()) {
-            throw helper.assertionException(
-                    "the shipped chapters should hold at least the %s item directives of chapter 1, found %s",
-                    chapterOneItemSteps().size(), itemDirectives);
         }
         helper.succeed();
     }
@@ -587,7 +516,7 @@ public class HandbookChaptersOneToFiveTest {
                 "deepcharter.handbook.appendix.margin"));
         lang.keySet().stream().filter(key -> PROSE_KEY.matcher(key).matches()).forEach(keys::add);
         for (String page : List.of(
-                "deepcharter.handbook.chapter.deepcharter.back_online.text.2",
+                "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.6",
                 "deepcharter.handbook.appendix.page.3")) {
             if (!keys.contains(page)) {
                 throw helper.assertionException("the pages should include %s", page);
@@ -738,7 +667,7 @@ public class HandbookChaptersOneToFiveTest {
      * vanilla triggers, and the chapters complete one after the other, for both of them at each step.
      */
     @GameTest(maxTicks = 200)
-    public void aTwoPlayerCharterCompletesChaptersOneToFiveInOrder(GameTestHelper helper) {
+    public void aTwoPlayerCharterCompletesTheFirstRunsChaptersInOrder(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         WorldData.swap(server)
                 .with(TownPower.TYPE, new TownPower())
@@ -771,79 +700,23 @@ public class HandbookChaptersOneToFiveTest {
                         BlockPos terminal = helper.absolutePos(TERMINAL);
                         stand(helper, director, terminal);
                         stand(helper, crew, terminal);
-                        expectCompleted(helper, server, "joining", both, Set.of(directive("welcome", "join_charter")));
+                        Set<String> signedOn = signedOn(Set.of());
+                        expectCompleted(helper, server, "joining", both, signedOn);
                         expectRoadAt(helper, server, first, 0);
 
-                        // Chapter 1: bootstrap crafting, shared between the two.
-                        give(first, ours("fungal_stalk"));
-                        expectCompleted(
-                                helper,
-                                server,
-                                "cutting a stalk",
-                                both,
-                                Set.of(directive("welcome", "join_charter"), directive("welcome", "gather_wood")));
-                        give(second, Items.CRAFTING_TABLE);
-                        give(second, Items.STONE_AXE);
-                        give(first, ours("scrap_iron"));
-                        expectCompleted(
-                                helper,
-                                server,
-                                "gathering scrap",
-                                both,
-                                Set.of(
-                                        directive("welcome", "join_charter"),
-                                        directive("welcome", "gather_wood"),
-                                        directive("welcome", "craft_crafting_table"),
-                                        directive("welcome", "craft_stone_tools"),
-                                        directive("welcome", "gather_scrap")));
-                        expectRoadAt(helper, server, second, 0);
-                        give(first, Items.CHARCOAL);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "smelting a stalk",
-                                both,
-                                Set.of(
-                                        directive("welcome", "join_charter"),
-                                        directive("welcome", "gather_wood"),
-                                        directive("welcome", "craft_crafting_table"),
-                                        directive("welcome", "craft_stone_tools"),
-                                        directive("welcome", "gather_scrap"),
-                                        directive("welcome", "smelt_charcoal")));
-                        give(second, Items.IRON_INGOT);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "smelting scrap",
-                                both,
-                                Set.of(
-                                        directive("welcome", "join_charter"),
-                                        directive("welcome", "gather_wood"),
-                                        directive("welcome", "craft_crafting_table"),
-                                        directive("welcome", "craft_stone_tools"),
-                                        directive("welcome", "gather_scrap"),
-                                        directive("welcome", "smelt_charcoal"),
-                                        directive("welcome", "smelt_iron")));
-                        expectRoadAt(helper, server, first, 0);
-                        give(second, Items.TORCH);
-                        expectCompleted(helper, server, "chapter 1", both, through(1));
-                        expectRoadAt(helper, server, first, 1);
-
-                        // Chapter 2: the fuse goes into the breaker.
+                        // Chapter 1: the fuse goes into the breaker, the Company issues the Mole, and it is boarded.
                         if (!Terminals.powerOn(first)) {
                             throw helper.assertionException("the power should go on");
                         }
-                        expectCompleted(helper, server, "chapter 2", both, through(2));
-                        expectRoadAt(helper, server, second, 2);
-
-                        // Chapter 3: the Company issues the Mole, then it is boarded.
+                        expectCompleted(helper, server, "the fuse", both, signedOn(POWER_STEP));
                         HangarEvents.ISSUED.invoker().onIssued(server, second, helper.spawn(PodRegistry.POD, 2, 1, 2));
                         expectCompleted(
                                 helper,
                                 server,
                                 "the Mole",
                                 both,
-                                with(through(2), directive("meet_the_mole", "repair_mole")));
+                                with(signedOn(POWER_STEP), directive("meet_the_mole", "repair_mole")));
+                        expectRoadAt(helper, server, second, 0);
                         pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         PodComponents.register(pod, charter);
                         if (!first.startRiding(pod, true, false)) {
@@ -851,57 +724,21 @@ public class HandbookChaptersOneToFiveTest {
                         }
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(helper, server, "chapter 3", both, through(3));
-                        expectRoadAt(helper, server, first, 3);
+                        expectCompleted(helper, server, "chapter 1", both, through(1));
+                        expectRoadAt(helper, server, first, 1);
 
-                        // Chapter 4: fuel, flight, a ten block bore, and home again. Returning counts only after
-                        // the bore.
-                        first.stopRiding();
-                        stand(helper, director, terminal);
-                        helper.getLevel()
-                                .setBlock(
-                                        terminal,
-                                        TerminalTypes.FUEL_PUMP.block().defaultBlockState(),
-                                        3);
-                        pod.setPos(Vec3.atBottomCenterOf(terminal).add(2, 0, 2));
-                        pod.setFuel(0f);
-                        expectDone(
-                                helper,
-                                Terminals.act(first, terminal, FuelPump.FILL, new CompoundTag()),
-                                "filling the tank");
-                        expectCompleted(
-                                helper,
-                                server,
-                                "refuelling",
-                                both,
-                                with(through(3), directive("fuel_is_life", "refuel_mole")));
-                        first.startRiding(pod, true, false);
+                        // Chapter 2: flight, a ten block bore, and home again. Returning counts only after the bore.
                         pod.setFlying(true);
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "flying",
-                                both,
-                                with(
-                                        through(3),
-                                        directive("fuel_is_life", "refuel_mole"),
-                                        directive("fuel_is_life", "fly_mole")));
+                        Set<String> flown = with(through(1), directive("fuel_is_life", "fly_mole"));
+                        expectCompleted(helper, server, "flying", both, flown);
                         ColonySite.Placed colony = Colony.placed(server).orElseThrow();
                         pod.setFlying(false);
                         pod.setPos(Vec3.atBottomCenterOf(colony.center()));
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "being home before the bore",
-                                both,
-                                with(
-                                        through(3),
-                                        directive("fuel_is_life", "refuel_mole"),
-                                        directive("fuel_is_life", "fly_mole")));
+                        expectCompleted(helper, server, "being home before the bore", both, flown);
                         pod.setDrilling(true);
                         pod.setDrillDirection(Direction.DOWN);
                         pod.setPos(
@@ -910,15 +747,7 @@ public class HandbookChaptersOneToFiveTest {
                                 pod.getZ());
                         pod.tickCount = 0;
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "nine blocks down",
-                                both,
-                                with(
-                                        through(3),
-                                        directive("fuel_is_life", "refuel_mole"),
-                                        directive("fuel_is_life", "fly_mole")));
+                        expectCompleted(helper, server, "nine blocks down", both, flown);
                         pod.setPos(pod.getX(), colony.groundY() - HandbookTuning.DEFAULT.drillDownBlocks(), pod.getZ());
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
                         expectCompleted(
@@ -926,30 +755,14 @@ public class HandbookChaptersOneToFiveTest {
                                 server,
                                 "ten blocks down",
                                 both,
-                                with(
-                                        through(3),
-                                        directive("fuel_is_life", "refuel_mole"),
-                                        directive("fuel_is_life", "fly_mole"),
-                                        directive("fuel_is_life", "drill_down")));
+                                with(flown, directive("fuel_is_life", "drill_down")));
                         pod.setDrilling(false);
                         pod.setPos(Vec3.atBottomCenterOf(colony.center()));
                         PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(helper, server, "chapter 4", both, through(4));
-                        expectRoadAt(helper, server, second, 4);
+                        expectCompleted(helper, server, "chapter 2", both, through(2));
+                        expectRoadAt(helper, server, second, 2);
 
-                        // Chapter 5: haul ore in the bay (#853), sell it, then buy a part, which installs at once.
-                        pod.tickCount = 0;
-                        PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(helper, server, "an empty bay", both, through(4));
-                        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-                        pod.tickCount = 0;
-                        PodEvents.AFTER_TICK.invoker().afterTick(pod);
-                        expectCompleted(
-                                helper,
-                                server,
-                                "ore in the bay",
-                                both,
-                                with(through(4), directive("every_sale_counts", "haul_ore")));
+                        // Chapter 3: sell, buy a part, then fill up with what is left.
                         first.stopRiding();
                         pod.setPos(Vec3.atBottomCenterOf(terminal).add(2, 0, 2));
                         stand(helper, director, terminal);
@@ -963,15 +776,8 @@ public class HandbookChaptersOneToFiveTest {
                                 helper,
                                 Terminals.act(first, terminal, OreProcessor.SELL_INVENTORY, new CompoundTag()),
                                 "selling the ore");
-                        expectCompleted(
-                                helper,
-                                server,
-                                "selling",
-                                both,
-                                with(
-                                        through(4),
-                                        directive("every_sale_counts", "haul_ore"),
-                                        directive("every_sale_counts", "sell_ore")));
+                        Set<String> sold = with(through(2), directive("every_sale_counts", "sell_ore"));
+                        expectCompleted(helper, server, "selling", both, sold);
                         helper.getLevel()
                                 .setBlock(
                                         terminal,
@@ -983,8 +789,24 @@ public class HandbookChaptersOneToFiveTest {
                         // Tier 2 is sold over tier 1 (#1610).
                         PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
-                        expectCompleted(helper, server, "chapter 5", both, through(5));
-                        expectRoadAt(helper, server, second, 5);
+                        expectCompleted(
+                                helper,
+                                server,
+                                "buying",
+                                both,
+                                with(sold, directive("every_sale_counts", "buy_component")));
+                        helper.getLevel()
+                                .setBlock(
+                                        terminal,
+                                        TerminalTypes.FUEL_PUMP.block().defaultBlockState(),
+                                        3);
+                        pod.setFuel(0f);
+                        expectDone(
+                                helper,
+                                Terminals.act(first, terminal, FuelPump.FILL, new CompoundTag()),
+                                "filling the tank");
+                        expectCompleted(helper, server, "chapter 3", both, through(3));
+                        expectRoadAt(helper, server, second, 3);
                         helper.succeed();
                     } finally {
                         if (pod != null) {

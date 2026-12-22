@@ -169,15 +169,15 @@ The **Employee Handbook** is a company-issued onboarding manual.
 
 ### Chapters
 
-1. Bootstrap crafting
-2. Powering the town with the gate fuse
-3. Repairing the Mole
-4. Fuel, driving, flying and drilling
-5. Selling and upgrading
-6. The scanner
-7. Layer 1's hazards
-8. Your first breach
-9. Salvaging the Prospector wreck in layer 2, ending at layer 2's floor
+1. Signing on, the gate fuse, and getting and boarding your Mole
+2. Flying and drilling
+3. Selling, buying the first part and refuelling; camp and salvage work is a page here
+4. The scanner
+5. Layer 1's hazards
+6. Your first breach
+7. Salvaging the Prospector wreck in layer 2, ending at layer 2's floor
+
+No Directive up to the first purchase needs a crafted item ([ADR 0206](adr/0206-the-first-chapters-follow-the-first-run-and-ask-for-no-craft.md)).
 
 ### Voice and visibility
 

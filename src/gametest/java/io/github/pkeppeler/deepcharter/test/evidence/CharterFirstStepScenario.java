@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.handbook.Directives;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -16,12 +17,9 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "charter-first-step" for #1585: the quest book before and after founding a charter. A new player on
@@ -41,8 +39,8 @@ public class CharterFirstStepScenario extends EvidenceScenario {
     /** Long enough for the welcome transmission to type and hold on the software renderer. */
     private static final int TRANSMISSION_SECONDS = 180;
 
-    private static final Identifier GATHER_WOOD =
-            Identifier.fromNamespaceAndPath("deepcharter", "handbook/welcome/gather_wood");
+    private static final Identifier POWER_STEP =
+            Identifier.fromNamespaceAndPath("deepcharter", "handbook/back_online/power_town");
 
     @Override
     protected String name() {
@@ -53,14 +51,14 @@ public class CharterFirstStepScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
-            pickUpALog(singleplayer);
-            // The poll that sees the log runs within progressPollTicks, and its chat line stays a few seconds.
+            firePowerStep(singleplayer);
+            // The poll that sees the step runs within progressPollTicks, and its chat line stays a few seconds.
             int poll = HandbookTuning.DEFAULT.progressPollTicks() + 10;
             context.waitTicks(poll); // tick-wait: the step must not complete, so there is nothing to await
             frame(context);
             screenshot(context, "no-charter-line");
-            if (ClientHandbook.completed().contains(GATHER_WOOD)) {
-                throw new AssertionError("a player on no charter completed the wood step");
+            if (ClientHandbook.completed().contains(POWER_STEP)) {
+                throw new AssertionError("a player on no charter completed the power step");
             }
             openChapterOne(context);
             hold(context);
@@ -112,26 +110,25 @@ public class CharterFirstStepScenario extends EvidenceScenario {
             screenshot(context, "after-founding");
             context.setScreen(() -> null);
 
-            pickUpALog(singleplayer);
+            firePowerStep(singleplayer);
             ClientWait.until(
                     context,
-                    "the client to know the wood step",
-                    client -> ClientHandbook.completed().contains(GATHER_WOOD));
+                    "the client to know the power step",
+                    client -> ClientHandbook.completed().contains(POWER_STEP));
             context.runOnClient(client -> client.gui.toastManager().clear());
             openChapterOne(context);
             hold(context);
-            screenshot(context, "after-founding-wood");
+            screenshot(context, "after-founding-power");
             context.setScreen(() -> null);
         }
     }
 
-    private static void pickUpALog(TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ItemStack log = new ItemStack(Items.OAK_LOG);
-            player.getInventory().add(log.copy());
-            CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), log);
-        });
+    /** Puts the gate fuse in for this player as the event does, which completes the step for a charter and nobody else. */
+    private static void firePowerStep(TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        Directives.fire(server.getPlayerList().getPlayers().getFirst(), POWER_STEP));
     }
 
     /** Opens the handbook, as the shipped chapters and the synced progress make it, on chapter 1's map. */
