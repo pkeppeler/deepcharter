@@ -10,9 +10,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -44,6 +46,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -785,6 +788,8 @@ public class ObtainableItemsTest {
                 "pipe_brass_joint",
                 "railing",
                 "repair_station",
+                "company_store",
+                "shutter",
                 "riveted_plate",
                 "riveted_plate_red",
                 "steel_beam",
@@ -843,22 +848,26 @@ public class ObtainableItemsTest {
 
     /**
      * What our code hands a player in the colony outside any loot table or recipe, each read from the terminal that
-     * hands it out, so a sale that is no longer registered stops counting: the consumables the repair station has a buy
+     * hands it out, so a sale that is no longer registered stops counting: the consumables their terminal has a buy
      * row for, the parts the upgrade terminal sells, the crates the ore processor presses from spoil and the slag brick
      * it fuses from it, the handbook each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}),
      * and the find sets' reward units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
-        Set<String> repairRows = new HashSet<>();
-        if (TerminalActions.registered(TerminalTypes.REPAIR_STATION).contains(RepairStation.BUY)) {
-            TerminalWares.of(TerminalTypes.REPAIR_STATION).stream()
-                    .filter(ware -> ware.action().equals(RepairStation.BUY))
-                    .forEach(ware -> repairRows.add(ware.id()));
-        }
         for (Consumable consumable : Consumable.values()) {
-            if (repairRows.contains(RepairStation.ware(consumable))) {
+            TerminalType counter = consumable.counter();
+            if (TerminalActions.registered(counter).contains(RepairStation.BUY)
+                    && TerminalWares.of(counter).stream()
+                            .anyMatch(ware -> ware.action().equals(RepairStation.BUY)
+                                    && ware.id().equals(RepairStation.ware(consumable)))) {
                 items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
+            }
+        }
+        // The upgrade terminal sells each building's fuse (BuildingTest).
+        if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(FuseSale.BUY)) {
+            for (Building building : Building.values()) {
+                items.add(building.fuse());
             }
         }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {

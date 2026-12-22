@@ -98,7 +98,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
             theCatalogueSearchKeepsTheKeyAsALetter(context, dynamite);
             overAChest(context, singleplayer, latest);
             anAnvilNameKeepsTheKeyAsALetter(context, singleplayer, dynamite);
-            overARepairStationRow(context, dynamite);
+            overARepairStationRow(context, RepairRegistry.item(Consumable.THROWN_FLARE));
             overARecipeConsole(context);
             overThePodScreen(context, singleplayer, latest, dynamite);
             context.setScreen(() -> null);
@@ -338,7 +338,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
     }
 
     /** A row of the repair station's shop names an item: the key over it opens that item's sheet. */
-    private static void overARepairStationRow(ClientGameTestContext context, Item dynamite) {
+    private static void overARepairStationRow(ClientGameTestContext context, Item flare) {
         BlockPos at =
                 context.computeOnClient(client -> ClientSession.player(client).blockPosition());
         TerminalView view =
@@ -348,7 +348,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         String name = context.computeOnClient(
-                client -> new ItemStack(dynamite).getHoverName().getString().toUpperCase(Locale.ROOT));
+                client -> new ItemStack(flare).getHoverName().getString().toUpperCase(Locale.ROOT));
         CrtButton row = context.computeOnClient(client -> {
             // The shop's rows are on the SUPPLIES tab (#1617).
             screen.showTab(RepairStationScreen.Tab.SUPPLIES);
@@ -365,7 +365,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         });
         CatalogueScene.hover(
                 context, new CatalogueLayout.Rect(row.getX(), row.getY(), row.getWidth(), row.getHeight()));
-        pressTheKeyAndSeeTheSheetOverTheScreen(context, screen, dynamite, false, "a hovered shop row");
+        pressTheKeyAndSeeTheSheetOverTheScreen(context, screen, flare, false, "a hovered shop row");
         context.setScreen(() -> null);
     }
 

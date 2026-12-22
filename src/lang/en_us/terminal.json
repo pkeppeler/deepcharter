@@ -1,4 +1,5 @@
 {
+  "block.deepcharter.company_store": "Company Store Terminal",
   "block.deepcharter.fuel_pump": "Fuel Pump Terminal",
   "block.deepcharter.ore_processor": "Ore Processor Terminal",
   "block.deepcharter.repair_station": "Repair Station Terminal",
@@ -13,6 +14,7 @@
   "deepcharter.terminal.refusal.pod_not_parked": "That pod is not parked here for you",
   "deepcharter.terminal.refusal.state_unreadable": "This world has terminal data from another version of the mod",
   "deepcharter.terminal.refusal.too_far": "You are too far from the terminal",
+  "deepcharter.terminal.short.company_store": "Store",
   "deepcharter.terminal.short.contract_terminal": "Contracts",
   "deepcharter.terminal.short.fuel_pump": "Fuel",
   "deepcharter.terminal.short.hangar_console": "Hangar",

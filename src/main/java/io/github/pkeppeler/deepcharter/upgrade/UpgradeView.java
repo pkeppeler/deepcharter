@@ -14,14 +14,21 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param pod        the player's charter's pod parked at the terminal, or empty
  * @param foreignPod true when no pod of the charter is parked but one of another charter (or of nobody) is
+ * @param fuses      the ids of the buildings still shut, whose fuses the terminal sells ({@code colony/FuseSale})
  */
-public record UpgradeView(Optional<Pod> pod, boolean foreignPod) implements TerminalFeature {
+public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<String> fuses) implements TerminalFeature {
     public static final StreamCodec<ByteBuf, UpgradeView> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.optional(Pod.STREAM_CODEC),
             UpgradeView::pod,
             ByteBufCodecs.BOOL,
             UpgradeView::foreignPod,
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()),
+            UpgradeView::fuses,
             UpgradeView::new);
+
+    public UpgradeView {
+        fuses = List.copyOf(fuses);
+    }
 
     /**
      * A pod as the upgrade terminal shows it.

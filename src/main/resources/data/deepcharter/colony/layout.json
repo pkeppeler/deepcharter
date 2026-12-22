@@ -67,7 +67,7 @@
         0,
         -37
       ],
-      "blocks": 507,
+      "blocks": 509,
       "displays": 0
     },
     {
@@ -117,7 +117,7 @@
         0,
         13
       ],
-      "blocks": 324,
+      "blocks": 326,
       "displays": 0
     },
     {
@@ -1330,7 +1330,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1354,7 +1355,8 @@
           3,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1362,7 +1364,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1370,7 +1373,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1378,7 +1382,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1386,7 +1391,8 @@
           3,
           -33
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1394,7 +1400,8 @@
           3,
           -35
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1402,7 +1409,8 @@
           3,
           -31
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1418,7 +1426,8 @@
           4,
           23
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1426,7 +1435,8 @@
           8,
           -36
         ],
-        "block": "deepcharter:floodlight"
+        "block": "deepcharter:floodlight",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1434,7 +1444,8 @@
           8,
           -30
         ],
-        "block": "deepcharter:floodlight"
+        "block": "deepcharter:floodlight",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1442,7 +1453,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1450,7 +1462,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1458,7 +1471,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1466,7 +1480,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1474,7 +1489,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1498,7 +1514,8 @@
           3,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1506,7 +1523,8 @@
           3,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1514,7 +1532,8 @@
           4,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1522,7 +1541,8 @@
           4,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1530,7 +1550,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1578,7 +1599,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1586,7 +1608,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1594,7 +1617,8 @@
           3,
           16
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1602,7 +1626,8 @@
           3,
           19
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1610,7 +1635,8 @@
           3,
           21
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1618,7 +1644,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1626,7 +1653,8 @@
           4,
           -37
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1634,7 +1662,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1642,7 +1671,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1650,7 +1680,8 @@
           3,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1658,7 +1689,8 @@
           3,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1666,7 +1698,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1674,7 +1707,8 @@
           4,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1682,7 +1716,8 @@
           4,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1690,7 +1725,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1698,7 +1734,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "pay_office"
       },
       {
         "at": [
@@ -1706,7 +1743,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1730,7 +1768,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1738,7 +1777,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1746,7 +1786,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1778,7 +1819,8 @@
           3,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1786,7 +1828,8 @@
           3,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1794,7 +1837,8 @@
           4,
           -37
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1802,7 +1846,8 @@
           4,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1810,7 +1855,8 @@
           4,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1818,7 +1864,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1826,7 +1873,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1834,7 +1882,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1866,7 +1915,8 @@
           4,
           -29
         ],
-        "block": "deepcharter:enamel_sign"
+        "block": "deepcharter:enamel_sign",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1922,7 +1972,8 @@
           3,
           -36
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1930,7 +1981,8 @@
           3,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1938,7 +1990,8 @@
           3,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1946,7 +1999,8 @@
           3,
           -30
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1954,7 +2008,8 @@
           4,
           -34
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1962,7 +2017,8 @@
           4,
           -31
         ],
-        "block": "minecraft:light"
+        "block": "minecraft:light",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1978,7 +2034,8 @@
           3,
           -35
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1986,7 +2043,8 @@
           3,
           -33
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -1994,7 +2052,8 @@
           3,
           -31
         ],
-        "block": "deepcharter:furnace_hatch"
+        "block": "deepcharter:furnace_hatch",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2042,7 +2101,8 @@
           8,
           -36
         ],
-        "block": "deepcharter:floodlight"
+        "block": "deepcharter:floodlight",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2050,7 +2110,8 @@
           8,
           -30
         ],
-        "block": "deepcharter:floodlight"
+        "block": "deepcharter:floodlight",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2146,7 +2207,8 @@
           17,
           -34
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2234,7 +2296,8 @@
           17,
           -36
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2242,7 +2305,8 @@
           17,
           -32
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2306,7 +2370,8 @@
           17,
           -34
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "hoist_house"
       },
       {
         "at": [
@@ -2996,7 +3061,59 @@
         ],
         "block": "deepcharter:wall_lamp"
       }
-    ]
+    ],
+    "buildings": {
+      "hoist_house": {
+        "breaker": [
+          -11,
+          1,
+          -31
+        ],
+        "facing": "west",
+        "door": [
+          [
+            -10,
+            1,
+            -33
+          ],
+          [
+            -10,
+            2,
+            -33
+          ]
+        ],
+        "terminal": [
+          -6,
+          1,
+          -33
+        ]
+      },
+      "pay_office": {
+        "breaker": [
+          -10,
+          1,
+          13
+        ],
+        "facing": "north",
+        "door": [
+          [
+            -12,
+            1,
+            14
+          ],
+          [
+            -12,
+            2,
+            14
+          ]
+        ],
+        "terminal": [
+          -10,
+          1,
+          16
+        ]
+      }
+    }
   },
   "rooms": [
     {

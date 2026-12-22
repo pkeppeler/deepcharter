@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
@@ -14,10 +15,12 @@ import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.FounderStatue;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
@@ -274,7 +277,10 @@ public class ColonyPlacementTest {
                 helper,
                 level,
                 colony,
-                () -> aPlayerWalksFromTheContinuityOfficeToEveryPlaceTheColonyIsForLoaded(helper, level, colony));
+                () -> withTheShuttersUp(
+                        helper,
+                        () -> aPlayerWalksFromTheContinuityOfficeToEveryPlaceTheColonyIsForLoaded(
+                                helper, level, colony)));
     }
 
     private static void aPlayerWalksFromTheContinuityOfficeToEveryPlaceTheColonyIsForLoaded(
@@ -422,11 +428,13 @@ public class ColonyPlacementTest {
         ServerLevel level = server.overworld();
         ColonySite.Placed colony = placed(helper);
         whenPadLoaded(helper, level, colony, () -> {
-            try {
-                aPlayerFitsEveryDoorAndAPodEveryBayAndTheHangarLoaded(helper, level, colony);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            withTheShuttersUp(helper, () -> {
+                try {
+                    aPlayerFitsEveryDoorAndAPodEveryBayAndTheHangarLoaded(helper, level, colony);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
         });
     }
 
@@ -956,6 +964,22 @@ public class ColonyPlacementTest {
                 centre.getZ() - half,
                 centre.getZ() + half - 1,
                 body);
+    }
+
+    /**
+     * Runs the check with every building's shutter up, as once their fuses are in, then draws the world's own state
+     * back.
+     */
+    private static void withTheShuttersUp(GameTestHelper helper, Runnable check) {
+        MinecraftServer server = server(helper);
+        BuildingPower woken = new BuildingPower();
+        woken.meet(true);
+        TownLights.draw(server, TownPower.get(server), woken);
+        try {
+            check.run();
+        } finally {
+            TownLights.draw(server, TownPower.get(server));
+        }
     }
 
     /** Runs {@code body} once the chunks over the columns {@code x1..x2}, {@code z1..z2} are loaded. */
