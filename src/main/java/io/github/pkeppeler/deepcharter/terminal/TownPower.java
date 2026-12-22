@@ -119,8 +119,8 @@ public final class TownPower extends SavedData {
     }
 
     /**
-     * Set when the world's data moved from version 1 with parts in a terminal: whether that left the power on. Empty once
-     * a fuse has since gone into a world it left dark.
+     * Set when the world's data moved from version 1 with parts in a terminal: whether that left the power on. Empty
+     * once a fuse has since gone into a world it left dark.
      */
     public Optional<Boolean> migratedPowered() {
         return state.orThrow()

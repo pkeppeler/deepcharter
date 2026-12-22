@@ -77,8 +77,8 @@ public final class SpecSheetScreen extends Screen {
     }
 
     /**
-     * Whether the Recipes link does anything: a recipe can make the item, and the window has room for the recipe console
-     * or the catalogue it opens.
+     * Whether the Recipes link does anything: a recipe can make the item, and the window has room for the recipe
+     * console or the catalogue it opens.
      */
     // test-seam: the client test reads whether the link is lit
     public boolean recipesLinkActive() {
