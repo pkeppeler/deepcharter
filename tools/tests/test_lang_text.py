@@ -21,7 +21,7 @@ PLACEHOLDER = "[PLACEHOLDER"
 # T03 to T05 announced the repairs one fuse replaced (#2198, ADR 0204): their ids are retired.
 SLICE = [f"T{number:02d}" for number in range(1, 19) if number not in (3, 4, 5)]
 
-HEADING = re.compile(r"^\*\*(T\d\d[a-z]?) ·")
+HEADING = re.compile(r"^\*\*(T\d\d[a-z]?|H\d) ·")
 FRAMING_LINE = re.compile(r"^`▌[^`]*`$")
 
 
@@ -33,6 +33,10 @@ def placeholders(root: Path) -> list[str]:
             if isinstance(value, str) and PLACEHOLDER in value:
                 found.append(f"{path.relative_to(root)}: {key}")
     return found
+
+
+# Hal's radio lines (#2203), in the order of the script's H numbers: each ships under its own lang key.
+RADIO = ["board", "drive", "drill", "ore", "fly", "dark_town", "lights_on", "hard_landing"]
 
 
 def canon_bodies(script: str) -> dict[str, str]:
@@ -67,8 +71,9 @@ def canon_mismatches(root: Path) -> list[str]:
     canon = canon_bodies((root / SCRIPT).read_text(encoding="utf-8"))
     lang = json.loads((root / TRANSMISSION_LANG).read_text(encoding="utf-8"))
     found: list[str] = []
-    for name in SLICE:
-        key = f"deepcharter.transmission.{name.lower()}.body"
+    keys = {name: f"deepcharter.transmission.{name.lower()}.body" for name in SLICE}
+    keys |= {f"H{number}": f"deepcharter.transmission.radio.{line}" for number, line in enumerate(RADIO, 1)}
+    for name, key in keys.items():
         if name not in canon:
             found.append(f"{name}: no quote block in {SCRIPT}")
         elif lang.get(key) != canon[name]:
@@ -82,6 +87,11 @@ class LangTextTest(unittest.TestCase):
 
     def test_the_slice_transmissions_are_the_canon_text(self) -> None:
         self.assertEqual(canon_mismatches(ROOT), [])
+
+    def test_hal_says_at_most_60_words_before_the_first_dig(self) -> None:
+        lang = json.loads((ROOT / TRANSMISSION_LANG).read_text(encoding="utf-8"))
+        words = sum(len(lang[f"deepcharter.transmission.radio.{line}"].split()) for line in RADIO[:3])
+        self.assertLessEqual(words, 60)
 
     def test_a_placeholder_in_any_fragment_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

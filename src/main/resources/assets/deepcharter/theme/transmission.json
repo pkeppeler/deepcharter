@@ -10,5 +10,9 @@
   "centerY": 0.4,
   "headerGap": 6,
   "holdTicks": 100,
-  "clearGap": 2
+  "clearGap": 2,
+  "radioMaxWidth": 260,
+  "radioCenterY": 0.14,
+  "radioHoldTicks": 70,
+  "radioWaitTicks": 300
 }

@@ -17,7 +17,35 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
   - Relays, a wreck's beacon repeating a dead crew's last words: `▌AUTOMATIC RELAY — POD <serial> — LOOP <n>` … `▌RELAY RESTARTS`. Relays repeat once a day from the moment they were recorded, so the loop counter is the number of days since.
 - **Senders:** `PERSONNEL, H. COLOM & CO.` (Joy), `POD MOLE-0117` (Hal, live), `[SOURCE UNKNOWN]` (fragments and Roz), `[MANY SOURCES]` (the Lattice), `THE CHAIRMAN`, `H. COLOM & CO.` (system), `CHECKPOINT 6, H. COLOM & CO.`, `HEAD OFFICE`.
 - **Milestones:** T01–T18 ship with the vertical slice (M2). The rest arrive with their layers.
-- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, and T02 is its message. #2218 cut T01, T02 and T06 down to what to do next.
+- **Hal on the radio** ([#2203](https://github.com/pkeppeler/deepcharter/issues/2203)): from the first pod a player boards, Hal talks to that player alone (H1 to H8 below). Per player, not per charter: no comms log, no bonus. A line comes at its moment or never.
+
+## The first pod's radio
+
+Hal, over the radio of the player's first pod (`▌INCOMING — POD MOLE-0117`). He carries voice, never an instruction. Nothing here says he is dead: it is only visible looking back. H1 to H3, everything before the first dig, stay under 60 words.
+
+**H1 · First boarding · Hal**
+> Well, look at that. A new hand in a Mole. Hal Brennan, kid. Friday I retire, so you're getting the last of me.
+
+**H2 · First drive · Hal**
+> Hear them tracks? Benny always says a Mole drives like a drunk cow. Benny'd know.
+
+**H3 · First drill · Hal**
+> There she goes. Never tire of that racket. Mags says I snore it.
+
+**H4 · First ore in the hold · Hal**
+> First ore! Hang on to that feeling, kid. Old Benny'd have a drink off you for it.
+
+**H5 · First flight up out of a bore · Hal**
+> Up you come. Best part of any shift. Say hello to the girls in the Pay Office for me.
+
+**H6 · First sight of the town while it is dark · Hal**
+> Huh. Town's dark. Never once seen her dark. Somebody forgot to pay the man.
+
+**H7 · The lights come on · Hal**
+> There she is. Look at her. Lamp and Pick'll be open. Come Friday, first round's mine.
+
+**H8 · First hard landing · Hal**
+> Oof. That'll buff out. Mine's got dents older than you.
 
 ## Act 1: the Claim and the Old Workings
 
@@ -43,7 +71,7 @@ T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204]
 > Your first descent! The rock is harder from here, so your drill slows. A first-descent bonus has been credited to your account. Onward to retirement!
 
 **T08 · L1 Stone Benches · Hal** (`▌INCOMING — POD MOLE-0117`)
-> Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
+> Stone Benches already? Look at you go, kid. Twenty-two years on the Claim and I never took to it that quick. Friday I'm done, so sing out while you've got me. I'm usually somewhere below you.
 
 **T09 · L1 Stone Benches, lower half · Personnel · B2**
 > Look at you go! [CHARTER] is already outpacing projections. A productivity bonus has been credited. Personnel would like to remind you that unexplained sounds in the Claim are almost always settling rock.
