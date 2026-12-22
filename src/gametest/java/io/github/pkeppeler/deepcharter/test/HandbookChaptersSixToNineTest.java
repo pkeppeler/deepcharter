@@ -465,7 +465,7 @@ public class HandbookChaptersSixToNineTest {
 
     /**
      * The scripted run: two players on one charter do what each chapter asks, and the chapters complete one after the other, for both
-     * of them at each step. The scanner is fitted from the unit chapter 1 crafted and the hull repaired at the repair station, through the
+     * of them at each step. The scanner is fitted from a unit and the hull repaired at the repair station, through the
      * real terminal actions; the breach crossing and the restore are the events those features fire (a real crossing is
      * {@code BreachCrossingTest}'s, a real restore is the next test's), and the pods and the players are really in the layers.
      */
@@ -546,7 +546,7 @@ public class HandbookChaptersSixToNineTest {
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
                         HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
 
-                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then finds ore.
+                        // Chapter 6: a scanner unit is fitted to the Mole, then finds ore.
                         PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         pods.add(mole);
                         PodComponents.register(mole, charter);

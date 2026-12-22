@@ -44,7 +44,7 @@ public class PartsCatalogueScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CataloguePanel panel = CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
 
             ClientChecks.withHudHidden(context, () -> {
@@ -116,9 +116,9 @@ public class PartsCatalogueScenario extends EvidenceScenario {
 
         context.runOnClient(client -> panel.state().setQuery("unit"));
         context.waitTicks(2);
-        int scanner = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
-        CatalogueScene.showPage(context, panel, perPage, scanner / perPage);
-        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, scanner % perPage));
+        int servo = CatalogueScene.indexOf(context, panel, CatalogueScene.TAUGHT);
+        CatalogueScene.showPage(context, panel, perPage, servo / perPage);
+        CatalogueScene.hover(context, CatalogueScene.gridCell(layout, servo % perPage));
         context.getInput().pressKey(InputConstants.KEY_R);
         context.waitTicks(2);
         CatalogueScene.parkCursor(context, layout);

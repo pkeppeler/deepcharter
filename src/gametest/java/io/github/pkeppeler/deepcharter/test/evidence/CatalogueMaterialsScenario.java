@@ -37,7 +37,7 @@ public class CatalogueMaterialsScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.runOnClient(client -> CatalogueScreens.resetState());
-            CataloguePanel panel = CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> scanner(context, singleplayer, panel));
             context.setScreen(() -> null);

@@ -31,7 +31,7 @@ public class CatalogueFavouritesScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CataloguePanel panel = CatalogueScene.teachScannerRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
             unstarAll(context);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> record(context, panel));

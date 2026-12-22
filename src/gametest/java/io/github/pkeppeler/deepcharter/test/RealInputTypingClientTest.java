@@ -93,7 +93,7 @@ public class RealInputTypingClientTest implements FabricClientGameTest {
 
     private static void anRTypedOverAnItemShowsItsRecipes(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, int typesR) {
-        CataloguePanel panel = CatalogueScene.hoverScannerUnit(context, singleplayer);
+        CataloguePanel panel = CatalogueScene.hoverServoUnit(context, singleplayer);
         RealInput.type(context, Character.toString(typesR));
         CatalogueState.Lookup lookup =
                 context.computeOnClient(client -> panel.state().lookup());

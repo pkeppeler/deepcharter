@@ -63,8 +63,7 @@ public final class CatalogueScene {
      * unit's recipe from what the player holds (ADR 0070). Without a known recipe the catalogue lists nothing. Returns
      * the catalogue.
      */
-    public static CataloguePanel teachScannerRecipe(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    public static CataloguePanel teachServoRecipe(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         ClientWait.until(context, "the player", client -> client.player != null && client.level != null);
         singleplayer.getServer().runCommand("give @p minecraft:iron_ingot 2");
         singleplayer.getServer().runCommand("give @p minecraft:copper_ingot 2");
@@ -213,7 +212,7 @@ public final class CatalogueScene {
      */
     public static CataloguePanel openRecipeConsole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = hoverScannerUnit(context, singleplayer);
+        CataloguePanel panel = hoverServoUnit(context, singleplayer);
         context.getInput().pressKey(InputConstants.KEY_R);
         ClientWait.until(context, "the recipe console", client -> panel.showsRecipePanel());
         return panel;
@@ -223,8 +222,8 @@ public final class CatalogueScene {
      * Opens the inventory once the servo unit's recipe is taught, with an empty search, and hovers the servo unit's
      * cell on its page. Returns the catalogue.
      */
-    public static CataloguePanel hoverScannerUnit(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        CataloguePanel panel = teachScannerRecipe(context, singleplayer);
+    public static CataloguePanel hoverServoUnit(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        CataloguePanel panel = teachServoRecipe(context, singleplayer);
         clearSearch(context, panel);
         ClientWait.until(
                 context, "the servo unit listed", client -> panel.shownItems().contains(TAUGHT));

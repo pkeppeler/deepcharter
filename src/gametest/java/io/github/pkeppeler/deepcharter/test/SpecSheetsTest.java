@@ -317,7 +317,7 @@ public class SpecSheetsTest {
         MockPlayer buyer = atTerminal(helper, TerminalTypes.UPGRADE_TERMINAL, "SpecPartBuyer", terminal -> {
             // A Prospector of the buyer's charter parked at the terminal, which is what the terminal fits a part to:
             // its
-            // cap takes tier 3 (#1672), and its crafted tier 1 hull is what tier 2 is sold over (#1610).
+            // cap takes tier 3 (#1672), and its tier 1 hull is what tier 2 is sold over (#1610).
             pod[0] = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3.5, 1, 0.5));
             PodComponents.register(pod[0], terminal.charter());
             PodComponents.install(
