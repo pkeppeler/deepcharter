@@ -475,7 +475,7 @@ public class RescueTugTest {
     @GameTest
     public void theHandbookTugPageQuotesTheTunedPrice(GameTestHelper helper) {
         String page = HandbookChaptersOneToFiveTest.lang()
-                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
+                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5")
                 .getAsString();
         expect(helper, page.contains("$%s"), "the tug page takes its price as an argument");
         expect(helper, !page.contains("RANGE"), "the tug page names no RANGE tab: the tug shows fuel as a Mole does");
