@@ -14,7 +14,8 @@ import net.minecraft.resources.Identifier;
 /** Builds the pages of the handbook. Pure: the same chapters and progress always give the same pages. */
 public final class HandbookPages {
     /**
-     * Chapters listed on one contents page. Each entry takes one line, so this many fit on the smallest sheet: three entries, a
+     * Chapters listed on one contents page. Each entry takes one line, so this many fit on the smallest sheet:
+     * three entries, a
      * heading and the buttons.
      */
     public static final int CONTENTS_PER_PAGE = 3;
@@ -29,7 +30,8 @@ public final class HandbookPages {
      * chapters), the controls pages ({@link HandbookControls}), the pages of each chapter, the end page, then the pages
      * of Appendix A. A chapter the player may read in full has a page for each text key the language file holds for it
      * ({@link HandbookScreen#textKey}) whose step is done ({@link HandbookChapter#pages}), then a page for each sheet
-     * of controls {@link HandbookControls} binds into it, then its page of directives; any other chapter has its page of directives only. Appendix A has a page for each
+     * of controls {@link HandbookControls} binds into it, then its page of directives; any other chapter has its
+     * page of directives only. Appendix A has a page for each
      * key of {@link HandbookScreen#contractKey}.
      *
      * @param chapters  the chapters by id, in handbook order
@@ -91,8 +93,10 @@ public final class HandbookPages {
     }
 
     /**
-     * {@code pages} with the pencil sheets of {@code entries} bound in after the last chapter, before the end page: a sheet for each
-     * {@link #PENCILS_PER_PAGE} paths. No paths, no sheet: the map continues in pencil only once a Note has drawn a path.
+     * {@code pages} with the pencil sheets of {@code entries} bound in after the last chapter, before the end
+     * page: a sheet for each
+     * {@link #PENCILS_PER_PAGE} paths. No paths, no sheet: the map continues in pencil only once a Note has drawn
+     * a path.
      */
     public static List<HandbookPage> withPencil(List<HandbookPage> pages, List<HandbookPage.PencilEntry> entries) {
         if (entries.isEmpty()) {
