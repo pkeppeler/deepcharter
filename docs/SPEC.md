@@ -308,7 +308,7 @@ The original's rules, in 3D.
 ### Fuel and stranded
 
 - Fuel is the clock. It drains even idle while anyone is aboard, faster while moving and drilling. A parked pod with nobody aboard burns none. A beep warns when low.
-- Early fuel is crafted (coal, charcoal, biofuel). Later it is bought at the pump.
+- Fuel is bought at the pump, which starts with the gate fuse. Coal, charcoal and biofuel held to a pod work anywhere.
 - Running dry leaves the pod stranded: powered off and dark until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home.
 - No one else rescues a stranded pod, for free or for a fee. Not getting stranded is the player's job, and the game guarantees no way out ([ADR 0104](adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md), user decisions of 2026-11-25 and 2026-11-26).
 
