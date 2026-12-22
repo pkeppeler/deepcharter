@@ -4108,7 +4108,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **What it does.**
 1. **Fast drill above layer 1.** In the campaign world's surface band the pod's drill takes a twelfth of the ticks for rock (`PodTuning.Drill.surfaceBandSpeed`). A slab is sped up only when its lowest cell is in the band, so one that reaches into layer 1 takes layer 1's time. Crusts, Company rock and drill-proof blocks keep their times, as do hand tools and every layer. The flat and uncharted worlds are unchanged.
-2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
 
 **Measured** (`FirstDiveTest`, the sample terrain, a scripted pilot, 3 L wasted first):
 
