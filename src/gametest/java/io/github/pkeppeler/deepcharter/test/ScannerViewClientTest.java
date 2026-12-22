@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -246,6 +247,7 @@ public class ScannerViewClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             TestServerContext server = singleplayer.getServer();
             server.runCommand("time set midnight");
             context.waitTicks(20);
