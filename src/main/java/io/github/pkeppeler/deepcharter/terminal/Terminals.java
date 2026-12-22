@@ -43,7 +43,7 @@ public final class Terminals {
      */
     public static void darkUntilPowered(TerminalType type, BiPredicate<MinecraftServer, BlockPos> where) {
         if (DARK_PLACES.putIfAbsent(type, where) != null) {
-            throw new IllegalArgumentException("terminal " + type.id() + " already has dark places");
+            throw new IllegalArgumentException(type.id().toString());
         }
     }
 
