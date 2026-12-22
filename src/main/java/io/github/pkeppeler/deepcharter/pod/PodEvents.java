@@ -25,6 +25,7 @@ import net.minecraft.world.entity.Entity;
  *   <li>{@link #IGNORES_BLOCK_COLLISION}: towing (#76)</li>
  *   <li>{@link #AFTER_TICK}: lights (#75), towing (#76); reads of the pod's state, such as the handbook's, use {@link #OBSERVE}</li>
  *   <li>{@link #REGISTERED}: the hangar's list of a charter's pods (#380)</li>
+ *   <li>{@link #BORED}: the ramp-up's first dig (#2199)</li>
  * </ul>
  *
  * <p>Pod stats (#60) and components (#65) are not events of this class: {@code PodStats.of(pod)} is the seam for
@@ -123,6 +124,13 @@ public final class PodEvents {
                 }
             });
 
+    /** The pod's drill has just broken a slab of rock. Server only. A listener must not move or change the pod. */
+    public static final Event<Bored> BORED = EventFactory.createArrayBacked(Bored.class, listeners -> pod -> {
+        for (Bored listener : listeners) {
+            listener.onBored(pod);
+        }
+    });
+
     private PodEvents() {}
 
     /** True when no listener forbids {@code passenger} from boarding. */
@@ -175,6 +183,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface IgnoresBlockCollision {
         boolean ignoresBlockCollision(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface Bored {
+        void onBored(PodEntity pod);
     }
 
     @FunctionalInterface
