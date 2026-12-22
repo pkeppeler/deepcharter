@@ -48,7 +48,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     private static final Set<String> NEEDS_A_POD =
             Set.of(RepairStation.ware(RepairStation.SERVICE_ENGINE), RepairStation.ware(RepairStation.SCRAPE_FLUE));
 
-    /** An armed write-off just past its confirm delay, so the button takes presses and the terms stay up for the check. */
+    /** A write-off armed past its confirm delay, so the button takes presses and the terms stay up for the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
             new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD),
             new HangarView(
