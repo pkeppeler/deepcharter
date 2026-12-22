@@ -38,7 +38,8 @@ public final class Terminals {
 
     /**
      * The terminals of {@code type} at the positions {@code where} answers true for are dead until the town has power,
-     * whatever the type says. {@code where} is asked of both halves of a terminal. Once per type, while mods initialise.
+     * whatever the type says. {@code where} is asked of both halves of a terminal. Once per type, while mods
+     * initialise.
      */
     public static void darkUntilPowered(TerminalType type, BiPredicate<MinecraftServer, BlockPos> where) {
         if (DARK_PLACES.putIfAbsent(type, where) != null) {
