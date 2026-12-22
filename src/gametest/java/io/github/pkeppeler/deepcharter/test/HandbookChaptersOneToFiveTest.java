@@ -621,12 +621,11 @@ public class HandbookChaptersOneToFiveTest {
         }
     }
 
-    private static Set<String> through(int chapters, String... extra) {
+    private static Set<String> through(int chapters) {
         Set<String> directives = new LinkedHashSet<>();
         for (int index = 0; index < chapters; index++) {
             directives.addAll(PINNED.get(ORDER.get(index)));
         }
-        directives.addAll(List.of(extra));
         return directives;
     }
 

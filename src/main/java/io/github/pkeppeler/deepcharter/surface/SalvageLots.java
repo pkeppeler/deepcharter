@@ -84,7 +84,7 @@ public final class SalvageLots {
     }
 
     /**
-     * Grants {@code player} their lot in the overworld, if they have had none, and tells them where it lies when they
+     * Grants {@code player} their lot in the overworld, if they have had none, and tells them of it when they
      * are online and the overworld has a yard. Never throws: unreadable lots are logged once and skipped.
      */
     private static void grant(MinecraftServer server, UUID player) {

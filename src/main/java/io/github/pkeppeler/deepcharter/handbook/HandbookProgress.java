@@ -91,10 +91,10 @@ public final class HandbookProgress {
             return;
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        Set<Identifier> directives = HandbookChapters.directivesOrEmpty(server);
         if (charter.isEmpty()) {
             return;
         }
+        Set<Identifier> directives = HandbookChapters.directivesOrEmpty(server);
         HandbookProgressData data = readable.get();
         // Recorded before reading what is done, so a charter saved without it announces no chapter it had finished.
         boolean changed = signedOn(directives, data, charter.get());
@@ -156,15 +156,14 @@ public final class HandbookProgress {
 
     /**
      * In a town that has its power already, records the fuse's step with the charter step, so both reach the client at
-     * once and one popup names what is left. Returns whether it was new.
+     * once and one popup names what is left.
      */
-    private static boolean signedOnToALitTown(
+    private static void signedOnToALitTown(
             MinecraftServer server, Set<Identifier> directives, HandbookProgressData data, Charter charter) {
         TownPower power = TownPower.get(server);
-        return directives.contains(HandbookTriggers.POWER_TOWN)
-                && power.isReadable()
-                && power.powered()
-                && data.complete(charter.id(), HandbookTriggers.POWER_TOWN);
+        if (directives.contains(HandbookTriggers.POWER_TOWN) && power.isReadable() && power.powered()) {
+            data.complete(charter.id(), HandbookTriggers.POWER_TOWN);
+        }
     }
 
     /** The personal data, or empty (logged once) when it is of a version this build cannot read. */

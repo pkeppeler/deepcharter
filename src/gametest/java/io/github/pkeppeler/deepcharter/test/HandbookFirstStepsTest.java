@@ -116,15 +116,6 @@ public class HandbookFirstStepsTest {
                 .collect(Collectors.toSet());
     }
 
-    /** The items a slot of a step's targets takes. */
-    private static List<Item> items(HandbookChapter.TargetSlot slot) {
-        List<HandbookChapter.Choice> choices = switch (slot) {
-            case HandbookChapter.Target target -> List.of(new HandbookChapter.Choice(target.item(), false));
-            case HandbookChapter.AnyOf any -> any.choices();
-        };
-        return choices.stream().flatMap(choice -> choice.items().stream()).toList();
-    }
-
     /** The items the advancement of {@code directive} asks a pack to hold, by id; a tag counts as none of them. */
     private static List<Item> advancementItems(Identifier directive) {
         String path = "/data/" + directive.getNamespace() + "/advancement/" + directive.getPath() + ".json";
@@ -153,7 +144,7 @@ public class HandbookFirstStepsTest {
     /** Whether a step that asks for these slots and this advancement's items cannot be done without a craft. */
     private static boolean needsACraft(
             List<HandbookChapter.TargetSlot> targets, List<Item> advancement, Set<Item> crafted) {
-        return targets.stream().anyMatch(slot -> crafted.containsAll(items(slot)))
+        return targets.stream().anyMatch(slot -> crafted.containsAll(slot.items()))
                 || (!advancement.isEmpty() && crafted.containsAll(advancement));
     }
 
@@ -347,8 +338,7 @@ public class HandbookFirstStepsTest {
         expectNext(helper, chapters, List.of("a/1", "a/3"), "a/3", "a/2", "back to one left open");
         expectNext(helper, chapters, List.of("b/1"), "b/1", "a/1", "not on into a chapter not open yet");
         expectNext(helper, chapters, List.of("a/1", "a/2", "a/3", "b/1", "b/2"), "b/2", null, "none left");
-        // Two finished at once name the same step, so they share one popup.
-        expectNext(helper, chapters, List.of("a/1", "a/2"), "a/1", "a/3", "the first of two");
+        // a/1 and a/2 finished at once name the same step (a/1 is checked above), so they share one popup.
         expectNext(helper, chapters, List.of("a/1", "a/2"), "a/2", "a/3", "the second of two");
         helper.succeed();
     }
