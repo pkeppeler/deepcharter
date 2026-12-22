@@ -157,7 +157,7 @@ Dates are Colony Years (CY). Now is CY 61.
 ## 8. Prosperity
 
 - **The town:** 400 bunks, all made up. The pay office, which was also the company store, with stacks of uncollected pay stubs (planned, #2205: it wakes as the Company Store). The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
-- **Terminals:** fuel, ore processor, upgrades and the rest come back one by one as the charters repair them. The contract terminal never went dark: the only machine that never broke is the one that signs you up. (This is why a new charter can sign and get its handbook before anything is repaired.) Planned (#2193): the other buildings wake by fuse, not by repair, and a second contract terminal stands at the road head, lit from the start ([SPEC.md section 3](SPEC.md#3-world)).
+- **Terminals:** they went dark with the town. One fuse in the breaker at the west gate brings the pump, ore processor, upgrade terminal, repair station and hangar back together, and the lamps run outward from the gate. The contract terminal signs you up. (Planned, #2200: the road head's is the one that never went dark.)
 - **The Conduit** starts at the ore processor. It is an undiggable pipe stencilled COMPANY CONDUIT — DO NOT BREACH, at the same coordinates in every layer. It is a landmark through the whole game, and it ends in the Furnace.
 - **The Founder statue** stands in the square (section 4).
 - **The Continuity Office** is the colony's respawn point. *"Accidents happen! The Continuity Plan returns you to work at no cost to you."*
@@ -207,7 +207,7 @@ Zones: **Topsoil Claims → Stone Benches → Deep Claim.**
 - Hand-dug first-generation shafts, lunch pails, candle niches with stubs and prayer cards. The Conduit's casing runs down beside the colony.
 - Personnel pays milestone bonuses. Hal is heard here (T08); planned (#2203), he has already been on the pod radio since the first boarding.
 - Near the floor, a two-second fragment: *"…don't look at the walls when it goes quiet…"*
-- Story beats: the opening (the bootstrap today), the colony waking, a world that feels merely abandoned.
+- Story beats: the opening (the dark town), the colony waking when the gate fuse goes in (lamps running outward from the west gate, the terminals starting), a world that feels merely abandoned.
 
 ### 2 · The Old Workings (scar tissue)
 

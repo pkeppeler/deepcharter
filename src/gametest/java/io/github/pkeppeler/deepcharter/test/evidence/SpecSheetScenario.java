@@ -32,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "m2-spec-sheet" for #848: the servo unit's spec sheet opened from the recipe console's SPEC SHEET
+ * Evidence scenario "m2-spec-sheet" for #848: the pump motor's spec sheet opened from the recipe console's SPEC SHEET
  * button (still {@code sheet-open}), then the first time the player crafts biofuel, taken from three stalk mash in
  * the inventory's grid: no sheet opens, a corner slip names it and the key (still {@code first-craft-slip}), and the
  * key opens it (still {@code sheet-by-key}), then the longest sheet there is, a part's, looked up by hand (still
@@ -72,7 +72,7 @@ public class SpecSheetScenario extends EvidenceScenario {
             CataloguePanel panel = CatalogueScene.panel(context);
             ClientWait.until(
                     context,
-                    "the servo unit's recipe, taught by what the player holds",
+                    "the pump motor's recipe, taught by what the player holds",
                     client ->
                             !panel.catalogue().recipesFor(CatalogueScene.TAUGHT).isEmpty());
             context.waitTicks(TOAST_TICKS);
@@ -89,7 +89,7 @@ public class SpecSheetScenario extends EvidenceScenario {
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         CatalogueScene.hover(context, layout.card().spec());
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-        ClientWait.until(context, "the servo unit's sheet", client -> panel.sheetItem() == CatalogueScene.TAUGHT);
+        ClientWait.until(context, "the pump motor's sheet", client -> panel.sheetItem() == CatalogueScene.TAUGHT);
         CatalogueScene.parkCursor(context, layout);
         hold(context);
         screenshot(context, "sheet-open");

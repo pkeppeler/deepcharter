@@ -20,11 +20,9 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -33,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.io.IOException;
 import java.io.InputStream;
@@ -583,7 +582,9 @@ public class SoundWiringClientTest implements FabricClientGameTest {
 
     private record Scene(BlockPos processor, BlockPos pump, int podId) {}
 
-    /** The player founds a charter with $20, carries ore, and has a repaired processor and pump and a nearly empty pod. */
+    /**
+     * The player founds a charter with $20, carries ore, and has a powered processor and pump and a nearly empty pod.
+     */
     private static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Sound Test Charter").isEmpty(), "founding should succeed");
@@ -591,10 +592,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 .orElseThrow()
                 .id();
         require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
-        RepairState repairs = RepairState.get(server);
-        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-            type.parts().forEach(part -> repairs.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
         BlockPos processor = player.blockPosition().relative(Direction.SOUTH, 2);
         TerminalBlock.place(

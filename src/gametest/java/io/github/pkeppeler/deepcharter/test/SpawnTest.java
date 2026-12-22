@@ -157,8 +157,8 @@ public class SpawnTest {
 
     /**
      * Several players who arrive together each get a clear spot on the floor, side by side, also with a block where one
-     * player would stand: none is in a wall, on the roof or inside another. The block stays until they are in, because the spot is chosen when its
-     * chunk has loaded, so the test is a batch of its own.
+     * player would stand: none is in a wall, on the roof or inside another. The block stays until they are in, because
+     * the spot is chosen when its chunk has loaded, so the test is a batch of its own.
      */
     @GameTest(environment = "deepcharter-test:spawn_together", maxTicks = 600)
     public void playersWhoArriveTogetherAllStandOnTheFloorClearOfBlocks(GameTestHelper helper) {

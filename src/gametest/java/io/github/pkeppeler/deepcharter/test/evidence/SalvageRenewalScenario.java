@@ -6,16 +6,14 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import java.util.List;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -126,7 +124,10 @@ public class SalvageRenewalScenario extends EvidenceScenario {
         }
     }
 
-    /** A charter with an empty account, a repaired processor beside the player and a parked pod holding spoil. Returns the processor. */
+    /**
+     * A charter with an empty account, a powered processor beside the player and a parked pod holding spoil. Returns
+     * the processor.
+     */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         if (Charters.found(server, player.getUUID(), "Riggs and Sons").isPresent()) {
@@ -136,10 +137,7 @@ public class SalvageRenewalScenario extends EvidenceScenario {
         player.getInventory().clearContent();
         BlockPos at = player.blockPosition().relative(Direction.EAST, 2);
         server.overworld().setBlock(at, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
-        RepairState state = RepairState.get(server);
-        for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-            type.parts().forEach(part -> state.insert(type, part));
-        }
+        TownPowers.switchOn(server);
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
         pod.setPos(player.position().add(0, 0, 4));
         server.overworld().addFreshEntity(pod);

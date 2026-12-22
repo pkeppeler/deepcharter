@@ -11,9 +11,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -25,9 +23,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The worlds the terminal panel (#246) is checked and shot in. The first has a charter with money, one repaired terminal of each kind round the
- * player, and a damaged pod parked among them with ore in its cargo. The second has no charter and a contract terminal. The third has a charter
- * and an unrepaired ore processor (the generic terminal screen). Used by the {@code terminal-panel} evidence scenario and by the client test that holds every
+ * The worlds the terminal panel (#246) is checked and shot in. The first has a charter with money, one working terminal
+ * of each kind round the player, and a damaged pod parked among them with ore in its cargo. The second has no charter
+ * and a contract terminal. Used by the {@code terminal-panel} evidence scenario and by the client test that holds every
  * screen inside the screen.
  */
 public final class TerminalPanelScene {
@@ -39,24 +37,13 @@ public final class TerminalPanelScene {
 
     private TerminalPanelScene() {}
 
-    /** Founds the charter, repairs the terminals and places them, and parks a pod. Runs on the server thread. */
+    /** Founds the charter, powers the town, places the terminals, and parks a pod. Runs on the server thread. */
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Riggs and Sons").isEmpty(), "founding should succeed");
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
         require(Charters.deposit(server, charter.id(), ACCOUNT).isEmpty(), "funding should succeed");
-        RepairState state = RepairState.get(server);
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION,
-                HangarTerminal.TYPE)) {
-            type.parts()
-                    .forEach(part -> state.insert(type, part).ifPresent(refusal -> {
-                        throw new AssertionError("repairing " + type.id() + ": " + refusal);
-                    }));
-        }
+        TownPowers.switchOn(server);
         BlockPos here = player.blockPosition();
         BlockPos hangar = here.relative(Direction.EAST, 2);
         BlockPos processor = here.relative(Direction.WEST, 2);
@@ -102,22 +89,6 @@ public final class TerminalPanelScene {
         BlockPos terminal = player.blockPosition().relative(Direction.EAST, 2);
         TerminalBlock.place(
                 server.overworld(), terminal, ContractTerminal.TYPE.block().defaultBlockState(), 3);
-        return terminal;
-    }
-
-    /**
-     * In a world where the player is on a charter and nobody has repaired anything: an ore processor, which opens its
-     * repair screen. Returns it.
-     */
-    public static BlockPos setUpOffline(MinecraftServer server) {
-        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-        require(Charters.found(server, player.getUUID(), "Riggs and Sons").isEmpty(), "founding should succeed");
-        BlockPos terminal = player.blockPosition().relative(Direction.EAST, 2);
-        TerminalBlock.place(
-                server.overworld(),
-                terminal,
-                TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
-                3);
         return terminal;
     }
 }

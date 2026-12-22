@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestRegions;
 import io.github.pkeppeler.deepcharter.test.support.TourShots;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -41,6 +42,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.IntBinaryOperator;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -123,7 +125,7 @@ public class ColonyPlacementTest {
             for (ColonyLayout.Piece piece : layout.pieces()) {
                 displays += piece.displays();
                 try {
-                    checkPiece(server, level, colony.center().offset(piece.offset()), piece, problems);
+                    checkPiece(server, level, colony.center(), layout, piece, problems);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
@@ -144,8 +146,18 @@ public class ColonyPlacementTest {
 
     /** Every block of the piece's file at its place, above the ground row (the ground row is where a footing goes over paving). */
     private static void checkPiece(
-            MinecraftServer server, ServerLevel level, BlockPos origin, ColonyLayout.Piece piece, List<String> problems)
+            MinecraftServer server,
+            ServerLevel level,
+            BlockPos centre,
+            ColonyLayout layout,
+            ColonyLayout.Piece piece,
+            List<String> problems)
             throws IOException {
+        BlockPos origin = centre.offset(piece.offset());
+        // The town has no power, so what the power switches stands out: dark, or no dim glow at all.
+        Set<BlockPos> switched = layout.power().orElseThrow().lights().stream()
+                .map(light -> centre.offset(light.at()))
+                .collect(Collectors.toSet());
         var file = net.minecraft.resources.Identifier.fromNamespaceAndPath(
                 piece.structure().getNamespace(),
                 "structure/" + piece.structure().getPath() + ".nbt");
@@ -168,6 +180,11 @@ public class ColonyPlacementTest {
             int[] pos = {list.getIntOr(0, 0), list.getIntOr(1, 0), list.getIntOr(2, 0)};
             BlockPos at = origin.offset(pos[0], pos[1], pos[2]);
             BlockState wanted = palette.get(block.getIntOr("state", 0));
+            if (switched.contains(at)) {
+                wanted = wanted.is(Blocks.LIGHT)
+                        ? Blocks.AIR.defaultBlockState()
+                        : wanted.setValue(TextureProperties.ACTIVE, false);
+            }
             if (pos[1] + piece.offset().getY() >= 1 && !level.getBlockState(at).equals(wanted)) {
                 if (wrong++ == 0) {
                     first = at.toShortString() + " is " + level.getBlockState(at) + ", the file has " + wanted;

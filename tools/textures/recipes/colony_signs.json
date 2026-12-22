@@ -3683,6 +3683,466 @@
      ]
     }
    ]
+  },
+  "block/colony/sign/tile_55": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "steel.1"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "steel.1",
+      "b": "brass.3",
+      "i": "steel.0",
+      "k": "sodium.2",
+      "s": "steel.0"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "biiiiiiiiiiiiiii",
+      "bipppppppppppppp",
+      "bipppppppppppppp",
+      "bippppppppkkkkpp",
+      "bippppppppkssskp",
+      "bippppppppksppks",
+      "bippppppppkkkkps",
+      "bippppppppkssssp",
+      "bippppppppkspppp",
+      "bippppppppkspppp",
+      "bipppppppppspppp",
+      "bipppppppppppppp",
+      "bipppppppppppppp",
+      "biiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "steel.0"
+     ],
+     "density": 0.012,
+     "seed": 3655
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3555,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_55_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_55"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "..........gggg..",
+      "..........g...g.",
+      "..........g...g.",
+      "..........gggg..",
+      "..........g.....",
+      "..........g.....",
+      "..........g.....",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_56": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "steel.1"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "steel.1",
+      "b": "brass.3",
+      "i": "steel.0",
+      "k": "sodium.2",
+      "s": "steel.0"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "kkkkpppkkkpppkkk",
+      "kssskpkpsskpkpss",
+      "ksppksksppkskspp",
+      "kkkkpsksppkspkkk",
+      "ksksspksppksppss",
+      "kspkppksppkspppp",
+      "ksppkppkkkpskkkk",
+      "pspppsppsssppsss",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "steel.0"
+     ],
+     "density": 0.012,
+     "seed": 3656
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3556,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_56_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_56"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "gggg...ggg...ggg",
+      "g...g.g...g.g...",
+      "g...g.g...g.g...",
+      "gggg..g...g..ggg",
+      "g.g...g...g.....",
+      "g..g..g...g.....",
+      "g...g..ggg..gggg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_57": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "steel.1"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "steel.1",
+      "b": "brass.3",
+      "i": "steel.0",
+      "k": "sodium.2",
+      "s": "steel.0"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "kpkkkkppkkkkkpkk",
+      "sskssskpksssssks",
+      "ppksppksksppppks",
+      "ppkkkkpskkkkppkk",
+      "kpksssspksssspks",
+      "ksksppppksppppks",
+      "psksppppkkkkkpks",
+      "sppspppppsssssps",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "steel.0"
+     ],
+     "density": 0.012,
+     "seed": 3657
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3557,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_57_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_57"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "g.gggg..ggggg.gg",
+      "..g...g.g.....g.",
+      "..g...g.g.....g.",
+      "..gggg..gggg..gg",
+      "g.g.....g.....g.",
+      "g.g.....g.....g.",
+      "..g.....ggggg.g.",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_58": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "steel.1"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "steel.1",
+      "b": "brass.3",
+      "i": "steel.0",
+      "k": "sodium.2",
+      "s": "steel.0"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiii",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "kkpppkkkppkkkkkp",
+      "sskpppkssppsksss",
+      "ppksppksppppkspp",
+      "kkpsppksppppkspp",
+      "ksspppksppppkspp",
+      "pkppppksppppkspp",
+      "ppkppkkkppppkspp",
+      "pppsppsssppppspp",
+      "pppppppppppppppp",
+      "pppppppppppppppp",
+      "iiiiiiiiiiiiiiii",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "steel.0"
+     ],
+     "density": 0.012,
+     "seed": 3658
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3558,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_58_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_58"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "gg...ggg..ggggg.",
+      "..g...g.....g...",
+      "..g...g.....g...",
+      "gg....g.....g...",
+      "g.....g.....g...",
+      ".g....g.....g...",
+      "..g..ggg....g...",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_59": {
+   "kind": "opaque",
+   "layers": [
+    {
+     "op": "fill",
+     "colour": "steel.1"
+    },
+    {
+     "op": "pixels",
+     "legend": {
+      "p": "steel.1",
+      "b": "brass.3",
+      "i": "steel.0",
+      "k": "sodium.2",
+      "s": "steel.0"
+     },
+     "rows": [
+      "bbbbbbbbbbbbbbbb",
+      "iiiiiiiiiiiiiiib",
+      "ppppppppppppppib",
+      "ppppppppppppppib",
+      "kpppkpppppppppib",
+      "ksppksppppppppib",
+      "pkpkpsppppppppib",
+      "ppkpspppppppppib",
+      "ppksppppppppppib",
+      "ppksppppppppppib",
+      "ppksppppppppppib",
+      "pppsppppppppppib",
+      "ppppppppppppppib",
+      "ppppppppppppppib",
+      "iiiiiiiiiiiiiiib",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    },
+    {
+     "op": "speckle",
+     "colours": [
+      "steel.0"
+     ],
+     "density": 0.012,
+     "seed": 3659
+    },
+    {
+     "op": "grime",
+     "colours": [
+      "dust.2",
+      "rust.2"
+     ],
+     "density": 0.12,
+     "seed": 3559,
+     "rect": [
+      0,
+      12,
+      16,
+      4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_59_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_59"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "g...g...........",
+      "g...g...........",
+      ".g.g............",
+      "..g.............",
+      "..g.............",
+      "..g.............",
+      "..g.............",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
   }
  }
 }

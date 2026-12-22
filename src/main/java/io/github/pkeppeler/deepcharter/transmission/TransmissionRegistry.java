@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.transmission;
 
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
-import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -24,8 +23,6 @@ public final class TransmissionRegistry {
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> Transmissions.deliverOnLogin(server, handler.getPlayer()));
         CharterEvents.FOUNDED.register(TransmissionTriggers::onFounded);
-        TerminalEvents.REPAIRED.register(
-                (server, type, charter, player) -> TransmissionTriggers.onRepaired(server, type, charter));
         CharterEvents.REVIVED.register((server, charter, director) ->
                 Transmissions.deliver(server, TransmissionData.get(server), charter.id()));
         CharterEvents.JOINED.register((server, charter, player) ->
@@ -33,6 +30,7 @@ public final class TransmissionRegistry {
         CharterEvents.LEFT.register((server, charter, player) ->
                 Transmissions.forget(server, TransmissionData.get(server), charter.id(), player));
         BreachEvents.CROSSED.register(TransmissionTriggers::onCrossed);
+        TransmissionTriggers.init();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % TransmissionTuning.DEFAULT.zonePollTicks() == 0) {
                 TransmissionTriggers.pollZones(server);

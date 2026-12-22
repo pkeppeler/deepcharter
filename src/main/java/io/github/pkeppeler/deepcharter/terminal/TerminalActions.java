@@ -7,7 +7,7 @@ import java.util.Set;
 import net.minecraft.resources.Identifier;
 
 /**
- * The actions of each terminal type. They run only on a repaired terminal; parts go in through its {@link RepairMenu}.
+ * The actions of each terminal type. They run only on an online terminal.
  */
 public final class TerminalActions {
     private static final Map<TerminalType, Map<Identifier, TerminalAction>> ACTIONS = new HashMap<>();

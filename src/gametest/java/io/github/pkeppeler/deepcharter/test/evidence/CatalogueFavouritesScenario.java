@@ -14,7 +14,7 @@ import net.minecraft.world.item.Item;
 
 /**
  * Evidence scenario "m2-catalogue-favourites" for #1266 (c): the favourites row empty, with its hint ({@code
- * favourites-empty}); A on the servo unit stars it ({@code favourites-key}); its recipe shows a full star, and a click
+ * favourites-empty}); A on the pump motor stars it ({@code favourites-key}); its recipe shows a full star, and a click
  * on it takes the star off and the hint comes back ({@code favourites-unstarred}); a second click stars it again
  * ({@code favourites-star}).
  */
@@ -31,7 +31,7 @@ public class CatalogueFavouritesScenario extends EvidenceScenario {
     @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            CataloguePanel panel = CatalogueScene.teachServoRecipe(context, singleplayer);
+            CataloguePanel panel = CatalogueScene.teachMotorRecipe(context, singleplayer);
             unstarAll(context);
             context.waitTicks(TOAST_TICKS);
             ClientChecks.withHudHidden(context, () -> record(context, panel));

@@ -25,12 +25,11 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -39,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -87,8 +87,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #70: hull repair, the shop, and every item the shop sells.
  *
- * <p>The repair state is one per world, so a test that needs a working repair station swaps in a fresh {@link RepairState} with
- * the whole chain repaired for its own duration ({@link #withStation}), and does all its work inside its first tick.
+ * <p>The town's power is one per world, so a test that needs a working repair station swaps in a powered {@link
+ * TownPower} for its own duration ({@link #withStation}), and does all its work inside its first tick.
  */
 public class RepairStationTest {
     /** The prices after issue 210 (see EconomyAffordabilityTest for why), written out so that the code cannot move them. */
@@ -121,19 +121,7 @@ public class RepairStationTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        RepairState fresh = new RepairState();
-        WorldData.with(server, RepairState.TYPE, fresh, () -> {
-            for (TerminalType type : List.of(
-                    TerminalTypes.FUEL_PUMP,
-                    TerminalTypes.ORE_PROCESSOR,
-                    TerminalTypes.UPGRADE_TERMINAL,
-                    TerminalTypes.REPAIR_STATION)) {
-                for (var part : type.parts()) {
-                    fresh.insert(type, part).ifPresent(refusal -> {
-                        throw helper.assertionException("repairing %s: %s", type.id(), refusal);
-                    });
-                }
-            }
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
             BlockPos relative = new BlockPos(0, 1, 0);
             helper.setBlock(relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
             BlockPos pos = helper.absolutePos(relative);

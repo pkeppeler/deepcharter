@@ -9,23 +9,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 
 /**
- * The parts that repair the four colony terminals, crafted from iron, copper and redstone (recipes in
- * {@code data/deepcharter/recipe}). A terminal takes two or three, and each part belongs to one terminal.
+ * The parts that once repaired the colony terminals and are still ingredients of an outpost kit or light tower
+ * (recipes in {@code data/deepcharter/recipe}).
  */
 public final class TerminalParts {
     public static final Item PUMP_MOTOR = part("pump_motor");
     public static final Item FUEL_VALVE = part("fuel_valve");
-
-    public static final Item SMELTER_COIL = part("smelter_coil");
-    public static final Item CRUSHER_GEAR = part("crusher_gear");
     public static final Item ORE_FEEDER = part("ore_feeder");
-
-    public static final Item UPGRADE_BOARD = part("upgrade_board");
-    public static final Item SOCKET_ARRAY = part("socket_array");
-
-    public static final Item WELDING_ARM = part("welding_arm");
-    public static final Item SERVO_UNIT = part("servo_unit");
-    public static final Item REPAIR_CIRCUIT = part("repair_circuit");
 
     private TerminalParts() {}
 

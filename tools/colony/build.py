@@ -96,6 +96,10 @@ def outputs() -> dict[Path, bytes]:
                                                 "roads": town.ROADS,
                                                 "dig_yard": {"from": list(town.DIG_YARD[:2]), "to": list(town.DIG_YARD[2:])},
                                                 "doors": [door.json() for door in built.doors],
+                                                "power": {"breaker": list(town.BREAKER), "fuse_rack": list(town.FUSE_RACK),
+                                                          "glow_level": town.GLOW_LEVEL,
+                                                          "lights": [{"at": list(pos), "block": name}
+                                                                     for pos, name in town.lights(built)]},
                                                 "rooms": [{"piece": path, "from": list(low), "to": list(high), "dark": dark}
                                                           for path, low, high, dark in built.rooms()]})
     return files

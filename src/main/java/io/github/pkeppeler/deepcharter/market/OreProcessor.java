@@ -40,7 +40,8 @@ import net.minecraft.world.level.Level;
 /**
  * The actions of the ore processor terminal: two sales of ore at {@link OutpostRates#orePrice} ({@link OreType#value()} at the colony, less at depth), the withdrawal of ore from a pod's cargo into the pack
  * (for the units that ask for ore, #536), and the two uses of spoil: the fuse into slag brick and the press into salvage crates. A sale is all or nothing: the account is credited first, and the ore is taken once the
- * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter and the repair state.
+ * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already
+ * checked the player's range, the charter and the town's power.
  */
 public final class OreProcessor {
     /**

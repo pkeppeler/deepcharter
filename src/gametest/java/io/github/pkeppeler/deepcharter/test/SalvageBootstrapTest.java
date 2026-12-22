@@ -7,19 +7,16 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -29,7 +26,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -65,8 +61,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for the bootstrap of #245 (art direction section 11): the colony's salvage crates lie within the yard radius and not
  * beyond it, fungal stalks grow only on the floors of craters and in caves, and a new player reaches the first crafting goals (tools, a
- * light, the first terminal repair) with the real recipes, starting from nothing but what crates and stalks drop. The surface runs in
- * the surface band of {@code deepcharter:campaign_sample}, the test pack's copy of the shipped overworld (see {@link SurfaceTerrainTest}).
+ * light), then the town's power, with the real recipes, starting from nothing but what crates and stalks drop. The
+ * surface runs in the surface band of {@code deepcharter:campaign_sample}, the test pack's copy of the shipped
+ * overworld (see {@link SurfaceTerrainTest}).
  */
 public class SalvageBootstrapTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SalvageBootstrapTest.class);
@@ -104,37 +101,13 @@ public class SalvageBootstrapTest {
     private static final int PATCH_COLUMNS = 74;
     /** A plains block's top is no lower than 61 (ground 64 less the rolling plains' 2.6), so a stalk's base this low or lower is a crater's. */
     private static final int HIGHEST_STALK_BASE = 60;
-    /** How many crates a new player must break to reach the first goals, and the whole repair chain. */
+    /** How many crates a new player must break to reach the first goals. */
     private static final int CRATES_FOR_FIRST_GOALS = 12;
 
-    private static final int CRATES_FOR_ALL_REPAIRS = 60;
-    /** The iron of the first goals: the pump motor takes 3, the fuel valve 1 and the lantern 1 (nine nuggets from an ingot); copper: 2 and 2. */
+    /** The scrap iron and copper the first goals melt: the lantern takes an ingot of iron (nine nuggets). */
     private static final int IRON_FOR_FIRST_GOALS = 5;
 
     private static final int COPPER_FOR_FIRST_GOALS = 4;
-
-    /** The grids of the ten terminal parts (data/deepcharter/recipe), two rows of three. */
-    private static final Map<String, String[]> PART_GRIDS = Map.of(
-            "pump_motor",
-            new String[] {"III", "CRC"},
-            "fuel_valve",
-            new String[] {"CIC", " R "},
-            "smelter_coil",
-            new String[] {"CCC", "RIR"},
-            "crusher_gear",
-            new String[] {"ICI", "III"},
-            "ore_feeder",
-            new String[] {"IRI", "CCC"},
-            "upgrade_board",
-            new String[] {"RCR", "CRC"},
-            "socket_array",
-            new String[] {"ICI", "ICI"},
-            "welding_arm",
-            new String[] {"IIC", "RI "},
-            "servo_unit",
-            new String[] {"CRC", "III"},
-            "repair_circuit",
-            new String[] {"RRR", "CIC"});
 
     /** What a wooden block burns for: the game's cooking time for wood blocks, 1.5 items to a smelt. */
     private static final int WOOD_BURN_TICKS = 300;
@@ -232,21 +205,6 @@ public class SalvageBootstrapTest {
                 throw helper.assertionException(
                         "the yard holds %s crates beyond the colony pad, expected at least %s",
                         beyondThePad.size(), CRATES_BEYOND_THE_PAD / 2);
-            }
-            // #1945: the yard and six players' lots hold what a group crafts before its first dig.
-            int group = SalvageLotsTest.groupCrates(level);
-            int lots = SalvageLotsTest.GROUP * SurfaceTuning.DEFAULT.lotCrates();
-            LOGGER.info(
-                    "[salvage] {} players' lots hold {} crates; with the yard's {}, {} against the group's {} (9 starts in 10)",
-                    SalvageLotsTest.GROUP,
-                    lots,
-                    crates.size(),
-                    crates.size() + lots,
-                    group);
-            if (crates.size() + lots < group) {
-                throw helper.assertionException(
-                        "the yard's %s crates and %s in lots fall short of the %s six players need",
-                        crates.size(), lots, group);
             }
             if (nearestOutside > 0) {
                 throw helper.assertionException(
@@ -477,25 +435,6 @@ public class SalvageBootstrapTest {
             return result;
         }
 
-        /** Crafts a terminal part from the grid the handbook's recipe shows: I iron, C copper, R redstone. */
-        void craftPart(GameTestHelper helper, String part) {
-            String[] rows = Objects.requireNonNull(PART_GRIDS.get(part), () -> "no grid for " + part);
-            List<Item> cells = new ArrayList<>();
-            for (String row : rows) {
-                for (int column = 0; column < row.length(); column++) {
-                    char cell = row.charAt(column);
-                    cells.add(
-                            cell == 'I'
-                                    ? Items.IRON_INGOT
-                                    : cell == 'C' ? Items.COPPER_INGOT : cell == 'R' ? Items.REDSTONE : Items.AIR);
-                }
-            }
-            ItemStack made = craft(helper, "the " + part, 3, 2, cells.toArray(Item[]::new));
-            if (made.getItem() != item(part)) {
-                throw helper.assertionException("the grid of %s made %s", part, made);
-            }
-        }
-
         /** Melts one item in a furnace; the fuel burns from the bag, and the furnace is a real recipe lookup and a real fuel value. */
         void smelt(GameTestHelper helper, String forWhat, Item what, int times) {
             SingleRecipeInput input = new SingleRecipeInput(new ItemStack(what));
@@ -524,16 +463,17 @@ public class SalvageBootstrapTest {
     /**
      * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three stalks, some regolith
      * rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from its real loot table, a fixed seed). They craft
-     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch, a lantern, and the two
-     * parts of the fuel pump, then put the parts in the real terminal. The handbook's chapter 1 completes on the way, and so does the
-     * first repair. Nothing in the bag comes from a vanilla tree or ore.
+     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
+     * a lantern. Then the gate fuse goes in. The handbook's chapter 1 completes on the way, and so does the fuse's
+     * chapter. Nothing in the bag comes from a vanilla tree or ore.
      */
     @GameTest(maxTicks = 200)
     public void aNewPlayerReachesTheFirstCraftingGoalsFromSalvageAndStalksAlone(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = helper.getLevel();
         WorldData.swap(server)
-                .with(RepairState.TYPE, new RepairState())
+                .with(TownPower.TYPE, new TownPower())
+                .with(TransmissionData.TYPE, new TransmissionData())
                 .with(HangarData.TYPE, new HangarData())
                 .run(() -> {
                     MockPlayer mock = MockPlayers.join(helper, "Salvager");
@@ -664,58 +604,18 @@ public class SalvageBootstrapTest {
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper, server, "a lantern from a stalk and iron", List.of(player), done);
 
-                        // The first terminal: its parts from the real recipes, in the real terminal.
-                        bag.craftPart(helper, "pump_motor");
-                        bag.craftPart(helper, "fuel_valve");
-                        BlockPos terminal = helper.absolutePos(new BlockPos(0, 1, 0));
-                        HandbookChaptersOneToFiveTest.stand(helper, mock, terminal);
-                        TerminalBlock.place(
-                                helper.getLevel(),
-                                terminal,
-                                TerminalTypes.FUEL_PUMP.block().defaultBlockState(),
-                                3);
-                        for (Item part : TerminalTypes.FUEL_PUMP.parts()) {
-                            bag.take(part, 1, helper, "the fuel pump");
-                            player.getInventory().add(new ItemStack(part));
-                            HandbookChaptersOneToFiveTest.expectDone(
-                                    helper,
-                                    TerminalParts.insert(player, terminal, part),
-                                    "putting " + part + " into the fuel pump");
+                        // The town's power: the gate fuse costs nothing, and putting it in is chapter 2.
+                        if (!Terminals.powerOn(player)) {
+                            throw helper.assertionException("the power should go on");
                         }
-                        done.add(HandbookChaptersOneToFiveTest.directive("back_online", "repair_fuel_pump"));
+                        done.add(HandbookChaptersOneToFiveTest.directive("back_online", "power_town"));
                         HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "the first terminal", List.of(player), done);
+                                helper, server, "the gate fuse", List.of(player), done);
                         helper.succeed();
                     } finally {
                         mock.leave();
                     }
                 });
-    }
-
-    /**
-     * Every terminal's parts can be made from crates alone: the whole repair chain, not only the first terminal, is within reach of the
-     * {@value #CRATES_FOR_ALL_REPAIRS} crates of a bag, so no ore is needed at the surface.
-     */
-    @GameTest(maxTicks = 200)
-    public void theWholeRepairChainIsWithinReachOfTheCratesAlone(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Bag bag = new Bag(level);
-        for (int crate = 0; crate < CRATES_FOR_ALL_REPAIRS; crate++) {
-            drops(level, block("salvage_crate"), crate + 1).forEach(bag::add);
-        }
-        LOGGER.info("[salvage] {} crates hold {}", CRATES_FOR_ALL_REPAIRS, bag.held);
-        bag.smelt(helper, "melting scrap iron", item("scrap_iron"), bag.count(item("scrap_iron")));
-        bag.smelt(helper, "melting scrap copper", item("scrap_copper"), bag.count(item("scrap_copper")));
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            for (Item part : type.parts()) {
-                bag.craftPart(helper, BuiltInRegistries.ITEM.getKey(part).getPath());
-            }
-        }
-        helper.succeed();
     }
 
     private static void requireTagged(GameTestHelper helper, ItemStack stack, TagKey<Item> tag, String what) {

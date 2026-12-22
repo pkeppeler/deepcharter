@@ -21,15 +21,19 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
  * Keeps each terminal block's {@link TextureProperties#ACTIVE} equal to whether its type is online, so the lit screen shows on a
- * working terminal and the dark one on a broken one (lore: by morning every terminal was dark except the contract terminal).
+ * working terminal and the dark one on a dead one (lore: by morning every terminal was dark except the contract
+ * terminal).
  *
- * <p>A terminal is set right when it is placed ({@link TerminalBlock}), at every loaded terminal of a type when the type is
- * repaired, and when its chunk loads, which mends a world saved before the state existed and a terminal that was unloaded when
- * its type was repaired. It is purely a look: nothing reads it to decide what a terminal does. These are gameplay and load paths,
- * so unreadable repair data leaves the block as it is and never throws.
+ * <p>A terminal is set right when it is placed ({@link TerminalBlock}), at every loaded terminal when the power goes
+ * on, and when its chunk loads, which mends a world saved before the state existed and a terminal that was unloaded
+ * when the power went on. It is purely a look: nothing reads it to decide what a terminal does. These are gameplay and
+ * load paths, so unreadable power data leaves the block as it is and never throws.
  */
 public final class TerminalActivity {
-    /** The terminal block entities in loaded chunks of every level, so a repair reaches each of them. Server thread only. */
+    /**
+     * The terminal block entities in loaded chunks of every level, so the power reaches each of them. Server thread
+     * only.
+     */
     private static final Set<TerminalBlockEntity> LOADED = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private TerminalActivity() {}
@@ -47,7 +51,7 @@ public final class TerminalActivity {
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> LOADED.clear());
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> syncLoaded(type));
+        TerminalEvents.POWERED.register((server, player) -> syncLoaded());
     }
 
     /**
@@ -70,10 +74,10 @@ public final class TerminalActivity {
         }
     }
 
-    /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal of {@code type}, wherever it stands. */
-    static void syncLoaded(TerminalType type) {
+    /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal, wherever it stands. */
+    static void syncLoaded() {
         for (TerminalBlockEntity terminal : List.copyOf(LOADED)) {
-            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level && terminal.type() == type) {
+            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level) {
                 sync(level, terminal.getBlockPos());
             }
         }
@@ -127,17 +131,17 @@ public final class TerminalActivity {
 
     /**
      * {@code state} with {@link TextureProperties#ACTIVE} set to whether its type is online; {@code state} itself when it is
-     * already right, is no terminal, or its repair data is unreadable.
+     * already right, is no terminal, or its power data is unreadable.
      */
     static BlockState corrected(MinecraftServer server, BlockState state) {
         Optional<TerminalType> type = TerminalTypes.of(state.getBlock());
         if (type.isEmpty()) {
             return state;
         }
-        RepairState repairs = RepairState.get(server);
-        if (type.get().needsRepair() && !repairs.isReadable()) {
+        if (type.get().needsPower() && !TownPower.get(server).isReadable()) {
             return state;
         }
-        return state.setValue(TextureProperties.ACTIVE, repairs.online(type.get()));
+        boolean online = !type.get().needsPower() || TownPower.get(server).powered();
+        return state.setValue(TextureProperties.ACTIVE, online);
     }
 }

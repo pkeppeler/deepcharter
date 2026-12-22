@@ -7,6 +7,7 @@ public final class ColonyRegistry {
     public static void register() {
         ColonyBlocks.register();
         ColonyKit.register();
+        TownFuse.register();
         ColonyRations.register();
     }
 }

@@ -194,3 +194,7 @@ deepcharter:wax_cylinder
 deepcharter:welding_arm
 deepcharter:winding_wheel
 deepcharter:window_glass
+deepcharter:breaker
+deepcharter:fuse
+deepcharter:fuse_rack
+deepcharter:lume_band

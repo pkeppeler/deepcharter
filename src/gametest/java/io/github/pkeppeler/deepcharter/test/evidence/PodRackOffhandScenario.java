@@ -8,18 +8,16 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -72,11 +70,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
                 BlockPos at = player.blockPosition().relative(Direction.EAST, 2);
                 server.overworld()
                         .setBlock(at, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
-                RepairState state = RepairState.get(server);
-                // The processor comes online once the fuel pump before it is repaired too.
-                for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
-                    type.parts().forEach(part -> state.insert(type, part));
-                }
+                TownPowers.switchOn(server);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
                 pod.setPos(player.position().add(0, 0, 4));
                 player.level().addFreshEntity(pod);
@@ -137,7 +131,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
         }
     }
 
-    /** Holds still for a few frames, with the toasts the repairs raise cleared so none covers the screen. */
+    /** Holds still for a few frames, with the toasts the power raises cleared so none covers the screen. */
     private void hold(ClientGameTestContext context) {
         for (int i = 0; i < HOLD_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME);

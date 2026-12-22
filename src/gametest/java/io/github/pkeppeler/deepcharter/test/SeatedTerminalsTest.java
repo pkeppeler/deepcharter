@@ -15,8 +15,6 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.SeatedTerminalPayload;
 import io.github.pkeppeler.deepcharter.terminal.SeatedTerminals;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -28,8 +26,10 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
@@ -63,18 +63,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #1447: a seated pilot opens the terminal in reach that they face, through the seat
  * payload, and the terminal's reach is measured from the pod's box for anyone seated in a pod. Every case
- * acts inside its first tick, because the repair state it swaps in lives only for that tick.
+ * acts inside its first tick, because the power it swaps in lives only for that tick.
  *
  * <p>A case that asks the server to pick a terminal has a batch of its own: the pick reads every terminal round the
  * pod, and a neighbour's in the same batch stands within reach of it.
  */
 public class SeatedTerminalsTest {
     private static final double REACH = TerminalTuning.DEFAULT.maxDistance();
-    private static final List<TerminalType> COLONY = List.of(
-            TerminalTypes.FUEL_PUMP,
-            TerminalTypes.ORE_PROCESSOR,
-            TerminalTypes.UPGRADE_TERMINAL,
-            TerminalTypes.REPAIR_STATION);
     /**
      * Every case's structure: a 14 by 14 stone floor with 6 rows of air above it, so a terminal stands past the pod's
      * on-foot reach with no barrier wall between them. The runner clears all of it, unlike blocks set past an 8 by 8
@@ -107,13 +102,9 @@ public class SeatedTerminalsTest {
         TerminalEvents.REFUSED.register((player, refusal) -> REFUSED.add(new Refused(player.getUUID(), refusal)));
     }
 
-    /** Runs {@code body} with the first {@code repaired} colony terminals repaired, then restores the world's. */
-    private static void withRepaired(GameTestHelper helper, int repaired, Runnable body) {
-        RepairState fresh = new RepairState();
-        for (TerminalType type : COLONY.subList(0, repaired)) {
-            type.parts().forEach(part -> fresh.insert(type, part));
-        }
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, fresh, body);
+    /** Runs {@code body} with the town's power on, then restores the world's. */
+    private static void withPower(GameTestHelper helper, Runnable body) {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), body);
     }
 
     /** Places a whole terminal (both halves) of {@code type} at {@code relative} and returns its lower half. */
@@ -222,9 +213,8 @@ public class SeatedTerminalsTest {
 
     /**
      * The pump stands past the pilot's on-foot reach but within the pod's, the processor beside it and the repair
-     * station, still unrepaired, behind: each opens from the seat when faced, the station as its repair menu, and that
-     * menu holds while the pod is in reach and closes leaving the pilot seated. Caught: a seat request that opens
-     * nothing, a reach that stays measured from the eyes, a pick that ignores the look, and a close that dismounts.
+     * station behind: each opens from the seat when faced and leaves the pilot seated. Caught: a seat request that
+     * opens nothing, a reach that stays measured from the eyes, and a pick that ignores the look.
      */
     @GameTest(environment = "deepcharter-test:seated_terminals_open", structure = GROUND)
     public void aSeatedPilotOpensTheTerminalTheyFaceInReach(GameTestHelper helper) {
@@ -234,7 +224,7 @@ public class SeatedTerminalsTest {
         MockPlayer pilot = charterMember(helper, "pilot");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, 2, () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 ServerPlayer player = pilot.player();
                 expect(
@@ -246,29 +236,7 @@ public class SeatedTerminalsTest {
                 opensFacing(helper, pilot, pump, TerminalTypes.FUEL_PUMP);
                 opensFacing(helper, pilot, processor, TerminalTypes.ORE_PROCESSOR);
                 opensFacing(helper, pilot, station, TerminalTypes.REPAIR_STATION);
-                expect(
-                        helper,
-                        player.containerMenu instanceof RepairMenu menu
-                                && menu.type() == TerminalTypes.REPAIR_STATION
-                                && menu.stillValid(player),
-                        "the unrepaired station should hold its repair menu open, got %s",
-                        player.containerMenu);
-
-                player.closeContainer();
-                expect(
-                        helper,
-                        player.getVehicle() == pod,
-                        "closing the repair menu should leave the pilot seated, rides %s",
-                        player.getVehicle());
-
-                opensFacing(helper, pilot, station, TerminalTypes.REPAIR_STATION);
-                pod.setPos(pod.position().add(0, 0, REACH + 2));
-                pod.positionRider(player);
-                expect(
-                        helper,
-                        !player.containerMenu.stillValid(player),
-                        "the repair menu should close once the pod leaves reach of the station");
-                player.closeContainer();
+                expect(helper, player.getVehicle() == pod, "opening should leave the pilot seated");
             });
             // The mock reads what the server sent it on its own tick.
             helper.startSequence()
@@ -297,7 +265,7 @@ public class SeatedTerminalsTest {
         MockPlayer pilot = charterMember(helper, "far");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 ServerPlayer player = pilot.player();
                 face(player, pump);
@@ -335,7 +303,7 @@ public class SeatedTerminalsTest {
         MockPlayer pilot = outsider(helper, "outsider");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 ServerPlayer player = pilot.player();
                 Vec3 centre = Vec3.atCenterOf(pump);
                 pilot.teleportTo(helper.getLevel(), centre.add(-2, -player.getEyeHeight(), 0), 0, 0);
@@ -382,7 +350,7 @@ public class SeatedTerminalsTest {
         MockPlayer pilot = charterMember(helper, "apron");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, COLONY.size(), () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 for (BlockPos pos : List.of(pump, processor, station)) {
                     expect(
@@ -413,7 +381,7 @@ public class SeatedTerminalsTest {
         PodEntity pod = pod(helper);
         MinecraftServer server = helper.getLevel().getServer();
         try {
-            withRepaired(helper, 2, () -> {
+            withPower(helper, () -> {
                 ServerPlayer player = pilot.player();
                 CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
@@ -468,7 +436,7 @@ public class SeatedTerminalsTest {
         MockPlayer walker = charterMember(helper, "walker");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 ServerPlayer player = walker.player();
                 Vec3 centre = Vec3.atCenterOf(pump);
                 walker.teleportTo(helper.getLevel(), centre.add(-REACH, -player.getEyeHeight(), 0), 0, 0);
@@ -499,7 +467,7 @@ public class SeatedTerminalsTest {
         MockPlayer navigator = charterMember(helper, "navigator");
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, PARKED);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 board(helper, navigator, pod);
                 expect(
@@ -524,7 +492,7 @@ public class SeatedTerminalsTest {
         MockPlayer walker = charterMember(helper, "forger");
         Entity boat = helper.spawn(EntityTypes.OAK_BOAT, PARKED);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 ServerPlayer player = walker.player();
                 walker.teleportTo(helper.getLevel(), Vec3.atCenterOf(pump).add(-2, -player.getEyeHeight(), 0), 0, 0);
                 face(player, pump);
@@ -675,7 +643,7 @@ public class SeatedTerminalsTest {
         // 5.67 blocks short of the pump's middle on both axes: the box corner is 5.97 from it, the position 8.03.
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(12.5 - CORNER, 1, 12.5 - CORNER));
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 ServerPlayer player = pilot.player();
                 double box = Math.sqrt(pod.getBoundingBox().distanceToSqr(Vec3.atCenterOf(pump)));
@@ -717,7 +685,7 @@ public class SeatedTerminalsTest {
         MockPlayer pilot = charterMember(helper, "walled");
         PodEntity pod = pod(helper);
         try {
-            withRepaired(helper, 1, () -> {
+            withPower(helper, () -> {
                 board(helper, pilot, pod);
                 ServerPlayer player = pilot.player();
                 expect(helper, Terminals.inReach(player, pump), "the walled pump should be within reach of the pod");
@@ -773,7 +741,7 @@ public class SeatedTerminalsTest {
                             .isPresent()) {
                         throw failure(helper, "founding a charter for the new hire should succeed");
                     }
-                    withRepaired(helper, 1, () -> {
+                    withPower(helper, () -> {
                         board(helper, pilot, pod);
                         face(player, pump);
                         // What the client does with the use key from the seat: ask for a terminal, or use the pod.

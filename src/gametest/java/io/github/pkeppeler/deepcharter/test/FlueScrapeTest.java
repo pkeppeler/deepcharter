@@ -12,20 +12,18 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.FlueScrape;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
-import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
-import io.github.pkeppeler.deepcharter.test.support.Failures;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -45,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
  * nothing, the scrape takes its time and leaves the engine under the limit, and the pod then drills. A scrape is
  * refused for an engine that is not limp, and one cut short clears nothing.
  *
- * <p>The station needs a repaired chain, a world-global record swapped only for one tick ({@link WorldData}), so each
+ * <p>The station needs the town's power, a world-global record swapped only for one tick ({@link WorldData}), so each
  * test presses its buttons within one swap and then only watches the pod's own ticks, which read no such record.
  * Whether the pod is held reads it, so a later check swaps it in again for that tick ({@link #held}).
  */
@@ -58,12 +56,12 @@ public class FlueScrapeTest {
     /** How far past a radius the pilot or the pod is moved, so leaving does not hang on a rounding. */
     private static final double CLEAR_OF = 4;
 
-    /** A repaired station, the pilot standing in its reach on a charter that owns the pod parked over a stone floor. */
+    /** A powered station, the pilot standing in its reach on a charter that owns the pod parked over a stone floor. */
     private record Scene(BlockPos station, MockPlayer pilot, CharterId charter, PodEntity pod) {}
 
     /**
      * Builds the scene, the pod's soot at {@code soot} and the account at {@code account} dollars, and runs {@code
-     * presses}, the buttons pressed, while the station's chain is repaired.
+     * presses}, the buttons pressed, while the station is powered.
      */
     private static Scene withScene(
             GameTestHelper helper, String name, float soot, long account, Consumer<Scene> presses) {
@@ -88,36 +86,19 @@ public class FlueScrapeTest {
                 account == 0 || Charters.deposit(server, charter, account).isEmpty(),
                 "funding the account should succeed");
         Scene scene = new Scene(station, pilot, charter, pod);
-        whileRepaired(helper, () -> presses.accept(scene));
+        whilePowered(helper, () -> presses.accept(scene));
         return scene;
     }
 
-    /** Runs {@code body} with the repaired chain swapped in, then restores the level's own repair state. */
-    private static void whileRepaired(GameTestHelper helper, Runnable body) {
-        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired(helper), body);
+    /** Runs {@code body} with the town's power swapped on, then restores the level's own. */
+    private static void whilePowered(GameTestHelper helper, Runnable body) {
+        WorldData.with(helper.getLevel().getServer(), TownPower.TYPE, TownPowers.on(), body);
     }
 
-    /** A fresh repair state with the chain repaired up to the repair station. */
-    private static RepairState repaired(GameTestHelper helper) {
-        RepairState fresh = new RepairState();
-        for (TerminalType type : List.of(
-                TerminalTypes.FUEL_PUMP,
-                TerminalTypes.ORE_PROCESSOR,
-                TerminalTypes.UPGRADE_TERMINAL,
-                TerminalTypes.REPAIR_STATION)) {
-            for (var part : type.parts()) {
-                fresh.insert(type, part).ifPresent(refusal -> {
-                    throw Failures.failure(helper, "repairing %s: %s", type.id(), refusal);
-                });
-            }
-        }
-        return fresh;
-    }
-
-    /** Whether the pod is held at the colony, asked within this tick with the station repaired. */
+    /** Whether the pod is held at the colony, asked within this tick with the station powered. */
     private static boolean held(GameTestHelper helper, PodEntity pod) {
         boolean[] held = new boolean[1];
-        whileRepaired(helper, () -> held[0] = EngineSoot.launchRefused(pod));
+        whilePowered(helper, () -> held[0] = EngineSoot.launchRefused(pod));
         return held[0];
     }
 
@@ -282,7 +263,7 @@ public class FlueScrapeTest {
         FarChunks.awaitEntityTicking(helper, helper.getLevel(), BlockPos.containing(away), () -> ticking[0] = true);
         helper.startSequence()
                 .thenWaitUntil(() -> expect(helper, ticking[0], "the chunk the pod moves to should tick entities"))
-                .thenExecute(() -> whileRepaired(
+                .thenExecute(() -> whilePowered(
                         helper,
                         () -> expect(
                                 helper, press(scene, RepairStation.SCRAPE_FLUE).isEmpty(), "the scrape should start")))

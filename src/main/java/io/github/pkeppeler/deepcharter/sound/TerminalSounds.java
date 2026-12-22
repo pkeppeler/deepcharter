@@ -18,10 +18,10 @@ import net.minecraft.sounds.SoundSource;
  * <p>A pod that comes to rest with terminals in reach plays the confirm tone to everyone seated in it
  * ({@link TerminalEvents#IN_REACH}, #1880).
  *
- * <p>A terminal that comes online (its last part goes in) is heard by everyone near: the power-on and a rising chord, played in the
- * world where the repairing player stands, within reach of the terminal. The chord's file opens on as much quiet as the power-on's
- * click and hum-up, so the two start together and the chord follows. No chapter phrase plays over the chord
- * ({@link HymnMoments#holdPhrasesFor}).
+ * <p>The fuse going in is heard at the breaker: the power-on and a rising chord, played in the world where the player
+ * stands. The chord's file opens on as much quiet as the power-on's click and hum-up, so the two start together and the
+ * chord follows. No chapter phrase plays over the chord ({@link HymnMoments#holdPhrasesFor}). The slam and the lamps
+ * are {@code colony/TownLights}'s.
  */
 public final class TerminalSounds {
     private static final Map<Identifier, DeepSound> ACTIONS = Map.ofEntries(
@@ -49,7 +49,7 @@ public final class TerminalSounds {
         });
         TerminalEvents.IN_REACH.register(player -> SoundPackets.playTo(player, DeepSound.UI_CONFIRM));
         TerminalEvents.REFUSED.register((player, refusal) -> SoundPackets.playTo(player, DeepSound.UI_ERROR));
-        TerminalEvents.REPAIRED.register((server, type, charter, player) -> {
+        TerminalEvents.POWERED.register((server, player) -> {
             HymnMoments.holdPhrasesFor(server, SoundTuning.DEFAULT.terminalOnlineTicks());
             for (DeepSound sound : List.of(DeepSound.TERMINAL_POWER_ON, DeepSound.TERMINAL_ONLINE)) {
                 player.level()

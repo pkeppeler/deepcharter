@@ -3,11 +3,11 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import java.util.Map;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,9 +20,9 @@ import net.minecraft.world.entity.Entity;
  * mapped here to its transmission:
  *
  * <ul>
- *   <li>a charter founded: T01, then the repairs the world has fired ({@link Transmissions#replayTo});
- *   <li>a colony terminal repaired: T02 for the fuel pump, T03 for the ore processor, T04 for the upgrade terminal, T05 for any
- *       other;
+ *   <li>a charter founded: T01, then the power-on if the world has had it ({@link Transmissions#replayTo});
+ *   <li>the town lit after the fuse went in: T02, to every charter. It pays nothing: no cash comes before the first
+ *       dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
  *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
  * </ul>
@@ -31,11 +31,7 @@ import net.minecraft.world.entity.Entity;
  */
 public final class TransmissionTriggers {
     private static final Identifier FOUNDED = id("t01");
-    private static final Map<TerminalType, Identifier> REPAIRS = Map.of(
-            TerminalTypes.FUEL_PUMP, id("t02"),
-            TerminalTypes.ORE_PROCESSOR, id("t03"),
-            TerminalTypes.UPGRADE_TERMINAL, id("t04"));
-    private static final Identifier FURTHER_REPAIR = id("t05");
+    private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
 
@@ -43,16 +39,38 @@ public final class TransmissionTriggers {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 
-    /** A new charter is welcomed first, then sent the repairs the world fired before it existed, in order. */
+    /** A new charter is welcomed first, then sent the power-on if the world had it before the charter existed. */
     public static void onFounded(MinecraftServer server, Charter charter) {
         TransmissionData data = TransmissionData.get(server);
         Transmissions.fire(server, data, charter.id(), FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
 
-    /** A terminal repaired by {@code charter}: the transmission of that terminal. */
-    public static void onRepaired(MinecraftServer server, TerminalType type, Charter charter) {
-        Transmissions.fire(server, charter.id(), REPAIRS.getOrDefault(type, FURTHER_REPAIR));
+    /** Whether this server run has sent the power-on. A charter founded later has it from {@link #onFounded}. */
+    private static boolean toldPower;
+
+    static void init() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!toldPower) {
+                toldPower = pollPower(server);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> toldPower = false);
+    }
+
+    /**
+     * Sends every charter the power-on once the light has reached the far side of the town, so that Joy speaks of a
+     * town that is lit. It follows from the saved power, so a restart half way through the lighting still sends it, and
+     * a charter is sent it only once. False, sending nothing, before the town is lit.
+     */
+    // test-seam: TransmissionsTest polls with a power of its own
+    public static boolean pollPower(MinecraftServer server) {
+        if (!Charters.isReadable(server) || !TownLights.lit(server)) {
+            return false;
+        }
+        TransmissionData data = TransmissionData.get(server);
+        Charters.allOrThrow(server).forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
+        return true;
     }
 
     /** A descent fires the transmissions of the breach into the layer, and the climb out into the surface fires those of the surface. Another ascent fires nothing. */

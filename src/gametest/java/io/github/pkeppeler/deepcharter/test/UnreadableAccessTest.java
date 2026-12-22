@@ -64,10 +64,11 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The safe accessor {@link Versioned#readable}, and the attachment-backed features' tick, join and callback paths against
- * unreadable data. The SavedData-backed features (charters, handbook progress, notes, colony, work orders, serials, repair state,
- * transmissions, hangar, pod lights) and pod cargo have their own tests, listed in the PR. Serials are read by explicit purchases
- * only, and their refusals run the real paths: {@code UpgradeTerminalTest.unreadableSerialsRefuseBeforeTheSpend} (the upgrade
- * buy), {@code FoundingMoleHangarTest} (the hangar buy) and {@code ProspectorChassisTest} (the hangar restore).
+ * unreadable data. The SavedData-backed features (charters, handbook progress, notes, colony, work orders, serials,
+ * town power, transmissions, hangar, pod lights) and pod cargo have their own tests, listed in the PR. Serials are read
+ * by explicit purchases only, and their refusals run the real paths: {@code
+ * UpgradeTerminalTest.unreadableSerialsRefuseBeforeTheSpend} (the upgrade buy), {@code FoundingMoleHangarTest} (the
+ * hangar buy) and {@code ProspectorChassisTest} (the hangar restore).
  */
 public class UnreadableAccessTest {
     private static final Identifier ENTRY = Identifier.fromNamespaceAndPath("deepcharter_test", "an_entry");
