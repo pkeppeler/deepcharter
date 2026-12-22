@@ -42,7 +42,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class TownLights {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    /** The columns east of the layout's place a breaker or fuse box may stand, when something a player built is there. */
+    /**
+     * The columns east of the layout's place a breaker or fuse box may stand, when something a player built is there.
+     */
     private static final int ROOM_ALONG = 6;
 
     /** One switched block, in the world, and how far it is from the breaker. */
@@ -79,7 +81,8 @@ public final class TownLights {
     }
 
     /**
-     * How long the light takes to run from the breaker to the farthest block, in ticks. Zero before the colony is built.
+     * How long the light takes to run from the breaker to the farthest block, in ticks. Zero before the colony is
+     * built.
      */
     // test-seam: TownPowerTest waits it out
     public static int lightingTicks(MinecraftServer server) {
@@ -130,8 +133,8 @@ public final class TownLights {
     }
 
     /**
-     * Where {@code block} stands or can stand: at {@code wanted}, or east of it when something that cannot be replaced is
-     * there, as in a colony built before the breaker where a player has since built.
+     * Where {@code block} stands or can stand: at {@code wanted}, or east of it when something that cannot be replaced
+     * is there, as in a colony built before the breaker where a player has since built.
      */
     private static BlockPos standingPlace(ServerLevel level, BlockPos wanted, Block block, @Nullable BlockPos taken) {
         for (int east = 0; east < ROOM_ALONG; east++) {

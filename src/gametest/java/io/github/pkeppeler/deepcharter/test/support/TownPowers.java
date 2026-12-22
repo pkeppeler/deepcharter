@@ -6,8 +6,8 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * The town with its power on, for tests that need a working terminal: the state a world is in once the fuse is in and the
- * lighting is over. It fires no event, so nothing that listens for the fuse going in runs.
+ * The town with its power on, for tests that need a working terminal: the state a world is in once the fuse is in and
+ * the lighting is over. It fires no event, so nothing that listens for the fuse going in runs.
  */
 public final class TownPowers {
     private TownPowers() {}

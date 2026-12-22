@@ -33,8 +33,8 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #59 and #2198: a terminal with no power opens no screen, the fuse's power brings its online screen,
- * the server refuses an open request from too far, and a feature's own screen is updated in place by an action.
+ * Client GameTest for #59 and #2198: a terminal with no power opens no screen, the fuse's power brings its online
+ * screen, the server refuses an open request from too far, and a feature's own screen is updated in place by an action.
  */
 public class TerminalFrameworkClientTest implements FabricClientGameTest {
     private static final int FAR_BLOCKS = 20;

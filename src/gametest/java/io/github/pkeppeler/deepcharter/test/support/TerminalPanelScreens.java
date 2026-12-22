@@ -40,8 +40,8 @@ public final class TerminalPanelScreens {
     private TerminalPanelScreens() {}
 
     /**
-     * Waits until the first world's power directive has reached the client, then clears their slips, so none lands on a terminal
-     * still afterwards (#1390).
+     * Waits until the first world's power directive has reached the client, then clears their slips, so none lands on a
+     * terminal still afterwards (#1390).
      */
     public static void dismissSceneSlips(ClientGameTestContext context) {
         ClientWait.until(

@@ -149,7 +149,10 @@ public class FoundingMoleHangarTest {
                         .forEach(PodEntity::discard));
     }
 
-    /** Runs {@code body} with a fresh hangar record, a powered town (the console needs it) and fresh serials, and puts the world's own back after. */
+    /**
+     * Runs {@code body} with a fresh hangar record, a powered town (the console needs it) and fresh serials, and puts
+     * the world's own back after.
+     */
     static void withFreshWorld(GameTestHelper helper, Runnable body) {
         MinecraftServer server = server(helper);
         WorldData.swap(server)

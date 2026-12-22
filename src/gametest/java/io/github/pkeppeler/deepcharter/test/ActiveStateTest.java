@@ -45,7 +45,8 @@ import net.minecraft.world.phys.Vec3;
  * loaded terminal lights when the power goes on, and a reloaded chunk mends a stale one. Unreadable power data leaves
  * it as it is and never throws. A Company lamp gives full light lit and none dark.
  *
- * <p>A test that needs the power off or on swaps in its own {@link TownPower} through {@link WorldData#with} and does all its work in that one tick.
+ * <p>A test that needs the power off or on swaps in its own {@link TownPower} through {@link WorldData#with} and does
+ * all its work in that one tick.
  */
 public class ActiveStateTest {
     private static final TerminalType PUMP = TerminalTypes.FUEL_PUMP;

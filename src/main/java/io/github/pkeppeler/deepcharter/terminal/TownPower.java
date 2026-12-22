@@ -45,7 +45,10 @@ public final class TownPower extends SavedData {
                 .apply(instance, Body::new));
     }
 
-    /** The parts that repaired each terminal under version 1, by terminal: all of one set in means that one was repaired. */
+    /**
+     * The parts that repaired each terminal under version 1, by terminal: all of one set in means that one was
+     * repaired.
+     */
     private static final Map<String, Set<String>> OLD_REPAIRS = Map.of(
             "fuel_pump", Set.of("pump_motor", "fuel_valve"),
             "ore_processor", Set.of("smelter_coil", "crusher_gear", "ore_feeder"),
@@ -104,7 +107,10 @@ public final class TownPower extends SavedData {
         return state.versioned(body -> body);
     }
 
-    /** False (logged once) when the saved data is of a version this build cannot read. Gameplay code asks this and refuses, instead of calling what throws. */
+    /**
+     * False (logged once) when the saved data is of a version this build cannot read. Gameplay code asks this and
+     * refuses, instead of calling what throws.
+     */
     public boolean isReadable() {
         return state.isReadable();
     }

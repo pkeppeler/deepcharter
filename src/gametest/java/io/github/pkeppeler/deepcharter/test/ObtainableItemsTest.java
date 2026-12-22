@@ -165,9 +165,9 @@ import org.slf4j.LoggerFactory;
  * why, and every item a recipe of ours, a handbook step, a pod's tank or a terminal asks for is reached.
  *
  * <p>It also audits the layer order (#1856): the walk runs band by band, surface first, so each item is found first in
- * the shallowest band that yields it, and every cost the game asks for (the town's gate fuse, the hangar's Mole, a pod's
- * fuel, a handbook step, a restore's catalyst) must be paid from that band or one above it, unless {@link #DEEP_COSTS}
- * names it with why. A recipe's ingredients are checked for a source, not for a layer.
+ * the shallowest band that yields it, and every cost the game asks for (the town's gate fuse, the hangar's Mole, a
+ * pod's fuel, a handbook step, a restore's catalyst) must be paid from that band or one above it, unless {@link
+ * #DEEP_COSTS} names it with why. A recipe's ingredients are checked for a source, not for a layer.
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);

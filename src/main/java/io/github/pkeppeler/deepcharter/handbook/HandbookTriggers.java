@@ -47,7 +47,8 @@ import net.minecraft.world.level.Level;
  * that own the deed, so no feature calls the handbook.
  *
  * <ul>
- *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade terminal and a Mole bought at
+ *   <li>The fuse put in the breaker, a purchase at the pump, a sale at the processor, a purchase at the upgrade
+ *   terminal and a Mole bought at
  *       the hangar complete the directive of the player who did it, for the player's charter.</li>
  *   <li>The power is on for every charter at once, so a charter that began after that has no fuse to put in:
  *       {@link #creditPower} completes the power directive of every online player whose charter has not done it.</li>
@@ -178,9 +179,9 @@ public final class HandbookTriggers {
     }
 
     /**
-     * Completes, for {@code player}'s charter, the power directive when the town already has power. Public so that a test
-     * can credit one player, and not every player on the server, from a power state it installs for one tick. Does nothing
-     * while the saved power, charters or progress are unreadable.
+     * Completes, for {@code player}'s charter, the power directive when the town already has power. Public so that a
+     * test can credit one player, and not every player on the server, from a power state it installs for one tick. Does
+     * nothing while the saved power, charters or progress are unreadable.
      */
     public static void creditPower(MinecraftServer server, ServerPlayer player) {
         TownPower power = TownPower.get(server);

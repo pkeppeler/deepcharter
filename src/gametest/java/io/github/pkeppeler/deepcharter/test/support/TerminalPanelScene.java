@@ -23,8 +23,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The worlds the terminal panel (#246) is checked and shot in. The first has a charter with money, one working terminal of each kind round the
- * player, and a damaged pod parked among them with ore in its cargo. The second has no charter and a contract terminal. Used by the {@code terminal-panel} evidence scenario and by the client test that holds every
+ * The worlds the terminal panel (#246) is checked and shot in. The first has a charter with money, one working terminal
+ * of each kind round the player, and a damaged pod parked among them with ore in its cargo. The second has no charter
+ * and a contract terminal. Used by the {@code terminal-panel} evidence scenario and by the client test that holds every
  * screen inside the screen.
  */
 public final class TerminalPanelScene {

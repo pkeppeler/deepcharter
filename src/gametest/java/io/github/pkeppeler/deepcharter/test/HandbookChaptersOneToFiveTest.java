@@ -104,9 +104,9 @@ public class HandbookChaptersOneToFiveTest {
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
      * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
      * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
-     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}. Chapter
-     * 2's three repair steps became one, {@code power_town}, when one fuse replaced the repairs (#2198, ADR 0204): a
-     * world with the power on credits it to every charter.
+     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
+     * Chapter 2's three repair steps became one, {@code power_town}, when one fuse replaced the repairs (#2198, ADR
+     * 0204): a world with the power on credits it to every charter.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
@@ -997,8 +997,8 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * Runs {@code body} with the power on in the world, and puts the world's own back before it returns. Everything runs
-     * in the one tick, so no test running beside this one ever sees the swapped state.
+     * Runs {@code body} with the power on in the world, and puts the world's own back before it returns. Everything
+     * runs in the one tick, so no test running beside this one ever sees the swapped state.
      */
     private static void withThePowerOn(MinecraftServer server, Runnable body) {
         WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
@@ -1285,10 +1285,11 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * The server tick listener that {@code HandbookTriggers.init()} registers credits a charter founded after the fuse, on a tick
-     * that is a multiple of {@code triggerPollTicks}: the powered state is in place for that tick only, and nobody is credited before.
-     * The listener credits every online player, so the test runs in an environment of its own, in a batch of its own, with no other
-     * test's player online; and the swap is armed for the next poll tick only, so a timeout leaves it disarmed.
+     * The server tick listener that {@code HandbookTriggers.init()} registers credits a charter founded after the fuse,
+     * on a tick that is a multiple of {@code triggerPollTicks}: the powered state is in place for that tick only, and
+     * nobody is credited before. The listener credits every online player, so the test runs in an environment of its
+     * own, in a batch of its own, with no other test's player online; and the swap is armed for the next poll tick
+     * only, so a timeout leaves it disarmed.
      */
     @GameTest(maxTicks = 100, environment = ALONE)
     public void theServerTickListenerCreditsThePowerOnAPollTick(GameTestHelper helper) {

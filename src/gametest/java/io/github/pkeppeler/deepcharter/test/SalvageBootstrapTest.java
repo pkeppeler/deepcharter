@@ -62,8 +62,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for the bootstrap of #245 (art direction section 11): the colony's salvage crates lie within the yard radius and not
  * beyond it, fungal stalks grow only on the floors of craters and in caves, and a new player reaches the first crafting goals (tools, a
- * light), then the town's power, with the real recipes, starting from nothing but what crates and stalks drop. The surface runs in
- * the surface band of {@code deepcharter:campaign_sample}, the test pack's copy of the shipped overworld (see {@link SurfaceTerrainTest}).
+ * light), then the town's power, with the real recipes, starting from nothing but what crates and stalks drop. The
+ * surface runs in the surface band of {@code deepcharter:campaign_sample}, the test pack's copy of the shipped
+ * overworld (see {@link SurfaceTerrainTest}).
  */
 public class SalvageBootstrapTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SalvageBootstrapTest.class);
@@ -478,9 +479,9 @@ public class SalvageBootstrapTest {
     /**
      * The first crafting goals from salvage and stalks only. A new player has no tree, no ore and no tool: three stalks, some regolith
      * rock from the ground, and the drops of {@value #CRATES_FOR_FIRST_GOALS} crates (each from its real loot table, a fixed seed). They craft
-     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and a lantern. Then the
-     * gate fuse goes in. The handbook's chapter 1 completes on the way, and so does the fuse's chapter.
-     * Nothing in the bag comes from a vanilla tree or ore.
+     * with the game's real recipes: planks, sticks, a crafting table, the stone tools, a furnace, charcoal, a torch and
+     * a lantern. Then the gate fuse goes in. The handbook's chapter 1 completes on the way, and so does the fuse's
+     * chapter. Nothing in the bag comes from a vanilla tree or ore.
      */
     @GameTest(maxTicks = 200)
     public void aNewPlayerReachesTheFirstCraftingGoalsFromSalvageAndStalksAlone(GameTestHelper helper) {

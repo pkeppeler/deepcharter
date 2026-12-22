@@ -87,8 +87,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #70: hull repair, the shop, and every item the shop sells.
  *
- * <p>The repair state is one per world, so a test that needs a working repair station swaps in a fresh {@link TownPower} with
- * the whole chain repaired for its own duration ({@link #withStation}), and does all its work inside its first tick.
+ * <p>The town's power is one per world, so a test that needs a working repair station swaps in a powered {@link
+ * TownPower} for its own duration ({@link #withStation}), and does all its work inside its first tick.
  */
 public class RepairStationTest {
     /** The prices after issue 210 (see EconomyAffordabilityTest for why), written out so that the code cannot move them. */

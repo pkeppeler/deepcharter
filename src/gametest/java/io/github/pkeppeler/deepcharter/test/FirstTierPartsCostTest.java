@@ -293,9 +293,10 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * The crafting order from a fresh start: each of the six first units in {@link #ORDER}, then the hazard answers' metal, drawing crate after crate
-     * from the real loot table (1,500 starts). Every start gets there, and the whole set takes a share of the yard's crates that leaves the rest of the world its
-     * salvage. The hazard units take copper and redstone, which the crates give beyond the iron the rest ask for, and ore.
+     * The crafting order from a fresh start: each of the six first units in {@link #ORDER}, then the hazard answers'
+     * metal, drawing crate after crate from the real loot table (1,500 starts). Every start gets there, and the whole
+     * set takes a share of the yard's crates that leaves the rest of the world its salvage. The hazard units take
+     * copper and redstone, which the crates give beyond the iron the rest ask for, and ore.
      */
     @GameTest(maxTicks = 200)
     public void aNewPilotCraftsEveryUnitFromOneYardsCrates(GameTestHelper helper) {
@@ -343,7 +344,10 @@ public class FirstTierPartsCostTest {
         helper.succeed();
     }
 
-    /** The minutes of {@code crates} crates, the furnace for {@code unit}'s ingots and the bench. The walk to the yard is not counted: it is paid once for all of them. */
+    /**
+     * The minutes of {@code crates} crates, the furnace for {@code unit}'s ingots and the bench. The walk to the yard
+     * is not counted: it is paid once for all of them.
+     */
     private static double minutes(ServerLevel level, double crates, Needs unit) {
         return (BootstrapCost.crateSeconds(crates)
                         + unit.ingots() * BootstrapCost.smeltSeconds(level)

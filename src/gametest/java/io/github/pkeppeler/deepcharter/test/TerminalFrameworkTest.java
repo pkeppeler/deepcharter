@@ -58,11 +58,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for the terminal framework (#59): validated actions, the power a terminal needs, and the rest of the
- * terminal rules (access, unreadable data, unbreakable blocks, registration). What the fuse does is {@link TownPowerTest}.
+ * terminal rules (access, unreadable data, unbreakable blocks, registration). What the fuse does is {@link
+ * TownPowerTest}.
  *
  * <p>The power is one per world. A test that needs it off or on swaps in its own for its duration and puts the world's
- * back at the end. Each such test does all its work inside its first tick, so no two of them overlap. Test handlers live
- * on the test-only types of {@link TerminalTestTypes}, never on a colony terminal.
+ * back at the end. Each such test does all its work inside its first tick, so no two of them overlap. Test handlers
+ * live on the test-only types of {@link TerminalTestTypes}, never on a colony terminal.
  */
 public class TerminalFrameworkTest {
     private static final List<TerminalType> COLONY = List.of(

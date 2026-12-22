@@ -190,7 +190,8 @@ public class TransmissionsTest {
 
     /**
      * The data file says what the script's trigger lines say: T01 to T18, then the surface arrival, each with its sender, framing, trigger,
-     * bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05 announced the later repairs and went with them (#2198).
+     * bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05 announced the later repairs
+     * and went with them (#2198).
      */
     @GameTest
     public void theCatalogMatchesTheScriptsTriggerLines(GameTestHelper helper) {
@@ -628,7 +629,10 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
-    /** The whole path with the hooks: a charter founded through {@code Charters} is welcomed (T01), then sent the power-on the world has had. */
+    /**
+     * The whole path with the hooks: a charter founded through {@code Charters} is welcomed (T01), then sent the
+     * power-on the world has had.
+     */
     @GameTest
     public void foundingACharterSendsItThePowerOnTheWorldHasHad(GameTestHelper helper) {
         MinecraftServer server = server(helper);
@@ -1147,9 +1151,9 @@ public class TransmissionsTest {
     }
 
     /**
-     * The fuse's event of the script: T02 goes to the charter that put it in, with its bonus, and to every other charter
-     * with none. Called on the hook's handler, not the event, so no other feature's listener changes the shared world.
-     * T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
+     * The fuse's event of the script: T02 goes to the charter that put it in, with its bonus, and to every other
+     * charter with none. Called on the hook's handler, not the event, so no other feature's listener changes the shared
+     * world. T06 is the hangar's to fire as it issues a charter's first Mole ({@code FoundingMoleHangarTest}).
      */
     @GameTest
     public void thePowerOnGoesToEveryCharterAndPaysTheOneThatPutTheFuseIn(GameTestHelper helper) {

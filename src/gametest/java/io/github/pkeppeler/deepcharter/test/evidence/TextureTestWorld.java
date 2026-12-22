@@ -381,8 +381,9 @@ final class TextureTestWorld {
     }
 
     /**
-     * A small sealed room with three terminals against its south wall, facing north: the fuel pump and the ore processor
-     * with no power (their red standby lamps) and the contract terminal, lit; a Company rock each side; a pod lamp.
+     * A small sealed room with three terminals against its south wall, facing north: the fuel pump and the ore
+     * processor with no power (their red standby lamps) and the contract terminal, lit; a Company rock each side; a pod
+     * lamp.
      */
     void buildTerminalRoom() {
         serverDo(server -> {

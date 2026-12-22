@@ -20,11 +20,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The server-side API of terminals, and the one place a player's request reaches one. Every request is checked first, in
- * this order: the player is within reach ({@link #inReach}), the block is a terminal, the charter data
- * and (for a terminal that needs power) the power data are readable, the player is on a charter (for a charter-only
- * terminal), and the town has power. Unreadable saved data is refused as {@code STATE_UNREADABLE}, never thrown.
- * A refused request changes nothing, and the player is told why.
+ * The server-side API of terminals, and the one place a player's request reaches one. Every request is checked first,
+ * in this order: the player is within reach ({@link #inReach}), the block is a terminal, the charter data and (for a
+ * terminal that needs power) the power data are readable, the player is on a charter (for a charter-only terminal), and
+ * the town has power. Unreadable saved data is refused as {@code STATE_UNREADABLE}, never thrown. A refused request
+ * changes nothing, and the player is told why.
  * Call everything on the server thread.
  */
 public final class Terminals {
@@ -84,8 +84,8 @@ public final class Terminals {
     }
 
     /**
-     * Turns the town's power on, for every charter, as {@code player} putting the fuse in. False, changing nothing, when
-     * it is on already or the saved power is unreadable.
+     * Turns the town's power on, for every charter, as {@code player} putting the fuse in. False, changing nothing,
+     * when it is on already or the saved power is unreadable.
      */
     public static boolean powerOn(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();

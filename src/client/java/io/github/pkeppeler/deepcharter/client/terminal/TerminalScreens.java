@@ -19,7 +19,10 @@ public final class TerminalScreens {
 
     private TerminalScreens() {}
 
-    /** Sets the screen {@code type} opens once it has power. The view says which terminal, and what the server sent. Once per type. */
+    /**
+     * Sets the screen {@code type} opens once it has power. The view says which terminal, and what the server sent.
+     * Once per type.
+     */
     public static void register(TerminalType type, Function<TerminalView, ? extends Screen> online) {
         if (ONLINE.putIfAbsent(type, online) != null) {
             throw new IllegalArgumentException("terminal " + type.id() + " already has an online screen");
