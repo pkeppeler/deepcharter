@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import collections
 import datetime
+import enum
 import hashlib
 import json
 import os
@@ -39,6 +40,8 @@ ISSUE = re.compile(r"[1-9][0-9]*")
 REPO_SLUG = "pkeppeler/deepcharter"
 FEEDBACK_LABEL = "playtest-feedback"
 BUG_LABEL = "bug"
+SIGNOFF_LABEL = "needs-signoff"
+SIGNOFF_NOTE = "This note is from another player: what it adds needs the user's sign-off before anyone builds it."
 ISSUE_TITLE_MAX = 120
 ISSUE_BODY_MAX = 10000
 TAILSCALE = ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
@@ -56,6 +59,14 @@ class Fail(Exception):
         super().__init__(message)
         self.message = message
         self.code = code
+
+
+class LabelsMissing(Fail):
+    """An issue that exists on GitHub without the `missing` labels."""
+
+    def __init__(self, number: object, missing: list[str], cause: str):
+        super().__init__(f"cannot apply the label {', '.join(missing)} to #{number}{cause}")
+        self.missing = missing
 
 
 @dataclass(frozen=True)
@@ -680,14 +691,28 @@ def _no_mentions(text: str) -> str:
 def _require_labels(env: Env, number: object, labels: object, wanted: list[str]) -> None:
     missing = [label for label in wanted if label not in _label_names(labels)]
     if missing:
-        labels = _gh_json(env, f"repos/{REPO_SLUG}/issues/{number}/labels", *_label_fields(missing), method="POST")
+        try:
+            labels = _gh_json(env, f"repos/{REPO_SLUG}/issues/{number}/labels", *_label_fields(missing), method="POST")
+        except Fail as failure:
+            raise LabelsMissing(number, missing, f": {failure.message}") from None
         missing = [label for label in wanted if label not in _label_names(labels)]
     if missing:
-        raise Fail(f"cannot apply the label {', '.join(missing)} to #{number}")
+        raise LabelsMissing(number, missing, "")
 
 
-def file_issue(env: Env, title: str, body_file: Path, *, bug: bool, duplicate_of: str | None) -> tuple[str, str]:
-    """File a labelled issue, or comment on an open duplicate; a closed duplicate gets a new issue linking it."""
+class NoteSource(enum.Enum):
+    """Who a note came from. A player's waits for the user's sign-off (#2258)."""
+
+    PLAYER = "player"
+    OPERATOR = "operator"
+    LOG = "log"
+
+
+def file_issue(env: Env, title: str, body_file: Path, *, source: NoteSource, bug: bool, duplicate_of: str | None) -> tuple[str, str]:
+    """File a labelled issue, or comment on an open duplicate; a closed duplicate gets a new issue linking it.
+
+    A player's new issue also says SIGNOFF_NOTE in its body, so it still reads as waiting if GitHub drops SIGNOFF_LABEL.
+    An open duplicate without that label is approved work, so a player never adds it there: the comment carries the note."""
     shown = _no_mentions(_issue_title(title))
     body = _no_mentions(_issue_body(body_file))
     wanted = [FEEDBACK_LABEL, *([BUG_LABEL] if bug else [])]
@@ -699,11 +724,24 @@ def file_issue(env: Env, title: str, body_file: Path, *, bug: bool, duplicate_of
             raise Fail(f"#{duplicate_of} is a pull request, not an issue")
         if existing.get("state") != "closed":
             _require_labels(env, duplicate_of, _gh_json(env, f"repos/{REPO_SLUG}/issues/{duplicate_of}/labels", *_label_fields(wanted), method="POST"), wanted)
-            _gh_json(env, f"repos/{REPO_SLUG}/issues/{duplicate_of}/comments", "-f", f"body={body}", method="POST")
+            comment = f"{body.rstrip()}\n\n{SIGNOFF_NOTE}" if source is NoteSource.PLAYER else body
+            _gh_json(env, f"repos/{REPO_SLUG}/issues/{duplicate_of}/comments", "-f", f"body={comment}", method="POST")
             return existing["html_url"], _clean(str(existing.get("title", "")), ISSUE_TITLE_MAX)
         body += f"\n\nSeen again after #{duplicate_of} was closed."
+    if source is NoteSource.PLAYER:
+        wanted.append(SIGNOFF_LABEL)
+        body = f"{body.rstrip()}\n\n{SIGNOFF_NOTE}"
     issue = _gh_json(env, f"repos/{REPO_SLUG}/issues", "-f", f"title={shown}", "-f", f"body={body}", *_label_fields(wanted), method="POST")
-    _require_labels(env, issue["number"], issue.get("labels"), wanted)
+    try:
+        _require_labels(env, issue["number"], issue.get("labels"), wanted)
+    except LabelsMissing as failure:
+        if SIGNOFF_LABEL not in failure.missing:
+            raise
+        raise Fail(
+            f"{issue['html_url']} was filed WITHOUT {SIGNOFF_LABEL}, so the gate does not hold it. Do not file it again. "
+            f"Add the label with `gh api --method POST repos/{REPO_SLUG}/issues/{issue['number']}/labels -f 'labels[]={SIGNOFF_LABEL}'` "
+            f"and tell the user. ({failure.message})"
+        ) from None
     return issue["html_url"], shown
 
 
@@ -863,6 +901,8 @@ def main(argv: list[str], env: Env) -> int:
     file_parser = sub.add_parser("file-issue", help="file an issue (or comment on a duplicate), always labelled playtest-feedback")
     file_parser.add_argument("title", help="your own words, never pasted chat or a player name")
     file_parser.add_argument("body_file", type=Path)
+    file_parser.add_argument("--from", dest="source", required=True, choices=[s.value for s in NoteSource],
+                             help=f"who the note came from; player also labels a new issue {SIGNOFF_LABEL}")
     file_parser.add_argument("--bug", action="store_true", help="also label it bug")
     file_parser.add_argument("--duplicate-of", metavar="N", help="comment on open issue N instead of filing a new one")
     args = parser.parse_args(argv)
@@ -905,7 +945,7 @@ def run_command(args: argparse.Namespace, env: Env) -> None:
             ack(env, args.player, args.issue, args.title, args.existing)
             print("acknowledged")
         case "file-issue":
-            url, title = file_issue(env, args.title, args.body_file, bug=args.bug, duplicate_of=args.duplicate_of)
+            url, title = file_issue(env, args.title, args.body_file, source=NoteSource(args.source), bug=args.bug, duplicate_of=args.duplicate_of)
             print(f"{url}\n{title}")
 
 

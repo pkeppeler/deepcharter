@@ -761,6 +761,9 @@ class FileIssue(PlaytestTestCase):
         self.body.write_text("A playtester said, in paraphrase, that the pod feels slow.\n")
         self.gh_calls: list[list[str]] = []
         self.applied = {"labels": True}
+        self.withheld: set[str] = set()  # labels GitHub silently leaves off
+        self.label_call_fails = False
+        self.on_issue: set[str] = set()  # GitHub's label endpoint answers with every label on the issue
         self.existing = {"html_url": self.URL, "title": "Pod is slow", "number": 77}
         self.sys.on_gh = self.gh
 
@@ -768,17 +771,30 @@ class FileIssue(PlaytestTestCase):
         self.gh_calls.append(list(argv))
         endpoint = argv[argv.index("api") + 3]
         labels = [argv[i + 1].removeprefix("labels[]=") for i, a in enumerate(argv) if a == "-f" and argv[i + 1].startswith("labels[]=")]
-        shown = [{"name": name} for name in labels] if self.applied["labels"] else []
+        shown = [{"name": name} for name in labels if name not in self.withheld] if self.applied["labels"] else []
         if endpoint.endswith("/labels"):
-            return json.dumps([{"name": name} for name in labels] if self.applied["labels"] else []), 0
+            if self.label_call_fails:
+                return "", 1
+            self.on_issue |= {label["name"] for label in shown}
+            return json.dumps([{"name": name} for name in sorted(self.on_issue)]), 0
         if endpoint.endswith("/comments"):
             return json.dumps({"html_url": self.URL + "#issuecomment-1"}), 0
         if endpoint.endswith("/issues") and "POST" in argv:
+            self.on_issue = set() if self.applied.get("create_bare") else {label["name"] for label in shown}
             return json.dumps({"html_url": self.URL, "number": 99, "labels": [] if self.applied.get("create_bare") else shown}), 0
         return json.dumps(self.existing), 0
 
     def file(self, title="Pod feels slow", **kw):
-        return p.file_issue(self.env, title, self.body, bug=kw.pop("bug", False), duplicate_of=kw.pop("duplicate_of", None))
+        source = kw.pop("source", p.NoteSource.OPERATOR)
+        return p.file_issue(self.env, title, self.body, source=source, bug=kw.pop("bug", False), duplicate_of=kw.pop("duplicate_of", None))
+
+    def endpoint(self, call):
+        return call[call.index("api") + 3]
+
+    def posted_body(self, endpoint):
+        [call] = [c for c in self.gh_calls if self.endpoint(c).endswith(endpoint)]
+        [body] = [a.removeprefix("body=") for a in call if a.startswith("body=")]
+        return body
 
     def posted_labels(self, call):
         return [call[i + 1] for i, a in enumerate(call) if a == "-f" and call[i + 1].startswith("labels[]=")]
@@ -790,6 +806,87 @@ class FileIssue(PlaytestTestCase):
         self.assertEqual(self.posted_labels(call), ["labels[]=playtest-feedback"])
         self.assertIn("title=Pod feels slow", call)
         self.assertIn("body=A playtester said, in paraphrase, that the pod feels slow.\n", call)
+
+    def test_a_players_note_is_filed_needing_signoff(self):
+        self.file(source=p.NoteSource.PLAYER, bug=True)
+        [call] = self.gh_calls
+        self.assertEqual(self.posted_labels(call), ["labels[]=playtest-feedback", "labels[]=bug", "labels[]=needs-signoff"])
+
+    def test_the_operator_and_the_log_need_no_signoff(self):
+        for source in (p.NoteSource.OPERATOR, p.NoteSource.LOG):
+            with self.subTest(source=source):
+                self.gh_calls.clear()
+                self.file(source=source)
+                [call] = self.gh_calls
+                self.assertEqual(self.posted_labels(call), ["labels[]=playtest-feedback"])
+
+    def test_a_players_new_issue_says_in_its_body_that_it_needs_signoff(self):
+        self.file(source=p.NoteSource.PLAYER)
+        self.assertTrue(self.posted_body("/issues").startswith("A playtester said"))
+        self.assertIn(p.SIGNOFF_NOTE, self.posted_body("/issues"))
+        for source in (p.NoteSource.OPERATOR, p.NoteSource.LOG):
+            with self.subTest(source=source):
+                self.gh_calls.clear()
+                self.file(source=source)
+                self.assertNotIn("sign-off", self.posted_body("/issues"))
+
+    def filed_without_signoff(self):
+        with self.assertRaises(p.Fail) as caught:
+            self.file(source=p.NoteSource.PLAYER)
+        message = caught.exception.message
+        for part in (self.URL, "filed WITHOUT needs-signoff", "the gate does not hold it", "Do not file it again", "tell the user",
+                     "gh api --method POST repos/pkeppeler/deepcharter/issues/99/labels -f 'labels[]=needs-signoff'"):
+            self.assertIn(part, message)
+
+    def test_a_dropped_needs_signoff_names_the_issue_and_the_remedy(self):
+        self.withheld.add("needs-signoff")
+        self.filed_without_signoff()
+
+    def test_a_failed_label_retry_names_the_issue_and_the_remedy(self):
+        self.applied["create_bare"] = True
+        self.label_call_fails = True
+        self.filed_without_signoff()
+
+    def test_another_missing_label_does_not_claim_signoff_is_missing(self):
+        self.withheld.add("playtest-feedback")
+        with self.assertRaises(p.Fail) as caught:
+            self.file(source=p.NoteSource.PLAYER)
+        self.assertIn("playtest-feedback to #99", caught.exception.message)
+        self.assertNotIn("WITHOUT", caught.exception.message)
+
+    def test_main_exits_nonzero_and_prints_the_remedy(self):
+        self.withheld.add("needs-signoff")
+        with mock.patch("sys.stderr") as err:
+            code = p.main(["file-issue", "Pod feels slow", str(self.body), "--from", "player"], self.env)
+        self.assertEqual(code, p.EXIT_FAIL)
+        self.assertIn("filed WITHOUT needs-signoff", "".join(c.args[0] for c in err.write.call_args_list))
+
+    def test_a_players_duplicate_never_labels_the_existing_issue_needs_signoff(self):
+        self.file(duplicate_of="77", source=p.NoteSource.PLAYER)
+        self.assertFalse(any("labels[]=needs-signoff" in call for call in self.gh_calls))
+        self.assertTrue(self.posted_body("/comments").startswith("A playtester said"))
+        self.assertIn("needs the user's sign-off", self.posted_body("/comments"))
+
+    def test_a_duplicate_from_the_operator_or_the_log_says_nothing_about_signoff(self):
+        for source in (p.NoteSource.OPERATOR, p.NoteSource.LOG):
+            with self.subTest(source=source):
+                self.gh_calls.clear()
+                self.file(duplicate_of="77", source=source)
+                self.assertNotIn("sign-off", self.posted_body("/comments"))
+
+    def test_a_players_closed_duplicate_is_a_new_issue_needing_signoff(self):
+        self.existing["state"] = "closed"
+        self.file(duplicate_of="77", source=p.NoteSource.PLAYER)
+        self.assertEqual(self.posted_labels(self.gh_calls[-1]), ["labels[]=playtest-feedback", "labels[]=needs-signoff"])
+
+    def test_who_the_note_came_from_is_a_required_choice(self):
+        for extra in ([], ["--from", "someone"]):
+            with self.subTest(extra=extra), mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                p.main(["file-issue", "Pod feels slow", str(self.body), *extra], self.env)
+        self.assertEqual(self.gh_calls, [])
+        with mock.patch("sys.stdout"):
+            self.assertEqual(p.main(["file-issue", "Pod feels slow", str(self.body), "--from", "player"], self.env), 0)
+        self.assertIn("labels[]=needs-signoff", self.gh_calls[0])
 
     def test_bug_flag_adds_the_bug_label(self):
         self.file(bug=True)
@@ -854,7 +951,7 @@ class FileIssue(PlaytestTestCase):
                 self.body.write_text(body)
                 self.file()
         with self.assertRaises(p.Fail):
-            p.file_issue(self.env, "t", self.root / "missing.md", bug=False, duplicate_of=None)
+            p.file_issue(self.env, "t", self.root / "missing.md", source=p.NoteSource.OPERATOR, bug=False, duplicate_of=None)
         self.assertEqual(self.gh_calls, [])
 
     def test_a_title_that_looks_like_an_option_stays_one_argv_item(self):
@@ -867,12 +964,12 @@ class FileIssue(PlaytestTestCase):
 
     def test_main_prints_url_and_title(self):
         with mock.patch("sys.stdout") as out:
-            code = p.main(["file-issue", "Pod feels slow", str(self.body), "--bug"], self.env)
+            code = p.main(["file-issue", "Pod feels slow", str(self.body), "--from", "log", "--bug"], self.env)
         self.assertEqual(code, 0)
         self.assertEqual("".join(c.args[0] for c in out.write.call_args_list), f"{self.URL}\nPod feels slow\n")
         self.applied["labels"] = False
         with mock.patch("sys.stderr"):
-            self.assertEqual(p.main(["file-issue", "Pod feels slow", str(self.body)], self.env), p.EXIT_FAIL)
+            self.assertEqual(p.main(["file-issue", "Pod feels slow", str(self.body), "--from", "operator"], self.env), p.EXIT_FAIL)
 
 
 def chat(text, player="MeatCups"):
