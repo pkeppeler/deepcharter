@@ -4144,7 +4144,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** By layer 3 the trip from town to an outpost is about 72 s down and 119 s up at the Mole's own speed (`PadCommuteTest`), with the surface drive besides. A crew that has already dug the way learns nothing by driving it again.
 
-**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse, which is in the first deep crate of the Hollows. Down by pad, home with the load.
+**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse, which is in the first deep crate of the Hollows. Ride down empty, drive the ore home.
 
 **Trade-offs.** The plate costs $5,000, and each trip its fare: $20 on foot and $100 in a Mole from layer 1's floor, $45 and $225 from layer 3's. Nothing mined rides, so a trip home by pad means a sale at the outpost's 80%. A trip waits for a 3 second count, which damage calls off: a pad is no way out of a fight.
 

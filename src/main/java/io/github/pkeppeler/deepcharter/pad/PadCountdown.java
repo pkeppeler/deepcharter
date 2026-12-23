@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -93,8 +94,12 @@ public final class PadCountdown {
         Optional<String> off = calledOff(server, pressed, count);
         if (off.isPresent()) {
             COUNTS.remove(player);
-            // action-bar: message.deepcharter.pad.*
-            pressed.sendOverlayMessage(Component.translatable("message.deepcharter.pad." + off.get()));
+            // To a rider, a presser who left is one more who got off.
+            Component forPresser = Component.translatable("message.deepcharter.pad." + off.get());
+            Component forRiders = off.get().equals("off_left")
+                    ? Component.translatable("message.deepcharter.pad.off_riders")
+                    : forPresser;
+            tellEveryone(server, count, player, forPresser, forRiders);
             return;
         }
         ServerLevel level = (ServerLevel) count.traveller.level();
@@ -112,8 +117,7 @@ public final class PadCountdown {
             case PadTravel.Plan.Refused refused -> Optional.of(refused.line());
             case PadTravel.Plan.Trip trip -> PadTravel.go(pressed, trip);
         };
-        // action-bar: message.deepcharter.pad.*
-        refusal.ifPresent(pressed::sendOverlayMessage);
+        refusal.ifPresent(line -> tellEveryone(server, count, player, line, line));
     }
 
     private static Optional<String> calledOff(MinecraftServer server, ServerPlayer pressed, Count count) {
@@ -122,8 +126,11 @@ public final class PadCountdown {
                 .map(ServerPlayer::getUUID)
                 .collect(Collectors.toSet())
                 .equals(count.health.keySet());
-        if (!pressed.isAlive() || traveller != count.traveller || count.traveller.isRemoved() || !sameRiders) {
+        if (!pressed.isAlive() || traveller != count.traveller || count.traveller.isRemoved()) {
             return Optional.of("off_left");
+        }
+        if (!sameRiders) {
+            return Optional.of("off_riders");
         }
         if (traveller.position().distanceTo(count.at) > PadTuning.DEFAULT.stillBlocks()) {
             return Optional.of("off_moved");
@@ -140,6 +147,22 @@ public final class PadCountdown {
                 .filter(plate -> !PadPlates.isThere(server.getLevel(plate.dimension()), plate.pos()))
                 .isPresent();
         return gone ? Optional.of("no_plate") : Optional.empty();
+    }
+
+    /** Why the count came to nothing, to all who were counting or are aboard now. */
+    private static void tellEveryone(
+            MinecraftServer server, Count count, UUID presser, Component forPresser, Component forRiders) {
+        Stream.concat(
+                        count.health.keySet().stream(),
+                        PadTravel.riders(count.traveller).map(ServerPlayer::getUUID))
+                .distinct()
+                .forEach(rider -> {
+                    ServerPlayer person = server.getPlayerList().getPlayer(rider);
+                    if (person != null) {
+                        // action-bar: message.deepcharter.pad.*
+                        person.sendOverlayMessage(rider.equals(presser) ? forPresser : forRiders);
+                    }
+                });
     }
 
     private static void tell(Count count, Component line) {

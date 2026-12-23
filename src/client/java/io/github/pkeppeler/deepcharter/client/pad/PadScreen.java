@@ -228,8 +228,21 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         if (pod.isEmpty()) {
             return Component.translatable("screen.deepcharter.pad.on_foot");
         }
-        return Component.translatable(
-                "screen.deepcharter.pad.pod", pod, pads().map(PadView::aboard).orElse(0));
+        int others = pads().map(PadView::aboard).orElse(0);
+        return switch (others) {
+            case 0 -> Component.translatable("screen.deepcharter.pad.pod", pod);
+            case 1 -> Component.translatable("screen.deepcharter.pad.pod_one", pod);
+            default -> Component.translatable("screen.deepcharter.pad.pod_crew", others, pod);
+        };
+    }
+
+    /** That the way home on foot would be borrowed, or empty. */
+    private Optional<Component> debtFareLine() {
+        boolean onFoot = pads().map(found -> found.pod().isEmpty()).orElse(false);
+        long balance = ClientCharter.view().map(CharterView::balance).orElse(0L);
+        return onFoot && destinations().stream().anyMatch(found -> found.town() && found.fare() > balance)
+                ? Optional.of(Component.translatable("screen.deepcharter.pad.on_debt"))
+                : Optional.empty();
     }
 
     @Override
@@ -260,14 +273,12 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         }
         CrtDraw.glowText(graphics, font, who().getString(), contentLeft(MARGIN), whoY, tuning.phosphorColor());
         int sayY = whoY + step;
+        // The desk's greyed button says why on the page too, not only under the pointer.
         Optional<Component> say = blockedLine()
+                .or(() -> atDesk() ? deskLine() : Optional.empty())
                 .or(() -> destinations().isEmpty()
                         ? Optional.of(Component.translatable("screen.deepcharter.pad.empty"))
-                        : Optional.empty());
-        // The desk's greyed button says why on the page too, not only under the pointer.
-        if (say.isEmpty() && atDesk()) {
-            say = deskLine();
-        }
+                        : debtFareLine());
         say.ifPresent(line -> {
             int at = sayY;
             for (String part : CrtText.wrap(font, line.getString(), contentWidth(MARGIN))) {

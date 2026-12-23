@@ -108,7 +108,10 @@ public final class PadTravel {
                                 false, plate.layer(), plate.charter().value(), name, fare, account < fare));
                     });
         }
-        Optional<String> blocked = travellerRefusal(player, pos).map(Refusal::key);
+        // What a rider carries does not grey the rows: the press is what tells each holder what to stow.
+        Optional<String> blocked = travellerRefusal(player, pos)
+                .filter(wrong -> wrong.holders().isEmpty())
+                .map(Refusal::key);
         return new PadView(true, departing, destinations, blocked, serial, aboard, desk);
     }
 
@@ -171,8 +174,9 @@ public final class PadTravel {
             return Optional.of(Refusal.of(loaded.get()));
         }
         Entity traveller = pod.<Entity>map(found -> found).orElse(player);
-        List<ServerPlayer> holders =
-                riders(traveller).filter(PadCargo::carriesMined).toList();
+        List<ServerPlayer> holders = riders(traveller)
+                .filter(rider -> PadCargo.firstMined(rider).isPresent())
+                .toList();
         return holders.isEmpty() ? Optional.empty() : Optional.of(new Refusal("carries", holders));
     }
 
@@ -331,7 +335,13 @@ public final class PadTravel {
     private static void tellHolders(ServerPlayer presser, List<ServerPlayer> holders) {
         MutableComponent names = Component.empty();
         for (int i = 0; i < holders.size(); i++) {
-            names.append(i == 0 ? "" : ", ").append(holders.get(i).getDisplayName());
+            ServerPlayer holder = holders.get(i);
+            Component held = PadCargo.firstMined(holder).orElseThrow().getHoverName();
+            names.append(i == 0 ? "" : ", ")
+                    .append(holder.getDisplayName())
+                    .append(" (")
+                    .append(held)
+                    .append(")");
         }
         Component line = Component.translatable("message.deepcharter.pad_carries_detail", names);
         Stream.concat(Stream.of(presser), holders.stream())

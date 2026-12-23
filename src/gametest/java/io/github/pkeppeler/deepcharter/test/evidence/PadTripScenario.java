@@ -58,13 +58,7 @@ public class PadTripScenario extends EvidenceScenario {
             context.waitTicks(60);
             clearTransmissions(context);
             // The town is at night: the still needs light to show the shutter.
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> server.getPlayerList()
-                            .getPlayers()
-                            .getFirst()
-                            .addEffect(new MobEffectInstance(
-                                    MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false)));
+            nightVision(singleplayer);
             context.waitTicks(20);
             context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
             still(context, "pad-0-the-shut-door");
@@ -84,6 +78,9 @@ public class PadTripScenario extends EvidenceScenario {
             });
             context.waitTicks(40);
             clearTransmissions(context);
+            // The hall is unlit: the stills of the plate need light to show it.
+            nightVision(singleplayer);
+            context.waitTicks(20);
             still(context, "pad-1-plate-in-the-hall");
 
             ClientWait.lightSettled(
@@ -115,6 +112,7 @@ public class PadTripScenario extends EvidenceScenario {
                     "the client back in layer 1",
                     client -> client.level != null && TestLayers.clientIsIn(client, 1));
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            nightVision(singleplayer);
             record(context, 40);
             still(context, "pad-5-on-the-plate");
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
@@ -160,6 +158,16 @@ public class PadTripScenario extends EvidenceScenario {
             clearTransmissions(context);
             still(context, "pad-8-a-shared-outpost");
         }
+    }
+
+    private static void nightVision(TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .addEffect(new MobEffectInstance(
+                                MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false)));
     }
 
     private static BlockPos town(MinecraftServer server, int x, int z) {

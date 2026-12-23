@@ -85,7 +85,7 @@
   "item.deepcharter.stalk_meal": "Stalk Mash",
   "message.deepcharter.building.hoist_house.carried": "Shut. Put your fuse in the breaker by this door",
   "message.deepcharter.building.hoist_house.found": "In the crate: the Hoist House fuse. Its breaker is by the door",
-  "message.deepcharter.building.hoist_house.shut": "Shut: its fuse is in a deep crate in the Hollows",
+  "message.deepcharter.building.hoist_house.shut": "Shut: fuse in a deep crate, layer 3, the Hollows",
   "message.deepcharter.building.hoist_house.sold": "Hoist House shut. Fuse: upgrade terminal",
   "message.deepcharter.building.hoist_house.woke": "%s powered the Hoist House: buy a pad plate at its desk",
   "message.deepcharter.building.pay_office.carried": "Shut. Put your fuse in the breaker by this door",

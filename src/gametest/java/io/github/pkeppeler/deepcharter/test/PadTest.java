@@ -693,56 +693,107 @@ public class PadTest {
     @GameTest(maxTicks = MAX_TICKS)
     public void aRiderWithOreInACraftingGridAndAPassengerWhoIsNotPilot(GameTestHelper helper) {
         Stage stage = stage(helper, 13100);
-        whenReady(helper, stage, () -> {
-            setPlate(helper, stage);
-            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, stage.level());
-            pod.setPos(onPlate(stage));
-            stage.level().addFreshEntity(pod);
-            stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            PodComponents.register(pod, stage.charter());
-            MockPlayer guest = MockPlayers.join(helper, "pad-passenger");
-            Charters.signOn(stage.server(), guest.player().getUUID(), stage.charter())
-                    .ifPresent(refusal -> {
-                        throw failure(helper, "the passenger should sign on: %s", refusal);
-                    });
-            guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            if (!stage.player().startRiding(pod, true, false) || !guest.player().startRiding(pod, true, false)) {
-                throw failure(helper, "both should board the Prospector");
-            }
-            ServerPlayer rider = guest.player();
-            expectRefusal(helper, sendAs(stage, rider, stage.pump()), "not_pilot", "a passenger pressing");
+        List<MockPlayer> guests = new ArrayList<>();
+        stage.mock().announceChannel(TerminalViewPayload.TYPE);
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    setPlate(helper, stage);
+                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, stage.level());
+                    pod.setPos(onPlate(stage));
+                    stage.level().addFreshEntity(pod);
+                    stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
+                    PodComponents.register(pod, stage.charter());
+                    MockPlayer guest = MockPlayers.join(helper, "pad-passenger");
+                    guests.add(guest);
+                    Charters.signOn(stage.server(), guest.player().getUUID(), stage.charter())
+                            .ifPresent(refusal -> {
+                                throw failure(helper, "the passenger should sign on: %s", refusal);
+                            });
+                    guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
+                    if (!stage.player().startRiding(pod, true, false)
+                            || !guest.player().startRiding(pod, true, false)) {
+                        throw failure(helper, "both should board the Prospector");
+                    }
+                    ServerPlayer rider = guest.player();
+                    expectRefusal(helper, sendAs(stage, rider, stage.pump()), "not_pilot", "a passenger pressing");
 
-            rider.openMenu(new SimpleMenuProvider(
-                    (id, inventory, who) ->
-                            new CraftingMenu(id, inventory, ContainerLevelAccess.create(stage.level(), stage.pump())),
-                    Component.literal("bench")));
-            rider.containerMenu.getSlot(1).set(OreRegistry.stack(OreType.IRONIUM));
-            expectRefusal(helper, home(stage), "carries", "ore in a rider's crafting grid");
-            rider.getInventory().clearContent();
+                    rider.openMenu(new SimpleMenuProvider(
+                            (id, inventory, who) -> new CraftingMenu(
+                                    id, inventory, ContainerLevelAccess.create(stage.level(), stage.pump())),
+                            Component.literal("bench")));
+                    rider.containerMenu.getSlot(1).set(OreRegistry.stack(OreType.IRONIUM));
+                    expectRefusal(helper, home(stage), "carries", "ore in a rider's crafting grid");
+                    rider.getInventory().clearContent();
 
-            expectCountOff(helper, stage, "a passenger leaving", rider::stopRiding);
-            if (!rider.startRiding(pod, true, false)) {
-                throw failure(helper, "the passenger should board again");
-            }
+                    // The press from the pod seat still goes through to the refusal, which tells who holds what.
+                    long held = stage.account();
+                    rider.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+                    var refused = Terminals.act(stage.player(), stage.pump(), PadTerminals.SEND, new CompoundTag());
+                    if (refused.isEmpty() || stage.account() != held || PadCountdown.isCounting(stage.player())) {
+                        throw failure(helper, "a rider with ore must be refused at no cost");
+                    }
+                    rider.getInventory().clearContent();
 
-            long before = stage.account();
-            Optional<Component> said = home(stage);
-            if (said.isPresent()) {
-                throw failure(helper, "the two should go, it said %s", key(said));
-            }
-            // A second press starts the count again: still one trip and one fare.
-            home(stage);
-            count(stage, stage.player());
-            long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(2, 2));
-            if (before - stage.account() != fare) {
-                throw failure(helper, "one trip costs %d, it cost %d", fare, before - stage.account());
-            }
-            if (rider.getVehicle() == null
-                    || rider.getVehicle() != stage.player().getVehicle()) {
-                throw failure(helper, "the passenger should keep their seat through the trip");
-            }
-            rider.getVehicle().discard();
-        });
+                    expectCountOff(helper, stage, "a passenger leaving", rider::stopRiding);
+                    if (!rider.startRiding(pod, true, false)) {
+                        throw failure(helper, "the passenger should board again");
+                    }
+                    expectCountOff(
+                            helper,
+                            stage,
+                            "the pilot leaving",
+                            () -> stage.player().stopRiding());
+                    rider.stopRiding();
+                    if (!stage.player().startRiding(pod, true, false)) {
+                        throw failure(helper, "the pilot should take the seat again");
+                    }
+                    if (!rider.startRiding(pod, true, false)) {
+                        throw failure(helper, "the passenger should board again");
+                    }
+
+                    long before = stage.account();
+                    Optional<Component> said = home(stage);
+                    if (said.isPresent()) {
+                        throw failure(helper, "the two should go, it said %s", key(said));
+                    }
+                    // A second press starts the count again: still one trip and one fare.
+                    home(stage);
+                    count(stage, stage.player());
+                    long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(2, 2));
+                    if (before - stage.account() != fare) {
+                        throw failure(helper, "one trip costs %d, it cost %d", fare, before - stage.account());
+                    }
+                    if (rider.getVehicle() == null
+                            || rider.getVehicle() != stage.player().getVehicle()) {
+                        throw failure(helper, "the passenger should keep their seat through the trip");
+                    }
+                    // Gone at once: it stands on the apron every other trip home lands on.
+                    rider.getVehicle().discard();
+                },
+                () -> {
+                    MockPlayer guest = guests.getFirst();
+                    boolean rowOpen = stage.mock().payloadsOf(TerminalViewPayload.class).stream()
+                            .flatMap(sent -> sent.view().feature(PadView.class).stream())
+                            .anyMatch(view -> view.blocked().isEmpty()
+                                    && !view.destinations().isEmpty());
+                    if (!rowOpen) {
+                        throw failure(helper, "the row should stay open for a rider's ore");
+                    }
+                    for (MockPlayer told : List.of(stage.mock(), guest)) {
+                        boolean heard = told.chatMessages().stream()
+                                .anyMatch(line ->
+                                        key(Optional.of(line)).equals("message.deepcharter.pad_carries_detail"));
+                        if (!heard) {
+                            throw failure(
+                                    helper, "presser and holder should both be told, got %s", told.chatMessages());
+                        }
+                    }
+                    expectSaid(helper, stage.mock(), "off_left");
+                    expectSaid(helper, stage.mock(), "off_riders");
+                    expectSaid(helper, guest, "off_riders");
+                });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
