@@ -18,7 +18,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
-import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -274,32 +273,20 @@ public final class HangarTerminal {
         boolean free = TowJob.owesTug(server, charter.id());
         long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
-        Optional<Vec3> slot = Hangar.freeTugSlot(level, anchor.get(), pod -> false);
-        // With no place free, the oldest tug that was bought and never left makes room, for its price (#2271).
-        Optional<PodEntity> makesRoom = Optional.empty();
-        for (HangarData.Tug bought : data.get().state().tugs()) {
-            if (slot.isPresent()) {
-                break;
-            }
-            makesRoom = Hangar.podOf(server, bought.pod())
-                    .filter(parked -> Hangar.inBay(server, parked)
-                            && !PodTug.launched(parked)
-                            && Hangar.clearable(server, parked));
-            slot = makesRoom.flatMap(parked -> Hangar.freeTugSlot(level, anchor.get(), parked::equals));
-        }
-        if (slot.isEmpty()) {
+        Optional<Hangar.TugPlace> place = Hangar.tugPlace(server, data.get(), anchor.get());
+        if (place.isEmpty()) {
             return refuse("bay_full_tug");
         }
         PodEntity tug = PodRegistry.TUG.create(level, EntitySpawnReason.TRIGGERED);
         if (tug == null) {
             return refuse("pod_failed");
         }
-        tug.setPos(slot.get());
+        tug.setPos(place.get().at());
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
         }
         PodComponents.register(tug, charter.id());
-        makesRoom.ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
+        place.get().makesRoom().ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
         // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
         if (!level.addFreshEntity(tug)) {
             return refuse("pod_failed");

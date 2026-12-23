@@ -771,9 +771,14 @@ public final class HangarData extends SavedData {
         return own.isEmpty() ? Optional.empty() : Optional.of(own.getLast());
     }
 
-    /** True while the tug {@code pod} is out, whoever bought it: its record goes when it docks or is lost. */
+    /** The record of the tug {@code pod}, whoever bought it, until it docks or is lost. */
+    public Optional<Tug> tug(UUID pod) {
+        return state().tugs().stream().filter(tug -> tug.pod().equals(pod)).findFirst();
+    }
+
+    /** True while the tug {@code pod} is out. */
     boolean isTugOut(UUID pod) {
-        return state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod));
+        return tug(pod).isPresent();
     }
 
     /** Records that {@code player} has the tug {@code pod} out. */
@@ -787,7 +792,7 @@ public final class HangarData extends SavedData {
 
     /** Forgets the tug {@code pod}: it docked, was lost or was removed. One not on record changes nothing. */
     void releaseTug(UUID pod) {
-        if (state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod))) {
+        if (isTugOut(pod)) {
             change(old -> old.withTugs(
                     old.tugs().stream().filter(tug -> !tug.pod().equals(pod)).toList()));
         }

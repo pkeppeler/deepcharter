@@ -594,10 +594,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (near) {
                 return at(key("wreck.restore"), ObjectivePlace.HANGAR);
             }
-            Optional<HangarData.Tug> tug = tugOut();
             if (tugsAllDry()) {
                 return at(key("wreck.tug_dry"), ObjectivePlace.HANGAR);
             }
+            Optional<HangarData.Tug> tug = tugOut();
             return tug.isPresent() ? hook(tug.get()) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
         }
 
@@ -630,9 +630,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private Optional<HangarData.Tug> tugOut() {
             return hangar.flatMap(data -> Hangar.usefulTug(server, player)
-                    .flatMap(useful -> data.tugsOf(player.getUUID()).stream()
-                            .filter(tug -> tug.pod().equals(useful.getUUID()))
-                            .findFirst())
+                    .flatMap(useful -> data.tug(useful.getUUID()))
                     .or(() -> data.tugOf(player.getUUID())));
         }
 

@@ -10,6 +10,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposi
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
@@ -20,8 +21,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -41,6 +40,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -61,10 +61,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -146,8 +146,7 @@ public class RescueTugHangarTest {
                             helper,
                             tug.cargo().takeAll(tug).stream().anyMatch(stack -> stack.is(PodRegistry.TOW_CABLE)),
                             "the tug comes with a tow cable aboard");
-                    HangarData data = HangarData.readable(server(helper))
-                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    HangarData data = records(helper);
                     expect(
                             helper,
                             data.slotOf(buyer.player().getUUID()).isEmpty()
@@ -213,8 +212,7 @@ public class RescueTugHangarTest {
                     server.getCommands()
                             .performPrefixedCommand(
                                     server.createCommandSourceStack(), "deepcharter hangar release TugAndMole");
-                    HangarData data = HangarData.readable(server)
-                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    HangarData data = records(helper);
                     expect(
                             helper,
                             data.slotOf(pilot.player().getUUID()).isEmpty()
@@ -238,41 +236,27 @@ public class RescueTugHangarTest {
                     foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     ServerLevel level = server.overworld();
-                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
-                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    BlockPos anchor = hangarAnchor(helper);
                     for (boolean packed : new boolean[] {false, true}) {
                         MockPlayer owner = member(helper, packed ? "Packed Bay" : "Driven Bay");
                         BlockPos console = console(helper, owner);
                         deposit(helper, owner, 100 * HangarTuning.DEFAULT.tugPrice());
                         // One bought, then every place a Mole could stand in is taken by a tug that drove there, the
                         // bought one on the nearest.
-                        List<PodEntity> tugs = new ArrayList<>();
                         expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
                         PodEntity bought = madeSince(helper, before).stream()
                                 .filter(pod -> pod.getType() == PodRegistry.TUG)
                                 .findFirst()
                                 .orElseThrow(() -> failure(helper, "no new tug"));
                         bought.setPos(bought.position().add(0, 30, 0));
-                        Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
-                        while (moleSlot.isPresent()) {
-                            PodEntity driven = tugs.isEmpty() ? bought : TestEntities.create(PodRegistry.TUG, level);
-                            driven.setPos(moleSlot.get());
-                            if (driven != bought) {
-                                level.addFreshEntity(driven);
-                            }
-                            PodTug.markLaunched(driven);
-                            tugs.add(driven);
-                            moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
-                        }
+                        bought.setPos(Hangar.freeSlot(level, anchor, Chassis.MOLE)
+                                .orElseThrow(() -> failure(helper, "no Mole place")));
+                        List<PodEntity> tugs = new ArrayList<>(List.of(bought));
+                        tugs.addAll(fill(level, anchor, Chassis.MOLE, PodRegistry.TUG));
+                        tugs.forEach(PodTug::markLaunched);
                         // With the bay packed, every tug place is taken too, so there is nowhere to move one.
-                        Optional<Vec3> tugSlot =
-                                packed ? Hangar.freeSlot(level, anchor, Chassis.TUG) : Optional.empty();
-                        while (tugSlot.isPresent()) {
-                            PodEntity filler = TestEntities.create(PodRegistry.TUG, level);
-                            filler.setPos(tugSlot.get());
-                            level.addFreshEntity(filler);
-                            tugs.add(filler);
-                            tugSlot = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                        if (packed) {
+                            tugs.addAll(fill(level, anchor, Chassis.TUG, PodRegistry.TUG));
                         }
                         MockPlayer sitter = MockPlayers.join(helper, packed ? "sitter-packed" : "sitter");
                         PodEntity sat = tugs.get(1);
@@ -322,14 +306,12 @@ public class RescueTugHangarTest {
                     foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     ServerLevel level = server.overworld();
-                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
-                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    BlockPos anchor = hangarAnchor(helper);
                     long price = HangarTuning.DEFAULT.tugPrice();
                     MockPlayer hoarder = member(helper, "TugHoarder");
                     deposit(helper, hoarder, 100 * price);
                     BlockPos console = console(helper, hoarder);
-                    HangarData data = HangarData.readable(server)
-                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    HangarData data = records(helper);
                     for (int bought = 0; bought < 60; bought++) {
                         expectDone(helper, act(hoarder.player(), console, HangarTerminal.BUY_TUG), "tug " + bought);
                     }
@@ -350,13 +332,7 @@ public class RescueTugHangarTest {
                             "another charter's tug in a bay full of the first's");
 
                     madeSince(helper, before).forEach(Entity::discard);
-                    Optional<Vec3> slot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
-                    while (slot.isPresent()) {
-                        PodEntity mole = TestEntities.create(PodRegistry.POD, level);
-                        mole.setPos(slot.get());
-                        level.addFreshEntity(mole);
-                        slot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
-                    }
+                    fill(level, anchor, Chassis.MOLE, PodRegistry.POD);
                     deposit(helper, other, price);
                     expectRefused(
                             helper,
@@ -366,9 +342,7 @@ public class RescueTugHangarTest {
                     helper.runAfterDelay(MESSAGE_TICKS, () -> {
                         expect(
                                 helper,
-                                other.actionBarMessages().stream()
-                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                                && contents.getKey().equals("deepcharter.hangar.refusal.bay_full_tug")),
+                                CueLines.told(other.actionBarMessages(), "deepcharter.hangar.refusal.bay_full_tug") > 0,
                                 "the refusal says the bay is full, heard %s",
                                 other.actionBarMessages());
                         clearFloor(helper);
@@ -444,9 +418,7 @@ public class RescueTugHangarTest {
         helper.runAfterDelay(MESSAGE_TICKS, () -> {
             expect(
                     helper,
-                    owner[0].chatMessages().stream()
-                            .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                    && contents.getKey().equals("deepcharter.hangar.towed_home_unnamed")),
+                    CueLines.told(owner[0].chatMessages(), "deepcharter.hangar.towed_home_unnamed") > 0,
                     "the login says the Mole was towed home, heard %s",
                     owner[0].chatMessages());
             expect(helper, !reloaded.state().owedTowNotices().contains(id), "and it is said once");
@@ -639,10 +611,8 @@ public class RescueTugHangarTest {
                     foundTheHangar(helper);
                     MinecraftServer server = server(helper);
                     ServerLevel level = server.overworld();
-                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
-                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
-                    HangarData data = HangarData.readable(server)
-                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    BlockPos anchor = hangarAnchor(helper);
+                    HangarData data = records(helper);
                     MockPlayer[] homeOwner = {null};
                     for (boolean away : new boolean[] {false, true}) {
                         MockPlayer owner = member(helper, away ? "Away Owner" : "Home Owner");
@@ -703,9 +673,7 @@ public class RescueTugHangarTest {
                     helper.runAfterDelay(MESSAGE_TICKS, () -> {
                         expect(
                                 helper,
-                                homeOwner[0].chatMessages().stream()
-                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                                && contents.getKey().equals("deepcharter.hangar.towed_home")),
+                                CueLines.told(homeOwner[0].chatMessages(), "deepcharter.hangar.towed_home") > 0,
                                 "an owner online is told where their Mole is, heard %s",
                                 homeOwner[0].chatMessages());
                         homeOwner[0].leave();
@@ -722,8 +690,7 @@ public class RescueTugHangarTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aTugsPilotIsWarnedWhenTheTankNearsTheWayHome(GameTestHelper helper) {
         ServerLevel level = server(helper).overworld();
-        BlockPos anchor = Colony.anchor(server(helper), ColonyAnchor.HANGAR)
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos anchor = hangarAnchor(helper);
         Vec3 high = Vec3.atBottomCenterOf(anchor).add(WARN_BLOCKS, 40, 0);
         PodEntity[] pods = {null};
         MockPlayer[] pilot = {null};
@@ -764,30 +731,28 @@ public class RescueTugHangarTest {
                             mark);
                     expect(
                             helper,
-                            said(pilot[0], ReturnGauge.TUG_LINE) + said(pilot[0], ReturnGauge.TUG_SHORT_LINE) == 0,
+                            CueLines.told(pilot[0].actionBarMessages(), ReturnGauge.TUG_LINE)
+                                            + CueLines.told(pilot[0].actionBarMessages(), ReturnGauge.TUG_SHORT_LINE)
+                                    == 0,
                             "a full tank gets no warning");
                     tug.setFuel(drive * 1.22f);
                 } else if (age[0] == ReturnGauge.REFRESH_TICKS * 5) {
                     expect(
                             helper,
-                            said(pilot[0], ReturnGauge.TUG_LINE) == 1
-                                    && said(pilot[0], ReturnGauge.TUG_SHORT_LINE) == 0,
+                            CueLines.told(pilot[0].actionBarMessages(), ReturnGauge.TUG_LINE) == 1
+                                    && CueLines.told(pilot[0].actionBarMessages(), ReturnGauge.TUG_SHORT_LINE) == 0,
                             "a tank nearing the mark is told once to go, was told %s",
                             pilot[0].actionBarMessages());
                     tug.setFuel(drivePercent(tug, WARN_BLOCKS) * 0.5f);
                 } else if (age[0] == ReturnGauge.REFRESH_TICKS * 14) {
                     expect(
                             helper,
-                            said(pilot[0], ReturnGauge.TUG_SHORT_LINE) == 1,
+                            CueLines.told(pilot[0].actionBarMessages(), ReturnGauge.TUG_SHORT_LINE) == 1,
                             "a tank under the mark is told once to add coal, was told %s",
                             pilot[0].actionBarMessages());
                     expect(
                             helper,
-                            pilot[0].chatMessages().stream()
-                                            .filter(line -> line.getContents() instanceof TranslatableContents contents
-                                                    && contents.getKey().equals(ReturnGauge.TUG_MARK_LINE))
-                                            .count()
-                                    == 1,
+                            CueLines.told(pilot[0].chatMessages(), ReturnGauge.TUG_MARK_LINE) == 1,
                             "the mark on the fuel bar is explained once, heard %s",
                             pilot[0].chatMessages());
                     end.run();
@@ -800,11 +765,23 @@ public class RescueTugHangarTest {
         });
     }
 
-    private static long said(MockPlayer pilot, String key) {
-        return pilot.actionBarMessages().stream()
-                .filter(line -> line.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals(key))
-                .count();
+    private static HangarData records(GameTestHelper helper) {
+        return HangarData.readable(server(helper)).orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+    }
+
+    /** Stands a new {@code type} on every place of the bay that is free for {@code places}, and returns them. */
+    private static List<PodEntity> fill(
+            ServerLevel level, BlockPos anchor, Chassis places, EntityType<PodEntity> type) {
+        List<PodEntity> filled = new ArrayList<>();
+        Optional<Vec3> slot = Hangar.freeSlot(level, anchor, places);
+        while (slot.isPresent()) {
+            PodEntity pod = TestEntities.create(type, level);
+            pod.setPos(slot.get());
+            level.addFreshEntity(pod);
+            filled.add(pod);
+            slot = Hangar.freeSlot(level, anchor, places);
+        }
+        return filled;
     }
 
     /** The share of a tug's tank that driving {@code blocks} flat burns. */
@@ -822,8 +799,7 @@ public class RescueTugHangarTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + STAY_TICKS + DOCK_TICKS + 40)
     public void aTugThatLeavesTheBayAndComesBackDocksAndIsUsedUp(GameTestHelper helper) {
         ServerLevel level = server(helper).overworld();
-        BlockPos anchor = Colony.anchor(server(helper), ColonyAnchor.HANGAR)
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos anchor = hangarAnchor(helper);
         PodEntity[] pods = {null, null};
         MockPlayer[] pilot = {null};
         Vec3[] slot = {Vec3.ZERO};
@@ -894,9 +870,7 @@ public class RescueTugHangarTest {
                 expect(helper, pilot[0].player().getVehicle() == null, "the pilot steps out of a docked tug");
                 expect(
                         helper,
-                        pilot[0].actionBarMessages().stream()
-                                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                        && contents.getKey().equals("deepcharter.hangar.tug_docked")),
+                        CueLines.told(pilot[0].actionBarMessages(), "deepcharter.hangar.tug_docked") > 0,
                         "the pilot is told the tug docked with its wreck, was told %s",
                         pilot[0].actionBarMessages());
                 // The coal drops where the tug stood, and the pilot stepping out there picks it straight up.

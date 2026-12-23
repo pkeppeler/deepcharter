@@ -1,10 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -144,8 +142,7 @@ public class TugTripTest {
         }
         chunks.add(farEnd.offset(6, 0, 0));
         ServerLevel town = level.getServer().overworld();
-        BlockPos anchor = Colony.anchor(level.getServer(), ColonyAnchor.HANGAR)
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos anchor = hangarAnchor(helper);
         if (toTheBay) {
             // The street before the bay, which the last leg drives in from.
             FarChunks.awaitAllEntityTicking(
@@ -165,14 +162,12 @@ public class TugTripTest {
             expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards the tug");
         });
         TestTicks.each(helper, () -> {
-            PodEntity tug;
-            PodEntity towed;
             if (pods[0] == null || pilot[0] == null) {
                 return;
             }
             try {
-                tug = pods[0];
-                towed = pods[1];
+                PodEntity tug = pods[0];
+                PodEntity towed = pods[1];
                 expect(helper, tug.hull() == tug.maxHull(), "%s: the tug took no damage on the %s leg", what, leg[0]);
                 expect(
                         helper,

@@ -630,7 +630,7 @@ public final class PodTether {
         // A line stays on whoever leaves the charter, so towing with the pod it holds is asked anew (#2213).
         if (!PodComponents.mayAccess(tower, charter)) {
             // action-bar: message.deepcharter.towing.refused.not_allowed_to_tow
-            person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message(target));
+            person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message());
             return InteractionResult.FAIL;
         }
         if (PodTowing.towerId(target).filter(tower.getUUID()::equals).isPresent()) {
@@ -640,7 +640,7 @@ public final class PodTether {
         }
         if (!PodComponents.mayAccess(target, charter)) {
             // action-bar: message.deepcharter.towing.refused.not_allowed_to_tow
-            person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message(target));
+            person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message());
             return InteractionResult.FAIL;
         }
         Optional<PodTowing.Refusal> refusal = PodTowing.refusal(tower, target);

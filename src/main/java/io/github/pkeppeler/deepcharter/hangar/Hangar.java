@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -331,8 +332,8 @@ public final class Hangar {
     }
 
     /**
-     * The tug to send {@code player} to (#2271): the one with something on its cable, else the nearest loaded one that
-     * can fly, else the newest they bought.
+     * The tug to send {@code player} to (#2271): the loaded one with something on its cable, else the nearest loaded
+     * one that can fly; empty with neither.
      */
     public static Optional<PodEntity> usefulTug(MinecraftServer server, ServerPlayer player) {
         List<PodEntity> loaded = HangarData.readable(server).stream()
@@ -475,9 +476,9 @@ public final class Hangar {
      * back in the bay docks once it rests on the floor and {@link HangarTuning#dockSettleTicks} have passed since a
      * player aboard was last told it is over the bay (#1941). Each player aboard is told, with a line and a chime, on
      * the tick it comes in or the tick they board it there; a tug in the bay with nobody aboard waits for a player.
-     * Docking uses it up: its pilot steps out, what it carries drops in the bay, the wreck it tows comes off the cable
-     * in reach of the console, to restore or scrap, and the tug is gone at the end of the tick. A tug the player has
-     * not yet taken out of the bay stays. Never throws.
+     * Docking uses it up: its pilot steps out, what it carries drops in the bay, the pod it tows comes off the cable
+     * (a wreck stays in reach of the console, to restore or scrap; a working pod is {@link #setDown}), and the tug is
+     * gone at the end of the tick. A tug the player has not yet taken out of the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug()
@@ -621,19 +622,41 @@ public final class Hangar {
      * {@link HangarTuning#molePlacesKeptFromTugs} places a Mole could stand in, so tugs are not sold into them (#2271).
      * The pods that {@code ignored} accepts count as gone.
      */
-    static Optional<Vec3> freeTugSlot(ServerLevel level, BlockPos anchor, Predicate<PodEntity> ignored) {
-        List<AABB> molePlaces = places(anchor, Chassis.MOLE).stream()
-                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
-                        && fits(level, slot, Chassis.MOLE, ignored))
+    private static Optional<Vec3> freeTugSlot(ServerLevel level, BlockPos anchor, Predicate<PodEntity> ignored) {
+        List<AABB> molePlaces = freePlaces(level, anchor, Chassis.MOLE, ignored)
                 .map(slot -> boxAt(slot, Chassis.MOLE))
                 .toList();
-        return places(anchor, Chassis.TUG).stream()
-                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
-                        && fits(level, slot, Chassis.TUG, ignored)
-                        && molePlaces.stream()
-                                        .filter(mole -> !mole.intersects(boxAt(slot, Chassis.TUG)))
-                                        .count()
-                                >= HangarTuning.DEFAULT.molePlacesKeptFromTugs())
+        return freePlaces(level, anchor, Chassis.TUG, ignored)
+                .filter(slot -> molePlaces.stream()
+                                .filter(mole -> !mole.intersects(boxAt(slot, Chassis.TUG)))
+                                .count()
+                        >= HangarTuning.DEFAULT.molePlacesKeptFromTugs())
+                .findFirst();
+    }
+
+    /**
+     * A place for a new rescue tug.
+     *
+     * @param at        where it stands
+     * @param makesRoom the parked tug that must be taken back first
+     */
+    record TugPlace(Vec3 at, Optional<PodEntity> makesRoom) {}
+
+    /**
+     * A place for a tug sold now: a free one, else the one that taking back the oldest tug that was bought and never
+     * left would free (#2271). Empty when there is neither.
+     */
+    static Optional<TugPlace> tugPlace(MinecraftServer server, HangarData data, BlockPos anchor) {
+        ServerLevel level = server.overworld();
+        Optional<Vec3> free = freeTugSlot(level, anchor, pod -> false);
+        if (free.isPresent()) {
+            return Optional.of(new TugPlace(free.get(), Optional.empty()));
+        }
+        return data.state().tugs().stream()
+                .flatMap(bought -> podOf(server, bought.pod()).stream())
+                .filter(parked -> inBay(server, parked) && !PodTug.launched(parked) && clearable(server, parked))
+                .flatMap(parked -> freeTugSlot(level, anchor, parked::equals).stream()
+                        .map(at -> new TugPlace(at, Optional.of(parked))))
                 .findFirst();
     }
 
@@ -679,7 +702,7 @@ public final class Hangar {
      * Whether the hangar may move or take back {@code pod}: a tug with nobody in it, on no cable and with nothing on
      * its own, that is not the free tug of an open job.
      */
-    static boolean clearable(MinecraftServer server, PodEntity pod) {
+    private static boolean clearable(MinecraftServer server, PodEntity pod) {
         return pod.chassis().isTug()
                 && !pod.isRemoved()
                 && pod.getPassengers().isEmpty()
@@ -690,8 +713,7 @@ public final class Hangar {
 
     /** Takes a parked tug back, pays the charter that bought it what it cost, and tells that charter. */
     static void takeBack(MinecraftServer server, HangarData data, PodEntity tug) {
-        boolean paid =
-                data.state().tugs().stream().anyMatch(record -> record.pod().equals(tug.getUUID()) && !record.free());
+        boolean paid = data.tug(tug.getUUID()).filter(record -> !record.free()).isPresent();
         Optional<PodComponents.Registration> registration = PodComponents.registration(tug);
         Component serial = PodTowing.nameOf(tug);
         PodTug.takeBack(tug);
@@ -724,10 +746,8 @@ public final class Hangar {
                 .filter(at -> fits(level, at, chassis, gone))
                 .findFirst());
         boolean before = slot.isEmpty();
-        slot = slot.or(() -> places(anchor.offset(BEFORE_BAY, 0, 0), chassis).stream()
-                .filter(at -> LoadedBlocks.isLoaded(level, BlockPos.containing(at))
-                        && fits(level, at, chassis, gone)
-                        && !level.noCollision(boxAt(at, chassis).move(0, -0.1, 0)))
+        slot = slot.or(() -> freePlaces(level, anchor.offset(BEFORE_BAY, 0, 0), chassis, gone)
+                .filter(at -> !level.noCollision(boxAt(at, chassis).move(0, -0.1, 0)))
                 .findFirst());
         if (slot.isEmpty()) {
             return false;
@@ -744,11 +764,18 @@ public final class Hangar {
 
     /** {@link #freeSlot} among the places {@code wanted} accepts: it looks on past one that is turned down. */
     static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
+        return freePlaces(level, anchor, chassis, pod -> false).filter(wanted).findFirst();
+    }
+
+    /**
+     * The loaded places of the bay where a pod of {@code chassis} fits, the pods that {@code ignored} accepts counted as
+     * gone; the nearest to the anchor first.
+     */
+    private static Stream<Vec3> freePlaces(
+            ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<PodEntity> ignored) {
         return places(anchor, chassis).stream()
-                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
-                        && fits(level, slot, chassis)
-                        && wanted.test(slot))
-                .findFirst();
+                .filter(slot ->
+                        LoadedBlocks.isLoaded(level, BlockPos.containing(slot)) && fits(level, slot, chassis, ignored));
     }
 
     /** The bay's places for a pod of {@code chassis}, the nearest to the anchor first. */
@@ -808,9 +835,8 @@ public final class Hangar {
         }
         if (pod.chassis().isTug()) {
             // Its buyer may have changed charter while it was away.
-            data.get().state().tugs().stream()
-                    .filter(tug -> tug.pod().equals(pod.getUUID()))
-                    .findFirst()
+            data.get()
+                    .tug(pod.getUUID())
                     .flatMap(tug -> Charters.readableCharterOf(level.getServer(), tug.player()))
                     .ifPresent(charter -> PodComponents.transfer(pod, charter.id()));
             return;
