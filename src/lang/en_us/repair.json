@@ -102,7 +102,7 @@
   "screen.deepcharter.repair.scraping": "SCRAPING FLUE: %s S",
   "screen.deepcharter.repair.repair_no_pod": "REPAIR %s HP: PARK POD",
   "screen.deepcharter.repair.total_no_pod": "REPAIR ALL: PARK POD",
-  "screen.deepcharter.store.intro": "Company Store. Charged to the charter.",
+  "screen.deepcharter.store.intro": "Company Store. Charged to the charter. Suit tiers pay off from layer 3.",
   "screen.deepcharter.repair.tab.repairs": "REPAIRS",
   "screen.deepcharter.repair.tab.supplies": "SUPPLIES",
   "screen.deepcharter.repair.tab_narration": "%s. %s tab",
