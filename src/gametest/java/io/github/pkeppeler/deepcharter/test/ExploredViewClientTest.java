@@ -20,11 +20,13 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -44,6 +46,12 @@ public class ExploredViewClientTest implements FabricClientGameTest {
 
     private static final int CLICK_OFFSET = 30;
     private static final int DRAG = 20;
+
+    /** GUI pixels from the scan's frame in which a label is read as the frame's. */
+    private static final int AT_EDGE = 4;
+
+    /** Blocks to a place where nothing else is in the map. */
+    private static final int FAR = 1200;
 
     /** More blocks than half a cut is thick. */
     private static final int OFF_THE_CUT = 7;
@@ -283,6 +291,84 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                 where + ", a distance is written beside another outline than its own: " + labels);
     }
 
+    /**
+     * The scan's frame has its name over its top edge, and no distance stands along the frame, where it would read as
+     * the frame's own, without a tick.
+     */
+    private static void requireFrameNamed(ClientGameTestContext context, ExploredViewScreen screen, String where) {
+        context.runOnClient(client -> {
+            ScreenRectangle frame = screen.scanFrame().orElseThrow();
+            Map<ScreenRectangle, String> placed = screen.placed();
+            require(
+                    placed.entrySet().stream()
+                            .anyMatch(label -> label.getValue().equals("SCAN NOW")
+                                    && Math.abs(label.getKey().bottom() - frame.top()) <= AT_EDGE
+                                    && Math.abs(label.getKey().left() - frame.left()) <= AT_EDGE),
+                    where + ", the scan's frame " + frame + " should have its name at its top left: " + placed);
+            placed.forEach((box, text) -> {
+                boolean inside = box.left() > frame.left()
+                        && box.right() < frame.right()
+                        && box.top() > frame.top()
+                        && box.bottom() < frame.bottom();
+                boolean ticked =
+                        screen.ticks().stream().anyMatch(tick -> grown(box, 1).overlaps(tick));
+                require(
+                        !text.matches("\\d+ M (NORTH|SOUTH|EAST|WEST)")
+                                || inside
+                                || ticked
+                                || !grown(box, AT_EDGE).overlaps(frame),
+                        where + ", " + text + " stands at the scan's frame " + frame + " with no tick: " + box);
+            });
+        });
+    }
+
+    private static ScreenRectangle grown(ScreenRectangle box, int by) {
+        return new ScreenRectangle(box.left() - by, box.top() - by, box.width() + 2 * by, box.height() + 2 * by);
+    }
+
+    /** With Map memory alone, a shaft beside the scan leaves the frame its name at the opening zoom, 2x, 4x and 8x. */
+    private static void theFrameIsNamedWithMapMemoryAlone(ClientGameTestContext context, TestServerContext server) {
+        digBeside(server, 4, 3);
+        context.waitTicks(5);
+        ExploredViewScreen screen = open(context);
+        context.waitTicks(20);
+        for (int step : new int[] {5, 4, 6, 8}) {
+            context.runOnClient(client -> screen.zoomTo(step));
+            context.waitTicks(3);
+            requireNamed(context, screen, "with Map memory alone, at scale " + step);
+            requireFrameNamed(context, screen, "with Map memory alone, at scale " + step);
+        }
+        close(context);
+    }
+
+    /** A level tunnel wider than the view, at the crosshair's height, where no scan is: its distance has a place. */
+    private static void aTunnelWiderThanTheViewIsNamed(ClientGameTestContext context, TestServerContext server) {
+        BlockPos middle = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = pod(player);
+            BlockPos far = pod.blockPosition().relative(pod.getDirection(), FAR);
+            BlockPos beside = far.relative(pod.getDirection().getClockWise(), 10);
+            ExploredProbe.dug(
+                    player,
+                    BlockPos.betweenClosed(
+                            beside.relative(pod.getDirection(), -FAR / 2).below(),
+                            beside.relative(pod.getDirection(), FAR / 2).above()));
+            return far;
+        });
+        ExploredViewScreen screen = open(context);
+        context.runOnClient(client -> {
+            screen.enlarge(alongPod(client));
+            screen.moveTo(middle.relative(alongPod(client) == 1 ? Direction.SOUTH : Direction.EAST, 6));
+        });
+        context.waitTicks(20);
+        List<String> labels = context.computeOnClient(client -> List.copyOf(screen.labels()));
+        context.takeScreenshot("explored-map-wide-tunnel");
+        require(
+                labels.stream().anyMatch(label -> label.startsWith("16 M ")),
+                "a tunnel across the whole view should say how far it is: " + labels);
+        close(context);
+    }
+
     /** At the zoom the map opens on, and the next one out, the shaft beside the scan has its distance. */
     private static void theShaftBesideTheScanIsNamed(ClientGameTestContext context, String where) {
         ExploredViewScreen screen = open(context);
@@ -291,9 +377,14 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTicks(2);
         context.takeScreenshot("explored-map-beside-" + where.replace(' ', '-'));
         requireNamed(context, screen, where);
+        requireFrameNamed(context, screen, where);
         context.getInput().scroll(-1);
         context.waitTicks(2);
         requireNamed(context, screen, where + ", one step out");
+        requireFrameNamed(context, screen, where + ", one step out");
+        context.runOnClient(client -> screen.zoomTo(8));
+        context.waitTicks(3);
+        requireFrameNamed(context, screen, where + ", at 8 pixels a block");
         close(context);
     }
 
@@ -413,8 +504,11 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                     minecraftServer.getPlayerList().getPlayers().getFirst().setGameMode(GameType.CREATIVE));
             withoutTheParts(context);
             mapMemory(context, server, gold);
+            theFrameIsNamedWithMapMemoryAlone(context, server);
             fromAbove(context, server);
             fit(server, ComponentTrack.MAP_OUTLINES);
+            context.waitTicks(5);
+            aTunnelWiderThanTheViewIsNamed(context, server);
             digBeside(server, 4, 3);
             // One farther off, by which the distance of the first one would be read as its own.
             digBeside(server, 14, 10);

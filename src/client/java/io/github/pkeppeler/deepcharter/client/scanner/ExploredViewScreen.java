@@ -46,6 +46,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec2;
@@ -70,7 +71,10 @@ public final class ExploredViewScreen extends Screen {
     private static final int[] ROW_SHIFTS = {0, 1, -1, 2, -2, 3, -3};
 
     /** An outline this near the scan's frame may have its distance on the frame's other side. */
-    private static final int NEAR_FRAME = 2 * LINE;
+    private static final int NEAR_FRAME = 3 * LINE;
+
+    /** Pixels between two places tried along an edge of the frame. */
+    private static final int SLIDE = 3;
 
     /** A distance is read with its own outline within this many pixels of it, and no other within {@link #APART}. */
     private static final int NEAR_LABEL = 8;
@@ -136,6 +140,9 @@ public final class ExploredViewScreen extends Screen {
 
     /** The labels of the large view in the last frame, by where they are. */
     private Map<ScreenRectangle, String> written = Map.of();
+
+    /** The ticks from those labels to their outlines. */
+    private List<ScreenRectangle> ticks = List.of();
 
     /** A view's place on the screen, in GUI pixels, under its title. */
     private record Pane(MapPlane plane, int left, int top, int width, int height) {
@@ -510,18 +517,21 @@ public final class ExploredViewScreen extends Screen {
             written = labels.written();
         }
         keepMarksClear(pane, labels, look);
-        notice(pane, labels, look);
         Map<Integer, Zone> zones = plane.isUpright() ? zoneLines(graphics, pane, look) : Map.of();
         if (!plane.isUpright()) {
             shafts(graphics, pane, picture, labels, look);
         }
         scanMark(graphics, pane, look);
+        frame(pane).ifPresent(frame -> nameFrame(pane, frame, labels, look));
+        notice(pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
             ruler(graphics, pane, labels, look);
             zoneNames(pane, zones, labels, look);
-            distances(graphics, pane, picture, labels, look);
-            frame(pane).ifPresent(frame -> nameFrame(frame, labels));
+            List<ScreenRectangle> drawn = distances(graphics, pane, picture, labels, look);
+            if (plane == large) {
+                ticks = drawn;
+            }
         } else {
             compass(graphics, pane, labels, look);
         }
@@ -546,10 +556,11 @@ public final class ExploredViewScreen extends Screen {
                 : scan().isEmpty() ? "no_scanner" : ClientExplored.cubes() < FEW_CUBES ? "just_begun" : "";
         if (!why.isEmpty()) {
             Component line = Component.translatable("screen.deepcharter.explored." + why);
-            labels.force(
-                    line,
-                    (int) pane.middleX() - labels.width(line) / 2,
-                    pane.top() + look.explored().crosshairPixels() + CLEAR);
+            int left = (int) pane.middleX() - labels.width(line) / 2;
+            int top = pane.top() + look.explored().crosshairPixels() + CLEAR;
+            if (!labels.place(line, left, top) && !labels.place(line, left, top + LINE)) {
+                labels.force(line, left, top);
+            }
         }
     }
 
@@ -662,9 +673,17 @@ public final class ExploredViewScreen extends Screen {
                                         new ScreenPosition(
                                                 entry.getKey().left() + 1,
                                                 entry.getKey().top() + 1),
-                                        Optional.of(entry.getKey())),
+                                        ticks.stream()
+                                                .filter(tick -> touches(tick, entry.getKey()))
+                                                .findFirst()),
                                 entry.getKey().width() - 2))
                         .orElse(true));
+    }
+
+    /** Whether {@code tick} begins or ends at {@code label}. */
+    private static boolean touches(ScreenRectangle tick, ScreenRectangle label) {
+        return tick.overlaps(
+                new ScreenRectangle(label.left() - 1, label.top() - 1, label.width() + 2, label.height() + 2));
     }
 
     /** Whether a label of the large view lies on the block at ({@code pos}). */
@@ -681,16 +700,47 @@ public final class ExploredViewScreen extends Screen {
         return written.keySet().stream().anyMatch(block::overlaps);
     }
 
-    /** The name of the scan's frame at the first of its corners that is free, after the distances have theirs. */
-    private static void nameFrame(ScreenRectangle frame, MapLabels labels) {
-        Component name = Component.translatable("screen.deepcharter.explored.scan");
-        int over = frame.top() + 1 - LETTERS - 2 * CLEAR;
-        int under = frame.bottom() + 2 * CLEAR - 1;
-        int left = frame.left() + 1;
-        int right = frame.right() - 1 - labels.width(name);
-        if (!labels.place(name, left, over) && !labels.place(name, left, under) && !labels.place(name, right, over)) {
-            labels.place(name, right, under);
+    /**
+     * The name of the scan's frame in the frame's own colour: over its top edge at the left, or as near that as the
+     * view shows of the frame, along the edge from a mark that is in the way. It is written before any other label
+     * and left out only with the whole frame.
+     */
+    private static void nameFrame(Pane pane, ScreenRectangle frame, MapLabels labels, ScannerLook look) {
+        if (frame.right() <= pane.left()
+                || frame.left() >= pane.right()
+                || frame.bottom() <= pane.top()
+                || frame.top() >= pane.bottom()) {
+            return;
         }
+        Component name = Component.translatable("screen.deepcharter.explored.scan");
+        int width = labels.width(name);
+        int over = frame.top() + 1 - LETTERS - 2 * CLEAR;
+        int top = over > pane.top() ? over : Math.max(frame.top(), pane.top()) + 2 * CLEAR;
+        int first = Math.clamp(frame.left() + 1, pane.left() + 1, pane.right() - width - 1);
+        int last = Math.clamp(frame.right() - 1 - width, first, Math.max(first, pane.right() - width - 1));
+        int left = IntStream.rangeClosed(first, last)
+                .filter(x -> labels.isFree(name, x, top))
+                .findFirst()
+                .orElse(first);
+        labels.write(
+                name, left, top, ARGB.opaque(look.explored().scanColor())); // colour-ok: a theme colour, made solid
+    }
+
+    /** The scan's frame in the large view. */
+    // test-seam: the client test holds the labels to the frame
+    public Optional<ScreenRectangle> scanFrame() {
+        return frame(panes().getFirst());
+    }
+
+    /** Where each label of the large view is. */
+    // test-seam: as scanFrame
+    public Map<ScreenRectangle, String> placed() {
+        return Map.copyOf(written);
+    }
+
+    // test-seam: as scanFrame
+    public List<ScreenRectangle> ticks() {
+        return ticks;
     }
 
     /** How far the pod lies off what {@code plane} shows, or 0 when it is in it. */
@@ -894,15 +944,16 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * The outlines' distances, the nearest outline's first: beside the outline or at its ends, off the scan's frame
-     * where that is near, never by another outline. An outline that finds no place, or whose distance is written
-     * already, keeps the others off its side, where they would be read as its own.
+     * The outlines' distances, the nearest outline's first: beside the outline or at its ends, or past the scan's frame
+     * with a tick to the outline, and never by another outline. An outline that finds no place, or whose distance is
+     * written already, keeps the others off its side, where they would be read as its own. Answers the ticks.
      */
-    private void distances(
+    private List<ScreenRectangle> distances(
             GuiGraphicsExtractor graphics, Pane pane, ExploredPicture picture, MapLabels labels, ScannerLook look) {
+        List<ScreenRectangle> drawn = new ArrayList<>();
         if (scale().blocks() > 1) {
             // A tunnel is under a pixel wide: a label would name nothing that can be made out.
-            return;
+            return drawn;
         }
         Optional<ScreenRectangle> frame = frame(pane);
         Set<Integer> named = new HashSet<>();
@@ -910,12 +961,16 @@ public final class ExploredViewScreen extends Screen {
             Component text = pane.plane().offset(label.distance());
             int width = labels.width(text);
             List<Spot> spots = spots(pane, label, width, frame);
+            if (named.contains(label.distance())) {
+                labels.reserve(text, spots.getFirst().at());
+                continue;
+            }
             List<Spot> own = spots.stream()
-                    .filter(spot -> readsAs(pane, picture, label, spot, width))
+                    .filter(spot -> readsAs(pane, picture, label, spot, width)
+                            && spot.tick().map(labels::isFree).orElseGet(() -> isOffEdge(spot, width, frame)))
                     .toList();
-            Optional<ScreenPosition> found = named.contains(label.distance())
-                    ? Optional.empty()
-                    : labels.place(text, own.stream().map(Spot::at).toList(), frame);
+            Optional<ScreenPosition> found =
+                    labels.place(text, own.stream().map(Spot::at).toList(), frame);
             if (found.isEmpty()) {
                 labels.reserve(text, spots.getFirst().at());
                 continue;
@@ -925,35 +980,115 @@ public final class ExploredViewScreen extends Screen {
                     .filter(spot -> spot.at().equals(found.get()))
                     .findFirst()
                     .flatMap(Spot::tick)
-                    .ifPresent(tick -> graphics.fill(
-                            tick.left(), tick.top(), tick.right(), tick.bottom(), look.rulerLabelColor()));
+                    .ifPresent(tick -> {
+                        tick(graphics, pane, tick, look);
+                        labels.keepClear(tick);
+                        drawn.add(tick);
+                    });
+        }
+        return drawn;
+    }
+
+    /** Whether a distance at {@code spot} is well inside {@code frame} or well out of it, so it is no title of it. */
+    private static boolean isOffEdge(Spot spot, int width, Optional<ScreenRectangle> frame) {
+        ScreenRectangle near = new ScreenRectangle(
+                spot.at().x() - 1 - NEAR_LABEL,
+                spot.at().y() - 1 - NEAR_LABEL,
+                width + 2 + 2 * NEAR_LABEL,
+                LETTERS + 2 + 2 * NEAR_LABEL);
+        ScreenRectangle box = new ScreenRectangle(spot.at().x() - 1, spot.at().y() - 1, width + 2, LETTERS + 2);
+        return frame.map(edge -> !edge.overlaps(near)
+                        || (box.left() > edge.left()
+                                && box.right() < edge.right()
+                                && box.top() > edge.top()
+                                && box.bottom() < edge.bottom()))
+                .orElse(true);
+    }
+
+    /** A line from a distance to its outline, broken where the scan shows more than plain rock or space. */
+    private void tick(GuiGraphicsExtractor graphics, Pane pane, ScreenRectangle tick, ScannerLook look) {
+        for (int x = tick.left(); x < tick.right(); x++) {
+            for (int y = tick.top(); y < tick.bottom(); y++) {
+                if (hidden(pane, new ScreenRectangle(x, y, 1, 1)) == MapLabels.Hidden.NOTHING) {
+                    graphics.fill(x, y, x + 1, y + 1, look.rulerLabelColor());
+                }
+            }
+        }
+    }
+
+    /** A place for a distance: at its outline, or past the scan's frame with a tick from there to the outline. */
+    private record Spot(ScreenPosition at, Optional<ScreenRectangle> tick) {
+        static Spot beside(int x, int y) {
+            return new Spot(new ScreenPosition(x, y), Optional.empty());
+        }
+
+        static Spot ticked(int x, int y, ScreenRectangle tick) {
+            return new Spot(new ScreenPosition(x, y), Optional.of(tick));
         }
     }
 
     /**
-     * A place for a distance: at its outline, or past the scan's frame from it, with a tick from the frame that lies in
-     * line with the outline.
+     * Adds the places past {@code edge}, the scan's frame, for the distance of an outline at {@code line} inside it.
      */
-    private record Spot(ScreenPosition at, Optional<ScreenRectangle> tick) {
-        static Spot beside(int x, int y) {
-            return new Spot(new ScreenPosition(x, y), Optional.empty());
+    private static void pastFrame(List<Spot> spots, ScreenRectangle line, int width, ScreenRectangle edge) {
+        int gap = 2 * CLEAR;
+        int middle = (line.left() + line.right()) / 2;
+        int over = edge.top() - gap - LETTERS;
+        for (int slide = 0; slide <= width / 2; slide += SLIDE) {
+            for (int x : new int[] {middle - width / 2 - slide, middle - width / 2 + slide}) {
+                if (line.top() - edge.top() <= NEAR_FRAME) {
+                    for (int y : new int[] {over, over - LINE}) {
+                        int from = y + LETTERS + 1;
+                        spots.add(Spot.ticked(x, y, new ScreenRectangle(middle, from, 1, line.top() - from)));
+                    }
+                }
+                if (edge.bottom() - line.bottom() <= NEAR_FRAME) {
+                    int y = edge.bottom() + gap;
+                    spots.add(Spot.ticked(x, y, new ScreenRectangle(middle, line.bottom(), 1, y - 1 - line.bottom())));
+                }
+            }
+        }
+        for (int y = line.top() + 1; y < line.bottom() - 1; y += SLIDE) {
+            if (line.left() - edge.left() <= NEAR_FRAME) {
+                int x = edge.left() - gap - width;
+                int from = x + width + 1;
+                spots.add(Spot.ticked(x, y - LETTERS / 2, new ScreenRectangle(from, y, line.left() - from, 1)));
+            }
+            if (edge.right() - line.right() <= NEAR_FRAME) {
+                int x = edge.right() + gap;
+                spots.add(
+                        Spot.ticked(x, y - LETTERS / 2, new ScreenRectangle(line.right(), y, x - 1 - line.right(), 1)));
+            }
         }
     }
 
     /** Whether a distance at {@code spot} would be read as {@code label}'s: no other outline is near it. */
     private static boolean readsAs(Pane pane, ExploredPicture picture, Label label, Spot spot, int width) {
+        if (spot.tick().isPresent()) {
+            // The tick says whose it is, so it need only lie on no other outline.
+            return picture.hasNoOther(around(pane, spot, width, CLEAR), label.number())
+                    && picture.hasNoOther(inPicture(pane, spot.tick().get()), label.number());
+        }
         return picture.hasNoOther(around(pane, spot, width, APART), label.number())
-                && (spot.tick().isPresent() || picture.has(around(pane, spot, width, NEAR_LABEL), label.number()));
+                && picture.has(around(pane, spot, width, NEAR_LABEL), label.number());
     }
 
     /** The picture's pixels {@code margin} GUI pixels round a distance at {@code spot}. */
     private static ScreenRectangle around(Pane pane, Spot spot, int width, int margin) {
+        return inPicture(
+                pane,
+                new ScreenRectangle(
+                        spot.at().x() - margin, spot.at().y() - margin, width + 2 * margin, LETTERS + 2 * margin));
+    }
+
+    /** {@code box} in the picture's pixels. */
+    private static ScreenRectangle inPicture(Pane pane, ScreenRectangle box) {
         int gui = guiScale();
         return new ScreenRectangle(
-                (spot.at().x() - pane.left() - margin) * gui,
-                (spot.at().y() - pane.top() - margin) * gui,
-                (width + 2 * margin) * gui,
-                (LETTERS + 2 * margin) * gui);
+                (box.left() - pane.left()) * gui,
+                (box.top() - pane.top()) * gui,
+                box.width() * gui,
+                box.height() * gui);
     }
 
     /** Where a distance {@code width} wide may be written, the best first. */
@@ -974,20 +1109,21 @@ public final class ExploredViewScreen extends Screen {
                 spots.add(Spot.beside(left - gap - width, at));
             }
         }
-        // Under or over the outline or the frame: its middle in line with the outline's, or one of its ends.
+        // Under or over the outline: at its middle, by one of its ends there, or a quarter along it, as the crosshair
+        // may
+        // be at the middle of one that is wider than the view.
         int line = (left + right) / 2;
-        for (int x : new int[] {line - width / 2, line - width, line}) {
+        int quarter = (right - left) / 4;
+        for (int x :
+                new int[] {line - width / 2, line - width, line, line - quarter - width / 2, line + quarter - width / 2
+                }) {
             spots.add(Spot.beside(x, bottom + gap));
             spots.add(Spot.beside(x, top - gap - LETTERS));
-            frame.filter(box -> box.bottom() - bottom <= NEAR_FRAME && box.bottom() >= bottom)
-                    .ifPresent(box -> spots.add(new Spot(
-                            new ScreenPosition(x, box.bottom() + gap),
-                            Optional.of(new ScreenRectangle(line, box.bottom(), 1, gap - 1)))));
-            frame.filter(box -> top - box.top() <= NEAR_FRAME && box.top() <= top)
-                    .ifPresent(box -> spots.add(new Spot(
-                            new ScreenPosition(x, box.top() - gap - LETTERS),
-                            Optional.of(new ScreenRectangle(line, box.top() - gap + 1, 1, gap - 1)))));
         }
+        frame.filter(edge ->
+                        edge.left() <= left && edge.right() >= right && edge.top() <= top && edge.bottom() >= bottom)
+                .ifPresent(edge ->
+                        pastFrame(spots, new ScreenRectangle(left, top, right - left, bottom - top), width, edge));
         Spot first = spots.getFirst();
         spots.removeIf(spot -> spot.at().x() <= pane.left() + RULER_WIDTH);
         return spots.isEmpty() ? List.of(first) : spots;

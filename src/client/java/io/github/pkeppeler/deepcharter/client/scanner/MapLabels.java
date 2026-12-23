@@ -105,6 +105,20 @@ final class MapLabels {
         return best;
     }
 
+    /** Writes {@code text} at ({@code left}, {@code top}) in {@code colour}, whatever it lies on. */
+    void write(Component text, int left, int top, int colour) {
+        write(text, box(text, left, top), colour);
+    }
+
+    /** Whether nothing is written or kept clear where {@code text} would be at ({@code left}, {@code top}). */
+    boolean isFree(Component text, int left, int top) {
+        return isFree(box(text, left, top));
+    }
+
+    boolean isFree(ScreenRectangle box) {
+        return taken.stream().noneMatch(other -> other.overlaps(box));
+    }
+
     /** Keeps later labels off where {@code text} would be at {@code spot}: they would be read as its line's. */
     void reserve(Component text, ScreenPosition spot) {
         taken.add(box(text, spot.x(), spot.y()));
@@ -141,9 +155,13 @@ final class MapLabels {
     }
 
     private void write(Component text, ScreenRectangle box) {
+        write(text, box, look.rulerLabelColor());
+    }
+
+    private void write(Component text, ScreenRectangle box, int colour) {
         taken.add(box);
         written.put(box, text.getString());
         graphics.fill(box.left(), box.top(), box.right(), box.bottom(), look.rulerLabelBackColor());
-        graphics.text(font, type(text), box.left() + 1, box.top() + 1, look.rulerLabelColor(), false);
+        graphics.text(font, type(text), box.left() + 1, box.top() + 1, colour, false);
     }
 }
