@@ -100,14 +100,14 @@ public final class HandbookTriggers {
     static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
     private static final Identifier FIND_ORE = directive("seeing_below/find_ore");
     static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
-    private static final Identifier FIT_HOPPER = directive("staying_safe/fit_hopper");
-    private static final Identifier FUSE_BRICK = directive("staying_safe/fuse_brick");
+    static final Identifier FIT_HOPPER = directive("staying_safe/fit_hopper");
+    static final Identifier FUSE_BRICK = directive("staying_safe/fuse_brick");
     static final Identifier LINE_SLAB = directive("staying_safe/line_slab");
     private static final Identifier REACH_DEEP_CLAIM = directive("staying_safe/reach_deep_claim");
     private static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
     private static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
     private static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
-    private static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
+    static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
     private static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
     /** What a player meets that binds a page: a hazard's hurt, static, hard rock, and so on (ADR 0208). */
     static final Identifier MET_HAZARD = directive("met/hazard");
@@ -119,6 +119,10 @@ public final class HandbookTriggers {
     static final Identifier MET_LISTENING = directive("met/listening");
     static final Identifier MET_LIGHT_TOWER = directive("met/light_tower");
     static final Identifier MET_RECOVERY = directive("met/recovery");
+
+    /** The steps done at a terminal in town, which the objective line names to nobody below (#2202). */
+    static final Set<Identifier> DONE_IN_TOWN =
+            Set.of(REFUEL_MOLE, REPAIR_HULL, FIT_HOPPER, FUSE_BRICK, RESTORE_PROSPECTOR);
 
     private static final Set<HullCause> HAZARD_HURTS =
             Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST);

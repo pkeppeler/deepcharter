@@ -79,6 +79,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
     private static final float HALF_TANK = 0.5f;
 
+    /** How near the wreck, in blocks, is near enough to work a cable on it. */
+    private static final int AT_THE_WRECK = 12;
+
     /** The state {@code player} is in and the line it gives, or none. */
     public record Verdict(ObjectiveState state, Optional<ObjectiveLine> line) {}
 
@@ -361,12 +364,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * The pod they ride, or their Mole within {@code within} blocks of them, when it is in the colony and no wreck.
+         * The pod they ride, or their Mole within {@code within} blocks of them, when it is in the colony, no wreck and
+         * not dry: a dry pod cannot drive to a pump or the repair station.
          */
         private Optional<PodEntity> inTown(int within) {
             return riding.or(() ->
                             mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= within))
-                    .filter(found -> !wrecked(found))
+                    .filter(found -> !wrecked(found) && !found.stranded())
                     .filter(this::inColony);
         }
 
@@ -376,9 +380,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Below half a tank in town: fill up, or sell first when the account cannot pay for a litre. */
         private Optional<ObjectiveLine> lowInTown() {
-            if (inTown(BESIDE)
-                    .filter(pod -> underHalfTank(pod) && !pod.stranded())
-                    .isEmpty()) {
+            if (inTown(BESIDE).filter(Facts::underHalfTank).isEmpty()) {
                 return Optional.empty();
             }
             if (charter.orElseThrow().account() >= FuelTuning.DEFAULT.pricePerLitre()) {
@@ -454,7 +456,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             Level level = server.getLevel(where.get().dimension());
             BlockPos pos = where.get().pos();
             if (level != null && below(level, pos.getY())) {
-                return plain(key("mole.down", Math.max(1, depthUnderGround(level, pos))));
+                String words = tugOut().isPresent() ? "mole.down_tug" : "mole.down";
+                return plain(key(words, Math.max(1, depthUnderGround(level, pos))));
             }
             return at(key("mole.field"), where.get());
         }
@@ -480,14 +483,47 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                                     .distanceTo(Vec3.atBottomCenterOf(console.get()))
                                             <= HangarTuning.DEFAULT.wreckRadius())
                             .isPresent();
-            return near ? at(key("wreck.restore"), ObjectivePlace.HANGAR) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
+            if (near) {
+                return at(key("wreck.restore"), ObjectivePlace.HANGAR);
+            }
+            Optional<HangarData.Tug> tug = tugOut();
+            return tug.isPresent() ? hook(tug.get()) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
         }
 
+        /** On foot with a tug out: hook it up where both it and the wreck are at hand, else get back into it. */
+        private ObjectiveLine hook(HangarData.Tug tug) {
+            Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
+            Optional<GlobalPos> wreck = molePosition();
+            boolean atHand = mole.filter(PodTowing::isTowed).isEmpty()
+                    && wreck.isPresent()
+                    && atTheWreck(wreck.get(), player.level(), player.blockPosition())
+                    && rig.filter(pod -> atTheWreck(wreck.get(), pod.level(), pod.blockPosition()))
+                            .isPresent();
+            return atHand
+                    ? at(key("wreck.hook_tug", use()), wreck)
+                    : at(
+                            key("wreck.board", use()),
+                            rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition())));
+        }
+
+        private Optional<HangarData.Tug> tugOut() {
+            return hangar.flatMap(data -> data.tugOf(player.getUUID()));
+        }
+
+        private static boolean atTheWreck(GlobalPos wreck, Level level, BlockPos pos) {
+            return wreck.dimension() == level.dimension() && wreck.pos().closerThan(pos, AT_THE_WRECK);
+        }
+
+        /** In the tug's seat, which cannot work the cable: fly to the wreck, then get out and hook it. */
         private ObjectiveLine tow() {
             if (mole.filter(PodTowing::isTowed).isPresent()) {
                 return at(key("wreck.towing"), ObjectivePlace.HANGAR);
             }
-            return at(key("wreck.hook"), molePosition());
+            Optional<GlobalPos> wreck = molePosition();
+            return wreck.filter(where -> atTheWreck(where, player.level(), player.blockPosition()))
+                            .isPresent()
+                    ? plain(key("wreck.take_cable"))
+                    : at(key("wreck.fly"), wreck);
         }
 
         private Optional<ObjectiveLine> openStep() {
@@ -513,7 +549,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Whether there is anything to do for this open step now. */
         private boolean applies(Identifier step) {
+            // What is done at a terminal in town waits until they are up; another step may be done down here.
+            if (HandbookTriggers.DONE_IN_TOWN.contains(step) && below()) {
+                return false;
+            }
             Optional<PodEntity> pod = riding.or(() -> mole);
+            if (step.equals(HandbookTriggers.FIT_HOPPER)) {
+                return charter.orElseThrow().account() >= UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+            }
             if (step.equals(HandbookTriggers.REFUEL_MOLE)) {
                 return pod.filter(Facts::underHalfTank).isPresent();
             }
