@@ -415,7 +415,7 @@ public final class TowJob {
             return shut + ".fit";
         }
         if (data.isEmpty() || charter.isEmpty() || ground.isEmpty()) {
-            return shut + ".deeper";
+            return shut;
         }
         Optional<TowJobData.Job> job = data.get().of(charter.get().id());
         if (job.map(TowJobData.Job::done).orElse(false)) {

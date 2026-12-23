@@ -214,6 +214,8 @@ message.deepcharter.building.pay_office.shut.fit
 message.deepcharter.building.pay_office.shut.owed
 message.deepcharter.building.pay_office.shut.reach
 message.deepcharter.building.pay_office.shut.taken
+message.deepcharter.building.*.carried
+deepcharter.terminal.refusal.building_shut  @building.deepcharter.pay_office
 message.deepcharter.fuse.*
 message.deepcharter.fuse.not_yet.*
 

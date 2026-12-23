@@ -33,7 +33,7 @@ Issue [#2205](https://github.com/pkeppeler/deepcharter/issues/2205), part of the
 
 - A constant in `Building` (fuse price, `openBefore`) and its case in `terminal()`.
 - A site in `tools/colony/town.py` (`SITES`): breaker, facing, doorway, terminal cell when it has a terminal. Its piece holds the shutter in the doorway, and at least one of its lights is tagged with it.
-- Lang: `building.deepcharter.<id>`, `item.deepcharter.<id>_fuse`, `deepcharter.spec.item.<id>_fuse`, `message.deepcharter.building.<id>.shut`, `.woke` and `.found`, `message.deepcharter.fuse.not_yet.<id>`, `screen.deepcharter.upgrade.fuse.where.<id>`, `screen.deepcharter.upgrade.about.fuse.<id>`.
+- Lang: `building.deepcharter.<id>`, `item.deepcharter.<id>_fuse`, `deepcharter.spec.item.<id>_fuse`, `message.deepcharter.building.<id>.shut`, `.carried`, `.woke` and `.found`, `message.deepcharter.fuse.not_yet.<id>`, `screen.deepcharter.upgrade.fuse.where.<id>`, `screen.deepcharter.upgrade.about.fuse.<id>`.
 - The fuse's item model, `items/<id>_fuse.json`, and its line in `shipped-item-ids.txt`.
 - Where its fuse turns up (`FuseFinds.where`), or its layer in `FuseSale.layerOf`.
 

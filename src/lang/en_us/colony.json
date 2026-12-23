@@ -81,6 +81,7 @@
   "item.deepcharter.fuse": "Gate Fuse",
   "item.deepcharter.pay_office_fuse": "Pay Office Fuse",
   "item.deepcharter.stalk_meal": "Stalk Mash",
+  "message.deepcharter.building.pay_office.carried": "Shut. Put your fuse in the breaker by this door",
   "message.deepcharter.building.pay_office.found": "A Company fuse tin: it fits the Pay Office's breaker",
   "message.deepcharter.building.pay_office.shut": "Shut: its fuse is on the shaft job at the hangar",
   "message.deepcharter.building.pay_office.shut.deeper": "Shut: the upgrade terminal sells its fuse from layer 2",

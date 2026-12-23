@@ -32,8 +32,9 @@ final class ShutterBlock extends KitFacingBlock {
                     TownLights.buildingWithDoor(serverPlayer.level().getServer(), pos);
             building.ifPresent(found -> {
                 letOut(serverPlayer, pos, state.getValue(HorizontalDirectionalBlock.FACING));
-                // action-bar: message.deepcharter.building.*.shut message.deepcharter.building.pay_office.shut.*
-                serverPlayer.sendOverlayMessage(DoorLines.of(serverPlayer, found));
+                // action-bar: message.deepcharter.building.*.shut message.deepcharter.building.*.carried
+                // action-bar: message.deepcharter.power.town_dark message.deepcharter.building.pay_office.shut.*
+                serverPlayer.sendOverlayMessage(Buildings.doorLine(serverPlayer, found));
                 SoundPackets.playTo(serverPlayer, DeepSound.UI_ERROR);
             });
         }
