@@ -3,8 +3,11 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -12,6 +15,8 @@ import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import java.util.Arrays;
+import java.util.Optional;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -140,6 +145,22 @@ public final class TransmissionTriggers {
                         .forEach(transmission -> Transmissions.fire(server, charter.id(), transmission.id())));
     }
 
+    /* Rows at the top of a zone in which its transmissions wait, while the zone's building is shut. */
+    private static final int FUSE_ROWS = 6;
+
+    /*
+     * True while the member at row y may be at a fuse box (#2206): a message over the screen would cover it, or the
+     * moment its fuse is taken. A few rows further down, or the building's power, ends the wait.
+     */
+    private static boolean holdForFuse(MinecraftServer server, Zones.Zone zone, Zones.Span span, int y) {
+        Optional<FuseFinds.Where> here = Optional.of(new FuseFinds.Where.Dig(zone.layer(), zone.index()));
+        return y > span.high() - FUSE_ROWS
+                && Arrays.stream(Building.values())
+                        .anyMatch(building -> FuseFinds.where(building).equals(here)
+                                && Buildings.stands(server, building)
+                                && !Buildings.isAwake(server, building));
+    }
+
     /** Fires the transmissions of the zone each charter member stands in, and of its lower half when they are in that. */
     public static void pollZones(MinecraftServer server) {
         if (!Charters.isReadable(server)) {
@@ -154,6 +175,9 @@ public final class TransmissionTriggers {
                         .ifPresent(band -> Zones.of(band.layer(), band.minY(), band.height(), y)
                                 .ifPresent(zone -> {
                                     Zones.Span span = Zones.span(band, zone.index());
+                                    if (holdForFuse(server, zone, span, y)) {
+                                        return;
+                                    }
                                     boolean lowerHalf = y < span.low() + span.size() / 2;
                                     TransmissionCatalog.forZone(zone.layer(), zone.index(), lowerHalf)
                                             .forEach(transmission ->

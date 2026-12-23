@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.terminal;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -63,8 +65,9 @@ public final class Terminals {
         return switch (access(player, pos)) {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
-                if (!canServe(player.level().getServer(), granted.type(), pos)) {
-                    yield refuse(player, TerminalRefusal.NO_POWER);
+                Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type(), pos);
+                if (down.isPresent()) {
+                    yield refuse(player, granted.type(), down.get());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.OPENED.invoker().onOpened(player.level().getServer(), granted.type(), player, pos);
@@ -85,7 +88,11 @@ public final class Terminals {
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> refusal = run(player, granted, pos, action, args);
                 if (refusal.isPresent()) {
-                    yield refuse(player, refusal.get());
+                    // Its own handler's refusal has sent the page already, with why.
+                    if (TerminalActions.refreshes(action) && refusal.get() != TerminalRefusal.ACTION_REFUSED) {
+                        sendView(player, pos, granted);
+                    }
+                    yield refuse(player, granted.type(), refusal.get());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
@@ -95,22 +102,37 @@ public final class Terminals {
     }
 
     /**
-     * Whether a terminal of {@code type} runs now: its saved data is readable and it has the power it needs. When false
-     * it refuses every request, so a gate that holds a pod or player until it acts holds only while this is true. Safe
+     * Whether a terminal of {@code type} runs now: its saved data is readable, it has the power it needs and the
+     * building it stands in is awake. When false it refuses every request, so a gate that holds a pod or player until
+     * it acts holds only while this is true. Safe
      * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
-        return serves(server, type.needsPower());
+        return dataReadable(server, type, type.needsPower())
+                && down(server, type, type.needsPower()).isEmpty();
     }
 
     /** {@link #canServe(MinecraftServer, TerminalType)} for the terminal that stands at {@code pos}. */
     public static boolean canServe(MinecraftServer server, TerminalType type, BlockPos pos) {
-        return serves(server, needsPower(server, type, pos));
+        boolean needsPower = needsPower(server, type, pos);
+        return dataReadable(server, type, needsPower)
+                && down(server, type, needsPower).isEmpty();
     }
 
-    private static boolean serves(MinecraftServer server, boolean needsPower) {
-        return dataReadable(server, needsPower)
-                && (!needsPower || TownPower.get(server).powered());
+    /** Why the terminal at {@code pos}, whose data is readable, does not run: no power, or a shut building. */
+    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type, BlockPos pos) {
+        boolean needsPower = needsPower(server, type, pos);
+        if (!dataReadable(server, type, needsPower)) {
+            return Optional.of(TerminalRefusal.NO_POWER);
+        }
+        return down(server, type, needsPower);
+    }
+
+    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type, boolean needsPower) {
+        if (needsPower && !TownPower.get(server).powered()) {
+            return Optional.of(TerminalRefusal.NO_POWER);
+        }
+        return Buildings.serves(server, type) ? Optional.empty() : Optional.of(TerminalRefusal.BUILDING_SHUT);
     }
 
     /**
@@ -131,13 +153,15 @@ public final class Terminals {
      * Whether the saved data a request at a {@code type} terminal reads is readable: the charters, and the power for a
      * terminal that needs it.
      */
-    private static boolean dataReadable(MinecraftServer server, boolean needsPower) {
+    private static boolean dataReadable(MinecraftServer server, TerminalType type, boolean needsPower) {
         return Charters.isReadable(server)
-                && (!needsPower || TownPower.get(server).isReadable());
+                && (!needsPower || TownPower.get(server).isReadable())
+                && Buildings.readableFor(server, type);
     }
 
     /**
-     * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()} blocks of its
+     * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()}
+     * blocks of its
      * middle, and neither flying nor drilling. Safe on both sides, but it knows no owners: the server serves from
      * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal serves and shows the pod {@link PodPick}
      * picks from it.
@@ -183,7 +207,8 @@ public final class Terminals {
 
     /**
      * The pods of {@link #parkedPods(Level, BlockPos)} that {@code charter}, the acting player's if on one, may use
-     * ({@link PodComponents#mayAccess}). The charter's own pods come first, then unowned ones, each nearest first: a stranger's
+     * ({@link PodComponents#mayAccess}). The charter's own pods come first, then unowned ones, each nearest first: a
+     * stranger's
      * unowned pod parked nearer never hides the player's own.
      */
     public static List<PodEntity> parkedPods(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
@@ -210,7 +235,7 @@ public final class Terminals {
         TerminalType type = terminal.type();
         MinecraftServer server = player.level().getServer();
         // Gameplay code never throws on unreadable saved data: it refuses, and the data stays as it was.
-        if (!dataReadable(server, needsPower(server, type, pos))) {
+        if (!dataReadable(server, type, needsPower(server, type, pos))) {
             return new Access.Denied(TerminalRefusal.STATE_UNREADABLE);
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
@@ -223,8 +248,9 @@ public final class Terminals {
     private static Optional<TerminalRefusal> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
-        if (!canServe(server, access.type(), pos)) {
-            return Optional.of(TerminalRefusal.NO_POWER);
+        Optional<TerminalRefusal> down = down(server, access.type(), pos);
+        if (down.isPresent()) {
+            return down;
         }
         Optional<TerminalAction> handler = TerminalActions.find(access.type(), action);
         if (handler.isEmpty()) {
@@ -243,13 +269,20 @@ public final class Terminals {
             // action-bar: message.deepcharter.repair.service_cannot_pay message.deepcharter.repair.scrape_not_limp
             // action-bar: message.deepcharter.repair.scrape_running message.deepcharter.repair.unknown_item
             // action-bar: message.deepcharter.repair.no_room message.deepcharter.suit.unknown_track
+            // action-bar: message.deepcharter.fuse.unknown message.deepcharter.fuse.unreadable
+            // action-bar: message.deepcharter.fuse.awake message.deepcharter.fuse.carried
+            // action-bar: message.deepcharter.fuse.no_room message.deepcharter.fuse.not_yet.*
             // action-bar: message.deepcharter.suit.tracks_unreadable message.deepcharter.suit.already_fitted
             // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
             // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
             // action-bar: message.deepcharter.fuel.cannot_pay message.deepcharter.fuel.no_coolant_system
-            // action-bar: message.deepcharter.fuel.coolant_full
+            // action-bar: message.deepcharter.fuel.coolant_full message.deepcharter.pad.*
+            // action-bar: message.deepcharter.pad.desk.*
             player.sendOverlayMessage(refusal.get());
+            if (TerminalActions.refreshes(action)) {
+                sendView(player, pos, access, List.of(TerminalActions.pageLine(action, player, refusal.get())));
+            }
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }
         return Optional.empty();
@@ -265,12 +298,30 @@ public final class Terminals {
         return Optional.of(refusal);
     }
 
+    /** As {@link #refuse(ServerPlayer, TerminalRefusal)} at a terminal of {@code type}: a shut building is named. */
+    private static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalType type, TerminalRefusal refusal) {
+        if (refusal != TerminalRefusal.BUILDING_SHUT) {
+            return refuse(player, refusal);
+        }
+        // action-bar: deepcharter.terminal.refusal.building_shut
+        player.sendOverlayMessage(Component.translatable(
+                refusal.translationKey(), Buildings.of(type).orElseThrow().title()));
+        TerminalEvents.REFUSED.invoker().onRefused(player, refusal);
+        return Optional.of(refusal);
+    }
+
     private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access) {
+        sendView(player, pos, access, List.of());
+    }
+
+    /** As {@link #sendView(ServerPlayer, BlockPos, Access.Granted)}, with {@code said} after the sources' notices. */
+    private static void sendView(ServerPlayer player, BlockPos pos, Access.Granted access, List<Component> said) {
         if (ServerPlayNetworking.canSend(player, TerminalViewPayload.TYPE)) {
             MinecraftServer server = player.level().getServer();
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
-            List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
+            List<Component> notices = new ArrayList<>(TerminalNotices.collect(server, player, access.charter(), pos));
+            notices.addAll(said);
             PodChoice pods =
                     PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             ServerPlayNetworking.send(

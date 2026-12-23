@@ -15,6 +15,10 @@ public final class ContractActions {
     public static final Identifier APPROVE = id("charter_approve");
     /** As Director, turn down the applicant named {@code args.name}. */
     public static final Identifier DENY = id("charter_deny");
+    /** As Director, ask to remove the crew member {@code args.id}: arms the removal, however often it is pressed. */
+    public static final Identifier REMOVE = id("charter_remove");
+    /** As Director, confirm the armed removal of {@code args.id}, a moment after it was armed. */
+    public static final Identifier CONFIRM_REMOVE = id("charter_confirm_remove");
     /** Leave the charter, or withdraw the application. */
     public static final Identifier LEAVE = id("charter_leave");
     /** As Director, open the charter's outposts to other charters (SPEC section 11). */
@@ -29,6 +33,9 @@ public final class ContractActions {
     public static final Identifier REPORT_STRAIGHT = id("charter_report_straight");
     /** The key of the name in the args of every action that takes one. */
     public static final String NAME_KEY = "name";
+
+    /** The key of the player's id, as a string, in the args of the two removal actions: two may share a name. */
+    public static final String ID_KEY = "id";
 
     private ContractActions() {}
 

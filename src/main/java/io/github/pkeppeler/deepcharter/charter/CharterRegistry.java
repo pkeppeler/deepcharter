@@ -9,8 +9,11 @@ public final class CharterRegistry {
 
     public static void register() {
         CharterSyncPayload.register();
+        DeepestPoint.init();
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> CharterSyncPayload.send(server, handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register(
+                (handler, sender, server) -> Charters.tellRemoval(server, handler.getPlayer()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % CharterTuning.DEFAULT.deepestPointPollTicks() == 0) {
                 DeepestPoint.poll(server);

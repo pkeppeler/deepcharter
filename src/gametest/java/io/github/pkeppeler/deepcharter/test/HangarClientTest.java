@@ -53,8 +53,11 @@ public class HangarClientTest implements FabricClientGameTest {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(
-                                new HangarView(shown.mole(), shown.armedTicksLeft(), HangarView.PaintOffer.NO_POD)),
+                        Optional.<TerminalFeature>of(new HangarView(
+                                shown.mole(),
+                                shown.armedTicksLeft(),
+                                HangarView.PaintOffer.NO_POD,
+                                HangarView.Job.NONE)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -72,8 +75,48 @@ public class HangarClientTest implements FabricClientGameTest {
                             context.computeOnClient(client -> problem(screen, shown.key(), shown.arguments())));
                 }
             }
+            armingKeepsTheKeysOnWriteOff(context);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * The armed view rebuilds the screen: the keys stay on Write Off, now labelled as the confirm, so the second press
+     * is one more Enter (#2217).
+     */
+    private static void armingKeepsTheKeysOnWriteOff(ClientGameTestContext context) {
+        String cost = Money.format(HangarTuning.DEFAULT.writeOffCost());
+        context.setScreen(() -> new HangarScreen(wrecked(0)));
+        HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        String focused = context.computeOnClient(client -> {
+            String plain = Component.translatable("screen.deepcharter.hangar.write_off", cost)
+                    .getString();
+            screen.setFocused(ClientChecks.buttons(screen).stream()
+                    .filter(button -> button.getMessage().getString().equals(plain))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no " + plain + " button")));
+            screen.update(wrecked(HangarView.ARM_WINDOW_TICKS));
+            return screen.getFocused() instanceof Button button
+                    ? button.getMessage().getString()
+                    : String.valueOf(screen.getFocused());
+        });
+        String confirm = context.computeOnClient(
+                client -> Component.translatable("screen.deepcharter.hangar.write_off_confirm", cost)
+                        .getString());
+        ClientChecks.require(focused.equals(confirm), "the keys should stay on '" + confirm + "', are on " + focused);
+    }
+
+    private static TerminalView wrecked(int armedTicksLeft) {
+        return new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(new HangarView(
+                        HangarView.MoleState.WRECKED,
+                        armedTicksLeft,
+                        HangarView.PaintOffer.NO_POD,
+                        HangarView.Job.NONE)),
+                List.of(),
+                PodChoice.NONE);
     }
 
     /**

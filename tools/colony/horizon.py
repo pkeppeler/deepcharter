@@ -60,10 +60,12 @@ def rectangles(cells: set[tuple[int, int]]) -> list[list[int]]:
     return found
 
 
-def drawing(built, lit: list[tuple[tuple[int, int, int], str]]) -> dict:
+def drawing(built, lit: list[tuple[tuple[int, int, int], str, str | None]]) -> dict:
     _, candle_y, candle_z = built.anchors["chapel_candle"]
     cells = _cells(built)
-    lamps = sorted({(z, y - 1) for (_, y, z), name in lit if name != "minecraft:light" and y >= 1})
+    # A shut building's own lamps wait for its fuse, so the drawing lights only what the gate fuse lights.
+    lamps = sorted({(z, y - 1) for (_, y, z), name, building in lit
+                    if building is None and name != "minecraft:light" and y >= 1})
     rects = [[u0, -DEPTH if y0 == 0 else y0, u1, y1] for u0, y0, u1, y1 in rectangles(cells)]
     art = {**ART, "candle": {**ART["candle"], "at": [candle_z, candle_y - 1]}}
     return {**art, "rects": rects, "lit": [list(at) for at in lamps if at in cells]}

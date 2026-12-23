@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
@@ -23,6 +25,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -42,6 +45,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,6 +80,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     hud(context).equals(CHARTER + "  $0"),
                     "the HUD shows the charter and an empty account, got '" + hud(context) + "'");
 
+            shutBrickworksShowsNeitherOfItsServices(context, processor);
+            singleplayer.getServer().runOnServer(Brickworks::wake);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
@@ -285,7 +291,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // Founder's hands.
             require(
                     context.computeOnClient(client -> screen.orderLines())
-                            .equals(List.of("WORK ORDERS", "RESTORE THE FOUNDER'S HANDS", "0 / 10 BRONZIUM")),
+                            .equals(List.of("WORK ORDERS", "RESTORE THE FOUNDER'S HANDS", "0/10 BRONZIUM  PAYS $600")),
                     "the screen lists the work order, got " + context.computeOnClient(client -> screen.orderLines()));
             singleplayer.getServer().runOnServer(server -> {
                 for (int i = 0; i < 10; i++) {
@@ -308,8 +314,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(ColonyChunks::removeHands);
             context.setScreen(() -> null);
 
-            // #188: a charter that reached layer 3 is offered the repeatable Morale Initiative beside the finished
-            // Founder's hands.
+            // #2207: a charter that has reached layer 2 reads that the shut office has more orders.
             singleplayer
                     .getServer()
                     .runOnServer(server -> Charters.recordDeepestPoint(
@@ -322,7 +327,26 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                                                     .getUUID())
                                     .orElseThrow()
                                     .id(),
-                            LayerChain.topDepth(server.registryAccess(), 3)));
+                            LayerChain.topDepth(server.registryAccess(), 2)));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+            ClientWait.screen(context, OreProcessorScreen.class);
+            OreProcessorScreen shut =
+                    context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            ClientWait.until(
+                    context,
+                    "the line about the shut office",
+                    client -> shut.typewriter().done()
+                            && String.join(" ", shut.drawnMoreOrders()).equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
+                    client -> "more orders " + shut.drawnMoreOrders());
+            context.takeScreenshot("processor-office-shut");
+            theShutOfficeLineStaysOnAFullHdScreen(context, shut);
+            context.setScreen(() -> null);
+
+            // #188 and #2207: with the Personnel Office awake, the repeatable Morale Initiative is offered beside the
+            // finished Founder's hands.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0));
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen two =
@@ -333,31 +357,32 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> two.typewriter().done(),
                     client -> "typewriter text '" + two.typewriter().text() + "'");
             // The sheet's four stacked buttons (WITHDRAW ORE is the fourth, #536) leave room for one order row at the
-            // default window, so the second order is on page 2.
+            // default window, so the finished order, listed after the open one, is on page 2.
             require(
                     context.computeOnClient(client -> two.orderLines())
-                            .equals(List.of("ORDERS  1/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
-                    "the finished order is on page 1, got " + context.computeOnClient(client -> two.orderLines()));
-            require(
-                    context.computeOnClient(client -> orderRows(two).stream()
-                                    .map(row -> row.active)
-                                    .toList())
-                            .equals(List.of(false)),
-                    "the finished order's row is inactive");
-            checkLayout(context, two, "the first of two orders");
-            context.clickScreenButton(">");
-            ClientWait.until(
-                    context,
-                    "page 2 of the orders",
-                    client -> two.orderLines().equals(List.of("ORDERS  2/2", "MORALE INITIATIVE", "0 / 10 SILVERIUM")),
-                    client -> "order lines " + two.orderLines());
+                            .equals(List.of("ORDERS 1/2", "MORALE INITIATIVE", "0/10 SILVERIUM  PAYS $1,250")),
+                    "the open order is on page 1, got " + context.computeOnClient(client -> two.orderLines()));
             require(
                     context.computeOnClient(client -> orderRows(two).stream()
                                     .map(row -> row.active)
                                     .toList())
                             .equals(List.of(true)),
                     "the open order's row is active");
+            checkLayout(context, two, "the first of two orders");
+            context.clickScreenButton(">");
+            ClientWait.until(
+                    context,
+                    "page 2 of the orders",
+                    client -> two.orderLines().equals(List.of("ORDERS 2/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
+                    client -> "order lines " + two.orderLines());
+            require(
+                    context.computeOnClient(client -> orderRows(two).stream()
+                                    .map(row -> row.active)
+                                    .toList())
+                            .equals(List.of(false)),
+                    "the finished order's row is inactive");
             checkLayout(context, two, "the second of two orders");
+            context.clickScreenButton("<");
             singleplayer.getServer().runOnServer(server -> {
                 for (int i = 0; i < 25; i++) {
                     server.getPlayerList()
@@ -368,12 +393,13 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 }
             });
             for (int round = 1; round <= 2; round++) {
-                String done = "0 / 10 SILVERIUM  DONE x" + round;
+                List<String> after =
+                        List.of("ORDERS 1/2", "MORALE INITIATIVE  x" + round, "0/10 SILVERIUM  PAYS $1,250");
                 context.clickScreenButton("DELIVER SILVERIUM");
                 ClientWait.until(
                         context,
-                        "the second screen's last order done",
-                        client -> two.orderLines().getLast().equals(done),
+                        "the round counted in the order's title",
+                        client -> two.orderLines().equals(after),
                         client -> "order lines " + two.orderLines());
             }
             int left = singleplayer
@@ -388,11 +414,12 @@ public class OreProcessorClientTest implements FabricClientGameTest {
 
             // Several more orders than rows: the screen shows what fits, bounded, and pages to the rest. 320 by 240 is
             // the smallest GUI.
-            WorkOrdersView many = new WorkOrdersView(true, List.of(entry(0), entry(1), entry(2), entry(3), entry(4)));
+            WorkOrdersView many =
+                    new WorkOrdersView(true, List.of(entry(0), entry(1), entry(2), entry(3), entry(4)), false);
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of(), WIDEST_BRICKS)),
+                    Optional.of(new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS))),
                     List.of(),
                     PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -412,7 +439,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 int pages = (5 + rows - 1) / rows;
                 require(
                         context.computeOnClient(client -> crowded.orderLines().getFirst())
-                                .equals("ORDERS  1/" + pages),
+                                .equals("ORDERS 1/" + pages),
                         "the heading shows the page, got "
                                 + context.computeOnClient(
                                         client -> crowded.orderLines().getFirst()));
@@ -420,7 +447,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 checkBrickLine(context, crowded, size[0] >= 427);
                 for (int page = 2; page <= pages; page++) {
                     context.clickScreenButton(">");
-                    String heading = "ORDERS  " + page + "/" + pages;
+                    String heading = "ORDERS " + page + "/" + pages;
                     ClientWait.until(
                             context,
                             "the crowded screen's first line at the heading",
@@ -438,12 +465,47 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 ClientWait.until(
                         context,
                         "the crowded screen back on the previous page",
-                        client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
+                        client -> crowded.orderLines().getFirst().equals("ORDERS " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            longOrderLeavesThePagerRoom(context, processor);
             withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2217: at 320 wide, beside the longest order title, the pager and the page heading both fit: the heading falls
+     * back to the page numbers.
+     */
+    private static void longOrderLeavesThePagerRoom(ClientGameTestContext context, BlockPos processor) {
+        TerminalView view = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(
+                                true,
+                                List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0)),
+                                false),
+                        List.of(),
+                        Optional.of(WIDEST_BRICKS))),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new OreProcessorScreen(view));
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        context.runOnClient(client -> screen.resize(320, 240));
+        ClientWait.until(
+                context,
+                "the two-order screen finished typing",
+                client -> screen.typewriter().done(),
+                client -> "typewriter text '" + screen.typewriter().text() + "'");
+        require(
+                context.computeOnClient(client -> screen.orderLines().getFirst().equals("1/2")),
+                "the heading beside a long order is the page numbers, got "
+                        + context.computeOnClient(client -> screen.orderLines()));
+        require(context.computeOnClient(client -> screen.layoutFits()), "the heading and pager fit at 320 by 240");
+        context.setScreen(() -> null);
     }
 
     /**
@@ -457,11 +519,11 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 processor,
                 TerminalTypes.ORE_PROCESSOR.id(),
                 Optional.of(new ProcessorView(
-                        new WorkOrdersView(true, List.of()),
+                        new WorkOrdersView(true, List.of(), false),
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
-                        WIDEST_BRICKS)),
+                        Optional.of(WIDEST_BRICKS))),
                 List.of(),
                 PodChoice.NONE);
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -612,6 +674,26 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .bottom();
     }
 
+    /** #2206: before the Brickworks has power the sheet has no brick line and neither button, and still fits. */
+    private static void shutBrickworksShowsNeitherOfItsServices(ClientGameTestContext context, BlockPos processor) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+        ClientWait.screen(context, OreProcessorScreen.class);
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        require(
+                context.computeOnClient(client -> screen.bricksLine().isEmpty()),
+                "a shut Brickworks has no brick line");
+        List<String> buttons = context.computeOnClient(client -> screen.children().stream()
+                .filter(AbstractWidget.class::isInstance)
+                .map(child -> ((AbstractWidget) child).getMessage().getString())
+                .toList());
+        require(
+                !buttons.contains("MAKE SLAG BRICK") && !buttons.contains("PRESS CRATE"),
+                "a shut Brickworks has neither button, the screen has " + buttons);
+        require(context.computeOnClient(client -> screen.layoutFits()), "the sheet without them does not fit");
+        context.setScreen(() -> null);
+    }
+
     /**
      * The player founds a charter, carries two ores, and has a powered processor and a pod with two ores in its bay
      * beside them.
@@ -645,6 +727,34 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return server.overworld()
                 .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
                 .getFirst();
+    }
+
+    /**
+     * #2207: at 1920 x 1080 and GUI scale 4 (480 x 270) the prices would sit over the line about the shut office, so
+     * they fold behind their button and the line stays.
+     */
+    private static void theShutOfficeLineStaysOnAFullHdScreen(
+            ClientGameTestContext context, OreProcessorScreen screen) {
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            context.getInput().resizeWindow(1920, 1080);
+            context.runOnClient(client -> client.options.guiScale().set(4));
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            // Frames at the new size, so that what is read was not drawn at the old one.
+            context.waitTicks(10);
+            require(context.computeOnClient(client -> screen.width) == 480, "the window should be 480 wide");
+            require(
+                    context.computeOnClient(client -> String.join(" ", screen.drawnMoreOrders()))
+                            .equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
+                    "the line about the shut office is drawn at 480 x 270, got "
+                            + context.computeOnClient(client -> screen.drawnMoreOrders()));
+            require(context.computeOnClient(client -> screen.layoutFits()), "the sheet does not fit at 480 x 270");
+            context.takeScreenshot("processor-office-shut-480x270");
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(5);
+        }
     }
 
     private static String hud(ClientGameTestContext context) {

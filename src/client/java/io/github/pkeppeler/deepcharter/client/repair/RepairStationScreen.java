@@ -29,11 +29,13 @@ import io.github.pkeppeler.deepcharter.repair.FlueScrape;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairView;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitShop;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.suit.SuitTracks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
@@ -58,8 +60,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The online repair station, in two tabs under the header (#1617): REPAIRS, the work on the pod parked beside it (hull,
- * engine soot, the flue), and SUPPLIES, what it sells to the player's pack (suit tiers, the consumables, the restore
- * catalysts), which needs no pod. The tab last shown is remembered for the player. Each tab's list scrolls on its own:
+ * engine soot, the flue), and SUPPLIES, what it sells to the player's pack (the consumables, the restore catalysts),
+ * which needs no pod. The Company Store (#2205) is the same screen with no tabs: one list of what it sells, the suit
+ * tiers and the consumables. The tab last shown is remembered for the player. Each tab's list scrolls on its own:
  * only the rows that fit are buttons, the bar beside them shows there are more (#1616), and the mouse wheel, Page Up
  * and Page Down or the bar move the list. The screen never decides anything: it sends the press and the
  * server checks it, charges the account and answers with a new {@link TerminalView}.
@@ -134,6 +137,8 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     private static final Map<UUID, Tab> LAST_TAB = new HashMap<>();
 
     private TerminalView view;
+    /** The terminal whose screen this is: the repair station, or the Company Store. */
+    private final TerminalType type;
     /** The labels of the rows as the list was last built, so {@link #tick} rebuilds it only when one changes. */
     private List<Component> builtLabels = List.of();
     /** The shown buttons of the rows that sell an item, and the item, as the list was last built. */
@@ -146,12 +151,16 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     private final Typewriter typewriter;
 
     public RepairStationScreen(TerminalView view) {
-        super(Component.translatable(TerminalTypes.REPAIR_STATION.block().getDescriptionId()));
+        super(Component.translatable(typeOf(view).block().getDescriptionId()));
         this.view = view;
+        this.type = typeOf(view);
         this.typewriter = typewriter(
-                () -> AccountText.greeting(Component.translatable("screen.deepcharter.repair.intro")),
+                () -> AccountText.greeting(Component.translatable(
+                        store() ? "screen.deepcharter.store.intro" : "screen.deepcharter.repair.intro")),
                 new TypewriterSound());
-        this.tab = playerId().map(id -> LAST_TAB.getOrDefault(id, Tab.REPAIRS)).orElse(Tab.REPAIRS);
+        this.tab = store()
+                ? Tab.SUPPLIES
+                : playerId().map(id -> LAST_TAB.getOrDefault(id, Tab.REPAIRS)).orElse(Tab.REPAIRS);
         for (int i = 0; i < Tab.values().length; i++) {
             // A tab's scroll is asked only while that tab is shown, so it counts the rows the last layout built.
             scrolls.add(new ScrollList(
@@ -160,6 +169,15 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     this::visibleRows,
                     this::rebuildWidgets));
         }
+    }
+
+    private static TerminalType typeOf(TerminalView view) {
+        return TerminalTypes.get(view.type())
+                .orElseThrow(() -> new IllegalStateException("unknown terminal type " + view.type()));
+    }
+
+    private boolean store() {
+        return type.equals(TerminalTypes.COMPANY_STORE);
     }
 
     /** Forgets every player's last tab: the client left the server or world. */
@@ -171,8 +189,11 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return Optional.ofNullable(Minecraft.getInstance().player).map(LocalPlayer::getUUID);
     }
 
-    /** Shows {@code shown}, and remembers it for the player. */
+    /** Shows {@code shown}, and remembers it for the player. The Store has one list and no tabs. */
     public void showTab(Tab shown) {
+        if (store()) {
+            return;
+        }
         tab = shown;
         playerId().ifPresent(id -> LAST_TAB.put(id, shown));
         rebuildWidgets();
@@ -248,14 +269,20 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     }
 
     /** A row of work on the parked pod: pressable only while a pod is parked, since the server refuses it otherwise. */
-    private static Row podWork(Component label, Identifier action, CompoundTag args, boolean parked) {
+    private Row podWork(Component label, Identifier action, CompoundTag args, boolean parked) {
         return parked ? new Row(label, action, args, about(action)) : Row.inactive(label, action, args, about(action));
     }
 
-    /** What the station sells to the pack, which needs no pod: the suit tiers, the consumables, the catalysts. */
+    /**
+     * What this terminal sells to the pack, which needs no pod: at the Store the suit tiers and its consumables, at
+     * the station its own consumables, the catalysts and a row that says where the rest is sold.
+     */
     private List<Row> supplyRows() {
-        List<Row> rows = new ArrayList<>(suitRows());
+        List<Row> rows = new ArrayList<>(store() ? suitRows() : List.of(storeRow()));
         for (Consumable consumable : Consumable.values()) {
+            if (!consumable.counter().equals(type)) {
+                continue;
+            }
             CompoundTag args = new CompoundTag();
             args.putString(RepairStation.ITEM_KEY, consumable.itemId().toString());
             Item item = RepairRegistry.item(consumable);
@@ -268,6 +295,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                             Money.format(consumable.price()))
                     : Component.translatable("screen.deepcharter.repair.buy", name, Money.format(consumable.price()));
             rows.add(Row.sells(label, RepairStation.BUY, args, about(consumable), item));
+        }
+        if (store()) {
+            return rows;
         }
         // The catalysts a restore takes (#1679): the free one is in a wreck bay's locker, the rest are bought here.
         for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
@@ -285,6 +315,22 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     stack.getItem()));
         }
         return rows;
+    }
+
+    /**
+     * Where the explosives, the patches and the suit kit went (#2205): the first row, since for a player of an older
+     * world it is the only notice.
+     */
+    private Row storeRow() {
+        boolean shut = view.feature(RepairView.class).map(RepairView::storeShut).orElse(false);
+        return Row.inactive(
+                Component.translatable("screen.deepcharter.repair.store_hint"),
+                RepairStation.BUY,
+                new CompoundTag(),
+                Component.translatable(
+                        shut
+                                ? "screen.deepcharter.repair.about.store_hint_shut"
+                                : "screen.deepcharter.repair.about.store_hint"));
     }
 
     /**
@@ -342,7 +388,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      * One row for each suit track (#1064): the next tier and its price, from the tracks the server sent, or the track's name and "(TOP)"
      * with nothing to press once it is fully fitted. A suit log that cannot be read shows one inactive row that says so.
      */
-    private static List<Row> suitRows() {
+    private List<Row> suitRows() {
         LocalPlayer player = Minecraft.getInstance().player;
         List<Row> rows = new ArrayList<>();
         if (player == null) {
@@ -382,16 +428,16 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     }
 
     /** What a ware does: the line {@code TerminalWares} holds for it, the spec sheet's own for an item. */
-    private static Component about(Identifier action) {
-        return TerminalWares.about(TerminalTypes.REPAIR_STATION, RepairStation.ware(action));
+    private Component about(Identifier action) {
+        return TerminalWares.about(type, RepairStation.ware(action));
     }
 
-    private static Component about(Consumable consumable) {
-        return TerminalWares.about(TerminalTypes.REPAIR_STATION, RepairStation.ware(consumable));
+    private Component about(Consumable consumable) {
+        return TerminalWares.about(type, RepairStation.ware(consumable));
     }
 
-    private static Component about(SuitTrack track) {
-        return TerminalWares.about(TerminalTypes.REPAIR_STATION, SuitShop.ware(track));
+    private Component about(SuitTrack track) {
+        return TerminalWares.about(type, SuitShop.ware(track));
     }
 
     private static int buttonHeight() {
@@ -426,9 +472,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return introTop() + Math.max(introLines().size(), 1) * lineStep();
     }
 
-    /** The y below the tab buttons. */
+    /** The y below the tab buttons, or below the account line where there are none. */
     private int headerBottom() {
-        return tabY() + buttonHeight();
+        return store() ? tabY() - GAP : tabY() + buttonHeight();
     }
 
     /** The y where the first row starts. */
@@ -447,7 +493,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return Math.max(1, (space + rowGap()) / (buttonHeight() + rowGap()));
     }
 
-    /** The y of the tab buttons, under the account line. */
+    /** The y of the tab buttons, under the account line. The Store has none. */
     private int tabY() {
         return introBottom() + GAP + font.lineHeight + GAP;
     }
@@ -470,7 +516,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         ScrollList scroll = scroll();
         scroll.beginLayout();
         int firstRow = scroll.first();
-        for (Tab each : Tab.values()) {
+        for (Tab each : store() ? new Tab[0] : Tab.values()) {
             addRenderableWidget(new CrtButton(
                                     contentLeft(MARGIN) + each.ordinal() * (TAB_WIDTH + GAP),
                                     tabY(),
@@ -556,8 +602,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     /** The narrator also tells which rows are shown, so that a player who cannot see the screen knows that there are more. */
     @Override
     public Component getNarrationMessage() {
-        return scroll().narrate(Component.translatable(
-                "screen.deepcharter.repair.tab_narration", super.getNarrationMessage(), tab.label()));
+        return scroll().narrate(
+                        store()
+                                ? super.getNarrationMessage()
+                                : Component.translatable(
+                                        "screen.deepcharter.repair.tab_narration",
+                                        super.getNarrationMessage(),
+                                        tab.label()));
     }
 
     @Override

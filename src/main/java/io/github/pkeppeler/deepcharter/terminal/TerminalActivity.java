@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -75,7 +76,7 @@ public final class TerminalActivity {
     }
 
     /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal, wherever it stands. */
-    static void syncLoaded() {
+    public static void syncLoaded() {
         for (TerminalBlockEntity terminal : List.copyOf(LOADED)) {
             if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level) {
                 sync(level, terminal.getBlockPos());
@@ -143,7 +144,11 @@ public final class TerminalActivity {
         if (needsPower && !TownPower.get(server).isReadable()) {
             return state;
         }
-        boolean online = !needsPower || TownPower.get(server).powered();
+        if (!Buildings.readableFor(server, type.get())) {
+            return state;
+        }
+        // A terminal inside a shut building is dark with it.
+        boolean online = (!needsPower || TownPower.get(server).powered()) && Buildings.serves(server, type.get());
         return state.setValue(TextureProperties.ACTIVE, online);
     }
 }

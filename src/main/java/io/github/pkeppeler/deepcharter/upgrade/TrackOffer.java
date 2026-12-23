@@ -21,14 +21,6 @@ import net.minecraft.network.chat.MutableComponent;
  * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
  */
 public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat) {
-    /** Why the track offers nothing to buy at all. */
-    public enum Lock {
-        /** The terminal sells the track's tiers, or a part of the charter's is fitted: the rows follow from it. */
-        NONE,
-        /** The track's one tier is a find set's reward (#1878): no terminal sells it. */
-        FIND_SET
-    }
-
     /**
      * A tier the screen shows above what is fitted: for sale, or not and why.
      *
@@ -94,9 +86,21 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         return fitted() ? slot.installed() : 0;
     }
 
-    /** {@link Lock#FIND_SET} exactly on a find set's track with no part of it fitted. */
-    public Lock lock() {
-        return takes() && !fitted() && track.source() == ComponentTrack.Source.FIND_SET ? Lock.FIND_SET : Lock.NONE;
+    /**
+     * True when the track offers nothing to buy because its one tier is a find set's reward (#1878), which no terminal
+     * sells, and none is fitted.
+     */
+    public boolean findSetLocked() {
+        return takes() && !fitted() && track.source() == ComponentTrack.Source.FIND_SET;
+    }
+
+    /**
+     * What {@code row}'s tier costs the player, the trade-in off. A tier past the pod's cap is bought for a pod that
+     * takes it, holding the tier below, so that tier is what trades in, not the part fitted now (#2217).
+     */
+    public long price(Row row) {
+        int tradedIn = row.state() == Row.State.OVER_CAP ? row.tier() - 1 : held();
+        return UpgradeTuning.DEFAULT.priceOver(track, row.tier(), tradedIn);
     }
 
     /**
@@ -141,7 +145,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
             return Optional.of(Component.translatable(
                     tug ? "screen.deepcharter.upgrade.tug_tank_only" : "screen.deepcharter.upgrade.no_navigator_seat"));
         }
-        if (lock() != Lock.NONE) {
+        if (findSetLocked()) {
             return Optional.empty();
         }
         Optional<Integer> next = next();
@@ -169,12 +173,10 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
     }
 
     private Optional<Component> lockLine(String wording) {
-        return switch (lock()) {
-            case NONE -> Optional.empty();
-            case FIND_SET ->
-                Optional.of(Component.translatable(
-                        "screen.deepcharter.upgrade.locked.find_set" + wording, findSetLayer(), unitName()));
-        };
+        return findSetLocked()
+                ? Optional.of(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.find_set" + wording, findSetLayer(), unitName()))
+                : Optional.empty();
     }
 
     /** The layer whose whole find set gives this reward track's unit: the strongbox layer 2's, the sensor layer 3's. */

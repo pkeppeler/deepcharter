@@ -102,6 +102,7 @@ public final class HardLanding {
                     DeepSound.POD_CRASH,
                     ParticleTypes.POOF,
                     16);
+            PodEvents.HARD_LANDED.invoker().onHardLanded(pod);
         }
     }
 

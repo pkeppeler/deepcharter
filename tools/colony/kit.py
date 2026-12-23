@@ -361,6 +361,18 @@ def hauler_locker(full: bool) -> Model:
     return Model(t, boxes, ambient_occlusion=False)
 
 
+def shutter() -> Model:
+    """The Company's roller shutter in a shut building's doorway: ribbed steel across the middle of the block, with a
+    lock plate in luminous paint on both faces, so a shut door reads as shut in a town with no lamps."""
+    t = {"steel": tex("shutter"), "brass": tex("brass_trim"), "lume": tex("lume"), "particle": tex("shutter")}
+    return Model(t, [
+        Box((0, 0, 6), (16, 16, 10), {"*": "#steel"}),
+        Box((5.5, 6, 5.75), (10.5, 10, 10.25), {"*": "#brass"}),
+        Box((7, 7, 5.7), (9, 9, 5.75), {"north": "#lume"}, glow=True),
+        Box((7, 7, 10.25), (9, 9, 10.3), {"south": "#lume"}, glow=True),
+    ])
+
+
 def sign_tile(index: int, lit: bool = True) -> Model:
     """One tile of a Company sign: a plate 2 units thick against the wall behind it (south), its face to the north, with the lit
     letters of a lit sign drawn full-bright over it while it has power."""
@@ -508,9 +520,12 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
     switched("floodlight", "Company Floodlight", floodlight),
     KitBlock("lume_band", "Luminous Hazard Band", {}, lambda: {"variants": {"": {"model": model_id("lume_band")}}},
              lambda: {"lume_band": lume_band()}, model_id("lume_band")),
-    switched("breaker", "Gate Breaker", breaker, "false"),
+    switched("breaker", "Company Breaker", breaker, "false"),
     switched("fuse_rack", "Fuse Box", fuse_rack),
     switched("hauler_locker", "Hauler Toolbox", hauler_locker),
+
+
+    facing("shutter", "Company Shutter", shutter),
     facing("railing", "Catwalk Railing", railing),
     facing("steel_ladder", "Steel Ladder", steel_ladder),
     facing("brace", "Lattice Brace", lambda: brace("lattice")),

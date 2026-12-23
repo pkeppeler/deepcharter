@@ -36,12 +36,12 @@ Pillars, ranked. The higher one wins a conflict.
 - **Colony:** one derelict mining colony per world, at spawn, named Prosperity. One gate fuse, put in once per world, starts its other terminals for every charter (below).
 - **The dark town** ([ADR 0204](adr/0204-one-fuse-powers-the-town.md)): every Company lamp, floodlight, lit sign and glowing panel but one is out and the terminals are dead. The chapel candle and one emergency lamp in the Continuity Office are the only lights in town, and the Continuity Office is always on. There are two contract terminals with the same job: the road head's is lit from the start, and the town's is dark with the rest and comes on with the gate. A world built before the road has only the town's, lit from the start. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate over a few seconds and starts the pump, ore processor, upgrade terminal, repair station and hangar, for every charter. The fuse lies in a box beside the breaker, and in the hauler's toolbox on the road; each gives another to anyone who carries none while the power is off.
 - **The Haul Road** ([#2200](https://github.com/pkeppeler/deepcharter/issues/2200)): in a new world the west road runs on from the colony to a road head, far enough out that the town is a dark shape on the horizon. Its stops, in order: the road head with the lit contract terminal; a broken-down hauler with a lamp, a fuel can and the gate fuse for each player; a dead dig site with the motor pool (a row of parked Moles) and an old shaft over a visible vein. Lamps light one by one ahead of a player who has signed on. The stops hint that everyone left at once: lunches laid out, lamps left behind. No bodies and no explanation.
-- **Buildings wake by fuse, planned (#2205):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power.** No fuse found in the dig locks repairs, restores, the tug, respawn or food. The gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place.
+- **Buildings wake by fuse ([ADR 0210](adr/0210-a-building-wakes-by-its-own-fuse.md)):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power.** No fuse found in the dig locks repairs, restores, the tug, respawn or food. The gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place. Built so far: the Pay Office and the Personnel Office. Until the first tow exists (#2204), its fuse is bought at the upgrade terminal for $100. A world whose town was lit before it had a door keeps it open.
 
 | Depth | Building | What it gives |
 |-------|----------|---------------|
 | The gate | Pump, ore processor, upgrade terminal, repair station, hangar | The core loop |
-| Middle of layer 1 (#2205) | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
+| Middle of layer 1 | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
 | Bottom of layer 1, where lava starts (#2206) | The Brickworks | Slag bricks and crate pressing, on the ore processor's screen |
 | Top of layer 2 (#2207) | Personnel Office | Repeatable work orders (on the ore processor's screen), the records board |
 | Layer 3 (#2208) | Hoist House | The pads: fast travel to outposts |
@@ -155,7 +155,7 @@ Progression is money: sell ore at terminals, buy pod upgrades. The first haul bu
 - **Prices:** fixed base prices, plus employer work orders ("deliver 20 X for a bonus") that can carry story beats.
 - **Numbers:** upgrade costs and ore values start from the original's ([REFERENCE.md](../original_flash_game/REFERENCE.md)), scaled to fit, then tuned in playtesting.
 - **Catalysts:** every chassis after the Mole, and every couple of component tiers, also needs a rare material found in one specific layer, on top of money. The Mole needs none ([ADR 0117](adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)).
-- **Records board:** at the colony, in the Personnel Office (planned, #2207), one entry per charter: deepest breach, wealth hauled, wrecks salvaged and so on. No single score.
+- **Records board:** at the colony, in the Personnel Office, one entry per charter: deepest breach, wealth hauled, wrecks salvaged and so on. No single score.
 
 ## 5. Employee Handbook and teaching the rules
 
@@ -217,10 +217,10 @@ One job each. They can point at each other; a transmission can unlock a handbook
 | Channel | Job |
 |---------|-----|
 | Handbook | A reference and a record of Directives; the objective line says what is next. |
-| Work orders | Repeatable money tasks. Planned (#2207): the repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
+| Work orders | Repeatable money tasks. The repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
 | Transmissions | The story. The comms log (K) keeps every one received. |
 
-Planned (#2203): Hal is the voice on the first pod's radio from the first boarding, with a line or two at each new thing (drive, drill, the vein, flying out, the dark town). His lines never hold the screen.
+Hal is the voice on the pod radio from the first boarding, with a line at each new thing (boarding, drive, drill, first ore, flying out of a bore, the dark town, the lights, a first hard landing). He talks to the player who is driving, once each. His lines never hold the screen.
 
 ### The world is a mystery; the rules never are
 
@@ -250,6 +250,7 @@ Our own EMI-style viewer, styled as a Company parts catalogue ([ADR 0066](adr/00
 - **Charters are open by default** ([#2197](https://github.com/pkeppeler/deepcharter/issues/2197)): one press joins, and the Director can turn approval on, which makes each new player an application the Director approves. Turning it off again signs on everyone waiting. A charter saved before this keeps asking for approval until its Director opens it.
 - A new player in a world with the Haul Road starts at its head and signs on there ([#2201](https://github.com/pkeppeler/deepcharter/issues/2201)).
 - Anyone can leave and found their own.
+- The Director can remove a crew member at the contract terminal, with a second press. It works as leaving does, and a player in no charter can still drive the Mole they hold ([ADR 0211](adr/0211-the-director-removes-crew-on-leavings-path.md)).
 - Each charter has its own account, pods, components, outposts, pads and story progress.
 - Charters run in parallel and are friendly: no PvP, no contested ore. Competition might come in a later update.
 - No money transfers between charters. Components are company property: bound to the charter and serial-numbered; installing another charter's parts voids them. Handing ore over physically is allowed.
@@ -358,7 +359,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
 - **Suit:** upgraded separately: oxygen and toxins, heat, pressure, lamp battery.
-- **Where things are sold:** planned (#2205), suit tiers are sold at the Company Store (section 3). A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
+- **Where things are sold:** explosives, hull patches, suit tiers and tow cables are sold at the Company Store (section 3); the reserve fuel tank at the fuel pump. A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
 - **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives a ration every time it is used, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
 
 ## 10. Hazards
@@ -393,6 +394,7 @@ Staged.
 
 - Teleport only between pads you have built, paired with each other, at a power cost that grows with depth and mass.
 - They carry players and pods with empty cargo bays. Nothing mined teleports.
+- Built (#2208, [ADR 0217](adr/0217-pads-pair-an-outpost-plate-with-the-hoist-house-and-carry-nothing-mined.md)): a charter sets a plate in its outpost's hall, and the plate pairs with the Hoist House in Prosperity. There is no outpost-to-outpost trip. A trip waits for a 3 second count that moving or damage calls off. Only a person's way home takes debt, and a pad arrival is no depth reached.
 
 The Behemoth's anchor mode is a temporary outpost.
 

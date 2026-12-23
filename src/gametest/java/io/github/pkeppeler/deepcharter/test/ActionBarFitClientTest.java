@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -61,7 +62,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
         // A key with a line of its own, alone or in a composite, takes that line's arguments, not its glob's.
         Set<String> ownLine = lines.stream()
                 .flatMap(fields -> PARTS.splitToStream(fields[0]))
-                .filter(part -> !part.endsWith("*"))
+                .filter(part -> !part.contains("*"))
                 .collect(Collectors.toSet());
         List<String> problems = new ArrayList<>();
         for (String[] fields : lines) {
@@ -77,15 +78,13 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
             }
             String entry = fields[0];
             List<String> matched = lang.keySet().stream()
-                    .filter(key -> entry.endsWith("*")
-                            ? key.startsWith(entry.substring(0, entry.length() - 1))
-                            : key.equals(entry))
+                    .filter(glob(entry).asMatchPredicate())
                     .sorted()
                     .toList();
             if (matched.isEmpty()) {
                 problems.add(entry + ": no lang key");
             }
-            List<String> keys = entry.endsWith("*")
+            List<String> keys = entry.contains("*")
                     ? matched.stream().filter(key -> !ownLine.contains(key)).toList()
                     : matched;
             for (String key : keys) {
@@ -98,6 +97,12 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
             }
         }
         return problems;
+    }
+
+    /** The keys an entry names: itself, or with each {@code *} standing for any run of characters. */
+    private static Pattern glob(String entry) {
+        return Pattern.compile(
+                Arrays.stream(entry.split("\\*", -1)).map(Pattern::quote).collect(Collectors.joining(".*")));
     }
 
     /** {@code a+b+c}: {@code b} and {@code c} appended to {@code a}, each taking the next arguments it needs. */

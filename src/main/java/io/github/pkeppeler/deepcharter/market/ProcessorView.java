@@ -4,26 +4,29 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
  * What the ore processor adds to its view: the charter's work orders, the ore in the cargo of the pods parked at it,
- * which the WITHDRAW ORE screen lists, and where the slag brick is. The server decides every action; this only tells
- * the screen what to offer and what came of the last one.
+ * which the WITHDRAW ORE screen lists, and, while the Brickworks has power (#2206), where the slag brick is. The server
+ * decides every action; this only tells the screen what to offer and what came of the last one.
  *
  * @param orders the work orders
  * @param cargo  the ore the readable pods the player may use hold between them, dearest ore first (#1445); an ore
  *               none holds is absent
- * @param bricks the slag brick in those pods' racks and in the player's pack, which MAKE SLAG BRICK changes (#1649)
+ * @param bricks the slag brick in those pods' racks and in the player's pack, which MAKE SLAG BRICK changes (#1649);
+ *               empty while the Brickworks is shut, and the screen then shows neither of its two services
  */
-public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Bricks bricks) implements TerminalFeature {
+public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Bricks> bricks)
+        implements TerminalFeature {
     public static final StreamCodec<ByteBuf, ProcessorView> STREAM_CODEC = StreamCodec.composite(
             WorkOrdersView.STREAM_CODEC,
             ProcessorView::orders,
             Hold.STREAM_CODEC.apply(ByteBufCodecs.list()),
             ProcessorView::cargo,
-            Bricks.STREAM_CODEC,
+            ByteBufCodecs.optional(Bricks.STREAM_CODEC),
             ProcessorView::bricks,
             ProcessorView::new);
 

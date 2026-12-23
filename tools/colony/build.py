@@ -102,8 +102,16 @@ def outputs() -> dict[Path, bytes]:
                                                 "doors": [door.json() for door in built.doors],
                                                 "power": {"breaker": list(town.BREAKER), "fuse_rack": list(town.FUSE_RACK),
                                                           "glow_level": town.GLOW_LEVEL,
-                                                          "lights": [{"at": list(pos), "block": name}
-                                                                     for pos, name in town.lights(built)]},
+                                                          "lights": [{"at": list(pos), "block": name,
+                                                                      **({"building": building} if building else {})}
+                                                                     for pos, name, building in town.lights(built)],
+                                                          "buildings": {
+                                                              name: {"breaker": list(site["breaker"]), "facing": site["facing"],
+                                                                     "door": [list(at) for at in site["door"]],
+                                                                     **({"terminal": list(site["terminal"])}
+                                                                        if "terminal" in site else {}),
+                                                                     **({"house_before": True} if site.get("house_before") else {})}
+                                                              for name, site in sorted(town.SITES.items())}},
                                                 "rooms": [{"piece": path, "from": list(low), "to": list(high), "dark": dark}
                                                           for path, low, high, dark in built.rooms()]})
     return files

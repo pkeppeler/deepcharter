@@ -19,6 +19,9 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.records.Records;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
@@ -74,6 +77,10 @@ public final class HangarTerminal {
     public static final Identifier RESTORE_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "restore_wreck");
     public static final Identifier SCRAP_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_wreck");
     public static final Identifier WRITE_OFF = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "write_off");
+    /** The second press of a write-off, sent only by a screen that shows the confirm label (#2217). */
+    public static final Identifier CONFIRM_WRITE_OFF =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "confirm_write_off");
+
     public static final Identifier MOVE_PARTS = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "move_parts");
     public static final Identifier BUY_TUG = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy_tug");
     /** Paints the parked pod the console serves with the paint named by {@link #PAINT_KEY}. */
@@ -114,10 +121,12 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, TAKE_MOLE, HangarTerminal::takeMole);
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
         TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
-        TerminalActions.register(TYPE, WRITE_OFF, HangarTerminal::writeOff);
+        TerminalActions.register(TYPE, WRITE_OFF, context -> writeOff(context, false));
+        TerminalActions.register(TYPE, CONFIRM_WRITE_OFF, context -> writeOff(context, true));
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
+        TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
         PodPick.register(TYPE);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
@@ -152,7 +161,8 @@ public final class HangarTerminal {
         return new HangarView(
                 moleState(data.get(), player.getUUID()),
                 armedTicksLeft(player, slot, server.overworld().getGameTime()),
-                paint);
+                paint,
+                TowJob.view(server, charter.get()));
     }
 
     private static HangarView.MoleState moleState(HangarData data, UUID player) {
@@ -205,8 +215,12 @@ public final class HangarTerminal {
         if (refused.isPresent()) {
             return refuse(refused.get());
         }
-        if (!free) {
+        // Only a Mole that cost money sounds bought (#2217).
+        if (free) {
+            SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
+        } else {
             buyOnDebt(server, player, charter, HangarTuning.DEFAULT.newMolePrice(), "mole");
+            SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         }
         return Optional.empty();
     }
@@ -241,10 +255,20 @@ public final class HangarTerminal {
             return refuse("unreadable");
         }
         // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
-        if (data.get().tugOf(context.player().getUUID()).isPresent()) {
-            return refuse("tug_out");
+        Optional<HangarData.Tug> out = data.get().tugOf(context.player().getUUID());
+        if (out.isPresent()) {
+            boolean down = Hangar.podOf(server, out.get().pod())
+                    .filter(tug -> TowJob.isDownAShaft(server, tug))
+                    .isPresent();
+            return refuse(down ? "tug_down_shaft" : "tug_out");
         }
-        long price = HangarTuning.DEFAULT.tugPrice();
+        // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
+        if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
+                && TowJob.takeable(server, charter)) {
+            return refuse("job_first");
+        }
+        boolean free = TowJob.owesTug(server, charter.id());
+        long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
         if (slot.isEmpty()) {
@@ -266,13 +290,19 @@ public final class HangarTerminal {
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
-        buyOnDebt(server, context.player(), charter, price, "tug");
+        if (free) {
+            TowJob.useFreeTug(server, charter.id(), tug.getUUID());
+        } else {
+            buyOnDebt(server, context.player(), charter, price, "tug");
+        }
         data.get().holdTug(context.player().getUUID(), tug.getUUID());
+        String serial = PodComponents.registration(tug).orElseThrow().serial();
+        // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free
         context.player()
-                .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.tug_bought",
-                        PodComponents.registration(tug).orElseThrow().serial(),
-                        Money.format(price)));
+                .sendOverlayMessage(
+                        free
+                                ? Component.translatable("deepcharter.hangar.tug_free", serial)
+                                : Component.translatable("deepcharter.hangar.tug_bought", serial, Money.format(price)));
         return Optional.empty();
     }
 
@@ -377,6 +407,7 @@ public final class HangarTerminal {
                 .filter(pod -> Wrecks.isWreck(pod)
                         && !Hangar.isUnrepairedDerelict(data, pod)
                         && !data.isCondemned(pod.getUUID())
+                        && !TowJob.holds(context.server(), pod.getUUID())
                         && pod.position().distanceTo(console) <= tuning.wreckRadius())
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)))
                 .toList();
@@ -471,6 +502,7 @@ public final class HangarTerminal {
         }
         data.get().release(wreck.getUUID());
         wreck.discard();
+        Records.salvaged(server, charter.id());
         context.player().sendOverlayMessage(Component.translatable("deepcharter.hangar.scrapped"));
         return Optional.empty();
     }
@@ -483,7 +515,7 @@ public final class HangarTerminal {
      * packs it holds are handed back first. A loaded wreck that holds data this build cannot read is refused (#2118);
      * one that is not loaded is condemned, and kept if it proves unreadable when it loads.
      */
-    private static Optional<Component> writeOff(TerminalAction.Context context) {
+    private static Optional<Component> writeOff(TerminalAction.Context context, boolean confirm) {
         MinecraftServer server = context.server();
         Optional<HangarData> data = HangarData.readable(server);
         if (data.isEmpty()) {
@@ -509,10 +541,14 @@ public final class HangarTerminal {
                 .isPresent()) {
             return refuse("pack_owner_away");
         }
-        // Press once to arm, with the terms in full; press again within the window to write it off.
+        // Press once to arm, with the terms in full; confirm within the window to write it off. A plain press only ever
+        // arms, so a screen whose clock ran out before the server's gives nothing up (#2217).
         long now = server.overworld().getGameTime();
         Armed armed = ARMED.get(player.getUUID());
-        if (armed == null || !armed.pod().equals(held.get().pod()) || now - armed.at() > HangarView.ARM_WINDOW_TICKS) {
+        if (!confirm
+                || armed == null
+                || !armed.pod().equals(held.get().pod())
+                || now - armed.at() > HangarView.ARM_WINDOW_TICKS) {
             ARMED.put(player.getUUID(), new Armed(held.get().pod(), now));
             // The terms are on the console's screen while it is armed; this line only says it is.
             player.sendOverlayMessage(Component.translatable(
@@ -535,6 +571,7 @@ public final class HangarTerminal {
         data.get().forgetIssue(player.getUUID());
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
         DebtNotices.tellBorrowed(server, player, charter, "write_off");
+        SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
         MoleIssue.place(server, data.get(), charter, player).ifPresent(why -> {
             if (why.equals("bay_full")) {

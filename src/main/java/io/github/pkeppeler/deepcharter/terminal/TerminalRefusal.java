@@ -14,6 +14,8 @@ public enum TerminalRefusal {
     NOT_ON_A_CHARTER,
     /** A terminal that needs the town's power, before the fuse is in. */
     NO_POWER,
+    /** A terminal inside a building whose own fuse is not in ({@code colony/Buildings}). */
+    BUILDING_SHUT,
     NO_SUCH_ACTION,
     /** The world's saved power data is of a version this build cannot read, so no terminal that needs power works. */
     STATE_UNREADABLE,

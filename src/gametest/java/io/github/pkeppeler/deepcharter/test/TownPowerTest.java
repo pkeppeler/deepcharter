@@ -3,12 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -26,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -37,7 +39,10 @@ import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,8 +50,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -72,6 +77,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -123,13 +129,6 @@ public class TownPowerTest {
     private static final BlockPos RACK = new BlockPos(3, 1, 1);
     /** The office's emergency lamp from the pad's centre, as tools/colony/town.py places it. */
     private static final BlockPos EMERGENCY_LAMP = new BlockPos(15, 4, -2);
-
-    private static final Set<Block> SWITCHED = Set.of(
-            ColonyKit.WALL_LAMP,
-            ColonyKit.FLOODLIGHT,
-            ColonyKit.FURNACE_HATCH,
-            ColonyKit.GAUGE_PANEL,
-            ColonyBlocks.COMPANY_LAMP);
 
     @GameTest
     public void theFuseFromTheBoxPowersTheTownOnce(GameTestHelper helper) {
@@ -257,6 +256,50 @@ public class TownPowerTest {
         helper.succeed();
     }
 
+    /** Data of version 2, powered and with no notice recorded, as a world saved before this build holds it (#2217). */
+    @GameTest
+    public void thePowerOfVersionTwoLoadsPoweredWithNothingToTell(GameTestHelper helper) {
+        CompoundTag saved = new CompoundTag();
+        saved.putInt("version", 2);
+        saved.putBoolean("powered", true);
+        saved.putLong("since", 12_345L);
+        TownPower loaded = TownPower.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                loaded.isReadable()
+                        && loaded.powered()
+                        && loaded.since().equals(Optional.of(12_345L))
+                        && loaded.migratedPowered().isEmpty(),
+                "version 2 reads as powered, with no notice owed");
+        helper.succeed();
+    }
+
+    /** A player who has never played in this world has no repairs to be told about (#2217). */
+    @GameTest
+    public void aNewcomerHearsNothingOfOldRepairs(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer crew = player(helper, "Newcomer", helper.absolutePos(BREAKER));
+        TownPower world = load(entry("fuel_pump", "pump_motor", "fuel_valve"));
+        WorldData.with(server, TownPower.TYPE, world, () -> PowerMigrationNotice.tell(crew.player()));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> expect(helper, notices(crew).isEmpty(), "a newcomer hears nothing"))
+                .thenSucceed();
+    }
+
+    /** The keys of the power notices {@code crew} was sent. */
+    private static List<String> notices(MockPlayer crew) {
+        return crew.chatMessages().stream()
+                .map(CueLines::keyOf)
+                .filter(key -> key.startsWith("message.deepcharter.power_notice"))
+                .toList();
+    }
+
+    /** Gives {@code player} play time, as one who has been in this world before has. */
+    private static void hasPlayed(ServerPlayer player) {
+        player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), 100);
+    }
+
     /** A restart half way through the lighting keeps when it began, so the light carries on from there. */
     @GameTest
     public void thePowerKeepsWhenItWentOnAcrossASave(GameTestHelper helper) {
@@ -302,6 +345,33 @@ public class TownPowerTest {
         helper.succeed();
     }
 
+    /** The notice outlives the server run that migrated the save, and a player is told it once ever (#2217). */
+    @GameTest
+    public void theNoticeReachesAPlayerWhoFirstJoinsInALaterRun(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer crew = player(helper, "Latecomer", helper.absolutePos(BREAKER));
+        hasPlayed(crew.player());
+        TownPower[] world = {reload(load(entry("fuel_pump", "pump_motor", "fuel_valve")))};
+        WorldData.with(server, TownPower.TYPE, world[0], () -> PowerMigrationNotice.tell(crew.player()));
+        world[0] = reload(world[0]);
+        WorldData.with(server, TownPower.TYPE, world[0], () -> PowerMigrationNotice.tell(crew.player()));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    int told = notices(crew).size();
+                    expect(helper, told == 1, "told once across two later runs, got %s", told);
+                })
+                .thenSucceed();
+    }
+
+    private static TownPower reload(TownPower world) {
+        return TownPower.CODEC
+                .parse(
+                        NbtOps.INSTANCE,
+                        TownPower.CODEC.encodeStart(NbtOps.INSTANCE, world).getOrThrow())
+                .getOrThrow();
+    }
+
     @GameTest
     public void aRepairedOldWorldIsToldOnceWhatReplacedTheParts(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -314,6 +384,7 @@ public class TownPowerTest {
         worlds.forEach((key, world) -> {
             // Joined before the swap, so that the join itself tells nothing.
             MockPlayer crew = player(helper, "Veteran" + run[0]++, helper.absolutePos(BREAKER));
+            hasPlayed(crew.player());
             expected.put(crew, key);
             WorldData.with(server, TownPower.TYPE, world, () -> {
                 PowerMigrationNotice.tell(crew.player());
@@ -324,10 +395,7 @@ public class TownPowerTest {
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> expected.forEach((crew, key) -> {
-                    List<String> told = crew.chatMessages().stream()
-                            .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
-                            .filter(line -> line.startsWith("message.deepcharter.power_notice"))
-                            .toList();
+                    List<String> told = notices(crew);
                     expect(
                             helper,
                             told.equals(key.isEmpty() ? List.of() : List.of(key)),
@@ -456,20 +524,52 @@ public class TownPowerTest {
         helper.succeed();
     }
 
-    /** Every lit block of the kinds the town's power switches, on the colony's pad. */
+    /**
+     * Every block on the colony's pad that gives light (lamps, light blocks, lit signs and any other), but the chapel
+     * candle and the contract terminal, which burn with no power. Read from what stands there, not from the switched
+     * list, so a light left off that list by mistake is counted (#2217).
+     */
     private static List<BlockPos> burning(ServerLevel level, ColonySite.Placed colony) {
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         BlockPos centre = colony.center();
+        BlockPos candle = TestColony.anchor(colony, ColonyAnchor.CHAPEL_CANDLE);
+        BlockPos contract = TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL);
         List<BlockPos> burning = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(
                 centre.offset(-half, 1, -half),
                 centre.offset(half - 1, ColonyTuning.DEFAULT.clearHeight(), half - 1))) {
             BlockState state = level.getBlockState(pos);
-            if (SWITCHED.contains(state.getBlock()) && state.getValue(TextureProperties.ACTIVE)) {
+            // A terminal is two blocks tall, so its upper half is as exempt as its anchor.
+            // A lit sign's letters glow and light nothing around them, so it is counted by its state.
+            boolean litSign = state.is(ColonyKit.ENAMEL_SIGN)
+                    && state.getValue(TextureProperties.ACTIVE)
+                    && glows(Integer.parseInt(state.getValues()
+                            .filter(value -> value.property().getName().equals("tile"))
+                            .findFirst()
+                            .orElseThrow()
+                            .valueName()));
+            if ((state.getLightEmission() > 0 || litSign)
+                    && !pos.equals(candle)
+                    && !pos.equals(contract)
+                    && !pos.equals(contract.above())) {
                 burning.add(pos.immutable());
             }
         }
         return burning;
+    }
+
+    /** Whether a sign tile has letters that glow: its model with the power on differs from its model without. */
+    private static boolean glows(int tile) {
+        return !signModel("sign_" + tile).equals(signModel("sign_" + tile + "_off"));
+    }
+
+    private static JsonElement signModel(String name) {
+        String path = "/assets/deepcharter/models/block/colony/" + name + ".json";
+        try (InputStream in = Objects.requireNonNull(TownPowerTest.class.getResourceAsStream(path), path)) {
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static int powerOnTold(TransmissionData data, CharterId charter) {

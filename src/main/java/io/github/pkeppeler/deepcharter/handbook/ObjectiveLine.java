@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.hangar.TowObjective;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -156,6 +157,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case SPECTATOR -> when(state, player.isSpectator(), Optional.empty());
                 case NO_CHARTER -> charter.isPresent() ? Optional.empty() : verdict(state, beforeCharter());
                 case PASSENGER -> when(state, riding.isPresent() && driven.isEmpty(), Optional.empty());
+                case TOW_JOB ->
+                    TowObjective.of(server, player)
+                            .flatMap(found -> verdict(state, Optional.of(at(found.text(), found.where()))));
                 case TUG -> {
                     boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
                     yield driven.isPresent() && drivenDigger.isEmpty() && wrecked

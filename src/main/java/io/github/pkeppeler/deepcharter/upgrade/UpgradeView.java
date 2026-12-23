@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
@@ -14,14 +15,43 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param pod        the player's charter's pod parked at the terminal, or empty
  * @param foreignPod true when no pod of the charter is parked but one of another charter (or of nobody) is
+ * @param fuses      one row for each building still shut ({@code colony/FuseSale})
  */
-public record UpgradeView(Optional<Pod> pod, boolean foreignPod) implements TerminalFeature {
+public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuses) implements TerminalFeature {
     public static final StreamCodec<ByteBuf, UpgradeView> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.optional(Pod.STREAM_CODEC),
             UpgradeView::pod,
             ByteBufCodecs.BOOL,
             UpgradeView::foreignPod,
+            Fuse.STREAM_CODEC.apply(ByteBufCodecs.list()),
+            UpgradeView::fuses,
             UpgradeView::new);
+
+    public UpgradeView {
+        fuses = List.copyOf(fuses);
+    }
+
+    /** The building that must have power for a part of {@code track} to do anything, while it is shut. */
+    public Optional<Building> shutBuildingFor(ComponentTrack track) {
+        Optional<Building> needed = switch (track) {
+            // What brick is made from and burned by (#2206).
+            case SPOIL_HOPPER, LINER, HEAT_SHIELD -> Optional.of(Building.BRICKWORKS);
+            default -> Optional.empty(); // enum-default: every other part works with the gate fuse alone
+        };
+        return needed.filter(
+                building -> fuses.stream().anyMatch(fuse -> fuse.building().equals(building.id())));
+    }
+
+    /**
+     * A shut building's fuse.
+     *
+     * @param building the building's id
+     * @param forSale  whether the terminal sells it to the player's charter yet
+     */
+    public record Fuse(String building, boolean forSale) {
+        public static final StreamCodec<ByteBuf, Fuse> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Fuse::building, ByteBufCodecs.BOOL, Fuse::forSale, Fuse::new);
+    }
 
     /**
      * A pod as the upgrade terminal shows it.

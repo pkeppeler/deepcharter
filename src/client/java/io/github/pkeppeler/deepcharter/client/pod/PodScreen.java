@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -176,7 +177,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 menu.spoil() >= 0
                         ? Component.translatable("screen.deepcharter.pod.spoil", menu.spoil(), lining.spoilCapacity())
                         : Component.translatable("screen.deepcharter.pod.no_hopper"));
-        lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206).
+        if (menu.spoil() >= 0 || menu.bricks() > 0) {
+            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+        }
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
                 .toList();
@@ -263,6 +267,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             Component drop = minecraft.options.keyDrop.getTranslatedKeyMessage();
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
         }
+        // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
+        if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
+            lines.add(PodMenu.fittedForGood());
+        }
         if (hovered != null && isPart(hovered)) {
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
@@ -284,14 +292,32 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             graphics.setTooltipForNextFrame(
                     font, Component.translatable("screen.deepcharter.pod.offhand", swap), mouseX, mouseY);
         }
-        if (hovered instanceof SlottedMenu.RuleSlot typed
-                && !hovered.hasItem()
-                && menu.getCarried().isEmpty()
-                && typed.rule().ghost().isPresent()) {
-            // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
-            graphics.setTooltipForNextFrame(
-                    font, ghostTooltip(font, typed.rule().ghost().get().label()), mouseX, mouseY);
+        if (hovered != null) {
+            List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
+            if (!tip.isEmpty()) {
+                graphics.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+            }
         }
+    }
+
+    /**
+     * What an empty slot's tooltip says under the cursor: what is there, and on a part slot that a fitted part stays,
+     * said before the player drops a unit on it (#2217). Empty for a filled slot, a slot with nothing to say, and a
+     * carried stack over anything but a part slot.
+     */
+    private List<FormattedCharSequence> emptySlotTooltip(Slot slot) {
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        if (!(slot instanceof SlottedMenu.RuleSlot typed) || slot.hasItem()) {
+            return lines;
+        }
+        if (menu.getCarried().isEmpty()) {
+            // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
+            typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+        }
+        if (isPart(slot)) {
+            lines.addAll(ghostTooltip(font, PodMenu.fittedForGood()));
+        }
+        return lines;
     }
 
     /** A ghost slot's tooltip, wrapped at {@link #GHOST_TOOLTIP_WIDTH}. */

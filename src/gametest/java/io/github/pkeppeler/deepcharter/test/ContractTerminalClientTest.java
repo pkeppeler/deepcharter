@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
@@ -38,6 +39,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -108,6 +110,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             aDirectorTurnsApprovalOnFromTheScreen(context, two, charter);
             anotherPlayerAppliesAndIsDenied(context, two, mock, charter);
             anotherPlayerAppliesAndIsApproved(context, two, mock, real, charter);
+            aDirectorRemovesACrewMemberFromTheScreen(context, two, mock, charter);
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
             aFormerMemberSeesTheDormantCharterAndRevivesIt(context, two, mock, real);
         }
@@ -145,7 +148,18 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
             client.gui.setScreen(screen);
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, false, Optional.empty()));
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             TransmissionOverlay.enqueue(new TransmissionPayload(welcome, "ACME", "the Director"));
         });
         context.clickScreenButton("GO TO TOWN");
@@ -188,7 +202,18 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             screen.init(GUI_WIDTH, GUI_HEIGHT);
             String name = "W".repeat(LONG_NAME);
             screen.show(new ContractState(
-                    Role.DIRECTOR, name, List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
+                    Role.DIRECTOR,
+                    name,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    7,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             String line = screen.statusLine().getString();
             require(
                     line.startsWith("DIRECTOR OF W") && line.contains("...") && !line.contains(name),
@@ -201,19 +226,52 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     "the cut line fits the content width, '" + line + "' is " + CrtText.width(client.font, line));
             require(screen.statusLine().getString().equals(line), "the second read of the line is the same");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, true, false, Optional.empty()));
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    true,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS SHARED."),
                     "a crew member is told the outposts are shared, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, false, Optional.empty()));
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().equals("CREW OF ACME. OUTPOSTS PRIVATE."),
                     "a crew member is told the outposts are private, got '"
                             + screen.statusLine().getString() + "'");
             screen.show(new ContractState(
-                    Role.DIRECTOR, "ACME", List.of(), 0, List.of(), 0, List.of(), 7, false, false, Optional.empty()));
+                    Role.DIRECTOR,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    7,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
             require(
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
                     "a short name is left whole, got '" + screen.statusLine().getString() + "'");
@@ -248,7 +306,8 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         role == Role.DIRECTOR ? applicants.size() : 0,
                         false,
                         false,
-                        Optional.empty()));
+                        Optional.empty(),
+                        ContractState.Crew.NONE));
                 List<AbstractWidget> widgets = Screens.getWidgets(screen);
                 require(
                         widgets.stream()
@@ -349,13 +408,13 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static void aDirectorTogglesTheOutpostSharingFromTheScreen(
             ClientGameTestContext context, TwoPlayerServer two, Charter charter) {
         require(
-                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "SHARE OUTPOSTS: OFF")),
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "OUTPOSTS: PRIVATE")),
                 "a new charter's Director sees the sharing button off");
-        context.clickScreenButton("SHARE OUTPOSTS: OFF");
-        awaitState(context, open -> ContractShown.hasButton(open, "SHARE OUTPOSTS: ON"));
+        context.clickScreenButton("OUTPOSTS: PRIVATE");
+        awaitState(context, open -> ContractShown.hasButton(open, "OUTPOSTS: SHARED"));
         require(outpostsShared(two, charter), "the press opens the outposts on the server");
-        context.clickScreenButton("SHARE OUTPOSTS: ON");
-        awaitState(context, open -> ContractShown.hasButton(open, "SHARE OUTPOSTS: OFF"));
+        context.clickScreenButton("OUTPOSTS: SHARED");
+        awaitState(context, open -> ContractShown.hasButton(open, "OUTPOSTS: PRIVATE"));
         require(!outpostsShared(two, charter), "the second press closes them again");
     }
 
@@ -406,6 +465,159 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         });
         context.clickScreenButton("APPROVAL: OFF");
         awaitState(context, open -> ContractShown.hasButton(open, "APPROVAL: ON"));
+    }
+
+    /**
+     * #2213: the crew list behind the header button; one press arms a removal under the member's name and takes no
+     * second press for a moment, and the second removes them. Approval is on here, so the list offers no way to turn
+     * it on; with approval off it does.
+     */
+    private static void aDirectorRemovesACrewMemberFromTheScreen(
+            ClientGameTestContext context, TwoPlayerServer two, UUID mock, Charter charter) {
+        String upper = MOCK_NAME.toUpperCase(Locale.ROOT);
+        context.clickScreenButton("CREW LIST (1)");
+        require(
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "REMOVE " + upper)
+                        && !ContractShown.hasButton(screen(context), "TURN APPROVAL ON")),
+                "the crew list names the member, and with approval on offers nothing about it");
+
+        // A plain press says it is one: on a screen that lapsed the arming while the server still holds it, it arms
+        // again and removes nobody.
+        context.clickScreenButton("REMOVE " + upper);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        age(two, charter, ContractState.CONFIRM_DELAY_TICKS);
+        show(context, two, charter, false);
+        context.clickScreenButton("REMOVE " + upper);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(onRoster(two, mock), "a plain press never removes");
+        // A confirming press after the server's arming has run out only arms again.
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        age(two, charter, ContractState.ARM_WINDOW_TICKS + 1);
+        context.clickScreenButton("CONFIRM REMOVE " + upper);
+        awaitState(
+                context,
+                open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper)
+                        && !ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        require(onRoster(two, mock), "a confirm after the window removes nobody");
+        // Back to unarmed for the keyboard's turn.
+        age(two, charter, ContractState.ARM_WINDOW_TICKS + 1);
+        show(context, two, charter, false);
+
+        // By the keys alone: Enter arms, the focus stays on the row through the rebuilds, and Enter confirms.
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "REMOVE " + upper));
+        });
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(
+                context.computeOnClient(client -> !ContractShown.isActive(screen(context), "CONFIRM REMOVE " + upper)),
+                "the second press is not taken at once");
+        require(onRoster(two, mock), "one press removes nobody");
+        // Back and in again while still locked: the screen keeps what it has, and the armed row takes the keys.
+        context.clickScreenButton("BACK");
+        context.clickScreenButton("CREW LIST (1)");
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        require(
+                context.computeOnClient(client ->
+                        ContractShown.focused(screen(context)).equals(Optional.of("CONFIRM REMOVE " + upper))),
+                "with nothing else focused, the armed row holds the focus");
+        // The Director who has moved on stays where they are through a rebuild.
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "BACK"));
+        });
+        show(context, two, charter, true);
+        require(
+                context.computeOnClient(
+                        client -> ContractShown.focused(screen(context)).equals(Optional.of("BACK"))),
+                "the armed row does not pull the focus back");
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "CONFIRM REMOVE " + upper));
+        });
+        // The server counts ticks and the screen milliseconds, so a slow test client must not be relied on for both.
+        two.server()
+                .runOnServer(server -> ContractTerminal.ageArming(
+                        Charters.findOrThrow(server, charter.id())
+                                .orElseThrow()
+                                .director()
+                                .orElseThrow(),
+                        ContractState.CONFIRM_DELAY_TICKS));
+        // The aged arming reaches the screen, which may have locked again on a state from a lagging server.
+        show(context, two, charter, true);
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        awaitState(context, open -> !ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(!onRoster(two, mock), "the second Enter removes the member");
+
+        two.server()
+                .runOnServer(server -> require(
+                        Charters.setOpen(
+                                        server,
+                                        Charters.findOrThrow(server, charter.id())
+                                                .orElseThrow()
+                                                .director()
+                                                .orElseThrow(),
+                                        true)
+                                .isEmpty(),
+                        "turning approval off"));
+        two.server()
+                .runOnServer(server -> require(
+                        Charters.signOn(server, mock, charter.id()).isEmpty(),
+                        "the removed player can join an open charter"));
+        awaitState(context, open -> ContractShown.hasButton(open, "TURN APPROVAL ON"));
+        context.clickScreenButton("TURN APPROVAL ON");
+        awaitState(context, open -> !ContractShown.hasButton(open, "TURN APPROVAL ON"));
+        context.clickScreenButton("BACK");
+        require(
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "APPROVAL: ON")),
+                "BACK returns to the Director's screen");
+    }
+
+    private static UUID directorOf(TwoPlayerServer two, Charter charter) {
+        return two.server()
+                .computeOnServer(server -> Charters.findOrThrow(server, charter.id())
+                        .orElseThrow()
+                        .director()
+                        .orElseThrow());
+    }
+
+    private static void age(TwoPlayerServer two, Charter charter, long ticks) {
+        UUID director = directorOf(two, charter);
+        two.server().runOnServer(server -> ContractTerminal.ageArming(director, ticks));
+    }
+
+    /**
+     * Shows the screen the server's state now, as a push would; {@code armed} false leaves the arming out, as a screen
+     * that has lapsed it shows.
+     */
+    private static void show(ClientGameTestContext context, TwoPlayerServer two, Charter charter, boolean armed) {
+        UUID director = directorOf(two, charter);
+        ContractState now = two.server().computeOnServer(server -> ContractTerminal.stateOf(server, director));
+        ContractState shown = armed
+                ? now
+                : new ContractState(
+                        now.role(),
+                        now.charter(),
+                        now.charters(),
+                        now.charterCount(),
+                        now.revivable(),
+                        now.revivableCount(),
+                        now.applicants(),
+                        now.applicantCount(),
+                        now.outpostsShared(),
+                        now.open(),
+                        now.notice(),
+                        new ContractState.Crew(now.crew().members(), Optional.empty(), 0));
+        context.runOnClient(
+                client -> ClientSession.screen(client, ContractScreen.class).show(shown));
+    }
+
+    private static boolean onRoster(TwoPlayerServer two, UUID player) {
+        return two.server()
+                .computeOnServer(
+                        server -> Charters.charterOfOrThrow(server, player).isPresent());
     }
 
     private static boolean outpostsShared(TwoPlayerServer two, Charter charter) {
@@ -525,5 +737,32 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         awaitState(context, ContractShown::isCrew);
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
+        theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
+    }
+
+    /** #2213: two long charter names cut to the same label keep the keys on their own button through a rebuild. */
+    private static void theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(
+            ClientGameTestContext context, TwoPlayerServer two) {
+        String alike = "JOIN: CONSOLIDATED DEEP ..";
+        two.server().runOnServer(server -> {
+            for (String name : List.of("Consolidated Deep Works", "Consolidated Deep Yards")) {
+                require(Charters.found(server, UUID.randomUUID(), name).isEmpty(), "founding " + name);
+            }
+        });
+        awaitState(context, open -> ContractShown.buttons(open, alike).size() == 2);
+        int second = context.computeOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.buttons(open, alike).get(1));
+            return ContractShown.buttons(open, alike).get(1).getY();
+        });
+        String later = "Yet Another Hold";
+        two.server()
+                .runOnServer(server ->
+                        require(Charters.found(server, UUID.randomUUID(), later).isEmpty(), "founding " + later));
+        awaitState(context, open -> ContractShown.offersJoin(open, later));
+        require(
+                context.computeOnClient(
+                        client -> screen(context).getFocused() instanceof Button button && button.getY() == second),
+                "the focus stays on the second of the two buttons");
     }
 }

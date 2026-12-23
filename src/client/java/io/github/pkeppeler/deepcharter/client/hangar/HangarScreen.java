@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
@@ -32,11 +33,13 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
@@ -63,6 +66,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     /** Whether the armed Write Off still takes no second press, as last laid out. */
     private boolean confirmLocked;
+
+    /** The write-off button of the last layout; null before the first. */
+    private @Nullable CrtButton writeOffButton;
 
     private final Typewriter typewriter;
 
@@ -159,8 +165,13 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         oreName(badgerCatalyst))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
-        // A wreck's own line says what bringing it home costs, so the price list gives way to it.
-        List<String> wrapped = wrecked ? List.of() : wrap(prices);
+        // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
+        // takes the price list's place while the job is open.
+        HangarView.Job job = hangar.job();
+        boolean offers = hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED;
+        List<String> wrapped = wrecked && job.state() != HangarView.JobState.OFFERED
+                ? List.of()
+                : wrap(jobLine(job, offers).map(Component::getString).orElse(prices));
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
         int moleY = closeY - GAP - status.size() * lineHeight;
         // A blank line's gap above the status, so it reads apart from the prices.
@@ -172,8 +183,14 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int lowerY = pricesY - GAP - BUTTON_HEIGHT;
         int upperY = lowerY - GAP - BUTTON_HEIGHT;
         List<CrtButton> upper = new ArrayList<>();
-        // A wreck holds the player's one place, so there is no new Mole to offer them.
-        if (!wrecked) {
+        // A pilot whose Mole works is offered the job where a second Mole would be refused.
+        if (offers) {
+            upper.add(rowButton(
+                            Component.translatable("screen.deepcharter.hangar.take_job"),
+                            button -> send(TowJob.TAKE_JOB))
+                    .about(Component.translatable("screen.deepcharter.hangar.about.take_job")));
+        } else if (!wrecked) {
+            // A wreck holds the player's one place, so only without one is there a new Mole to offer.
             Component take = hangar.mole() == HangarView.MoleState.DUE
                     ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
                     : Component.translatable(
@@ -190,7 +207,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         button -> send(HangarTerminal.RESTORE_WRECK))
                 .about(restoreAbout()));
         upper.add(rowButton(
-                        Component.translatable("screen.deepcharter.hangar.buy_tug", Money.format(tuning.tugPrice())),
+                        job.freeTug()
+                                ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
+                                : Component.translatable(
+                                        "screen.deepcharter.hangar.buy_tug", Money.format(tuning.tugPrice())),
                         button -> send(HangarTerminal.BUY_TUG))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
@@ -210,8 +230,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             x += width + GAP;
         }
         Component scrap = Component.translatable("screen.deepcharter.hangar.scrap");
+        boolean confirms = armed();
         Component off = Component.translatable(
-                armed() ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
+                confirms ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
                 Money.format(tuning.writeOffCost()));
         // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
         int scrapText = CrtText.width(font, scrap.getString());
@@ -226,10 +247,59 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> send(HangarTerminal.WRITE_OFF))
+                        button -> send(confirms ? HangarTerminal.CONFIRM_WRITE_OFF : HangarTerminal.WRITE_OFF))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
         writeOff.active = !confirmLocked;
         addRenderableWidget(writeOff);
+        writeOffButton = writeOff;
+    }
+
+    /**
+     * Keeps the keys where they were, which vanilla drops on a rebuild: on the write-off button, whose label changes
+     * when it arms, else on the button with the same label. Without it the second press of a write-off lands on the
+     * first widget.
+     */
+    @Override
+    protected void rebuildWidgets() {
+        GuiEventListener before = getFocused();
+        boolean onWriteOff = before != null && before == writeOffButton;
+        Optional<String> other = !onWriteOff && before instanceof Button button
+                ? Optional.of(button.getMessage().getString())
+                : Optional.empty();
+        super.rebuildWidgets();
+        if (onWriteOff) {
+            setFocused(writeOffButton);
+        }
+        other.ifPresent(label -> children().stream()
+                .filter(child -> child instanceof Button button
+                        && button.getMessage().getString().equals(label))
+                .findFirst()
+                .ifPresent(this::setFocused));
+    }
+
+    /** The line the first tow puts in the price list's place: an offer shows only with its button. */
+    private static Optional<Component> jobLine(HangarView.Job job, boolean offers) {
+        return switch (job.state()) {
+            case NONE -> Optional.empty();
+            case OFFERED ->
+                offers
+                        ? Optional.of(Component.translatable(
+                                job.fuse()
+                                        ? "screen.deepcharter.hangar.job.offered_fuse"
+                                        : "screen.deepcharter.hangar.job.offered",
+                                job.depth(),
+                                Money.format(HangarTuning.DEFAULT.jobBounty())))
+                        : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting"));
+            case CLEARING -> Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing"));
+            case TAKEN ->
+                Optional.of(Component.translatable(
+                        "screen.deepcharter.hangar.job.taken",
+                        job.depth(),
+                        Money.format(HangarTuning.DEFAULT.jobBounty())));
+            case HOOKED ->
+                Optional.of(Component.translatable(
+                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarTuning.DEFAULT.jobBounty())));
+        };
     }
 
     /** A button of the upper row, placed once every label's width is known. */

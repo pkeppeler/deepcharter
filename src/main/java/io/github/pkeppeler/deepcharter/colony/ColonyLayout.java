@@ -72,29 +72,64 @@ public record ColonyLayout(
         }
     }
 
-    /** One block the town's power switches ({@link TownLights}). */
-    public record Light(BlockPos at, Identifier block) {
+    /**
+     * One block the town's power switches ({@link TownLights}). One that names a building ({@link Building#id}) is
+     * that building's, and stays out until it is awake.
+     */
+    public record Light(BlockPos at, Identifier block, Optional<String> building) {
         private static final Codec<Light> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("at").forGetter(Light::at),
-                        Identifier.CODEC.fieldOf("block").forGetter(Light::block))
+                        Identifier.CODEC.fieldOf("block").forGetter(Light::block),
+                        Codec.STRING.optionalFieldOf("building").forGetter(Light::building))
                 .apply(instance, Light::new));
+    }
+
+    /**
+     * Where a {@link Building}'s parts stand.
+     *
+     * @param breaker  where its breaker stands, outside its door
+     * @param facing   the way the door and the breaker face, out of the building
+     * @param door     the cells of its doorway, which the shutter fills while it is shut
+     * @param terminal where the lower half of its own terminal stands inside, when it has one
+     * @param houseBefore whether the house stood before it had a breaker: a colony without the building keeps its lamps
+     */
+    public record Site(
+            BlockPos breaker, Direction facing, List<BlockPos> door, Optional<BlockPos> terminal, boolean houseBefore) {
+        private static final Codec<Site> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        BlockPos.CODEC.fieldOf("breaker").forGetter(Site::breaker),
+                        Direction.CODEC.fieldOf("facing").forGetter(Site::facing),
+                        BlockPos.CODEC.listOf().fieldOf("door").forGetter(Site::door),
+                        BlockPos.CODEC.optionalFieldOf("terminal").forGetter(Site::terminal),
+                        Codec.BOOL.optionalFieldOf("house_before", false).forGetter(Site::houseBefore))
+                .apply(instance, Site::new));
+
+        public Site {
+            door = List.copyOf(door);
+        }
     }
 
     /**
      * What the town's power runs: where the breaker and the fuse box stand, and the blocks it switches.
      *
      * @param glowLevel the light of the dim glow that stands in a dark room
+     * @param buildings the sites of the buildings with breakers of their own, by {@link Building#id}
      */
-    public record Power(BlockPos breaker, BlockPos fuseRack, int glowLevel, List<Light> lights) {
+    public record Power(
+            BlockPos breaker, BlockPos fuseRack, int glowLevel, List<Light> lights, Map<String, Site> buildings) {
         private static final Codec<Power> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("breaker").forGetter(Power::breaker),
                         BlockPos.CODEC.fieldOf("fuse_rack").forGetter(Power::fuseRack),
                         Codec.INT.fieldOf("glow_level").forGetter(Power::glowLevel),
-                        Light.CODEC.listOf().fieldOf("lights").forGetter(Power::lights))
+                        Light.CODEC.listOf().fieldOf("lights").forGetter(Power::lights),
+                        // Optional, so a data pack's layout from before #2205 still reads: no building has a breaker.
+                        Codec.unboundedMap(Codec.STRING, Site.CODEC)
+                                .optionalFieldOf("buildings", Map.of())
+                                .forGetter(Power::buildings))
                 .apply(instance, Power::new));
 
         public Power {
             lights = List.copyOf(lights);
+            buildings = Map.copyOf(buildings);
         }
     }
 
