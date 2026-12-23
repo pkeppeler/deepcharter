@@ -368,39 +368,60 @@ class TerminalHumTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class SurfaceWindTest(unittest.TestCase):
-    """#2252: with every slider at 100% the surface wind sits under the pod, the terminals and speech, its loudest gust included."""
+    """#2252: with every slider at 100% the surface wind sits under the pod, the terminals and speech, its loudest gust included. Every level
+    is as played: the file, times its sounds.json volume, times the volume of the instance the client plays (1 unless a test passes it)."""
 
     WIND = "ambient.surface_loop"
-    # The pod, the terminals, and speech: Hal's radio, which opens each of his lines, and the clicks a transmission types with.
-    OVER_THE_WIND = (
-        "pod.engine_idle", "pod.engine_drive", "pod.engine_drill_side", "pod.engine_drill_down", "pod.rotor",
-        "music.terminal", "radio.hal", "ui.typewriter",
-    )
+    LOOPS = ("pod.engine_idle", "pod.engine_drive", "pod.engine_drill_side", "pod.engine_drill_down", "pod.rotor", "music.terminal")
+    # TypewriterSound's clicks on the terminal screens: vanilla's SimpleSoundInstance.forUI(event, pitch) plays at this volume.
+    SCREEN_CLICK_VOLUME = 0.25
 
     @staticmethod
-    def as_played(event):
-        """(integrated LUFS, loudness range LU, loudest 0.4 s in LUFS) of the event's first file at its sounds.json volume, by ffmpeg's
-        ebur128. The file is repeated, because a click is shorter than the 0.4 s the meter needs."""
+    def transmission_volume():
+        """The volume TransmissionOverlay plays Hal's radio and a transmission's clicks at, read from its source."""
+        source = SOUNDS.parent.parent / "src/client/java/io/github/pkeppeler/deepcharter/client/transmission/TransmissionOverlay.java"
+        return float(re.search(r"float SOUND_VOLUME = ([\d.]+)f;", source.read_text())[1])
+
+    @staticmethod
+    def as_played(event, instance_volume=1.0):
+        """For each file of the event: integrated LUFS, loudness range (LU), loudest 0.4 s (LUFS) and true peak (dBFS), by ffmpeg's ebur128.
+        A file is repeated, because a click is shorter than the 0.4 s the meter needs."""
         sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
-        entry = sounds[event]["sounds"][0]
-        ogg = soundgen.OUT / f"{entry['name'].removeprefix('deepcharter:')}.ogg"
-        report = subprocess.run(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", "ebur128", "-f", "null", "-"],
-            check=True, capture_output=True, text=True,
-        ).stderr
-        gain = 20 * math.log10(entry.get("volume", 1.0))
-        moments = [float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)]
-        integrated = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1])
-        return integrated + gain, float(re.findall(r"LRA:\s+(-?[\d.]+) LU", report)[-1]), max(moments) + gain
+        levels = []
+        for entry in sounds[event]["sounds"]:
+            ogg = soundgen.OUT / f"{entry['name'].removeprefix('deepcharter:')}.ogg"
+            report = subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                check=True, capture_output=True, text=True,
+            ).stderr
+            gain = 20 * math.log10(entry.get("volume", 1.0) * instance_volume)
+            integrated = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1]) + gain
+            spread = float(re.findall(r"LRA:\s+(-?[\d.]+) LU", report)[-1])
+            loudest = max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + gain
+            peak = float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", report)[-1]) + gain
+            levels.append((integrated, spread, loudest, peak))
+        return levels
 
     def test_its_loudest_gust_is_well_under_the_pod_the_terminals_and_speech(self):
-        gust = self.as_played(self.WIND)[2]
-        for event in self.OVER_THE_WIND:
-            self.assertLess(gust, self.as_played(event)[0] - 6, event)
+        [(_, _, gust, _)] = self.as_played(self.WIND)
+        for event, instance_volume in [*((loop, 1.0) for loop in self.LOOPS), ("radio.hal", self.transmission_volume())]:
+            quietest = min(level[0] for level in self.as_played(event, instance_volume))
+            self.assertLess(gust, quietest - 6, event)
+
+    def test_a_typing_click_stands_out_of_it(self):
+        # A click is judged by its peak: it lasts a few hundredths of a second, so a 0.4 s loudness measures mostly the gap after it.
+        [(_, _, _, wind)] = self.as_played(self.WIND)
+        for instance_volume in (self.SCREEN_CLICK_VOLUME, self.transmission_volume()):
+            self.assertGreater(min(level[3] for level in self.as_played("ui.typewriter", instance_volume)), wind)
+
+    def test_the_groan_stands_a_little_over_it(self):
+        [(_, _, gust, _)] = self.as_played(self.WIND)
+        [(_, _, groan, _)] = self.as_played("ambient.surface_groan")
+        self.assertTrue(0 < groan - gust <= 6, groan - gust)
 
     def test_it_still_blows_but_its_gusts_do_not_leap_out(self):
-        # Over the ten repeats the range reads about 1 LU wider than over one: 4.3 here, and 10.1 for the wind this replaced.
-        integrated, spread, _ = self.as_played(self.WIND)
+        # Over ten repeats the range reads about 1 LU wider than over one.
+        [(integrated, spread, _, _)] = self.as_played(self.WIND)
         self.assertTrue(2 <= spread <= 5, spread)
         # Quiet, not gone: a silent surface would lose its place.
         self.assertGreater(integrated, -40)

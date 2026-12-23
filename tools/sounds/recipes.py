@@ -41,8 +41,7 @@ def _same(signal):
 
 
 def _gust(count, length, side):
-    """A slow, uneven swell of wind, never still: the sum of three slow cycles. The swell is shallow: deep gusts stood far above the rest of
-    the wind and drowned the pod and the terminals (#2252)."""
+    """A slow, uneven swell of wind, never still: the sum of three slow cycles, shallow so no gust drowns the pod or the terminals (#2252)."""
     return [
         0.55 + 0.10 * a + 0.06 * b + 0.03 * c
         for a, b, c in zip(
@@ -62,7 +61,9 @@ def surface_loop():
         gust = _gust(count, length, side)
         wind = dsp.times(dsp.filt(dsp.noise(rng, count), "lp", 320, 0.7), gust)
         howl = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 540, 10), dsp.times(gust, gust))
-        hiss = dsp.times(dsp.filt(dsp.noise(rng, count), "hp", 4500, 0.7), [0.1 + g * g for g in gust])
+        # The low-pass keeps the top soft with either encoder: ffmpeg's native one cuts it by itself, libvorbis does not.
+        dust = dsp.filt(dsp.filt(dsp.noise(rng, count), "hp", 4500, 0.7), "lp", 8000, 0.7)
+        hiss = dsp.times(dust, [0.1 + g * g for g in gust])
         return dsp.plus(dsp.scale(wind, 1.6), dsp.scale(howl, 5.0), dsp.scale(hiss, 0.35))
 
     return _loop(length, voice)

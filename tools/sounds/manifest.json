@@ -44,8 +44,8 @@
     "pcm_sha256": "881d28f710b0faa18b9949c72fa7388d8076590802924ca0d85482aaace27b2b"
   },
   "ambient/surface_loop": {
-    "ogg_sha256": "6c35c41dff4e22489307c18c5a8cbec6baad5b3059365d9d702cb5fb395c2259",
-    "pcm_sha256": "28f3ace1764c20185de8c3aa5fd791c6c0891beeebed27c6405e6c4b076f9be0"
+    "ogg_sha256": "388146619ab9abbf7328d980daa02903b19f47ab53ea0ed938275c6cf28fe544",
+    "pcm_sha256": "ca84e508e32eedfc7d52ddc28734bf041217dffa44129b262eec78552a88438e"
   },
   "breach/rumble": {
     "ogg_sha256": "e198d16eab0784117f01dc48b32014b1c2bd1b4d727d1debc25de090eb861e9e",
