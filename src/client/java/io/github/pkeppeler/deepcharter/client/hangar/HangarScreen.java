@@ -247,7 +247,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     /** The line the first tow puts in the price list's place: an offer shows only with its button. */
     private static Optional<String> jobLine(HangarView.Job job, boolean offers) {
-        String pay = Money.format(HangarTuning.DEFAULT.jobBounty());
         return switch (job.state()) {
             case NONE -> Optional.empty();
             case OFFERED ->
@@ -257,14 +256,18 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                                 ? "screen.deepcharter.hangar.job.offered_fuse"
                                                 : "screen.deepcharter.hangar.job.offered",
                                         job.depth(),
-                                        pay)
+                                        Money.format(HangarTuning.DEFAULT.jobBounty()))
                                 .getString())
                         : Optional.empty();
             case TAKEN ->
-                Optional.of(Component.translatable("screen.deepcharter.hangar.job.taken", job.depth(), pay)
+                Optional.of(Component.translatable(
+                                "screen.deepcharter.hangar.job.taken",
+                                job.depth(),
+                                Money.format(HangarTuning.DEFAULT.jobBounty()))
                         .getString());
             case HOOKED ->
-                Optional.of(Component.translatable("screen.deepcharter.hangar.job.hooked", pay)
+                Optional.of(Component.translatable(
+                                "screen.deepcharter.hangar.job.hooked", Money.format(HangarTuning.DEFAULT.jobBounty()))
                         .getString());
         };
     }
