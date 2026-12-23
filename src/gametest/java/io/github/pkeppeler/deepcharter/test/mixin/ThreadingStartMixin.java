@@ -16,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * thread joins the phaser itself, when it first runs. If the render thread reaches {@code Minecraft.postRunTasks}
  * first, it passes the phaser alone, sees a test thread and waits for its semaphore; the test thread then joins and
  * waits in {@code enterPhase} for the render thread. Neither moves. Holding the render thread until the test thread has
- * joined removes the window. Test code only: this mixin is in the gametest mod.
+ * joined removes the window.
  */
 @Mixin(value = ThreadingImpl.class, remap = false)
 public abstract class ThreadingStartMixin {
-    /** The join takes microseconds, a loaded runner's scheduling included: past this the wait is a hang of its own. */
+    /** The test thread joins as soon as it is scheduled, so a wait this long is a hang of its own. */
     @Unique
     private static final long JOIN_SECONDS = 60;
 
