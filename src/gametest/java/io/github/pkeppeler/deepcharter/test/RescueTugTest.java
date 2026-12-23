@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -252,6 +253,38 @@ public class RescueTugTest {
             helper.succeed();
         } finally {
             end.run();
+        }
+    }
+
+    /** A tug is no lift for a pod loaded past what that pod can climb with: the line says how much to take out. */
+    @GameTest
+    public void aTugRefusesAWorkingPodTooHeavyToClimbAndTowsItWrecked(GameTestHelper helper) {
+        floor(helper);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
+        PodEntity heavy = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        float limit = PodLoad.of(heavy).climbLimit();
+        expect(helper, HoldLoads.add(heavy, OreRegistry.stack(OreType.values()[0]), limit + 4), "loading");
+        try {
+            expect(
+                    helper,
+                    PodTowing.refusal(tug, heavy).equals(Optional.of(PodTowing.Refusal.TOO_HEAVY_FOR_TUG)),
+                    "a tug refuses a pod over its own limit, got %s",
+                    PodTowing.refusal(tug, heavy));
+            Component line = PodTowing.Refusal.TOO_HEAVY_FOR_TUG.message(heavy);
+            expect(
+                    helper,
+                    line.getContents() instanceof TranslatableContents told
+                            && told.getArgs().length == 3
+                            && told.getArgs()[2].equals(5),
+                    "the line says to take 5 out, got %s",
+                    line);
+            heavy.damageHull(heavy.maxHull());
+            expect(helper, PodTowing.refusal(tug, heavy).isEmpty(), "a wreck is towed whatever it holds");
+            helper.succeed();
+        } finally {
+            tug.discard();
+            heavy.discard();
+            clearFloor(helper);
         }
     }
 

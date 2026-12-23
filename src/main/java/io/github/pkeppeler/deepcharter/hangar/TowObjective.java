@@ -67,7 +67,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                         : Optional.empty();
         Optional<HangarData> hangar = HangarData.readable(server);
         Optional<HangarData.Tug> record = hangar.flatMap(data -> data.tugOf(player.getUUID()));
-        Optional<PodEntity> ownTug = record.flatMap(tug -> Hangar.podOf(server, tug.pod()));
+        Optional<PodEntity> ownTug = Hangar.usefulTug(server, player);
         Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
         Optional<PodEntity> tower = wreck.flatMap(PodTowing::tower);
         if (tower.isPresent()) {

@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -159,18 +160,25 @@ public final class HangarTerminal {
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         return new HangarView(
-                moleState(data.get(), player.getUUID()),
+                moleState(server, data.get(), player.getUUID()),
                 armedTicksLeft(player, slot, server.overworld().getGameTime()),
                 paint,
                 TowJob.view(server, charter.get()));
     }
 
-    private static HangarView.MoleState moleState(HangarData data, UUID player) {
+    private static HangarView.MoleState moleState(MinecraftServer server, HangarData data, UUID player) {
         Optional<HangarData.Slot> slot = data.slotOf(player);
         if (slot.isEmpty()) {
             return data.isDue(player) ? HangarView.MoleState.DUE : HangarView.MoleState.NONE;
         }
-        return slot.get().wrecked() ? HangarView.MoleState.WRECKED : HangarView.MoleState.WORKING;
+        if (slot.get().wrecked()) {
+            return HangarView.MoleState.WRECKED;
+        }
+        // Only a Mole that is loaded shows that it is dry: one far off reads as working.
+        boolean dry = Hangar.podOf(server, slot.get().pod())
+                .filter(pod -> pod.stranded() || pod.fuel() <= 0f)
+                .isPresent();
+        return dry ? HangarView.MoleState.DRY : HangarView.MoleState.WORKING;
     }
 
     /** The ticks left of the player's first press on Write Off, 0 unless their Mole is a wreck. */
@@ -256,14 +264,29 @@ public final class HangarTerminal {
             return refuse("unreadable");
         }
         // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
-        if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
-                && TowJob.takeable(server, charter)) {
+        boolean hasWorkingMole = data.get()
+                .slotOf(context.player().getUUID())
+                .filter(held -> !held.wrecked())
+                .isPresent();
+        if (hasWorkingMole && TowJob.takeable(server, charter)) {
             return refuse("job_first");
         }
         boolean free = TowJob.owesTug(server, charter.id());
         long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
-        Optional<Vec3> slot = Hangar.freeTugSlot(level, anchor.get());
+        Optional<Vec3> slot = Hangar.freeTugSlot(level, anchor.get(), pod -> false);
+        // With no place free, the oldest tug that was bought and never left makes room, for its price (#2271).
+        Optional<PodEntity> makesRoom = Optional.empty();
+        for (HangarData.Tug bought : data.get().state().tugs()) {
+            if (slot.isPresent()) {
+                break;
+            }
+            makesRoom = Hangar.podOf(server, bought.pod())
+                    .filter(parked -> Hangar.inBay(server, parked)
+                            && !PodTug.launched(parked)
+                            && Hangar.clearable(server, parked));
+            slot = makesRoom.flatMap(parked -> Hangar.freeTugSlot(level, anchor.get(), parked::equals));
+        }
         if (slot.isEmpty()) {
             return refuse("bay_full_tug");
         }
@@ -276,6 +299,7 @@ public final class HangarTerminal {
             return refuse("serials_unreadable");
         }
         PodComponents.register(tug, charter.id());
+        makesRoom.ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
         // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
         if (!level.addFreshEntity(tug)) {
             return refuse("pod_failed");
@@ -288,7 +312,7 @@ public final class HangarTerminal {
         } else {
             buyOnDebt(server, context.player(), charter, price, "tug");
         }
-        data.get().holdTug(context.player().getUUID(), tug.getUUID());
+        data.get().holdTug(context.player().getUUID(), tug.getUUID(), free);
         String serial = PodComponents.registration(tug).orElseThrow().serial();
         // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free
         context.player()

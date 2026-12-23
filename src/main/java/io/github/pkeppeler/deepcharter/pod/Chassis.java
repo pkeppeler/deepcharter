@@ -75,7 +75,7 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         }
     }
 
-    /** True for the rescue tug, which tows a wreck home and does nothing else. */
+    /** True for the rescue tug, which tows a pod home, wreck or working, and does not dig. */
     public boolean isTug() {
         return equals(TUG);
     }

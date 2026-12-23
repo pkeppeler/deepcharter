@@ -187,6 +187,15 @@ public final class TowJob {
         return view(server, charter).state() == HangarView.JobState.OFFERED;
     }
 
+    /** True while {@code tug} is the free one of a job still open. */
+    static boolean isJobTug(MinecraftServer server, UUID tug) {
+        return TowJobData.readable(server)
+                .filter(data -> data.all().stream()
+                        .anyMatch(job ->
+                                !job.done() && job.freeTug().filter(tug::equals).isPresent()))
+                .isPresent();
+    }
+
     static void useFreeTug(MinecraftServer server, CharterId charter, UUID tug) {
         TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTug(tug))));
     }

@@ -561,6 +561,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             Level level = server.getLevel(where.get().dimension());
             BlockPos pos = where.get().pos();
             if (level != null && below(level, pos.getY())) {
+                if (tugsAllDry()) {
+                    return plain(key("mole.tug_dry", Math.max(1, depthUnderGround(level, pos))));
+                }
                 String words = tugOut().isPresent() ? "mole.down_tug" : "mole.down";
                 return plain(key(words, Math.max(1, depthUnderGround(level, pos))));
             }
@@ -592,6 +595,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return at(key("wreck.restore"), ObjectivePlace.HANGAR);
             }
             Optional<HangarData.Tug> tug = tugOut();
+            if (tugsAllDry()) {
+                return at(key("wreck.tug_dry"), ObjectivePlace.HANGAR);
+            }
             return tug.isPresent() ? hook(tug.get()) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
         }
 
@@ -623,7 +629,22 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private Optional<HangarData.Tug> tugOut() {
-            return hangar.flatMap(data -> data.tugOf(player.getUUID()));
+            return hangar.flatMap(data -> Hangar.usefulTug(server, player)
+                    .flatMap(useful -> data.tugsOf(player.getUUID()).stream()
+                            .filter(tug -> tug.pod().equals(useful.getUUID()))
+                            .findFirst())
+                    .or(() -> data.tugOf(player.getUUID())));
+        }
+
+        /** Every tug of theirs is loaded and dry, so none of them flies anywhere: the HANGAR sells another. */
+        private boolean tugsAllDry() {
+            List<HangarData.Tug> own =
+                    hangar.map(data -> data.tugsOf(player.getUUID())).orElse(List.of());
+            return !own.isEmpty()
+                    && own.stream()
+                            .allMatch(tug -> Hangar.podOf(server, tug.pod())
+                                    .filter(PodEntity::stranded)
+                                    .isPresent());
         }
 
         /** Their Mole from the tug's seat: get out where a cable would reach it, else fly to it. */

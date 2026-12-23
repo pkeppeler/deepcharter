@@ -1,7 +1,11 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -30,10 +34,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +47,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The whole rescue trip on a stock tug (#2276): down to layer 1's floor, 100 blocks across to a pod, hook it, 100
  * blocks back and up the shaft with it on the cable, flown in the pilot's own inputs. One case for each pod a tug tows:
- * a dry Mole with a full hold, a Mole low on fuel and a wreck.
+ * a dry Mole with a full hold, a Mole low on fuel and a wreck. The dry Mole's case then drives from the street into
+ * the hangar bay and docks, on what the trip left in the tank.
  */
 public class TugTripTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TugTripTest.class);
@@ -61,6 +68,11 @@ public class TugTripTest {
     private static final double BRAKE_SPEED = -0.4;
 
     private static final int FLIGHT_TICKS = 6000;
+    /** Blocks east of the hangar anchor, on the street, that the last leg starts from. */
+    private static final int STREET = 13;
+    /** Blocks the tow stands behind the tug as that leg starts. */
+    private static final int BEHIND = 3;
+
     private static final float EAST = -90f;
     private static final float WEST = 90f;
 
@@ -69,7 +81,8 @@ public class TugTripTest {
         OUT,
         HOOK,
         BACK,
-        UP
+        UP,
+        HOME
     }
 
     @GameTest(
@@ -77,7 +90,7 @@ public class TugTripTest {
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLIGHT_TICKS)
     public void aStockTugBringsADryMoleWithAFullHoldUpFromLayerOnesFloor(GameTestHelper helper) {
-        trip(helper, DRY_Z, "a dry Mole with a full hold", pod -> {
+        trip(helper, DRY_Z, "a dry Mole with a full hold", true, pod -> {
             pod.setFuel(0f);
             pod.setStranded(true);
             ItemStack ore = OreRegistry.stack(OreType.values()[0]);
@@ -93,7 +106,7 @@ public class TugTripTest {
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLIGHT_TICKS)
     public void aStockTugBringsAMoleLowOnFuelUpFromLayerOnesFloor(GameTestHelper helper) {
-        trip(helper, LOW_Z, "a Mole low on fuel", pod -> pod.setFuel(5f));
+        trip(helper, LOW_Z, "a Mole low on fuel", false, pod -> pod.setFuel(5f));
     }
 
     @GameTest(
@@ -101,10 +114,11 @@ public class TugTripTest {
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLIGHT_TICKS)
     public void aStockTugBringsAWreckUpFromLayerOnesFloor(GameTestHelper helper) {
-        trip(helper, WRECK_Z, "a wreck", pod -> pod.damageHull(pod.maxHull()));
+        trip(helper, WRECK_Z, "a wreck", false, pod -> pod.damageHull(pod.maxHull()));
     }
 
-    private static void trip(GameTestHelper helper, int z, String what, Consumer<PodEntity> condition) {
+    private static void trip(
+            GameTestHelper helper, int z, String what, boolean toTheBay, Consumer<PodEntity> condition) {
         ServerLevel level = helper.getLevel();
         int floorY = CampaignBands.LAYER_1.minY() + 8;
         Vec3 foot = new Vec3(SHAFT_X + 0.5, floorY, z + 0.5);
@@ -129,6 +143,14 @@ public class TugTripTest {
             chunks.add(new BlockPos(x, floorY, z));
         }
         chunks.add(farEnd.offset(6, 0, 0));
+        ServerLevel town = level.getServer().overworld();
+        BlockPos anchor = Colony.anchor(level.getServer(), ColonyAnchor.HANGAR)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        if (toTheBay) {
+            // The street before the bay, which the last leg drives in from.
+            FarChunks.awaitAllEntityTicking(
+                    helper, town, List.of(anchor, anchor.offset(STREET + BEHIND, 0, 0)), () -> {});
+        }
         FarChunks.awaitAllEntityTicking(helper, level, chunks, () -> {
             carve(level, floorY, z);
             PodEntity pod = spawn(level, PodRegistry.POD, foot.add(ACROSS, 0, 0));
@@ -143,12 +165,14 @@ public class TugTripTest {
             expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards the tug");
         });
         TestTicks.each(helper, () -> {
-            PodEntity tug = pods[0];
-            PodEntity towed = pods[1];
-            if (tug == null || pilot[0] == null) {
+            PodEntity tug;
+            PodEntity towed;
+            if (pods[0] == null || pilot[0] == null) {
                 return;
             }
             try {
+                tug = pods[0];
+                towed = pods[1];
                 expect(helper, tug.hull() == tug.maxHull(), "%s: the tug took no damage on the %s leg", what, leg[0]);
                 expect(
                         helper,
@@ -207,9 +231,46 @@ public class TugTripTest {
                                     what,
                                     litres(tug),
                                     PodStats.of(tug).tankLitres());
+                            if (!toTheBay) {
+                                end.run();
+                                helper.succeed();
+                                return;
+                            }
+                            intoTown(level, town, anchor, pods, pilot[0]);
+                            leg[0] = Leg.HOME;
+                        }
+                    }
+                    case HOME -> {
+                        // Docked: the tug is gone, and the Mole it towed stands in the bay.
+                        if (tug.isRemoved()) {
+                            expect(
+                                    helper,
+                                    !towed.isRemoved() && !PodTowing.isTowed(towed) && towed.hull() == hull[0],
+                                    "%s is let go in the bay unharmed, hull %s of %s",
+                                    what,
+                                    towed.hull(),
+                                    hull[0]);
+                            Vec3 middle = Vec3.atBottomCenterOf(anchor);
+                            expect(
+                                    helper,
+                                    Math.abs(towed.getX() - middle.x) <= HangarTuning.DEFAULT.bayRadius()
+                                            && Math.abs(towed.getZ() - middle.z) <= HangarTuning.DEFAULT.bayRadius()
+                                            && town.noCollision(towed)
+                                            && town.getEntitiesOfClass(
+                                                            PodEntity.class,
+                                                            towed.getBoundingBox(),
+                                                            other -> other != towed)
+                                                    .isEmpty(),
+                                    "%s stands on a clear place of the bay, at %s by %s",
+                                    what,
+                                    towed.position(),
+                                    middle);
                             end.run();
                             helper.succeed();
+                            return;
                         }
+                        tug.setYRot(WEST);
+                        pilot[0].setInput(tug.getX() > anchor.getX() + 0.5 ? Inputs.FORWARD : Input.EMPTY);
                     }
                 }
             } catch (RuntimeException failed) {
@@ -217,6 +278,29 @@ public class TugTripTest {
                 throw failed;
             }
         });
+    }
+
+    /**
+     * Stands the tug and its tow on the street before the bay, as if the shaft had come up there, with the fuel the
+     * trip left; the cable stays on.
+     */
+    private static void intoTown(
+            ServerLevel from, ServerLevel town, BlockPos anchor, PodEntity[] pods, MockPlayer pilot) {
+        Vec3 street = Vec3.atBottomCenterOf(anchor.offset(STREET, 0, 0));
+        pilot.setInput(Input.EMPTY);
+        pilot.player().stopRiding();
+        for (int i = 0; i < pods.length; i++) {
+            Entity moved = pods[i].teleport(new TeleportTransition(
+                    town, street.add(i * BEHIND, 0, 0), Vec3.ZERO, WEST, 0f, TeleportTransition.DO_NOTHING));
+            if (!(moved instanceof PodEntity pod)) {
+                throw new IllegalStateException("the pod did not come up from " + from.dimension());
+            }
+            pods[i] = pod;
+        }
+        pilot.teleportTo(town, street.add(0, 0, 2), WEST, 0f);
+        if (!pilot.player().startRiding(pods[0], true, false)) {
+            throw new IllegalStateException("the pilot could not board the tug again");
+        }
     }
 
     /** A 3 x 3 shaft from the pad down to a 3-high tunnel running east from its foot, in stone. */

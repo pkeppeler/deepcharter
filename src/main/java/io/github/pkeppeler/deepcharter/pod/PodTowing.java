@@ -249,7 +249,21 @@ public final class PodTowing {
         TOWER_IS_TOWED,
         TOWED_TOWS,
         ALREADY_TOWING,
+        TOO_HEAVY_FOR_TUG,
         UNREADABLE;
+
+        /** The refusal's line, with the figures of {@code towed} where it names them. */
+        public Component message(PodEntity towed) {
+            if (this != TOO_HEAVY_FOR_TUG) {
+                return message();
+            }
+            PodLoad load = PodLoad.of(towed);
+            return Component.translatable(
+                    "message.deepcharter.towing.refused.too_heavy_for_tug",
+                    load.shownLoad(),
+                    (int) Math.floor(load.climbLimit()),
+                    (int) Math.floor(load.load() - load.climbLimit()) + 1);
+        }
 
         public Component message() {
             String key = "message.deepcharter.towing.refused." + name().toLowerCase(Locale.ROOT);
@@ -404,6 +418,12 @@ public final class PodTowing {
         double reach = reach(tuning);
         if (tower.level() != towed.level() || tower.distanceToSqr(towed) > reach * reach) {
             return Optional.of(Refusal.TOO_FAR);
+        }
+        // A tug takes any pod at one load (#2276), so it must be no lift for one too heavy to move itself.
+        if (tower.chassis().isTug()
+                && !PodTether.isWrecked(towed)
+                && PodLoad.of(towed).cannotClimb()) {
+            return Optional.of(Refusal.TOO_HEAVY_FOR_TUG);
         }
         return Optional.empty();
     }
@@ -928,17 +948,17 @@ public final class PodTowing {
             return InteractionResult.SUCCESS;
         }
         if (person.isPassenger()) {
-            return refuse(person, Refusal.NOT_ON_FOOT);
+            return refuse(person, Refusal.NOT_ON_FOOT, target);
         }
         MinecraftServer server = person.level().getServer();
         if (!Charters.isReadable(server)) {
-            return refuse(person, Refusal.UNREADABLE);
+            return refuse(person, Refusal.UNREADABLE, target);
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, person.getUUID());
         List<PodEntity> under = underCrosshair(person, target);
         if (person.isShiftKeyDown()) {
             return pickNext(person, under, charter)
-                    .map(refusal -> refuse(person, refusal))
+                    .map(refusal -> refuse(person, refusal, target))
                     .orElse(InteractionResult.SUCCESS);
         }
         // One rule over every pod under the crosshair (#1961): a plain click hooks (with a pick) or picks (without);
@@ -958,12 +978,17 @@ public final class PodTowing {
         }
         List<PodEntity> towed = under.stream().filter(PodTowing::isTowed).toList();
         if (towed.isEmpty()) {
-            return refuse(person, refused.get());
+            // The pod the refusal is about: the one aimed at that is not the picked one.
+            PodEntity aimed = under.stream()
+                    .filter(pod -> first.filter(pod::equals).isEmpty())
+                    .findFirst()
+                    .orElse(target);
+            return refuse(person, refused.get(), aimed);
         }
         Optional<PodEntity> freed =
                 towed.stream().filter(pod -> mayFree(pod, charter)).findFirst();
         if (freed.isEmpty()) {
-            return refuse(person, Refusal.NOT_ALLOWED_TO_FREE);
+            return refuse(person, Refusal.NOT_ALLOWED_TO_FREE, target);
         }
         clearPick(person);
         detach(freed.get());
@@ -1105,9 +1130,9 @@ public final class PodTowing {
                 .orElseGet(() -> Component.literal(shown));
     }
 
-    private static InteractionResult refuse(ServerPlayer person, Refusal refusal) {
+    private static InteractionResult refuse(ServerPlayer person, Refusal refusal, PodEntity towed) {
         // action-bar: message.deepcharter.towing.refused.*
-        person.sendOverlayMessage(refusal.message());
+        person.sendOverlayMessage(refusal.message(towed));
         return InteractionResult.FAIL;
     }
 

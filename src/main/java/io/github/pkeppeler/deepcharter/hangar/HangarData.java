@@ -124,11 +124,14 @@ public final class HangarData extends SavedData {
      *
      * @param player the member who bought it
      * @param pod    the tug
+     * @param free   the job gave it for nothing, so nothing is paid back if the hangar takes it back
      */
-    public record Tug(UUID player, UUID pod) {
+    public record Tug(UUID player, UUID pod, boolean free) {
         private static final Codec<Tug> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.CODEC.fieldOf("player").forGetter(Tug::player),
-                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod))
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod),
+                        // Absent before version 8: every tug reads as paid for.
+                        Codec.BOOL.optionalFieldOf("free", false).forGetter(Tug::free))
                 .apply(instance, Tug::new));
     }
 
@@ -774,10 +777,10 @@ public final class HangarData extends SavedData {
     }
 
     /** Records that {@code player} has the tug {@code pod} out. */
-    void holdTug(UUID player, UUID pod) {
+    void holdTug(UUID player, UUID pod, boolean free) {
         change(old -> {
             List<Tug> tugs = new ArrayList<>(old.tugs());
-            tugs.add(new Tug(player, pod));
+            tugs.add(new Tug(player, pod, free));
             return old.withTugs(tugs);
         });
     }

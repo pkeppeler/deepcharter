@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -120,14 +121,26 @@ public final class ReturnGauge {
             builder -> builder.initializer(() -> Versioned.of(Mark.NONE))
                     .syncWith(Versioned.streamCodec(VERSION, Mark.STREAM), AttachmentSyncPredicate.all()));
 
-    /** The line a tug's pilot is told as the tank nears the way home: the tank, the mark and the inventory key. */
+    /** The line a tug's pilot is told as the tank nears the way home: the tank, the way home and the inventory key. */
     public static final String TUG_LINE = "deepcharter.hangar.tug_way_home";
+
+    /** The line once the tank is under the way home: there is too little to get there, so only more fuel helps. */
+    public static final String TUG_SHORT_LINE = "deepcharter.hangar.tug_short";
+
+    /** The line, once a player, that says what the mark on a tug's fuel bar is, and its read mark. */
+    public static final String TUG_MARK_LINE = "deepcharter.hangar.tug_mark";
+
+    public static final Identifier TUG_MARK_READ =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/tug_way_home");
+
+    /** What a tug's pilot has been told: who, and whether the tank was already under the way home. */
+    private record Warned(UUID pilot, boolean short_) {}
 
     /**
      * The pilot each tug last warned, until the tank is back over the re-arm headroom or they leave. Ephemeral: a
      * reload tells a pilot again. Server thread only.
      */
-    private static final Map<PodEntity, UUID> WARNED = new WeakHashMap<>();
+    private static final Map<PodEntity, Warned> WARNED = new WeakHashMap<>();
 
     private ReturnGauge() {}
 
@@ -289,19 +302,36 @@ public final class ReturnGauge {
         return ticks * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING) * EngineSoot.burnMultiplier(pod);
     }
 
-    /** Tells a tug's pilot, once, that the tank nears the fuel the way home takes: while there is still time. */
+    /**
+     * Tells a tug's pilot, once each, that the tank nears the fuel the way home takes, and that it is under it: in
+     * litres, as the tug's own fuel gauge reads. The first time a player pilots one, says what the mark is.
+     */
     private static void warnTug(PodEntity pod, Mark now) {
         if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot) || pod.stranded()) {
             WARNED.remove(pod);
             return;
         }
-        boolean armed = !pilot.getUUID().equals(WARNED.get(pod));
-        if (chimes(armed, pod.fuel(), now)) {
-            WARNED.put(pod, pilot.getUUID());
-            // action-bar: deepcharter.hangar.tug_way_home
+        if (now.fitted() && ReadMarks.isReadable(pilot) && !ReadMarks.isRead(pilot, TUG_MARK_READ)) {
+            ReadMarks.mark(pilot, TUG_MARK_READ);
+            pilot.sendSystemMessage(Component.translatable(TUG_MARK_LINE));
+        }
+        Warned last = WARNED.get(pod);
+        if (last != null && !last.pilot().equals(pilot.getUUID())) {
+            last = null;
+        }
+        boolean tooLittle = now.climbs() && pod.fuel() < now.percent();
+        boolean tell = tooLittle ? last == null || !last.short_() : chimes(last == null, pod.fuel(), now);
+        if (tell) {
+            WARNED.put(pod, new Warned(pilot.getUUID(), tooLittle));
+            double litresPerPercent =
+                    PodStats.of(pod).tankLitres() / PodTuning.DEFAULT.shell().fullFuel();
+            // action-bar: deepcharter.hangar.tug_way_home deepcharter.hangar.tug_short
             pilot.sendOverlayMessage(Component.translatable(
-                    TUG_LINE, (int) pod.fuel(), (int) Math.ceil(now.percent()), Component.keybind("key.inventory")));
-        } else if (!armed && rearms(pod.fuel(), now)) {
+                    tooLittle ? TUG_SHORT_LINE : TUG_LINE,
+                    ClimbHomeHint.litres(pod.fuel() * litresPerPercent),
+                    ClimbHomeHint.litres(now.percent() * litresPerPercent),
+                    Component.keybind("key.inventory")));
+        } else if (last != null && rearms(pod.fuel(), now)) {
             WARNED.remove(pod);
         }
     }

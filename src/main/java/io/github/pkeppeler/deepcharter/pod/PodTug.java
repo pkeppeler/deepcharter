@@ -83,6 +83,22 @@ public final class PodTug {
     }
 
     /**
+     * Server only: the hangar takes a parked, empty tug back (#2271). Its tow cable goes with it, so that a tug paid
+     * back leaves nothing to keep; whatever else it carries drops where it stood. It is removed at once, so its place
+     * is free in the same tick.
+     */
+    public static void takeBack(PodEntity tug) {
+        if (!tug.chassis().isTug() || tug.level().isClientSide()) {
+            throw new IllegalArgumentException("only a server's rescue tug is taken back: " + tug);
+        }
+        if (tug.cargo().isReadable()) {
+            tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+        }
+        spill(tug);
+        tug.discard();
+    }
+
+    /**
      * A tug's stats: its tank is {@link TugTuning#tankShare} of what the same stats give a Mole. A share, so it does
      * not matter whether the fuel tank part has scaled the tank before or after.
      */

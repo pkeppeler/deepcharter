@@ -269,7 +269,7 @@ public final class MoleIssue {
             PodComponents.register(pod, charter.id());
             Wrecks.restore(pod, pod.maxHull());
         } else {
-            Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.MOLE);
+            Optional<Vec3> slot = Hangar.moleSlot(server, data, anchor.get());
             if (slot.isEmpty()) {
                 return Optional.of("bay_full");
             }

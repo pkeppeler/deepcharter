@@ -168,7 +168,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
         // takes the price list's place while the job is open.
         HangarView.Job job = hangar.job();
-        boolean offers = hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED;
+        boolean working = hangar.mole() == HangarView.MoleState.WORKING || hangar.mole() == HangarView.MoleState.DRY;
+        boolean offers = working && job.state() == HangarView.JobState.OFFERED;
         List<String> wrapped = wrecked && job.state() != HangarView.JobState.OFFERED
                 ? List.of()
                 : wrap(jobLine(job, offers).map(Component::getString).orElse(prices));
@@ -330,6 +331,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 Component.translatable("screen.deepcharter.hangar.mole.due").getString();
             case WORKING ->
                 Component.translatable("screen.deepcharter.hangar.mole.working").getString();
+            case DRY ->
+                Component.translatable(
+                                "screen.deepcharter.hangar.mole.dry", Money.format(HangarTuning.DEFAULT.tugPrice()))
+                        .getString();
             case WRECKED ->
                 Component.translatable(
                                 "screen.deepcharter.hangar.mole.wrecked",

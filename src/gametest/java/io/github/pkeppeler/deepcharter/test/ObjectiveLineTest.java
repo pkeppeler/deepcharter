@@ -905,6 +905,8 @@ public class ObjectiveLineTest {
                     "no arrow through rock");
             PodEntity tug = buyTug(helper, scene);
             scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.down_tug", "far below, with a tug out");
+            tug.setStranded(true);
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.tug_dry", "far below, the one tug dry");
             tug.discard();
         });
     }
