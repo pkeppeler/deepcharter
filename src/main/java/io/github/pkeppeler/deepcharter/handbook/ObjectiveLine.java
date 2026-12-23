@@ -383,8 +383,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine fuse() {
             boolean has = player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
             ObjectivePlace place = has ? ObjectivePlace.BREAKER : ObjectivePlace.FUSE_RACK;
-            // A seat is not always within reach of the box or the breaker.
-            if (riding.isPresent()) {
+            // A seat is not always within reach of the box or the breaker, and getting out in flight drops the pilot.
+            if (riding.filter(pod -> !pod.flying()).isPresent()) {
                 return at(key(has ? "road.out_to_fit" : "road.out_to_take", bound("key.sneak")), place);
             }
             return at(key(has ? "back_online.power_town" : "fuse.take", use()), place);
@@ -584,7 +584,20 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 String words = tugOut().isPresent() ? "mole.down_tug" : "mole.down";
                 return plain(key(words, Math.max(1, depthUnderGround(level, pos))));
             }
-            return at(key("mole.field"), where.get());
+            return at(key(inTownColumn(where.get()) ? "mole.town" : "mole.field"), where.get());
+        }
+
+        /** Whether {@code where} is on the town's pad, at whatever height. */
+        private boolean inTownColumn(GlobalPos where) {
+            int half = ColonyTuning.DEFAULT.padSize() / 2;
+            BlockPos pos = where.pos();
+            return where.dimension() == Level.OVERWORLD
+                    && Colony.placed(server)
+                            .filter(colony -> Math.abs(
+                                                    pos.getX() - colony.center().getX())
+                                            <= half
+                                    && Math.abs(pos.getZ() - colony.center().getZ()) <= half)
+                            .isPresent();
         }
 
         /** How far under the colony's ground {@code pos} is, in blocks. */
@@ -612,7 +625,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private ObjectiveLine putFuse(Building building) {
             // A seat is not always within reach of the breaker, and getting out in flight drops the pilot.
-            Component words = riding.map(pod -> key(
+            // Below ground nobody is told to leave their pod: this line may be all that is left to do down there.
+            Component words = riding.filter(pod -> !below())
+                    .map(pod -> key(
                             pod.onGround() ? "wake.out_to_fit" : "wake.land_to_fit",
                             bound("key.sneak"),
                             building.title()))
@@ -622,8 +637,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /**
          * A crew shares the handbook but not the scanner: a member whose own Mole has none, once the crew has ticked
-         * the step, is walked through buying one (#2284). Not once the crew has restored a bigger pod, whose pilot has
-         * moved the parts off the Mole on purpose. A tug cannot drill, so its pilot is left alone.
+         * the step, is walked through buying one (#2284). A tug cannot drill, so its pilot is left alone.
          */
         private Optional<ObjectiveLine> bareMole() {
             boolean bare = mole.filter(found -> !wrecked(found))
@@ -632,7 +646,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!bare
                     || inTug()
                     || !done.contains(HandbookTriggers.INSTALL_SCANNER)
-                    || done.contains(HandbookTriggers.RESTORE_PROSPECTOR)) {
+                    // This Mole has had one, so its pilot took it out: to a bigger pod, or on purpose.
+                    || memory.scannedMole().equals(mole.map(PodEntity::getUUID))) {
                 return Optional.empty();
             }
             long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
@@ -745,7 +760,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Their Mole from the tug's seat: get out where a cable would reach it, else fly to it. */
         private ObjectiveLine toTheMole() {
-            return moleInReach() ? plain(key("wreck.get_out", bound("key.sneak"))) : away();
+            return moleInReach() ? getOutToHook() : away();
+        }
+
+        /** Out of the tug's seat, to work the cable: getting out in flight drops the pilot. */
+        private ObjectiveLine getOutToHook() {
+            boolean landed = riding.filter(PodEntity::onGround).isPresent();
+            return plain(key(landed ? "wreck.get_out" : "wreck.land_get_out", bound("key.sneak")));
         }
 
         /** Whether their Mole is within a cable's reach of the pod they ride. */
@@ -775,10 +796,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!moleInReach()) {
                 return at(key("wreck.fly"), molePosition());
             }
-            return plain(
-                    hasCable()
-                            ? key("wreck.get_out", bound("key.sneak"))
-                            : key("wreck.take_cable", bound("key.inventory")));
+            return hasCable() ? getOutToHook() : plain(key("wreck.take_cable", bound("key.inventory")));
         }
 
         private Optional<ObjectiveLine> openStep() {
@@ -834,13 +852,30 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine meanwhile() {
             if (inTug()) {
                 PodEntity tug = riding.orElseThrow();
-                // Getting out of a tug in flight drops the pilot.
-                return tug.onGround() && PodTowing.towed(tug).isEmpty()
+                // Docking uses a tug up, so one that has a wreck to fetch is not sent home.
+                Optional<HangarData.Slot> wreck = crewWreck();
+                if (wreck.isPresent()) {
+                    return PodTowing.towed(tug).isEmpty()
+                            ? at(
+                                    key("tug.fetch"),
+                                    Hangar.podOf(server, wreck.get().pod())
+                                            .map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition())))
+                            : at(key("tug.tow"), ObjectivePlace.HANGAR);
+                }
+                // Getting out of a tug in flight drops the pilot, and below ground leaves them there.
+                return !below() && tug.onGround() && PodTowing.towed(tug).isEmpty()
                         ? plain(key("tug.get_out", bound("key.sneak")))
                         : at(key("tug.land"), ObjectivePlace.HANGAR);
             }
             // A full hold takes no more ore.
             return riding.or(() -> mole).filter(Facts::holdFull).isPresent() ? sell() : dig();
+        }
+
+        /** A wrecked Mole of somebody on their charter. */
+        private Optional<HangarData.Slot> crewWreck() {
+            return charter.flatMap(crew -> hangar.flatMap(data -> data.state().moles().stream()
+                    .filter(found -> found.wrecked() && crew.roster().contains(found.player()))
+                    .findFirst()));
         }
 
         /** What an open step waits for, and whether that is got in town. */
@@ -1053,7 +1088,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          */
         private Optional<ObjectiveLine> bringTheMole() {
             Optional<BlockPos> terminal = Colony.anchor(server, ColonyAnchor.UPGRADE_TERMINAL);
-            return mole.filter(found -> terminal.filter(pos -> !Terminals.isParkedAt(found, pos))
+            return mole.filter(found -> !wrecked(found))
+                    .filter(found -> terminal.filter(pos -> !Terminals.isParkedAt(found, pos))
                             .isPresent())
                     .map(found -> {
                         boolean seated = riding.filter(found::equals).isPresent();

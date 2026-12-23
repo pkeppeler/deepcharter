@@ -597,6 +597,8 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.land_get_out", "in the air by the wreck");
+            tug.setOnGround(true);
             scene.expect(ObjectiveState.TUG, "wreck.get_out", "in the seat by the wreck with the cable");
             tug.setStranded(true);
             scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "a dry tug with a wreck to fetch");
@@ -815,15 +817,104 @@ public class ObjectiveLineTest {
         });
     }
 
-    /** A crew with a bigger pod has moved its parts there, so a bare Mole asks for no second scanner. */
+    /** A pilot who took their scanner out is left alone; a Mole that never had one is not (#2284). */
     @GameTest(maxTicks = TICKS)
-    public void aMoleStrippedForABiggerPodIsNotToldToBuyAScanner(GameTestHelper helper) {
+    public void onlyAMoleThatNeverHadAScannerIsToldToBuyOne(GameTestHelper helper) {
         scene(helper, scene -> {
             HandbookProgressData progress = HandbookProgressData.get(scene.server());
             HandbookChapters.all(scene.server()).stream()
                     .flatMap(chapter -> chapter.value().directives().stream())
                     .forEach(entry -> progress.complete(scene.charter().id(), entry.id()));
-            scene.expect(ObjectiveState.NOTHING, null, "parts moved off the Mole");
+            // Whatever the crew has done, the restored Prospector included.
+            scene.expect(ObjectiveState.BARE_MOLE, "scanner.earn", "never had one");
+            scene.install(scene.mole(), ComponentTrack.SCANNER);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            PodEntity bigger = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+            PodComponents.register(bigger, scene.charter().id());
+            PodComponents.moveBetterParts(scene.mole(), bigger, scene.charter().id());
+            ObjectiveLines.observe(scene.server(), scene.player());
+            scene.expect(ObjectiveState.NOTHING, null, "moved to a bigger pod");
+            bigger.discard();
+        });
+    }
+
+    /** A wrecked Mole is not driven anywhere. */
+    @GameTest(maxTicks = TICKS)
+    public void nobodyIsToldToDriveAWreckToTheTerminal(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down", "fuel_is_life/return_to_colony");
+            scene.done("every_sale_counts/sell_ore");
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.mole().damageHull(scene.mole().maxHull());
+            PodEntity other = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+            scene.player().startRiding(other);
+            scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.buy_component", "their own Mole a wreck");
+            scene.player().stopRiding();
+            other.discard();
+        });
+    }
+
+    /** A building's fuse found below never sends the player out of their pod down there (#2303). */
+    @GameTest(maxTicks = TICKS)
+    public void aFuseFoundBelowNeverSendsThePlayerOutOfTheirPod(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> scene.shut(() -> {
+                    ObjectiveMemory.change(
+                            scene.player(), memory -> memory.withFlown().withDrilled());
+                    scene.doneAllBut("staying_safe/fit_hopper", "staying_safe/fuse_brick");
+                    scene.player().getInventory().add(new ItemStack(Building.BRICKWORKS.fuse()));
+                    scene.seat();
+                    scene.sink(40);
+                    scene.mole().setOnGround(true);
+                    scene.expect(ObjectiveState.OPEN_STEP, "wake.put", "seated on the ground below");
+                    scene.mole().setOnGround(false);
+                    scene.expect(ObjectiveState.OPEN_STEP, "wake.put", "seated in flight below");
+                }));
+    }
+
+    /** A tug with a crewmate's wreck to fetch is not sent home, where it would be used up. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugWithACrewmatesWreckToFetchIsNotSentHome(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.doneAllBut("staying_safe/line_slab");
+            MockPlayer crew = MockPlayers.join(helper, "Stranded Crew");
+            try {
+                TestCharters.join(helper, scene.server(), scene.charter().id(), scene.player(), crew.player());
+                stand(helper, crew, hangarAnchor(helper));
+                if (!MoleIssue.issue(scene.server(), crew.player())) {
+                    throw helper.assertionException("the crewmate should be issued a Mole");
+                }
+                PodEntity wreck =
+                        Hangar.moleOf(scene.server(), crew.player().getUUID()).orElseThrow();
+                wreck.damageHull(wreck.maxHull());
+                PodEntity tug = buyTug(helper, scene);
+                ObjectiveLines.observe(scene.server(), scene.player());
+                scene.player().startRiding(tug);
+                scene.player().setPos(tug.position());
+                scene.expect(ObjectiveState.OPEN_STEP, "tug.fetch", "a wreck to fetch");
+                PodTowing.attach(tug, wreck);
+                scene.expect(ObjectiveState.OPEN_STEP, "tug.tow", "the wreck on the cable");
+                PodTowing.detach(wreck);
+                scene.player().stopRiding();
+                tug.discard();
+                wreck.discard();
+            } finally {
+                crew.leave();
+            }
+        });
+    }
+
+    /** A Mole parked in town is not said to be out in the field to a player far below. */
+    @GameTest(maxTicks = TICKS)
+    public void aMoleParkedInTownIsSaidToBeThere(GameTestHelper helper) {
+        scene(helper, scene -> {
+            int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+            scene.player()
+                    .setPos(scene.mole().getX(), groundY - 80, scene.mole().getZ());
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.town", "far under the town");
         });
     }
 
@@ -1006,7 +1097,14 @@ public class ObjectiveLineTest {
                         instanceof Versioned.Readable<ObjectiveMemory> loaded)
                 || !loaded.value()
                         .equals(new ObjectiveMemory(
-                                true, true, false, Optional.empty(), true, Optional.empty(), false))) {
+                                true,
+                                true,
+                                false,
+                                Optional.empty(),
+                                true,
+                                Optional.empty(),
+                                false,
+                                Optional.empty()))) {
             throw helper.assertionException("a version 1 memory should load, walked");
         }
         helper.succeed();
@@ -1251,6 +1349,7 @@ public class ObjectiveLineTest {
             scene.mole().setPos(tug.getX() + 3, deep, tug.getZ());
             tug.setPos(tug.getX(), deep, tug.getZ());
             scene.player().setPos(tug.position());
+            tug.setOnGround(true);
             scene.expect(ObjectiveState.TUG_TO_MOLE, "wreck.get_out", "beside the Mole below");
             scene.player().stopRiding();
             tug.discard();
