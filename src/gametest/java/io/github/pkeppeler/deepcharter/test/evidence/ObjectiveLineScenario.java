@@ -219,8 +219,10 @@ public class ObjectiveLineScenario extends EvidenceScenario {
         });
         shot(context, "18-wreck");
 
+        // Not an evidence frame, which must be the default window's size: the recorder leaves it in the run's folder.
         context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
-        shot(context, "19-small-window");
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the GUI lays out at the new size
+        context.takeScreenshot("objective-line-19-small-window");
     }
 
     private static PodEntity mole(MinecraftServer server) {
