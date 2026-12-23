@@ -63,6 +63,7 @@ public final class AccountHud {
     public record Placed(Component text, HudKeepClear.Rect box) {}
 
     public static void init() {
+        // hud-top-ok: the line is measured from the bottom edge
         HudElementRegistry.addLast(ID, AccountHud::extract);
         HudKeepClear.register(SOURCE);
         // It steps aside for a transmission: on a short GUI the panel has no room that is not on the line (#1476).

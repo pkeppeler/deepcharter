@@ -15,6 +15,7 @@ final class VanillaToasts {
     private VanillaToasts() {}
 
     static void init() {
+        // hud-top-ok: vanilla's toasts keep the top right corner, beside the notch
         HudKeepClear.register(VanillaToasts::keepClear);
     }
 

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HeardContact;
@@ -76,7 +77,7 @@ public final class ScannerHud {
         int cell = cellSize(guiWidth, guiHeight, area);
         int left = cellLeft(guiWidth, guiHeight, area, -area.halfWidth()) - FRAME;
         int right = cellLeft(guiWidth, guiHeight, area, area.halfWidth()) + cell + FRAME;
-        int top = ScannerLook.current().margin();
+        int top = top();
         int bottom = cellTop(guiWidth, guiHeight, area, -area.down()) + cell + FRAME;
         return new HudKeepClear.Rect("scanner panel", left, top, right - left, bottom - top);
     }
@@ -110,7 +111,7 @@ public final class ScannerHud {
                 / 2;
         int clearOfAltimeter = guiWidth / 2 + altimeterHalfWidth + ALTIMETER_GAP;
         int fitWidth = (guiWidth - look.margin() - 2 * FRAME - clearOfAltimeter) / area.columns();
-        int fitHeight = (guiHeight - 2 * (look.margin() + FRAME) - TITLE_HEIGHT) / area.rows();
+        int fitHeight = (guiHeight - top() - look.margin() - 2 * FRAME - TITLE_HEIGHT) / area.rows();
         return Math.max(1, Math.min(look.cellPixels(), Math.min(fitWidth, fitHeight)));
     }
 
@@ -124,12 +125,14 @@ public final class ScannerHud {
                 + (ahead + area.halfWidth()) * cell;
     }
 
+    /** The plain panel's top edge: its margin, under the HUD's top margin. */
+    private static int top() {
+        return HudTop.margin(Minecraft.getInstance()) + ScannerLook.current().margin();
+    }
+
     /** Top edge in GUI pixels of the cell {@code up} blocks above the pod's feet. */
     public static int cellTop(int guiWidth, int guiHeight, ScanArea area, int up) {
-        return ScannerLook.current().margin()
-                + TITLE_HEIGHT
-                + FRAME
-                + (area.up() - up) * cellSize(guiWidth, guiHeight, area);
+        return top() + TITLE_HEIGHT + FRAME + (area.up() - up) * cellSize(guiWidth, guiHeight, area);
     }
 
     private static void tick(Minecraft client) {
@@ -169,7 +172,7 @@ public final class ScannerHud {
         int top = cellTop(guiWidth, guiHeight, area, area.up());
 
         graphics.fill(frame.x(), frame.y(), frame.right(), frame.bottom(), look.frameColor());
-        graphics.text(client.font, title(scanned), left, look.margin() + 1, look.titleColor());
+        graphics.text(client.font, title(scanned), left, top() + 1, look.titleColor());
         drawCells(graphics, client, scanned, ScannerMap.HUD, cell, left, top, left, top, top + area.rows() * cell);
         drawMarks(
                 graphics,

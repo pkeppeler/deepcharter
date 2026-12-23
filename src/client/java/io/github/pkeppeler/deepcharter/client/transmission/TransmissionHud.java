@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -189,9 +190,11 @@ public final class TransmissionHud {
                 continue;
             }
             int centred = (guiWidth - width) / 2;
-            int wanted = Math.max(look.screenMargin(), Math.round(guiHeight * (float) centerY - height / 2f));
-            for (int left : edges(centred, guiWidth - width, avoid, gap, width, true)) {
-                for (int top : edges(wanted, guiHeight - height, avoid, gap, height, false)) {
+            // The top of the GUI is the HUD's top margin down, as far as the panel still fits under it.
+            int highest = Math.clamp(HudTop.margin(Minecraft.getInstance()), 0, Math.max(0, guiHeight - height));
+            int wanted = Math.max(highest + look.screenMargin(), Math.round(guiHeight * (float) centerY - height / 2f));
+            for (int left : edges(centred, 0, guiWidth - width, avoid, gap, width, true)) {
+                for (int top : edges(wanted, highest, guiHeight - height, avoid, gap, height, false)) {
                     HudKeepClear.Rect panel = new HudKeepClear.Rect("transmission", left, top, width, height);
                     long[] cost = cost(panel, overCockpit, overRest);
                     // Widths come widest first, so a narrower panel wins only by covering less.
@@ -214,24 +217,24 @@ public final class TransmissionHud {
 
     /**
      * Where an edge of the panel may go along one axis: where it wants to be, both ends of the screen, and flush
-     * {@code gap} past either side of each rectangle of {@code avoid}; each kept on the screen ({@code 0} to
+     * {@code gap} past either side of each rectangle of {@code avoid}; each kept on the screen ({@code first} to
      * {@code last}), or {@code wanted} alone where the panel is longer than the screen.
      */
     private static Set<Integer> edges(
-            int wanted, int last, List<HudKeepClear.Rect> avoid, int gap, int length, boolean across) {
+            int wanted, int first, int last, List<HudKeepClear.Rect> avoid, int gap, int length, boolean across) {
         Set<Integer> edges = new TreeSet<>();
         if (last < 0) {
             edges.add(wanted);
             return edges;
         }
-        edges.add(Math.clamp(wanted, 0, last));
-        edges.add(0);
+        edges.add(Math.clamp(wanted, first, last));
+        edges.add(first);
         edges.add(last);
         for (HudKeepClear.Rect rect : avoid) {
             int near = across ? rect.x() : rect.y();
             int far = across ? rect.right() : rect.bottom();
             for (int edge : new int[] {far + gap, near - gap - length}) {
-                if (edge >= 0 && edge <= last) {
+                if (edge >= first && edge <= last) {
                     edges.add(edge);
                 }
             }

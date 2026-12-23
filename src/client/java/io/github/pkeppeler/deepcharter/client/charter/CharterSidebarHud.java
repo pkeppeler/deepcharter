@@ -54,6 +54,7 @@ public final class CharterSidebarHud {
     private CharterSidebarHud() {}
 
     public static void init() {
+        // hud-top-ok: vanilla centres the sidebar on the height
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> (graphics, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
             if (objective(client).isEmpty() || drawn(client, graphics.guiWidth(), graphics.guiHeight())) {

@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "io.github.pkeppeler.deepcharter.client.ui.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "OptionsSubScreenAccess",
+    "VideoSettingsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
