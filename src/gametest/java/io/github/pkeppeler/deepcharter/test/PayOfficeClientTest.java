@@ -56,6 +56,8 @@ public class PayOfficeClientTest implements FabricClientGameTest {
 
             stand(singleplayer, upgrade.south(2));
             open(context, upgrade, UpgradeScreen.class);
+            // The pod at the pump is in this terminal's reach too, so the screen opens on the parts.
+            context.clickScreenButton("FUSES");
             context.clickScreenButton("PAY OFFICE FUSE  $100");
             awaitCarried(context, singleplayer, Building.PAY_OFFICE.fuse());
             context.waitTicks(5); // tick-wait: the pack reaches the client and the row is rebuilt
