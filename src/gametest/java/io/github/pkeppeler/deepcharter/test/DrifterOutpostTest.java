@@ -49,6 +49,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
@@ -76,6 +77,9 @@ public class DrifterOutpostTest {
 
     /** Sets a block as it is, with no update to it or its neighbours: a piece stands with nothing to hold it. */
     private static final int UNSHAPED = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /** Ticks a redstone lamp takes to go out once its power is gone (4), with margin. */
+    private static final int LAMP_OFF_TICKS = 8;
 
     private static final double RADIUS = DrifterTuning.DEFAULT.cloud().radius();
 
@@ -443,6 +447,55 @@ public class DrifterOutpostTest {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * #2270: a powered button a visit breaks lets go of what it powers, as one broken by hand does: the lamp on the
+     * other side of its stone goes out.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBrokenButtonLetsGoOfTheLampItPowers(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 59, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos stone = room.floor().offset(-2, 1, 0);
+        BlockPos button = stone.east();
+        BlockPos lamp = stone.west();
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(stone, Blocks.STONE.defaultBlockState(), UNSHAPED);
+                    level.setBlock(
+                            button,
+                            Blocks.OAK_BUTTON
+                                    .defaultBlockState()
+                                    .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
+                                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST)
+                                    .setValue(BlockStateProperties.POWERED, true),
+                            UNSHAPED);
+                    level.setBlock(
+                            lamp,
+                            Blocks.REDSTONE_LAMP.defaultBlockState().setValue(BlockStateProperties.LIT, true),
+                            UNSHAPED);
+                    expect(helper, level.hasNeighborSignal(lamp), "the pressed button powers the lamp");
+                    OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
+                    int pick = shell.candidates().indexOf(button);
+                    expect(
+                            helper,
+                            pick >= 0 && shell.candidates().size() == 2,
+                            "a visit may take the button or the lamp: %s",
+                            shell.candidates());
+                    VisitBreaks.apply(level, shell, 1, 1, picking(pick));
+                    expect(helper, level.getBlockState(button).isAir(), "the visit takes the button");
+                })
+                .thenExecuteAfter(LAMP_OFF_TICKS, () -> {
+                    BlockState left = level.getBlockState(lamp);
+                    expect(
+                            helper,
+                            left.is(Blocks.REDSTONE_LAMP) && !left.getValue(BlockStateProperties.LIT),
+                            "the lamp goes out once its button is gone: %s",
+                            left);
+                })
+                .thenSucceed();
     }
 
     /** A random source whose first pick of two is {@code index}. */

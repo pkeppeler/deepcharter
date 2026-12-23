@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
 import io.github.pkeppeler.deepcharter.wreck.SalvageHeaps;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,12 +90,15 @@ public final class VisitBreaks {
         }
         lost.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), 1, Integer::sum);
         BlockState air = Blocks.AIR.defaultBlockState();
-        List<BlockPos> cells = cellsOf(level, pos);
-        // Every cell goes before any neighbour hears of it: half a door that hears its other half go drops the door.
-        for (BlockPos cell : cells) {
+        List<BlockPos> others = new ArrayList<>(cellsOf(level, pos));
+        others.remove(pos);
+        // The other half goes silently first: half a door that hears its other half go drops the door.
+        for (BlockPos cell : others) {
             level.setBlock(cell, air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
         }
-        for (BlockPos cell : cells) {
+        // Removed as vanilla removes it, so a button or a lever lets go of what it powers.
+        level.setBlock(pos, air, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        for (BlockPos cell : others) {
             level.updateNeighborsAt(cell, state.getBlock());
             air.updateNeighbourShapes(level, cell, Block.UPDATE_CLIENTS);
         }

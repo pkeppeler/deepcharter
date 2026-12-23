@@ -119,8 +119,8 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 58 in layer 3: the four chunks of each zone, which it forces.
-        row("DrifterOutpostTest", 3, 12784, 12815, 64, 9, 9584, 9615);
+        // SettlingRooms slots 50 to 59 in layer 3: the four chunks of each zone, which it forces.
+        row("DrifterOutpostTest", 3, 12784, 12815, 64, 10, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 1, 25888, 25908, 25888, 25908);
