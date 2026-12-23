@@ -794,8 +794,8 @@ public final class Hangar {
     }
 
     /**
-     * The loaded places of the bay where a pod of {@code chassis} fits, the pods that {@code ignored} accepts counted as
-     * gone; the nearest to the anchor first.
+     * The loaded places of the bay where a pod of {@code chassis} fits, the pods that {@code ignored} accepts counted
+     * as gone; the nearest to the anchor first.
      */
     private static Stream<Vec3> freePlaces(
             ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<PodEntity> ignored) {
