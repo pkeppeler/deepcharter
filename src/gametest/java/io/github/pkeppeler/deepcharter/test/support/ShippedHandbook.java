@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
@@ -34,13 +35,14 @@ public final class ShippedHandbook {
     public static List<HandbookPage> everyChapterFull(Minecraft client) {
         Map<Identifier, HandbookChapter> chapters = chapters(client);
         Set<Identifier> done = chapters.values().stream()
-                .flatMap(chapter -> chapter.directives().stream())
-                .map(HandbookChapter.Entry::id)
+                .flatMap(chapter -> Stream.concat(
+                        chapter.directives().stream().map(HandbookChapter.Entry::id), chapter.pages().stream()))
                 .collect(Collectors.toSet());
         return HandbookPages.of(chapters, done);
     }
 
-    private static Map<Identifier, HandbookChapter> chapters(Minecraft client) {
+    /** The chapters the game ships, by id, in handbook order, as the client has them synced. */
+    public static Map<Identifier, HandbookChapter> chapters(Minecraft client) {
         Map<Identifier, HandbookChapter> shipped = new LinkedHashMap<>();
         HandbookChapters.all(Objects.requireNonNull(client.getConnection(), "the client is not connected")
                         .registryAccess())

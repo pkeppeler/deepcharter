@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -10,7 +11,6 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -351,20 +351,23 @@ public class TowRescueHintTest {
         });
     }
 
-    /** The handbook's procedure quotes the tuned window and reach, so a retune that forgets the text fails here. */
+    /**
+     * The handbook's tow controls take the window and reach from the tuning, so a retune cannot leave them behind, and
+     * say the cable is held.
+     */
     @GameTest
     public void theHandbookTeachesTheWindowAndReachTheCableHas(GameTestHelper helper) {
-        String page = HandbookChaptersOneToFiveTest.lang()
-                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
-                .getAsString();
-        int seconds = TowTuning.DEFAULT.pickTicks() / 20;
-        expect(helper, page.contains("within " + seconds + " seconds"), "the page says the %d second window", seconds);
+        JsonObject lang = HandbookChaptersOneToFiveTest.lang();
+        String limits = lang.get("deepcharter.handbook.controls.tow.limits").getAsString();
         expect(
                 helper,
-                page.contains("within " + PodTowing.reachBlocks() + " m"),
-                "the page says the %d m reach (#1604: distances read in metres)",
-                PodTowing.reachBlocks());
-        expect(helper, page.contains("holds the cable"), "the page says the cable is held");
+                limits.contains("%s s ") && limits.contains("%s m"),
+                "the controls take the window and the reach from the tuning, got %s",
+                limits);
+        expect(
+                helper,
+                lang.get("deepcharter.handbook.controls.tow.hook").getAsString().contains("With a cable"),
+                "the controls say the cable is held");
         helper.succeed();
     }
 

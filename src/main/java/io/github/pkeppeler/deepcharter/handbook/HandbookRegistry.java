@@ -44,13 +44,20 @@ public final class HandbookRegistry {
                             Versioned.streamCodec(ReadMarks.VERSION, ReadMarks.STREAM),
                             AttachmentSyncPredicate.targetOnly()));
 
+    /** What the objective line keeps about one player: persistent, kept on death. */
+    public static final AttachmentType<Versioned<ObjectiveMemory>> OBJECTIVE_MEMORY = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "objective_memory"),
+            builder -> builder.persistent(ObjectiveMemory.CODEC)
+                    .copyOnDeath()
+                    .initializer(() -> Versioned.of(ObjectiveMemory.DEFAULT)));
+
     private HandbookRegistry() {}
 
     public static void register() {
         HandbookChapters.register();
         ServerLifecycleEvents.SERVER_STARTED.register(HandbookChapters::validate);
         HandbookProgress.register();
-        ShiftStartLine.register();
+        ObjectiveLines.register();
         HandbookReadPayload.register();
         Notes.register();
         OpenNotePayload.register();
