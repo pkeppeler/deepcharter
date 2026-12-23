@@ -1,12 +1,19 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.TowJobSite;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -19,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
@@ -30,10 +38,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -86,9 +96,46 @@ public class FirstTowScenario extends EvidenceScenario {
             awaitWorld(context);
             BlockPos console = singleplayer.getServer().computeOnServer(FirstTowScenario::setUp);
             // The Company issues the player's Mole once they stand in town.
-            context.waitTicks(80);
+            film(context, 80);
+            screenshot(context, "the-offer-in-chat");
+            BlockPos breaker = singleplayer
+                    .getServer()
+                    .computeOnServer(server ->
+                            TownLights.breaker(server, Building.PAY_OFFICE).orElseThrow());
+            Vec3 atDoor = Vec3.atBottomCenterOf(breaker.west(2).north(2));
+            Vec3 doorAim = Vec3.atCenterOf(breaker.west(2).south()).add(0, 0.6, 0);
+            int width = context.computeOnClient(client -> client.getWindow().getScreenWidth());
+            int height = context.computeOnClient(client -> client.getWindow().getScreenHeight());
+            teleportLooking(singleplayer, atDoor, atDoor.add(0, 1.62, 0), doorAim);
+            ClientWait.arrived(context, singleplayer.getServer());
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            context.getInput().resizeWindow(2 * SMALLEST_WIDTH, 2 * SMALLEST_HEIGHT);
             context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20);
+            context.getInput().pressKey(options -> options.keyUse);
+            context.waitTicks(5); // tick-wait: the door's line reaches the action bar
+            // Not an evidence frame: a narrow window lays the GUI out differently, so it is kept apart.
+            context.takeScreenshot("first-tow-the-shut-door-at-320");
+            context.getInput().resizeWindow(width, height);
+            Vec3 atConsole = Vec3.atBottomCenterOf(console.west(2));
+            teleportLooking(singleplayer, atConsole, atConsole.add(0, 1.62, 0), Vec3.atCenterOf(console));
+            ClientWait.arrived(context, singleplayer.getServer());
+            // With their own Mole wrecked the console says the job waits.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> mole(server).damageHull(mole(server).maxHull()));
+            context.waitTicks(5); // tick-wait: the console's view reads the record
+            film(context, 200);
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.gui.toastManager().clear();
+            });
             openConsole(context, console);
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            still(context, "job-waiting");
+            context.clickScreenButton("RESTORE: $100");
+            await(context, singleplayer, server -> !Wrecks.isWreck(mole(server)));
+            context.waitTicks(10);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             still(context, "the-job-offered");
             HangarScreen offered = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
@@ -117,6 +164,8 @@ public class FirstTowScenario extends EvidenceScenario {
             UUID tugId = singleplayer
                     .getServer()
                     .computeOnServer(server -> tugs(server).getFirst().getUUID());
+            film(context, 40);
+            screenshot(context, "the-line-on-foot-after-the-free-tug");
 
             // The shaft's mouth, seen from the yard.
             BlockPos mouthBlock = singleplayer
@@ -138,6 +187,8 @@ public class FirstTowScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             useAt(context, singleplayer, tugId);
             await(context, singleplayer, server -> player(server).getVehicle() == pod(server, tugId));
+            film(context, 40);
+            screenshot(context, "the-line-seated-in-the-bay");
             singleplayer.getServer().runOnServer(server -> pod(server, tugId).setPos(mouth.add(0, OVER_THE_BORE, 0)));
             ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
@@ -166,18 +217,32 @@ public class FirstTowScenario extends EvidenceScenario {
                 if (ticks % TICKS_PER_FRAME == 0) {
                     shot(context);
                 }
+                if (ticks == 40) {
+                    screenshot(context, "braking-in-the-fall");
+                    singleplayer.getServer().runOnServer(FirstTowScenario::transmit);
+                }
+                if (ticks == 120) {
+                    screenshot(context, "braking-with-a-transmission-up");
+                }
             }
             context.getInput().releaseKey(options -> options.keyJump);
             await(context, singleplayer, server -> pod(server, tugId).onGround());
 
             LOGGER.info("[first-tow] down the shaft in {} ticks", gameTime(singleplayer) - down);
-            // Still seated: the line says how, and the cable comes off the tug's own screen.
+            // Out without the cable first: the line says how to get it from outside.
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            film(context, 40);
+            film(context, 60);
             context.runOnClient(client -> TransmissionOverlay.reset());
-            still(context, "seated-at-the-foot-of-the-shaft");
-            context.getInput().pressKey(options -> options.keyInventory);
+            screenshot(context, "seated-at-the-foot-of-the-shaft");
+            context.getInput().holdKey(options -> options.keyShift);
+            await(context, singleplayer, server -> player(server).getVehicle() == null);
+            context.getInput().releaseKey(options -> options.keyShift);
+            film(context, 40);
+            screenshot(context, "out-without-the-cable");
+            context.getInput().holdKey(options -> options.keyShift);
+            useAt(context, singleplayer, tugId);
             ClientWait.screen(context, PodScreen.class);
+            context.getInput().releaseKey(options -> options.keyShift);
             PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
             Slot cable = context.computeOnClient(client -> screen.getMenu().slots.stream()
                     .filter(slot -> slot.getItem().is(PodRegistry.TOW_CABLE))
@@ -188,18 +253,7 @@ public class FirstTowScenario extends EvidenceScenario {
             await(context, singleplayer, server -> player(server).getInventory().countItem(PodRegistry.TOW_CABLE) > 0);
             context.setScreen(() -> null);
             film(context, 20);
-            context.getInput().holdKey(options -> options.keyShift);
-            await(context, singleplayer, server -> player(server).getVehicle() == null);
-            context.getInput().releaseKey(options -> options.keyShift);
-            int slot = singleplayer.getServer().computeOnServer(server -> {
-                Inventory inventory = player(server).getInventory();
-                for (int i = 0; i < Inventory.getSelectionSize(); i++) {
-                    if (inventory.getItem(i).is(PodRegistry.TOW_CABLE)) {
-                        return i;
-                    }
-                }
-                throw new AssertionError("the cable is not on the hotbar");
-            });
+            int slot = hotbarSlot(singleplayer, PodRegistry.TOW_CABLE);
             context.getInput().pressKey(options -> options.keyHotbarSlots[slot]);
 
             Vec3 chamber = singleplayer
@@ -280,6 +334,8 @@ public class FirstTowScenario extends EvidenceScenario {
             }
             await(context, singleplayer, server -> server.overworld().getEntity(wreckId) == null);
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            film(context, 20);
+            screenshot(context, "job-done-and-the-fuse-lines");
             // Outside the hangar's door, looking back at the bay, so the lines are read against the town.
             Vec3 door = singleplayer
                     .getServer()
@@ -289,6 +345,32 @@ public class FirstTowScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             film(context, 100);
             screenshot(context, "home-the-pay-and-the-fuse");
+            Vec3 away = Vec3.atBottomCenterOf(breaker.west(2).north(8));
+            teleportLooking(singleplayer, away, away.add(0, 1.62, 0), doorAim);
+            ClientWait.arrived(context, singleplayer.getServer());
+            film(context, 60);
+            screenshot(context, "the-arrow-to-the-breaker");
+            int fuseSlot = hotbarSlot(singleplayer, Building.PAY_OFFICE.fuse());
+            context.getInput().pressKey(options -> options.keyHotbarSlots[fuseSlot]);
+            Vec3 atBreaker = Vec3.atBottomCenterOf(breaker.north(2).west());
+            teleportLooking(
+                    singleplayer,
+                    atBreaker,
+                    atBreaker.add(0, 1.62, 0),
+                    Vec3.atCenterOf(breaker).add(-0.5, 0.4, 0));
+            ClientWait.arrived(context, singleplayer.getServer());
+            context.waitTicks(20);
+            context.getInput().pressKey(options -> options.keyUse);
+            await(context, singleplayer, server -> Buildings.isAwake(server, Building.PAY_OFFICE));
+            BlockPos centre = singleplayer
+                    .getServer()
+                    .computeOnServer(
+                            server -> Colony.placed(server).orElseThrow().center());
+            Vec3 street = Vec3.atBottomCenterOf(centre.offset(-13, 1, 7));
+            teleportLooking(singleplayer, street, street.add(0, 1.62, 0), Vec3.atCenterOf(centre.offset(-11, 2, 14)));
+            ClientWait.arrived(context, singleplayer.getServer());
+            film(context, 100);
+            screenshot(context, "the-store-lit");
             LOGGER.info("[first-tow] job taken to delivered in {} ticks", gameTime(singleplayer) - taken);
         }
     }
@@ -307,6 +389,40 @@ public class FirstTowScenario extends EvidenceScenario {
         }
     }
 
+    private static int hotbarSlot(TestSingleplayerContext singleplayer, Item item) {
+        return singleplayer.getServer().computeOnServer(server -> {
+            Inventory inventory = player(server).getInventory();
+            for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+                if (inventory.getItem(i).is(item)) {
+                    return i;
+                }
+            }
+            throw new AssertionError(item + " is not on the hotbar");
+        });
+    }
+
+    private static void transmit(MinecraftServer server) {
+        CharterId charter = Charters.charterOfOrThrow(server, player(server).getUUID())
+                .orElseThrow()
+                .id();
+        Transmissions.fire(server, charter, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t02"));
+    }
+
+    // The player's own Mole in the bay.
+    private static PodEntity mole(MinecraftServer server) {
+        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+        // entity-query: the bay is round the player at the console, so its chunks tick
+        return server
+                .overworld()
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        new AABB(anchor).inflate(HangarTuning.DEFAULT.bayRadius() + 2),
+                        pod -> !pod.chassis().isTug())
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no Mole in the bay"));
+    }
+
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         TownPowers.switchOn(server);
@@ -316,7 +432,13 @@ public class FirstTowScenario extends EvidenceScenario {
         player.setPermanentlyInvulnerable(true);
         UUID id = player.getUUID();
         Charter charter = Charters.charterOfOrThrow(server, id).orElseThrow();
+        // The test pack's sample chapter stands before chapter 1 and is no step of the game's.
+        HandbookChapters.all(server).stream()
+                .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
         Charters.recordDeepestPoint(server, charter.id(), 200);
+        Charters.deposit(server, charter.id(), 500);
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");

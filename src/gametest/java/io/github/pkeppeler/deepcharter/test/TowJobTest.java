@@ -1370,6 +1370,8 @@ public class TowJobTest {
         PodEntity below = moved(helper, tug, site.level(), Vec3.atBottomCenterOf(site.floor()));
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
         expect(helper, hauler.player().startRiding(below, true, false), "boarding below");
+        below.setOnGround(false);
+        line(helper, hauler, "brake", "falling down the shaft");
         below.setOnGround(true);
         line(helper, hauler, "take_cable", "landed, seated, no cable");
         below.setStranded(true);

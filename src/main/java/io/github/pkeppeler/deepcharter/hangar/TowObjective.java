@@ -106,8 +106,12 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                             .orElseGet(() -> TowJob.isDownShaft(site, tug)
                                     && tug.getY() <= site.floor().getY() + 0.5);
             if (!landed) {
-                return dropped.isPresent()
-                        ? line(at(dropped.get()), "fly_to_wreck")
+                if (dropped.isPresent()) {
+                    return line(at(dropped.get()), "fly_to_wreck");
+                }
+                // In the shaft the mouth is behind them: only the brake is left to say.
+                return TowJob.isDownShaft(site, tug)
+                        ? line(Optional.empty(), "brake", key("key.jump"))
                         : line(Optional.of(global(site, site.mouth().above())), "dive", key("key.jump"));
             }
             return carrying

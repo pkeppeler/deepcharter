@@ -476,6 +476,7 @@
   "deepcharter.objective.company_property.tow_prospector": "Tow her home: %s with a tow cable",
   "deepcharter.objective.company_property.restore_prospector": "Restore the Prospector at the HANGAR",
   "deepcharter.objective.company_property.reach_workings_floor": "Fly the Prospector to the Workings floor",
+  "deepcharter.objective.tow_job.brake": "Tap %s to brake the fall",
   "deepcharter.objective.tow_job.dive": "Fly over the rail, then tap %s to brake",
   "deepcharter.objective.tow_job.get_tug": "Tow job: get your tug at the HANGAR",
   "deepcharter.objective.tow_job.take_cable": "Press %s: take the tow cable from your tug",
