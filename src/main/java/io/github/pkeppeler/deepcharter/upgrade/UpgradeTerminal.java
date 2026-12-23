@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -194,9 +195,10 @@ public final class UpgradeTerminal {
     public static UpgradeView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> onCharter, BlockPos terminal) {
         Charter charter = onCharter.orElseThrow();
-        List<String> fuses = Arrays.stream(Building.values())
+        List<UpgradeView.Fuse> fuses = Arrays.stream(Building.values())
                 .filter(building -> !Buildings.isAwake(server, building))
-                .map(Building::id)
+                .map(building ->
+                        new UpgradeView.Fuse(building.id(), FuseSale.forSale(player.level(), charter, building)))
                 .toList();
         return switch (parked(player, charter, terminal)) {
             case Parked.None _ -> new UpgradeView(Optional.empty(), false, fuses);

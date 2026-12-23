@@ -44,8 +44,8 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
     private static final int ORDER_LINES = 5;
     private static final int HOLD_SILVERIUM = 7;
     private static final int PODS = 2;
-    /** Where the pod parks, 6 blocks west and 4 north of the colony's centre: inside the processor's parking radius (8). */
-    private static final Vec3 PARK_OFFSET = new Vec3(-6, 1, -4);
+    /** Where the pod parks, on the service apron (tools/colony/town.py): inside the processor's parking radius (8). */
+    private static final Vec3 PARK_OFFSET = new Vec3(-22, 1, -11);
 
     @Override
     protected String name() {
@@ -71,7 +71,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                         .orElseThrow(() -> new AssertionError("the colony was not built when the world started"));
             });
             BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
-            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
+            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(processor).add(0, 0, 2);
             stand(singleplayer, terminalViewpoint, Vec3.atCenterOf(processor));
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(SETTLE_TICKS);
