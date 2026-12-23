@@ -113,6 +113,7 @@ public final class OreProcessor {
         Tally tally = tallyHolds(level, context.pos().getY(), readable);
         Optional<Component> refusal = credit(context, charter, tally, skipped);
         if (refusal.isEmpty()) {
+            MarketEvents.SELLING.invoker().onSelling(context.server(), readable);
             readable.forEach(pod -> {
                 pod.cargo().dump(pod);
                 pod.cargo().dumpFinds(pod);
@@ -227,6 +228,7 @@ public final class OreProcessor {
                 left -= pod.cargo().take(pod, kind, left);
             }
         }
+        MarketEvents.TAKEN.invoker().onTaken(context.server(), readable, MarketEvents.Way.WITHDRAWN, 0);
         giveToPack(context.player(), OreRegistry.item(kind), amount);
         context.player().sendOverlayMessage(Component.translatable("deepcharter.market.withdrawn", amount, name));
         return Optional.empty();

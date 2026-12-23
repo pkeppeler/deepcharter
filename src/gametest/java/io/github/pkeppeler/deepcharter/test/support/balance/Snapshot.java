@@ -1,0 +1,289 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
+import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
+import io.github.pkeppeler.deepcharter.pad.PadTuning;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
+import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * What the progression model says of the game as it is, as the lines of {@code balance/snapshot.txt}: one fact a line,
+ * in a fixed order, rounded, so that a change to the balance reads as a sentence in a diff. A new ore, find, message,
+ * order, item, part or chassis is in it without a change here.
+ */
+public final class Snapshot {
+    private static final int CREW = 4;
+    /** Where a climb is measured: what ends a stage of it. */
+    private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
+
+    private final Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
+    private final Climb quick = ProgressionModel.climb(1, Pilot.QUICK, Shopper.EVERYTHING);
+    private final Climb slow = ProgressionModel.climb(1, Pilot.SLOW, Shopper.EVERYTHING);
+    private final Climb straight = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN);
+    private final Climb crew = ProgressionModel.climb(CREW, Pilot.TYPICAL, Shopper.EVERYTHING);
+    private final Climb crewStraight = ProgressionModel.climb(CREW, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN);
+
+    public List<String> lines() {
+        List<String> lines = new ArrayList<>();
+        for (OreType ore : OreType.values()) {
+            lines.add("ore %s: sells for %s, weighs %.0f"
+                    .formatted(ore.itemId().getPath(), dollars(ore.value()), ore.mass()));
+        }
+        for (FindKind find : FindKind.values()) {
+            lines.add("find %s: sells for %s, weighs %.0f".formatted(find.id(), dollars(find.value()), find.mass()));
+        }
+        parts(lines);
+        chances(lines);
+        income(lines);
+        prices(lines);
+        dives(lines);
+        upgrades(lines);
+        pace(lines);
+        assumptions(lines);
+        return lines;
+    }
+
+    /**
+     * What each part does, from the stock part to the last tier. Where the number is only the tier's, what the tier
+     * does is in the track's own tuning and not here (#2315).
+     */
+    private static void parts(List<String> lines) {
+        for (ComponentTrack track : ComponentTrack.values()) {
+            List<String> values = new ArrayList<>();
+            for (int tier = 0; tier <= track.maxTier(); tier++) {
+                values.add(new BigDecimal(Float.toString(UpgradeTuning.DEFAULT.value(track, tier)))
+                        .stripTrailingZeros()
+                        .toPlainString());
+            }
+            lines.add("part %s: %s from stock to tier %d"
+                    .formatted(track.id(), String.join(", ", values), track.maxTier()));
+        }
+    }
+
+    /** The chance of each sale ore and find for one block of a zone's rock, in percent, as its fill has it. */
+    private static void chances(List<String> lines) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            for (String zone : EarlyRunModel.zoneNames(layer)) {
+                List<String> chances = new ArrayList<>();
+                for (OreType ore : OreType.values()) {
+                    chance(chances, zone, ore.blockId().toString(), ore.itemId().getPath());
+                }
+                for (FindKind find : FindKind.values()) {
+                    chance(chances, zone, find.blockId().toString(), find.id());
+                }
+                lines.add("rock %s: %s".formatted(zone, String.join(", ", chances)));
+            }
+        }
+    }
+
+    private static void chance(List<String> chances, String zone, String block, String name) {
+        double chance = EarlyRunModel.placedChance(zone, block);
+        if (chance > 0) {
+            String percent = BigDecimal.valueOf(chance)
+                    .movePointRight(2)
+                    .stripTrailingZeros()
+                    .toPlainString();
+            chances.add(name + " " + percent + "%");
+        }
+    }
+
+    private static void income(List<String> lines) {
+        OutpostTuning outpost = OutpostTuning.DEFAULT;
+        lines.add("income outpost: pays %d%% of the colony's price".formatted(outpost.sellPercent()));
+        for (Transmission message : TransmissionCatalog.all()) {
+            message.bonus()
+                    .ifPresent(bonus -> lines.add(
+                            "income message %s: %s once".formatted(message.id().getPath(), dollars(bonus.amount()))));
+        }
+        for (WorkOrder order : WorkOrder.values()) {
+            lines.add("income order %s: %s for %d %s, %s"
+                    .formatted(
+                            order.id().getPath(),
+                            dollars(order.reward()),
+                            order.quantity(),
+                            order.ore().itemId().getPath(),
+                            order.repeatable() ? "again and again" : "once"));
+        }
+        lines.add("income tow job: %s once".formatted(dollars(HangarTuning.DEFAULT.jobBounty())));
+        lines.add("income vault payroll: %s once".formatted(dollars(FindSetTuning.DEFAULT.vaultPayroll())));
+    }
+
+    private static void prices(List<String> lines) {
+        HangarTuning hangar = HangarTuning.DEFAULT;
+        long litre = FuelTuning.DEFAULT.pricePerLitre();
+        lines.add("price fuel: %s a litre, %s at an outpost"
+                .formatted(dollars(litre), dollars(litre * OutpostTuning.DEFAULT.fuelPriceFactor())));
+        lines.add("price coolant canister: "
+                + dollars(CoolantPump.price(PodCoolantTuning.DEFAULT.quenchesPerCanister())));
+        lines.add("price hull repair: %s a point".formatted(dollars(RepairTuning.DEFAULT.repairCostPerHp())));
+        lines.add("price soot service: %s a litre"
+                .formatted(dollars(FuelTuning.DEFAULT.soot().servicePerLitre())));
+        lines.add("price new mole: " + dollars(hangar.newMolePrice()));
+        lines.add("price mole restore: "
+                + dollars(hangar.restoreCost(Chassis.MOLE).money()));
+        lines.add("price rescue tug: " + dollars(hangar.tugPrice()));
+        lines.add("price repaint: " + dollars(hangar.repaintPrice()));
+        lines.add("price write-off: %s of debt".formatted(dollars(hangar.writeOffCost())));
+        for (OreType ore : OreType.values()) {
+            hangar.catalysts().stream()
+                    .filter(catalyst -> catalyst.ore() == ore)
+                    .forEach(catalyst -> lines.add(
+                            "price catalyst %s: %s".formatted(ore.itemId().getPath(), dollars(catalyst.price()))));
+        }
+        lines.add("price pad plate: " + dollars(PadTuning.DEFAULT.platePrice()));
+        lines.add("price pad trip: %s for each unit of mass and each %d blocks of depth"
+                .formatted(dollars(PadTuning.DEFAULT.pricePerUnit()), PadTuning.DEFAULT.depthStep()));
+        for (Building building : Building.values()) {
+            lines.add("price fuse %s: %s".formatted(building.id(), dollars(building.fusePrice())));
+        }
+        for (Consumable item : Consumable.values()) {
+            lines.add("price %s: %s%s"
+                    .formatted(
+                            item.itemId().getPath(),
+                            dollars(item.price()),
+                            item.perPurchase() > 1 ? " for " + item.perPurchase() : ""));
+        }
+    }
+
+    /** A dive into each zone, from its top, in the layer's pod with the best main parts it takes. */
+    private static void dives(List<String> lines) {
+        for (Map.Entry<String, Dive> entry : Dives.byZone().entrySet()) {
+            Dive dive = entry.getValue();
+            lines.add("dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s"
+                    .formatted(
+                            entry.getKey(),
+                            dive.seconds() / 60,
+                            dive.ores(),
+                            dollars(coarse(dive.gross())),
+                            dollars(coarse(dive.costs())),
+                            dive.end().words()));
+        }
+    }
+
+    private void upgrades(List<String> lines) {
+        for (Buy buy : Buy.all()) {
+            String line = "upgrade %s: %s, ".formatted(buy.id(), dollars(buy.price()));
+            Optional<Double> typical = solo.first(buy.id());
+            if (typical.isEmpty()) {
+                lines.add(line + "no built pod takes it");
+                continue;
+            }
+            line += "solo %s min (%s to %s)"
+                    .formatted(
+                            minutes(typical.get()),
+                            minutes(quick.first(buy.id()).orElseThrow()),
+                            minutes(slow.first(buy.id()).orElseThrow()));
+            line += straight.first(buy.id())
+                    .map(at -> ", straight down " + minutes(at))
+                    .orElse("");
+            line += ", crew of %d first %s, all %s"
+                    .formatted(
+                            CREW,
+                            minutes(crew.first(buy.id()).orElseThrow()),
+                            minutes(crew.all(buy.id()).orElseThrow()));
+            line += crewStraight
+                    .first(buy.id())
+                    .map(at -> ", straight down " + minutes(at))
+                    .orElse("");
+            lines.add(line);
+        }
+    }
+
+    private void pace(List<String> lines) {
+        lines.add(
+                "pace solo: the Mole is finished after %d dives with %d upgrades, at most %d in a row with nothing bought"
+                        .formatted(
+                                solo.moleDives(0).size(),
+                                solo.moleDives(0).stream()
+                                        .mapToInt(dive -> dive.bought().size())
+                                        .sum(),
+                                solo.longestWait()));
+        List<String> finished = new ArrayList<>();
+        for (int pilot = 0; pilot < CREW; pilot++) {
+            finished.add(minutes(crew.moleFinished(pilot)));
+        }
+        lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
+    }
+
+    /** Each judgment of the model, and how far the climb hangs on it: a twentieth is as fine as that can be told. */
+    private void assumptions(List<String> lines) {
+        for (Assumption assumption : Assumption.values()) {
+            double most = 0;
+            for (double factor : new double[] {2 / 3.0, 4 / 3.0}) {
+                Climb moved = ProgressionModel.climb(1, Pilot.TYPICAL.with(assumption, factor), Shopper.EVERYTHING);
+                for (String mark : MARKS) {
+                    double before = solo.first(mark).orElseThrow();
+                    most = Math.max(most, Math.abs(moved.first(mark).orElseThrow() / before - 1));
+                }
+            }
+            long twentieths = Math.round(most * 20);
+            lines.add("assumption %s: %s, a third off moves the climb by %s"
+                    .formatted(
+                            assumption.name().toLowerCase(Locale.ROOT),
+                            BigDecimal.valueOf(assumption.value())
+                                    .stripTrailingZeros()
+                                    .toPlainString(),
+                            twentieths == 0 ? "next to nothing" : "up to about " + 5 * twentieths + "%"));
+        }
+    }
+
+    /** The minutes, as the snapshot rounds them, at which the first pilot of {@code climb} buys each thing. */
+    public static Map<String, Integer> figures(Climb climb) {
+        Map<String, Integer> minutes = new LinkedHashMap<>();
+        for (Buy buy : Buy.all()) {
+            climb.first(buy.id()).ifPresent(at -> minutes.put(buy.id(), rounded(at)));
+        }
+        return minutes;
+    }
+
+    private static String minutes(double at) {
+        return Integer.toString(rounded(at));
+    }
+
+    /**
+     * Minutes to about a twentieth: a step finer than the model is right to would only make two changes that are each
+     * small touch the same lines.
+     */
+    static int rounded(double minutes) {
+        int step = minutes < 15 ? 1 : minutes < 60 ? 2 : minutes < 180 ? 5 : 10;
+        return (int) Math.round(minutes / step) * step;
+    }
+
+    /** Dollars to two figures. */
+    static long coarse(double dollars) {
+        long step = 1;
+        while (dollars / step >= 100) {
+            step *= 10;
+        }
+        return Math.round(dollars / step) * step;
+    }
+
+    private static String dollars(long amount) {
+        return String.format(Locale.ROOT, "$%,d", amount);
+    }
+}

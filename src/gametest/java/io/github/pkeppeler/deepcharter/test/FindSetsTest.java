@@ -37,8 +37,6 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -47,6 +45,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -112,10 +111,10 @@ public class FindSetsTest {
 
     private static final int VAULT_Z = 61_448;
     private static final int LOADING_VAULT_Z = 61_512;
-    /** A run's net income shares a payroll of "about five runs" may fall between, as FindsTest holds a find to one. */
-    private static final double FIVE_RUNS_MIN = 5 * 0.8;
+    /** The dives of layer 2 that a payroll of "about two dives" may fall between. */
+    private static final double TWO_DIVES_MIN = 1.7;
 
-    private static final double FIVE_RUNS_MAX = 5 * 1.25;
+    private static final double TWO_DIVES_MAX = 2.65;
 
     private static void expectDone(GameTestHelper helper, Optional<CharterRefusal> refusal, String what) {
         if (refusal.isPresent()) {
@@ -549,15 +548,14 @@ public class FindSetsTest {
                 !ChunkPos.containing(again).equals(ChunkPos.containing(first)),
                 "the same roll with its chunk taken gave the same chunk %s",
                 ChunkPos.containing(first));
-        double run = EarlyRunModel.layerTwoRun(Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2))
-                .net();
-        double runs = FindSetTuning.DEFAULT.vaultPayroll() / run;
+        double dive = Dives.of(2).net();
+        double dives = FindSetTuning.DEFAULT.vaultPayroll() / dive;
         expect(
                 helper,
-                runs >= FIVE_RUNS_MIN && runs <= FIVE_RUNS_MAX,
-                "the payroll is %s layer 2 runs of $%s, not about five",
-                runs,
-                run);
+                dives >= TWO_DIVES_MIN && dives <= TWO_DIVES_MAX,
+                "the payroll is %s layer 2 dives of $%s, not about two",
+                dives,
+                dive);
         helper.succeed();
     }
 

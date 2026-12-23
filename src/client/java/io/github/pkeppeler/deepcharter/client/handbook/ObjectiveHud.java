@@ -48,6 +48,7 @@ public final class ObjectiveHud {
 
     static void init() {
         HudElementRegistry.addLast(ID, ObjectiveHud::extract);
+        // hud-top-ok: it places itself clear of the rest, HudTop's margin strip included
         HudKeepClear.register(SOURCE);
         // The transmission panel and the sidebar do not ask where it is: it places itself by them.
         HudKeepClear.yields(SOURCE);

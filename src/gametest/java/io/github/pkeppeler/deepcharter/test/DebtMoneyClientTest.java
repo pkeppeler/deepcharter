@@ -50,6 +50,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 
 /**
  *  Client GameTest for #2272, #2266 and #2277, on the narrowest GUI (320 x 240) with a charter of a 14-character name
@@ -91,6 +92,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 lineInTheSeat(context, singleplayer);
                 processorInDebt(context, singleplayer, processor);
                 aSixFigureDebtKeepsClear(context, singleplayer);
+                aCutDebtRowIsSaidOnTheLine(context, singleplayer);
             } finally {
                 CharterSidebarHud.setHidden(false);
                 context.setScreen(() -> null);
@@ -205,6 +207,39 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                     AccountHud.placed(client, width, height).orElseThrow().box();
             requireClearOfVanilla(box, width, height, "six figures");
         });
+    }
+
+    /**
+     * Eight charters in debt are sixteen rows and the sidebar draws fifteen, so the poorest charter's debt row is cut.
+     * The line then says just that debt, and at six figures without the word, clear of the hearts.
+     */
+    private static void aCutDebtRowIsSaidOnTheLine(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL);
+            for (int crew = 1; Charters.allOrThrow(server).size() < 8; crew++) {
+                require(
+                        Charters.found(server, UUID.randomUUID(), "Crew " + crew)
+                                .isEmpty(),
+                        "founding should succeed");
+            }
+            for (Charter other : Charters.allOrThrow(server)) {
+                if (!other.name().equals(NAME)) {
+                    require(Charters.deposit(server, other.id(), 1_000_000).isEmpty(), "depositing should succeed");
+                    require(Charters.borrow(server, other.id(), 1).isEmpty(), "borrowing should succeed");
+                }
+            }
+        });
+        CharterSidebarHud.setHidden(false);
+        ClientWait.until(context, "eight charters' rows", client -> rows(client) == 8);
+        ClientWait.until(
+                context,
+                "the line saying the debt the sidebar cut",
+                client -> MoneyLine.read(client).equals("-$100,000"),
+                MoneyLine::read);
+        expectSidebar(context, true, "with the player's debt row cut");
+        expectLine(context, List.of("-$100,000"), "with the debt row cut");
+        ScreenInk.shot(context, "debt-money-line-debt-row-cut-320x240");
     }
 
     private static void lineInDebt(ClientGameTestContext context, TestSingleplayerContext singleplayer) {

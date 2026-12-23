@@ -68,6 +68,7 @@ public final class AccountHud {
     public record Placed(List<Component> rows, HudKeepClear.Rect box) {}
 
     public static void init() {
+        // hud-top-ok: it sits low, from the bottom edge or far down a narrow GUI
         HudElementRegistry.addLast(ID, AccountHud::extract);
         HudKeepClear.register(KEEP_CLEAR);
         // It steps aside for a transmission: on a short GUI the panel has no room that is not on the line (#1476).
@@ -116,10 +117,25 @@ public final class AccountHud {
         }
         int top = top(font, 2, guiWidth, guiHeight);
         Component first = fits(box(font, List.of(full), top), status, covered) ? full : money;
-        Component owed =
-                box(font, List.of(owes.get()), top).overlaps(status) ? CharterSidebar.debtShort(debt) : owes.get();
-        List<Component> rows = List.of(first, owed);
+        List<Component> rows = List.of(first, owedFitting(font, debt, top, status, covered));
         return new Placed(rows, box(font, rows, top));
+    }
+
+    /** The line when all it has to say is what is owed: the sidebar says the balance and cut the debt's row. */
+    private static Placed owedOnly(Font font, long debt, int guiWidth, int guiHeight, List<HudKeepClear.Rect> covered) {
+        int top = top(font, 1, guiWidth, guiHeight);
+        List<Component> rows = List.of(owedFitting(font, debt, top, statusRows(guiWidth, guiHeight), covered));
+        return new Placed(rows, box(font, rows, top));
+    }
+
+    /**
+     * What is owed as a row of its own at {@code top} says it: "owes $2,000", the sidebar's words, or "-$100,000" where
+     * those reach the status rows or {@code covered}.
+     */
+    private static Component owedFitting(
+            Font font, long debt, int top, HudKeepClear.Rect status, List<HudKeepClear.Rect> covered) {
+        Component owed = CharterSidebar.debt(debt);
+        return fits(box(font, List.of(owed), top), status, covered) ? owed : CharterSidebar.debtShort(debt);
     }
 
     /**
@@ -182,10 +198,12 @@ public final class AccountHud {
                         client, guiWidth, guiHeight, charter.row(), charter.debt() > 0)) {
                     case ALL -> Optional.<Placed>empty();
                     case BALANCE ->
-                        owes(charter.debt()).map(owed -> {
-                            List<Component> rows = List.of(owed);
-                            return new Placed(rows, box(client.font, rows, top(client.font, 1, guiWidth, guiHeight)));
-                        });
+                        Optional.of(owedOnly(
+                                client.font,
+                                charter.debt(),
+                                guiWidth,
+                                guiHeight,
+                                covered(client, guiWidth, guiHeight)));
                     case NOTHING ->
                         Optional.of(place(
                                 client.font,

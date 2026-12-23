@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.charter;
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -193,9 +194,11 @@ public final class CharterSidebarHud {
         if (box.isEmpty() || box.get().overlaps(AccountHud.crosshair(guiWidth, guiHeight))) {
             return false;
         }
-        // Not the money line either: it asks whether this is drawn, so asking it here would never end.
+        // Not the money line either: it asks whether this is drawn, so asking it here would never end. The top margin
+        // is for the notch, in the middle: the sidebar at the right edge stays.
         return HudKeepClear.rectsExcept(Set.of(SOURCE, AccountHud.KEEP_CLEAR), client, guiWidth, guiHeight).stream()
-                .noneMatch(box.get()::overlaps);
+                .noneMatch(
+                        rect -> !rect.what().equals(HudTop.STRIP) && box.get().overlaps(rect));
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {

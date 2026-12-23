@@ -1,0 +1,198 @@
+# What the progression model says of the game as it is (ADR 0222). Generated: tools/balance.sh. Never edit it by hand.
+# Minutes are minutes of play after the first pod reaches layer 1, for one player (in brackets: a third quicker, a third slower),
+# for one who buys only what takes them deeper ("straight down"), and for a crew of four on one account: when the first pod has
+# the part, and when all four do.
+ore ironium: sells for $30, weighs 5
+ore bronzium: sells for $60, weighs 5
+ore silverium: sells for $100, weighs 5
+ore goldium: sells for $250, weighs 10
+ore platinium: sells for $750, weighs 15
+ore einsteinium: sells for $2,000, weighs 20
+ore cicatrium: sells for $2,500, weighs 10
+ore cobaltium: sells for $1,200, weighs 15
+ore fermium: sells for $3,200, weighs 20
+ore mendelevium: sells for $5,000, weighs 25
+ore nobelium: sells for $8,000, weighs 25
+ore lawrencium: sells for $12,500, weighs 30
+find claim_tools: sells for $125, weighs 15
+find colony_relics: sells for $560, weighs 20
+find fossils: sells for $2,300, weighs 25
+part drill: 2, 2.8, 4, 5, 7, 9.5, 12 from stock to tier 6
+part hull: 10, 17, 30, 50, 80, 120, 180 from stock to tier 6
+part engine: 150, 160, 170, 180, 190, 200, 210 from stock to tier 6
+part fuel_tank: 10, 13, 17, 22, 30, 45, 65 from stock to tier 6
+part radiator: 1, 0.9, 0.75, 0.6, 0.4, 0.2 from stock to tier 5
+part cargo_bay: 7, 15, 25, 40, 70, 120 from stock to tier 5
+part scanner: 0, 1, 2, 3, 4, 5 from stock to tier 5
+part lights: 0, 6, 9, 12, 15 from stock to tier 4
+part spoil_hopper: 0, 1 from stock to tier 1
+part liner: 0, 1, 2 from stock to tier 2
+part sounder: 0, 1, 2 from stock to tier 2
+part brace: 0, 1 from stock to tier 1
+part heat_shield: 0, 1, 2, 3 from stock to tier 3
+part coolant: 0, 1, 2, 3 from stock to tier 3
+part console: 1, 0.6, 0.3, 0 from stock to tier 3
+part locator: 0, 1, 2 from stock to tier 2
+part listener: 0, 1 from stock to tier 1
+part strongbox: 0, 1 from stock to tier 1
+part fossil_sensor: 0, 1 from stock to tier 1
+part return_gauge: 0, 1, 2 from stock to tier 2
+rock topsoil_claims: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.07%
+rock stone_benches: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.036%
+rock deep_claim: ironium 1.9667%, bronzium 2.36%, silverium 0.5583%, goldium 0.1117%, platinium 0.0033%, claim_tools 0.039%
+rock upper_levels: ironium 1.3333%, bronzium 1.6%, silverium 1.6611%, goldium 0.3278%, platinium 0.0611%, colony_relics 0.042%
+rock shift_change: ironium 1.3333%, bronzium 1.6%, silverium 1.65%, goldium 0.3167%, platinium 0.05%, cicatrium 0.02%, cobaltium 0.025%, colony_relics 0.025%
+rock prospectors_run: bronzium 1.513%, silverium 1.5603%, goldium 0.5168%, platinium 0.0908%, einsteinium 0.0082%, cicatrium 0.06%, cobaltium 0.02729%, colony_relics 0.025%
+rock garden: bronzium 1.2%, silverium 1.2375%, goldium 1.2375%, platinium 0.2375%, einsteinium 0.0375%, cicatrium 0.08%, cobaltium 0.09437%, fossils 0.104%
+rock spore_fields: silverium 1.2375%, goldium 1.2375%, platinium 0.2375%, einsteinium 0.0375%, cicatrium 0.1%, cobaltium 0.09437%, fermium 0.01875%, fossils 0.086%
+rock quiet: goldium 1.1407%, platinium 0.532%, einsteinium 0.0972%, cicatrium 0.12%, cobaltium 0.2274%, fermium 0.0486%, mendelevium 0.0243%, fossils 0.089%
+rock seep: goldium 0.99%, platinium 0.99%, einsteinium 0.19%, cicatrium 0.14%, cobaltium 0.4337%, fermium 0.095%, mendelevium 0.0475%
+rock drowned_road: platinium 0.99%, einsteinium 0.19%, cicatrium 0.16%, cobaltium 0.4337%, fermium 0.095%, mendelevium 0.0475%
+rock black_water: platinium 0.99%, einsteinium 0.19%, cicatrium 0.18%, cobaltium 0.4337%, fermium 0.095%, mendelevium 0.0475%, nobelium 0.02375%
+rock basin: einsteinium 0.6756%, cicatrium 0.2%, fermium 0.3378%, mendelevium 0.1689%, nobelium 0.08445%, lawrencium 0.04222%
+income outpost: pays 80% of the colony's price
+income message t07: $100 once
+income message t09: $250 once
+income message t11: $250 once
+income message t14: $250 once
+income message t17: $500 once
+income message t18: $500 once
+income order founders_hands: $600 for 10 bronzium, once
+income order morale_initiative: $1,250 for 10 silverium, again and again
+income tow job: $250 once
+income vault payroll: $2,250 once
+price fuel: $1 a litre, $2 at an outpost
+price coolant canister: $30
+price hull repair: $1 a point
+price soot service: $10 a litre
+price new mole: $100
+price mole restore: $100
+price rescue tug: $100
+price repaint: $25
+price write-off: $2,000 of debt
+price catalyst einsteinium: $3,000
+price catalyst fermium: $4,500
+price pad plate: $5,000
+price pad trip: $5 for each unit of mass and each 100 blocks of depth
+price fuse pay_office: $100
+price fuse brickworks: $100
+price fuse personnel_office: $100
+price fuse hoist_house: $1,000
+price reserve_fuel_tank: $100
+price hull_nanobots: $345
+price hull_nanobots_mk2: $690
+price hull_nanobots_mk3: $1,250
+price dynamite: $120
+price plastic_explosives: $400
+price blasting_charge: $60
+price shaped_charge: $160
+price quantum_teleporter: $690
+price matter_transmitter: $1,650
+price thrown_flare: $12
+price thrown_decoy: $25
+price thrown_charge: $65
+price tether: $90
+price bolt_driver: $175
+price bolt: $24 for 8
+price air_canister: $150
+price hand_drill: $2,500
+price rock_drill: $12,500
+price tow_cable: $90
+dive topsoil_claims: 3.1 minutes, 9 ores for $700, $27 spent, home on weight
+dive stone_benches: 3.8 minutes, 10 ores for $700, $89 spent, home on weight
+dive deep_claim: 4.0 minutes, 10 ores for $740, $90 spent, home on weight
+dive upper_levels: 2.6 minutes, 8 ores for $1,200, $91 spent, home on weight
+dive shift_change: 3.3 minutes, 9 ores for $1,300, $96 spent, home on weight
+dive prospectors_run: 3.7 minutes, 8 ores for $1,500, $100 spent, home on weight
+dive garden: 3.4 minutes, 5 ores for $2,300, $95 spent, home on weight
+dive spore_fields: 3.2 minutes, 4 ores for $2,300, $93 spent, home on weight
+dive quiet: 3.3 minutes, 3 ores for $3,500, $93 spent, home on weight
+dive seep: 1.6 minutes, 3 ores for $4,100, $84 spent, home on weight
+dive drowned_road: 1.9 minutes, 3 ores for $5,300, $86 spent, home on weight
+dive black_water: 2.1 minutes, 3 ores for $5,200, $87 spent, home on weight
+dive basin: 2.2 minutes, 2 ores for $8,100, $87 spent, home on weight
+upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 5, straight down 3
+upgrade cargo_bay 2: $450, solo 18 min (15 to 20), straight down 14, crew of 4 first 14, all 15, straight down 14
+upgrade cargo_bay 3: $1,125, solo 130 min (105 to 155), straight down 32, crew of 4 first 115, all 175, straight down 24
+upgrade cargo_bay 4: $4,688, solo 220 min (180 to 260), straight down 75, crew of 4 first 200, all 230, straight down 54
+upgrade cargo_bay 5: $23,750, no built pod takes it
+upgrade drill 1: $200, solo 6 min (4 to 7), straight down 3, crew of 4 first 6, all 5, straight down 3
+upgrade drill 2: $450, solo 20 min (18 to 24), straight down 14, crew of 4 first 18, all 20, straight down 14
+upgrade drill 3: $1,125, solo 135 min (110 to 160), straight down 38, crew of 4 first 120, all 175, straight down 24
+upgrade drill 4: $4,688, solo 230 min (190 to 270), straight down 85, crew of 4 first 200, all 230, straight down 58
+upgrade drill 5: $23,750, no built pod takes it
+upgrade drill 6: $118,750, no built pod takes it
+upgrade fuel_tank 1: $200, solo 6 min (4 to 7), straight down 6, crew of 4 first 6, all 8, straight down 6
+upgrade fuel_tank 2: $450, solo 20 min (18 to 24), straight down 18, crew of 4 first 18, all 22, straight down 18
+upgrade fuel_tank 3: $1,125, solo 140 min (110 to 165), straight down 42, crew of 4 first 120, all 175, straight down 24
+upgrade fuel_tank 4: $4,688, solo 240 min (200 to 280), straight down 95, crew of 4 first 200, all 240, straight down 65
+upgrade fuel_tank 5: $23,750, no built pod takes it
+upgrade fuel_tank 6: $118,750, no built pod takes it
+upgrade hull 1: $200, solo 6 min (4 to 16), straight down 6, crew of 4 first 6, all 8, straight down 6
+upgrade hull 2: $450, solo 24 min (20 to 28), straight down 20, crew of 4 first 18, all 26, straight down 18
+upgrade hull 3: $1,125, solo 145 min (115 to 170), straight down 46, crew of 4 first 125, all 175, straight down 30
+upgrade hull 4: $4,688, solo 250 min (210 to 300), straight down 105, crew of 4 first 210, all 240, straight down 75
+upgrade hull 5: $23,750, no built pod takes it
+upgrade hull 6: $118,750, no built pod takes it
+upgrade engine 1: $200, solo 14 min (12 to 16), straight down 6, crew of 4 first 14, all 11, straight down 6
+upgrade engine 2: $450, solo 28 min (22 to 32), straight down 20, crew of 4 first 20, all 26, straight down 18
+upgrade engine 3: $1,125, solo 150 min (120 to 175), straight down 52, crew of 4 first 130, all 180, straight down 34
+upgrade engine 4: $4,688, solo 260 min (210 to 310), straight down 115, crew of 4 first 210, all 250, straight down 80
+upgrade engine 5: $23,750, no built pod takes it
+upgrade engine 6: $118,750, no built pod takes it
+upgrade radiator 1: $500, solo 42 min (34 to 50), crew of 4 first 36, all 50
+upgrade radiator 2: $1,125, solo 85 min (70 to 105), crew of 4 first 80, all 90
+upgrade radiator 3: $4,688, solo 190 min (155 to 220), crew of 4 first 165, all 190
+upgrade radiator 4: $23,750, solo 280 min (230 to 330), crew of 4 first 250, all 270
+upgrade radiator 5: $118,750, no built pod takes it
+upgrade scanner 1: $100, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
+upgrade scanner 2: $475, solo 28 min (22 to 50), crew of 4 first 36, all 44
+upgrade scanner 3: $1,125, solo 155 min (125 to 180), crew of 4 first 130, all 180
+upgrade scanner 4: $4,688, solo 270 min (220 to 320), crew of 4 first 210, all 250
+upgrade scanner 5: $23,750, no built pod takes it
+upgrade lights 1: $125, solo 3 min (2 to 3), crew of 4 first 3, all 3
+upgrade lights 2: $344, solo 14 min (12 to 16), crew of 4 first 14, all 15
+upgrade lights 3: $1,157, solo 160 min (130 to 190), crew of 4 first 135, all 180
+upgrade lights 4: $3,438, solo 210 min (175 to 250), crew of 4 first 190, all 230
+upgrade spoil_hopper 1: $100, solo 3 min (2 to 3), crew of 4 first 3, all 3
+upgrade liner 1: $500, solo 46 min (38 to 56), crew of 4 first 40, all 50
+upgrade liner 2: $875, solo 60 min (50 to 75), crew of 4 first 54, all 65
+upgrade sounder 1: $400, solo 32 min (26 to 38), crew of 4 first 26, all 30
+upgrade sounder 2: $900, solo 65 min (54 to 80), crew of 4 first 60, all 70
+upgrade brace 1: $200, solo 14 min (12 to 16), crew of 4 first 14, all 11
+upgrade heat_shield 1: $750, solo 56 min (46 to 65), crew of 4 first 54, all 60
+upgrade heat_shield 2: $1,063, solo 70 min (58 to 85), crew of 4 first 65, all 75
+upgrade heat_shield 3: $2,188, solo 165 min (135 to 200), crew of 4 first 145, all 180
+upgrade coolant 1: $400, solo 32 min (26 to 38), crew of 4 first 26, all 34
+upgrade coolant 2: $400, solo 32 min (26 to 38), crew of 4 first 26, all 34
+upgrade coolant 3: $1,125, solo 155 min (125 to 180), crew of 4 first 135, all 180
+upgrade console 1: $200, solo 32 min (26 to 38), crew of 4 first 26, all 30
+upgrade console 2: $450, solo 38 min (30 to 44), crew of 4 first 30, all 40
+upgrade console 3: $1,125, solo 160 min (125 to 190), crew of 4 first 135, all 180
+upgrade locator 1: $200, solo 32 min (26 to 38), crew of 4 first 26, all 30
+upgrade locator 2: $700, solo 52 min (42 to 60), crew of 4 first 50, all 54
+upgrade listener 1: $2,500, solo 175 min (140 to 200), crew of 4 first 150, all 180
+upgrade return_gauge 1: $500, solo 46 min (38 to 56), crew of 4 first 40, all 50
+upgrade return_gauge 2: $1,125, solo 90 min (75 to 110), crew of 4 first 85, all 95
+upgrade suit_heat 1: $450, solo 38 min (30 to 44), crew of 4 first 30, all 40
+upgrade suit_heat 2: $1,100, solo 75 min (60 to 90), crew of 4 first 70, all 80
+upgrade suit_heat 3: $2,500, solo 110 min (85 to 130), crew of 4 first 100, all 165
+upgrade suit_pressure 1: $450, solo 42 min (34 to 44), crew of 4 first 30, all 44
+upgrade suit_pressure 2: $1,100, solo 80 min (65 to 100), crew of 4 first 75, all 85
+upgrade suit_pressure 3: $2,500, solo 115 min (95 to 140), crew of 4 first 105, all 170
+upgrade suit_air 1: $550, solo 52 min (42 to 60), crew of 4 first 44, all 54
+upgrade suit_air 2: $1,400, solo 95 min (80 to 115), crew of 4 first 90, all 100
+upgrade suit_air 3: $3,000, solo 180 min (145 to 210), crew of 4 first 155, all 180
+upgrade prospector restore: $2,500, solo 125 min (100 to 155), straight down 28, crew of 4 first 110, all 170, straight down 24
+upgrade badger restore: $8,000, solo 200 min (165 to 240), straight down 65, crew of 4 first 190, all 230, straight down 54
+pace solo: the Mole is finished after 7 dives with 16 upgrades, at most 0 in a row with nothing bought
+pace crew of 4: their Moles are finished at 20, 22, 22, 26 min
+assumption aim_seconds: 8, a third off moves the climb by up to about 10%
+assumption seen_per_taken: 2, a third off moves the climb by up to about 15%
+assumption bore_yield: 0.7, a third off moves the climb by next to nothing
+assumption town_seconds: 60, a third off moves the climb by up to about 10%
+assumption spare_tank: 0.2, a third off moves the climb by next to nothing
+assumption least_climb: 0.5, a third off moves the climb by next to nothing
+assumption tow_seconds: 300, a third off moves the climb by up to about 5%
+assumption hull_lost: 20, a third off moves the climb by next to nothing
+assumption charges: 1, a third off moves the climb by next to nothing
