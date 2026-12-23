@@ -67,8 +67,7 @@ public class ColonyInteriorLightTest {
                 throw failure(helper, "waiting for the pad's chunks to tick: %s of %s", ticking[0], chunks.size());
             }
             // Every poll: a chunk that loaded this tick is drawn dark again at the end of it.
-            BuildingPower woken = new BuildingPower();
-            woken.meet(true);
+            BuildingPower woken = TownPowers.everyBuildingAwake();
             TownLights.draw(server, TownPowers.on(), woken);
             JsonArray rooms = rooms(server);
             if (rooms.isEmpty()) {

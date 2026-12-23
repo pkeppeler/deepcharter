@@ -4123,6 +4123,23 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Knobs.** `HangarTuning.spareBiofuel` (4).
 
+## Buildings wake by fuse, and the Company Store (#2205, A)
+
+**The problem.** Everything on foot was sold at one screen from the first minute, so no dive ever made the town grow.
+
+**The rule.** A building stays shut and dark until its own fuse is in the breaker by its door ([ADR 0210](../adr/0210-a-building-wakes-by-its-own-fuse.md)). Waking it is a moment: the breaker slams, the shutter goes up, its lamps come on and everyone online reads who did it. The Pay Office is the first, and trades as the Company Store.
+
+- **The Store sells** the explosives, hull nanobots, suit tiers and a ready-made tow cable ($90, the tether's price; the cable is still craftable).
+- **The fuel pump sells** the reserve tank, because a pilot needs it to get home.
+- **The repair station keeps** repairs, engine service, the teleporters, the thrown kit, the tether, the bolt driver, the air canister, the hand drills and the catalysts.
+- **The fuse** costs $100 at the upgrade terminal once one has turned up, by the first tow (#2204) or otherwise, or the charter has reached layer 2.
+
+**Trade-off.** A new crew buys its first dynamite $100 later than before. Nothing that gets a player back from a loss moves behind it.
+
+**Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
+
+**The door line** says where the fuse is: the first tow, or the breaker and the terminal once it has been handed over.
+
 ## The first tow (#2204, A)
 
 **Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.

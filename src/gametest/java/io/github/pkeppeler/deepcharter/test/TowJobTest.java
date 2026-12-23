@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -79,6 +80,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -493,6 +495,10 @@ public class TowJobTest {
         PodEvents.AFTER_TICK.invoker().afterTick(wreck);
     }
 
+    private static void notTurnedUp(GameTestHelper helper) {
+        FuseFinds.get(server(helper)).forget(Building.PAY_OFFICE);
+    }
+
     private static void withPayOffice(GameTestHelper helper, boolean awake, Runnable body) {
         BuildingPower power = new BuildingPower();
         if (awake) {
@@ -515,6 +521,7 @@ public class TowJobTest {
                             "a charter that has not drilled down to layer 1 sees no job");
                     expectRefused(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking it before that");
                     reachLayerOne(helper, hauler);
+                    notTurnedUp(helper);
                     HangarView.Job offered = job(helper, hauler, console);
                     expect(
                             helper,
@@ -570,6 +577,7 @@ public class TowJobTest {
         tug.setPos(Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
         near.setPos(Vec3.atBottomCenterOf(anchor).add(1, 3, 0));
         PodTowing.attach(tug, near);
+        notTurnedUp(helper);
         expect(helper, hauler.player().startRiding(tug, true, false), "the pilot boards the tug");
         PodEvents.AFTER_TICK.invoker().afterTick(tug);
         steps.when(
@@ -585,6 +593,10 @@ public class TowJobTest {
                             funded,
                             balance(helper, hauler));
                     expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 1, "the hauler has the fuse");
+                    expect(
+                            helper,
+                            FuseFinds.get(server(helper)).turnedUp(Building.PAY_OFFICE),
+                            "so the upgrade terminal sells a replacement from now on");
                     expect(
                             helper,
                             !server(helper)
@@ -642,7 +654,7 @@ public class TowJobTest {
         }
     }
 
-    @GameTest(environment = "deepcharter-test:tow_job", maxTicks = JOB_TICKS)
+    @GameTest(environment = "deepcharter-test:tow_job_b", maxTicks = JOB_TICKS)
     public void aLostWreckReopensTheJobAndALaterCharterIsPaidWithoutTheFuse(GameTestHelper helper) {
         inHangarAndYard(
                 helper,
@@ -722,6 +734,7 @@ public class TowJobTest {
                 server(helper).overworld(), PodRegistry.TUG, inBay.position().add(3, 0, 0));
         PodTowing.attach(tug, inBay);
         tug.discard();
+        notTurnedUp(helper);
         withPayOffice(helper, false, () -> look(inBay));
         expect(helper, inBay.isRemoved(), "a wreck on a cable to nothing is home");
         expect(helper, count(member.player(), Building.PAY_OFFICE.fuse()) == 0, "nobody was there to be handed it");
@@ -746,15 +759,46 @@ public class TowJobTest {
                     foundTheHangar(helper);
                     MockPlayer hauler = member(helper, "JobBreaker");
                     BlockPos console = console(helper, hauler);
+                    notTurnedUp(helper);
+                    knock(helper, hauler);
                     reachLayerOne(helper, hauler);
+                    knock(helper, hauler);
                     expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
-                    whenLaid(helper, steps, () -> wakeWithIt(helper, hauler), hauler);
+                    knock(helper, hauler);
+                    whenLaid(
+                            helper,
+                            steps,
+                            () -> {
+                                String shut = Building.PAY_OFFICE.doorLineKey();
+                                for (String key : List.of(shut + ".reach", shut, shut + ".taken")) {
+                                    expect(
+                                            helper,
+                                            hauler.actionBarMessages().stream()
+                                                    .anyMatch(line -> line.getContents()
+                                                                    instanceof TranslatableContents told
+                                                            && told.getKey().equals(key)),
+                                            "the breaker should have said %s, it said %s",
+                                            key,
+                                            hauler.actionBarMessages());
+                                }
+                                wakeWithIt(helper, hauler);
+                            },
+                            hauler);
                 }));
     }
 
-    private static void wakeWithIt(GameTestHelper helper, MockPlayer hauler) {
+    // An empty hand on the Pay Office's breaker, in a lit town where it is shut.
+    private static void knock(GameTestHelper helper, MockPlayer mock) {
         MinecraftServer server = server(helper);
-        BlockPos breaker = Colony.placed(server)
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .run(() -> withPayOffice(
+                        helper, false, () -> BuildingTest.use(server.overworld(), mock.player(), breaker(helper))));
+    }
+
+    private static BlockPos breaker(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        return Colony.placed(server)
                 .orElseThrow()
                 .center()
                 .offset(Objects.requireNonNull(
@@ -765,8 +809,14 @@ public class TowJobTest {
                                         .get(Building.PAY_OFFICE.id()),
                                 "the Pay Office has a site")
                         .breaker());
+    }
+
+    private static void wakeWithIt(GameTestHelper helper, MockPlayer hauler) {
+        MinecraftServer server = server(helper);
+        BlockPos breaker = breaker(helper);
         PodEntity home =
                 bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+        notTurnedUp(helper);
         try {
             WorldData.swap(server)
                     .with(TownPower.TYPE, TownPowers.on())

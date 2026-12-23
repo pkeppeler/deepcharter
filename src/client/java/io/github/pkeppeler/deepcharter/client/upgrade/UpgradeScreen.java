@@ -53,6 +53,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
@@ -97,6 +98,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
+    /** Whether the last layout shows the parts, whose list the scroll hint speaks of. */
+    private boolean showsTracks;
     /** Whether the player asked for the fuses or the parts; empty until they do, and then the pod decides. */
     private Optional<Boolean> fusesAsked = Optional.empty();
     /** True once the first view with a pod has chosen the track the screen opens on. */
@@ -191,12 +194,15 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                                 .orElse(listTop()))
                         .orElse(listTop())
                 + rowGap;
-        List<Building> shut = shutBuildings();
-        boolean showFuses = !shut.isEmpty() && fusesAsked.orElse(shownPod.isEmpty());
+        List<FuseRow> shut = shutBuildings();
+        // With no pod parked there are no parts to choose, so the fuses are what the screen has.
+        boolean showFuses = !shut.isEmpty() && (shownPod.isEmpty() || fusesAsked.orElse(false));
+        boolean toggles = !shut.isEmpty() && shownPod.isPresent();
+        showsTracks = shownPod.isPresent() && !showFuses;
         if (showFuses) {
             closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth) + rowGap);
         }
-        hintX = tierX + (shut.isEmpty() ? 1 : 2) * (CLOSE_WIDTH + COLUMN_GAP);
+        hintX = tierX + (toggles ? 2 : 1) * (CLOSE_WIDTH + COLUMN_GAP);
         hintY = closeY + (rowHeight - font.lineHeight) / 2;
         addRenderableWidget(new CrtButton(
                 tierX,
@@ -205,7 +211,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 rowHeight,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
-        if (!shut.isEmpty()) {
+        if (toggles) {
             addRenderableWidget(new CrtButton(
                     tierX + CLOSE_WIDTH + COLUMN_GAP,
                     closeY,
@@ -301,9 +307,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
     }
 
-    private List<Building> shutBuildings() {
+    /** A shut building's row: its fuse, and whether the terminal sells it yet. */
+    private record FuseRow(Building building, boolean forSale) {}
+
+    private List<FuseRow> shutBuildings() {
         return upgrade().map(UpgradeView::fuses).orElse(List.of()).stream()
-                .flatMap(id -> Building.byId(id).stream())
+                .flatMap(fuse ->
+                        Building.byId(fuse.building()).stream().map(building -> new FuseRow(building, fuse.forSale())))
                 .toList();
     }
 
@@ -311,12 +321,23 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return wrap(Component.translatable("screen.deepcharter.upgrade.fuses.intro"), tierWidth);
     }
 
-    private int fuseColumnBottom(List<Building> shut, int tierWidth) {
-        return listTop() + fuseIntro(tierWidth).size() * lineStep() + TEXT_GAP + shut.size() * PITCH;
+    private static Component whereFuseTurnsUp(Building building) {
+        return Component.translatable("screen.deepcharter.upgrade.fuse.where." + building.id());
+    }
+
+    /** The lines under a row that cannot be bought yet: where its fuse turns up. */
+    private List<String> fuseWhere(FuseRow row, int tierWidth) {
+        return row.forSale() ? List.of() : wrap(whereFuseTurnsUp(row.building()), tierWidth);
+    }
+
+    private int fuseColumnBottom(List<FuseRow> shut, int tierWidth) {
+        int where =
+                shut.stream().mapToInt(row -> fuseWhere(row, tierWidth).size()).sum();
+        return listTop() + (fuseIntro(tierWidth).size() + where) * lineStep() + TEXT_GAP + shut.size() * PITCH;
     }
 
     /** One row for each shut building's fuse, under the line that says what a fuse is for. */
-    private void layoutFuses(List<Building> shut, int tierX, int tierWidth, int rowHeight) {
+    private void layoutFuses(List<FuseRow> shut, int tierX, int tierWidth, int rowHeight) {
         int y = listTop();
         for (String line : fuseIntro(tierWidth)) {
             texts.add(new Text(line, tierX, y));
@@ -324,22 +345,31 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
         y += TEXT_GAP;
         long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
-        for (Building building : shut) {
+        for (FuseRow row : shut) {
+            Building building = row.building();
+            String name =
+                    new ItemStack(building.fuse()).getHoverName().getString().toUpperCase(Locale.ROOT);
             CrtButton button = new CrtButton(
                     tierX,
                     y,
                     tierWidth,
                     rowHeight,
-                    Component.translatable(
-                            "screen.deepcharter.upgrade.fuse",
-                            building.title().getString().toUpperCase(Locale.ROOT),
-                            Money.format(building.fusePrice())),
+                    row.forSale()
+                            ? Component.translatable(
+                                    "screen.deepcharter.upgrade.fuse", name, Money.format(building.fusePrice()))
+                            : Component.translatable("screen.deepcharter.upgrade.fuse.not_yet", name),
                     pressed -> buyFuse(building));
-            button.setTooltip(
-                    Tooltip.create(TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))));
-            button.active = balance >= building.fusePrice();
+            button.setTooltip(Tooltip.create(
+                    row.forSale()
+                            ? TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))
+                            : whereFuseTurnsUp(building)));
+            button.active = row.forSale() && balance >= building.fusePrice();
             addRenderableWidget(button);
             y += PITCH;
+            for (String line : fuseWhere(row, tierWidth)) {
+                texts.add(new Text(line, tierX, y));
+                y += lineStep();
+            }
         }
     }
 
@@ -672,7 +702,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentTop(MARGIN) + font.lineHeight + 10,
                 contentWidth(MARGIN));
         CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
-        scroll.hint().ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
+        scroll.hint()
+                .filter(_ -> showsTracks)
+                .ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
         for (Text text : texts) {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }

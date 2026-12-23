@@ -141,7 +141,8 @@ final class BreakerBlock extends KitFacingBlock {
         } else if (!town.powered()) {
             say(player, Component.translatable("message.deepcharter.power.town_dark"));
         } else if (!fuse.is(building.fuse())) {
-            say(player, Component.translatable(building.doorLineKey()));
+            // action-bar: message.deepcharter.building.pay_office.shut message.deepcharter.building.pay_office.shut.*
+            say(player, DoorLines.of(player, building));
         } else if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()) {
             say(player, Component.translatable("message.deepcharter.power.sign_on"));
         } else if (Buildings.wake(player, building)) {
@@ -155,7 +156,7 @@ final class BreakerBlock extends KitFacingBlock {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.power.on
         // action-bar: message.deepcharter.power.no_fuse message.deepcharter.power.sign_on
         // action-bar: message.deepcharter.power.wrong_fuse message.deepcharter.power.building_on
-        // action-bar: message.deepcharter.power.town_dark message.deepcharter.building.pay_office.shut
+        // action-bar: message.deepcharter.power.town_dark message.deepcharter.building.*.shut
         player.sendOverlayMessage(line);
         SoundPackets.playTo(player, DeepSound.UI_ERROR);
     }

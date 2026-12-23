@@ -6,9 +6,10 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.DoorLines;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -21,7 +22,6 @@ import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -83,8 +83,8 @@ public final class TowJob {
     private static final int ROWS_PER_TICK = 6;
 
     private static final int LOOK_TICKS = 10;
-    /** Ticks between the job's lines after a delivery, so none prints over the tug's docking line. */
-    private static final int LINE_GAP_TICKS = 60;
+    /** Ticks after a tug docks before the job pays, so its lines do not print over the tug's. */
+    private static final int AFTER_DOCK_TICKS = 60;
 
     /** What a player has been told of the job since they joined: each line once. */
     private enum Lesson {
@@ -95,10 +95,10 @@ public final class TowJob {
 
     private record Told(UUID player, Lesson lesson) {}
 
-    private record Later(long at, UUID player, Component line) {}
-
     private static final Set<Told> TOLD = new HashSet<>();
-    private static final List<Later> LATER = new ArrayList<>();
+    /** The game time a tug last docked. */
+    private static long dockedAt = -AFTER_DOCK_TICKS;
+
     /** The next row to cut of each shaft being cut, by its spot. */
     private static final Map<Integer, Integer> CUTTING = new HashMap<>();
     /** The slowest tick of each shaft being cut, in milliseconds, for the log. */
@@ -117,14 +117,20 @@ public final class TowJob {
         // Ahead of the wreck's own salvage, which would answer that the hold is empty.
         UseEntityCallback.EVENT.addPhaseOrdering(BEFORE_WRECKS, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(BEFORE_WRECKS, TowJob::onUse);
+        DoorLines.register(Building.PAY_OFFICE, TowJob::doorLine);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
                 TOLD.removeIf(told -> told.player().equals(handler.getPlayer().getUUID())));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TOLD.clear();
-            LATER.clear();
+            dockedAt = -AFTER_DOCK_TICKS;
             CUTTING.clear();
             SLOWEST_CUT.clear();
         });
+    }
+
+    /** A tug has just docked. */
+    static void tugDocked(MinecraftServer server) {
+        dockedAt = server.overworld().getGameTime();
     }
 
     /** True when {@code charter} has drilled down to layer 1, so the console offers it the job. */
@@ -145,7 +151,7 @@ public final class TowJob {
             return HangarView.Job.NONE;
         }
         int depth = Depth.of(ground.get().level(), ground.get().bandTop() - HangarTuning.DEFAULT.jobRowsDown());
-        boolean fuse = !Buildings.isAwake(server, Building.PAY_OFFICE);
+        boolean fuse = FuseFinds.isDue(server, Building.PAY_OFFICE);
         HangarView.JobState state = !held
                 ? HangarView.JobState.OFFERED
                 : job.wreck()
@@ -271,17 +277,6 @@ public final class TowJob {
     }
 
     private static void tick(MinecraftServer server) {
-        long now = server.overworld().getGameTime();
-        LATER.removeIf(later -> {
-            if (now < later.at()) {
-                return false;
-            }
-            ServerPlayer player = server.getPlayerList().getPlayer(later.player());
-            if (player != null) {
-                player.sendSystemMessage(later.line());
-            }
-            return true;
-        });
         Optional<TowJobData> data = TowJobData.readable(server);
         if (data.isEmpty()) {
             return;
@@ -374,7 +369,9 @@ public final class TowJob {
             return;
         }
         if (isHome(server, pod)) {
-            deliver(server, charter.get(), job.get(), pod);
+            if (server.overworld().getGameTime() - dockedAt >= AFTER_DOCK_TICKS) {
+                deliver(server, charter.get(), job.get(), pod);
+            }
         } else {
             teach(level, charter.get(), job.get(), pod);
         }
@@ -407,6 +404,29 @@ public final class TowJob {
         return Math.hypot(a.x - b.x, a.z - b.z);
     }
 
+    /** Which line the Pay Office's shut door says to {@code player}: it never points at a finished job. */
+    private static String doorLine(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        String shut = Building.PAY_OFFICE.doorLineKey();
+        Optional<TowJobData> data = TowJobData.readable(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        Optional<TowJobSite.Ground> ground = TowJobSite.layerOne(server);
+        if (!FuseFinds.isDue(server, Building.PAY_OFFICE)) {
+            return shut + ".fit";
+        }
+        if (data.isEmpty() || charter.isEmpty() || ground.isEmpty()) {
+            return shut + ".deeper";
+        }
+        Optional<TowJobData.Job> job = data.get().of(charter.get().id());
+        if (job.map(TowJobData.Job::done).orElse(false)) {
+            return job.orElseThrow().fuseOwed() ? shut + ".owed" : shut + ".deeper";
+        }
+        if (job.flatMap(TowJobData.Job::spot).isPresent()) {
+            return shut + ".taken";
+        }
+        return reachedLayerOne(charter.get(), ground.get()) ? shut : shut + ".reach";
+    }
+
     private static void deliver(MinecraftServer server, Charter charter, TowJobData.Job job, PodEntity wreck) {
         Optional<TowJobData> data = TowJobData.readable(server);
         if (data.isEmpty()) {
@@ -419,7 +439,7 @@ public final class TowJob {
             return;
         }
         // Done before the wreck goes, so its going does not open the job again.
-        TowJobData.Job finished = job.finished(!Buildings.isAwake(server, Building.PAY_OFFICE));
+        TowJobData.Job finished = job.finished(FuseFinds.isDue(server, Building.PAY_OFFICE));
         data.get().put(finished);
         if (PodTowing.isTowed(wreck)) {
             PodTowing.detach(wreck);
@@ -432,7 +452,7 @@ public final class TowJob {
         }
         Optional<ServerPlayer> hauler = nearestMember(server, charter, wreck);
         wreck.discard();
-        sayLater(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)), 1);
+        tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)));
         if (finished.fuseOwed() && hauler.isPresent()) {
             handFuse(server, data.get(), finished, charter, hauler.get());
         }
@@ -456,22 +476,22 @@ public final class TowJob {
                 .ifPresent(player -> handFuse(server, data, job, charter.get(), player));
     }
 
+    /** Hands the fuse the job earned, unless it has turned up some other way. A full pack keeps it owed. */
     private static void handFuse(
             MinecraftServer server, TowJobData data, TowJobData.Job job, Charter charter, ServerPlayer player) {
-        data.put(job.withFuseHanded());
-        if (Buildings.isAwake(server, Building.PAY_OFFICE)) {
+        if (!FuseFinds.isDue(server, Building.PAY_OFFICE)) {
+            data.put(job.withFuseHanded());
             return;
         }
-        ItemStack fuse = new ItemStack(Building.PAY_OFFICE.fuse());
-        if (!player.getInventory().add(fuse)) {
-            player.spawnAtLocation(player.level(), fuse);
+        if (!FuseFinds.collect(player, Building.PAY_OFFICE)) {
+            return;
         }
-        sayLater(
+        data.put(job.withFuseHanded());
+        tellCharter(
                 server,
                 charter,
                 Component.translatable(
-                        "deepcharter.hangar.job.fuse", player.getGameProfile().name()),
-                2);
+                        "deepcharter.hangar.job.fuse", player.getGameProfile().name()));
     }
 
     private static Optional<ServerPlayer> nearestMember(MinecraftServer server, Charter charter, PodEntity wreck) {
@@ -558,13 +578,6 @@ public final class TowJob {
             person.sendSystemMessage(Component.translatable("deepcharter.hangar.job.sealed"));
         }
         return InteractionResult.SUCCESS;
-    }
-
-    private static void sayLater(MinecraftServer server, Charter charter, Component line, int gaps) {
-        long at = server.overworld().getGameTime() + (long) gaps * LINE_GAP_TICKS;
-        for (UUID member : charter.roster()) {
-            LATER.add(new Later(at, member, line));
-        }
     }
 
     private static void tellCharter(MinecraftServer server, Charter charter, Component line) {

@@ -59,7 +59,7 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
      * @param state    what the console says of it
      * @param depth    how far down the wreck lies, in metres
      * @param freeTug  the next tug is the job's free one
-     * @param fuse     the job would earn the Pay Office's fuse: that building is shut
+     * @param fuse     the job would earn the Pay Office's fuse, which has not turned up yet
      */
     public record Job(JobState state, int depth, boolean freeTug, boolean fuse) {
         /** No job to show: not yet earned, done, or no world to cut a shaft in. */

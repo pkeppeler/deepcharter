@@ -383,6 +383,7 @@ public final class Hangar {
         List<Entity> crew = List.copyOf(pod.getPassengers());
         pod.ejectPassengers();
         PodTug.retire(pod);
+        TowJob.tugDocked(server);
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty

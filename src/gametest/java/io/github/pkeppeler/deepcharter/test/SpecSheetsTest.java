@@ -247,8 +247,7 @@ public class SpecSheetsTest {
             GameTestHelper helper, TerminalType type, String name, Consumer<Terminal> body) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer[] buyer = new MockPlayer[1];
-        BuildingPower open = new BuildingPower();
-        open.meet(true);
+        BuildingPower open = TownPowers.everyBuildingAwake();
         WorldData.swap(server)
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(BuildingPower.TYPE, open)

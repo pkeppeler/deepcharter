@@ -207,8 +207,14 @@ message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.
 
 # The town's power: the breaker and the fuse box
 message.deepcharter.power.*
-message.deepcharter.building.pay_office.shut
+message.deepcharter.building.*.shut
+message.deepcharter.building.pay_office.shut.deeper
+message.deepcharter.building.pay_office.shut.fit
+message.deepcharter.building.pay_office.shut.owed
+message.deepcharter.building.pay_office.shut.reach
+message.deepcharter.building.pay_office.shut.taken
 message.deepcharter.fuse.*
+message.deepcharter.fuse.not_yet.*
 
 # Terminals: their refusals, and the lines their actions send
 deepcharter.terminal.refusal.*
