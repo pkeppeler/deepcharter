@@ -664,29 +664,29 @@ public class MoleDebtTest {
                                     .isEmpty(),
                             "approving an offline applicant");
                     MockPlayer back = MockPlayers.join(helper, "Night Hire", id);
+                    back.leave();
+                    // Joined again in the body: a delayed step would run with the world's own records back in place.
+                    MockPlayer again = MockPlayers.join(helper, "Night Hire", id);
                     helper.runAfterDelay(3, () -> {
-                        long told = back.chatMessages().stream()
-                                .filter(line -> line.getContents() instanceof TranslatableContents contents
-                                        && contents.getKey().equals("deepcharter.hangar.mole_came"))
-                                .count();
-                        expect(helper, told == 1, "told once at login, got %s", told);
-                        back.leave();
-                        MockPlayer again = MockPlayers.join(helper, "Night Hire", id);
-                        helper.runAfterDelay(3, () -> {
-                            expect(
-                                    helper,
-                                    again.chatMessages().stream()
-                                            .noneMatch(line -> line.getContents()
-                                                            instanceof TranslatableContents contents
-                                                    && contents.getKey().equals("deepcharter.hangar.mole_came")),
-                                    "not told a second time");
-                            mole.discard();
-                            again.leave();
-                            clearFloor(helper);
-                            helper.succeed();
-                        });
+                        expect(
+                                helper,
+                                movedLines(back) == 1 && movedLines(again) == 0,
+                                "told once at the first login only: %s then %s",
+                                movedLines(back),
+                                movedLines(again));
+                        mole.discard();
+                        again.leave();
+                        clearFloor(helper);
+                        helper.succeed();
                     });
                 }));
+    }
+
+    private static long movedLines(MockPlayer pilot) {
+        return pilot.chatMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.hangar.mole_came"))
+                .count();
     }
 
     private static CharterId owner(PodEntity pod) {

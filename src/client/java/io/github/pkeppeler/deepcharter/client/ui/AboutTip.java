@@ -141,11 +141,17 @@ public final class AboutTip {
     }
 
     /**
+     * The strip a tip may take besides the room round its row, and the button beside it that the tip leaves uncovered
+     * when some place allows.
+     */
+    public record Spare(Rect strip, Rect keepClear) {}
+
+    /**
      * As {@link #boxFor(Font, Bounds, Screen, CrtButton, List)}, with {@code spare}: a strip of {@code screen} with
-     * nothing in it, used when the box fits inside it and nowhere round the row does.
+     * nothing in it.
      */
     public static Box boxFor(
-            Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts, Optional<Rect> spare) {
+            Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts, Optional<Spare> spare) {
         List<Rect> occupied = new ArrayList<>(readouts);
         for (GuiEventListener child : screen.children()) {
             if (child instanceof CrtButton row
@@ -167,9 +173,12 @@ public final class AboutTip {
             int y = Math.max(bounds.top(), Math.min(beside.y(), bounds.bottom() - beside.height()));
             candidates.add(new Box(beside.x(), y, beside.width(), beside.height(), beside.lines()));
         }
-        spare.map(area -> box(font, button, area.x(), area.y(), area.width(), false))
-                .filter(found -> spare.map(area -> inside(found, area)).orElse(false))
-                .ifPresent(candidates::add);
+        spare.map(Spare::strip).ifPresent(strip -> {
+            Box found = box(font, button, strip.x(), strip.y(), strip.width(), false);
+            if (inside(found, strip)) {
+                candidates.add(found);
+            }
+        });
         // Over the intro, or over the title and the intro: each covers the whole of what it is over, halo and rule
         // ends included, so no line of it shows in part under the box's edge.
         Rect introArea = introArea(bounds);
@@ -179,13 +188,17 @@ public final class AboutTip {
         candidates.add(stretched(font, button, titleArea(font, bounds), introArea.y() + introArea.height()));
         Rect allowed = allowed(font, bounds);
         Rect title = titleArea(font, bounds);
-        return candidates.stream()
+        List<Box> fitting = candidates.stream()
                 .filter(box -> inside(box, allowed)
                         && box.lines().size() <= MAX_LINES
                         && box.coversWholeOrNone(title)
                         && box.coversWholeOrNone(introArea)
                         && occupied.stream().noneMatch(box::covers))
+                .toList();
+        return fitting.stream()
+                .filter(box -> spare.stream().noneMatch(area -> box.covers(area.keepClear())))
                 .findFirst()
+                .or(() -> fitting.stream().findFirst())
                 .orElse(intro);
     }
 
@@ -227,7 +240,7 @@ public final class AboutTip {
             Screen screen,
             Bounds bounds,
             List<Rect> readouts,
-            Optional<Rect> spare,
+            Optional<Spare> spare,
             int mouseX,
             int mouseY) {
         pointed(screen, mouseX, mouseY).ifPresent(button -> {

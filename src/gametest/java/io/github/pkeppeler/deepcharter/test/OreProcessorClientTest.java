@@ -441,9 +441,42 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         client -> crowded.orderLines().getFirst().equals("ORDERS " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            longOrderLeavesThePagerRoom(context, processor);
             withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2217: at 320 wide, beside the longest order title, the pager and the page heading both fit: the heading falls
+     * back to the page numbers.
+     */
+    private static void longOrderLeavesThePagerRoom(ClientGameTestContext context, BlockPos processor) {
+        TerminalView view = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(
+                                true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0))),
+                        List.of(),
+                        WIDEST_BRICKS)),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new OreProcessorScreen(view));
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        context.runOnClient(client -> screen.resize(320, 240));
+        ClientWait.until(
+                context,
+                "the two-order screen finished typing",
+                client -> screen.typewriter().done(),
+                client -> "typewriter text '" + screen.typewriter().text() + "'");
+        require(
+                context.computeOnClient(client -> screen.orderLines().getFirst().equals("1/2")),
+                "the heading beside a long order is the page numbers, got "
+                        + context.computeOnClient(client -> screen.orderLines()));
+        require(context.computeOnClient(client -> screen.layoutFits()), "the heading and pager fit at 320 by 240");
+        context.setScreen(() -> null);
     }
 
     /**

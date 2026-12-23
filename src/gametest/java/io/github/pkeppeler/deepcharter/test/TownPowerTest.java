@@ -71,6 +71,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -221,6 +222,47 @@ public class TownPowerTest {
         helper.succeed();
     }
 
+    /** Data of version 2, powered and with no notice recorded, as a world saved before this build holds it (#2217). */
+    @GameTest
+    public void thePowerOfVersionTwoLoadsPoweredWithNothingToTell(GameTestHelper helper) {
+        CompoundTag saved = new CompoundTag();
+        saved.putInt("version", 2);
+        saved.putBoolean("powered", true);
+        saved.putLong("since", 12_345L);
+        TownPower loaded = TownPower.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                loaded.isReadable()
+                        && loaded.powered()
+                        && loaded.since().equals(Optional.of(12_345L))
+                        && loaded.migratedPowered().isEmpty(),
+                "version 2 reads as powered, with no notice owed");
+        helper.succeed();
+    }
+
+    /** A player who has never played in this world has no repairs to be told about (#2217). */
+    @GameTest
+    public void aNewcomerHearsNothingOfOldRepairs(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer crew = player(helper, "Newcomer", helper.absolutePos(BREAKER));
+        TownPower world = load(entry("fuel_pump", "pump_motor", "fuel_valve"));
+        WorldData.with(server, TownPower.TYPE, world, () -> PowerMigrationNotice.tell(crew.player()));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> expect(
+                        helper,
+                        crew.chatMessages().stream()
+                                .noneMatch(line -> line.getContents() instanceof TranslatableContents words
+                                        && words.getKey().startsWith("message.deepcharter.power_notice")),
+                        "a newcomer hears nothing"))
+                .thenSucceed();
+    }
+
+    /** Gives {@code player} play time, as one who has been in this world before has. */
+    private static void hasPlayed(ServerPlayer player) {
+        player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), 100);
+    }
+
     /** A restart half way through the lighting keeps when it began, so the light carries on from there. */
     @GameTest
     public void thePowerKeepsWhenItWentOnAcrossASave(GameTestHelper helper) {
@@ -271,6 +313,7 @@ public class TownPowerTest {
     public void theNoticeReachesAPlayerWhoFirstJoinsInALaterRun(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer crew = player(helper, "Latecomer", helper.absolutePos(BREAKER));
+        hasPlayed(crew.player());
         TownPower[] world = {reload(load(entry("fuel_pump", "pump_motor", "fuel_valve")))};
         WorldData.with(server, TownPower.TYPE, world[0], () -> PowerMigrationNotice.tell(crew.player()));
         world[0] = reload(world[0]);
@@ -307,6 +350,7 @@ public class TownPowerTest {
         worlds.forEach((key, world) -> {
             // Joined before the swap, so that the join itself tells nothing.
             MockPlayer crew = player(helper, "Veteran" + run[0]++, helper.absolutePos(BREAKER));
+            hasPlayed(crew.player());
             expected.put(crew, key);
             WorldData.with(server, TownPower.TYPE, world, () -> {
                 PowerMigrationNotice.tell(crew.player());

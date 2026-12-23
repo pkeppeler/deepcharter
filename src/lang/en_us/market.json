@@ -53,6 +53,7 @@
   "screen.deepcharter.processor.order_repeat": "%s / %s %s  DONE x%s",
   "screen.deepcharter.processor.orders": "WORK ORDERS",
   "screen.deepcharter.processor.orders_page": "ORDERS %s/%s",
+  "screen.deepcharter.processor.orders_page_short": "%s/%s",
   "screen.deepcharter.processor.orders_unreadable": "WORK ORDERS UNAVAILABLE: SAVED BY ANOTHER VERSION",
   "screen.deepcharter.processor.press": "PRESS CRATE",
   "screen.deepcharter.processor.price": "%s  $%s",

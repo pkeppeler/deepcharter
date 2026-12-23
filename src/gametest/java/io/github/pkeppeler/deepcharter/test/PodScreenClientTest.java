@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -26,6 +27,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -187,23 +189,30 @@ public class PodScreenClientTest implements FabricClientGameTest {
                         + " px, its lines are " + widths + " px");
     }
 
-    /** An empty part slot says that a fitted part stays, before a unit is dropped on it (#2217). */
+    /**
+     * An empty part slot says that a fitted part stays, and so does a unit in the pack, which a shift-click fits
+     * without the cursor reaching a slot (#2217). Read from what the screen draws under the cursor.
+     */
     private static void saysAFittedPartStays(ClientGameTestContext context, PodScreen screen) {
-        String said = context.computeOnClient(client -> {
-            StringBuilder text = new StringBuilder();
-            screen.emptySlotTooltip(screen.getMenu().partSlot(ComponentTrack.DRILL))
-                    .forEach(line -> line.accept((index, style, code) -> {
-                        text.appendCodePoint(code);
-                        return true;
-                    }));
-            return text.toString();
-        });
+        expectStaysUnder(
+                context,
+                screen,
+                context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL)),
+                "the empty drill slot");
+        expectStaysUnder(context, screen, SlotClicks.inventorySlot(context, screen, DRILL_UNIT), "a drill unit");
+    }
+
+    private static void expectStaysUnder(ClientGameTestContext context, PodScreen screen, Slot slot, String what) {
+        SlotClicks.hover(context, screen, slot);
+        context.waitTicks(2);
+        String drawn = context.computeOnClient(client ->
+                DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
         String stays = context.computeOnClient(
                 client -> Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good")
                         .getString());
         require(
-                said.replace(" ", "").contains(stays.replace(" ", "")),
-                "the empty drill slot should say '" + stays + "', it says '" + said + "'");
+                drawn.replace(" ", "").contains(stays.replace(" ", "")),
+                what + " should say '" + stays + "', the screen draws '" + drawn + "'");
     }
 
     private static void fitsAUnit(

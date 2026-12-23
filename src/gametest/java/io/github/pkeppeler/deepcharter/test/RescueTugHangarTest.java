@@ -383,6 +383,41 @@ public class RescueTugHangarTest {
         helper.succeed();
     }
 
+    /** Version 6, saved before owed move notices: its Mole and its tug are kept, and nothing is owed (#2217). */
+    @GameTest
+    public void hangarDataOfVersionSixKeepsItsMoleAndTug(GameTestHelper helper) {
+        UUID player = UUID.randomUUID();
+        UUID molePod = UUID.randomUUID();
+        UUID tugPod = UUID.randomUUID();
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.putInt("version", 6);
+        CompoundTag mole = new CompoundTag();
+        mole.putIntArray("player", UUIDUtil.uuidToIntArray(player));
+        mole.putIntArray("pod", UUIDUtil.uuidToIntArray(molePod));
+        mole.putBoolean("wrecked", false);
+        ListTag moles = new ListTag();
+        moles.add(mole);
+        saved.put("moles", moles);
+        CompoundTag tug = new CompoundTag();
+        tug.putIntArray("player", UUIDUtil.uuidToIntArray(player));
+        tug.putIntArray("pod", UUIDUtil.uuidToIntArray(tugPod));
+        ListTag tugs = new ListTag();
+        tugs.add(tug);
+        saved.put("tugs", tugs);
+        HangarData older = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                older.isReadable()
+                        && older.slotOf(player).map(HangarData.Slot::pod).equals(Optional.of(molePod))
+                        && older.tugOf(player).map(HangarData.Tug::pod).equals(Optional.of(tugPod))
+                        && older.state().owedMoveNotices().isEmpty(),
+                "version 6 keeps the Mole and the tug and owes nothing");
+        helper.succeed();
+    }
+
     /**
      * Wherever a tug docks, a wreck on its cable is in the console's reach, so the console can restore what a tug
      * brings home. A retune of the bay, the console's place or the cable that breaks this fails here.

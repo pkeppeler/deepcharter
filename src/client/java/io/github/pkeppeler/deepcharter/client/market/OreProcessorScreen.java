@@ -812,10 +812,18 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     /** The heading of the work order block, with the page when the orders take more than one. */
     public String orderHeading() {
-        return pages > 1
-                ? Component.translatable("screen.deepcharter.processor.orders_page", page + 1, pages)
-                        .getString()
-                : Component.translatable("screen.deepcharter.processor.orders").getString();
+        if (pages <= 1) {
+            return Component.translatable("screen.deepcharter.processor.orders").getString();
+        }
+        String full = Component.translatable("screen.deepcharter.processor.orders_page", page + 1, pages)
+                .getString();
+        // The page numbers alone where the word and the pager do not both fit, as beside a long order at 320 wide.
+        boolean fits = showingOrders()
+                || rightColumn() + CrtText.width(font, full) + 3 * GAP + 2 * PAGER_WIDTH <= contentRight(MARGIN);
+        return fits
+                ? full
+                : Component.translatable("screen.deepcharter.processor.orders_page_short", page + 1, pages)
+                        .getString();
     }
 
     private void sell(Identifier action) {
