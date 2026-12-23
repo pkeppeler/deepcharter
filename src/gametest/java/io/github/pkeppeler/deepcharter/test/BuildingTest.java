@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -368,7 +369,7 @@ public class BuildingTest {
                 .with(CharterData.TYPE, new CharterData())
                 .run(() -> {
                     CharterId charter = charter(helper, buyer.player());
-                    Charters.deposit(server, charter, 250);
+                    TestMoney.deposit(server, charter, 250);
                     // Past layer 1, so the Pay Office's fuse is for sale: until then the tow job is how it is come by.
                     int layerTwo = LayerChain.topDepth(helper.getLevel(), 2);
                     Charters.recordDeepestPoint(server, charter, layerTwo);
@@ -388,11 +389,11 @@ public class BuildingTest {
                     act(buyer.player(), terminal, FuseSale.BUY, args);
                     expect(helper, account(server, charter) == 150, "no room, no charge");
                     buyer.player().getInventory().clearContent();
-                    Charters.spend(server, charter, 60);
+                    TestMoney.spend(server, charter, 60);
                     act(buyer.player(), terminal, FuseSale.BUY, args);
                     expect(helper, account(server, charter) == 90, "too little money, no charge");
                     expect(helper, count(buyer.player(), Building.PAY_OFFICE.fuse()) == 0, "and no fuse");
-                    Charters.deposit(server, charter, 60);
+                    TestMoney.deposit(server, charter, 60);
 
                     // A fuse lost with a pack is bought again.
                     buyer.player().getInventory().clearContent();
@@ -736,7 +737,7 @@ public class BuildingTest {
                 .with(CharterData.TYPE, new CharterData())
                 .run(() -> {
                     CharterId charter = charter(helper, buyer.player());
-                    Charters.deposit(server, charter, 1_000);
+                    TestMoney.deposit(server, charter, 1_000);
                     CompoundTag args = new CompoundTag();
                     args.putString(FuseSale.BUILDING_KEY, "pay_office");
                     Supplier<Optional<Component>> buy = () -> buyEarly(buyer, terminal, args);
@@ -762,7 +763,7 @@ public class BuildingTest {
                     MockPlayer other = player(helper, helper.getLevel(), "Second", terminal.south(2));
                     CharterId rival = charter(helper, other.player());
                     other.player().getInventory().clearContent();
-                    Charters.deposit(server, rival, 1_000);
+                    TestMoney.deposit(server, rival, 1_000);
                     Supplier<Optional<Component>> theirs = () -> buyEarly(other, terminal, args);
                     expect(helper, theirs.get().isPresent(), "a charter that has been nowhere cannot buy it");
                     FuseFinds.crateOpened(other.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
@@ -785,7 +786,7 @@ public class BuildingTest {
                 .with(CharterData.TYPE, new CharterData())
                 .run(() -> {
                     CharterId charter = charter(helper, buyer.player());
-                    Charters.deposit(server, charter, 1_000);
+                    TestMoney.deposit(server, charter, 1_000);
                     expectTheSplit(helper);
                     for (TerminalType counter : List.of(
                             TerminalTypes.REPAIR_STATION, TerminalTypes.COMPANY_STORE, TerminalTypes.FUEL_PUMP)) {

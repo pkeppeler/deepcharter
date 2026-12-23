@@ -1,8 +1,6 @@
 package io.github.pkeppeler.deepcharter.charter;
 
-import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -22,12 +20,12 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Operator commands under {@code /deepcharter charter}. They act as the player who runs them, through the same {@link Charters}
- * calls as everything else, so they are a way to test and to repair a world until the colony's contract terminal exists.
+ * calls as everything else, so they are a way to test and to repair a world until the colony's contract terminal exists. The ones for its account
+ * are the economy's ({@code AccountCommands}).
  */
 public final class CharterCommands {
     private static final String NAME = "name";
     private static final String PLAYER = "player";
-    private static final String AMOUNT = "amount";
 
     private CharterCommands() {}
 
@@ -42,20 +40,7 @@ public final class CharterCommands {
                         .then(Commands.literal("revive").then(nameArgument().executes(CharterCommands::revive)))
                         .then(Commands.literal("leave").executes(CharterCommands::leave))
                         .then(Commands.literal("info").executes(CharterCommands::info))
-                        .then(Commands.literal("list").executes(CharterCommands::list))
-                        .then(account()));
-    }
-
-    private static LiteralArgumentBuilder<CommandSourceStack> account() {
-        return Commands.literal("account")
-                .then(Commands.literal("deposit")
-                        .then(nameArgument()
-                                .then(amountArgument()
-                                        .executes(context -> changeAccount(context, "deposit", Charters::deposit)))))
-                .then(Commands.literal("spend")
-                        .then(nameArgument()
-                                .then(amountArgument()
-                                        .executes(context -> changeAccount(context, "spend", Charters::spend)))));
+                        .then(Commands.literal("list").executes(CharterCommands::list)));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> nameArgument() {
@@ -64,10 +49,6 @@ public final class CharterCommands {
 
     private static RequiredArgumentBuilder<CommandSourceStack, EntitySelector> playerArgument() {
         return Commands.argument(PLAYER, EntityArgument.player());
-    }
-
-    private static RequiredArgumentBuilder<CommandSourceStack, Long> amountArgument() {
-        return Commands.argument(AMOUNT, LongArgumentType.longArg(1));
     }
 
     private static int found(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -189,21 +170,6 @@ public final class CharterCommands {
         return Component.translatable(noun.key(amount), amount);
     }
 
-    private static int changeAccount(CommandContext<CommandSourceStack> context, String verb, AccountChange change) {
-        String name = StringArgumentType.getString(context, NAME);
-        Optional<Charter> charter = Charters.findByName(server(context), name);
-        if (charter.isEmpty()) {
-            return refuse(context, CharterRefusal.NO_SUCH_CHARTER);
-        }
-        long amount = LongArgumentType.getLong(context, AMOUNT);
-        return report(
-                context,
-                change.apply(server(context), charter.get().id(), amount),
-                verb,
-                amount,
-                charter.get().name());
-    }
-
     private static int report(
             CommandContext<CommandSourceStack> context,
             Optional<CharterRefusal> refusal,
@@ -228,10 +194,5 @@ public final class CharterCommands {
 
     private static ServerPlayer player(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         return context.getSource().getPlayerOrException();
-    }
-
-    @FunctionalInterface
-    private interface AccountChange {
-        Optional<CharterRefusal> apply(MinecraftServer server, CharterId id, long amount);
     }
 }

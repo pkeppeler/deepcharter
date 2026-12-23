@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FounderStatue;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
@@ -231,7 +232,7 @@ public class M2SliceTest {
                                                 .isEmpty()
                                         && Charters.approve(server, first.getUUID(), second.getUUID())
                                                 .isEmpty()
-                                        && Charters.deposit(server, charter, FUNDS)
+                                        && TestMoney.deposit(server, charter, FUNDS)
                                                 .isEmpty(),
                                 "the crewmate should join the charter, which is then funded");
 

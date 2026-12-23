@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
@@ -216,7 +217,7 @@ public class ObjectiveLineScenario extends EvidenceScenario {
         done(singleplayer, "every_sale_counts/sell_ore");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charters.deposit(
+            TestMoney.deposit(
                     server,
                     Charters.charterOfOrThrow(server, player.getUUID())
                             .orElseThrow()

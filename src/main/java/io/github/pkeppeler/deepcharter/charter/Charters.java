@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.charter;
 
+import io.github.pkeppeler.deepcharter.economy.Income;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.List;
@@ -288,31 +290,31 @@ public final class Charters {
         return Component.translatable("deepcharter.charter.leave.owes_debt", Money.format(debt));
     }
 
-    public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).deposit(id, amount));
+    public static Optional<CharterRefusal> deposit(MinecraftServer server, CharterId id, Income income) {
+        return changeMoney(server, id, () -> CharterData.get(server).deposit(id, income));
     }
 
     /** Takes from the account. The account never goes negative: an overdraft is refused and changes nothing. */
-    public static Optional<CharterRefusal> spend(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).spend(id, amount));
+    public static Optional<CharterRefusal> spend(MinecraftServer server, CharterId id, Price price) {
+        return changeMoney(server, id, () -> CharterData.get(server).spend(id, price));
     }
 
     /**
      * As {@link #spend}, but what the account cannot cover goes on the charter's debt: see {@link
      * CharterData#spendOnDebt}.
      */
-    public static Optional<CharterRefusal> spendOnDebt(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).spendOnDebt(id, amount));
+    public static Optional<CharterRefusal> spendOnDebt(MinecraftServer server, CharterId id, Price price) {
+        return changeMoney(server, id, () -> CharterData.get(server).spendOnDebt(id, price));
     }
 
-    /** Puts {@code amount} on the charter's debt: see {@link CharterData#borrow}. */
-    public static Optional<CharterRefusal> borrow(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).borrow(id, amount));
+    /** Puts {@code price} on the charter's debt: see {@link CharterData#borrow}. */
+    public static Optional<CharterRefusal> borrow(MinecraftServer server, CharterId id, Price price) {
+        return changeMoney(server, id, () -> CharterData.get(server).borrow(id, price));
     }
 
     /** Credits a sale, half of which pays the charter's debt while it has one: see {@link CharterData#sell}. */
-    public static Optional<CharterRefusal> sell(MinecraftServer server, CharterId id, long amount) {
-        return changeMoney(server, id, () -> CharterData.get(server).sell(id, amount));
+    public static Optional<CharterRefusal> sell(MinecraftServer server, CharterId id, Income income) {
+        return changeMoney(server, id, () -> CharterData.get(server).sell(id, income));
     }
 
     /** Raises the charter's deepest point to {@code depth} blocks below the surface, if that is deeper than before. */

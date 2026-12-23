@@ -4,13 +4,5 @@ package io.github.pkeppeler.deepcharter.economy;
 public enum Often {
     ONCE_A_CHARTER,
     ONCE_A_PLAYER,
-    NO_LIMIT;
-
-    /** True for what a player does once and then has behind them. */
-    public boolean once() {
-        return switch (this) {
-            case ONCE_A_CHARTER, ONCE_A_PLAYER -> true;
-            case NO_LIMIT -> false;
-        };
-    }
+    NO_LIMIT
 }

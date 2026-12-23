@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -107,7 +108,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
                 Charter charter = Charters.charterOfOrThrow(server, player).orElseThrow();
-                require(Charters.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
+                require(TestMoney.borrow(server, charter.id(), 999_999).isEmpty(), "borrowing should succeed");
             });
             ClientWait.until(
                     context,

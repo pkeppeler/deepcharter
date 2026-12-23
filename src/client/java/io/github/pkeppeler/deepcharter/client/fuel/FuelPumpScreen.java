@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -270,7 +271,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         if (CoolantPump.room(pod.get()) <= 0) {
             return Optional.of(key + "full");
         }
-        return balance() < CoolantPump.price(1) ? Optional.of(key + "poor") : Optional.empty();
+        return balance() < CoolantPump.price(1).dollars() ? Optional.of(key + "poor") : Optional.empty();
     }
 
     /** The Y the coolant line was last drawn at, -1 before the first frame. */
@@ -376,7 +377,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         "screen.deepcharter.fuel_pump.coolant",
                         String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod.get())),
                         PodCoolant.capacity(pod.get()) / perCanister,
-                        Money.format(PodCoolantTuning.DEFAULT.canisterPrice()))
+                        Money.format(FuelPrices.COOLANT_CANISTER.dollars()))
                 .getString();
     }
 

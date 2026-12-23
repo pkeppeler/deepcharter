@@ -13,8 +13,8 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
@@ -131,7 +131,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                                                 "screen.deepcharter.hangar.paint.about_price",
                                                 serial,
                                                 name,
-                                                Money.format(HangarTuning.DEFAULT.repaintPrice())));
+                                                Money.format(HangarPrices.REPAINT.dollars())));
             }
             addRenderableWidget(button);
         }
@@ -174,7 +174,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                                 .getString()
                         : Component.translatable(
                                         "screen.deepcharter.hangar.paint.price",
-                                        Money.format(HangarTuning.DEFAULT.repaintPrice()))
+                                        Money.format(HangarPrices.REPAINT.dollars()))
                                 .getString();
                 yield wears + " " + price;
             }

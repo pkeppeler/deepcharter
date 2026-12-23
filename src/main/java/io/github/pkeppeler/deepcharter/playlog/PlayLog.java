@@ -6,7 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -115,7 +115,7 @@ public final class PlayLog {
                         server,
                         pod.getUUID(),
                         PlayLogData.Outcome.RESTORED,
-                        HangarTuning.DEFAULT.restoreCost(pod.chassis()).money())));
+                        HangarPrices.restore(pod.chassis()).dollars())));
     }
 
     private static void purchases() {

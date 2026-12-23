@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -76,7 +77,7 @@ public final class OutpostScene {
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        if (Charters.deposit(server, charter, START_BALANCE).isPresent()) {
+        if (TestMoney.deposit(server, charter, START_BALANCE).isPresent()) {
             throw new AssertionError("the deposit should succeed");
         }
         TownPowers.switchOn(server);

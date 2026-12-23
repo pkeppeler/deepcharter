@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -116,7 +117,7 @@ public class IssuedMoleDebtScenario extends EvidenceScenario {
                                 server, player(server).getUUID())
                         .orElseThrow();
                 if (charter.account() > 0) {
-                    Charters.spend(server, charter.id(), charter.account());
+                    TestMoney.spend(server, charter.id(), charter.account());
                 }
                 PodEntity mole = HangarPods.derelict(server).orElseThrow();
                 mole.damageHull(mole.maxHull());

@@ -26,6 +26,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 
 /**
  * The fuel pump's two actions. {@link #BUY} sells exactly the litres asked for (with {@link #LITRES_KEY}) and refuses when the
@@ -132,8 +133,9 @@ public final class FuelPump {
             return Optional.of(Component.translatable("message.deepcharter.fuel.no_room", wholeRoom));
         }
         int roomLitres = (int) Math.ceil(room - FULL_TOLERANCE);
-        long price = OutpostRates.fuelPricePerLitre(
-                context.player().level(), context.pos().getY());
+        Level level = context.player().level();
+        int y = context.pos().getY();
+        long price = OutpostRates.fuelPricePerLitre(level, y);
         long affordable =
                 Charters.findOrThrow(server, charter.get()).orElseThrow().account() / price;
         int minimum = partial ? 1 : litres;
@@ -142,7 +144,7 @@ public final class FuelPump {
                     Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price * minimum)));
         }
         int sold = partial ? (int) Math.min(roomLitres, affordable) : litres;
-        Optional<CharterRefusal> refusal = Charters.spend(server, charter.get(), sold * price);
+        Optional<CharterRefusal> refusal = Charters.spend(server, charter.get(), OutpostRates.fuel(level, y, sold));
         if (refusal.isPresent()) {
             return Optional.of(refusal.get().message());
         }

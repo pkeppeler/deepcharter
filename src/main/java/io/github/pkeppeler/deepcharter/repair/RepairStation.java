@@ -6,8 +6,9 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.economy.Price;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
-import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -128,7 +129,7 @@ public final class RepairStation {
         }
         double repaired = Math.min(requested.get(), missing);
         // A part of a hull point is charged as a whole dollar, rounded up.
-        long cost = (long) Math.ceil(repaired * RepairTuning.DEFAULT.repairCostPerHp());
+        Price cost = RepairPrices.HULL_POINT.priceOfParts(Math.round(repaired * HULL_PRECISION), (long) HULL_PRECISION);
         Optional<CharterRefusal> unpaid =
                 Charters.spend(context.server(), context.charter().orElseThrow().id(), cost);
         if (unpaid.isPresent()) {
@@ -167,8 +168,7 @@ public final class RepairStation {
         Optional<EngineSoot.ServiceQuote> quote = EngineSoot.quote(pod, account);
         if (quote.isEmpty()) {
             return Optional.of(Component.translatable(
-                    "message.deepcharter.repair.service_cannot_pay",
-                    Money.format(FuelTuning.DEFAULT.soot().servicePerLitre())));
+                    "message.deepcharter.repair.service_cannot_pay", Money.format(FuelPrices.SOOT_LITRE.dollars())));
         }
         Optional<CharterRefusal> unpaid =
                 Charters.spend(context.server(), charter, quote.get().cost());
@@ -236,7 +236,7 @@ public final class RepairStation {
         Optional<CharterRefusal> unpaid = Charters.spend(
                 context.server(),
                 context.charter().orElseThrow().id(),
-                item.get().price());
+                item.get().sale().price());
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }

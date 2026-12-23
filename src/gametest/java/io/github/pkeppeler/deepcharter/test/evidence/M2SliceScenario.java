@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
@@ -368,7 +369,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 pod.setFuel(20f);
                 Vec3 park = TestColony.apronPark(site.colony());
                 pod.teleportTo(server.overworld(), park.x, park.y, park.z, Set.of(), 0f, 0f, true);
-                Charters.deposit(server, charter.get(), 60);
+                TestMoney.deposit(server, charter.get(), 60);
                 return null;
             });
             BlockPos pump = TestColony.anchor(site.colony(), ColonyAnchor.FUEL_PUMP);
@@ -635,7 +636,7 @@ public class M2SliceScenario extends EvidenceScenario {
                     + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
                     + " the lights are bought on the real upgrade screen.");
             onServer(server -> {
-                Charters.deposit(server, charter.get(), 400);
+                TestMoney.deposit(server, charter.get(), 400);
                 stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
                 // The terminal sells only to a pod parked within its radius, and the apron park is out of it (#1911).
                 Vec3 beside = pad(UPGRADE_PARK_DX, VIEW_DZ);
@@ -1167,7 +1168,7 @@ public class M2SliceScenario extends EvidenceScenario {
                     "16. The wreck is in reach of the hangar console. SHORTCUT: $2,500 and the bay locker's 1 Einsteinium are"
                             + " granted. The console restores PROSPECTOR-0002.");
             onServer(server -> {
-                Charters.deposit(server, charter.get(), 2_500);
+                TestMoney.deposit(server, charter.get(), 2_500);
                 stash(real(server), OreRegistry.stack(OreType.EINSTEINIUM));
                 return null;
             });

@@ -33,7 +33,7 @@ public final class PadDesk {
         if (player.getInventory().contains(stack -> stack.is(PadRegistry.PLATE_ITEM))) {
             return Optional.of("carried");
         }
-        if (charter.account() < PadTuning.DEFAULT.platePrice()) {
+        if (charter.account() < PadPrices.PLATE.dollars()) {
             return Optional.of("short");
         }
         return player.getInventory().getFreeSlot() < 0 ? Optional.of("pack_full") : Optional.empty();

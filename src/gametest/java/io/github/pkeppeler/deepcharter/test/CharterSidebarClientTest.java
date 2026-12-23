@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -135,7 +136,7 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
 
                 singleplayer.getServer().runOnServer(server -> {
                     Charter bronze = Charters.findByName(server, BRONZE_HANDS).orElseThrow();
-                    if (Charters.deposit(server, bronze.id(), 10_000).isPresent()) {
+                    if (TestMoney.deposit(server, bronze.id(), 10_000).isPresent()) {
                         throw new AssertionError("the deposit should succeed");
                     }
                 });
@@ -172,7 +173,7 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
                 singleplayer.getServer().runOnServer(server -> {
                     foundOffline(server, LONG_NAME, 9_999_999);
                     // Its debt takes a row of its own, so a long name and a big balance still fit.
-                    if (Charters.borrow(
+                    if (TestMoney.borrow(
                                     server,
                                     Charters.findByName(server, LONG_NAME)
                                             .orElseThrow()
@@ -201,7 +202,7 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
             throw new AssertionError("founding " + name + " should succeed");
         }
         Charter charter = Charters.findByName(server, name).orElseThrow();
-        if (Charters.deposit(server, charter.id(), balance).isPresent()) {
+        if (TestMoney.deposit(server, charter.id(), balance).isPresent()) {
             throw new AssertionError("funding " + name + " should succeed");
         }
     }

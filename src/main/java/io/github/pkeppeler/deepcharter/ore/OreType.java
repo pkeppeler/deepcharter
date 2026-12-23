@@ -36,13 +36,11 @@ public enum OreType {
             .toList();
 
     private final String name;
-    private final int value;
     private final int referenceMass;
     private final Gain.Ware sale;
 
     OreType(String name, int value, int referenceMass) {
         this.name = name;
-        this.value = value;
         this.referenceMass = referenceMass;
         this.sale = Economy.ware("ore/" + name, value);
     }
@@ -54,7 +52,7 @@ public enum OreType {
 
     /** What a terminal pays for one, in dollars. */
     public int value() {
-        return value;
+        return (int) sale.dollars();
     }
 
     /** What selling it pays a charter. */

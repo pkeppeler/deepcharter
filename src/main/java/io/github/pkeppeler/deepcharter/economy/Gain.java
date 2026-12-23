@@ -26,6 +26,7 @@ public sealed interface Gain extends EconomyEntry {
             return dollars;
         }
 
+        // test-seam: the balance model, which is a test, reads every entry
         public Often often() {
             return often;
         }

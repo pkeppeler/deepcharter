@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.economy.Income;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
@@ -277,7 +278,7 @@ public final class FirstColonyVault {
             player.sendOverlayMessage(Component.translatable("deepcharter.find_set.vault.empty"));
             return;
         }
-        long payroll = FindSetTuning.DEFAULT.vaultPayroll();
+        Income payroll = FindSetPrices.VAULT.income();
         if (Charters.deposit(server, owner.get(), payroll).isPresent()) {
             // action-bar: deepcharter.find_set.refusal.unreadable
             player.sendOverlayMessage(Component.translatable("deepcharter.find_set.refusal.unreadable"));
@@ -298,6 +299,6 @@ public final class FirstColonyVault {
                 server,
                 charter.get(),
                 Component.translatable(
-                        "deepcharter.find_set.vault.opened", player.getDisplayName(), Money.format(payroll)));
+                        "deepcharter.find_set.vault.opened", player.getDisplayName(), Money.format(payroll.dollars())));
     }
 }

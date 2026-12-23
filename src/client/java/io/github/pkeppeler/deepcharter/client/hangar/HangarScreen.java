@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -149,18 +150,16 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.PAINT_POD))));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
-        HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
-        HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
-        HangarTuning.RestoreCost badger = tuning.restoreCost(Chassis.BADGER);
-        HangarTuning.Catalyst badgerCatalyst = badger.catalyst().orElseThrow();
+        HangarTuning.Catalyst badgerCatalyst =
+                tuning.restoreCost(Chassis.BADGER).catalyst().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
-                        Money.format(mole.money()),
-                        Money.format(prospector.money()),
+                        Money.format(HangarPrices.restore(Chassis.MOLE).dollars()),
+                        Money.format(HangarPrices.restore(Chassis.PROSPECTOR).dollars()),
                         catalyst.count(),
                         oreName(catalyst),
-                        Money.format(badger.money()),
+                        Money.format(HangarPrices.restore(Chassis.BADGER).dollars()),
                         badgerCatalyst.count(),
                         oreName(badgerCatalyst))
                 .getString();
@@ -194,14 +193,14 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             Component take = hangar.mole() == HangarView.MoleState.DUE
                     ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
                     : Component.translatable(
-                            "screen.deepcharter.hangar.take_mole", Money.format(tuning.newMolePrice()));
+                            "screen.deepcharter.hangar.take_mole", Money.format(HangarPrices.NEW_MOLE.dollars()));
             upper.add(rowButton(take, button -> send(HangarTerminal.TAKE_MOLE))
                     .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.TAKE_MOLE))));
         }
         // The server restores the nearest wreck, so the button names that one's price.
-        long restoreMoney = tuning.restoreCost(
+        long restoreMoney = HangarPrices.restore(
                         nearestWreck().map(PodEntity::chassis).orElse(Chassis.MOLE))
-                .money();
+                .dollars();
         upper.add(rowButton(
                         Component.translatable("screen.deepcharter.hangar.restore", Money.format(restoreMoney)),
                         button -> send(HangarTerminal.RESTORE_WRECK))
@@ -210,7 +209,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         job.freeTug()
                                 ? Component.translatable("screen.deepcharter.hangar.buy_tug_free")
                                 : Component.translatable(
-                                        "screen.deepcharter.hangar.buy_tug", Money.format(tuning.tugPrice())),
+                                        "screen.deepcharter.hangar.buy_tug", Money.format(HangarPrices.TUG.dollars())),
                         button -> send(HangarTerminal.BUY_TUG))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // Each takes its label's width and an equal share of the room left.
@@ -233,7 +232,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         boolean confirms = armed();
         Component off = Component.translatable(
                 confirms ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
-                Money.format(tuning.writeOffCost()));
+                Money.format(HangarPrices.WRITE_OFF.dollars()));
         // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
         int scrapText = CrtText.width(font, scrap.getString());
         int scrapWidth = scrapText + (BUTTON_WIDTH - GAP - scrapText - CrtText.width(font, off.getString())) / 2;
@@ -288,17 +287,17 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                         ? "screen.deepcharter.hangar.job.offered_fuse"
                                         : "screen.deepcharter.hangar.job.offered",
                                 job.depth(),
-                                Money.format(HangarTuning.DEFAULT.jobBounty())))
+                                Money.format(HangarPrices.TOW_JOB.dollars())))
                         : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting"));
             case CLEARING -> Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing"));
             case TAKEN ->
                 Optional.of(Component.translatable(
                         "screen.deepcharter.hangar.job.taken",
                         job.depth(),
-                        Money.format(HangarTuning.DEFAULT.jobBounty())));
+                        Money.format(HangarPrices.TOW_JOB.dollars())));
             case HOOKED ->
                 Optional.of(Component.translatable(
-                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarTuning.DEFAULT.jobBounty())));
+                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarPrices.TOW_JOB.dollars())));
         };
     }
 
@@ -320,7 +319,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private String moleLine(HangarView hangar) {
         if (armed()) {
             return Component.translatable(
-                            "screen.deepcharter.hangar.mole.armed", Money.format(HangarTuning.DEFAULT.writeOffCost()))
+                            "screen.deepcharter.hangar.mole.armed", Money.format(HangarPrices.WRITE_OFF.dollars()))
                     .getString();
         }
         return switch (hangar.mole()) {
@@ -333,10 +332,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             case WRECKED ->
                 Component.translatable(
                                 "screen.deepcharter.hangar.mole.wrecked",
-                                Money.format(HangarTuning.DEFAULT
-                                        .restoreCost(Chassis.MOLE)
-                                        .money()),
-                                Money.format(HangarTuning.DEFAULT.tugPrice()))
+                                Money.format(HangarPrices.restore(Chassis.MOLE).dollars()),
+                                Money.format(HangarPrices.TUG.dollars()))
                         .getString();
         };
     }

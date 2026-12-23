@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterBooks;
 import io.github.pkeppeler.deepcharter.charter.CharterCommands;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.io.IOException;
@@ -131,7 +133,7 @@ public class CharterCoreTest {
             try (SavedDataStorage first = storage(server, dir)) {
                 CharterData data = first.computeIfAbsent(CharterData.TYPE);
                 id = crewed(helper, data, director, crew);
-                expectDone(helper, data.deposit(id, 750), "depositing");
+                expectDone(helper, CharterBooks.deposit(data, id, 750), "depositing");
                 expectDone(helper, data.recordDeepestPoint(id, 312), "recording depth");
                 first.saveAndJoin();
             }
@@ -166,7 +168,7 @@ public class CharterCoreTest {
             try (SavedDataStorage first = storage(server, dir)) {
                 CharterData data = first.computeIfAbsent(CharterData.TYPE);
                 id = crewed(helper, data, UUID.randomUUID(), UUID.randomUUID());
-                expectDone(helper, data.deposit(id, 99), "depositing");
+                expectDone(helper, CharterBooks.deposit(data, id, 99), "depositing");
                 first.saveAndJoin();
             }
             Path file = savedFile(dir);
@@ -232,17 +234,30 @@ public class CharterCoreTest {
     public void anOverdraftIsRefusedAndLeavesTheAccountAlone(GameTestHelper helper) {
         CharterData data = new CharterData();
         CharterId id = crewed(helper, data, UUID.randomUUID());
-        expectDone(helper, data.deposit(id, 100), "depositing");
+        expectDone(helper, CharterBooks.deposit(data, id, 100), "depositing");
 
-        expectRefused(helper, CharterRefusal.INSUFFICIENT_FUNDS, data.spend(id, 101), "spending more than the balance");
+        expectRefused(
+                helper,
+                CharterRefusal.INSUFFICIENT_FUNDS,
+                CharterBooks.spend(data, id, 101),
+                "spending more than the balance");
         if (data.find(id).orElseThrow().account() != 100) {
             throw failure(helper, "a refused overdraft must not change the balance");
         }
-        expectDone(helper, data.spend(id, 100), "spending the whole balance");
-        expectRefused(helper, CharterRefusal.INSUFFICIENT_FUNDS, data.spend(id, 1), "spending from an empty account");
-        expectRefused(helper, CharterRefusal.INVALID_AMOUNT, data.spend(id, 0), "spending nothing");
-        expectRefused(helper, CharterRefusal.INVALID_AMOUNT, data.spend(id, -5), "spending a negative amount");
-        expectRefused(helper, CharterRefusal.INVALID_AMOUNT, data.deposit(id, -5), "depositing a negative amount");
+        expectDone(helper, CharterBooks.spend(data, id, 100), "spending the whole balance");
+        expectRefused(
+                helper,
+                CharterRefusal.INSUFFICIENT_FUNDS,
+                CharterBooks.spend(data, id, 1),
+                "spending from an empty account");
+        expectRefused(helper, CharterRefusal.INVALID_AMOUNT, CharterBooks.spend(data, id, 0), "spending nothing");
+        expectRefused(
+                helper, CharterRefusal.INVALID_AMOUNT, CharterBooks.spend(data, id, -5), "spending a negative amount");
+        expectRefused(
+                helper,
+                CharterRefusal.INVALID_AMOUNT,
+                CharterBooks.deposit(data, id, -5),
+                "depositing a negative amount");
         if (data.find(id).orElseThrow().account() != 0) {
             throw failure(helper, "the account should be empty, not negative");
         }
@@ -253,9 +268,13 @@ public class CharterCoreTest {
     public void aDepositThatOverflowsTheAccountIsRefused(GameTestHelper helper) {
         CharterData data = new CharterData();
         CharterId id = crewed(helper, data, UUID.randomUUID());
-        expectDone(helper, data.deposit(id, Long.MAX_VALUE), "filling the account");
+        expectDone(helper, CharterBooks.deposit(data, id, Long.MAX_VALUE), "filling the account");
 
-        expectRefused(helper, CharterRefusal.ACCOUNT_FULL, data.deposit(id, 1), "depositing into a full account");
+        expectRefused(
+                helper,
+                CharterRefusal.ACCOUNT_FULL,
+                CharterBooks.deposit(data, id, 1),
+                "depositing into a full account");
         if (data.find(id).orElseThrow().account() != Long.MAX_VALUE) {
             throw failure(helper, "a refused deposit must not change the balance");
         }
@@ -287,7 +306,7 @@ public class CharterCoreTest {
         UUID director = UUID.randomUUID();
         UUID applicant = UUID.randomUUID();
         CharterId id = crewed(helper, data, director);
-        expectDone(helper, data.deposit(id, 40), "depositing");
+        expectDone(helper, CharterBooks.deposit(data, id, 40), "depositing");
         expectDone(helper, data.apply(applicant, id), "applying");
 
         expectDone(helper, data.leave(director), "the last person leaving");
@@ -319,7 +338,7 @@ public class CharterCoreTest {
         UUID crew = UUID.randomUUID();
         UUID applicant = UUID.randomUUID();
         CharterId id = crewed(helper, data, director, crew);
-        expectDone(helper, data.deposit(id, 40), "depositing");
+        expectDone(helper, CharterBooks.deposit(data, id, 40), "depositing");
         expectDone(helper, data.recordDeepestPoint(id, 120), "recording depth");
         String name = data.find(id).orElseThrow().name();
 
@@ -583,9 +602,9 @@ public class CharterCoreTest {
         expectDone(helper, data.apply(crew, id), "applying");
         expectDone(helper, data.approve(director, crew), "approving");
         expectStillAsking(helper, data, id, "an approval");
-        expectDone(helper, data.deposit(id, 10), "a deposit");
+        expectDone(helper, CharterBooks.deposit(data, id, 10), "a deposit");
         expectStillAsking(helper, data, id, "a deposit");
-        expectDone(helper, data.spend(id, 5), "a spend");
+        expectDone(helper, CharterBooks.spend(data, id, 5), "a spend");
         expectDone(helper, data.recordDeepestPoint(id, 7), "a new deepest point");
         expectDone(helper, data.setOutpostsShared(director, true), "sharing the outposts");
         expectStillAsking(helper, data, id, "a spend, a depth and the outpost setting");
@@ -851,8 +870,8 @@ public class CharterCoreTest {
         mine[0] = Charters.charterOfOrThrow(server, director).orElseThrow().id();
         expectDone(helper, Charters.apply(server, crew, mine[0]), "applying");
         expectDone(helper, Charters.approve(server, director, crew), "approving");
-        expectDone(helper, Charters.deposit(server, mine[0], 25), "depositing");
-        expectDone(helper, Charters.spend(server, mine[0], 5), "spending");
+        expectDone(helper, TestMoney.deposit(server, mine[0], 25), "depositing");
+        expectDone(helper, TestMoney.spend(server, mine[0], 5), "spending");
         expectDone(helper, Charters.leave(server, director), "the Director leaving");
         expectDone(helper, Charters.leave(server, crew), "the last person leaving");
 

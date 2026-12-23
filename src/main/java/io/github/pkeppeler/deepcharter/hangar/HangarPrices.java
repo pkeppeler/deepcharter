@@ -44,7 +44,7 @@ public final class HangarPrices {
         TUNING.catalysts()
                 .forEach(catalyst -> CATALYSTS.put(
                         catalyst.ore(),
-                        loss("catalyst/" + catalyst.ore().itemId().getPath(), catalyst.price())));
+                        loss("catalyst/" + catalyst.ore().itemId().getPath(), catalyst.shopPrice())));
     }
 
     private HangarPrices() {}

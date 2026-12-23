@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.economy.Often;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,8 +25,8 @@ public final class LeftOut {
 
         static Item of(EconomyEntry entry, Rule.Aside rule) {
             boolean once = switch (entry) {
-                case Gain.Payout payout -> payout.often().once();
-                case Cost.Charge charge -> charge.often().once();
+                case Gain.Payout payout -> happensOnce(payout.often());
+                case Cost.Charge charge -> happensOnce(charge.often());
                 case Gain.Ware ware -> false;
                 case Cost.Rate rate -> false;
             };
@@ -39,6 +40,13 @@ public final class LeftOut {
     }
 
     private LeftOut() {}
+
+    private static boolean happensOnce(Often often) {
+        return switch (often) {
+            case ONCE_A_CHARTER, ONCE_A_PLAYER -> true;
+            case NO_LIMIT -> false;
+        };
+    }
 
     /** What {@code rules} leave out. */
     public static List<Item> of(Map<? extends EconomyEntry, ? extends Rule> rules) {
