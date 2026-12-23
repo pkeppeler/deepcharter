@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -26,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -166,7 +164,7 @@ public final class MoleIssue {
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
         if (first) {
-            stockSpareFuel(pod, owner);
+            giveSpareFuel(owner);
         }
         Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
         HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
@@ -174,17 +172,22 @@ public final class MoleIssue {
     }
 
     /**
-     * A first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
-     * dive needs beyond a tank. A slot that is not empty, or cannot be read, is left alone.
+     * A first Mole comes with spare biofuel in its owner's pack (#2254), what a first dive needs beyond a tank: the
+     * player puts it in, so nothing refills the tank by itself. What a full pack cannot take drops at their feet.
      */
-    private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
-        Container slot = PodFuelSlot.container(pod);
-        if (!PodFuelSlot.isReadable(pod) || !slot.isEmpty()) {
+    private static void giveSpareFuel(ServerPlayer owner) {
+        int count = HangarTuning.DEFAULT.spareBiofuel();
+        ItemStack fuel = new ItemStack(FuelRegistry.BIOFUEL, count);
+        // Takes what fits and leaves the rest in the stack.
+        owner.getInventory().add(fuel);
+        Component key = Component.keybind("key.inventory");
+        if (fuel.isEmpty()) {
+            owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count, key));
             return;
         }
-        int count = HangarTuning.DEFAULT.spareBiofuel();
-        slot.setItem(0, new ItemStack(FuelRegistry.BIOFUEL, count));
-        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count));
+        int dropped = fuel.getCount();
+        owner.spawnAtLocation(owner.level(), fuel);
+        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_dropped", count, dropped, key));
     }
 
     /**
