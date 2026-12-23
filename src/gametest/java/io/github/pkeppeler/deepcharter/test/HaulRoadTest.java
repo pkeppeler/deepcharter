@@ -153,8 +153,8 @@ public class HaulRoadTest {
     }
 
     /**
-     * A stock Mole drives off the road into the old shaft, drops to the vein with its hull whole, and flies out again past
-     * the rails, the ladder and the lamp. A batch of its own: it stands in the pit the vein tests empty.
+     * A stock Mole drives off the road into the old shaft, drops to the vein with its hull whole, and flies out again
+     * past the rails, the ladder and the lamp. A batch of its own: it stands in the pit the vein tests empty.
      */
     @GameTest(environment = "deepcharter-test:haul_road_drive", maxTicks = MAX_TICKS)
     public void aStockMoleDrivesIntoTheOldShaftAndFliesOut(GameTestHelper helper) {
