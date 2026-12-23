@@ -28,13 +28,17 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TripPilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -47,6 +51,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +72,18 @@ public class FirstDiveTest {
     private static final Vec3 YARD = new Vec3(-34, 65, -18); // fixed-pos: the dig yard's ground is the pad's
 
     private static final int INTO_LAYER_1 = 25;
+    /** The blocks, besides air and ore, that the yard's generated columns hold down to layer 1's upper rock. */
+    private static final Set<String> GENERATED = Set.of(
+            "deepcharter:regolith",
+            "deepcharter:regolith_packed",
+            "deepcharter:regolith_rock",
+            "deepcharter:hardpan",
+            "deepcharter:black_shale",
+            "deepcharter:packed_shale",
+            "deepcharter:buried_scrap");
+
+    /** How many things a failure names. */
+    private static final int NAMED = 8;
     /** The litres a new pilot wastes before the dig: looking about, driving, flying. */
     private static final float WASTED_LITRES = 3f;
 
@@ -127,6 +144,7 @@ public class FirstDiveTest {
             }
             if (script[0] == null) {
                 // Read before anything is bored.
+                expectGeneratedShaft(helper, sample, pod, floor - turnaround);
                 hauls(helper, sample);
                 putBackWhenDone(helper, sample);
                 script[0] = new TripPilot(pod, pilot[0], floor, floor, 2 * turnaround, List.of(turnaround));
@@ -154,10 +172,12 @@ public class FirstDiveTest {
                 done[0] = true;
                 throw failure(
                         helper,
-                        "the Mole did not come home: %s, %s blocks down, %s L left",
+                        "the Mole did not come home: %s, %s blocks down, %s L left, at %s, with %s under it",
                         script[0].phase(),
                         script[0].blocksDown(),
-                        litres(pilot[0], script[0]));
+                        litres(pilot[0], script[0]),
+                        pod.position(),
+                        underDrill(sample, pod));
             }
             if (pod.getX() < YARD.x + 3) {
                 pilot[0].setInput(Inputs.FORWARD_JUMP);
@@ -183,6 +203,58 @@ public class FirstDiveTest {
             expect(helper, left >= MIN_LITRES_LEFT, "at least %s L should be left, %s L are", MIN_LITRES_LEFT, left);
             helper.succeed();
         });
+    }
+
+    /**
+     * Fails when the ground the Mole is about to dive through is not the generated one (#2334): a block no generated
+     * column of this yard holds, or an entity, in the 2 x 2 shaft down to two below the turnaround or in the side tunnel.
+     * An earlier test that leaves something there is named at once, not as a dry tank.
+     */
+    private static void expectGeneratedShaft(GameTestHelper helper, ServerLevel level, PodEntity pod, int bottom) {
+        int x = (int) YARD.x - 1;
+        int z = (int) YARD.z - 1;
+        List<String> found = new ArrayList<>();
+        BlockPos.betweenClosed(x, bottom - 2, z, x + 1, (int) YARD.y, z + 1)
+                .forEach(pos -> notGenerated(level, pos).ifPresent(found::add));
+        BlockPos.betweenClosed(x + 2, bottom, z, x + 1 + TripPilot.SIDE_BLOCKS, bottom + 2, z + 1)
+                .forEach(pos -> notGenerated(level, pos).ifPresent(found::add));
+        AABB shaft = new AABB(x, bottom - 2, z, x + 2 + TripPilot.SIDE_BLOCKS, YARD.y, z + 2);
+        level.getEntities(pod, shaft, entity -> entity.getVehicle() != pod)
+                .forEach(entity -> found.add(entity.getType().getDescriptionId() + " at " + entity.position()));
+        expect(
+                helper,
+                found.isEmpty(),
+                "the first dive's shaft is not the generated ground, an earlier test left %s thing(s) there: %s",
+                found.size(),
+                found.stream().limit(NAMED).toList());
+    }
+
+    private static Optional<String> notGenerated(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        boolean generated = state.isAir()
+                || OreRegistry.typeOf(state.getBlock()).isPresent()
+                || GENERATED.contains(
+                        BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+        return generated
+                ? Optional.empty()
+                : Optional.of(state.getBlock().getDescriptionId() + " at " + pos.toShortString());
+    }
+
+    /** What stands under the pod's drill: the blocks and entities a block and a half down from its feet. */
+    private static List<String> underDrill(ServerLevel level, PodEntity pod) {
+        AABB box = pod.getBoundingBox();
+        AABB under = new AABB(box.minX, box.minY - 1.5, box.minZ, box.maxX, box.minY + 0.1, box.maxZ);
+        List<String> found = new ArrayList<>();
+        BlockPos.betweenClosed(BlockPos.containing(under.getMinPosition()), BlockPos.containing(under.getMaxPosition()))
+                .forEach(pos -> {
+                    BlockState state = level.getBlockState(pos);
+                    if (!state.isAir()) {
+                        found.add(state.getBlock().getDescriptionId() + " at " + pos.toShortString());
+                    }
+                });
+        level.getEntities(pod, under, entity -> entity.getVehicle() != pod)
+                .forEach(entity -> found.add(entity.getType().getDescriptionId() + " at " + entity.position()));
+        return found;
     }
 
     /**
