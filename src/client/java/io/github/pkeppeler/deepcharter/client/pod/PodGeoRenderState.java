@@ -28,6 +28,11 @@ public class PodGeoRenderState extends EntityRenderState {
 
     public boolean flying;
     public boolean drilling;
+    /**
+     * How hard the drill shakes the hull, 0 to 1: it fades in as the drill bites and out as it stops, and is 0 while
+     * the camera is at the eyes of a rider in this pod (#2257).
+     */
+    public float shake;
     /** The lamps are on: the pod has a pilot and power. */
     public boolean lit;
     /** Lava is burning the pod's hull ({@code PodEntity.hullBurning()}), so the hot-hull glow is drawn (#634). */
