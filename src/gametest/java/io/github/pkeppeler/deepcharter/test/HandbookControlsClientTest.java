@@ -14,8 +14,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
-import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
-import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
@@ -23,7 +21,6 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -105,10 +102,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
      * its chapter files bind to it, at most two, and a controls page only with the step it covers.
      */
     private static void eachStepBindsItsOwnPagesAndNoMoreThanTwo(Minecraft client) {
-        Map<Identifier, HandbookChapter> chapters = new LinkedHashMap<>();
-        HandbookChapters.all(ClientSession.connection(client).registryAccess()).stream()
-                .filter(entry -> !entry.key().identifier().getPath().equals("sample"))
-                .forEach(entry -> chapters.put(entry.key().identifier(), entry.value()));
+        Map<Identifier, HandbookChapter> chapters = ShippedHandbook.chapters(client);
         Set<Identifier> events = new LinkedHashSet<>();
         chapters.values().forEach(chapter -> {
             chapter.directives().forEach(entry -> events.add(entry.id()));

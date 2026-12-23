@@ -57,6 +57,8 @@ import org.jspecify.annotations.Nullable;
 public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5";
+    /** The Fuel Is Life page on the low-fuel tone, which names the key that opens the fuel slot (#2254). */
+    private static final String FUEL_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.1";
     /** The Fuel Is Life page on the climb home (#1275), which quotes what a climb of 100 m burns. */
     private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.3";
     /** The lava loop's page (#1667), which names the lining key as the player has it bound. */
@@ -302,6 +304,9 @@ public final class HandbookScreen extends Screen {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
             return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
+        }
+        if (key.equals(FUEL_PAGE)) {
+            return Component.translatable(key, Component.keybind("key.inventory"));
         }
         if (key.equals(CLIMB_PAGE)) {
             return Component.translatable(

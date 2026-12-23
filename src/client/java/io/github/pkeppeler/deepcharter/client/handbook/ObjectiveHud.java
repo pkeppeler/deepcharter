@@ -3,28 +3,22 @@ package io.github.pkeppeler.deepcharter.client.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.KeyWords;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveTogglePayload;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.contents.KeybindContents;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -57,12 +51,6 @@ public final class ObjectiveHud {
         HudKeepClear.register(SOURCE);
         // The transmission panel and the sidebar do not ask where it is: it places itself by them.
         HudKeepClear.yields(SOURCE);
-        // The chat and action bar lines the server sends name keys too.
-        ClientReceiveMessageEvents.MODIFY_GAME.register(
-                (message, overlay) -> message.getContents() instanceof TranslatableContents words
-                                && words.getKey().contains(DeepCharter.MOD_ID + ".")
-                        ? worded(Minecraft.getInstance().options, message)
-                        : message);
     }
 
     static void set(Optional<ObjectiveLine> next) {
@@ -86,49 +74,13 @@ public final class ObjectiveHud {
             return Optional.empty();
         }
         return line.map(found -> {
-            Component words = worded(client.options, found.text());
+            Component words = KeyWords.worded(client.options, found.text());
             return found.target()
                     .flatMap(target -> heading(player, target))
                     .<Component>map(heading ->
                             Component.empty().append(heading).append(" ").append(words))
                     .orElse(words);
         });
-    }
-
-    /**
-     * {@code text} with each key it names worded for the player: an unchanged binding reads as the plain action or key
-     * ("right-click", "Space"), a rebound one in brackets.
-     */
-    // test-seam: the client test words a line with a rebound key without changing the client's options
-    public static Component worded(Options options, Component text) {
-        if (text.getContents() instanceof KeybindContents keybind) {
-            return Arrays.stream(options.keyMappings)
-                    .filter(mapping -> mapping.getName().equals(keybind.getName()))
-                    .findFirst()
-                    .<Component>map(ObjectiveHud::keyName)
-                    .orElse(text);
-        }
-        if (text.getContents() instanceof TranslatableContents words) {
-            Object[] args = Arrays.stream(words.getArgs())
-                    .map(arg -> arg instanceof Component part ? worded(options, part) : arg)
-                    .toArray();
-            MutableComponent said = Component.translatableWithFallback(words.getKey(), words.getFallback(), args)
-                    .setStyle(text.getStyle());
-            text.getSiblings().forEach(sibling -> said.append(worded(options, sibling)));
-            return said;
-        }
-        return text;
-    }
-
-    private static Component keyName(KeyMapping mapping) {
-        if (!mapping.isDefault()) {
-            return Component.literal("[")
-                    .append(mapping.getTranslatedKeyMessage())
-                    .append("]");
-        }
-        return mapping.getName().equals("key.use")
-                ? Component.translatable("hud.deepcharter.objective.right_click")
-                : mapping.getTranslatedKeyMessage();
     }
 
     /** The way to {@code target}: up or down when it is mostly that, else an arrow and the distance. */

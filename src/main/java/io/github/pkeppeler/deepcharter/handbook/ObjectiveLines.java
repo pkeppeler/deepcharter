@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.HashMap;
 import java.util.Map;
@@ -94,9 +93,7 @@ public final class ObjectiveLines {
                 next = pod.flying() ? next.withFlown() : next;
                 next = pod.drilling() ? next.withDrilled() : next;
             }
-            Optional<PodEntity> mole = HangarData.readable(server)
-                    .flatMap(data -> data.slotOf(player.getUUID()))
-                    .flatMap(slot -> Hangar.podOf(server, slot.pod()));
+            Optional<PodEntity> mole = Hangar.moleOf(server, player.getUUID());
             if (mole.isPresent()) {
                 next = next.withMoleAt(
                         GlobalPos.of(mole.get().level().dimension(), mole.get().blockPosition()));

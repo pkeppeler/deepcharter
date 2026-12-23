@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -30,7 +31,7 @@ public final class ClientHandbook {
                 ? List.of()
                 // What the charter has only met binds a page and is no step: it neither pops up nor counts.
                 : next.stream()
-                        .filter(id -> !completed.contains(id) && !id.getPath().startsWith("handbook/met/"))
+                        .filter(id -> !completed.contains(id) && !HandbookTriggers.isMet(id))
                         .sorted()
                         .toList();
         completed = next;

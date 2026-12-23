@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -137,6 +137,11 @@ public final class HandbookTriggers {
 
     private HandbookTriggers() {}
 
+    /** Whether {@code id} is something a charter has met, which binds a page and is no step. */
+    public static boolean isMet(Identifier id) {
+        return id.getPath().startsWith("handbook/met/");
+    }
+
     private static Identifier directive(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/" + path);
     }
@@ -260,8 +265,8 @@ public final class HandbookTriggers {
      * the saved state is unreadable.
      */
     public static void pollMet(MinecraftServer server, ServerPlayer player) {
-        if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()
-                || HandbookProgress.readableData(server).isEmpty()) {
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        if (charter.isEmpty() || HandbookProgress.readableData(server).isEmpty()) {
             return;
         }
         Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
@@ -289,11 +294,8 @@ public final class HandbookTriggers {
             if (player.getInventory().contains(stack -> stack.is(OutpostRegistry.KIT))) {
                 return true;
             }
-            CharterId charter = Charters.readableCharterOf(server, player.getUUID())
-                    .orElseThrow()
-                    .id();
             return OutpostData.get(server).all().stream()
-                    .anyMatch(outpost -> outpost.charter().equals(charter));
+                    .anyMatch(outpost -> outpost.charter().equals(charter.get().id()));
         });
         meetOnce(player, done, MET_LIGHT_TOWER, () -> holdsTowerPart(player, riding));
         meetOnce(player, done, MET_RECOVERY, () -> inTrouble(server, player));
@@ -320,7 +322,7 @@ public final class HandbookTriggers {
         }
         Optional<HangarData.Slot> slot = HangarData.readable(server).flatMap(data -> data.slotOf(player.getUUID()));
         return slot.filter(HangarData.Slot::wrecked).isPresent()
-                || slot.flatMap(found -> Hangar.podOf(server, found.pod()))
+                || Hangar.moleOf(server, player.getUUID())
                         .filter(PodEntity::stranded)
                         .isPresent();
     }
