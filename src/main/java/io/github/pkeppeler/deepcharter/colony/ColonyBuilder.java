@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.colony.mixin.TickClockAccessor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -24,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.Ticket;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -222,7 +224,10 @@ public final class ColonyBuilder {
     private static void loadChunks(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
         ticketChunks(level, minX, minZ, maxX, maxZ);
         ChunkPos.rangeClosed(new ChunkPos(minX >> 4, minZ >> 4), new ChunkPos(maxX >> 4, maxZ >> 4))
-                .forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
+                .forEach(chunk -> {
+                    level.getChunk(chunk.x(), chunk.z());
+                    stillBuilding(level.getServer());
+                });
     }
 
     /** The first half of {@link #loadChunks}: asks for the box's chunks and waits for none. */
@@ -232,11 +237,21 @@ public final class ColonyBuilder {
                         .addTicket(new Ticket(TicketType.UNKNOWN, ChunkLevel.byStatus(FullChunkStatus.FULL)), chunk));
     }
 
+    /**
+     * Tells a dedicated server's watchdog that the build is going on: it stops the server when one tick takes its
+     * {@code max-tick-time}, 60 seconds as shipped, and a slow machine takes longer than that to generate the chunks. A
+     * build that hangs on one chunk is still stopped.
+     */
+    private static void stillBuilding(MinecraftServer server) {
+        ((TickClockAccessor) server).deepcharter$setNextTickTimeNanos(Util.getNanos());
+    }
+
     private static void forEachPadChunk(ServerLevel level, BlockPos centre, Consumer<LevelChunk> action) {
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         for (int chunkX = (centre.getX() - half) >> 4; chunkX <= (centre.getX() + half - 1) >> 4; chunkX++) {
             for (int chunkZ = (centre.getZ() - half) >> 4; chunkZ <= (centre.getZ() + half - 1) >> 4; chunkZ++) {
                 action.accept(level.getChunk(chunkX, chunkZ));
+                stillBuilding(level.getServer());
             }
         }
     }
