@@ -111,10 +111,10 @@ public class FindSetsTest {
 
     private static final int VAULT_Z = 61_448;
     private static final int LOADING_VAULT_Z = 61_512;
-    /** The dives of layer 2 that a payroll of "about three dives" may fall between. */
-    private static final double THREE_DIVES_MIN = 3 * 0.8;
+    /** The dives of layer 2 that a payroll of "about two dives" may fall between. */
+    private static final double TWO_DIVES_MIN = 2 * 0.8;
 
-    private static final double THREE_DIVES_MAX = 3 * 1.25;
+    private static final double TWO_DIVES_MAX = 2 * 1.25;
 
     private static void expectDone(GameTestHelper helper, Optional<CharterRefusal> refusal, String what) {
         if (refusal.isPresent()) {
@@ -548,14 +548,14 @@ public class FindSetsTest {
                 !ChunkPos.containing(again).equals(ChunkPos.containing(first)),
                 "the same roll with its chunk taken gave the same chunk %s",
                 ChunkPos.containing(first));
-        double run = Dives.of(2).net();
-        double runs = FindSetTuning.DEFAULT.vaultPayroll() / run;
+        double dive = Dives.of(2).net();
+        double dives = FindSetTuning.DEFAULT.vaultPayroll() / dive;
         expect(
                 helper,
-                runs >= THREE_DIVES_MIN && runs <= THREE_DIVES_MAX,
-                "the payroll is %s layer 2 runs of $%s, not about five",
-                runs,
-                run);
+                dives >= TWO_DIVES_MIN && dives <= TWO_DIVES_MAX,
+                "the payroll is %s layer 2 dives of $%s, not about two",
+                dives,
+                dive);
         helper.succeed();
     }
 

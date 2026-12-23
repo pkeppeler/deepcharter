@@ -2,7 +2,7 @@
 
 Mechanics invented under the creative liberty of the `designing-mechanics` skill. One short section each.
 
-**"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little over half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
+**"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
 
 ## Cicatrium pacing (issue 209)
 

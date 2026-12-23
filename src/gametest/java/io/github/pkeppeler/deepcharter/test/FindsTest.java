@@ -53,10 +53,10 @@ public class FindsTest {
     /**
      * What a find sells for, in dives of its layer, at least and at most (#1659). (A) They were "about one run" each
      * when a run was a fraction of a dive (ADR 0222): the prices are unchanged, and are a quarter of a dive in layer
-     * 1, over half in layer 2 and a whole one in layer 3.
+     * 1, under half in layer 2 and a whole one in layer 3.
      */
     private static final Map<Integer, List<Double>> DIVE_SHARES =
-            Map.of(1, List.of(0.2, 0.32), 2, List.of(0.46, 0.72), 3, List.of(0.76, 1.2));
+            Map.of(1, List.of(0.2, 0.32), 2, List.of(0.35, 0.55), 3, List.of(0.76, 1.2));
 
     /**
      * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer

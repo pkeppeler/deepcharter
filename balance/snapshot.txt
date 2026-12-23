@@ -39,6 +39,7 @@ price write-off: $2,000 of debt
 price catalyst einsteinium: $3,000
 price catalyst fermium: $4,500
 price fuse pay_office: $100
+price fuse personnel_office: $100
 price reserve_fuel_tank: $100
 price hull_nanobots: $345
 price hull_nanobots_mk2: $690
@@ -62,9 +63,9 @@ price tow_cable: $90
 dive topsoil_claims: 3.1 minutes, 9 ores for $680, $27 spent, home on weight
 dive stone_benches: 3.8 minutes, 10 ores for $660, $90 spent, home on weight
 dive deep_claim: 4.1 minutes, 10 ores for $660, $91 spent, home on weight
-dive upper_levels: 2.7 minutes, 9 ores for $880, $92 spent, home on weight
-dive shift_change: 3.4 minutes, 9 ores for $950, $98 spent, home on weight
-dive prospectors_run: 3.7 minutes, 8 ores for $1,200, $100 spent, home on weight
+dive upper_levels: 2.7 minutes, 9 ores for $1,100, $92 spent, home on weight
+dive shift_change: 3.4 minutes, 9 ores for $1,200, $98 spent, home on weight
+dive prospectors_run: 3.7 minutes, 8 ores for $1,300, $100 spent, home on weight
 dive garden: 2.9 minutes, 5 ores for $2,000, $91 spent, home on weight
 dive spore_fields: 3.6 minutes, 5 ores for $2,500, $96 spent, home on weight
 dive quiet: 3.7 minutes, 4 ores for $3,700, $96 spent, home on weight
@@ -74,75 +75,75 @@ dive black_water: 2.2 minutes, 3 ores for $5,400, $87 spent, home on weight
 dive basin: 2.2 minutes, 2 ores for $8,700, $87 spent, home on weight
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 6, straight down 3
 upgrade cargo_bay 2: $450, solo 13 min (10 to 18), straight down 9, crew of 4 first 13, all 16, straight down 9
-upgrade cargo_bay 3: $1,125, solo 165 min (135 to 190), straight down 34, crew of 4 first 155, all 210, straight down 26
-upgrade cargo_bay 4: $4,688, solo 260 min (220 to 300), straight down 85, crew of 4 first 240, all 280, straight down 60
+upgrade cargo_bay 3: $1,125, solo 140 min (115 to 165), straight down 28, crew of 4 first 130, all 170, straight down 26
+upgrade cargo_bay 4: $4,688, solo 230 min (190 to 280), straight down 70, crew of 4 first 220, all 250, straight down 56
 upgrade cargo_bay 5: $23,750, no built pod takes it
 upgrade drill 1: $200, solo 6 min (5 to 7), straight down 3, crew of 4 first 6, all 6, straight down 3
 upgrade drill 2: $450, solo 16 min (12 to 18), straight down 13, crew of 4 first 16, all 18, straight down 9
-upgrade drill 3: $1,125, solo 175 min (140 to 200), straight down 38, crew of 4 first 160, all 210, straight down 30
-upgrade drill 4: $4,688, solo 270 min (230 to 320), straight down 90, crew of 4 first 250, all 280, straight down 65
+upgrade drill 3: $1,125, solo 150 min (120 to 175), straight down 34, crew of 4 first 130, all 170, straight down 26
+upgrade drill 4: $4,688, solo 240 min (200 to 290), straight down 85, crew of 4 first 220, all 250, straight down 60
 upgrade drill 5: $23,750, no built pod takes it
 upgrade drill 6: $118,750, no built pod takes it
 upgrade fuel_tank 1: $200, solo 6 min (5 to 7), straight down 6, crew of 4 first 6, all 9, straight down 6
 upgrade fuel_tank 2: $450, solo 18 min (15 to 22), straight down 16, crew of 4 first 18, all 22, straight down 12
-upgrade fuel_tank 3: $1,125, solo 180 min (145 to 210), straight down 46, crew of 4 first 165, all 210, straight down 30
-upgrade fuel_tank 4: $4,688, solo 280 min (240 to 330), straight down 100, crew of 4 first 250, all 280, straight down 70
+upgrade fuel_tank 3: $1,125, solo 155 min (125 to 180), straight down 38, crew of 4 first 130, all 170, straight down 26
+upgrade fuel_tank 4: $4,688, solo 250 min (210 to 300), straight down 95, crew of 4 first 220, all 250, straight down 65
 upgrade fuel_tank 5: $23,750, no built pod takes it
 upgrade fuel_tank 6: $118,750, no built pod takes it
 upgrade hull 1: $200, solo 6 min (5 to 11), straight down 6, crew of 4 first 6, all 9, straight down 6
 upgrade hull 2: $450, solo 22 min (18 to 26), straight down 18, crew of 4 first 18, all 26, straight down 12
-upgrade hull 3: $1,125, solo 190 min (150 to 220), straight down 50, crew of 4 first 170, all 210, straight down 36
-upgrade hull 4: $4,688, solo 290 min (240 to 330), straight down 110, crew of 4 first 260, all 280, straight down 80
+upgrade hull 3: $1,125, solo 155 min (130 to 190), straight down 46, crew of 4 first 135, all 175, straight down 30
+upgrade hull 4: $4,688, solo 260 min (220 to 300), straight down 100, crew of 4 first 230, all 250, straight down 70
 upgrade hull 5: $23,750, no built pod takes it
 upgrade hull 6: $118,750, no built pod takes it
 upgrade engine 1: $200, solo 9 min (7 to 11), straight down 6, crew of 4 first 9, all 12, straight down 9
-upgrade engine 2: $450, solo 26 min (22 to 30), straight down 18, crew of 4 first 22, all 26, straight down 16
-upgrade engine 3: $1,125, solo 190 min (155 to 220), straight down 56, crew of 4 first 175, all 220, straight down 40
-upgrade engine 4: $4,688, solo 300 min (250 to 340), straight down 120, crew of 4 first 260, all 280, straight down 90
+upgrade engine 2: $450, solo 26 min (22 to 30), straight down 18, crew of 4 first 22, all 32, straight down 16
+upgrade engine 3: $1,125, solo 160 min (135 to 190), straight down 50, crew of 4 first 135, all 175, straight down 36
+upgrade engine 4: $4,688, solo 270 min (220 to 310), straight down 115, crew of 4 first 230, all 250, straight down 75
 upgrade engine 5: $23,750, no built pod takes it
 upgrade engine 6: $118,750, no built pod takes it
-upgrade radiator 1: $500, solo 50 min (42 to 60), crew of 4 first 46, all 54
-upgrade radiator 2: $1,125, solo 105 min (85 to 125), crew of 4 first 105, all 120
-upgrade radiator 3: $4,688, solo 230 min (190 to 270), crew of 4 first 220, all 230
-upgrade radiator 4: $23,750, solo 320 min (260 to 360), crew of 4 first 290, all 300
+upgrade radiator 1: $500, solo 46 min (38 to 54), crew of 4 first 42, all 52
+upgrade radiator 2: $1,125, solo 90 min (75 to 110), crew of 4 first 90, all 105
+upgrade radiator 3: $4,688, solo 200 min (165 to 240), crew of 4 first 180, all 200
+upgrade radiator 4: $23,750, solo 290 min (240 to 340), crew of 4 first 260, all 280
 upgrade radiator 5: $118,750, no built pod takes it
 upgrade scanner 1: $100, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
-upgrade scanner 2: $475, solo 46 min (38 to 54), crew of 4 first 42, all 50
-upgrade scanner 3: $1,125, solo 200 min (160 to 230), crew of 4 first 180, all 220
-upgrade scanner 4: $4,688, solo 300 min (250 to 350), crew of 4 first 260, all 280
+upgrade scanner 2: $475, solo 40 min (32 to 48), crew of 4 first 36, all 46
+upgrade scanner 3: $1,125, solo 165 min (135 to 200), crew of 4 first 140, all 175
+upgrade scanner 4: $4,688, solo 270 min (230 to 320), crew of 4 first 230, all 260
 upgrade scanner 5: $23,750, no built pod takes it
 upgrade lights 1: $125, solo 3 min (2 to 3), crew of 4 first 3, all 3
 upgrade lights 2: $344, solo 13 min (10 to 15), crew of 4 first 9, all 16
-upgrade lights 3: $1,157, solo 200 min (165 to 230), crew of 4 first 180, all 230
-upgrade lights 4: $3,438, solo 250 min (210 to 290), crew of 4 first 240, all 270
+upgrade lights 3: $1,157, solo 170 min (140 to 210), crew of 4 first 140, all 180
+upgrade lights 4: $3,438, solo 220 min (190 to 270), crew of 4 first 210, all 240
 upgrade spoil_hopper 1: $100, solo 3 min (2 to 3), crew of 4 first 3, all 3
-upgrade liner 1: $500, solo 50 min (42 to 60), crew of 4 first 50, all 60
-upgrade liner 2: $875, solo 75 min (65 to 90), crew of 4 first 70, all 85
-upgrade sounder 1: $400, solo 30 min (26 to 36), crew of 4 first 26, all 30
-upgrade sounder 2: $900, solo 80 min (65 to 95), crew of 4 first 80, all 90
+upgrade liner 1: $500, solo 46 min (38 to 54), crew of 4 first 42, all 52
+upgrade liner 2: $875, solo 65 min (52 to 75), crew of 4 first 60, all 75
+upgrade sounder 1: $400, solo 30 min (26 to 36), crew of 4 first 26, all 36
+upgrade sounder 2: $900, solo 70 min (60 to 85), crew of 4 first 70, all 80
 upgrade brace 1: $200, solo 9 min (7 to 11), crew of 4 first 9, all 12
-upgrade heat_shield 1: $750, solo 70 min (60 to 85), crew of 4 first 65, all 80
-upgrade heat_shield 2: $1,063, solo 85 min (70 to 100), crew of 4 first 85, all 95
-upgrade heat_shield 3: $2,188, solo 210 min (170 to 240), crew of 4 first 190, all 230
-upgrade coolant 1: $400, solo 30 min (26 to 36), crew of 4 first 32, all 36
-upgrade coolant 2: $400, solo 36 min (30 to 42), crew of 4 first 32, all 40
-upgrade coolant 3: $1,125, solo 200 min (160 to 230), crew of 4 first 180, all 220
-upgrade console 1: $200, solo 30 min (26 to 36), crew of 4 first 26, all 30
-upgrade console 2: $450, solo 36 min (30 to 42), crew of 4 first 36, all 40
-upgrade console 3: $1,125, solo 200 min (165 to 230), crew of 4 first 180, all 230
-upgrade locator 1: $200, solo 30 min (26 to 36), crew of 4 first 26, all 30
-upgrade locator 2: $700, solo 65 min (52 to 75), crew of 4 first 60, all 75
-upgrade listener 1: $2,500, solo 210 min (175 to 250), crew of 4 first 190, all 230
-upgrade return_gauge 1: $500, solo 58 min (48 to 70), crew of 4 first 56, all 65
-upgrade return_gauge 2: $1,125, solo 120 min (95 to 140), crew of 4 first 110, all 125
-upgrade suit_heat 1: $450, solo 40 min (32 to 48), crew of 4 first 36, all 46
-upgrade suit_heat 2: $1,100, solo 95 min (75 to 110), crew of 4 first 85, all 105
-upgrade suit_heat 3: $2,500, solo 135 min (110 to 160), crew of 4 first 130, all 140
-upgrade suit_pressure 1: $450, solo 46 min (32 to 54), crew of 4 first 42, all 50
-upgrade suit_pressure 2: $1,100, solo 100 min (80 to 115), crew of 4 first 95, all 110
-upgrade suit_pressure 3: $2,500, solo 150 min (120 to 175), crew of 4 first 145, all 160
-upgrade suit_air 1: $550, solo 58 min (48 to 70), crew of 4 first 56, all 65
-upgrade suit_air 2: $1,400, solo 125 min (100 to 145), crew of 4 first 115, all 130
-upgrade suit_air 3: $3,000, solo 220 min (180 to 260), crew of 4 first 200, all 230
-upgrade prospector restore: $2,500, solo 160 min (135 to 190), straight down 28, crew of 4 first 155, all 200, straight down 26
-upgrade badger restore: $8,000, solo 250 min (200 to 290), straight down 70, crew of 4 first 240, all 270, straight down 60
+upgrade heat_shield 1: $750, solo 58 min (48 to 70), crew of 4 first 54, all 70
+upgrade heat_shield 2: $1,063, solo 75 min (65 to 90), crew of 4 first 70, all 90
+upgrade heat_shield 3: $2,188, solo 180 min (150 to 210), crew of 4 first 145, all 180
+upgrade coolant 1: $400, solo 30 min (26 to 36), crew of 4 first 26, all 36
+upgrade coolant 2: $400, solo 30 min (26 to 36), crew of 4 first 32, all 42
+upgrade coolant 3: $1,125, solo 165 min (135 to 200), crew of 4 first 140, all 180
+upgrade console 1: $200, solo 30 min (26 to 36), crew of 4 first 26, all 36
+upgrade console 2: $450, solo 36 min (30 to 42), crew of 4 first 32, all 42
+upgrade console 3: $1,125, solo 170 min (140 to 200), crew of 4 first 140, all 180
+upgrade locator 1: $200, solo 30 min (26 to 36), crew of 4 first 26, all 36
+upgrade locator 2: $700, solo 58 min (48 to 70), crew of 4 first 54, all 65
+upgrade listener 1: $2,500, solo 190 min (155 to 220), crew of 4 first 150, all 190
+upgrade return_gauge 1: $500, solo 50 min (42 to 60), crew of 4 first 46, all 56
+upgrade return_gauge 2: $1,125, solo 100 min (80 to 115), crew of 4 first 95, all 110
+upgrade suit_heat 1: $450, solo 36 min (30 to 42), crew of 4 first 36, all 42
+upgrade suit_heat 2: $1,100, solo 80 min (65 to 95), crew of 4 first 75, all 95
+upgrade suit_heat 3: $2,500, solo 120 min (95 to 140), crew of 4 first 110, all 130
+upgrade suit_pressure 1: $450, solo 40 min (32 to 48), crew of 4 first 36, all 46
+upgrade suit_pressure 2: $1,100, solo 85 min (70 to 100), crew of 4 first 85, all 100
+upgrade suit_pressure 3: $2,500, solo 130 min (105 to 150), crew of 4 first 120, all 160
+upgrade suit_air 1: $550, solo 50 min (42 to 60), crew of 4 first 46, all 58
+upgrade suit_air 2: $1,400, solo 105 min (85 to 125), crew of 4 first 100, all 115
+upgrade suit_air 3: $3,000, solo 190 min (160 to 230), crew of 4 first 180, all 190
+upgrade prospector restore: $2,500, solo 135 min (110 to 160), straight down 28, crew of 4 first 125, all 165, straight down 26
+upgrade badger restore: $8,000, solo 220 min (180 to 260), straight down 65, crew of 4 first 200, all 240, straight down 56

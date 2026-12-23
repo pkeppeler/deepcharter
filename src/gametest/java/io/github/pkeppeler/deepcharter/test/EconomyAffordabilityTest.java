@@ -65,31 +65,31 @@ public class EconomyAffordabilityTest {
     private static final Map<Consumable, Target> ITEM_TARGETS = Map.ofEntries(
             Map.entry(Consumable.RESERVE_FUEL_TANK, new Target(false, 0.06, 0.25)),
             Map.entry(Consumable.DYNAMITE, new Target(false, 0.06, 0.25)),
-            Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.86, 1.15)),
-            Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.14, 0.57)),
+            Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.66, 0.89)),
+            Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.11, 0.44)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.06, 0.25)),
             // A layer 2 and 3 tool (#526), so it is held to layer 2.
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.14, 0.57)),
-            Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.14, 0.57)),
-            // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3, about a dive; MK 3 for the big hulls
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.11, 0.44)),
+            Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.11, 0.44)),
+            // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
-            Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 0.57, 1.15)),
-            Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 1.43, 2.01)),
-            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 2.01, 2.30)),
+            Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 0.44, 0.89)),
+            Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 1.11, 1.55)),
+            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 1.55, 1.77)),
             // The thrown kit (#985) is a round and not a tool.
             Map.entry(Consumable.THROWN_FLARE, new Target(false, 0.013, 0.038)),
             Map.entry(Consumable.THROWN_DECOY, new Target(false, 0.038, 0.08)),
             Map.entry(Consumable.THROWN_CHARGE, new Target(false, 0.09, 0.14)),
             Map.entry(Consumable.TETHER, new Target(false, 0.06, 0.25)),
             Map.entry(Consumable.TOW_CABLE, new Target(false, 0.06, 0.25)),
-            // On foot (#987): the driver is about a fifth of a layer 2 dive.
-            Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.14, 0.57)),
-            Map.entry(Consumable.BOLT, new Target(true, 0.011, 0.14)),
+            // On foot (#987): the driver is about a sixth of a layer 2 dive.
+            Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.11, 0.44)),
+            Map.entry(Consumable.BOLT, new Target(true, 0.009, 0.11)),
             // A layer 3 item (#1194): a minute of suit.
-            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.14, 0.29)),
+            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.11, 0.22)),
             // The hand tools below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down.
-            Map.entry(Consumable.HAND_DRILL, new Target(true, 2.58, 4.02)),
-            Map.entry(Consumable.ROCK_DRILL, new Target(true, 12.6, 19.5)));
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.99, 3.10)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.75, 15.1)));
 
     /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
     @GameTest
@@ -199,7 +199,7 @@ public class EconomyAffordabilityTest {
 
     private static final double CANISTER_SHARE_MAX = 0.09;
     /** A full tier 2 rack, the best a Mole takes, costs at most this share of a layer 2 dive, refilled each dive. */
-    private static final double MOLE_RACK_SHARE_MAX = 0.2;
+    private static final double MOLE_RACK_SHARE_MAX = 0.16;
 
     /** Lava defence never eats the dive it protects (#1666). What the parts cost is held by the targets. */
     @GameTest

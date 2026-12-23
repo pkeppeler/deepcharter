@@ -19,4 +19,4 @@ RepairStation spend 3 modelled: each dive's hull repair and blasting charges; so
 SuitShop spend 1 modelled: every suit tier
 Transmissions deposit 2 modelled: each message's bonus once, when its zone, breach or restore is reached; the second call is a late payment of the first
 UpgradeTerminal spend 1 modelled: every tier of every track, over the part it trades in
-WorkOrders sell 1 modelled: the Morale Initiative's rate for Silverium from layer 3; the Founder's hands pay what the ore sells for
+WorkOrders sell 1 modelled: the Morale Initiative's rate for Silverium from the layer where the Personnel Office's fuse lies; the Founder's hands pay what the ore sells for

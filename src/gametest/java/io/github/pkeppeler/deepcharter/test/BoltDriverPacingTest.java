@@ -78,15 +78,15 @@ public class BoltDriverPacingTest {
      * Bolting 100 blocks of tunnel costs this share of a dive of layer 2, at least and at most: a real expense,
      * never most of a dive.
      */
-    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.03;
+    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.022;
 
-    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.23;
+    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.18;
     /** The roof bolts a tunnel needs are one every this many blocks, at least and at most. */
     private static final int SPACING_MIN = 4;
 
     private static final int SPACING_MAX = 6;
     /** The Retained met in a dive cost at most this share of the dive's net. */
-    private static final double FIGHTS_SHARE_MAX = 0.09;
+    private static final double FIGHTS_SHARE_MAX = 0.066;
 
     private static double boltPrice() {
         return (double) Consumable.BOLT.price() / Consumable.BOLT.perPurchase();

@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -225,11 +227,17 @@ public record Dive(
 
     /**
      * What one ware brings: the terminal's price where the dive ends, or for Silverium its share of the Morale
-     * Initiative's reward once the order is open, which repeats without end and pays in full at an outpost too.
+     * Initiative's reward once the Personnel Office posts the order, which repeats without end and pays in full at an
+     * outpost too. (A) The office is awake from a crew's first dive into the layer where its fuse turns up.
      */
     private static double price(Ware ware, int layer, double sale) {
         WorkOrder order = WorkOrder.MORALE_INITIATIVE;
-        return ware.silver() && order.repeatable() && layer >= order.unlockLayer()
+        return ware.silver()
+                        && order.repeatable()
+                        && layer
+                                >= FuseFinds.where(Building.PERSONNEL_OFFICE)
+                                        .map(FuseFinds.Where::layer)
+                                        .orElse(1)
                 ? order.reward() / (double) order.quantity()
                 : ware.value() * sale;
     }

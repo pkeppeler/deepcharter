@@ -12,6 +12,12 @@ The figures come from the progression model ([ADR 0222](../adr/0222-the-balance-
 2. **A player who buys only what takes them deeper is through everything that is built in about 2 hours.** One who buys everything takes about 5 hours 20.
 3. **A crew of four climbs about as fast as one player** when each fits out their own pod, because four pods earn four hauls and need four sets of parts. Buying for one pod first, a crew has its main parts at tier 2 in about 15 minutes.
 
+## Since the audit
+
+The tables below are of the audit's day. One change that landed on main after it moved the balance, and the model saw it:
+
+- **Paid silver orders open in layer 2 and not in layer 3** (#2241, the Personnel Office). Silverium then brings $125, where an outpost pays $80. A layer 2 dive earns about a quarter more. A player who buys everything has the Prospector after 2 h 15 and not 2 h 40, and all that is built after about 4 h 50. Layer 1 does not move.
+
 ## The five things most out of line
 
 1. **Weight ends almost every dive, so most of the hauling parts do nothing.** A pod cannot climb with more than half its engine's power in cargo: about 9 or 10 light ores for a stock engine. The first cargo bay already has 15 slots. Bays 2 to 5 ($450 to $23,750) haul no more ore. The four engines a built pod takes cost $6,463 together and lift about 2 or 3 light ores more. No dive in the model burns more than 11 litres, so tanks 3 and 4 (22 and 30 litres) are never needed for a haul.
@@ -254,6 +260,6 @@ The figures are the model's, with every layer 1 part but the first scanner at th
 
 In all three, layer 4 needs dearer things to buy: today its parts take one player 20 minutes.
 
-**Until the user picks,** `balance/targets.txt` holds curve B as a stand-in, a fifth to either side of each figure. Today's game misses 33 of its ranges, each marked `until #2267`. Another curve is another version of that one file.
+**Until the user picks,** `balance/targets.txt` holds curve B as a stand-in, a fifth to either side of each figure. Its figures past layer 1 were worked out before #2241 made layer 2 richer. Today's game misses 54 of its ranges, each marked `until #2267`. Another curve is another version of that one file.
 
 **What would move the curve,** for #2267: prices do, almost in proportion. Rarer gold on walls does not (point 2). Fewer ores on the top zone's walls would, but it changes how the caves feel. A bay or an engine that carries more would speed everyone up, so points 1 and 2 have to be settled together.

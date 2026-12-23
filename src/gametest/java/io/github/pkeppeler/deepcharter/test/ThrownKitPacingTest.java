@@ -268,11 +268,11 @@ public class ThrownKitPacingTest {
                     Math.round(layerTwo));
         }
         expectBand(helper, hold.throwsNeeded(measured), 2, 6, "throws to hold a dark stretch for five minutes");
-        expectShare(helper, hold.cost(measured), layerTwo, 0.03, 0.14, "holding a dark stretch for five minutes");
+        expectShare(helper, hold.cost(measured), layerTwo, 0.022, 0.11, "holding a dark stretch for five minutes");
         expectBand(helper, hush.throwsNeeded(measured), 4, 10, "throws in the solo Hush tow");
-        expectShare(helper, hush.cost(measured), layerTwo, 0.17, 0.40, "the solo Hush tow");
+        expectShare(helper, hush.cost(measured), layerTwo, 0.13, 0.31, "the solo Hush tow");
         expectBand(helper, listener.throwsNeeded(measured), 2, 3, "throws against a Listener");
-        expectShare(helper, listener.cost(measured), layerTwo, 0.06, 0.20, "a Listener");
+        expectShare(helper, listener.cost(measured), layerTwo, 0.044, 0.155, "a Listener");
     }
 
     @GameTest

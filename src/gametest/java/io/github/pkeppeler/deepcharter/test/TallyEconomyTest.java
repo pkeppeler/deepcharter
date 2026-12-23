@@ -41,7 +41,7 @@ public class TallyEconomyTest {
     /** A first-hour pilot loses at most this share of a layer 1 dive's net to Tallies, on average. */
     private static final double LAYER_ONE_SHARE_MAX = 0.013;
     /** A layer 2 dive loses at most this share. */
-    private static final double LAYER_TWO_SHARE_MAX = 0.086;
+    private static final double LAYER_TWO_SHARE_MAX = 0.066;
     /** A layer 2 dive meets at least this many skims on average: a presence and not a rare sight. */
     private static final double LAYER_TWO_SKIMS_MIN = 0.1;
     /** A dive is never skimmed more than once on average: a tax, not a run-ender. */
@@ -102,7 +102,7 @@ public class TallyEconomyTest {
 
     /**
      * (A) Layer 1: the expected loss to Tallies, one ore at the mean ore of the zone, stays under 1.3 per cent of a
-     * stock Mole's net. Layer 2: a dive meets at least a tenth of a skim and at most one, and loses at most 8.6 per
+     * stock Mole's net. Layer 2: a dive meets at least a tenth of a skim and at most one, and loses at most 6.6 per
      * cent of a tier 2 Mole's net. Layer 2 sends more.
      */
     @GameTest
