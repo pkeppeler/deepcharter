@@ -26,6 +26,11 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 >
 > — Joy, Personnel
 
+**T01, road head (`t01_road`) · Event: charter founded in a dark town that has a Haul Road · Personnel**
+> Welcome to H. Colom & Co., [CHARTER]! Follow the lamps to town. Take what the hauler holds. Your Mole is at the motor pool.
+>
+> — Joy, Personnel
+
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
 > Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.
 >

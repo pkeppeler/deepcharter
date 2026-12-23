@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -43,6 +44,7 @@ public class HaulRoadScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
+        HaulRoadPins.built = true;
         try (TestSingleplayerContext singleplayer = context.worldBuilder()
                 .setUseConsistentSettings(false)
                 .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
@@ -64,6 +66,8 @@ public class HaulRoadScenario extends EvidenceScenario {
                 EvidencePins.reset();
             }
             walk(context, singleplayer, road);
+        } finally {
+            HaulRoadPins.built = false;
         }
     }
 
@@ -83,7 +87,7 @@ public class HaulRoadScenario extends EvidenceScenario {
         Vec3 terminal = Vec3.atCenterOf(road.terminal().pos());
         shot(context, singleplayer, terminal.add(-4, 1.2, 2.5), terminal, "terminal");
         Vec3 hauler = Vec3.atBottomCenterOf(road.hauler().pos());
-        shot(context, singleplayer, hauler.add(-12, 2.8, -7), hauler.add(0, 1, 3), "hauler");
+        shot(context, singleplayer, hauler.add(-7, 3.2, -9), hauler.add(0, 1, 3), "hauler");
         shot(context, singleplayer, hauler.add(2, 2.2, -3.5), hauler.add(0, 0.3, 0), "hauler-toolbox");
         Vec3 stall = Vec3.atBottomCenterOf(road.stalls().getFirst().pos());
         shot(context, singleplayer, stall.add(-9, 4.5, 14), stall.add(12, 0, 0), "motor-pool");

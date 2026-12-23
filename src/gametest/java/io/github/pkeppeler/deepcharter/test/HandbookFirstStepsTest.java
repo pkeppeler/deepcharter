@@ -243,7 +243,8 @@ public class HandbookFirstStepsTest {
     @GameTest
     public void aCharterFoundedInALitTownIsNotToldToPutTheFuseIn(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        expectWelcome(helper, server, new TownPower(), "t01");
+        // The test colony has a Haul Road, so a charter founded in the dark signed on at its head.
+        expectWelcome(helper, server, new TownPower(), "t01_road");
         expectWelcome(helper, server, TownPowers.on(), "t01_lit");
         String lit = HandbookChaptersOneToFiveTest.lang()
                 .get("deepcharter.transmission.t01_lit.body")

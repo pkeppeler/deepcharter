@@ -31,11 +31,14 @@ public final class SpareFuel {
     /**
      * Whether a player still has their spare to come.
      *
-     * @param owed true from the issue at the motor pool until the spare is handed over
+     * @param owed    true from the issue at the motor pool until the spare is handed over
+     * @param fuelled true once that Mole has been seen with more fuel than it was issued with
      */
-    public record Owed(boolean owed) {
-        static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(Codec.BOOL.fieldOf("owed").forGetter(Owed::owed)).apply(instance, Owed::new));
+    public record Owed(boolean owed, boolean fuelled) {
+        static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
+                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled))
+                .apply(instance, Owed::new));
     }
 
     private static final int VERSION = 1;
@@ -48,7 +51,7 @@ public final class SpareFuel {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "spare_fuel"),
             builder -> builder.persistent(Versioned.codec(VERSION, Owed.BODY))
                     .copyOnDeath()
-                    .initializer(() -> Versioned.of(new Owed(false))));
+                    .initializer(() -> Versioned.of(new Owed(false, false))));
 
     private SpareFuel() {}
 
@@ -60,14 +63,18 @@ public final class SpareFuel {
         });
     }
 
-    /** Whether {@code player} has a Mole from the motor pool that has not yet stood in the lit town. */
-    public static boolean onTheRoad(ServerPlayer player) {
-        return Versioned.readable(player, OWED).map(Owed::owed).orElse(false);
+    /**
+     * Whether {@code player} has a Mole from the motor pool that has neither been fuelled nor stood in the lit town.
+     */
+    public static boolean neverFuelled(ServerPlayer player) {
+        return Versioned.readable(player, OWED)
+                .map(spare -> spare.owed() && !spare.fuelled())
+                .orElse(false);
     }
 
     static void owe(ServerPlayer player) {
         if (Versioned.readable(player, OWED).isPresent()) {
-            player.setAttached(OWED, Versioned.of(new Owed(true)));
+            player.setAttached(OWED, Versioned.of(new Owed(true, false)));
         }
     }
 
@@ -77,17 +84,20 @@ public final class SpareFuel {
      */
     // test-seam: tests hand it over within the tick of their swapped-in records
     public static void hand(MinecraftServer server, ServerPlayer player) {
-        if (!onTheRoad(player)) {
+        Optional<Owed> spare = Versioned.readable(player, OWED).filter(Owed::owed);
+        if (spare.isEmpty()) {
             return;
         }
         Optional<PodEntity> mole = HangarData.readable(server)
                 .flatMap(data -> data.slotOf(player.getUUID()))
-                .flatMap(slot -> Hangar.podOf(server, slot.pod()))
-                .filter(pod -> inLitTown(server, pod));
-        if (mole.isEmpty()) {
+                .flatMap(slot -> Hangar.podOf(server, slot.pod()));
+        if (mole.isPresent() && !spare.get().fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
+            player.setAttached(OWED, Versioned.of(new Owed(true, true)));
+        }
+        if (mole.filter(pod -> inLitTown(server, pod)).isEmpty()) {
             return;
         }
-        player.setAttached(OWED, Versioned.of(new Owed(false)));
+        player.setAttached(OWED, Versioned.of(new Owed(false, false)));
         if (PodFuelSlot.isReadable(mole.get())
                 && PodFuelSlot.container(mole.get()).isEmpty()) {
             MoleIssue.stockSpareFuel(mole.get(), player);

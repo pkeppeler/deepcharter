@@ -8,9 +8,7 @@ package io.github.pkeppeler.deepcharter.colony;
  * @param lampsBehind and this many behind, so the lamp they stand under is never dark
  * @param lampsAside  a player this many blocks or less to either side of the road is walking it
  * @param veinReach   the vein is filled for a new player who comes within this many blocks of the shaft
- * @param fuelCans    the biofuel a player takes from the hauler, once: at 3 L each, most of a Mole's 10 L tank
  */
-public record HaulRoadTuning(
-        int lampTicks, int lampsAhead, int lampsBehind, int lampsAside, int veinReach, int fuelCans) {
-    public static final HaulRoadTuning DEFAULT = new HaulRoadTuning(8, 48, 8, 24, 24, 3);
+public record HaulRoadTuning(int lampTicks, int lampsAhead, int lampsBehind, int lampsAside, int veinReach) {
+    public static final HaulRoadTuning DEFAULT = new HaulRoadTuning(8, 48, 8, 24, 24);
 }

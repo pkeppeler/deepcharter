@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
+import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.KeyMapping;
@@ -51,6 +52,7 @@ public class ArrivalScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
+        HaulRoadPins.built = true;
         try (TestSingleplayerContext singleplayer = context.worldBuilder()
                 .setUseConsistentSettings(false)
                 .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
@@ -81,6 +83,8 @@ public class ArrivalScenario extends EvidenceScenario {
                 throw new AssertionError("the town is still dark at the end of the recording");
             }
             screenshot(context, "town-lit");
+        } finally {
+            HaulRoadPins.built = false;
         }
     }
 
@@ -121,11 +125,9 @@ public class ArrivalScenario extends EvidenceScenario {
         context.getInput().lookAt(bay.above());
         watch(context, 20);
         screenshot(context, "motor-pool");
-        hold(context, FuelRegistry.BIOFUEL);
-        for (int press = 0; press < 3; press++) {
-            rightClick(context, mole);
-            watch(context, 6);
-        }
+        hold(context, FuelRegistry.FUEL_CAN);
+        rightClick(context, mole);
+        watch(context, 10);
         context.runOnClient(
                 client -> ClientSession.player(client).getInventory().setSelectedSlot(emptyHotbarSlot(client)));
         rightClick(context, mole);

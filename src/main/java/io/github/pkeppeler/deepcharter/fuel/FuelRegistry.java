@@ -14,12 +14,18 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
-/** Registers biofuel and the reserve tank. The pump itself is a terminal, registered by the terminal feature. */
+/**
+ * Registers biofuel, the reserve tank and the fuel can. The pump itself is a terminal, registered by the terminal
+ * feature.
+ */
 public final class FuelRegistry {
     /** Fuel: its litres are in {@code data/deepcharter/pod_fuel/biofuel.json} and it is in the {@code pod_fuel} tag. */
     public static final Item BIOFUEL = item("biofuel", FuelTuning.DEFAULT.solidStack());
     /** Used on a pod, it fits a {@link ReserveTank}. */
     public static final Item RESERVE_TANK = item("reserve_tank", 16);
+
+    /** The hauler's can ({@link FuelCan}). */
+    public static final Item FUEL_CAN = item("fuel_can", 1);
 
     private FuelRegistry() {}
 

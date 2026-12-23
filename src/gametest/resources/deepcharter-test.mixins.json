@@ -9,6 +9,7 @@
     "ChunkMapSaveMixin",
     "ChunkMapUnloadMixin",
     "ChunkTaskPriorityQueueAccess",
+    "ColonyRoadSkipMixin",
     "ForceSendProbeMixin",
     "GameTestBatchFactoryMixin",
     "GameTestHelperBoundsMixin",

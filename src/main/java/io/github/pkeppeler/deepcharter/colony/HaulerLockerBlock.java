@@ -26,9 +26,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The broken-down hauler's toolbox (#2200). Each player takes biofuel and a lantern from it once, however many came
- * before them, and the first takes the world's gate fuse too; a fuse lost after that is replaced by the box at the
- * breaker. {@link TextureProperties#ACTIVE} shows the fuse lying in it.
+ * The broken-down hauler's toolbox (#2200). Each player takes a fuel can and a lantern from it once, however many came
+ * before them. While the town has no power it also gives the gate fuse to anyone who carries none, as the box at the
+ * breaker does, so a fuse that is lost strands nobody. {@link TextureProperties#ACTIVE} shows the fuse lying in it,
+ * until someone opens it with the town's power on.
  */
 final class HaulerLockerBlock extends KitFacingBlock {
     HaulerLockerBlock(Properties properties, VoxelShape north) {
@@ -58,20 +59,24 @@ final class HaulerLockerBlock extends KitFacingBlock {
             say(player, TerminalRefusal.STATE_UNREADABLE.translationKey(), DeepSound.UI_ERROR);
             return;
         }
-        if (data.get().supplied(player.getUUID())) {
-            if (refill(player)) {
-                say(player, "message.deepcharter.haul_road.refilled", DeepSound.UI_CONFIRM);
-                return;
-            }
+        if (power.powered()) {
+            player.level().setBlock(pos, state.setValue(TextureProperties.ACTIVE, false), Block.UPDATE_CLIENTS);
+        }
+        if (data.get().supplied(player.getUUID()) && refill(player)) {
+            say(player, "message.deepcharter.haul_road.refilled", DeepSound.UI_CONFIRM);
+            return;
+        }
+        boolean supplies = !data.get().supplied(player.getUUID());
+        boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
+        if (!supplies && !fuse) {
             say(player, "message.deepcharter.haul_road.already", DeepSound.UI_ERROR);
             return;
         }
         List<ItemStack> share = new ArrayList<>();
-        share.add(new ItemStack(FuelRegistry.BIOFUEL, HaulRoadTuning.DEFAULT.fuelCans()));
-        share.add(new ItemStack(Items.LANTERN));
-        boolean fuse = !data.get().fuseGone()
-                && !power.powered()
-                && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
+        if (supplies) {
+            share.add(new ItemStack(FuelRegistry.FUEL_CAN));
+            share.add(new ItemStack(Items.LANTERN));
+        }
         if (fuse) {
             share.add(new ItemStack(TownFuse.ITEM));
         }
@@ -80,25 +85,22 @@ final class HaulerLockerBlock extends KitFacingBlock {
             return;
         }
         share.forEach(player.getInventory()::add);
-        data.get().supply(player.getUUID(), fuse);
-        // The fuse leaves the box with whoever took it, and it looks empty to the next.
-        if (data.get().fuseGone()) {
-            player.level().setBlock(pos, state.setValue(TextureProperties.ACTIVE, false), Block.UPDATE_CLIENTS);
+        String line = "message.deepcharter.haul_road.took_fuse";
+        if (supplies) {
+            data.get().supply(player.getUUID());
+            line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
         }
-        say(
-                player,
-                fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse",
-                DeepSound.UI_CONFIRM);
+        say(player, line, DeepSound.UI_CONFIRM);
     }
 
     /**
-     * The way back from lost fuel (#2201): while a player's Mole from the motor pool has not reached the lit town, one
-     * who carries no biofuel takes it again, since a nearly dry Mole and no money would otherwise end the road there.
+     * The way back from a lost can (#2201): while a player's Mole from the motor pool has never been fuelled, one who
+     * carries no can is given another, since a nearly dry Mole and no money would otherwise end the road there.
      */
     private static boolean refill(ServerPlayer player) {
-        return SpareFuel.onTheRoad(player)
-                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.BIOFUEL))
-                && player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, HaulRoadTuning.DEFAULT.fuelCans()));
+        return SpareFuel.neverFuelled(player)
+                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
+                && player.getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
     }
 
     private static int freeSlots(Inventory inventory) {
@@ -110,7 +112,8 @@ final class HaulerLockerBlock extends KitFacingBlock {
     private static void say(ServerPlayer player, String key, DeepSound sound) {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.haul_road.already
         // action-bar: message.deepcharter.haul_road.pack_full message.deepcharter.haul_road.supplied
-        // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.refilled
+        // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.took_fuse
+        // action-bar: message.deepcharter.haul_road.refilled
         player.sendOverlayMessage(Component.translatable(key));
         SoundPackets.playTo(player, sound);
     }

@@ -1,7 +1,8 @@
 {
-  "color": "#FF040203",
+  "color": "#E6080405",
   "litColor": "#FFE89A3C",
-  "scale": 2.4,
+  "scale": 2.2,
+  "full": 750,
   "from": 150,
   "drawAt": 120,
   "rects": [

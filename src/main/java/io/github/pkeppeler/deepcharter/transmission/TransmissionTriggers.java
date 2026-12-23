@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -36,6 +37,9 @@ public final class TransmissionTriggers {
     /** The welcome of a charter founded in a town that has its fuse already: it asks for none (#2218). */
     private static final Identifier FOUNDED_LIT = id("t01_lit");
 
+    /** The welcome at the Haul Road's head (#2201): the way to town, not the way to the fuse box. */
+    private static final Identifier FOUNDED_ROAD = id("t01_road");
+
     private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
@@ -54,7 +58,8 @@ public final class TransmissionTriggers {
             Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
             return;
         }
-        Transmissions.fire(server, data, charter.id(), FOUNDED);
+        // A dark town's own terminal is dead in a world with a road, so this charter signed on at its head.
+        Transmissions.fire(server, data, charter.id(), HaulRoad.of(server).isPresent() ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
 

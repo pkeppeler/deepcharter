@@ -9,6 +9,14 @@
 			}
 		},
 		{
+			"id": "deepcharter:t01_road",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "event"
+			}
+		},
+		{
 			"id": "deepcharter:t01_lit",
 			"sender": "personnel",
 			"framing": "live",

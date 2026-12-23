@@ -50,6 +50,8 @@
   "screen.deepcharter.transmission_log.rows": "%s-%s OF %s - SCROLL",
   "screen.deepcharter.transmission_log.title": "Comms log",
   "screen.deepcharter.transmission_log.title_charter": "Comms log — %s",
+  "deepcharter.transmission.t01_road.body": "Welcome to H. Colom & Co., [CHARTER]! Follow the lamps to town. Take what the hauler holds. Your Mole is at the motor pool.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01_road.when": "On founding the charter at the road head",
   "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01_lit.when": "On founding the charter"
 }

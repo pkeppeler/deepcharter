@@ -54,5 +54,5 @@ public record ColonyTuning(
         int roadCutMeet,
         int haulRoadBank) {
     public static final ColonyTuning DEFAULT = new ColonyTuning(
-            80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16, 320, 32, 8, 24);
+            80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16, 320, 32, 8, 12);
 }

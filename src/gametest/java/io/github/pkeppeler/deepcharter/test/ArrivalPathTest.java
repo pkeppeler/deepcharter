@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
-import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
@@ -204,18 +203,18 @@ public class ArrivalPathTest {
                         road.hauler().facing().getOpposite().toYRot(),
                         0f);
         path.seconds += walk(road.terminal().pos(), box);
-        // A fresh record: the gate fuse goes to the first in a world, and this is that player.
+        // The gate fuse is in the toolbox only while the town is dark.
         WorldData.with(
                 server(helper),
-                HaulRoadData.TYPE,
-                HaulRoadData.TYPE.constructor().get(),
+                TownPower.TYPE,
+                new TownPower(),
                 () -> level.getBlockState(box)
                         .useWithoutItem(
                                 level, player, new BlockHitResult(Vec3.atCenterOf(box), Direction.UP, box, false)));
         expect(
                 helper,
-                count(player, FuelRegistry.BIOFUEL) == 3 && count(player, TownFuse.ITEM) == 1,
-                "one click gives the fuel and the gate fuse, the pack holds %s",
+                count(player, FuelRegistry.FUEL_CAN) == 1 && count(player, TownFuse.ITEM) == 1,
+                "one click gives the can and the gate fuse, the pack holds %s",
                 player.getInventory().getNonEquipmentItems());
         path.act(1);
         mark(helper, path, "the hauler", HAULER_BY);
@@ -249,21 +248,19 @@ public class ArrivalPathTest {
     private static void fuelAndBoard(GameTestHelper helper, ServerLevel level, HaulRoad road, Path path) {
         ServerPlayer player = path.mock().player();
         PodEntity pod = path.pod();
-        ItemStack fuel = player.getInventory().getNonEquipmentItems().stream()
-                .filter(stack -> stack.is(FuelRegistry.BIOFUEL))
+        ItemStack can = player.getInventory().getNonEquipmentItems().stream()
+                .filter(stack -> stack.is(FuelRegistry.FUEL_CAN))
                 .findFirst()
-                .orElseThrow(() -> failure(helper, "no biofuel in the pack"));
-        player.setItemInHand(InteractionHand.MAIN_HAND, fuel.copy());
-        fuel.setCount(0);
-        for (int press = 0; press < 3; press++) {
-            UseEntityCallback.EVENT
-                    .invoker()
-                    .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
-        }
-        expect(helper, player.getMainHandItem().isEmpty(), "three presses pour the hauler's fuel");
-        expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's fuel", litres(pod));
+                .orElseThrow(() -> failure(helper, "no fuel can in the pack"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, can.copy());
+        can.setCount(0);
+        UseEntityCallback.EVENT
+                .invoker()
+                .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
+        expect(helper, player.getMainHandItem().isEmpty(), "one press pours the hauler's can");
+        expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's can", litres(pod));
         expect(helper, player.startRiding(pod), "the player boards their Mole");
-        path.act(4);
+        path.act(2);
         // Over the lip of the old shaft: the pod takes the two by two at the pit's west corner.
         BlockPos shaft = road.shaft();
         pod.snapTo(shaft.getX() + 1.0, shaft.getY(), shaft.getZ() + 1.0, -90f, 0f);
