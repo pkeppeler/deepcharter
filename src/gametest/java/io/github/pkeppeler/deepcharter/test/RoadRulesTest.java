@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
@@ -19,6 +20,8 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -265,9 +268,17 @@ public class RoadRulesTest {
                     Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
             pod.setPos(pad);
             SpareFuel.hand(server(helper), mock.player());
-            expectLine(helper, mock.player(), "fuse.take");
+            expectLine(helper, mock.player(), "road.out_to_take");
             mock.player().getInventory().add(new ItemStack(TownFuse.ITEM));
-            expectLine(helper, mock.player(), "back_online.power_town");
+            expectLine(helper, mock.player(), "road.out_to_fit");
+            // Lit, and the Mole just short of the pad: onto it, not on to the east.
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                pod.setPos(pad.add(-(ColonyTuning.DEFAULT.padSize() / 2.0 + 8), 0, 0));
+                expectLine(helper, mock.player(), "road.onto_pad");
+                pod.setPos(pad.add(-400, 0, 0));
+                expectLine(helper, mock.player(), "road.drive");
+                pod.setPos(pad);
+            });
             mock.player().stopRiding();
             pod.discard();
             return mock::leave;
@@ -312,6 +323,28 @@ public class RoadRulesTest {
                         "a lit town ends the road, got %s",
                         line);
             });
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
+    /** Ore aboard that does not pay yet names both figures, over the shaft and in the pit. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void aShortHaulIsToldHowMuchMoreToDig(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            HaulRoad road = road(helper);
+            MockPlayer mock = member(helper, "short-haul");
+            PodEntity pod = issue(helper, mock);
+            pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            expect(helper, mock.player().startRiding(pod), "boards the Mole");
+            Vec3 shaft = Vec3.atBottomCenterOf(road.shaft());
+            pod.setPos(shaft);
+            expectLine(helper, mock.player(), "road.drill");
+            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            expectLine(helper, mock.player(), "road.dig_more");
+            pod.setPos(shaft.add(0, -4, 0));
+            expectLine(helper, mock.player(), "road.dig_more");
+            mock.player().stopRiding();
             pod.discard();
             return mock::leave;
         });

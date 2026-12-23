@@ -11,7 +11,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -34,7 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -42,7 +40,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -80,32 +77,6 @@ public class FirstDiveTest {
 
     @GameTest(environment = "deepcharter-test:first_dive", maxTicks = MAX_TICKS)
     public void aNewlyIssuedMoleReachesLayerOneAndComesHomeOnWhatItWasIssued(GameTestHelper helper) {
-        dive(helper, false, (player, pod) -> waste(pod));
-    }
-
-    /**
-     * The first dive of a crew that walked the Haul Road (#2201): hull mended, tank filled at the pump, the fuel slot
-     * empty, and the spare handed over in town in the pilot's pack. The pilot puts one biofuel in at each low-fuel
-     * tone. The same allowance for looking about and the same floor as the hangar's dive.
-     */
-    @GameTest(environment = "deepcharter-test:first_dive_road", maxTicks = MAX_TICKS)
-    public void aMoleFromTheRoadReachesLayerOneAndComesHomeAsAHangarMoleDoes(GameTestHelper helper) {
-        dive(helper, true, (player, pod) -> {
-            PodFuelSlot.container(pod).clearContent();
-            player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, HangarTuning.DEFAULT.spareBiofuel()));
-            waste(pod);
-        });
-    }
-
-    private static void waste(PodEntity pod) {
-        pod.setFuel(pod.fuel()
-                - WASTED_LITRES
-                        / PodStats.of(pod).tankLitres()
-                        * PodTuning.DEFAULT.shell().fullFuel());
-    }
-
-    /** Flies the dive with a newly issued Mole, fuelled as {@code fuel} leaves it. */
-    private void dive(GameTestHelper helper, boolean feedFromPack, BiConsumer<ServerPlayer, PodEntity> fuel) {
         ServerLevel sample = Objects.requireNonNull(server(helper).getLevel(SAMPLE), "the campaign sample level");
         TripPilot[] script = new TripPilot[1];
         PodEntity[] flown = new PodEntity[1];
@@ -125,23 +96,28 @@ public class FirstDiveTest {
                 stand(helper, mock, hangarAnchor(helper));
                 expect(helper, MoleIssue.issue(server(helper), mock.player()), "a new hire in town is issued a Mole");
                 PodEntity issued = madeSince(helper, before).getFirst();
-                ItemStack spare = PodFuelSlot.container(issued).getItem(0);
+                int packed = mock.player().getInventory().countItem(FuelRegistry.BIOFUEL);
                 expect(
                         helper,
-                        spare.is(FuelRegistry.BIOFUEL) && spare.getCount() == ISSUED_BIOFUEL,
-                        "the first issued Mole carries %s biofuel, it carries %s",
+                        packed == ISSUED_BIOFUEL
+                                && PodFuelSlot.container(issued).isEmpty(),
+                        "the first issue puts %s biofuel in the pack and none in the slot, the pack holds %s",
                         ISSUED_BIOFUEL,
-                        spare);
-                fuel.accept(mock.player(), issued);
+                        packed);
                 mock.teleportTo(sample, YARD, -90f, 0f);
                 PodEntity pod = (PodEntity) Objects.requireNonNull(issued.teleport(new TeleportTransition(
                         sample, YARD, Vec3.ZERO, -90f, 0f, Relative.union(), TeleportTransition.DO_NOTHING)));
                 expect(helper, mock.player().startRiding(pod), "the pilot mounts the issued Mole");
+                pod.setFuel(pod.fuel()
+                        - WASTED_LITRES
+                                / PodStats.of(pod).tankLitres()
+                                * PodTuning.DEFAULT.shell().fullFuel());
                 pilot[0] = mock;
                 flown[0] = pod;
             });
         });
         int[] ticks = {0};
+        boolean[] wasLow = {false};
         int[] toLayer1 = {-1};
         boolean[] done = {false};
         TestTicks.each(helper, () -> {
@@ -155,18 +131,21 @@ public class FirstDiveTest {
                 putBackWhenDone(helper, sample);
                 script[0] = new TripPilot(pod, pilot[0], floor, floor, 2 * turnaround, List.of(turnaround));
             }
+            // At each low-fuel tone the pilot puts one biofuel in, as through the pod screen.
+            boolean low = PodFuel.isLow(pod.fuel());
+            if (low && !wasLow[0]) {
+                putOneIn(pod, pilot[0]);
+            }
+            wasLow[0] = low;
             if (toLayer1[0] < 0 && pod.getY() <= firstLayer1Block + 0.5) {
                 toLayer1[0] = ticks[0];
                 LOGGER.info(
                         "[first-dive] layer 1 after {} s, {} L left",
                         ticks[0] / (double) TICKS_PER_SECOND,
-                        litres(pod, script[0], pilot[0]));
+                        litres(pilot[0], script[0]));
             }
             ticks[0]++;
             if (!script[0].finished()) {
-                if (feedFromPack && PodFuel.isLow(pod.fuel())) {
-                    feedOneFromThePack(pod, pilot[0]);
-                }
                 script[0].step();
                 return;
             }
@@ -178,7 +157,7 @@ public class FirstDiveTest {
                         "the Mole did not come home: %s, %s blocks down, %s L left",
                         script[0].phase(),
                         script[0].blocksDown(),
-                        litres(pod, script[0], pilot[0]));
+                        litres(pilot[0], script[0]));
             }
             if (pod.getX() < YARD.x + 3) {
                 pilot[0].setInput(Inputs.FORWARD_JUMP);
@@ -189,9 +168,9 @@ public class FirstDiveTest {
                 return;
             }
             done[0] = true;
-            double left = litres(pod, script[0], pilot[0]);
+            double left = litres(pilot[0], script[0]);
             LOGGER.info(
-                    "[first-dive] landed after {} s at y {}: {} blocks down, fall {} L, climb {} L in {} s, {} L left in tank and slot",
+                    "[first-dive] landed after {} s at y {}: {} blocks down, fall {} L, climb {} L in {} s, {} L left in tank and pack",
                     ticks[0] / (double) TICKS_PER_SECOND,
                     pod.getY(),
                     turnaround,
@@ -275,19 +254,17 @@ public class FirstDiveTest {
                 }));
     }
 
-    /** Litres in the tank, waiting in the fuel slot and still in the pilot's pack. */
-    private static double litres(PodEntity pod, TripPilot script, MockPlayer pilot) {
-        int cans = PodFuelSlot.container(pod).getItem(0).getCount()
-                + pilot.player().getInventory().countItem(FuelRegistry.BIOFUEL);
-        return script.litres() + cans * BIOFUEL_LITRES;
+    /** One biofuel from the pilot's pack into the fuel slot, if there is one. */
+    private static void putOneIn(PodEntity pod, MockPlayer pilot) {
+        Inventory pack = pilot.player().getInventory();
+        int at = pack.findSlotMatchingItem(new ItemStack(FuelRegistry.BIOFUEL));
+        if (at >= 0) {
+            PodFuelSlot.container(pod).setItem(0, pack.removeItem(at, 1));
+        }
     }
 
-    /** As the pilot does at the low-fuel tone: one biofuel from the pack into the fuel slot, if it is empty. */
-    private static void feedOneFromThePack(PodEntity pod, MockPlayer pilot) {
-        Inventory pack = pilot.player().getInventory();
-        int slot = pack.findSlotMatchingItem(new ItemStack(FuelRegistry.BIOFUEL));
-        if (slot >= 0 && PodFuelSlot.container(pod).getItem(0).isEmpty()) {
-            PodFuelSlot.container(pod).setItem(0, pack.removeItem(slot, 1));
-        }
+    /** Litres in the tank and in the pilot's pack. */
+    private static double litres(MockPlayer pilot, TripPilot script) {
+        return script.litres() + pilot.player().getInventory().countItem(FuelRegistry.BIOFUEL) * BIOFUEL_LITRES;
     }
 }

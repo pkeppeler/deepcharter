@@ -168,6 +168,8 @@ public class ObjectiveLineTest {
                             helper, server, pilot, madeSince(helper, before).getLast(), charter);
                     sampleDone(server, charter);
                     scene.done("back_online/power_town", "meet_the_mole/board_mole");
+                    // Without the spare biofuel of a first issue: each case puts in the pack what it needs.
+                    pilot.player().getInventory().clearContent();
                     body.accept(scene);
                     pilot.player().stopRiding();
                     helper.succeed();

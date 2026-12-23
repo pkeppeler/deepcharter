@@ -501,6 +501,12 @@ public class RoadArrivalTest {
                     pod.position());
             expect(helper, pod.fuel() == PodTuning.DEFAULT.shell().fullFuel(), "full, holds %s", pod.fuel());
             expect(helper, pod.hull() == pod.maxHull(), "a hangar Mole is whole, hull %s", pod.hull());
+            expect(helper, PodFuelSlot.container(pod).isEmpty(), "nothing goes in the fuel slot by itself");
+            expect(
+                    helper,
+                    mock.player().getInventory().countItem(FuelRegistry.BIOFUEL) == HangarTuning.DEFAULT.spareBiofuel(),
+                    "the spare is in the pilot's pack, which holds %s",
+                    mock.player().getInventory().countItem(FuelRegistry.BIOFUEL));
         } finally {
             pod.discard();
             mock.leave();

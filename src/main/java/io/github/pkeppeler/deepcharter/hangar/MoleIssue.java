@@ -8,10 +8,10 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -27,8 +27,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -93,7 +95,11 @@ public final class MoleIssue {
     public static boolean issue(MinecraftServer server, ServerPlayer player) {
         Optional<HangarData> data = HangarData.readable(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        if (data.isEmpty() || charter.isEmpty() || !data.get().isDue(player.getUUID())) {
+        // A dead player's pack is not copied on respawn, so a Mole issued now would lose its spare fuel for good.
+        if (!player.isAlive()
+                || data.isEmpty()
+                || charter.isEmpty()
+                || !data.get().isDue(player.getUUID())) {
             return false;
         }
         Optional<HaulRoad> road = HaulRoad.of(server);
@@ -286,24 +292,48 @@ public final class MoleIssue {
         // Chat, not the action bar: the player may be anywhere and should still find it when they look.
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued", serial));
         if (first) {
-            stockSpareFuel(pod, owner);
+            giveSpareFuel(owner);
         }
         announce(server, charter, owner, pod);
         return Optional.empty();
     }
 
     /**
-     * A first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
-     * dive needs beyond a tank. A slot that is not empty, or cannot be read, is left alone.
+     * A first Mole comes with spare biofuel in its owner's pack (#2254), what a first dive needs beyond a tank: the
+     * player puts it in, so nothing refills the tank by itself. {@link SpareFuel} gives a road player theirs by this.
      */
-    private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
-        Container slot = PodFuelSlot.container(pod);
-        if (!PodFuelSlot.isReadable(pod) || !slot.isEmpty()) {
-            return;
-        }
+    static void giveSpareFuel(ServerPlayer owner) {
         int count = HangarTuning.DEFAULT.spareBiofuel();
-        slot.setItem(0, new ItemStack(FuelRegistry.BIOFUEL, count));
-        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count));
+        int dropped = giveBiofuel(owner, count);
+        Component key = Component.keybind("key.inventory");
+        owner.sendSystemMessage(
+                dropped == 0
+                        ? Component.translatable("deepcharter.hangar.spare_fuel", count, key)
+                        : Component.translatable("deepcharter.hangar.spare_fuel_dropped", count, dropped, key));
+    }
+
+    /**
+     * Gives {@code owner} {@code count} biofuel: in the pack's rows first, then the hotbar, so it is not in hand at a
+     * first boarding, where a click on the Mole with it feeds the tank instead. What does not fit drops at their feet
+     * and stays until it is picked up, as it is given only once. Returns how many dropped.
+     */
+    private static int giveBiofuel(ServerPlayer owner, int count) {
+        ItemStack fuel = new ItemStack(FuelRegistry.BIOFUEL, count);
+        int rows = Inventory.getSelectionSize();
+        for (int index = 0; index < Inventory.INVENTORY_SIZE && !fuel.isEmpty(); index++) {
+            int slot = (rows + index) % Inventory.INVENTORY_SIZE;
+            fuel = new Slot(owner.getInventory(), slot, 0, 0).safeInsert(fuel);
+        }
+        int dropped = fuel.getCount();
+        // Fuel the Company hands out is not explained to them as a load of their own, on the ground or in the pack.
+        OreEncumbrance.givenByTheCompany(owner, fuel);
+        if (dropped > 0) {
+            ItemEntity lying = owner.spawnAtLocation(owner.level(), fuel);
+            if (lying != null) {
+                lying.setUnlimitedLifetime();
+            }
+        }
+        return dropped;
     }
 
     /**

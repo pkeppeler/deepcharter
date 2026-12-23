@@ -312,10 +312,17 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             BlockPos shaft = road.shaft();
             boolean inPit = ridden.getY() < shaft.getY() - 1;
             if (!SpareFuel.pastTheShaft(player)) {
-                if (carried() < bill(ridden) && !veinEmpty(road)) {
-                    ObjectiveLine drill = inPit
-                            ? plain(key("road.drill", bound("key.sprint")))
-                            : atRoad(key("road.drill", bound("key.sprint")), shaft);
+                long carried = carried();
+                if (carried < bill(ridden) && !veinEmpty(road)) {
+                    // Once there is ore aboard, the two figures: the dig has counted, and is not yet enough.
+                    Component words = carried > 0
+                            ? key(
+                                    "road.dig_more",
+                                    Money.format(carried),
+                                    Money.format(bill(ridden)),
+                                    bound("key.sprint"))
+                            : key("road.drill", bound("key.sprint"));
+                    ObjectiveLine drill = inPit ? plain(words) : atRoad(words, shaft);
                     return verdict(ObjectiveState.ROAD_DRILL, Optional.of(drill));
                 }
                 if (inPit) {
@@ -328,7 +335,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         /** The drive home, and at a dark town's gate the fuse. */
         private ObjectiveLine toTown(PodEntity pod) {
             if (townLit()) {
-                return at(key("road.drive"), ObjectivePlace.ORE_PROCESSOR);
+                // Close by the pad but not on it is no longer a drive to the east.
+                return byThePad(pod)
+                        ? at(key("road.onto_pad"), ObjectivePlace.TOWN)
+                        : at(key("road.drive"), ObjectivePlace.ORE_PROCESSOR);
             }
             if (!inColony(pod)) {
                 return at(key("road.drive"), ObjectivePlace.BREAKER);
@@ -337,9 +347,22 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private ObjectiveLine fuse() {
-            return player.getInventory().contains(stack -> stack.is(TownFuse.ITEM))
-                    ? at(key("back_online.power_town", use()), ObjectivePlace.BREAKER)
-                    : at(key("fuse.take", use()), ObjectivePlace.FUSE_RACK);
+            boolean has = player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
+            ObjectivePlace place = has ? ObjectivePlace.BREAKER : ObjectivePlace.FUSE_RACK;
+            // A seat is not always within reach of the box or the breaker.
+            if (riding.isPresent()) {
+                return at(key(has ? "road.out_to_fit" : "road.out_to_take", bound("key.sneak")), place);
+            }
+            return at(key(has ? "back_online.power_town" : "fuse.take", use()), place);
+        }
+
+        /** Whether {@code pod} stands within {@value #HERE} blocks of the town's pad. */
+        private boolean byThePad(PodEntity pod) {
+            double reach = ColonyTuning.DEFAULT.padSize() / 2.0 + HERE;
+            return Colony.placed(server)
+                    .filter(colony -> Math.abs(pod.getX() - colony.center().getX()) <= reach
+                            && Math.abs(pod.getZ() - colony.center().getZ()) <= reach)
+                    .isPresent();
         }
 
         private boolean playerInColony() {
@@ -810,7 +833,6 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private Optional<GlobalPos> position(ObjectivePlace place) {
             return switch (place) {
-                // The nearest of the contract terminals: the town's, and the road head's (#2201).
                 // The road head's and, once lit, the town's: the nearer one.
                 case CONTRACT_TERMINAL -> nearest(contractTerminals());
                 case FUSE_RACK -> surface(TownLights.fuseRack(server));

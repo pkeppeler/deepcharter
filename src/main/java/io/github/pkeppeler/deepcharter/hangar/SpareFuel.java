@@ -9,8 +9,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
-import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
@@ -20,12 +18,10 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * What a player with a Mole from the motor pool is still owed (#2201, ADR 0213). When that Mole first stands on the pad
@@ -256,34 +252,12 @@ public final class SpareFuel {
             return;
         }
         set(player, now.settled());
-        handOver(player);
+        // In the pack, never in the tank or the slot: fuel is the player's to manage.
+        MoleIssue.giveSpareFuel(player);
     }
 
     private static void set(ServerPlayer player, Owed owed) {
         player.setAttached(OWED, Versioned.of(owed));
-    }
-
-    /**
-     * Into the pack, never into the tank or the slot: fuel is the player's to manage (user decision of 2026-12-23). The
-     * line says when and how to use it, and the hint about its weight waits until they pick some up themselves.
-     */
-    private static void handOver(ServerPlayer player) {
-        int count = HangarTuning.DEFAULT.spareBiofuel();
-        ItemStack stack = new ItemStack(FuelRegistry.BIOFUEL, count);
-        // The pack takes what it can; the rest drops at the player's feet.
-        player.getInventory().add(stack);
-        int left = stack.getCount();
-        OreEncumbrance.givenByTheCompany(player, stack);
-        Component key = Component.keybind("key.inventory");
-        if (left == 0) {
-            player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count, key));
-            return;
-        }
-        player.spawnAtLocation(player.level(), stack);
-        player.sendSystemMessage(
-                left == count
-                        ? Component.translatable("deepcharter.hangar.spare_fuel_at_feet", left, key)
-                        : Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left, key));
     }
 
     private static boolean inLitTown(MinecraftServer server, Entity at) {

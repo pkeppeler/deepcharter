@@ -35,6 +35,9 @@ public class ArrivalVeinScenario extends EvidenceScenario {
             HaulRoad road = shots.road();
             PodEntity mole = boardedInTheBay(context, singleplayer, shots, road);
             long began = shots.gameTime();
+            // As a player who climbs in does: looking out of the front, not at the back of the cab.
+            context.runOnClient(client -> ClientSession.player(client).setYRot(mole.getYRot()));
+            context.getInput().lookAt(road.roadHead().pos().above(2));
             shots.watch(8);
             screenshot(context, "in-the-bay");
             drill(context, singleplayer, shots, road, mole);

@@ -15,9 +15,9 @@ import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -757,7 +757,7 @@ public final class HangarTerminal {
         if (onDebt) {
             buyOnDebt(server, player, charter, cost.money(), "restore");
             // A player with nothing must be able to earn again: a Mole leaves the console with a full tank (#2196).
-            wreck.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            PodFuel.fillTank(wreck);
         } else {
             Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), cost.money());
             if (refusal.isPresent()) {

@@ -273,7 +273,8 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         }
         entityData.set(PodData.HULL, hull);
         setFuel(required(input, FUEL_KEY, Codec.FLOAT));
-        setStranded(required(input, STRANDED_KEY, Codec.BOOL));
+        // A pod saved with fuel and the mark was stuck (#2280): it loads free.
+        setStranded(required(input, STRANDED_KEY, Codec.BOOL) && !(fuel() > 0f));
         // Flying, drilling and the drill direction are transient: a loaded pod starts idle.
         setFlying(false);
         setStraining(false);

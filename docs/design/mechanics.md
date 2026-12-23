@@ -4106,7 +4106,9 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. A motor pool Mole has none in the slot; four go into its owner's pack in town (ADR 0213). Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. They go in the pack's rows before the hotbar, so the fuel is not in hand at the first boarding, and a dead player is issued nothing until they respawn. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none. A Mole from the Haul Road's motor pool is issued nearly dry, and its four come when it first stands in the lit town (ADR 0213).
+
+**The low tank with fuel in hand.** While the tank is low, or the pod is stranded, and the rider's own pack holds pod fuel, the pod's readout shows one warning line with the inventory key: "LOW FUEL: LAND, the key, FUEL SLOT", or "NO FUEL: the key, FUEL SLOT". It is where the pilot looks: a chat line fades while the drill key is held. The pod screen's fuel gauge says FUEL. Opening that screen releases the rotor key, so a pod in flight falls: the low-fuel line and the issue line say to land first.
 
 **The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
@@ -4116,7 +4118,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 |---|---|
 | First press of the drill to layer 1 | 214 s |
 | 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 275 s |
-| Left in tank and slot on landing | 3.3 L (with three biofuel, 0.3 L) |
+| Left in tank and pack on landing, one biofuel put in at each low-fuel tone | 3.3 L (with three biofuel, 0.3 L) |
 | Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
 
 **Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
