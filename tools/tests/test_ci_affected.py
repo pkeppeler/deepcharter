@@ -521,10 +521,6 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
 
     # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0122.
     ALLOWED: dict[str, str] = {
-        "src/client/java/io/github/pkeppeler/deepcharter/client/scanner/ExploredPicture.java": (
-            "the texture's id is set in a constructor that only ExploredViewScreen's own calls, and ExploredViewClientTest opens that"
-            " screen by its key"
-        ),
         "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
         "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
         "src/main/java/io/github/pkeppeler/deepcharter/layer/DrillTier.java": (

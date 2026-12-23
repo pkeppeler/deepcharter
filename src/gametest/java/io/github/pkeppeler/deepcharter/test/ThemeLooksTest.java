@@ -247,7 +247,7 @@ public class ThemeLooksTest {
                                 0xFFF4E8F0,
                                 0xFFC06CE0,
                                 0xFF4A6CFF,
-                                0x70000000,
+                                0x48000000,
                                 0xC07CE0FF,
                                 0xA838F06E)),
                 ScannerLook.of(area("scanner", null)));

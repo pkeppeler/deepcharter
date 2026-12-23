@@ -725,7 +725,7 @@ final class ExploredPicture {
                 return cells.computeIfAbsent(0, any -> space(true));
             }
             boolean plain = blocks > 1 && of.kind().drawOrder() == ORE;
-            long tint = ScannerTint.quantise(RockTint.of(of.state(), y)) & 0xFFFFFFL;
+            long tint = ScannerTint.quantise(RockTint.of(of.state(), y)) & ((1L << 24) - 1);
             long key = (plain ? 1L << 62 : 0) | (long) number << 24 | tint;
             return cells.computeIfAbsent(
                     key,

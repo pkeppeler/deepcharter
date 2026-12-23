@@ -64,6 +64,9 @@ public final class ExploredViewScreen extends Screen {
     /** Fewer cubes than this is a map just begun: about what one tier 1 scan and a look round fill. */
     private static final int FEW_CUBES = 40;
 
+    /** How far a shaft's arrowheads point past its middle: clear of the crosshair's box and the pod. */
+    private static final int ARROW = 9;
+
     private static final int KEY_WIDTH = 5;
     private static final int KEY_HEIGHT = 48;
 
@@ -462,14 +465,17 @@ public final class ExploredViewScreen extends Screen {
                 graphics, font, look, new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height()));
         keepMarksClear(pane, labels, look);
         notice(pane, labels, look);
+        Map<Integer, Zone> zones = plane.isUpright() ? zoneLines(graphics, pane, look) : Map.of();
+        if (!plane.isUpright()) {
+            shafts(graphics, pane, picture, labels, look);
+        }
         scanMark(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
             ruler(graphics, pane, labels, look);
-            zones(graphics, pane, labels, look);
+            zoneNames(pane, zones, labels, look);
             distances(pane, picture, labels);
         } else {
-            shafts(graphics, pane, picture, labels, look);
             compass(graphics, pane, labels, look);
         }
         if (features.fromAbove()) {
@@ -625,12 +631,12 @@ public final class ExploredViewScreen extends Screen {
             int x = pane.left() + shaft.x() / guiScale();
             int y = pane.top() + shaft.y() / guiScale();
             if (shaft.up()) {
-                arrow(graphics, x, y - 4, 1, look);
+                arrow(graphics, x, y - ARROW, 1, look);
             }
             if (shaft.down()) {
-                arrow(graphics, x, y + 4, -1, look);
+                arrow(graphics, x, y + ARROW, -1, look);
             }
-            labels.keepClear(new ScreenRectangle(x - 3, y - 5, 7, 11));
+            labels.keepClear(new ScreenRectangle(x - 3, y - ARROW, 7, 2 * ARROW + 1));
         }
     }
 
@@ -672,11 +678,10 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * A line at the top of each zone the player has been in, and its name under it: at the right edge, or beside the
-     * ruler when the right is taken. A small view has no room beside its shaft and shows the line alone. A deeper zone
-     * has neither: the map says nothing of what is unexplored.
+     * A line at the top of each zone the player has been in, and those zones by the row of the line. A deeper zone has
+     * none: the map says nothing of what is unexplored.
      */
-    private void zones(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
+    private Map<Integer, Zone> zoneLines(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
         double perBlock = scale().pixelsABlock() / guiScale();
         int first = (int) Math.floor(down(pane.plane()) - pane.height() / 2.0 / perBlock);
         int last = (int) Math.ceil(down(pane.plane()) + pane.height() / 2.0 / perBlock);
@@ -694,6 +699,14 @@ public final class ExploredViewScreen extends Screen {
             }
             before = zone;
         }
+        return tops;
+    }
+
+    /**
+     * Each zone's name under its line: at the right edge, or beside the ruler when the right is taken. A small view has
+     * no room beside its shaft and shows the lines alone.
+     */
+    private void zoneNames(Pane pane, Map<Integer, Zone> tops, MapLabels labels, ScannerLook look) {
         int next = Integer.MAX_VALUE;
         for (int py : tops.keySet().stream().sorted(Comparator.reverseOrder()).toList()) {
             // Zoomed far out a zone is lower than its name, which would lie on the next one.

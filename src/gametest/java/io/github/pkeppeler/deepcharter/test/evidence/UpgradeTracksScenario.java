@@ -26,9 +26,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Evidence scenario "upgrade-tracks" (#1440): the upgrade terminal with some tracks fitted and some not. The Mole has a
  * drill unit fitted (tier 1) and a bought tier 2 hull; its engine is stock, and it has no scanner and no spoil
- * hopper. The pilot opens the terminal and picks each of those tracks in turn; one still of each ({@code track-<id>}).
- * It clicks only the track buttons, whose labels did not change, so the same scenario records the screen before and
- * after the change.
+ * hopper, nor any map part, so the two map parts over the first are refused. The pilot opens the terminal and picks
+ * each of those tracks in turn; one still of each ({@code track-<id>}). It clicks only the track buttons, whose
+ * labels did not change, so the same scenario records the screen before and after the change.
  */
 public class UpgradeTracksScenario extends EvidenceScenario {
     private static final List<ComponentTrack> SHOWN = List.of(
@@ -36,7 +36,10 @@ public class UpgradeTracksScenario extends EvidenceScenario {
             ComponentTrack.HULL,
             ComponentTrack.ENGINE,
             ComponentTrack.SCANNER,
-            ComponentTrack.SPOIL_HOPPER);
+            ComponentTrack.SPOIL_HOPPER,
+            ComponentTrack.MAP_MEMORY,
+            ComponentTrack.MAP_ABOVE,
+            ComponentTrack.MAP_OUTLINES);
     private static final int SETTLE_TICKS = 10;
 
     @Override

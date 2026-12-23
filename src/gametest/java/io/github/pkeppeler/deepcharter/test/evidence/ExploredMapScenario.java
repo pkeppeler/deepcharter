@@ -2,9 +2,12 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -20,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -248,6 +252,7 @@ public class ExploredMapScenario extends EvidenceScenario {
                             Leg.head(X, -110, Z)));
             context.waitTicks(20);
             pictures(context, cave, lava);
+            oneSideViewAndAFind(context, singleplayer.getServer());
         } finally {
             touring.set(Optional.empty());
         }
@@ -397,8 +402,8 @@ public class ExploredMapScenario extends EvidenceScenario {
     private void pictures(ClientGameTestContext context, BlockPos cave, BlockPos lava) {
         context.getInput().resizeWindow(1280, 720);
         context.waitTicks(5);
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the explored map open", client -> client.gui.screen() instanceof ExploredViewScreen);
+        openMap(context);
+        shot(context, "00-loading", 0, screen -> {});
         shot(context, "01-as-it-opens", 60, screen -> {});
         BlockPos middle = new BlockPos(X, -110, Z);
         shot(context, "02-west-east", 5, screen -> {
@@ -453,6 +458,67 @@ public class ExploredMapScenario extends EvidenceScenario {
             context.waitTick();
             frame(context);
         }
+        closeMap(context);
+    }
+
+    /** In a Prospector with a tier 3 scanner: the view with Map memory alone, then a named find under the pointer. */
+    private void oneSideViewAndAFind(ClientGameTestContext context, TestServerContext server) {
+        BlockPos find = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            if (!(player.getVehicle() instanceof PodEntity mole)) {
+                throw new AssertionError("the player left the pod");
+            }
+            PodEntity prospector = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
+            prospector.setPos(mole.position());
+            prospector.setYRot(Direction.EAST.toYRot());
+            prospector.setNoGravity(true);
+            prospector.setFuel(100f);
+            player.stopRiding();
+            mole.discard();
+            player.level().addFreshEntity(prospector); // arrived-ok: it takes the place of the pod the player rode
+            ScannerPods.fit(minecraftServer, player, prospector, 3);
+            ScannerPods.fit(minecraftServer, player, prospector, ComponentTrack.MAP_MEMORY, 1);
+            if (!player.startRiding(prospector)) {
+                throw new AssertionError("the player could not mount the Prospector");
+            }
+            BlockPos at = prospector.blockPosition().offset(6, -2, 0);
+            player.level()
+                    .setBlockAndUpdate(
+                            at, FindBlocks.of(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
+            return at;
+        });
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(40);
+        openMap(context);
+        shot(context, "13-map-memory-alone", 20, screen -> screen.zoomTo(6));
+        closeMap(context);
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            if (player.getVehicle() instanceof PodEntity pod) {
+                ScannerPods.fit(minecraftServer, player, pod, ComponentTrack.MAP_ABOVE, 1);
+            }
+        });
+        context.waitTicks(20);
+        openMap(context);
+        context.runOnClient(client -> {
+            ExploredViewScreen screen = screen(client.gui.screen());
+            screen.zoomTo(9);
+            screen.look(find.getX() + 0.5, find.getY() + 0.5, find.getZ() + 0.5);
+        });
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        int[] middle =
+                context.computeOnClient(client -> screen(client.gui.screen()).middle());
+        context.getInput().setCursorPos((middle[0] + 0.5) * scale, (middle[1] + 0.5) * scale);
+        shot(context, "14-a-find-under-the-pointer", 10, screen -> {});
+        closeMap(context);
+    }
+
+    private static void openMap(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the explored map open", client -> client.gui.screen() instanceof ExploredViewScreen);
+    }
+
+    private static void closeMap(ClientGameTestContext context) {
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the explored map closed", client -> client.gui.screen() == null);
     }

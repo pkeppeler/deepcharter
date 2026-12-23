@@ -2103,15 +2103,19 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 
-**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
+**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. In the dark a player makes out rock from space within 8 blocks, and an ore there is remembered as rock. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
 
 **Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
 
-**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `ExploredPictureClientTest` (what a drawing works out on a campaign's map), `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
-**The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
+**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `SCAN NOW`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. A view the scan does not lie in shows the line where it crosses. Inside the frame only the scan's own plane shows, one block thick, so a tunnel beside that plane is hidden there until the pod moves on.
+
+**A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
+
+**The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair, the scan's frame and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
 
 ## Crafted first-tier parts (#536, A)
 
