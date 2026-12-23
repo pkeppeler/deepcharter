@@ -183,8 +183,8 @@ public class FuseBoxTest {
     }
 
     /**
-     * Two Moles drill side by side, one into plain rock and one into a slab with a box in it, in layer 2, where no drill
-     * turns a fuse up. The box holds {@link #SECOND}'s fuse, which its pilot then has.
+     * Two Moles drill side by side, one into plain rock and one into a slab with a box in it, in layer 2, where no
+     * drill turns a fuse up. The box holds {@link #SECOND}'s fuse, which its pilot then has.
      */
     private static void boxInASlab(GameTestHelper helper, int x, Direction direction, Input input, String name) {
         ServerLevel level = TestLayers.level(helper, 2);

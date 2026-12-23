@@ -186,8 +186,8 @@ public final class FuseBox {
     }
 
     /**
-     * The drill has bored the box at {@code pos}, a cell of the slab: its fuse goes into {@code player}'s pack if it can.
-     * The caller breaks the box with the rest of the slab. A fuse that was not taken stays due.
+     * The drill has bored the box at {@code pos}, a cell of the slab: its fuse goes into {@code player}'s pack if it
+     * can. The caller breaks the box with the rest of the slab. A fuse that was not taken stays due.
      */
     static void drilledOut(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (!mayFind(player)) {
@@ -202,8 +202,8 @@ public final class FuseBox {
     }
 
     /**
-     * The fuse of the box at {@code pos}, in a wall, into {@code player}'s pack, and rock back where the box was, so the
-     * wall is whole. An empty box goes the same way and gives nothing. The box stays when the pack has no room.
+     * The fuse of the box at {@code pos}, in a wall, into {@code player}'s pack, and rock back where the box was, so
+     * the wall is whole. An empty box goes the same way and gives nothing. The box stays when the pack has no room.
      */
     static void take(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (!mayFind(player)) {
