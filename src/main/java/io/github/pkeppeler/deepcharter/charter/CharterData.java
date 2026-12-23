@@ -366,7 +366,8 @@ public final class CharterData extends SavedData {
     }
 
     /**
-     * Credits a sale of {@code amount}, which must be positive, to the debt and the account as {@link SaleSplit} divides it.
+     * Credits a sale of {@code amount}, which must be positive, to the debt and the account as {@link SaleSplit}
+     * divides it.
      */
     public Optional<CharterRefusal> sell(CharterId id, long amount) {
         if (amount <= 0) {

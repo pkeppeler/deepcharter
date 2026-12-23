@@ -16,8 +16,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * A phosphor-outlined button, as {@link io.github.pkeppeler.deepcharter.client.ui.CrtButton}, of two or three lines of
- * text: the first in the label's colour, the rest softened, except a sale's split, which is the label's colour too. Its message is what the narrator and GameTest's {@code
- * clickScreenButton} read, which may say less than the lines.
+ * text: the first in the label's colour, the rest softened, except a sale's split, which is the label's colour too. Its
+ * message is what the narrator and GameTest's {@code clickScreenButton} read, which may say less than the lines.
  */
 public class LinesButton extends Button implements PanelButton {
     /** Two lines fit in a button of the standard height. */

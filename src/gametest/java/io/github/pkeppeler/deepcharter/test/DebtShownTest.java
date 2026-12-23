@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -97,11 +96,8 @@ public class DebtShownTest {
                     .orElseThrow()
                     .id();
             BlockPos processor = helper.absolutePos(new BlockPos(2, 1, 2));
-            TerminalBlock.place(
-                    helper.getLevel(),
-                    processor,
-                    TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
-                    3);
+            helper.getLevel()
+                    .setBlock(processor, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
             Vec3 centre = Vec3.atCenterOf(processor);
             mock.teleportTo(
                     helper.getLevel(), new Vec3(centre.x + 2, centre.y - player.getEyeHeight(), centre.z), 0, 0);

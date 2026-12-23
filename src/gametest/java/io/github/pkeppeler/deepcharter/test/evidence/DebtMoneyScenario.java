@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -59,7 +60,10 @@ public class DebtMoneyScenario extends EvidenceScenario {
             });
             ClientWait.until(
                     context, "the money line", client -> AccountHud.text().isPresent());
-            context.runOnClient(client -> client.gui.toastManager().clear());
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.gui.toastManager().clear();
+            });
             still(context, "money-line-in-debt");
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
@@ -67,14 +71,16 @@ public class DebtMoneyScenario extends EvidenceScenario {
             OreProcessorScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
             typeOut(context, () -> screen.typewriter().done());
+            context.runOnClient(client -> client.gui.toastManager().clear());
             still(context, "processor-before-sale-in-debt");
             context.clickScreenButton("SELL ALL POD CARGO");
             ClientWait.until(
                     context,
                     "the screen saying how the sale divided",
-                    client -> screen.typewriter().text().startsWith("SOLD")
+                    client -> screen.typewriter().text().endsWith("OWED.")
                             && screen.typewriter().done(),
                     client -> screen.typewriter().text());
+            context.runOnClient(client -> client.gui.toastManager().clear());
             still(context, "processor-after-sale-in-debt");
             context.setScreen(() -> null);
         }

@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -159,8 +158,8 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
         context.clickScreenButton("SELL ALL CARRIED CARGO");
         long owed = DEBT - toDebt;
-        String result = "SOLD $" + Money.format(carried) + ": $" + Money.format(carried - toDebt) + " TO YOU, $"
-                + Money.format(toDebt) + " TO DEBT. $" + Money.format(owed) + " STILL OWED.";
+        String result = "$" + Money.format(carried - toDebt) + " TO YOU, $" + Money.format(toDebt) + " TO DEBT. $"
+                + Money.format(owed) + " STILL OWED.";
         ClientWait.until(
                 context,
                 "the screen saying how the sale divided",
@@ -205,8 +204,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 client -> splits(screen).stream().anyMatch(text -> text.endsWith(last) || text.endsWith(lastLong)),
                 client -> String.join(" / ", splits(screen)));
         context.clickScreenButton("SELL ALL CARRIED CARGO");
-        String cleared = "SOLD $" + Money.format(iron) + ": $" + Money.format(iron - 100)
-                + " TO YOU, $100 TO DEBT. DEBT CLEARED.";
+        String cleared = "$" + Money.format(iron - 100) + " TO YOU, $100 TO DEBT. DEBT CLEARED.";
         ClientWait.until(
                 context,
                 "the screen saying the debt is cleared",
@@ -295,11 +293,8 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), NAME).isEmpty(), "founding should succeed");
         BlockPos processor = player.blockPosition().relative(Direction.EAST, 2);
-        TerminalBlock.place(
-                server.overworld(),
-                processor,
-                TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
-                3);
+        server.overworld()
+                .setBlock(processor, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
         TownPowers.switchOn(server);
         for (int i = 0; i < LAWRENCIUM; i++) {
             player.getInventory().add(OreRegistry.stack(OreType.LAWRENCIUM));

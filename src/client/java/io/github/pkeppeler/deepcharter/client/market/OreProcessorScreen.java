@@ -216,13 +216,11 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 .map(split -> split.stillOwed() > 0
                         ? Component.translatable(
                                 "screen.deepcharter.processor.sold",
-                                Money.format(split.amount()),
                                 Money.format(split.toAccount()),
                                 Money.format(split.toDebt()),
                                 Money.format(split.stillOwed()))
                         : Component.translatable(
                                 "screen.deepcharter.processor.sold_cleared",
-                                Money.format(split.amount()),
                                 Money.format(split.toAccount()),
                                 Money.format(split.toDebt())));
     }
@@ -237,15 +235,23 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return List.of();
         }
         SaleSplit split = SaleSplit.of(total, owed);
-        String you = Money.format(split.toAccount());
-        String toDebt = Money.format(split.toDebt());
         return List.of(
-                Component.translatable("screen.deepcharter.processor.split_total", Money.format(total), you, toDebt)
+                Component.translatable(
+                                "screen.deepcharter.processor.split_total",
+                                Money.format(total),
+                                Money.format(split.toAccount()),
+                                Money.format(split.toDebt()))
                         .getString(),
                 Component.translatable(
-                                "screen.deepcharter.processor.split_total_short", Money.format(total), you, toDebt)
+                                "screen.deepcharter.processor.split_total_short",
+                                Money.format(total),
+                                Money.format(split.toAccount()),
+                                Money.format(split.toDebt()))
                         .getString(),
-                Component.translatable("screen.deepcharter.processor.split_short", you, toDebt)
+                Component.translatable(
+                                "screen.deepcharter.processor.split_short",
+                                Money.format(split.toAccount()),
+                                Money.format(split.toDebt()))
                         .getString());
     }
 
@@ -255,15 +261,19 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return Optional.empty();
         }
         SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
-        String you = Money.format(split.toAccount());
-        String toDebt = Money.format(split.toDebt());
-        String full = Component.translatable("screen.deepcharter.processor.split", you, toDebt)
+        String full = Component.translatable(
+                        "screen.deepcharter.processor.split",
+                        Money.format(split.toAccount()),
+                        Money.format(split.toDebt()))
                 .getString();
         int room = (showingOrders() ? BUTTON_WIDTH : leftWidth) - 2 * LABEL_PAD;
         return Optional.of(
                 CrtText.width(font, full) <= room
                         ? full
-                        : Component.translatable("screen.deepcharter.processor.split_short", you, toDebt)
+                        : Component.translatable(
+                                        "screen.deepcharter.processor.split_short",
+                                        Money.format(split.toAccount()),
+                                        Money.format(split.toDebt()))
                                 .getString());
     }
 
