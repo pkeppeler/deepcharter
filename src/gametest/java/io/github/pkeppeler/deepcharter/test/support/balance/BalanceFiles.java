@@ -5,7 +5,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -50,15 +52,34 @@ public final class BalanceFiles {
                 + " 'Balance change:' line of the PR.\n  " + shown + more);
     }
 
-    /** The lines only in {@code before} ({@code -}) and only in {@code now} ({@code +}), each in its own order. */
+    /**
+     * What changed, a fact at a time: its line in {@code before} ({@code -}) and then in {@code now} ({@code +}), in
+     * the order of {@code before}, with the facts that are new last.
+     */
     public static List<String> diff(List<String> before, List<String> now) {
+        Map<String, String> left = new LinkedHashMap<>();
+        now.forEach(line -> left.put(fact(line), line));
         List<String> changes = new ArrayList<>();
-        before.stream().filter(line -> !now.contains(line)).forEach(line -> changes.add("- " + line));
-        now.stream().filter(line -> !before.contains(line)).forEach(line -> changes.add("+ " + line));
+        for (String line : before) {
+            String after = left.remove(fact(line));
+            if (!line.equals(after)) {
+                changes.add("- " + line);
+                if (after != null) {
+                    changes.add("+ " + after);
+                }
+            }
+        }
+        left.values().forEach(line -> changes.add("+ " + line));
         if (changes.isEmpty() && !before.equals(now)) {
             changes.add("the lines are the same but their order or number is not");
         }
         return changes;
+    }
+
+    /** What a line is about: the words before its colon, or before its last word when it has none. */
+    private static String fact(String line) {
+        int end = line.indexOf(':');
+        return line.substring(0, end >= 0 ? end : Math.max(0, line.lastIndexOf(' ')));
     }
 
     private static void write(String name, List<String> lines) {

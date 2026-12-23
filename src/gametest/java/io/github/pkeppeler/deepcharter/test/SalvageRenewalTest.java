@@ -106,7 +106,8 @@ public class SalvageRenewalTest {
     }
 
     /**
-     * The press needs spoil, spoil needs the hopper, and the hopper is bought with the first dive's money: that dive itself cannot press a crate. The yard's crates are the start (ADR 0047), and the press is the long game.
+     * The press needs spoil, spoil needs the hopper, and the hopper is bought with the first dive's money: that dive
+     * itself cannot press a crate. The yard's crates are the start (ADR 0047), and the press is the long game.
      */
     @GameTest
     public void thePressNeedsTheHopperWhichTheFirstDivePaysFor(GameTestHelper helper) {

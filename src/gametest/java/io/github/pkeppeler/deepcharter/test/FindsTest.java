@@ -51,16 +51,17 @@ public class FindsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(FindsTest.class);
 
     /**
-     * What a find sells for, in dives of its layer, at least and at most (#1659). (A) They were "about one run" each when
-     * a run was a fraction of a dive (ADR 0222): the prices are unchanged, and are a quarter of a dive in layer 1, over
-     * half in layer 2 and a whole one in layer 3.
+     * What a find sells for, in dives of its layer, at least and at most (#1659). (A) They were "about one run" each
+     * when a run was a fraction of a dive (ADR 0222): the prices are unchanged, and are a quarter of a dive in layer
+     * 1, over half in layer 2 and a whole one in layer 3.
      */
     private static final Map<Integer, List<Double>> DIVE_SHARES =
             Map.of(1, List.of(0.2, 0.32), 2, List.of(0.46, 0.72), 3, List.of(0.76, 1.2));
 
     /**
-     * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer 1 from the surface, a
-     * Mole with tier 2 parts in layer 2 from the outpost, a Prospector with tier 3 parts in layer 3 from the outpost.
+     * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer
+     * 1 from the surface, a Mole with tier 2 parts in layer 2 from the outpost, a Prospector with tier 3 parts in
+     * layer 3 from the outpost.
      */
     static Run runAt(int layer) {
         return switch (layer) {
@@ -103,8 +104,8 @@ public class FindsTest {
 
     /**
      * A find sells for its share of a dive at its layer (#1659), at the terminal where that dive ends: the colony for
-     * layer 1's, an outpost at its share for layers 2 and 3, whose dives start and sell there. It weighs what the dearest sale ore its layer places does (Cicatrium
-     * apart), so it costs that much hold space.
+     * layer 1's, an outpost at its share for layers 2 and 3, whose dives start and sell there. It weighs what the
+     * dearest sale ore its layer places does (Cicatrium apart), so it costs that much hold space.
      */
     @GameTest
     public void aFindIsWorthItsShareOfADiveAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {

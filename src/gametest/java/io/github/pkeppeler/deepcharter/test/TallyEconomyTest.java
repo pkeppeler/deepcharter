@@ -16,9 +16,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for #917: what a Tally costs a dive ({@link Dives}). A Tally is a tax, not a run-ender: it takes one ore, once,
- * and only from a pilot who lets it. The timings it rests on are measured in {@link TallyTest} (the ticks to clamp, to the sample and to break);
- * here they meet the spawn rate and the run's net. No world is built; the numbers go in {@code docs/design/mechanics.md}.
+ * Server GameTests for #917: what a Tally costs a dive ({@link Dives}). A Tally is a tax, not a run-ender: it takes
+ * one ore, once, and only from a pilot who lets it. The timings it rests on are measured in {@link TallyTest} (the
+ * ticks to clamp, to the sample and to break); here they meet the spawn rate and the run's net. No world is built;
+ * the numbers go in {@code docs/design/mechanics.md}.
  */
 public class TallyEconomyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TallyEconomyTest.class);
@@ -26,7 +27,10 @@ public class TallyEconomyTest {
     private static final int TICKS_PER_SECOND = 20;
     /** (A) Minutes of a dive in layer 1 and in layer 2, down and back up: as the Retained's model counts them. */
     private static final double DIVE_MINUTES = 4;
-    /** (A) Share of a dive that a pod spends within the casing's zone, where a Tally is sent: the Conduit runs beside the colony and the first shafts. */
+    /**
+     * (A) Share of a dive that a pod spends within the casing's zone, where a Tally is sent: the Conduit runs
+     * beside the colony and the first shafts.
+     */
     private static final double ZONE_SHARE = 0.5;
     /** (A) Share of Tallies sent that keep their pod in sense for the whole trail: the pod moves, and a pilot can outrun one. */
     private static final double KEEP_SHARE = 0.6;
@@ -58,7 +62,10 @@ public class TallyEconomyTest {
         return value / zone.oreChance();
     }
 
-    /** Skims a dive meets in a layer whose check passes {@code chance}: a check every interval, in the zone, kept and unanswered. */
+    /**
+     * Skims a dive meets in a layer whose check passes {@code chance}: a check every interval, in the zone, kept
+     * and unanswered.
+     */
     private static double skimsPerDive(double chance) {
         double checks = DIVE_MINUTES * 60 * TICKS_PER_SECOND / TUNING.checkIntervalTicks();
         return checks * ZONE_SHARE * chance * KEEP_SHARE * UNANSWERED_SHARE;
@@ -94,8 +101,9 @@ public class TallyEconomyTest {
     }
 
     /**
-     * (A) Layer 1: the expected loss to Tallies, one ore at the mean ore of the zone, stays under 1.3 per cent of a stock Mole's net.
-     * Layer 2: a dive meets at least a tenth of a skim and at most one, and loses at most 8.6 per cent of a tier 2 Mole's net. Layer 2 sends more.
+     * (A) Layer 1: the expected loss to Tallies, one ore at the mean ore of the zone, stays under 1.3 per cent of a
+     * stock Mole's net. Layer 2: a dive meets at least a tenth of a skim and at most one, and loses at most 8.6 per
+     * cent of a tier 2 Mole's net. Layer 2 sends more.
      */
     @GameTest
     public void aTallyIsATaxInLayerOneAndTwoNotARunEnder(GameTestHelper helper) {
@@ -151,7 +159,10 @@ public class TallyEconomyTest {
         helper.succeed();
     }
 
-    /** A sample is the cheapest ore held, so the worst skim in a zone is its cheapest ore, a share of a dive's net that stays well under half. */
+    /**
+     * A sample is the cheapest ore held, so the worst skim in a zone is its cheapest ore, a share of a dive's
+     * net that stays well under half.
+     */
     @GameTest
     public void theWorstSkimIsTheCheapestOreOfTheZone(GameTestHelper helper) {
         Zone layerOne = Zone.load("topsoil_claims");

@@ -88,7 +88,10 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
-    /** Rules 1 and 3 of #2294, broken on purpose: each way a balance and its targets can disagree says which upgrade. */
+    /**
+     * Rules 1 and 3 of #2294, broken on purpose: each way a balance and its targets can disagree says which
+     * upgrade.
+     */
     @GameTest
     public void aBalanceOutsideItsTargetsNamesTheUpgradeTheTimeAndTheRange(GameTestHelper helper) {
         expectProblems(helper, List.of("drill 2: 30 to 45 min"), 30);
@@ -118,9 +121,9 @@ public class BalanceModelTest {
         expectProblems(
                 helper,
                 List.of("drill 2: 10 to 20 min", "drill 2: 30 to 45 min"),
-                40,
+                16,
                 "drill 2 has two targets",
-                "drill 2 is bought at 40");
+                "drill 2 is bought at 16 minutes, too early");
         expectProblems(helper, List.of("drill 2: 10 to 20 min", "drill 2 soon"), 16, "'drill 2 soon' is not a target");
         helper.succeed();
     }

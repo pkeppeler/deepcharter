@@ -36,10 +36,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for what prices must keep between themselves (#201), and for what is bought again and again as a share
- * of the dive it is used on ({@link Dives}). When a player can afford each part, suit tier and chassis is not here: the
- * progression model gives it in minutes, and {@code BalanceModelTest} holds it to {@code balance/targets.txt} (ADR 0222).
- * No world is built.
+ * Server GameTests for what prices must keep between themselves (#201), and for what is bought again and again as a
+ * share of the dive it is used on ({@link Dives}). When a player can afford each part, suit tier and chassis is not
+ * here: the progression model gives it in minutes, and {@code BalanceModelTest} holds it to {@code
+ * balance/targets.txt} (ADR 0222). No world is built.
  */
 public class EconomyAffordabilityTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(EconomyAffordabilityTest.class);
@@ -56,9 +56,9 @@ public class EconomyAffordabilityTest {
      */
     private static final int STRAIGHT_SHAFT_DIVES = 1;
     /**
-     * What each repair station item costs, in dives of the layer where it starts to matter: a stock Mole's first dive for
-     * layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) The bands are the ones that held the items to "runs",
-     * carried over to dives when the model changed (ADR 0222): no price moved.
+     * What each repair station item costs, in dives of the layer where it starts to matter: a stock Mole's first dive
+     * for layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) The bands are the ones that held the items to
+     * "runs", carried over to dives when the model changed (ADR 0222): no price moved.
      */
     private record Target(boolean layerTwo, double minDives, double maxDives) {}
 
@@ -105,8 +105,8 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The spoil hopper (#313) is the first lava counterplay. It carries a full bay and rack, which cut lift (W2): with no ore
-     * aboard the climb must come out as it does without them.
+     * The spoil hopper (#313) is the first lava counterplay. It carries a full bay and rack, which cut lift (W2):
+     * with no ore aboard the climb must come out as it does without them.
      */
     @GameTest
     public void aFullHopperBayDoesNotSlowTheClimb(GameTestHelper helper) {
@@ -304,7 +304,10 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
-    /** The ore in the outpost kit's recipe (four Bronzium, two Ironium) is worth less than one layer 2 dive, so a charter builds its outpost on the first one. */
+    /**
+     * The ore in the outpost kit's recipe (four Bronzium, two Ironium) is worth less than one layer 2 dive, so a
+     * charter builds its outpost on the first one.
+     */
     @GameTest
     public void theOutpostKitsOreCostsLessThanOneLayerTwoDive(GameTestHelper helper) {
         long ore = 4L * OreType.BRONZIUM.value() + 2L * OreType.IRONIUM.value();
@@ -549,10 +552,12 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each refused stretch of 2 rows the drill meets, less
-     * those that a charge already blasted: a charge clears {@code chargeDepth} rows, so after one the next {@code chargeDepth / 2 - 1} stretches cost nothing. The
-     * bore bot measured 5.0 a bore at 2 rows and 4.5 at 4 (#1458), against the 5.4 and 5.0 counted here, which reach the crust as no measured bore did. The whole
-     * shaft must cost one first dive at most: a shaft is a one-off the charter keeps, but a price that no dive could pay for would make the answer a joke.
+     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each
+     * refused stretch of 2 rows the drill meets, less those that a charge already blasted: a charge clears {@code
+     * chargeDepth} rows, so after one the next {@code chargeDepth / 2 - 1} stretches cost nothing. The bore bot
+     * measured 5.0 a bore at 2 rows and 4.5 at 4 (#1458), against the 5.4 and 5.0 counted here, which reach the crust
+     * as no measured bore did. The whole shaft must cost one first dive at most: a shaft is a one-off the charter
+     * keeps, but a price that no dive could pay for would make the answer a joke.
      */
     @GameTest
     public void aStraightLayerOneShaftCostsAtMostOneDiveInCharges(GameTestHelper helper) {

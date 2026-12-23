@@ -24,10 +24,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What the tether costs and how far it reaches, set against the game it is played in (#986). The cost is read from the progression model
- * ({@link Dives}, an expected value, so modelled) and the line against the hollows the layers' structures really carve
- * (their bounds from the generator, so measured). How long the winch takes over the whole line is measured in {@code TetherTest},
- * on a running server, because it needs a person and a pod.
+ * What the tether costs and how far it reaches, set against the game it is played in (#986). The cost is read from
+ * the progression model ({@link Dives}, an expected value, so modelled) and the line against the hollows the layers'
+ * structures really carve (their bounds from the generator, so measured). How long the winch takes over the whole
+ * line is measured in {@code TetherTest}, on a running server, because it needs a person and a pod.
  */
 public class TetherPacingTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TetherPacingTest.class);

@@ -40,10 +40,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Pacing of the bolt driver (#987): what a fight and a tunnel cost in bolts, and what those bolts cost against what a dive earns. The
- * shots a creature takes, and the spacing of roof bolts along a tunnel, are measured on the real driver, creature and cave-in. The
- * dollars are modelled: a bolt costs its pack's price over the pack, and a dive nets what the progression model ({@link Dives}) works out from the ore
- * tables and the pod's stats, which is the figure {@code EconomyAffordabilityTest} prices every item against.
+ * Pacing of the bolt driver (#987): what a fight and a tunnel cost in bolts, and what those bolts cost against what a
+ * dive earns. The shots a creature takes, and the spacing of roof bolts along a tunnel, are measured on the real
+ * driver, creature and cave-in. The dollars are modelled: a bolt costs its pack's price over the pack, and a dive
+ * nets what the progression model ({@link Dives}) works out from the ore tables and the pod's stats, which is the
+ * figure {@code EconomyAffordabilityTest} prices every item against.
  */
 public class BoltDriverPacingTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(BoltDriverPacingTest.class);
@@ -68,9 +69,15 @@ public class BoltDriverPacingTest {
     private static final int RETAINED_SHOTS_MIN = 2;
 
     private static final int RETAINED_SHOTS_MAX = 4;
-    /** Retained met in one dive of layer 2 for the cost bound: CREATURES section 4 has them common there, so this is generous. */
+    /**
+     * Retained met in one dive of layer 2 for the cost bound: CREATURES section 4 has them common there, so this
+     * is generous.
+     */
     private static final int RETAINED_PER_DIVE = 3;
-    /** Bolting 100 blocks of tunnel costs this share of a dive of layer 2, at least and at most: a real expense, never most of a dive. */
+    /**
+     * Bolting 100 blocks of tunnel costs this share of a dive of layer 2, at least and at most: a real expense,
+     * never most of a dive.
+     */
     private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.03;
 
     private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.23;

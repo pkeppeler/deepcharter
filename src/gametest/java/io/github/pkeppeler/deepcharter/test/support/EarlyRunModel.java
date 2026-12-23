@@ -43,10 +43,10 @@ import net.minecraft.world.level.block.Blocks;
  * <p>It says nothing of money. What a dive earns, and when a player can afford anything, is the progression model's
  * ({@code support.balance}, ADR 0222), which also reads the zones and the pod's fuel and climb from here.
  *
- * <p>A run is a vertical bore of {@code n} slabs from the bottom of an old shaft, and the climb back up. {@code n} is the
- * most slabs that a set share of the tank pays for ({@link #PRICING_RUN_TANK_SHARE}): much less than a dive. A layer 1 run
- * starts at the surface. A layer 2 run ({@link #layerTwoRun}) starts at the charter's outpost on the layer 1 floor (#320),
- * so it climbs only the slabs it bored. Its assumptions are the ones marked (A) below.
+ * <p>A run is a vertical bore of {@code n} slabs from the bottom of an old shaft, and the climb back up. {@code n} is
+ * the most slabs that a set share of the tank pays for ({@link #PRICING_RUN_TANK_SHARE}): much less than a dive. A
+ * layer 1 run starts at the surface. A layer 2 run ({@link #layerTwoRun}) starts at the charter's outpost on the
+ * layer 1 floor (#320), so it climbs only the slabs it bored. Its assumptions are the ones marked (A) below.
  */
 public final class EarlyRunModel {
     /** (A) The share of the expected ore that a player really gets: bore steps that miss a vein, a company rock to go round, a dead end. */
@@ -117,7 +117,10 @@ public final class EarlyRunModel {
         }
     }
 
-    /** One run: how deep it bores, the fuel it burns and the ore in its bore. What a dive earns is {@code balance.Dive}'s. */
+    /**
+     * One run: how deep it bores, the fuel it burns and the ore in its bore. What a dive earns is {@code
+     * balance.Dive}'s.
+     */
     public record Run(int slabs, double litres, double ores) {}
 
     /**

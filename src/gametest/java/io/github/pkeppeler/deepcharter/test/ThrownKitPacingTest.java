@@ -20,10 +20,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Pacing of the thrown kit (#985), held to bands. <b>Measured</b> from real runs: how far a throw goes, how long a flare burns, how long a decoy lasts,
- * how long a charge's fuse is, the prices (read from {@link Consumable}) and what a dive nets (read from {@link Dives}, the economy
- * test's own model). <b>Modelled</b>, stated in the code: the length of each fight ({@link Encounter}), how fast a person walks, and the Listeners'
- * patience. The numbers are logged as {@code [thrown-kit]} lines, which the PR quotes.
+ * Pacing of the thrown kit (#985), held to bands. <b>Measured</b> from real runs: how far a throw goes, how long a
+ * flare burns, how long a decoy lasts, how long a charge's fuse is, the prices (read from {@link Consumable}) and
+ * what a dive nets (read from {@link Dives}, the economy test's own model). <b>Modelled</b>, stated in the code: the
+ * length of each fight ({@link Encounter}), how fast a person walks, and the Listeners' patience. The numbers are
+ * logged as {@code [thrown-kit]} lines, which the PR quotes.
  */
 public class ThrownKitPacingTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ThrownKitPacingTest.class);
