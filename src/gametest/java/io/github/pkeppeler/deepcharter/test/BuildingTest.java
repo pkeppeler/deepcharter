@@ -184,11 +184,15 @@ public class BuildingTest {
                 TownPower.TYPE,
                 new TownPower(),
                 () -> expectLine(helper, caller.player(), "message.deepcharter.power.town_dark"));
-        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
-            expectLine(helper, caller.player(), Building.PAY_OFFICE.doorLineKey());
-            caller.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
-            expectLine(helper, caller.player(), Building.PAY_OFFICE.carriedLineKey());
-        });
+        // A tow test of an earlier batch may have turned the Pay Office's fuse up in the shared world.
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    expectLine(helper, caller.player(), Building.PAY_OFFICE.doorLineKey());
+                    caller.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
+                    expectLine(helper, caller.player(), Building.PAY_OFFICE.carriedLineKey());
+                });
         helper.succeed();
     }
 
