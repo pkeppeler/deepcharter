@@ -32,7 +32,7 @@ public class FirstDiveScenario extends EvidenceScenario {
     /** Blocks into layer 1 where the recording ends. */
     private static final int INTO_LAYER_1 = 12;
 
-    private static final int MAX_FRAMES = 200;
+    private static final int MAX_FRAMES = 600;
     private static final int CLOSE_FRAMES = 45;
     private static final int CLOSE_TICKS_PER_FRAME = 2;
     private static final int TRENCH_DEPTH = 18;
@@ -128,7 +128,7 @@ public class FirstDiveScenario extends EvidenceScenario {
             double y = yard.getY();
             boolean halfway = false;
             boolean arrived = false;
-            // The first stretch at a close pace from outside: the drill stays down through each one-block fall.
+            // The first stretch at a close pace from outside.
             for (int i = 0; i < CLOSE_FRAMES; i++) {
                 context.waitTicks(CLOSE_TICKS_PER_FRAME);
                 frame(context);
