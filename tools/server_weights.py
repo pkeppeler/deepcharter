@@ -179,6 +179,10 @@ def run_seconds(tree: Tree, logs: dict[str, str]) -> tuple[dict[str, float], lis
         classes = shard_classes(tree, text)
         expected = Counter(p for c in classes for _, p in tree.tests[c])
         expected[DEFAULT_ENVIRONMENT] += VANILLA_TESTS
+        ids = {test_id for c in classes for test_id, _ in tree.tests[c]}
+        unknown = sorted(t for t in parsed.holds if t not in ids and not t.startswith("minecraft:"))
+        if unknown:
+            raise ValueError(f"{name}: it holds tests the shard does not have in the tree: {', '.join(unknown)}: wrong --tree?")
         ran: Counter[str] = Counter()
         for environment, count, _ in parsed.batches:
             ran[environment] += count

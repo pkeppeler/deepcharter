@@ -28,6 +28,12 @@ ALPHA = """class AlphaTest {
 }
 """
 
+GAMMA = """class GammaTest {
+    @GameTest
+    public void third(GameTestHelper h) {}
+}
+"""
+
 BETA = """class BetaTest {
     @GameTest(environment = CampaignEnvironments.A, maxTicks = Math.max(1, 2))
     public void inTheCampaign(GameTestHelper h) {}
@@ -81,6 +87,7 @@ class ServerWeightsTest(unittest.TestCase):
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text)
+        self.root = root
         self.tree = server_weights.read_tree(root)
 
     def test_a_test_id_and_its_environment_come_from_the_source(self):
@@ -107,6 +114,32 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertEqual(list(seconds), ["test.BetaTest"])
         self.assertEqual(finished, [])
 
+    def test_a_class_with_one_of_its_environments_cut_off_is_left_out(self):
+        # The campaign batch ended when the pooled one began; the pooled one never did.
+        self.assertEqual(server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:3])})[0], {})
+
+    def test_the_time_per_test_is_the_mean_over_the_runs_shards_not_one_shards(self):
+        (self.root / PACKAGE / "GammaTest.java").write_text(GAMMA)
+        tree = server_weights.read_tree(self.root)
+        # Default batches of 9 s over 3 tests and 14 s over 2 (each with vanilla's): 23 s over 5.
+        logs = {
+            name: "\n".join([
+                f"{stamp(0)}   CLASSES: {cls}",
+                f"{stamp(0)}   SHARD: 1/1",
+                batch(10, "minecraft:default", tests),
+                complete(10 + wall, f"{wall}.00 s"),
+            ])
+            for name, cls, tests, wall in (("one.log", "AlphaTest", 3, 9), ("two.log", "GammaTest", 2, 14))
+        }
+        seconds = server_weights.run_seconds(tree, logs)[0]
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 2 * 23 / 5)
+        self.assertAlmostEqual(seconds["test.GammaTest"], 23 / 5)
+
+    def test_a_cut_off_shard_holding_a_test_it_does_not_have_is_refused(self):
+        log = "\n".join(LOG[:-1] + [held(30, "delta_test_new", 2000)])
+        with self.assertRaisesRegex(ValueError, "delta_test_new.*wrong --tree"):
+            server_weights.run_seconds(self.tree, {"one.log": log})
+
     def test_a_finished_shard_that_does_not_hold_the_trees_tests_is_refused(self):
         log = "\n".join(LOG).replace("(3 tests)", "(4 tests)")
         with self.assertRaisesRegex(ValueError, "wrong --tree"):
@@ -117,6 +150,10 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertEqual(server_weights.shard_classes(self.tree, log), ["test.BetaTest"])
         with self.assertRaisesRegex(ValueError, "no SHARD line"):
             server_weights.shard_classes(self.tree, "nothing")
+
+    def test_a_log_takes_the_shard_it_names(self):
+        # The heavier class (Beta, unlisted, so the default) is shard 1; Alpha is shard 2.
+        self.assertEqual(server_weights.shard_classes(self.tree, f"{stamp(0)}   SHARD: 2/2"), ["test.AlphaTest"])
 
     def test_the_suite_time_is_read_in_minutes_too(self):
         self.assertEqual(server_weights.parse_log(complete(1, "2.5 min")).suite_seconds, 150)
