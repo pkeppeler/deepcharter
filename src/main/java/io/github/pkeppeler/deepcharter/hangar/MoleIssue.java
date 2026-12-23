@@ -26,6 +26,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
@@ -78,7 +80,11 @@ public final class MoleIssue {
     public static boolean issue(MinecraftServer server, ServerPlayer player) {
         Optional<HangarData> data = HangarData.readable(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        if (data.isEmpty() || charter.isEmpty() || !data.get().isDue(player.getUUID())) {
+        // A dead player's pack is not copied on respawn, so a Mole issued now would lose its spare fuel for good.
+        if (!player.isAlive()
+                || data.isEmpty()
+                || charter.isEmpty()
+                || !data.get().isDue(player.getUUID())) {
             return false;
         }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
@@ -173,21 +179,43 @@ public final class MoleIssue {
 
     /**
      * A first Mole comes with spare biofuel in its owner's pack (#2254), what a first dive needs beyond a tank: the
-     * player puts it in, so nothing refills the tank by itself. What a full pack cannot take drops at their feet.
+     * player puts it in, so nothing refills the tank by itself. What a full pack cannot take drops at their feet, and
+     * stays until it is picked up: it is given only once.
      */
     private static void giveSpareFuel(ServerPlayer owner) {
         int count = HangarTuning.DEFAULT.spareBiofuel();
-        ItemStack fuel = new ItemStack(FuelRegistry.BIOFUEL, count);
-        // Takes what fits and leaves the rest in the stack.
-        owner.getInventory().add(fuel);
+        int dropped = count - pack(owner.getInventory(), count);
         Component key = Component.keybind("key.inventory");
-        if (fuel.isEmpty()) {
+        if (dropped == 0) {
             owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count, key));
             return;
         }
-        int dropped = fuel.getCount();
-        owner.spawnAtLocation(owner.level(), fuel);
+        ItemEntity lying = owner.spawnAtLocation(owner.level(), new ItemStack(FuelRegistry.BIOFUEL, dropped));
+        if (lying != null) {
+            lying.setUnlimitedLifetime();
+        }
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_dropped", count, dropped, key));
+    }
+
+    /**
+     * Puts up to {@code count} biofuel in the pack's rows, then in the hotbar; returns how many went in. The hotbar is
+     * last, so the fuel is not in hand at the first boarding: a click on the Mole with it feeds the tank instead.
+     */
+    private static int pack(Inventory inventory, int count) {
+        ItemStack fuel = new ItemStack(FuelRegistry.BIOFUEL, count);
+        int rows = Inventory.getSelectionSize();
+        for (int index = 0; index < Inventory.INVENTORY_SIZE && !fuel.isEmpty(); index++) {
+            int slot = (rows + index) % Inventory.INVENTORY_SIZE;
+            ItemStack held = inventory.getItem(slot);
+            if (held.isEmpty()) {
+                inventory.setItem(slot, fuel.split(fuel.getMaxStackSize()));
+            } else if (ItemStack.isSameItemSameComponents(held, fuel)) {
+                int moved = Math.max(0, Math.min(fuel.getCount(), held.getMaxStackSize() - held.getCount()));
+                held.grow(moved);
+                fuel.shrink(moved);
+            }
+        }
+        return count - fuel.getCount();
     }
 
     /**

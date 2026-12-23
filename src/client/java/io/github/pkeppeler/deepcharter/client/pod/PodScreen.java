@@ -152,10 +152,15 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             graphics.fill(x + 1, y + 1, x + 1 + filled, y + GAUGE_HEIGHT - 1, tuning.phosphorColor());
         }
         String litres = Component.translatable(
-                        "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), tenths(menu.tankTenths()))
+                        "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), tankLitres(menu.tankTenths()))
                 .getString()
                 .toUpperCase(Locale.ROOT);
         CrtDraw.glowText(graphics, font, litres, x, y + GAUGE_HEIGHT + 3, tuning.phosphorColor());
+    }
+
+    /** A whole tank without its ".0", so the gauge's line stays inside the gauge. */
+    private static String tankLitres(int tenths) {
+        return tenths % 10 == 0 ? String.valueOf(tenths / 10) : tenths(tenths);
     }
 
     private static String tenths(int tenths) {

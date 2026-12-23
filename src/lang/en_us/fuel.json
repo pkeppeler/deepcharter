@@ -45,6 +45,5 @@
   "screen.deepcharter.fuel_pump.tank": "TANK %s / %s L",
   "deepcharter.fuel.deep_low_fuel": "Low fuel %1$s m down: climbing burns about %2$s L each %3$s m, more with a heavy load. Turn back now. A return gauge from the upgrade terminal marks the climb on your fuel bar.",
   "deepcharter.fuel.deep_low_fuel_overloaded": "Low fuel %s m down, and the pod is too heavy to climb at all. Dump ore so she can climb home, and turn back now.",
-  "deepcharter.fuel.low_carried": "The tank is low and you carry fuel. Press %s and put one in the fuel slot, or turn for home.",
   "deepcharter.fuel.deep_low_fuel_gauged": "Low fuel %1$s m down: climbing burns about %2$s L each %3$s m, more with a heavy load. Turn back now."
 }

@@ -4108,7 +4108,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. #2230 had put them in the slot, which fed the tank by itself. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none.
 
-**The low tank with fuel in hand.** The first time a pod runs low with a rider who carries pod fuel, that rider is told once to put it in or turn for home (`ClimbHomeHint`, above the layers too). In a layer the climb-home line goes first and this one waits 15 s.
+**The low tank with fuel in hand.** While the tank is low, or the pod is stranded, and the rider's own pack holds pod fuel, the pod's readout shows one warning line with the inventory key: LOW FUEL or NO FUEL, the key, FUEL SLOT. It is where the pilot looks: a chat line fades while the drill key is held. The pod screen's fuel gauge says FUEL. Opening that screen releases the rotor key, so a pod in flight falls: the issue line says to land first. The spare fuel goes in the pack's rows before the hotbar, so it is not in hand at the first boarding, and a dead player is issued nothing until they respawn.
 
 **The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
@@ -4123,4 +4123,4 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
-**Knobs.** `HangarTuning.spareBiofuel` (4), `ClimbHomeHint.APART_TICKS` (300).
+**Knobs.** `HangarTuning.spareBiofuel` (4).

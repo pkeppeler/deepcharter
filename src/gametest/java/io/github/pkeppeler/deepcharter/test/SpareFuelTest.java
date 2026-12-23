@@ -10,50 +10,36 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
-import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.CueLines;
-import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
-import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.KeybindContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A first Mole's spare fuel is the player's to manage (#2254): it comes in their pack, the tank never refills by
- * itself, and a rider with fuel in hand is told once when the tank is low.
+ * A first Mole's spare fuel is the player's to manage (#2254): it comes in their pack, and the tank never refills by
+ * itself. The pod's readout line for a low tank is {@code SpareFuelHudClientTest}'s.
  */
 public class SpareFuelTest {
     private static final String ISSUED = "deepcharter.hangar.spare_fuel";
     private static final String DROPPED = "deepcharter.hangar.spare_fuel_dropped";
-    /** The test's room in layer 1. */
-    private static final int LAYER_X = 53_204;
-
-    private static final int LAYER_Z = 53_004;
     /** Ticks enough for a line to reach a mock player. */
     private static final int LINE_TICKS = 20;
 
@@ -135,7 +121,7 @@ public class SpareFuelTest {
 
                     MockPlayer full = member(helper, "Full Pack");
                     stand(helper, full, hangarAnchor(helper).east(2));
-                    var pack = full.player().getInventory();
+                    Inventory pack = full.player().getInventory();
                     // Every slot full but for two biofuel in one stack.
                     pack.add(new ItemStack(FuelRegistry.BIOFUEL, FuelRegistry.BIOFUEL.getDefaultMaxStackSize() - 2));
                     while (pack.getFreeSlot() >= 0) {
@@ -177,6 +163,38 @@ public class SpareFuelTest {
         });
     }
 
+    /** The spare fuel is not in hand at the first boarding, and a dead player waits for it. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theFuelGoesInThePacksRowsAndADeadPlayerIsIssuedNothing(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    MockPlayer mock = member(helper, "Fell First");
+                    stand(helper, mock, hangarAnchor(helper));
+                    mock.player().setHealth(0f);
+                    expect(helper, !MoleIssue.issue(server(helper), mock.player()), "a dead player is issued nothing");
+                    expect(helper, madeSince(helper, before).isEmpty(), "and no Mole is made");
+                    // Alive again, as after a respawn.
+                    mock.player().setHealth(mock.player().getMaxHealth());
+                    expect(
+                            helper,
+                            MoleIssue.issue(server(helper), mock.player()),
+                            "alive again, they are issued a Mole");
+                    Inventory pack = mock.player().getInventory();
+                    ItemStack first = pack.getItem(Inventory.getSelectionSize());
+                    expect(
+                            helper,
+                            first.is(FuelRegistry.BIOFUEL)
+                                    && first.getCount() == HangarTuning.DEFAULT.spareBiofuel()
+                                    && !pack.getSelectedItem().is(FuelRegistry.BIOFUEL),
+                            "the biofuel is in the pack's first row, not in hand: %s, hand %s",
+                            first,
+                            pack.getSelectedItem());
+                    mock.teleportTo(helper.getLevel(), helper.absoluteVec(new Vec3(2.5, 2, 2.5)), 0f, 0f);
+                    helper.succeed();
+                }));
+    }
+
     /** One line of {@code key} with {@code numbers}, then the inventory key as argument {@code keyAt}. */
     private static void expectLine(
             GameTestHelper helper, MockPlayer player, String key, List<Integer> numbers, int keyAt) {
@@ -195,99 +213,5 @@ public class SpareFuelTest {
                 key,
                 numbers,
                 List.of(args));
-    }
-
-    /** Above the layers: told once, only with fuel in hand. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1_000)
-    public void aLowTankWithFuelInHandIsSaidOnce(GameTestHelper helper) {
-        helper.setBlock(new BlockPos(2, 1, 2), Blocks.STONE);
-        ServerLevel level = helper.getLevel();
-        Vec3 at = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
-        // The test's own chunk ticks already, so nothing is forced.
-        MockPlayer pilot = pilot(helper, level, at, "spare-fuel-above");
-        board(helper, level, at, pilot);
-        float low = PodTuning.DEFAULT.fuel().lowFuelPercent() - 1f;
-        int[] ticks = {0};
-        TestTicks.each(helper, () -> {
-            if (pilot.player().getVehicle() instanceof PodEntity pod) {
-                ticks[0]++;
-                if (ticks[0] == 1) {
-                    pod.setFuel(low);
-                } else if (ticks[0] == LINE_TICKS) {
-                    expect(helper, carried(pilot) == 0, "a rider with no fuel is told nothing");
-                    pilot.player().getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4));
-                } else if (ticks[0] == 2 * LINE_TICKS) {
-                    expect(helper, carried(pilot) == 1, "with fuel in hand the line is said, %s", carried(pilot));
-                    pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
-                } else if (ticks[0] == 2 * LINE_TICKS + ClimbHomeHint.APART_TICKS) {
-                    pod.setFuel(low);
-                } else if (ticks[0] == 3 * LINE_TICKS + ClimbHomeHint.APART_TICKS) {
-                    expect(helper, carried(pilot) == 1, "it is said once ever, not %s times", carried(pilot));
-                    pod.discard();
-                    helper.succeed();
-                }
-            }
-        });
-    }
-
-    /** In a layer the climb line comes first and the fuel line only later, never both at once. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1_000)
-    public void inALayerTheClimbLineComesFirstAndTheFuelLineLater(GameTestHelper helper) {
-        ServerLevel level = TestLayers.level(helper, 1);
-        int floor = TestLayers.worldY(1, 100);
-        RoomCarver.carve(level, LAYER_X - 3, LAYER_X + 3, floor - 3, floor - 1, LAYER_Z - 3, LAYER_Z + 3, Blocks.STONE);
-        RoomCarver.carve(level, LAYER_X - 3, LAYER_X + 3, floor, floor + 4, LAYER_Z - 3, LAYER_Z + 3, Blocks.AIR);
-        Vec3 at = new Vec3(LAYER_X + 0.5, floor, LAYER_Z + 0.5);
-        MockPlayer pilot = pilot(helper, level, at, "spare-fuel-layer");
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> board(helper, level, at, pilot));
-        pilot.player().getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4));
-        int[] ticks = {0};
-        TestTicks.each(helper, () -> {
-            if (pilot.player().getVehicle() instanceof PodEntity pod) {
-                ticks[0]++;
-                if (ticks[0] == 1) {
-                    pod.setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent() - 1f);
-                } else if (ticks[0] == LINE_TICKS) {
-                    expect(
-                            helper,
-                            climb(pilot) == 1 && carried(pilot) == 0,
-                            "the climb line alone first: climb %s, fuel %s",
-                            climb(pilot),
-                            carried(pilot));
-                } else if (ticks[0] == 2 * LINE_TICKS + ClimbHomeHint.APART_TICKS) {
-                    expect(
-                            helper,
-                            climb(pilot) == 1 && carried(pilot) == 1,
-                            "the fuel line follows later: climb %s, fuel %s",
-                            climb(pilot),
-                            carried(pilot));
-                    pod.discard();
-                    helper.succeed();
-                }
-            }
-        });
-    }
-
-    /** A survival player at {@code at}. */
-    private static MockPlayer pilot(GameTestHelper helper, ServerLevel level, Vec3 at, String name) {
-        MockPlayer pilot = MockPlayers.join(helper, name);
-        pilot.player().setGameMode(GameType.SURVIVAL);
-        pilot.teleportTo(level, at, 0f, 0f);
-        return pilot;
-    }
-
-    private static void board(GameTestHelper helper, ServerLevel level, Vec3 at, MockPlayer pilot) {
-        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-        pod.setPos(at);
-        level.addFreshEntity(pod);
-        expect(helper, pilot.player().startRiding(pod), "the pilot mounts");
-    }
-
-    private static long carried(MockPlayer pilot) {
-        return CueLines.told(pilot.chatMessages(), ClimbHomeHint.LINE_CARRIED);
-    }
-
-    private static long climb(MockPlayer pilot) {
-        return CueLines.told(pilot.chatMessages(), ClimbHomeHint.LINE);
     }
 }

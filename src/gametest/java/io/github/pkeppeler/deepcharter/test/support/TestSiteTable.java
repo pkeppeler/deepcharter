@@ -621,8 +621,6 @@ final class TestSiteTable {
 
         row("SuitTracksTest", UNBUILT, 7595, 7605, 50, 4, 7395, 7405);
 
-        claim("SpareFuelTest", 1, 53200, 53208, 53000, 53008);
-
         claim("SurfaceBreachTest", 0, 2499, 2501, 2499, 2501);
         claim("SurfaceBreachTest", 0, 2599, 2601, 2599, 2601);
         claim("SurfaceBreachTest", 1, 2499, 2501, 2499, 2501);
