@@ -34,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * The town on the horizon (#2200): from far down the Haul Road, past the chunks the client holds and the reach of the
  * fog, the town is drawn as the dark shape of itself, standing where it stands. It is the drawing
  * {@code assets/deepcharter/horizon/town.json} (tools/colony/horizon.py projects it from the town's own blocks) on a
- * plane a short way off, scaled so that it covers the angle the town would, and hidden by any ground nearer than that
+ * plane a short way off, scaled so that it covers somewhat more than the angle the town would, and hidden by any ground nearer than that
  * plane. Once the gate fuse is in, its lamps shine in it.
  */
 final class TownSilhouette {
@@ -50,7 +50,14 @@ final class TownSilhouette {
     private record Rect(float u0, float y0, float u1, float y1) {}
 
     private record Art(
-            int color, int litColor, double scale, double from, double drawAt, List<Rect> shape, List<Rect> lamps) {}
+            int color,
+            int litColor,
+            double scale,
+            double full,
+            double from,
+            double drawAt,
+            List<Rect> shape,
+            List<Rect> lamps) {}
 
     private static @Nullable Art art;
     private static @Nullable TownSightPayload town;
@@ -87,7 +94,8 @@ final class TownSilhouette {
         double fx = east / distance;
         double fz = south / distance;
         double ground = (at.centre().getY() + 1 - camera.y) * shrink;
-        double unit = drawn.scale() * shrink;
+        double grown = Math.clamp((distance - drawn.from()) / (drawn.full() - drawn.from()), 0, 1);
+        double unit = (1 + (drawn.scale() - 1) * grown) * shrink;
         float alpha = (float) Math.min(1, (distance - drawn.from()) / FADE);
         context.submitNodeCollector()
                 .submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(), (pose, vertices) -> {
@@ -152,6 +160,7 @@ final class TownSilhouette {
                 argb(json, "color"), // colour-ok: read from town.json
                 argb(json, "litColor"), // colour-ok: read from town.json
                 json.get("scale").getAsDouble(),
+                json.get("full").getAsDouble(),
                 json.get("from").getAsDouble(),
                 json.get("drawAt").getAsDouble(),
                 List.copyOf(shape),

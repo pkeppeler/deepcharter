@@ -79,6 +79,9 @@ public final class ColonyBuilder {
     private final BlockPos centre;
     /** How long grading the edge took, for the log: it loads the margin's chunks. */
     private long gradingNanos;
+    /** How long the Haul Road took, for the log: it loads and generates its chunks. */
+    private long haulRoadNanos;
+
     /**
      * The road columns the build gave a block, and those it left as they were (fluid, or ground not the surface's), for
      * the log.
@@ -124,11 +127,12 @@ public final class ColonyBuilder {
         // Players spawn within this many blocks of the world spawn: 0 keeps vanilla's own uses of it at the office.
         server.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, server);
         DeepCharter.LOGGER.info(
-                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad; its roads laid {} blocks and"
+                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad and {} ms the Haul Road; its roads laid {} blocks and"
                         + " skipped {} columns of fluid or ground not the surface's; road cuts: {}",
                 placed.center().toShortString(),
                 (System.nanoTime() - began) / 1_000_000,
                 builder.gradingNanos / 1_000_000,
+                builder.haulRoadNanos / 1_000_000,
                 builder.roadLaid,
                 builder.roadSkipped,
                 builder.roadCuts.isEmpty() ? "none" : builder.roadCuts);
@@ -216,12 +220,16 @@ public final class ColonyBuilder {
      * server thread waits (#1297). On the server thread, {@code getChunkFuture} waits for its chunk too.
      */
     private static void loadChunks(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
-        ChunkPos min = new ChunkPos(minX >> 4, minZ >> 4);
-        ChunkPos max = new ChunkPos(maxX >> 4, maxZ >> 4);
-        ChunkPos.rangeClosed(min, max)
+        ticketChunks(level, minX, minZ, maxX, maxZ);
+        ChunkPos.rangeClosed(new ChunkPos(minX >> 4, minZ >> 4), new ChunkPos(maxX >> 4, maxZ >> 4))
+                .forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
+    }
+
+    /** The first half of {@link #loadChunks}: asks for the box's chunks and waits for none. */
+    private static void ticketChunks(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+        ChunkPos.rangeClosed(new ChunkPos(minX >> 4, minZ >> 4), new ChunkPos(maxX >> 4, maxZ >> 4))
                 .forEach(chunk -> level.getChunkSource()
                         .addTicket(new Ticket(TicketType.UNKNOWN, ChunkLevel.byStatus(FullChunkStatus.FULL)), chunk));
-        ChunkPos.rangeClosed(min, max).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
     }
 
     private static void forEachPadChunk(ServerLevel level, BlockPos centre, Consumer<LevelChunk> action) {
@@ -249,6 +257,10 @@ public final class ColonyBuilder {
             ColonyEdge.Margins margins = gradeEdges();
             // The road cuts read the graded ground, so they are part of the same once.
             for (ColonyRoad road : layout.roads()) {
+                // The Haul Road is level its whole length, which does for its side what a cut would.
+                if (paved(layout, road)) {
+                    continue;
+                }
                 cut(road, margins.of(road.out()).width())
                         .ifPresent(cut ->
                                 roadCuts.add(road.out() + " " + cut.length() + " long, " + cut.depth() + " deep"));
@@ -266,9 +278,7 @@ public final class ColonyBuilder {
         terminals(layout, anchors);
         for (ColonyRoad road : layout.roads()) {
             // The Haul Road paves its own side of the pad, from the edge out.
-            if (layout.haulRoad()
-                    .filter(haul -> haul.road().out() == road.out())
-                    .isPresent()) {
+            if (paved(layout, road)) {
                 continue;
             }
             RoadLaid laid = layRoad(level, centre, road);
@@ -276,9 +286,23 @@ public final class ColonyBuilder {
             roadSkipped += laid.skipped();
         }
         set(ColonyPhonograph.position(anchors), ColonyPhonograph.state());
-        layout.haulRoad().ifPresent(this::haulRoad);
+        long beganRoad = System.nanoTime();
+        haulRoadPlan(layout).ifPresent(this::haulRoad);
+        haulRoadNanos = System.nanoTime() - beganRoad;
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
+    }
+
+    /** Whether the Haul Road runs out of the side {@code road} leaves by, and so takes its place past the pad. */
+    private static boolean paved(ColonyLayout layout, ColonyRoad road) {
+        return haulRoadPlan(layout)
+                .filter(haul -> haul.road().out() == road.out())
+                .isPresent();
+    }
+
+    /** The Haul Road this build makes, if any. */
+    private static Optional<HaulRoadPlan> haulRoadPlan(ColonyLayout layout) {
+        return layout.haulRoad();
     }
 
     /**
@@ -323,28 +347,46 @@ public final class ColonyBuilder {
         BoundingBox all = BoundingBox.encapsulatingBoxes(areas).orElseThrow();
         int y = centre.getY();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        // A stretch of chunks at a time along X, so a road hundreds of blocks long does not hold them all at once.
+        // Every stretch of the road is asked for first, so the worker threads generate them side by side. Each is only
+        // as wide as the areas it reaches: one width for the whole road would generate chunks that nothing changes.
+        List<BoundingBox> stretches = new ArrayList<>();
         for (int from = all.minX() - bank; from <= all.maxX() + bank; from += ROAD_SCAN_STRETCH) {
+            int low = from;
             int to = Math.min(from + ROAD_SCAN_STRETCH - 1, all.maxX() + bank);
-            loadChunks(level, from - 1, all.minZ() - bank - 1, to + 1, all.maxZ() + bank + 1);
-            for (int x = from; x <= to; x++) {
-                for (int z = all.minZ() - bank; z <= all.maxZ() + bank; z++) {
-                    int apart = apart(areas, x, z);
-                    if (apart > bank || onPad(x, z)) {
-                        continue;
-                    }
-                    int natural = groundAt(x, z);
-                    int target = Math.clamp(natural, y - apart, y + apart);
-                    // Off an area, a column already within reach keeps what stands on it.
-                    if (apart > 0 && target == natural) {
-                        continue;
-                    }
-                    int surface = Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMaxY() + 1);
-                    if (!holdsFluid(x, z, natural + 1, surface - 1)) {
-                        blendColumn(pos, x, z, natural, target, surface, distanceFromPad(x, z));
-                    }
+            BoundingBox.encapsulatingBoxes(areas.stream()
+                            .filter(area -> area.maxX() + bank >= low && area.minX() - bank <= to)
+                            .toList())
+                    .ifPresent(near ->
+                            stretches.add(new BoundingBox(low, y, near.minZ() - bank, to, y, near.maxZ() + bank)));
+        }
+        stretches.forEach(box -> ticketChunks(level, box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1));
+        for (BoundingBox box : stretches) {
+            loadChunks(level, box.minX() - 1, box.minZ() - 1, box.maxX() + 1, box.maxZ() + 1);
+            for (int x = box.minX(); x <= box.maxX(); x++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                    levelColumn(pos, areas, x, z);
                 }
             }
+        }
+    }
+
+    /** One column of {@link #levelAreas}. */
+    private void levelColumn(BlockPos.MutableBlockPos pos, List<BoundingBox> areas, int x, int z) {
+        int bank = ColonyTuning.DEFAULT.haulRoadBank();
+        int y = centre.getY();
+        int apart = apart(areas, x, z);
+        if (apart > bank || onPad(x, z)) {
+            return;
+        }
+        int natural = groundAt(x, z);
+        int target = Math.clamp(natural, y - apart, y + apart);
+        // Off an area, a column already within reach keeps what stands on it.
+        if (apart > 0 && target == natural) {
+            return;
+        }
+        int surface = Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMaxY() + 1);
+        if (!holdsFluid(x, z, natural + 1, surface - 1)) {
+            blendColumn(pos, x, z, natural, target, surface, distanceFromPad(x, z));
         }
     }
 

@@ -10,9 +10,10 @@ import math
 
 import preview
 
-# How the silhouette is drawn: its colours (ARGB), how many times life size, and the blocks from the town at which it
-# takes over from the fogged-out blocks themselves.
-ART = {"color": "#FF040203", "litColor": "#FFE89A3C", "scale": 2.4, "from": 150, "drawAt": 120}
+# How the silhouette is drawn: its colours (ARGB); the blocks from the town at which it takes over from the fogged-out
+# blocks themselves (`from`); and how many times life size it is, growing from 1 there to `scale` at `full` blocks, so it
+# reads from the road head and does not loom at the dig site.
+ART = {"color": "#E6080405", "litColor": "#FFE89A3C", "scale": 2.2, "full": 750, "from": 150, "drawAt": 120}
 
 HALF, HEIGHT = 40, 40
 # How far the drawing's feet reach under the pad's ground, so it never floats over the edge of the ground a client has.

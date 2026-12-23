@@ -11,7 +11,7 @@ status: accepted
 - **The road is part of the colony's build,** from an optional `haul_road` in `layout.json` (written by `tools/colony/road.py`): its paving, the boxes to level, its structure pieces, its stops, the pit and the vein. A world whose colony was built earlier gets no road.
 - **It is level at the pad's height for its whole length,** with the land round it sloped a block a column as far as `ColonyTuning.haulRoadBank`. A pod has no step-up, so the road's cut of ADR 0153, which gives up past 320 blocks, does not serve. The grade reads the natural ground, so it is done once and marked, as the pad's edge is.
 - **`colony.HaulRoad` is the one answer for where the stops are.** Its world positions are saved at the build, so a changed layout moves nothing.
-- **The town on the horizon is drawn by the client.** `tools/colony/horizon.py` projects the town's blocks and displays, seen from the west, into rectangles (`assets/deepcharter/horizon/town.json`). The server sends the pad's centre at join, and whether the town has power. The client draws the rectangles on a plane 120 blocks off, scaled by the true distance (times 2.4, so it reads), from 150 blocks out, with depth, so nearer ground hides it.
+- **The town on the horizon is drawn by the client.** `tools/colony/horizon.py` projects the town's blocks and displays, seen from the west, into rectangles (`assets/deepcharter/horizon/town.json`). The server sends the pad's centre at join, and whether the town has power. The client draws the rectangles on a plane 120 blocks off, scaled by the true distance (and enlarged, from life size at 150 blocks to 2.2 times at 750, so it reads), from 150 blocks out, with depth, so nearer ground hides it.
 
 ## Considered options
 
@@ -23,5 +23,5 @@ status: accepted
 
 ## Consequences
 
-- World creation generates and levels about 250 more chunks.
+- World creation generates and levels about 160 more chunks: about 12 s more on a 4 vCPU container with a software renderer. Client GameTest worlds leave the road out (`test/mixin/ColonyRoadSkipMixin`), for CI's five-minute jobs.
 - The silhouette is drawn from the west only, which is where the road is. Seen from other directions it is the same drawing turned to face the player.
