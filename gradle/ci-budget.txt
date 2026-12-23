@@ -5,7 +5,7 @@
 #
 # One job is: setup (the job's start, the blobless checkout, the pinned merge of main, the compiled build's download and the Gradle cache
 # restore) + the program's start-up + the shard's tests. A client shard's time before its first test is measured in
-# gradle/client-overhead.txt, from five client runs on 12-23 (258 shard jobs, #2283): p50 75 s, p90 91 s, max 118 s.
+# gradle/client-overhead.txt, from six client runs on 12-23 (323 shard jobs, #2283): p50 75 s, p90 91 s, max 118 s.
 # Six attempts on 12-07 measured p50 82 s, p90 111 s and max 174 s (249 jobs, #2104), so runners and caches move this by a quarter.
 # A full run's shards wait for the compile job's output (#1801). A server shard's first test batch: p50 54 s, p90 61 s, max 64 s over 64
 # jobs of 12-23 (#2281). A slow runner is 1.3 times slower in all of it, and the worst job must stay under `worst-job-seconds` (280 s, 20 s under the limit)
@@ -38,7 +38,7 @@ client-deadline-margin-seconds 15
 # Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin would allow (270 - 15) / 1.3 - 82 = 114.
 # 107 is the figure before #2281 raised it for classes #2283 has since split: (82 + 107) * 1.3 = 246 s. A shard's tests ran up to
 # 1.35 times their weight on a slow runner (#1730's budget run), and (82 + 107) * 1.35 = 255 s leaves 15 s of the deadline at that
-# factor. The heaviest class needs 102 (BoreTripsClientTest), which #2324 holds.
+# factor. The heaviest class needs 101 (BoreTripsClientTest), which #2324 holds.
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Over the 63 finished shard jobs of #2281's five
 # runs a shard's suite took 0.60 to 2.18 times its weight (median 0.99): a batch waits for its slowest test, which the weights spread
