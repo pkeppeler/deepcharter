@@ -116,6 +116,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             this::holdsPerPage,
             this::rebuildWidgets);
 
+    /** The key of an order row's progress line, as the last layout of the main sheet chose it to fit. */
+    private String orderKey = "screen.deepcharter.processor.order";
+
     public OreProcessorScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
         this.view = view;
@@ -356,6 +359,12 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
      */
     private void chooseColumns() {
         int heading = CrtText.width(font, widestHeading()) + PAGER_ROOM;
+        orderKey = "screen.deepcharter.processor.order";
+        // A narrow screen drops the word PAYS before the orders squeeze the heading or the button under the prices.
+        int rightNeed = Math.max(heading, labelWidth("screen.deepcharter.processor.fuse") + 2 * LABEL_PAD);
+        if (contentWidth(MARGIN) - 2 * GAP - leftLabelsWidth() < rightNeed) {
+            orderKey = "screen.deepcharter.processor.order_short";
+        }
         int leftNeed = leftLabelsWidth();
         int inlineLeft = contentWidth(MARGIN) - 2 * GAP - Math.max(widestPrice(), heading);
         leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, inlineLeft));
@@ -814,13 +823,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /** The second line of an order's row: what is in, what it takes and what it pays. */
-    private static String progressLine(WorkOrdersView.Entry entry) {
+    private String progressLine(WorkOrdersView.Entry entry) {
         if (entry.done()) {
             return Component.translatable("screen.deepcharter.processor.order_done")
                     .getString();
         }
         return Component.translatable(
-                        "screen.deepcharter.processor.order",
+                        orderKey,
                         entry.delivered(),
                         entry.order().quantity(),
                         entry.order().oreName().getString().toUpperCase(Locale.ROOT),
