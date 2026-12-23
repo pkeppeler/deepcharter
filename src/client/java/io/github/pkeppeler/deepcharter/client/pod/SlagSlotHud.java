@@ -18,6 +18,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 
@@ -113,9 +114,9 @@ public final class SlagSlotHud {
         if (bricks > 0) {
             graphics.itemDecorations(font, brick, itemX, itemY, String.valueOf(bricks));
         } else {
-            // An empty rack: a faded brick under a red 0, so it reads as none and not as one.
-            graphics.fill(
-                    itemX, itemY, itemX + 16, itemY + 16, CrtTuning.current().ghostVeilColor());
+            // An empty rack: a brick under half the ghost veil and an amber 0, so it reads as none and not as one.
+            int veil = CrtTuning.current().ghostVeilColor();
+            graphics.fill(itemX, itemY, itemX + 16, itemY + 16, ARGB.color(ARGB.alpha(veil) / 2, veil));
             String none = String.valueOf(bricks);
             graphics.text(
                     font,

@@ -4229,8 +4229,6 @@ A count that began late carries a mark, and the foot of the board says that earl
 
 **Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.
 
-**Open.** Where the door line points once #2204 lands.
-
 ## Spoil and brick as items (#2274, A)
 
 **Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).

@@ -101,7 +101,7 @@ public final class PodMenu extends SlottedMenu {
     /** The spoil hopper's slots sit right of the parts, in rows of this many. */
     public static final int HOPPER_COLUMNS = 6;
 
-    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 2;
+    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 6;
     public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
 
     /**
@@ -872,13 +872,14 @@ public final class PodMenu extends SlottedMenu {
                 : ItemStack.EMPTY;
         int held = countOf(hold, sent);
         super.clicked(index, button, input, player);
-        // A shift-click past the hopper's limit goes on to the hold: say so, on the server, which tells the client.
-        if (server.isPresent()
-                && SlagBrick.isWasteRock(sent)
-                && hopperShown()
-                && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()
-                && countOf(hold, sent) > held) {
+        // A shift-click past a store's limit goes on to the hold: say so, on the server, which tells the client.
+        if (server.isEmpty() || countOf(hold, sent) <= held) {
+            return;
+        }
+        if (SlagBrick.isWasteRock(sent) && hopperShown() && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()) {
             tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
+        } else if (sent.is(SlagBrick.item()) && rackShown() && count(rack) >= PodLiningTuning.DEFAULT.brickCapacity()) {
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"));
         }
     }
 

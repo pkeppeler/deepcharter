@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pad.PadCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -510,6 +511,53 @@ public class PodStoresTest {
                         TagValueInput.create(
                                 ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved),
                         pod);
+    }
+
+    /** Nothing mined travels by pad (SPEC section 11), so every block the drill keeps is in the pads' tag. */
+    @GameTest
+    public void everyWasteRockBlockIsMinedToAPad(GameTestHelper helper) {
+        List<Block> carried = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK)
+                        && !new ItemStack(block.asItem()).is(PadCargo.MINED))
+                .toList();
+        expect(helper, carried.isEmpty(), "waste rock a rider could take by pad: %s", carried);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theMassReadoutCountsTheHopperAndTheRack(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodLining.modify(scene.pod(), state -> LiningStocks.state(30, 5, 0, false, false));
+        PodMenu menu = open(helper, scene.player(), scene.pod());
+        menu.broadcastChanges();
+        int stores = OreEncumbrance.tenths(
+                30 * PodLiningTuning.DEFAULT.spoilMass() + 5 * PodLiningTuning.DEFAULT.brickMass());
+        expect(
+                helper,
+                menu.massTenths() == stores,
+                "30 rock and 5 brick weigh %s tenths, the readout says %s",
+                stores,
+                menu.massTenths());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aShiftClickPastAFullRackSaysTheRestWentToTheHold(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodLining.modify(scene.pod(), state -> LiningStocks.state(0, RACK_LIMIT - 2, 0, false, false));
+        scene.player().getInventory().add(new ItemStack(SlagBrick.item(), 10));
+        PodMenu menu = open(helper, scene.player(), scene.pod());
+        shiftFromPack(menu, scene.player(), SlagBrick.item());
+        expect(
+                helper,
+                inHold(scene.pod(), SlagBrick.item()) == 8
+                        && menu.refusal()
+                                .equals(Optional.of(
+                                        Component.translatable("deepcharter.pod.screen.refusal.rack_overflow"))),
+                "8 brick go to the hold and the screen says so: %s there, %s",
+                inHold(scene.pod(), SlagBrick.item()),
+                menu.refusal());
+        helper.succeed();
     }
 
     /** The drill keeps the block itself, so every block it keeps needs an item. */

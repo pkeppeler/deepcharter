@@ -10,6 +10,7 @@
   "deepcharter.pod.screen.refusal.not_brick": "Only slag brick goes in the rack",
   "deepcharter.pod.screen.refusal.not_spoil": "Only spoil: stone and dirt as the drill cuts them",
   "deepcharter.pod.screen.refusal.overflow": "The hopper is full: the rest went to the hold",
+  "deepcharter.pod.screen.refusal.rack_overflow": "The slag rack is full: the rest went to the hold",
   "deepcharter.pod.screen.refusal.rack_unreadable": "This pod's slag rack is from another version of the mod",
   "deepcharter.pod.screen.refusal.rack_full": "The slag rack is full: it holds %s bricks",
   "deepcharter.pod.screen.refusal.hold_unreadable": "This pod's hold is from another version of the mod",
