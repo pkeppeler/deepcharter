@@ -864,7 +864,11 @@ public class QuestMapClientTest implements FabricClientGameTest {
         HandbookScreen screen = new HandbookScreen(
                 HandbookPages.of(chapters(), all), id -> true, id -> {}, List.of(), new HandbookMemory());
         screen.init(WIDTH, HEIGHT);
-        screen.goTo(mapPage(1));
+        // Its own book: with chapter 1 done there is one contents page more.
+        screen.goTo(HandbookPages.of(chapters(), all).stream()
+                .map(page -> page instanceof HandbookPage.Chapter map && map.number() == 1)
+                .toList()
+                .indexOf(true));
         settle(screen);
         click(screen, drawn(screen, done("Do thing 1.6")).box());
         List<String> texts = texts(screen);
