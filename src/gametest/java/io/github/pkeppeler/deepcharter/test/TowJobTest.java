@@ -1410,6 +1410,18 @@ public class TowJobTest {
         hauler.player().setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
         hauler.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
         line(helper, hauler, "tug_down", "the tug down the shaft, its owner in the yard");
+        below.setStranded(true);
+        line(helper, hauler, "new_tug", "the only tug dry, the free one had");
+        expect(
+                helper,
+                TowObjective.of(server, hauler.player())
+                        .flatMap(TowObjective::where)
+                        .isPresent(),
+                "the line for a dry tug has a target");
+        hauler.player().getInventory().add(new ItemStack(Items.COAL));
+        line(helper, hauler, "fill_tug", "the only tug dry, with fuel in the pack");
+        hauler.player().getInventory().clearContent();
+        below.setStranded(false);
         hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
         droppedWreck(helper, hauler, friend, site, below, wreck);
         friend.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 1)), 0, 0);

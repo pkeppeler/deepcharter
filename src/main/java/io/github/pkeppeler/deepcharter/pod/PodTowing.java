@@ -265,7 +265,11 @@ public final class PodTowing {
                     (int) Math.floor(load.load() - load.climbLimit()) + 1);
         }
 
+        /** For a refusal that names no figures of a pod. */
         public Component message() {
+            if (this == TOO_HEAVY_FOR_TUG) {
+                throw new IllegalStateException("this refusal names the towed pod's load: give message the pod");
+            }
             String key = "message.deepcharter.towing.refused." + name().toLowerCase(Locale.ROOT);
             return this == TOO_FAR ? Component.translatable(key, reachBlocks()) : Component.translatable(key);
         }

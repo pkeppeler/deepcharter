@@ -75,6 +75,7 @@
   "screen.deepcharter.hangar.mole.dry": "YOUR MOLE IS DRY. A $%s TUG TOWS IT HOME, ON DEBT IF SHORT.",
   "deepcharter.hangar.tug_cleared": "The hangar took back your parked tug %s to make room.",
   "deepcharter.hangar.tug_taken_back": "The hangar took back your parked tug %1$s to make room: $%2$s returned.",
+  "deepcharter.hangar.towed_left": "Your pod %1$s was towed near the HANGAR with no clear place for it: it is at %2$s, %3$s, %4$s.",
   "deepcharter.hangar.towed_before_bay": "Your pod %s was towed to the HANGAR: the bay is full, so it is before its door.",
   "deepcharter.hangar.towed_home_unnamed": "Your pod was towed to the HANGAR.",
   "deepcharter.hangar.towed_home.fill": " Fill it at the FUEL PUMP.",

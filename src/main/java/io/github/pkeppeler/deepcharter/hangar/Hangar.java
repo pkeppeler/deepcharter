@@ -277,7 +277,7 @@ public final class Hangar {
      * now or at their next login, else the charter's members who are online. The tug's crew know from the dock's own
      * line, unless the pod is not in the bay or needs fuel.
      */
-    private static void tellTowedHome(MinecraftServer server, PodEntity pod, List<Entity> crew, boolean before) {
+    private static void tellTowedHome(MinecraftServer server, PodEntity pod, List<Entity> crew, Landing landing) {
         Optional<HangarData> data = HangarData.readable(server);
         if (data.isEmpty()) {
             return;
@@ -297,14 +297,19 @@ public final class Hangar {
             data.get().oweTowNotice(holder.get());
         }
         boolean dry = needsFuel(pod);
-        MutableComponent line = Component.translatable(
-                before ? "deepcharter.hangar.towed_before_bay" : "deepcharter.hangar.towed_home",
-                PodTowing.nameOf(pod));
+        Component name = PodTowing.nameOf(pod);
+        MutableComponent line = switch (landing) {
+            case IN_BAY -> Component.translatable("deepcharter.hangar.towed_home", name);
+            case BEFORE_BAY -> Component.translatable("deepcharter.hangar.towed_before_bay", name);
+            case LEFT ->
+                Component.translatable(
+                        "deepcharter.hangar.towed_left", name, pod.getBlockX(), pod.getBlockY(), pod.getBlockZ());
+        };
         if (dry) {
             line.append(Component.translatable("deepcharter.hangar.towed_home.fill"));
         }
         owners.stream()
-                .filter(owner -> before || dry || !crew.contains(owner))
+                .filter(owner -> landing != Landing.IN_BAY || dry || !crew.contains(owner))
                 .forEach(owner -> owner.sendSystemMessage(line));
     }
 
@@ -329,6 +334,18 @@ public final class Hangar {
                 player.sendSystemMessage(line);
             });
         });
+    }
+
+    /** Whether {@code player} has tugs out and every one is loaded and dry, so none of them flies anywhere. */
+    public static boolean allTugsDry(MinecraftServer server, ServerPlayer player) {
+        List<HangarData.Tug> own = HangarData.readable(server)
+                .map(data -> data.tugsOf(player.getUUID()))
+                .orElse(List.of());
+        return !own.isEmpty()
+                && own.stream()
+                        .allMatch(tug -> podOf(server, tug.pod())
+                                .filter(PodEntity::stranded)
+                                .isPresent());
     }
 
     /**
@@ -733,29 +750,38 @@ public final class Hangar {
                 });
     }
 
+    /** Where a working pod that a docking tug brought home ends up. */
+    private enum Landing {
+        /** On a free place of the bay. */
+        IN_BAY,
+        /** On the street before the bay, which is full. */
+        BEFORE_BAY,
+        /** Where its cable came off, which may be outside the bay: there is no clear place for it. */
+        LEFT
+    }
+
     /**
      * Sets a working pod that {@code tug} brought home on a free place of the bay for its kind, or, with none, on the
-     * ground before the bay: a tow trails far enough behind to be left outside, or inside a parked pod. Returns
-     * whether it went before the bay. With no clear place at all it stays where it is.
+     * ground before the bay: a tow trails far enough behind to be left outside, or inside a parked pod.
      */
-    private static boolean setDown(ServerLevel level, BlockPos anchor, PodEntity towed, PodEntity tug) {
+    private static Landing setDown(ServerLevel level, BlockPos anchor, PodEntity towed, PodEntity tug) {
         Chassis chassis = towed.chassis();
         Predicate<PodEntity> gone = pod -> pod == towed || pod == tug;
         Optional<Vec3> slot = chassis.isTug() ? freeTugSlot(level, anchor, gone) : Optional.empty();
         slot = slot.or(() -> places(anchor, chassis).stream()
                 .filter(at -> fits(level, at, chassis, gone))
                 .findFirst());
-        boolean before = slot.isEmpty();
+        Landing landing = slot.isPresent() ? Landing.IN_BAY : Landing.BEFORE_BAY;
         slot = slot.or(() -> freePlaces(level, anchor.offset(BEFORE_BAY, 0, 0), chassis, gone)
                 .filter(at -> !level.noCollision(boxAt(at, chassis).move(0, -0.1, 0)))
                 .findFirst());
         if (slot.isEmpty()) {
-            return false;
+            return Landing.LEFT;
         }
         towed.setPos(slot.get());
         towed.setDeltaMovement(Vec3.ZERO);
         towed.resetFallDistance();
-        return before;
+        return landing;
     }
 
     private static AABB boxAt(Vec3 at, Chassis chassis) {

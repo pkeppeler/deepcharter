@@ -286,11 +286,12 @@ public final class HangarTerminal {
             return refuse("serials_unreadable");
         }
         PodComponents.register(tug, charter.id());
-        place.get().makesRoom().ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
         // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
         if (!level.addFreshEntity(tug)) {
             return refuse("pod_failed");
         }
+        // Only now, so that a refusal above costs nobody their tug; before the charge, so that its price covers it.
+        place.get().makesRoom().ifPresent(parked -> Hangar.takeBack(server, data.get(), parked));
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
