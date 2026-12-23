@@ -89,7 +89,14 @@ class DownloadCompiledTest(unittest.TestCase):
 
     def test_every_caller_passes_a_name_that_matches_only_itself(self):
         callers = [*REPO.glob(".github/workflows/*.yml"), *REPO.glob(".github/actions/*/action.yml")]
-        names = [name for path in callers for name in re.findall(r"(?:name|compiled-artifact): (compiled-\S+)", path.read_text())]
+        texts = [path.read_text() for path in callers]
+        direct = [name for text in texts
+                  for name in re.findall(r"uses: \./\.github/actions/download-compiled\n +with:\n +name: (.+)", text)]
+        self.assertEqual(sum(text.count("uses: ./.github/actions/download-compiled") for text in texts), len(direct))
+        passed_on = "${{ inputs.compiled-artifact }}"
+        names = [name for name in direct if name != passed_on]
+        names += [name for text in texts for name in re.findall(r"(?m)^ +compiled-artifact: (\S.*)$", text)]
+        self.assertIn(passed_on, direct)
         self.assertTrue(names)
         for name in names:
             self.assertRegex(name, r"^[a-z-]+$", "a glob character would make the pattern match something else")

@@ -44,7 +44,7 @@ runs:
       if: hashFiles('build/ci-compiled-inputs') == ''
       env:
         NAME: ${{ inputs.name }}
-      run: echo "::error::The artifact '$NAME' was not found in 3 tries"; exit 1
+      run: echo "::error::The artifact '$NAME' was not found, or came without build/ci-compiled-inputs, in 3 tries"; exit 1
     - id: reuse
       shell: bash
       run: tools/ci-reuse-compiled.sh check
