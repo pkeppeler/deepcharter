@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +14,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -111,19 +109,7 @@ public final class PodTug {
      * left alone, as the cargo's own load refused it.
      */
     private static void spill(PodEntity tug) {
-        List<ItemStack> spilled = new ArrayList<>();
-        if (tug.cargo().isReadable()) {
-            spilled.addAll(tug.cargo().takeAll(tug));
-        }
-        if (PodFuelSlot.isReadable(tug)) {
-            Container slot = PodFuelSlot.container(tug);
-            ItemStack fuel = slot.removeItemNoUpdate(0);
-            slot.setChanged();
-            if (!fuel.isEmpty()) {
-                spilled.add(fuel);
-            }
-        }
-        spilled.addAll(PodLining.takeStores(tug));
+        List<ItemStack> spilled = PodStores.takeAll(tug);
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }

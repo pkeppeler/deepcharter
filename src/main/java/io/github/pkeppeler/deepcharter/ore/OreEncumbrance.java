@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -45,10 +46,6 @@ public final class OreEncumbrance {
     public static final Identifier FIRST_FUEL_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_fuel_load");
 
-    /** The read mark of the one-time line on a player's first load of mined rock with no ore in it (#2274). */
-    public static final Identifier FIRST_ROCK_MARK =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_rock_load");
-
     /**
      * Mass that weighs on a player that is not ore: a Retained's grip (#916). Summed with the carried ore on the same tick, so the
      * slowdown, its cap and the Overburdened status stay one thing. A listener returns 0 for a player it does not weigh on, and never
@@ -81,7 +78,7 @@ public final class OreEncumbrance {
             float mass = 0f;
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer player) {
-                    mass += carriedMass(player);
+                    mass += massAboard(player);
                 }
             }
             return mass;
@@ -103,27 +100,60 @@ public final class OreEncumbrance {
         return mass;
     }
 
+    /** What the player's pack weighs on a pod they ride in: {@link #podMassOf} of every slot. */
+    private static float massAboard(ServerPlayer player) {
+        float mass = 0f;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            mass += podMassOf(player.getInventory().getItem(slot));
+        }
+        return mass;
+    }
+
     /**
-     * The mass of a stack's own ore (at its {@link DrilledMass} when it has one) and weighted items (mined rock among
-     * them, {@link SlagBrick#register}), and of everything inside it.
+     * What a stack weighs aboard a pod: {@link #massOf}, and mined rock and slag brick too (#2274), which weigh in the
+     * hopper, the rack, the hold and a rider's pack but never slow a player on foot.
+     */
+    public static float podMassOf(ItemStack stack) {
+        return weigh(stack, true);
+    }
+
+    /** What each item of {@code stack} weighs only aboard a pod: a mined block or a slag brick, else nothing. */
+    static float podOnlyMass(ItemStack stack) {
+        if (SlagBrick.isWasteRock(stack)) {
+            return PodLiningTuning.DEFAULT.spoilMass();
+        }
+        return stack.is(SlagBrick.item()) ? PodLiningTuning.DEFAULT.brickMass() : 0f;
+    }
+
+    /**
+     * The mass of a stack's own ore (at its {@link DrilledMass} when it has one) and weighted items, and of everything
+     * inside it.
      */
     public static float massOf(ItemStack stack) {
+        return weigh(stack, false);
+    }
+
+    private static float weigh(ItemStack stack, boolean aboard) {
         float mass = CargoWeight.of(stack)
                 + OreRegistry.typeOf(stack)
                                 .map(type -> DrilledMass.each(stack, type))
                                 .orElse(0f)
                         * stack.getCount();
+        if (aboard) {
+            mass += podOnlyMass(stack) * stack.getCount();
+        }
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null) {
             mass += (float) container
                     .nonEmptyItemCopyStream()
-                    .mapToDouble(OreEncumbrance::massOf)
+                    .mapToDouble(inside -> weigh(inside, aboard))
                     .sum();
         }
         BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null) {
-            mass += (float)
-                    bundle.itemCopies().mapToDouble(OreEncumbrance::massOf).sum();
+            mass += (float) bundle.itemCopies()
+                    .mapToDouble(inside -> weigh(inside, aboard))
+                    .sum();
         }
         return mass;
     }
@@ -215,16 +245,6 @@ public final class OreEncumbrance {
         GIVEN.put(player.getUUID(), carriedMass(player) + massOf(dropped));
     }
 
-    /** Whether the player carries mined rock in a slot. */
-    private static boolean carriesRock(Player player) {
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (SlagBrick.isWasteRock(player.getInventory().getItem(slot))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Whether {@code stack} is ore, or a shulker box or bundle with ore in it. */
     public static boolean holdsOre(ItemStack stack) {
         if (OreRegistry.typeOf(stack).isPresent()) {
@@ -238,8 +258,7 @@ public final class OreEncumbrance {
 
     /**
      * Says once per player, and keeps that as a read mark, why they now move slowly: the ore line for a first ore, the
-     * rock line for a first load of mined rock with no ore in it, and the fuel line for any other. Says nothing when
-     * the marks cannot be read.
+     * fuel line for a first load that has no ore in it. Says nothing when the marks cannot be read.
      */
     private static void explainFirstLoad(ServerPlayer player) {
         if (!ReadMarks.isReadable(player)) {
@@ -251,22 +270,12 @@ public final class OreEncumbrance {
         if (!carriesOre && given != null && carriedMass(player) <= given) {
             return;
         }
-        Identifier mark;
-        String line;
-        if (carriesOre) {
-            mark = FIRST_PICKUP_MARK;
-            line = "deepcharter.ore.first_pickup";
-        } else if (carriesRock(player)) {
-            mark = FIRST_ROCK_MARK;
-            line = "deepcharter.ore.first_rock";
-        } else {
-            mark = FIRST_FUEL_MARK;
-            line = "deepcharter.ore.first_fuel";
-        }
+        Identifier mark = carriesOre ? FIRST_PICKUP_MARK : FIRST_FUEL_MARK;
         if (ReadMarks.isRead(player, mark)) {
             return;
         }
         ReadMarks.mark(player, mark);
-        player.sendSystemMessage(Component.translatable(line));
+        player.sendSystemMessage(
+                Component.translatable(carriesOre ? "deepcharter.ore.first_pickup" : "deepcharter.ore.first_fuel"));
     }
 }

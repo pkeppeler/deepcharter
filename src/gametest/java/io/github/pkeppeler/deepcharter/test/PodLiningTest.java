@@ -841,11 +841,11 @@ public class PodLiningTest {
     }
 
     /**
-     * A pod saved before #2274 (version 2: the stores as counts) is not read, as no migration is kept in development:
-     * its state is unreadable and written back as it was.
+     * A pod saved before #2274 (version 2: the stores as counts) loads with its spoil as stone and its bricks as slag
+     * brick, and saves as version 3.
      */
     @GameTest(structure = STRUCTURE)
-    public void aLiningStateOfCountsIsKeptUnreadAndWrittenBack(GameTestHelper helper) {
+    public void aLiningStateOfCountsLoadsAsStacksAndSavesAsVersionThree(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
@@ -866,8 +866,9 @@ public class PodLiningTest {
         tag.put(ATTACHMENTS_KEY, attachments);
         PodEntity loaded = TestEntities.create(PodRegistry.POD, level);
         loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
-        if (PodLining.readable(loaded).isPresent()) {
-            throw failure(helper, "a state of counts is not read, got %s", PodLining.of(loaded));
+        PodLining.State read = Versioned.orThrow(loaded, PodLining.STATE);
+        if (!read.equals(LiningStocks.state(10, 4, 3, false, true))) {
+            throw failure(helper, "the counts load as stone and slag brick, got %s", read);
         }
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         loaded.saveWithoutId(again);
@@ -875,8 +876,8 @@ public class PodLiningTest {
                 .getCompound(ATTACHMENTS_KEY)
                 .flatMap(all -> all.getCompound(PodLining.STATE.identifier().toString()))
                 .orElseThrow(() -> failure(helper, "the loaded pod saved no lining state"));
-        if (!saved.equals(old)) {
-            throw failure(helper, "it is written back as it was read, got %s", saved);
+        if (saved.getIntOr("version", -1) != 3 || saved.getListOrEmpty("hopper").isEmpty() || saved.contains("spoil")) {
+            throw failure(helper, "it saves back as version 3 with stacks, got %s", saved);
         }
         helper.succeed();
     }

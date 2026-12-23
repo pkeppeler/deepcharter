@@ -8,9 +8,9 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
-import io.github.pkeppeler.deepcharter.pad.PadCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -31,9 +32,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
@@ -41,6 +45,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -342,50 +348,163 @@ public class PodStoresTest {
         helper.succeed();
     }
 
+    /** Mined rock and slag brick weigh on a pod and never slow a walker (#2274). */
     @GameTest
-    public void everyMinedBlockWeighsInAPackWhatItWeighsInTheHopper(GameTestHelper helper) {
-        float each = PodLiningTuning.DEFAULT.spoilMass();
-        List<Item> wrong = BuiltInRegistries.ITEM.stream()
-                .filter(item -> SlagBrick.isWasteRock(new ItemStack(item))
-                        && Math.abs(OreEncumbrance.massOf(new ItemStack(item)) - each) >= 1e-4f)
-                .toList();
-        float planks = OreEncumbrance.massOf(new ItemStack(Items.OAK_PLANKS, 10));
+    public void rockAndBrickWeighAboardAPodAndNotOnFoot(GameTestHelper helper) {
+        Scene scene = scene(helper, false);
+        ServerPlayer player = scene.player();
+        for (int slot = 0; slot < 6; slot++) {
+            player.getInventory().add(new ItemStack(Items.STONE, 64));
+        }
+        float walking = OreEncumbrance.carriedMass(player);
+        float empty = PodEvents.extraMass(scene.pod());
+        expect(helper, player.startRiding(scene.pod(), true, false), "the crew should board");
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(Items.STONE, 64));
+        player.getInventory().add(new ItemStack(SlagBrick.item(), 5));
+        float aboard = PodEvents.extraMass(scene.pod()) - empty;
+        float expected = 64 * PodLiningTuning.DEFAULT.spoilMass() + 5 * PodLiningTuning.DEFAULT.brickMass();
         expect(
                 helper,
-                wrong.isEmpty() && planks == 0f,
-                "every mined block weighs %s a block and planks nothing: wrong %s, planks %s",
-                each,
-                wrong,
-                planks);
-        helper.succeed();
-    }
-
-    /** Nothing mined travels by pad (SPEC section 11), so every block the drill keeps is in the pads' tag. */
-    @GameTest
-    public void everyWasteRockBlockIsMinedToAPad(GameTestHelper helper) {
-        List<Block> carried = BuiltInRegistries.BLOCK.stream()
-                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK)
-                        && !new ItemStack(block.asItem()).is(PadCargo.MINED))
-                .toList();
-        expect(helper, carried.isEmpty(), "waste rock a rider could take by pad: %s", carried);
+                walking == 0f && Math.abs(aboard - expected) < 1e-3f,
+                "six stacks of stone weigh nothing on foot (%s), and a rider's stack and 5 brick %s on the pod (%s)",
+                walking,
+                expected,
+                aboard);
         helper.succeed();
     }
 
     @GameTest
-    public void theMassReadoutCountsTheHopperAndTheRack(GameTestHelper helper) {
+    public void aShiftClickMergesIntoItsKindBeforeItTakesAnEmptySlot(GameTestHelper helper) {
         Scene scene = scene(helper, true);
-        PodLining.modify(scene.pod(), state -> LiningStocks.state(30, 5, 0, false, false));
-        PodMenu menu = open(helper, scene.player(), scene.pod());
-        menu.broadcastChanges();
-        int stores = OreEncumbrance.tenths(
-                30 * PodLiningTuning.DEFAULT.spoilMass() + 5 * PodLiningTuning.DEFAULT.brickMass());
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> state.withHopper(3, new ItemStack(Items.DIRT, 5)));
+        scene.player().getInventory().add(new ItemStack(Items.DIRT, 4));
+        PodMenu menu = open(helper, scene.player(), pod);
+        shiftFromPack(menu, scene.player(), Items.DIRT);
         expect(
                 helper,
-                menu.massTenths() == stores,
-                "30 rock and 5 brick weigh %s tenths, the readout says %s",
-                stores,
-                menu.massTenths());
+                menu.hopperSlot(3).getItem().getCount() == 9
+                        && menu.hopperSlot(0).getItem().isEmpty(),
+                "the dirt joins the dirt, slot 3 holds %s",
+                menu.hopperSlot(3).getItem());
         helper.succeed();
+    }
+
+    @GameTest
+    public void aShiftClickPastTheLimitSaysTheRestWentToTheHold(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodLining.modify(scene.pod(), state -> LiningStocks.state(HOPPER_LIMIT - 2, 0, 0, false, false));
+        scene.player().getInventory().add(new ItemStack(Items.DIRT, 10));
+        PodMenu menu = open(helper, scene.player(), scene.pod());
+        shiftFromPack(menu, scene.player(), Items.DIRT);
+        expect(
+                helper,
+                inHold(scene.pod(), Items.DIRT) == 8
+                        && menu.refusal()
+                                .equals(Optional.of(Component.translatable("deepcharter.pod.screen.refusal.overflow"))),
+                "8 go to the hold and the screen says so: %s there, %s",
+                inHold(scene.pod(), Items.DIRT),
+                menu.refusal());
+        helper.succeed();
+    }
+
+    /** Vanilla's merge does not ask the slot, so a hopper whose part is gone must not be routed to. */
+    @GameTest
+    public void aShiftClickAddsNothingToAHopperWhosePartIsGone(GameTestHelper helper) {
+        Scene scene = scene(helper, false);
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> LiningStocks.state(5, 0, 0, false, false));
+        scene.player().getInventory().add(new ItemStack(Items.STONE, 4));
+        PodMenu menu = open(helper, scene.player(), pod);
+        expect(helper, menu.hopperSlot(0).isActive(), "the slots show while they hold something");
+        shiftFromPack(menu, scene.player(), Items.STONE);
+        expect(
+                helper,
+                PodLining.of(pod).spoil() == 5 && inHold(pod, Items.STONE) == 4,
+                "the stone goes to the hold, hopper %s",
+                PodLining.of(pod).spoil());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void qDumpsTheRacksStackUnderThePod(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> LiningStocks.state(0, 9, 0, false, false));
+        PodMenu menu = open(helper, scene.player(), pod);
+        menu.clicked(menu.rackSlot(0).index, 0, ContainerInput.THROW, scene.player());
+        AABB around = pod.getBoundingBox().inflate(3);
+        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
+                .filter(item -> item.getItem().is(SlagBrick.item()))
+                .mapToInt(item -> item.getItem().getCount())
+                .sum();
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).forEach(ItemEntity::discard);
+        expect(
+                helper,
+                dropped == 1 && PodLining.of(pod).bricks() == 8,
+                "Q drops one brick under the pod, %s dropped, rack %s",
+                dropped,
+                PodLining.of(pod).bricks());
+        helper.succeed();
+    }
+
+    /** A block lost for want of a slot, under the limit, is told once. */
+    @GameTest
+    public void aHopperWithEverySlotTakenKeepsNoNewKind(GameTestHelper helper) {
+        PodLining.State state = PodLining.State.EMPTY;
+        List<Item> kinds = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK))
+                .map(Block::asItem)
+                .limit(PodLining.HOPPER_SLOTS + 1L)
+                .toList();
+        expect(helper, kinds.size() > PodLining.HOPPER_SLOTS, "there are kinds enough: %s", kinds);
+        for (int i = 0; i < PodLining.HOPPER_SLOTS; i++) {
+            state = state.keeping(kinds.get(i)).orElseThrow();
+        }
+        expect(
+                helper,
+                state.spoil() < HOPPER_LIMIT && state.keeping(kinds.getLast()).isEmpty(),
+                "a new kind has no slot, though the hopper holds only %s",
+                state.spoil());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aSalvageWithAnUnreadableHoldStillSaysSoBesideTheStores(GameTestHelper helper) {
+        MockPlayer mock = join(helper);
+        ServerPlayer player = mock.player();
+        CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), player);
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        TestCleanups.onFinish(helper, pod::discard);
+        PodComponents.register(pod, charter);
+        PodLining.modify(pod, state -> LiningStocks.state(3, 0, 0, false, false));
+        pod.damageHull(pod.maxHull());
+        makeHoldUnreadable(helper, pod);
+        Wrecks.salvage(player, pod);
+        helper.succeedWhen(() -> {
+            expect(helper, packed(player, Items.STONE) == 3, "the stores come out");
+            expect(
+                    helper,
+                    mock.chatMessages().stream()
+                            .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                    && contents.getKey().equals("deepcharter.wreck.salvage.unreadable")),
+                    "and the hold is still said to be unreadable, told %s",
+                    mock.chatMessages());
+        });
+    }
+
+    private static void makeHoldUnreadable(GameTestHelper helper, PodEntity pod) {
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        pod.saveWithoutId(output);
+        CompoundTag saved = output.buildResult();
+        saved.putInt("cargo_version", UnreadableChecks.FUTURE_VERSION);
+        pod.cargo()
+                .load(
+                        TagValueInput.create(
+                                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved),
+                        pod);
     }
 
     /** The drill keeps the block itself, so every block it keeps needs an item. */

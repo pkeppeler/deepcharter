@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -9,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -24,6 +26,8 @@ import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -127,6 +131,63 @@ public class PodSpoilItemsScenario extends EvidenceScenario {
             keep(context.takeScreenshot("pod-spoil-items-scale-4"), "pod-spoil-items-scale-4.png");
             context.getInput().resizeWindow(854, 480);
             context.runOnClient(client -> client.options.guiScale().set(2));
+            context.waitTicks(10);
+
+            // A refusal: brick dragged onto the hopper. A strongbox beside the rack.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                ScannerPods.fit(server, player, pod, ComponentTrack.STRONGBOX, 1);
+                player.getInventory().add(new ItemStack(SlagBrick.item(), 2));
+            });
+            PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
+            ClientWait.until(
+                    context,
+                    "the strongbox's slots",
+                    client -> screen.getMenu().strongboxShown()
+                            && ClientSession.player(client).getInventory().countItem(SlagBrick.item()) == 2);
+            screenshot(context, "pod-spoil-items-strongbox");
+            SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, SlagBrick.item()));
+            SlotClicks.click(context, screen, screen.getMenu().hopperSlot(5));
+            ClientWait.until(
+                    context, "the refusal", client -> screen.getMenu().refusal().isPresent());
+            screenshot(context, "pod-spoil-items-refusal");
+            SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
+
+            // The narrowest GUI, 320 x 240 at scale 2.
+            context.getInput().resizeWindow(640, 480);
+            context.waitTicks(20);
+            keep(context.takeScreenshot("pod-spoil-items-320x240"), "pod-spoil-items-320x240.png");
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(10);
+            context.setScreen(() -> null);
+
+            // An empty rack by the hotbar.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> PodLining.modify(
+                            TestEntities.vehicle(
+                                    server.getPlayerList().getPlayers().getFirst(), PodEntity.class),
+                            state -> state.takingBricks(state.bricks())));
+            context.waitTicks(20);
+            screenshot(context, "pod-spoil-items-empty-rack");
+
+            // A stock pod's screen: no hopper, no rack.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.stopRiding();
+                player.getInventory().clearContent();
+                PodEntity stock = TestEntities.create(PodRegistry.POD, player.level());
+                stock.setPos(player.position().add(0, 0, 3));
+                player.level().addFreshEntity(stock);
+                if (!player.startRiding(stock)) {
+                    throw new AssertionError("the player could not mount the stock pod");
+                }
+            });
+            context.waitTicks(40);
+            openScreen(context);
+            context.waitTicks(40);
+            screenshot(context, "pod-spoil-items-stock");
             context.setScreen(() -> null);
         }
     }

@@ -93,7 +93,12 @@ public final class Wrecks {
         List<ItemStack> own = takePack(pod, pilot -> pilot.equals(player.getUUID())).stream()
                 .map(WreckPack.Entry::stack)
                 .toList();
-        if (held.isEmpty() && own.isEmpty()) {
+        boolean anything = !held.isEmpty() || !own.isEmpty();
+        if (!cargo.isReadable() && anything) {
+            // The other stores came out, and the hold did not: say so beside what was salvaged.
+            player.sendSystemMessage(Component.translatable("deepcharter.wreck.salvage.unreadable"));
+        }
+        if (!anything) {
             player.sendSystemMessage(Component.translatable(
                     cargo.isReadable() ? "deepcharter.wreck.salvage.empty" : "deepcharter.wreck.salvage.unreadable"));
             return;

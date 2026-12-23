@@ -104,8 +104,11 @@ public final class PodMenu extends SlottedMenu {
     public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 2;
     public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
 
-    /** Where the first rack slot sits, on the strongbox's row: the rack ends at the strongbox, however long it is. */
-    public static final int RACK_X = STRONGBOX_X - PodLining.rackSlots() * SLOT_SIZE;
+    /**
+     * Where the first rack slot sits, on the strongbox's row, under the SLAG RACK readout and a gap short of the
+     * strongbox. A rack of more than one stack needs a new layout (#2311).
+     */
+    public static final int RACK_X = STRONGBOX_X - 8 - PodLining.rackSlots() * SLOT_SIZE;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
@@ -416,6 +419,22 @@ public final class PodMenu extends SlottedMenu {
         return count;
     }
 
+    private static int countOf(Container container, ItemStack like) {
+        int count = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (!like.isEmpty() && ItemStack.isSameItemSameComponents(stack, like)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** How many blocks the hopper holds, as the screen's slots show them. */
+    public int hopperCount() {
+        return count(hopper);
+    }
+
     /** The hold's size: the cargo bay's slots. */
     public int capacity() {
         return data.get(CAPACITY);
@@ -601,7 +620,7 @@ public final class PodMenu extends SlottedMenu {
     private SlotRule hopperRule(int index) {
         SlotRule rule = SlotRule.of(
                         SlagBrick::isWasteRock,
-                        stack -> Component.translatable("deepcharter.pod.screen.refusal.not_rock"))
+                        stack -> Component.translatable("deepcharter.pod.screen.refusal.not_spoil"))
                 .checked(stack -> hopperRefusal(index, stack));
         // One ghost block says what the row is for; the rest only name it under the cursor.
         ItemStack icon = index == 0 ? new ItemStack(Items.STONE) : ItemStack.EMPTY;
@@ -621,22 +640,25 @@ public final class PodMenu extends SlottedMenu {
                                 "screen.deepcharter.pod.rack_slot", PodLiningTuning.DEFAULT.brickCapacity()));
     }
 
-    /** Why the pod's lining stores take nothing now: the pod is gone, or its lining state cannot be read. */
-    private Optional<Component> storeRefusal() {
+    /**
+     * Why the pod's lining stores take nothing now: the pod is gone, or its lining state cannot be read, which
+     * {@code unreadable} says of the store clicked.
+     */
+    private Optional<Component> storeRefusal(String unreadable) {
         if (server.isPresent()) {
             PodEntity own = server.get().pod();
             if (own.isRemoved()) {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
             }
             if (PodLining.readable(own).isEmpty()) {
-                return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.lining_unreadable"));
+                return Optional.of(Component.translatable(unreadable));
             }
         }
         return Optional.empty();
     }
 
     private Optional<Component> hopperRefusal(int index, ItemStack stack) {
-        Optional<Component> store = storeRefusal();
+        Optional<Component> store = storeRefusal("deepcharter.pod.screen.refusal.hopper_unreadable");
         if (store.isPresent()) {
             return store;
         }
@@ -650,7 +672,7 @@ public final class PodMenu extends SlottedMenu {
     }
 
     private Optional<Component> rackRefusal(int index, ItemStack stack) {
-        Optional<Component> store = storeRefusal();
+        Optional<Component> store = storeRefusal("deepcharter.pod.screen.refusal.rack_unreadable");
         if (store.isPresent()) {
             return store;
         }
@@ -750,6 +772,11 @@ public final class PodMenu extends SlottedMenu {
         return slot.container == hold;
     }
 
+    /** Whether {@code slot} is one of the spoil hopper's. */
+    public boolean isHopper(Slot slot) {
+        return slot.container == hopper;
+    }
+
     /** Whether {@code slot} is one of the spoil hopper's or the slag rack's. */
     public boolean isStore(Slot slot) {
         return slot.container == hopper || slot.container == rack;
@@ -789,7 +816,9 @@ public final class PodMenu extends SlottedMenu {
             // to them when the hold is full.
             return false;
         }
-        if ((slot.container == hopper || slot.container == rack) && !active(slot)) {
+        // Vanilla's merge does not ask a slot whether it takes the stack, so a store that takes nothing now (its part
+        // gone, or full) must not be routed to at all.
+        if (isStore(slot) && (!active(slot) || slot.rule().refusal(stack).isPresent())) {
             return false;
         }
         return super.routes(slot, stack);
@@ -852,7 +881,22 @@ public final class PodMenu extends SlottedMenu {
             dump(slot, button == 0 ? 1 : slot.getItem().getCount(), player);
             return;
         }
+        ItemStack sent = input == ContainerInput.QUICK_MOVE
+                        && index >= 0
+                        && index < slots.size()
+                        && !(slots.get(index) instanceof RuleSlot)
+                ? slots.get(index).getItem().copy()
+                : ItemStack.EMPTY;
+        int held = countOf(hold, sent);
         super.clicked(index, button, input, player);
+        // A shift-click past the hopper's limit goes on to the hold: say so, on the server, which tells the client.
+        if (server.isPresent()
+                && SlagBrick.isWasteRock(sent)
+                && hopperShown()
+                && count(hopper) >= PodLiningTuning.DEFAULT.spoilCapacity()
+                && countOf(hold, sent) > held) {
+            tell(player, Component.translatable("deepcharter.pod.screen.refusal.overflow"));
+        }
     }
 
     private void dump(RuleSlot slot, int count, Player player) {

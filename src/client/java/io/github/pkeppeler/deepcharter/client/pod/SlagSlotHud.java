@@ -114,8 +114,21 @@ public final class SlagSlotHud {
         int itemY = top + 4;
         ItemStack brick = new ItemStack(SlagBrick.item());
         graphics.item(brick, itemX, itemY);
-        graphics.itemDecorations(
-                font, brick, itemX, itemY, String.valueOf(reading.get().bricks()));
+        int bricks = reading.get().bricks();
+        if (bricks > 0) {
+            graphics.itemDecorations(font, brick, itemX, itemY, String.valueOf(bricks));
+        } else {
+            // An empty rack: a faded brick under a red 0, so it reads as none and not as one.
+            graphics.fill(
+                    itemX, itemY, itemX + 16, itemY + 16, CrtTuning.current().ghostVeilColor());
+            String none = String.valueOf(bricks);
+            graphics.text(
+                    font,
+                    none,
+                    itemX + 17 - font.width(none),
+                    itemY + 9,
+                    CrtTuning.current().refusalColor());
+        }
         reading.get().key().ifPresent(key -> {
             int x = right ? left + WIDTH + KEY_GAP : left - KEY_GAP - font.width(key);
             graphics.text(

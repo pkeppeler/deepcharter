@@ -170,12 +170,13 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 menu.spoil() >= 0
                         ? Component.translatable("screen.deepcharter.pod.spoil", menu.spoil(), lining.spoilCapacity())
                         : Component.translatable("screen.deepcharter.pod.no_hopper"));
-        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206).
+        lines.add(Component.translatable(
+                "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), OreEncumbrance.shown(menu.tankTenths())));
+        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206). The
+        // line is last, over the rack's slot.
         if (menu.rackShown()) {
             lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
         }
-        lines.add(Component.translatable(
-                "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), OreEncumbrance.shown(menu.tankTenths())));
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
                 .toList();
@@ -263,6 +264,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
+        if (hovered != null && menu.isHopper(hovered)) {
+            lines.add(hopperTip());
+        }
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
             lines.add(PodMenu.fittedForGood());
         }
@@ -307,12 +311,22 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         if (menu.getCarried().isEmpty()) {
             // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
-            typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+            if (menu.isHopper(slot)) {
+                lines.addAll(ghostTooltip(font, hopperTip()));
+            } else {
+                typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
+            }
         }
         if (isPart(slot)) {
             lines.addAll(ghostTooltip(font, PodMenu.fittedForGood()));
         }
         return lines;
+    }
+
+    /** What the hopper is for, and how full it is: on every one of its slots. */
+    private Component hopperTip() {
+        return Component.translatable(
+                "screen.deepcharter.pod.hopper_tip", menu.hopperCount(), PodLiningTuning.DEFAULT.spoilCapacity());
     }
 
     /** A ghost slot's tooltip, wrapped at {@link #GHOST_TOOLTIP_WIDTH}. */

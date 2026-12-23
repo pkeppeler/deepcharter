@@ -95,6 +95,17 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         refusal = Optional.of(reason);
     }
 
+    /**
+     * Shows {@code line} where a refusal shows, for a click that did something the player did not ask for. Called on
+     * the server's menu, which sends it to the client's.
+     */
+    protected final void tell(Player player, Component line) {
+        refusal = Optional.of(line);
+        if (player instanceof ServerPlayer server && ServerPlayNetworking.canSend(server, MenuRefusalPayload.TYPE)) {
+            ServerPlayNetworking.send(server, new MenuRefusalPayload(containerId, line));
+        }
+    }
+
     /** Called on both sides once {@code stack} is in {@code slot}. The server's menu commits it here. */
     protected void placed(RuleSlot slot, ItemStack stack) {}
 
@@ -134,11 +145,7 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         refusal = Optional.empty();
         Optional<Component> why = refusalOf(index, button, input, player);
         if (why.isPresent()) {
-            refusal = why;
-            if (player instanceof ServerPlayer server
-                    && ServerPlayNetworking.canSend(server, MenuRefusalPayload.TYPE)) {
-                ServerPlayNetworking.send(server, new MenuRefusalPayload(containerId, why.get()));
-            }
+            tell(player, why.get());
             return;
         }
         super.clicked(index, button, input, player);
@@ -235,15 +242,20 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
         return before;
     }
 
-    /** Moves what it can of {@code stack} into the typed slots it fits, in order. True when anything moved. */
+    /**
+     * Moves what it can of {@code stack} into the typed slots it fits: onto those that hold the same item first, then
+     * into empty ones, each in order. True when anything moved.
+     */
     private boolean toRuleSlots(ItemStack stack) {
         boolean moved = false;
-        for (RuleSlot slot : ruleSlots) {
-            if (stack.isEmpty()) {
-                break;
-            }
-            if (routes(slot, stack)) {
-                moved |= moveItemStackTo(stack, slot.index, slot.index + 1, false);
+        for (boolean merging : new boolean[] {true, false}) {
+            for (RuleSlot slot : ruleSlots) {
+                if (stack.isEmpty()) {
+                    break;
+                }
+                if (routes(slot, stack) && (!merging || ItemStack.isSameItemSameComponents(slot.getItem(), stack))) {
+                    moved |= moveItemStackTo(stack, slot.index, slot.index + 1, false);
+                }
             }
         }
         return moved;

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -18,6 +19,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +45,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -56,8 +59,8 @@ import net.minecraft.world.phys.AABB;
  */
 public final class PodLining {
     /**
-     * 3 (#2274) made the hopper's spoil and the rack's slag brick item stacks. An older state is not read: it is kept
-     * as it was and written back ({@link Versioned.Unreadable}), as no migration is kept while in development.
+     * 3 (#2274) made the hopper's spoil and the rack's slag brick item stacks. A version 2 state, which counted them,
+     * is read as that many stone and slag brick.
      */
     public static final int VERSION = 3;
 
@@ -130,6 +133,34 @@ public final class PodLining {
                         Codec.BOOL.fieldOf("whole").forGetter(State::whole),
                         Part.CODEC.fieldOf("part").forGetter(State::part))
                 .apply(instance, State::new));
+
+        /** Version 2 counted the stores: the spoil reads as stone, and the bricks as slag brick. */
+        static final MapCodec<State> V2_BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spoil").forGetter(State::spoil),
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("bricks").forGetter(State::bricks),
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("used").forGetter(State::used),
+                        Codec.BOOL.fieldOf("working").forGetter(State::working),
+                        Codec.BOOL.fieldOf("dry").forGetter(State::dry),
+                        Codec.BOOL.fieldOf("whole").forGetter(State::whole),
+                        Part.CODEC.fieldOf("part").forGetter(State::part))
+                .apply(
+                        instance,
+                        (spoil, bricks, used, working, dry, whole, part) -> new State(
+                                stacks(Items.STONE, spoil),
+                                stacks(SlagBrick.item(), bricks),
+                                used,
+                                working,
+                                dry,
+                                whole,
+                                part)));
+
+        private static List<ItemStack> stacks(Item item, int count) {
+            List<ItemStack> stacks = new ArrayList<>();
+            for (int left = count; left > 0; left -= Item.DEFAULT_MAX_STACK_SIZE) {
+                stacks.add(new ItemStack(item, Math.min(left, Item.DEFAULT_MAX_STACK_SIZE)));
+            }
+            return stacks;
+        }
 
         public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM = StreamCodec.composite(
                 ItemStack.OPTIONAL_LIST_STREAM_CODEC,
@@ -341,9 +372,13 @@ public final class PodLining {
         }
     }
 
+    /** The read mark of the one-time line on a pilot's first block lost for want of a hopper slot. */
+    public static final Identifier NO_SLOT_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/hopper_no_slot");
+
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_lining"),
-            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
+            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY, Map.of(2, State.V2_BODY)))
                     .initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
 
@@ -400,15 +435,28 @@ public final class PodLining {
 
     /**
      * The drill has bored one block of waste rock: a pod with a hopper keeps the block if the hopper has room, and
-     * loses it if not.
+     * loses it if not. A block lost for want of a slot, with the hopper's limit not reached, is told to the pilot once:
+     * the SPOIL line shows room, so nothing else says why.
      */
     static void keepSpoil(PodEntity pod, Block block) {
         if (!hasHopper(pod)) {
             return;
         }
-        readable(pod)
-                .flatMap(state -> state.keeping(block.asItem()))
-                .ifPresent(state -> pod.setAttached(STATE, Versioned.of(state)));
+        Optional<State> state = readable(pod);
+        if (state.isEmpty()) {
+            return;
+        }
+        Optional<State> kept = state.get().keeping(block.asItem());
+        if (kept.isPresent()) {
+            pod.setAttached(STATE, Versioned.of(kept.get()));
+        } else if (state.get().spoil() < PodLiningTuning.DEFAULT.spoilCapacity()
+                && pod.getControllingPassenger() instanceof ServerPlayer pilot
+                && ReadMarks.isReadable(pilot)
+                && !ReadMarks.isRead(pilot, NO_SLOT_MARK)) {
+            ReadMarks.mark(pilot, NO_SLOT_MARK);
+            pilot.sendSystemMessage(
+                    Component.translatable("deepcharter.pod.hopper.no_slot", new ItemStack(block).getHoverName()));
+        }
     }
 
     /**

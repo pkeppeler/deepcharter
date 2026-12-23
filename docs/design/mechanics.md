@@ -4233,13 +4233,14 @@ A count that began late carries a mark, and the foot of the board says that earl
 
 **Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).
 
-- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first and passes what they do not take to the hold.
-- **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before. 12 slots are more than a run's kinds of rock.
+- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first, onto its own kind before an empty slot, and passes what they do not take to the hold; past the hopper's limit the screen says so.
+- **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before; a loss for want of a slot, under the limit, is told to the pilot once. 12 slots are more than a run's kinds of rock.
 - **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
-- **Weight.** A mined block weighs 0.1 in the hopper, in the hold and in a pack, so moving it to the pack sheds nothing. The pod screen's MASS line counts the hopper and the rack with the hold, as flight does. This is heavier on foot than before: 25 blocks or fewer walk free, and a stack of 64 (6.4) slows a walk by 13%. Its tooltip says it is heavy and states its mass, as coal's does.
-- **Where stores go.** They stay with the pod through a teleport and a breach (a pad refuses a pod with spoil, as before, and a rider with any waste rock in the pack: the tag `deepcharter:mined` holds it all), a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug drops them, and a write-off destroys them with the hold.
+- **Weight.** A mined block weighs 0.1 and a slag brick 0.2 aboard a pod: in the hopper, the rack, the hold and a rider's pack, so moving one to the pack never makes the pod lighter with its pilot aboard. On foot neither weighs anything, so the opening is no slower. The pod screen's MASS line counts the hopper and rack with the hold, as flight does.
+- **Where stores go.** They stay with the pod through a teleport and a breach (a pad refuses a pod with spoil, as before, and a rider with any waste rock in the pack: the tag `deepcharter:mined` holds it all), a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug or a delivered tow job drops them, and a write-off destroys them with the hold. Every site that ends a pod goes through `PodStores`.
+- **Older saves.** A version 2 state, which counted the stores, loads as stone and slag brick.
 - **Seated, the rack is a slot by the hotbar** with its count and the lining key, on the side the off-hand is not.
 
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
-**Open.** The larger rack is #2311. The rack fits 2 stacks (128 brick) between the hopper and the strongbox.
+**Open.** The larger rack is #2311. A rack of more than one stack needs a new layout: its slot sits between the hopper and the strongbox.

@@ -22,6 +22,7 @@
   "deepcharter.pod.fuse_box.free_a_slot": "Free a slot in your pack: a fuse is in this rock",
   "deepcharter.pod.fuse_box.no_room": "Pack full: the fuse stays in its locker",
   "deepcharter.pod.fuse_box.uncovered": "FUSE LOCKER in the wall: keep drilling",
+  "deepcharter.pod.hopper.no_slot": "Every hopper slot is taken, so the %s was lost. Empty a slot in the pod screen.",
   "deepcharter.pod.lining.covered": "Lava covered: %s bricks, %s left. Press again for ring",
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
   "deepcharter.pod.lining.no_power": "No power to line",
