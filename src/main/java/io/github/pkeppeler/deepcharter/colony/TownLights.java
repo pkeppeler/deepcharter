@@ -175,6 +175,13 @@ public final class TownLights {
                         .findFirst());
     }
 
+    /** Forgets the plan, so the next ask reads which buildings stand again. */
+    // test-seam: BuildingTest plans a colony saved before a building
+    public static void replan() {
+        plan = null;
+        unpowerable = false;
+    }
+
     /** Whether the power is on and its light has reached the farthest block. It follows from the saved time. */
     public static boolean lit(MinecraftServer server) {
         TownPower power = TownPower.get(server);
@@ -245,13 +252,18 @@ public final class TownLights {
         power.get()
                 .buildings()
                 .forEach((id, at) -> Building.byId(id)
+                        .filter(building -> Buildings.stands(server, building))
                         .ifPresent(building -> sites.put(building, site(level, building, centre, at))));
         List<Light> lights = new ArrayList<>();
         for (ColonyLayout.Light light : power.get().lights()) {
             BlockPos pos = centre.offset(light.at());
-            // A block of a building this list does not hold, or with no breaker, is the town's.
-            Optional<Building> building =
-                    light.building().flatMap(Building::byId).filter(sites::containsKey);
+            // A block of a building this list does not hold, or with no breaker, is the town's. One of a building that
+            // does not stand here is nobody's: nothing is drawn where it would be.
+            Optional<Building> named = light.building().flatMap(Building::byId);
+            if (named.isPresent() && !Buildings.stands(server, named.get())) {
+                continue;
+            }
+            Optional<Building> building = named.filter(sites::containsKey);
             BlockPos from = building.flatMap(found -> Optional.ofNullable(sites.get(found)))
                     .map(Site::breaker)
                     .orElse(breaker);
