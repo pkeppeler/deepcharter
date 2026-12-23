@@ -25,7 +25,9 @@ abstract class PodDriveSmoothCases implements FabricClientGameTest {
     /** Client ticks a push is watched: long enough for the largest eased gap to close. */
     static final int PUSH_TICKS = 90;
 
-    /** Client ticks a push beyond the snap gap has to arrive in: it glides over {@code steps} ticks as it always did. */
+    /**
+     * Client ticks a push beyond the snap gap has to arrive in: it glides over {@code steps} ticks as it always did.
+     */
     static final int SNAP_TICKS = 5;
 
     /**

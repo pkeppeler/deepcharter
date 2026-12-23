@@ -17,26 +17,32 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #961: a pod drives as smoothly on a client as a boat. The drives over flat ground, up a climb and into a wall,
- * under a jittery network, are {@link PodDriveSmoothDrivesClientTest}'s (a class of their own, so neither outruns a CI shard,
- * #1574).
+ * Client GameTest for #961: a pod drives as smoothly on a client as a boat. The drives over flat ground, up a climb and
+ * into a wall, under a jittery network, are {@link PodDriveSmoothDrivesClientTest}'s (a class of their own, so neither
+ * outruns a CI shard, #1574).
  *
- * <p>This class covers a push of a standing pod (ADR 0082): it is eased over, with no cliff in the pace. The teleports, the coast at
- * a thin wall and the pin are {@link PodDriveSnapClientTest}'s. The late-server drives are {@link PodDriveLateClientTest}'s and
- * {@link PodDriveLateSprintClientTest}'s.
+ * <p>This class covers a push of a standing pod (ADR 0082): it is eased over, with no cliff in the pace. The teleports,
+ * the coast at a thin wall and the pin are {@link PodDriveSnapClientTest}'s. The late-server drives are {@link
+ * PodDriveLateClientTest}'s and {@link PodDriveLateSprintClientTest}'s.
  */
 public class PodDriveSmoothClientTest extends PodDriveSmoothCases implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PodDriveSmoothClientTest.class);
 
-    /** Blocks a pod is pushed away from where the client draws it, on either side of the catch-up's old cliff at 2, and past the snap gap. */
+    /**
+     * Blocks a pod is pushed away from where the client draws it, on either side of the catch-up's old cliff at 2, and
+     * past the snap gap.
+     */
     private static final double[] PUSH_GAPS = {1.0, 2.0, 2.01, 5.0, 15.0, 20.0};
 
-    /** The push whose arrival time is floored: the catch-up's {@code gap / catchUpTicks} term is what gets a gap this big home. */
+    /**
+     * The push whose arrival time is floored: the catch-up's {@code gap / catchUpTicks} term is what gets a
+     * gap this big home.
+     */
     private static final double FLOOR_GAP = 15.0;
 
     /**
-     * Client ticks the push of {@link #FLOOR_GAP} blocks has to arrive in. Measured 31; without the {@code gap / catchUpTicks} term
-     * the pace is 0.27 a tick and it takes 57.
+     * Client ticks the push of {@link #FLOOR_GAP} blocks has to arrive in. Measured 31; without the {@code gap /
+     * catchUpTicks} term the pace is 0.27 a tick and it takes 57.
      */
     private static final int FLOOR_TICKS = 40;
 
@@ -56,9 +62,9 @@ public class PodDriveSmoothClientTest extends PodDriveSmoothCases implements Fab
     }
 
     /**
-     * A pod that stands where it is drawn and is moved {@code gap} blocks (a push, a tow, a teleport) is eased over to its new place at no
-     * more than a share of the gap a tick, and the pace is continuous in the gap: no jump at the old cliff of 2 blocks. Beyond
-     * {@code snapGap} it glides over in a few ticks, as it always did.
+     * A pod that stands where it is drawn and is moved {@code gap} blocks (a push, a tow, a teleport) is eased over to
+     * its new place at no more than a share of the gap a tick, and the pace is continuous in the gap: no jump at the
+     * old cliff of 2 blocks. Beyond {@code snapGap} it glides over in a few ticks, as it always did.
      */
     private static void expectPushesEase(ClientGameTestContext context, Rig rig) {
         double stock = PodTuning.DEFAULT.movement().horizontalSpeed();

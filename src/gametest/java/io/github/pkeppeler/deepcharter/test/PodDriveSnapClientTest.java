@@ -33,9 +33,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #961 and ADR 0082, as {@link PodDriveSmoothClientTest}: what a server does to a pod besides driving or pushing
- * it. A teleport behind a coasting pod or one still being driven snaps, a fast coast stops at a thin wall, and a pod pinned while the
- * server reports a speed settles on the pin.
+ * Client GameTest for #961 and ADR 0082, as {@link PodDriveSmoothClientTest}: what a server does to a pod besides
+ * driving or pushing it. A teleport behind a coasting pod or one still being driven snaps, a fast coast stops at a thin
+ * wall, and a pod pinned while the server reports a speed settles on the pin.
  */
 public class PodDriveSnapClientTest extends PodDriveSmoothCases implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PodDriveSnapClientTest.class);
@@ -56,7 +56,9 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     /** Client ticks a held move is stalled for before the teleport arrives behind a coasting pod. */
     private static final int TELEPORT_STALL_TICKS = 4;
 
-    /** Blocks a fast coast is offered: well over the pod's box, so an unswept destination test lands beyond the wall. */
+    /**
+     * Blocks a fast coast is offered: well over the pod's box, so an unswept destination test lands beyond the wall.
+     */
     private static final double FAST_COAST_SPEED = 4.0;
 
     /** Blocks between the pod and the thin wall its fast coast heads for. */
@@ -73,7 +75,9 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
 
     private static final int WALL_HEIGHT = 4;
 
-    /** The pod an {@link PodEvents#AFTER_TICK} listener of this test holds in place, and where; none when the id is -1. */
+    /**
+     * The pod an {@link PodEvents#AFTER_TICK} listener of this test holds in place, and where; none when the id is -1.
+     */
     private static volatile int pinnedPodId = -1;
 
     private static volatile @Nullable Vec3 pinnedAt;
@@ -101,9 +105,9 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     }
 
     /**
-     * A pod that has just coasted and is then teleported more than {@code snapGap} blocks behind itself arrives as a snap does, in the
-     * ticks of {@code steps} once the held moves come in: the coast's direction does not make the far move an overshoot to settle back
-     * from at a share of the gap a tick.
+     * A pod that has just coasted and is then teleported more than {@code snapGap} blocks behind itself arrives as a
+     * snap does, in the ticks of {@code steps} once the held moves come in: the coast's direction does not make the far
+     * move an overshoot to settle back from at a share of the gap a tick.
      */
     private static void expectTeleportBehindCoastSnaps(ClientGameTestContext context, Rig rig) {
         returnToStart(context, rig);
@@ -208,8 +212,9 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     }
 
     /**
-     * A pod that is offered a coast longer than its own box, toward a wall one block thick, is drawn up to the wall and never beyond
-     * it: the coast is swept, not tested at its far end only. Driven on the client's copy of the watched pod, which the server holds still.
+     * A pod that is offered a coast longer than its own box, toward a wall one block thick, is drawn up to the wall and
+     * never beyond it: the coast is swept, not tested at its far end only. Driven on the client's copy of the watched
+     * pod, which the server holds still.
      */
     private static void expectFastCoastStopsAtThinWall(ClientGameTestContext context, Rig rig) {
         Vec3 at = rig.mockStart();
@@ -281,8 +286,8 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     }
 
     /**
-     * A pod the server pins in place while it still reports a speed (an {@link PodEvents#AFTER_TICK} pin, a tow, {@code noPhysics} and
-     * the like send no move) is drawn at most a coast past the pin, and settles on it.
+     * A pod the server pins in place while it still reports a speed (an {@link PodEvents#AFTER_TICK} pin, a tow, {@code
+     * noPhysics} and the like send no move) is drawn at most a coast past the pin, and settles on it.
      */
     private static void expectPinnedPodSettles(ClientGameTestContext context, Rig rig) {
         returnToStart(context, rig);
@@ -324,9 +329,10 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     }
 
     /**
-     * Ticks a pod pinned {@code past} blocks behind where it is drawn is watched: the settle delay, then the ticks that giving back
-     * {@code settleShare} of the gap a tick takes to bring it within {@link PodDrives#SETTLE_TOLERANCE}, and {@link #PIN_SLACK_TICKS}. A faster
-     * pod coasts further past the pin, so it is watched longer (40 ticks at the stock speed).
+     * Ticks a pod pinned {@code past} blocks behind where it is drawn is watched: the settle delay, then
+     * the ticks that giving back {@code settleShare} of the gap a tick takes to bring it within {@link
+     * PodDrives#SETTLE_TOLERANCE}, and {@link #PIN_SLACK_TICKS}. A faster pod coasts further past the pin,
+     * so it is watched longer (40 ticks at the stock speed).
      */
     private static int pinnedTicks(double past) {
         PodGlideTuning tuning = PodGlideTuning.DEFAULT;

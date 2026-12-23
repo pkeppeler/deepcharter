@@ -29,14 +29,15 @@ public class PodDriveLateClientTest extends PodDriveLateCases implements FabricC
     private static final int LONG_STALL_TICKS = 6;
 
     /**
-     * A connection that gets this many client ticks slower (#1112): the pod sees no move for that long, then a move a tick, each as stale
-     * as the gap was long, so it has coasted past every move it gets and must go on, never turn back to the stale position.
+     * A connection that gets this many client ticks slower (#1112): the pod sees no move for that long, then a move a
+     * tick, each as stale as the gap was long, so it has coasted past every move it gets and must go on, never turn
+     * back to the stale position.
      */
     private static final int SLOWER_TICKS = 2;
 
     /**
-     * A server that runs {@link #SLOWER_TICKS} late for this many client ticks and then catches up: stale moves, then the rest in one
-     * burst, the pattern behind CI's 0.0674533 (ADR 0082).
+     * A server that runs {@link #SLOWER_TICKS} late for this many client ticks and then catches up: stale moves, then
+     * the rest in one burst, the pattern behind CI's 0.0674533 (ADR 0082).
      */
     private static final int CATCH_UP_AFTER_TICKS = 4;
 

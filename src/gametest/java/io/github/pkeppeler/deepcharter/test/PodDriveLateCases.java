@@ -26,7 +26,10 @@ abstract class PodDriveLateCases implements FabricClientGameTest {
      */
     static final int LAGGED_STALL_TICKS = 5;
 
-    /** Client ticks of the stall that hides a stop: the keys are released one tick into it, so the server stops while the client is blind. */
+    /**
+     * Client ticks of the stall that hides a stop: the keys are released one tick into it, so the server stops while
+     * the client is blind.
+     */
     static final int STOP_STALL_TICKS = 4;
 
     static final int STOP_RELEASE_TICK = STALL_AT_TICK - 1;

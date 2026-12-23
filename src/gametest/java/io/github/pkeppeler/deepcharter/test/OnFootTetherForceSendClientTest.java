@@ -20,8 +20,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client on foot, dropped down a carved bore on the tether, hauled up
- * by its winch and held by the taut line over a pit, makes vanilla's server log no force-send line.
+ * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client on foot, dropped down a carved bore on the
+ * tether, hauled up by its winch and held by the taut line over a pit, makes vanilla's server log no force-send line.
  */
 public class OnFootTetherForceSendClientTest extends OnFootForceSendCases implements FabricClientGameTest {
     private static final int TETHER_TRIPS = 3;
@@ -100,7 +100,10 @@ public class OnFootTetherForceSendClientTest extends OnFootForceSendCases implem
         });
     }
 
-    /** The ledge of a room over the bore, which the tether's route follows up and across, and the pit of {@link #PIT_DX}. */
+    /**
+     * The ledge of a room over the bore, which the tether's route follows up and across, and the pit of
+     * {@link #PIT_DX}.
+     */
     private static void carveTheLedge(ServerLevel level, int floor) {
         int ledge = floor + DROP;
         RoomCarver.carve(

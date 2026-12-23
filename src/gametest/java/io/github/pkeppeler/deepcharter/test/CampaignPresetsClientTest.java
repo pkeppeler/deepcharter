@@ -19,8 +19,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
- * Client GameTest for #803 and ADR 0036: each preset of the new-world screen gives the same overworld as the default preset, the
- * campaign world {@link CampaignWorldClientTest} checks. The default world is read first, as the reference.
+ * Client GameTest for #803 and ADR 0036: each preset of the new-world screen gives the same overworld as the default
+ * preset, the campaign world {@link CampaignWorldClientTest} checks. The default world is read first, as the reference.
  */
 public class CampaignPresetsClientTest extends CampaignWorldCases implements FabricClientGameTest {
     /** The columns read for the presets' fingerprint: on the pad, on its slope and far out. */
@@ -53,7 +53,9 @@ public class CampaignPresetsClientTest extends CampaignWorldCases implements Fab
         }
     }
 
-    /** What two worlds must share: the level's shape, its generator, and the ground at columns from the pad to far out. */
+    /**
+     * What two worlds must share: the level's shape, its generator, and the ground at columns from the pad to far out.
+     */
     private static String fingerprint(MinecraftServer server) {
         ServerLevel level = server.overworld();
         RandomState random = level.getChunkSource().randomState();

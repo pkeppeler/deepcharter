@@ -33,19 +33,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #1317: a real client on foot in a bore carved in the campaign world, on each of our blocks, makes vanilla's server
- * log no "standing on air - force-sending blocks below". That line means the client reports on-ground where the server's last move found
- * nothing below, so a block the client holds and the server does not would make it. A mock player cannot show that: only a real client
- * holds its own copy of the chunks and does its own collision. Standing and walking on the blocks is {@link OnFootForceSendClientTest}'s,
- * and the tether's winch and taut line are {@link OnFootTetherForceSendClientTest}'s. Each sets up its own world and runs its own control.
+ * Client GameTest for #1317: a real client on foot in a bore carved in the campaign world, on each of our blocks, makes
+ * vanilla's server log no "standing on air - force-sending blocks below". That line means the client reports on-ground
+ * where the server's last move found nothing below, so a block the client holds and the server does not would make it.
+ * A mock player cannot show that: only a real client holds its own copy of the chunks and does its own collision.
+ * Standing and walking on the blocks is {@link OnFootForceSendClientTest}'s, and the tether's winch and taut line are
+ * {@link OnFootTetherForceSendClientTest}'s. Each sets up its own world and runs its own control.
  *
  * <p>Jumping is left out: vanilla's check is a false alarm on a jump's take-off and landing, with none of our blocks
  * near. So is a lagging server, which makes the line on plain stone too (#1343): the render distance is small, so the
  * server generates nothing far off, and the player is counted only once the client holds every chunk in view and the
  * server is calm. Each step records the server's slowest tick, so a red run tells lag from a block disagreement.
  *
- * <p>A line is excused only when {@code ForceSendProbe} finds the server's own blocks holding up the landing
- * (vanilla's stale-move race). Every excused line is logged, and more than {@link #MAX_EXCUSED} in a class fail it.
+ * <p>A line is excused only when {@code ForceSendProbe} finds the server's own blocks holding up the landing (vanilla's
+ * stale-move race). Every excused line is logged, and more than {@link #MAX_EXCUSED} in a class fail it.
  *
  * <p>The control: the server removes the stone patch without telling the client, and the player drops onto it again.
  * The line must come, so a zero above is not the appender or the line's wording failing.
@@ -77,9 +78,10 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
     }
 
     /**
-     * The most force-send lines one class may excuse as vanilla's stale-move race. Observed maximum: 2 (#1331: 0 to 2 in
-     * 12 runs of the whole check, and 1 in each of the 4 failing runs before it). Vanilla allows one line in 200 ticks. The whole
-     * check was capped at 4 a run; split in two classes it is 2 each (#2283), so a run still excuses at most 4.
+     * The most force-send lines one class may excuse as vanilla's stale-move race. Observed maximum: 2 (#1331: 0 to 2
+     * in 12 runs of the whole check, and 1 in each of the 4 failing runs before it). Vanilla allows one line in 200
+     * ticks. The whole check was capped at 4 a run; split in two classes it is 2 each (#2283), so a run still excuses
+     * at most 4.
      */
     private static final int MAX_EXCUSED = 2;
 

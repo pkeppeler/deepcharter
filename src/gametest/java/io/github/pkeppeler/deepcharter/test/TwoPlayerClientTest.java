@@ -43,9 +43,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest on a real dedicated server: the harness works (the real client sees itself and the mock player), and
- * the M1 integration scenario (#33), where the real client and the mock player each pilot a Mole down through layer 1 and
- * across the breach into layer 2, in place in the campaign level. The evidence scenario "m1-two-pods" replays the same flow with a
- * recording. The scanner's reading in layer 1 on the way is {@link TwoPlayerScannerClientTest}'s here.
+ * the M1 integration scenario (#33), where the real client and the mock player each pilot a Mole down through layer 1
+ * and across the breach into layer 2, in place in the campaign level. The evidence scenario "m1-two-pods" replays the
+ * same flow with a recording. The scanner's reading in layer 1 on the way is {@link TwoPlayerScannerClientTest}'s here.
  */
 public class TwoPlayerClientTest implements FabricClientGameTest {
     // Layer 1 is crust at local y 0-2, then stone; the pods stand a row above the crust, so the stone row
@@ -57,23 +57,28 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
     private static final int ROOM_WEST = 6;
     private static final int ROOM_EAST = 16;
     private static final int ROOM_RADIUS_Z = 6;
-    /** Half the width of the shaft cut above the real pod, which lifts it out of the signal decay (#502) for the layer 1 scanner check. */
+    /**
+     * Half the width of the shaft cut above the real pod, which lifts it out of the signal decay (#502) for
+     * the layer 1 scanner check.
+     */
     private static final int SHAFT_RADIUS = 2;
 
     private static final float EAST = -90f;
     private static final float LOOK_DOWN = 30f;
 
     /**
-     * Far layer chunks generate on worker threads while game ticks run as fast as the CPU allows, so a pod can sit
-     * un-ticked for a long time. Waits on what a pod does are therefore counted in the pod's own {@code tickCount}. A bore
-     * through the stone row and the crust takes under 700 of them; a run that passes ends at once, so the budget is free.
+     * Far layer chunks generate on worker threads while game ticks run as fast as the CPU allows, so a pod
+     * can sit un-ticked for a long time. Waits on what a pod does are therefore counted in the pod's own
+     * {@code tickCount}. A bore through the stone row and the crust takes under 700 of them; a run that
+     * passes ends at once, so the budget is free.
      */
     private static final int POD_TICK_BUDGET = 3000;
     /** Pod ticks before the pilots start drilling: long enough to settle on the floor and be scanned. */
     private static final int POD_TICKS_TO_SETTLE = 40;
     /**
-     * A fuse on client ticks, for the case that no pod ticks at all, which a pod-tick budget cannot catch. It is the pod-tick
-     * budget plus margin, about 3 minutes at 20 ticks a second, so a hang fails with a message inside CI's 8-minute step.
+     * A fuse on client ticks, for the case that no pod ticks at all, which a pod-tick budget cannot catch.
+     * It is the pod-tick budget plus margin, about 3 minutes at 20 ticks a second, so a hang fails with a
+     * message inside CI's 8-minute step.
      */
     private static final int CLIENT_TICK_FUSE = POD_TICK_BUDGET + 600;
 
@@ -109,10 +114,11 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Seats the real client and the mock player in one Mole each in layer 1, reads the scanner there, drills both through the stone and
-     * the crust, and asserts that each ends in layer 2 still riding, with the real client having seen the mock's pod, its bore, and
-     * its own breach rumble (no fade, nothing was hidden) and scanner. Calls {@code frame} at a steady pace, and faster during a fade.
-     * This test runs the layer 1 scanner check in {@link TwoPlayerScannerClientTest} (#2283); the evidence scenario runs the whole.
+     * Seats the real client and the mock player in one Mole each in layer 1, reads the scanner there, drills both
+     * through the stone and the crust, and asserts that each ends in layer 2 still riding, with the real client having
+     * seen the mock's pod, its bore, and its own breach rumble (no fade, nothing was hidden) and scanner. Calls {@code
+     * frame} at a steady pace, and faster during a fade. This test runs the layer 1 scanner check in {@link
+     * TwoPlayerScannerClientTest} (#2283); the evidence scenario runs the whole.
      */
     // seats-pod: teleports the pods and pilots across the seam
     public static void crossTogether(ClientGameTestContext context, TwoPlayerServer two, Runnable frame) {
@@ -123,7 +129,9 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
         });
     }
 
-    /** The first part of {@link #crossTogether}: both pilots board in layer 1, and the real pod's scanner is read there. */
+    /**
+     * The first part of {@link #crossTogether}: both pilots board in layer 1, and the real pod's scanner is read there.
+     */
     // seats-pod: seats both pilots in the room
     static void readScannerInLayerOne(ClientGameTestContext context, TwoPlayerServer two) {
         inThirdPerson(context, () -> scannerInLayerOne(context, two, board(context, two), () -> {}));
@@ -384,7 +392,10 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
                 () -> "the least ticked pod at " + least.getAsInt());
     }
 
-    /** Server and client agree: both pilots ride a pod in layer 2, the crust under both pods is gone, and the client has the mock's pod. */
+    /**
+     * Server and client agree: both pilots ride a pod in layer 2, the crust under both pods is gone, and the client has
+     * the mock's pod.
+     */
     private static void expectEndState(ClientGameTestContext context, TwoPlayerServer two, Rig rig, UUID mockId) {
         Crossing end = two.server().computeOnServer(server -> crossing(server, two, rig));
         require(
@@ -419,10 +430,11 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Waits until the client's copy of the pod stands at {@code at}, the decay on it is {@code clear} (0) or not, the cells around it are the ones the server
-     * carved, and the scanner has rescanned since: a rescan runs every {@link ScannerTuning#rescanTicks()} client ticks, so one full interval of game time
-     * after the client saw the pod there covers it. The wait is on the client's view, not on server ticks: the client gets the pod's position some ticks after the
-     * server sets it, and on a slow runner the gap is long.
+     * Waits until the client's copy of the pod stands at {@code at}, the decay on it is {@code clear} (0) or not, the
+     * cells around it are the ones the server carved, and the scanner has rescanned since: a rescan runs every {@link
+     * ScannerTuning#rescanTicks()} client ticks, so one full interval of game time after the client saw the pod there
+     * covers it. The wait is on the client's view, not on server ticks: the client gets the pod's position some ticks
+     * after the server sets it, and on a slow runner the gap is long.
      */
     private static void awaitScannerAt(ClientGameTestContext context, int podId, Vec3 at, boolean clear) {
         ClientWait.until(
@@ -461,7 +473,10 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
                 + ClientLight.clientLevel(client).getBlockState(pod.blockPosition());
     }
 
-    /** The scanner is drawn while riding: its pod marker is in the middle of the pod's cells, whatever else is on screen. */
+    /**
+     * The scanner is drawn while riding: its pod marker is in the middle of the pod's cells, whatever else
+     * is on screen.
+     */
     private static void expectScannerShowsPod(ClientGameTestContext context, String screenshotName) {
         // A vanilla toast and a transmission are drawn over the top right of the screen, where the Ribbon hangs
         // its scanner.
@@ -493,8 +508,8 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
     }
 
     /**
-     * One block of stone around and over the room. Worldgen puts lava in the rock here, and lava next to a room flows in.
-     * Placed with no neighbour updates (flag 2), so nothing wakes the lava outside it.
+     * One block of stone around and over the room. Worldgen puts lava in the rock here, and lava next to a room flows
+     * in. Placed with no neighbour updates (flag 2), so nothing wakes the lava outside it.
      */
     private static void shell(ServerLevel level) {
         for (int x = X - ROOM_WEST - 1; x <= X + ROOM_EAST + 1; x++) {

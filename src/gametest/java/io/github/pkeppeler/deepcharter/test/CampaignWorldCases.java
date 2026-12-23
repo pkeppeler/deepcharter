@@ -25,7 +25,10 @@ abstract class CampaignWorldCases implements FabricClientGameTest {
         }
     }
 
-    /** From -2032, 2352 tall, on {@code deepcharter:bands}; and a layer's level is this one, which only a default-preset world can show. */
+    /**
+     * From -2032, 2352 tall, on {@code deepcharter:bands}; and a layer's level is this one, which only a default-preset
+     * world can show.
+     */
     static String theOverworld(MinecraftServer server) {
         StringBuilder out = new StringBuilder();
         ServerLevel overworld = server.overworld();

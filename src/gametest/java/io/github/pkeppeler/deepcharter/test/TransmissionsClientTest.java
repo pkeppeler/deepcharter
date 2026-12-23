@@ -21,9 +21,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.resources.Identifier;
 
 /**
- * Client GameTest for #62. Transmissions fired for a charter reach the real client in order, one after another, each in the script's
- * framing, and a relay counts its loops by the world's day. Those fired while the client was offline are delivered when it logs in
- * again. A crossing's transmission over the fade is {@link TransmissionCrossingClientTest}'s.
+ * Client GameTest for #62. Transmissions fired for a charter reach the real client in order, one after another, each in
+ * the script's framing, and a relay counts its loops by the world's day. Those fired while the client was offline are
+ * delivered when it logs in again. A crossing's transmission over the fade is {@link TransmissionCrossingClientTest}'s.
  */
 public class TransmissionsClientTest extends TransmissionCases implements FabricClientGameTest {
     private static final String TWO_PLAYER_NAME = "Two Player Overlay";
@@ -42,9 +42,9 @@ public class TransmissionsClientTest extends TransmissionCases implements Fabric
     }
 
     /**
-     * The mock player founds the charter and the real client joins it. A live transmission arrives, typed in the colour of its framing.
-     * A second one waits behind it. Then the client disconnects while the mock stays online, two transmissions fire while it is away, and
-     * its own login alone delivers them, from where it left off.
+     * The mock player founds the charter and the real client joins it. A live transmission arrives, typed in the colour
+     * of its framing. A second one waits behind it. Then the client disconnects while the mock stays online, two
+     * transmissions fire while it is away, and its own login alone delivers them, from where it left off.
      */
     private static void transmissionsReachTheClientInOrderAndOnLogin(ClientGameTestContext context) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {

@@ -6,8 +6,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
- * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client dropped onto each of our blocks, standing and walking on them,
- * makes vanilla's server log no force-send line.
+ * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client dropped onto each of our blocks, standing and
+ * walking on them, makes vanilla's server log no force-send line.
  *
  * <p>Jumping is left out: vanilla's check is a false alarm on a jump's take-off and landing, with none of our blocks
  * near. So is a lagging server, which makes the line on plain stone too (#1343): the render distance is small, so the

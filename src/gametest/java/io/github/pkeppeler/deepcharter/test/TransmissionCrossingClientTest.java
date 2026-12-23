@@ -24,9 +24,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Client GameTest for #62 and #1333. A real breach crossing shows its transmission over the fade, in the script's framing: the header
- * in the colour of its framing, the text with {@code [CHARTER]} filled in, and the framing's closing line.
- * Delivery in order and on login is {@link TransmissionsClientTest}'s.
+ * Client GameTest for #62 and #1333. A real breach crossing shows its transmission over the fade, in the script's
+ * framing: the header in the colour of its framing, the text with {@code [CHARTER]} filled in, and the framing's
+ * closing line. Delivery in order and on login is {@link TransmissionsClientTest}'s.
  */
 public class TransmissionCrossingClientTest extends TransmissionCases implements FabricClientGameTest {
     private static final String CREW_NAME = "Overlay Crew";
@@ -53,7 +53,10 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
                 "The charter and Director fields should be filled, the text is: " + filled);
     }
 
-    /** A real crossing brings t11 to the charter's player, framed live from Personnel, and the text is drawn over the black of the fade (which this test starts itself: a crossing in place has none). */
+    /**
+     * A real crossing brings t11 to the charter's player, framed live from Personnel, and the text is drawn over the
+     * black of the fade (which this test starts itself: a crossing in place has none).
+     */
     private static void aCrossingShowsItsTransmissionOverTheFade(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(

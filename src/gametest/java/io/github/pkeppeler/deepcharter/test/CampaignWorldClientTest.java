@@ -44,12 +44,15 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for the cutover of #803 (slice 8 of #214): in a default-preset world the overworld is the campaign world. It checks the
- * level (from -2032, 2352 tall, the {@code deepcharter:bands} biome source), the colony (at the origin, its pad at y 63, players
- * respawn in the Continuity Office), the Conduit (from the deepest layer's floor up to its stack), the world-format stamp ({@link WorldFormat#CURRENT}), the sites of the chunks the
- * build loaded, that a saved world reopens with no experimental-settings screen, and that a dedicated server runs it. That the presets
- * give the same world is {@link CampaignPresetsClientTest}'s. The one-argument {@code TestLayers.dimension} has no server and is gone;
- * its server form returns the overworld here, the branch no server GameTest reaches (their overworld is flat).
+ * Client GameTest for the cutover of #803 (slice 8 of #214): in a default-preset world the overworld is the
+ * campaign world. It checks the level (from -2032, 2352 tall, the {@code deepcharter:bands} biome source),
+ * the colony (at the origin, its pad at y 63, players respawn in the Continuity Office), the Conduit (from
+ * the deepest layer's floor up to its stack), the world-format stamp ({@link WorldFormat#CURRENT}), the
+ * sites of the chunks the build loaded, that a saved world reopens with no experimental-settings screen,
+ * and that a dedicated server runs it. That the presets give the same world is {@link
+ * CampaignPresetsClientTest}'s. The one-argument {@code TestLayers.dimension} has no server and is gone;
+ * its server form returns the overworld here, the branch no server GameTest reaches (their overworld is
+ * flat).
  */
 public class CampaignWorldClientTest extends CampaignWorldCases implements FabricClientGameTest {
     /** The Conduit runs through every layer (ADR 0016): its floor is the deepest layer's. */
@@ -201,7 +204,10 @@ public class CampaignWorldClientTest extends CampaignWorldCases implements Fabri
                         IntStream.range(-PAD_CHUNK_RADIUS, PAD_CHUNK_RADIUS).mapToObj(z -> new ChunkPos(x, z)));
     }
 
-    /** Every site of both layers in the cells round the origin that touches the pad's chunks or lies whole in chunks the world holds. */
+    /**
+     * Every site of both layers in the cells round the origin that touches the pad's chunks or lies whole
+     * in chunks the world holds.
+     */
     private static List<StructureSite> sitesToCheck(MinecraftServer server) {
         ServerLevel level = server.overworld();
         BlockPos conduit = Colony.anchor(server, ColonyAnchor.CONDUIT).orElse(null);
@@ -231,9 +237,10 @@ public class CampaignWorldClientTest extends CampaignWorldCases implements Fabri
     }
 
     /**
-     * The sites of the chunks the build loaded are whole: each has its blocks, its Note and its candle. Those are every site of both
-     * layers in the cells round the origin that touches the pad's chunks, and every such site whose chunks the world holds already (the
-     * build and the player's view loaded them, so they were drawn as the chunks came in, not asked for here).
+     * The sites of the chunks the build loaded are whole: each has its blocks, its Note and its candle. Those are every
+     * site of both layers in the cells round the origin that touches the pad's chunks, and every such site whose chunks
+     * the world holds already (the build and the player's view loaded them, so they were drawn as the chunks came in,
+     * not asked for here).
      */
     private static String theSitesOfThePad(MinecraftServer server) {
         ServerLevel level = server.overworld();
@@ -261,8 +268,9 @@ public class CampaignWorldClientTest extends CampaignWorldCases implements Fabri
     // ---------------------------------------------------------------------------------------------- client-driven
 
     /**
-     * A wreck kills the crew, and the crew respawn in the Continuity Office wherever they died. The player is put far from the office
-     * first, so the move is seen, and a bed is not set, so this is the colony's respawn and not the world's.
+     * A wreck kills the crew, and the crew respawn in the Continuity Office wherever they died. The player
+     * is put far from the office first, so the move is seen, and a bed is not set, so this is the colony's
+     * respawn and not the world's.
      */
     private void thePlayerRespawnsInTheContinuityOffice(ClientGameTestContext context, TestServerContext server) {
         BlockPos office = server.computeOnServer(s ->

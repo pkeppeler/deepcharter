@@ -118,8 +118,8 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     }
 
     /**
-     * Part {@code part} (0 to {@link #TRIAL_PARTS} - 1) of the visits of the {@link #TRIALS} layer-structure trials, one to each
-     * layer each; the classes of the parts together make every visit once.
+     * Part {@code part} (0 to {@link #TRIAL_PARTS} - 1) of the visits of the {@link #TRIALS} layer-structure trials,
+     * one to each layer each; the classes of the parts together make every visit once.
      */
     final void layerTrials(ClientGameTestContext context, TestServerContext server, int part) {
         int visits = TRIALS * TRIAL_LAYERS;
