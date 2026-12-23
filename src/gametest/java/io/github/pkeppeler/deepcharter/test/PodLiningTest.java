@@ -18,11 +18,13 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestHolders;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -160,6 +162,34 @@ public class PodLiningTest {
                 done.run();
             }
         });
+    }
+
+    /** #2213: the slag rack of the Mole a player holds is theirs while they are in no charter; no other pod's is. */
+    @GameTest(structure = STRUCTURE)
+    public void aPlayerInNoCharterLinesFromTheRackOfTheirOwnMoleOnly(GameTestHelper helper) {
+        rock(helper);
+        caveEast(helper);
+        Rig rig = seat(helper, "Removed liner", 8);
+        UUID director = UUID.randomUUID();
+        MinecraftServer server = helper.getLevel().getServer();
+        String charter = "Rack " + director.toString().substring(0, 8);
+        if (Charters.found(server, director, charter).isPresent()) {
+            throw failure(helper, "founding the charter should succeed");
+        }
+        PodComponents.register(
+                rig.pod, Charters.findByName(server, charter).orElseThrow().id());
+
+        PodLining.toggle(rig.pilot.player());
+        if (PodLining.working(rig.pod) || !PodLining.of(rig.pod).dry()) {
+            throw failure(
+                    helper, "a rider with no right to the pod should have no brick, got %s", PodLining.of(rig.pod));
+        }
+        TestHolders.hold(rig.pod, rig.pilot.player().getUUID());
+        PodLining.toggle(rig.pilot.player());
+        if (!PodLining.working(rig.pod)) {
+            throw failure(helper, "the Mole's holder should line from its rack, got %s", PodLining.of(rig.pod));
+        }
+        helper.succeed();
     }
 
     /**

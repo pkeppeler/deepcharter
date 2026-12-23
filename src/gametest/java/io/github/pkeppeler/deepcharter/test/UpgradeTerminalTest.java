@@ -13,12 +13,14 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.DriveAway;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -872,6 +874,24 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /** A pod that ran dry and gets a tank at the terminal has its power back (#2280). */
+    @GameTest(maxTicks = 100)
+    public void aDryPodThatGetsAFuelTankCanDriveAgain(GameTestHelper helper) {
+        Scene[] sold = new Scene[1];
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            scene.pod().setFuel(0f);
+            scene.pod().setStranded(true);
+            fitUnit(helper, scene, ComponentTrack.FUEL_TANK);
+            expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank for a dry pod");
+            sold[0] = scene;
+        });
+        DriveAway.expect(helper, () -> Optional.ofNullable(sold[0]).map(Scene::pod), () -> sold[0].mock(), () -> {
+            clean(helper, sold[0]);
+            helper.succeed();
+        });
+    }
+
     /** An unowned pod is anyone's to park (the canMount rule) but takes no purchase: its parts would be void and a refill a repair. */
     @GameTest
     public void anUnregisteredPodIsRefusedAndTheViewHasNoSerial(GameTestHelper helper) {
@@ -908,6 +928,48 @@ public class UpgradeTerminalTest {
                 helper.succeed();
             } finally {
                 clean(helper, scene);
+            }
+        });
+    }
+
+    /**
+     * A dormant charter's pod parked beside the player's own never stands in for theirs, even when it is the one they
+     * last flew (#2217).
+     */
+    @GameTest
+    public void aDormantChartersPodBesideTheOwnOneDoesNotBlockTheSale(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            PodEntity dormantPod = null;
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                UUID founder = UUID.randomUUID();
+                if (Charters.found(
+                                server,
+                                founder,
+                                "Left " + UUID.randomUUID().toString().substring(0, 8))
+                        .isPresent()) {
+                    throw failure(helper, "founding should succeed");
+                }
+                CharterId dormant =
+                        Charters.charterOfOrThrow(server, founder).orElseThrow().id();
+                Charters.leave(server, founder);
+                dormantPod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+                PodComponents.register(dormantPod, dormant);
+                scene.player()
+                        .setAttached(
+                                PodPick.LAST_PILOTED,
+                                Versioned.of(new PodPick.LastPiloted(Optional.of(dormantPod.getUUID()))));
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "buying with a dormant pod parked too");
+                if (PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isEmpty()) {
+                    throw failure(helper, "the own pod should hold the drill");
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+                if (dormantPod != null) {
+                    dormantPod.discard();
+                }
             }
         });
     }
