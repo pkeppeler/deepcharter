@@ -163,9 +163,9 @@ public class HangarHatchTest {
     }
 
     /**
-     * With the frame's chunk not loaded the bay cannot tell whether its roof has a hatch, and keeps the ring: the grid's
-     * first place, the anchor, would be under one. One chunk is loaded by itself, so its eastern neighbour, which holds
-     * the frame, is not.
+     * With the frame's chunk not loaded the bay cannot tell whether its roof has a hatch, and keeps the ring: the
+     * grid's first place, the anchor, would be under one. One chunk is loaded by itself, so its eastern neighbour,
+     * which holds the frame, is not.
      */
     @GameTest
     public void anUnloadedFrameKeepsTheRing(GameTestHelper helper) {
