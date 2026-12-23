@@ -462,7 +462,7 @@
   "deepcharter.objective.every_sale_counts.sell_ore": "Sell: %s the ore processor",
   "deepcharter.objective.every_sale_counts.buy_component": "Buy a scanner: %s the upgrade terminal",
   "deepcharter.objective.seeing_below.install_scanner": "Buy a scanner at the upgrade terminal",
-  "deepcharter.objective.seeing_below.find_ore": "Find ore on your scanner; %s is the full view",
+  "deepcharter.objective.seeing_below.find_ore": "Find ore on your scanner; land, then %s is the full view",
   "deepcharter.objective.staying_safe.repair_hull": "Repair: %s the repair station",
   "deepcharter.objective.staying_safe.fit_hopper": "Buy a spoil hopper: %s the upgrade terminal",
   "deepcharter.objective.staying_safe.fuse_brick": "Make slag brick at the ore processor",

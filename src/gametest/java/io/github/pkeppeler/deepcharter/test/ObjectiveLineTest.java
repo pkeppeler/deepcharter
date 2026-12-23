@@ -36,6 +36,8 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -485,6 +487,15 @@ public class ObjectiveLineTest {
                     "the way to the tug");
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand");
+            // One block past what a cable takes: the same reach the hook itself is refused by.
+            tug.setPos(Vec3.atBottomCenterOf(wreck).add(PodTowing.reach() + 1, 0, 0));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.fly", "in the seat out of reach");
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.below(100)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "walked away from the wreck");
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
@@ -526,7 +537,32 @@ public class ObjectiveLineTest {
             scene.sink(0);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper");
             Charters.spend(scene.server(), scene.charter().id(), 500);
-            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with no money");
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
+            int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
+            PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick");
+        });
+    }
+
+    /** A tug has no drill, so its pilot is never told to drill: with the Mole below it is the Mole that is named. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugsPilotIsNeverToldToDrill(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done("fuel_is_life/fly_mole");
+            PodEntity tug = buyTug(helper, scene);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.return_to_colony", "the drill step is passed over");
+            int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+            scene.mole().setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+            ObjectiveMemory.change(
+                    scene.player(),
+                    memory -> memory.withMoleAt(
+                            GlobalPos.of(Level.OVERWORLD, hangarAnchor(helper).atY(groundY - 30))));
+            scene.expect(ObjectiveState.TUG_TO_MOLE, "mole.down_tug", "the Mole left below");
+            scene.player().stopRiding();
+            tug.discard();
         });
     }
 
