@@ -161,7 +161,7 @@ Progression is money: sell ore at terminals, buy pod upgrades. The first haul bu
 
 The **Employee Handbook** is a company-issued onboarding manual.
 
-**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides it and shows it again. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig. The controls pages and Notes stay.
+**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides the current one and shows it again, and `/deepcharter objective off` hides it for good. Trouble (a wreck, a dry pod, no Mole) comes before the next step. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig. The controls pages and Notes stay.
 
 - **Getting it:** every player is given it on joining, before any charter, and gets another if it is lost. It is bound to you. Open it from the item or a keybind.
 - **Terminals:** colony and outpost terminals also show the charter's open Directives.
@@ -201,7 +201,7 @@ No Directive up to the first purchase needs a crafted item ([ADR 0206](adr/0206-
 ### Directives and progress
 
 - **Directives** are the handbook's objectives, shown as a **quest map**: a tab down the side for the intro and one for each chapter on every page, and each chapter a fixed flowchart sheet: nothing on it drags, pans or zooms (playtest 3, #962). They complete automatically from game events: item obtained, block placed or repaired, layer entered, item crafted, or a custom trigger from our code.
-- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages are a short reference, each bound into the book once its step is done.
+- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages are a short reference, each bound into the book once its step is done or its thing is met.
 - The handbook has a controls page after the contents: how to use the handbook, the parts catalogue, the pod and the scanner, with each key read live from the player's bindings, so a rebind shows.
 - A completed step shows a themed popup. The one thing pinned on screen is the objective line. The book opens where the player left it, and L opens it as well as H.
 - Directives give no rewards. The employer's transmission bonuses still exist separately.

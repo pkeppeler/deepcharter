@@ -80,6 +80,22 @@ public final class HandbookProgress {
     }
 
     /**
+     * Records that {@code player}'s charter has met what {@code event} names, which binds handbook pages (ADR 0208).
+     * It is kept with the directives, under {@code handbook/met/}, and is no directive: nothing lists or toasts it.
+     * Does nothing for a player on no charter, or while the saved state is unreadable.
+     */
+    static void meet(ServerPlayer player, Identifier event) {
+        MinecraftServer server = player.level().getServer();
+        Optional<HandbookProgressData> data = readableData(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        if (data.isPresent()
+                && charter.isPresent()
+                && data.get().complete(charter.get().id(), event)) {
+            charter.get().roster().forEach(member -> HandbookSyncPayload.send(server, member));
+        }
+    }
+
+    /**
      * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished. A player
      * on no charter completes nothing: founding or joining one is the first step. Does nothing while the saved charters
      * or progress are unreadable.

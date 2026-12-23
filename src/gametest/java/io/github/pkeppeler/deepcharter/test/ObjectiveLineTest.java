@@ -1,6 +1,15 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+
 import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -8,11 +17,17 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveSettings;
+import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -23,10 +38,14 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -93,6 +112,106 @@ public class ObjectiveLineTest {
                 .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
                 .flatMap(chapter -> chapter.value().directives().stream())
                 .forEach(entry -> progress.complete(charter.id(), entry.id()));
+    }
+
+    /**
+     * What has gone wrong comes before the next step: a dry Mole, a wreck (in reach, far off, with a cable) and no
+     * Mole left. No line ever names the write-off.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 80)
+    public void troubleWithTheMoleComesBeforeTheNextStep(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = helper.getLevel().getServer();
+                    MockPlayer pilot = member(helper, "Line Pilot");
+                    stand(helper, pilot, hangarAnchor(helper));
+                    if (!MoleIssue.issue(server, pilot.player())) {
+                        throw helper.assertionException("a Mole should be issued");
+                    }
+                    PodEntity mole = madeSince(helper, before).getLast();
+                    Charter charter = Charters.charterOfOrThrow(
+                                    server, pilot.player().getUUID())
+                            .orElseThrow();
+                    HandbookProgressData progress = HandbookProgressData.get(server);
+                    sampleDone(server, charter, progress);
+                    progress.complete(charter.id(), step("back_online/power_town"));
+                    progress.complete(charter.id(), step("meet_the_mole/board_mole"));
+
+                    mole.setStranded(true);
+                    expect(helper, server, pilot, "dry.away", mole.blockPosition(), "a dry Mole, on foot");
+                    mole.setStranded(false);
+
+                    mole.damageHull(mole.maxHull());
+                    expect(helper, server, pilot, "wreck.restore", hangarAnchor(helper), "a wreck in the bay");
+                    mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+                    expect(helper, server, pilot, "wreck.tug", hangarAnchor(helper), "a wreck far off");
+                    pilot.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+                    expect(helper, server, pilot, "wreck.hook", null, "a wreck and a cable");
+                    HandbookTriggers.pollMet(server, pilot.player());
+                    if (!HandbookProgress.completedFor(server, pilot.player().getUUID())
+                            .contains(step("met/recovery"))) {
+                        throw helper.assertionException("a wreck should bind the recovery pages");
+                    }
+                    pilot.player().getInventory().clearContent();
+
+                    mole.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper).above()));
+                    mole.discard();
+                    expect(helper, server, pilot, "mole.get", hangarAnchor(helper), "no Mole left");
+                    helper.succeed();
+                }));
+    }
+
+    /**
+     * The dismiss key hides the line a player has until it says something else; the command hides every line until it
+     * is undone. Both are kept in what is saved with the player.
+     */
+    @GameTest
+    public void aHiddenLineStaysHiddenOverASaveAndComesBack(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer player = MockPlayers.join(helper, "Hider");
+        ServerPlayer hider = player.player();
+        try {
+            ObjectiveLines.toggle(server, hider);
+            requireShown(helper, server, hider, false, "hidden by the key");
+            ObjectiveSettings hidden = saved(helper, ObjectiveSettings.of(hider));
+            if (!hidden.equals(ObjectiveSettings.of(hider))) {
+                throw helper.assertionException("a save and load should keep %s, got %s", hider, hidden);
+            }
+            ObjectiveLines.toggle(server, hider);
+            requireShown(helper, server, hider, true, "shown again by the key");
+            ObjectiveLines.toggle(server, hider);
+            HandbookChaptersOneToFiveTest.foundCharter(helper, server, player);
+            requireShown(helper, server, hider, true, "a different line");
+            ObjectiveSettings.setOff(hider, true);
+            requireShown(helper, server, hider, false, "off for good");
+            ObjectiveLines.toggle(server, hider);
+            requireShown(helper, server, hider, false, "off for good, whatever the key does");
+            ObjectiveSettings.setOff(hider, false);
+            requireShown(helper, server, hider, true, "on again");
+        } finally {
+            player.leave();
+        }
+        helper.succeed();
+    }
+
+    private static ObjectiveSettings saved(GameTestHelper helper, ObjectiveSettings settings) {
+        Tag tag = ObjectiveSettings.CODEC
+                .encodeStart(NbtOps.INSTANCE, Versioned.of(settings))
+                .getOrThrow();
+        if (ObjectiveSettings.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow()
+                instanceof Versioned.Readable<ObjectiveSettings> readable) {
+            return readable.value();
+        }
+        throw helper.assertionException("the settings should load");
+    }
+
+    private static void requireShown(
+            GameTestHelper helper, MinecraftServer server, ServerPlayer player, boolean shown, String when) {
+        if (ObjectiveLines.shownTo(server, player).isPresent() != shown) {
+            throw helper.assertionException("%s: the line should be %s", when, shown ? "shown" : "hidden");
+        }
     }
 
     private static BlockPos anchor(GameTestHelper helper, MinecraftServer server, ColonyAnchor anchor) {

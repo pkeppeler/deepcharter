@@ -47,13 +47,13 @@
   ],
   "pages": [
     "deepcharter:handbook/staying_safe/repair_hull",
-    "deepcharter:handbook/staying_safe/fit_hopper",
+    "deepcharter:handbook/met/hazard",
     "deepcharter:handbook/staying_safe/line_slab",
-    "deepcharter:handbook/staying_safe/reach_deep_claim",
-    "deepcharter:handbook/staying_safe/reach_deep_claim",
-    "deepcharter:handbook/staying_safe/reach_deep_claim",
-    "deepcharter:handbook/staying_safe/reach_deep_claim",
-    "deepcharter:handbook/staying_safe/reach_deep_claim",
-    "deepcharter:handbook/staying_safe/reach_deep_claim"
+    "deepcharter:handbook/staying_safe/line_slab",
+    "deepcharter:handbook/met/static",
+    "deepcharter:handbook/met/hard_rock",
+    "deepcharter:handbook/met/outpost",
+    "deepcharter:handbook/met/listening",
+    "deepcharter:handbook/met/light_tower"
   ]
 }

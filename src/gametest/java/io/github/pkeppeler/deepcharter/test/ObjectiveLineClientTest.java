@@ -42,11 +42,15 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                     "a new player's book holds no chapter page"));
 
             context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
-            context.waitTicks(2); // tick-wait: the key is consumed on the next client tick
-            context.runOnClient(client -> require(ObjectiveHud.shown(client).isEmpty(), "Z hides the line"));
+            ClientWait.until(
+                    context,
+                    "Z to hide the line",
+                    client -> ObjectiveHud.shown(client).isEmpty());
             context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
-            context.waitTicks(2); // tick-wait: the key is consumed on the next client tick
-            context.runOnClient(client -> require(ObjectiveHud.shown(client).isPresent(), "Z shows it again"));
+            ClientWait.until(
+                    context,
+                    "Z to show the line again",
+                    client -> ObjectiveHud.shown(client).isPresent());
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

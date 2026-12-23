@@ -87,7 +87,8 @@ public final class HandbookControls {
                     "comms",
                     List.of(
                             new Row("log", List.of(options -> TransmissionLogKeys.OPEN)),
-                            new Row("dismiss", List.of(options -> TransmissionDismissKeys.DISMISS)))),
+                            new Row("dismiss", List.of(options -> TransmissionDismissKeys.DISMISS)),
+                            new Row("objective"))),
             new Sheet(
                     "accounts",
                     List.of(new Row("reads"), new Row("toggle", List.of(options -> CharterSidebarKeys.TOGGLE)))));

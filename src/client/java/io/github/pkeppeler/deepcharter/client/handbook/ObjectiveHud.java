@@ -5,9 +5,11 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveTogglePayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -23,7 +25,7 @@ import net.minecraft.util.Mth;
 /**
  * Draws the objective line (ADR 0208), the same on foot and seated: centred, at the highest place clear of the rest of
  * the HUD. A line with a place has an arrow to it, turned by where the player looks, and the distance. The dismiss key
- * hides it and shows it again ({@link #toggle}); a new line shows itself.
+ * hides it and shows it again ({@link #toggle}).
  */
 public final class ObjectiveHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "objective_line");
@@ -37,7 +39,6 @@ public final class ObjectiveHud {
     private static final HudKeepClear.Source SOURCE = ObjectiveHud::keepClear;
 
     private static Optional<ObjectiveLine> line = Optional.empty();
-    private static boolean hidden;
 
     private ObjectiveHud() {}
 
@@ -48,29 +49,24 @@ public final class ObjectiveHud {
         HudKeepClear.yields(SOURCE);
     }
 
-    /** Takes what the server sent. A line that says something else than the last one is shown again. */
     static void set(Optional<ObjectiveLine> next) {
-        if (!next.map(ObjectiveLine::text).equals(line.map(ObjectiveLine::text))) {
-            hidden = false;
-        }
         line = next;
     }
 
     static void forget() {
         line = Optional.empty();
-        hidden = false;
     }
 
-    /** Hides the line, or shows it again. Client thread. */
+    /** Asks the server to hide the line, or to show the hidden one: it keeps the choice over a relog. Client thread. */
     public static void toggle() {
-        hidden = !hidden;
+        ClientPlayNetworking.send(new ObjectiveTogglePayload());
     }
 
     /** The line as it reads for the local player now, or empty while none is shown. */
     // test-seam: the client test reads the words and the arrow, which reach the screen only as glyphs
     public static Optional<Component> shown(Minecraft client) {
         LocalPlayer player = client.player;
-        if (hidden || player == null) {
+        if (player == null) {
             return Optional.empty();
         }
         return line.map(found -> found.target()

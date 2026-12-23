@@ -85,11 +85,11 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 > If you will not bring a wreck home, write her off at the HANGAR: $2,000 goes on the charter's debt and a bare Mole arrives at once. A restore or tug the account can't pay goes on the debt too. Half of every sale pays it off.
 >
-> *Bound after:* fuel_is_life/drill_down
+> *Bound after:* met/recovery
 
 > A tow cable hooks a working pod to a stranded pod or a wreck. It is six iron round a lead. No crewmate? The HANGAR sells a rescue tug for $%s: one seat, no drill, tows only wrecks. A wreck locator from the upgrade terminal points to yours.
 >
-> *Bound after:* fuel_is_life/drill_down
+> *Bound after:* met/recovery
 
 *Margin:* Don't let her go dark in the Workings. —R.
 
@@ -141,7 +141,7 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 > Tier 1 scanners do not show lava. Tier 2 does, and marks a VOID under you with the hull a landing costs. Brake with the rotor. A seep sounder hisses at gas below the drill, quicker as it nears.
 >
-> *Bound after:* staying_safe/fit_hopper
+> *Bound after:* met/hazard
 
 > A spoil hopper keeps your drilled stone, and the ore processor fuses two spoil into one slag brick. Stop at lava and press %s: the pod bricks beside and under, and a second press lines the ring. A lined shaft stays lined for everyone.
 >
@@ -149,27 +149,27 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 > A liner lines a ring as you drill. A heat shield burns brick to soak lava, and a radiator cuts its damage. A coolant system quenches lava into rock, %s cells a canister, loaded at the fuel pump, after a short burn.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* staying_safe/line_slab
 
 > Near each layer's floor something gets on the line: scanner noise, false gauges, then darkness. The hull and burning lamps and the hull alarm never lie. A console from the upgrade terminal pushes the trouble back.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* met/static
 
 > Below the Claim the rock hardens: each few dozen feet takes twice as long by hand. By the Old Workings no pick bites. The repair station sells a hand drill and a rock drill, which neither cut crust nor Densestone.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* met/hard_rock
 
 > An outpost hall is only as safe as its shell. Seal it, keep lamps lit, and the pump reads SEALED AND QUIET. Deeper, line it with rated blocks. Fungal felt across a hatch muffles what listens in the Hollows.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* met/outpost
 
 > Some things hunt by sound. A ping shows the navigator what is near, and everything listening hears it. A passive listener hears what moves fast and makes no sound. Stop drilling, and a Drifter may pass.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* met/listening
 
 > A light tower (Einsteinium, Cobaltium, Platinium, a lantern, a fuel valve) burns coal, charcoal or biofuel: %s minutes a tank, lighting %s m. The Retained and the Tallies will not enter. Noise hunters do not care.
 >
-> *Bound after:* staying_safe/reach_deep_claim
+> *Bound after:* met/light_tower
 
 *Margin:* Not listed: what's in the Workings. —R.
 

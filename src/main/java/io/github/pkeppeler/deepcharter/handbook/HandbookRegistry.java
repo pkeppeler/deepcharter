@@ -44,6 +44,13 @@ public final class HandbookRegistry {
                             Versioned.streamCodec(ReadMarks.VERSION, ReadMarks.STREAM),
                             AttachmentSyncPredicate.targetOnly()));
 
+    /** How one player has hidden their objective line: persistent, kept on death. */
+    public static final AttachmentType<Versioned<ObjectiveSettings>> OBJECTIVE_SETTINGS = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "objective_settings"),
+            builder -> builder.persistent(ObjectiveSettings.CODEC)
+                    .copyOnDeath()
+                    .initializer(() -> Versioned.of(ObjectiveSettings.DEFAULT)));
+
     private HandbookRegistry() {}
 
     public static void register() {

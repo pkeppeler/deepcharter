@@ -1,12 +1,13 @@
 """The handbook's chapter text stays short (#2202).
 
 The chapters' running text is their `...chapter.<ns>.<chapter>.text.<n>` lines. All of it together is at most half of
-what it was before the overhaul, no one page is long, and each page is bound by a step of its chapter, so the book gains
-it after the player does the thing.
+what it was before the overhaul, no one page is long, and each page is bound by a step of its chapter or by something the player
+meets (`handbook/met/`), two at most for one event, so the book gains it a little at a time.
 """
 import json
 import re
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,7 @@ CHAPTERS = ROOT / "src/main/resources/data/deepcharter/deepcharter/handbook_chap
 # Half of the 2,720 words the issue counted.
 MOST_WORDS = 1360
 MOST_PAGE_WORDS = 60
+MET = "deepcharter:handbook/met/"
 PAGE = re.compile(r"deepcharter\.handbook\.chapter\.deepcharter\.([a-z0-9_]+)\.text\.(\d+)")
 
 
@@ -37,7 +39,14 @@ class HandbookLengthTest(unittest.TestCase):
             steps = {step["id"] for step in chapter["directives"]}
             numbers = sorted(number for name, number in pages() if name == path.stem)
             self.assertEqual(numbers, list(range(1, len(chapter["pages"]) + 1)), path.stem)
-            self.assertLessEqual(set(chapter["pages"]), steps, path.stem)
+            bound_by = {after for after in chapter["pages"] if not after.startswith(MET)}
+            self.assertLessEqual(bound_by, steps, path.stem)
+
+    def test_one_event_hands_over_at_most_two_pages(self) -> None:
+        events = Counter()
+        for path in CHAPTERS.glob("*.json"):
+            events.update(json.loads(path.read_text(encoding="utf-8"))["pages"])
+        self.assertEqual({event: count for event, count in events.items() if count > 2}, {})
 
 
 if __name__ == "__main__":
