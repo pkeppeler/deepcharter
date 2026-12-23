@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.fuel;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -13,16 +14,23 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The return gauge (#1275, docs/design/mechanics.md): a pod part that marks on the fuel gauge the fuel the climb home
@@ -38,6 +46,10 @@ import net.minecraft.world.level.Level;
  * the moving rate and climbs no faster; a climb that bores into rock on the way burns the drilling rate ({@code
  * PodFuel.activity} checks the drill before the rotor); a shaft that has caved in or flooded since must be dug again;
  * and the drive across the surface to the pad is not counted.
+ *
+ * <p>A rescue tug has the tier 2 gauge built in (#2276), since a tow that runs dry on the climb drops the tug and its
+ * load. It flies home to the hangar bay, so its mark is the way there: the same climb, and the drive straight across to
+ * the bay. Its pilot is also told in words, once, as the tank nears the mark.
  *
  * <p>The server works the mark out, since only it knows the colony, and syncs it to every client. The client draws it
  * on the fuel bar, which is the pilot's ({@code PodSeat.showsPodStatus}), so the pilot sees it and a passenger does
@@ -108,6 +120,15 @@ public final class ReturnGauge {
             builder -> builder.initializer(() -> Versioned.of(Mark.NONE))
                     .syncWith(Versioned.streamCodec(VERSION, Mark.STREAM), AttachmentSyncPredicate.all()));
 
+    /** The line a tug's pilot is told as the tank nears the way home: the tank, the mark and the inventory key. */
+    public static final String TUG_LINE = "deepcharter.hangar.tug_way_home";
+
+    /**
+     * The pilot each tug last warned, until the tank is back over the re-arm headroom or they leave. Ephemeral: a
+     * reload tells a pilot again. Server thread only.
+     */
+    private static final Map<PodEntity, UUID> WARNED = new WeakHashMap<>();
+
     private ReturnGauge() {}
 
     static void init() {
@@ -121,7 +142,7 @@ public final class ReturnGauge {
 
     /** The tier of the pod's gauge as it works, 0 for none. Server only: the parts are the server's. */
     public static int tier(PodEntity pod) {
-        return PodComponents.effectiveTier(pod, ComponentTrack.RETURN_GAUGE);
+        return pod.chassis().isTug() ? 2 : PodComponents.effectiveTier(pod, ComponentTrack.RETURN_GAUGE);
     }
 
     /**
@@ -249,7 +270,40 @@ public final class ReturnGauge {
         float percent = (float) (litres.getAsDouble()
                 / PodStats.of(pod).tankLitres()
                 * PodTuning.DEFAULT.shell().fullFuel());
+        if (pod.chassis().isTug()) {
+            percent += (float) percentToBay(level, pod);
+        }
         return Optional.of(new Mark(true, percent, true, chimes));
+    }
+
+    /** The fuel, in percent of the tank, that driving straight across to the hangar bay burns: 0 before it is built. */
+    private static double percentToBay(ServerLevel level, PodEntity pod) {
+        Optional<BlockPos> bay = Colony.anchor(level.getServer(), ColonyAnchor.HANGAR);
+        if (bay.isEmpty()) {
+            return 0;
+        }
+        PodStats stats = PodStats.of(pod);
+        Vec3 middle = Vec3.atBottomCenterOf(bay.get());
+        double blocks = Math.hypot(pod.getX() - middle.x, pod.getZ() - middle.z);
+        double ticks = blocks / stats.horizontalSpeed();
+        return ticks * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING) * EngineSoot.burnMultiplier(pod);
+    }
+
+    /** Tells a tug's pilot, once, that the tank nears the fuel the way home takes: while there is still time. */
+    private static void warnTug(PodEntity pod, Mark now) {
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot) || pod.stranded()) {
+            WARNED.remove(pod);
+            return;
+        }
+        boolean armed = !pilot.getUUID().equals(WARNED.get(pod));
+        if (chimes(armed, pod.fuel(), now)) {
+            WARNED.put(pod, pilot.getUUID());
+            // action-bar: deepcharter.hangar.tug_way_home
+            pilot.sendOverlayMessage(Component.translatable(
+                    TUG_LINE, (int) pod.fuel(), (int) Math.ceil(now.percent()), Component.keybind("key.inventory")));
+        } else if (!armed && rearms(pod.fuel(), now)) {
+            WARNED.remove(pod);
+        }
     }
 
     private static void refresh(PodEntity pod) {
@@ -257,6 +311,9 @@ public final class ReturnGauge {
             return;
         }
         Mark now = working(pod).orElse(Mark.NONE);
+        if (pod.chassis().isTug()) {
+            warnTug(pod, now);
+        }
         Optional<Mark> synced = Versioned.readable(pod, MARK);
         if (synced.isEmpty() || differs(synced.get(), now)) {
             pod.setAttached(MARK, Versioned.of(now));

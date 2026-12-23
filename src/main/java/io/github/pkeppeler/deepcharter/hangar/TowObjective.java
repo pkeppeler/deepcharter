@@ -136,10 +136,9 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                         .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
                         .isPresent()
                 || charter.roster().stream()
-                        .map(member -> hangar.flatMap(data -> data.tugOf(member))
-                                .flatMap(tug -> Hangar.podOf(server, tug.pod())))
-                        .anyMatch(tug ->
-                                tug.filter(found -> underWay(server, found)).isPresent());
+                        .flatMap(member -> hangar.stream().flatMap(data -> data.tugsOf(member).stream()))
+                        .flatMap(tug -> Hangar.podOf(server, tug.pod()).stream())
+                        .anyMatch(tug -> underWay(server, tug));
         return tugOut ? Optional.empty() : line(hangarPlace(server), "get_tug");
     }
 

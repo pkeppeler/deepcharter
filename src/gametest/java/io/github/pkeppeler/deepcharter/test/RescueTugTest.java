@@ -37,7 +37,6 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
-import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,9 +63,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #1627, the rescue tug (ADR 0129): one seat, no drill, a fuel tank its one kind of part, a cable
- * for wrecks only at one load whatever the wreck holds, lost and not wrecked when its hull runs out, what it carries
+ * for any pod a Mole can tow (#2276) at one load whatever it holds, lost and not wrecked when its hull runs out, what it carries
  * dropped, and fuel burned as any pod burns it, to a dry, stranded tank. {@link RescueTugHangarTest} has the purchase,
- * the cap and the dock.
+ * the bay and the dock.
  *
  * <p>The range test drives the real tug up a room of layer 1 with a wreck in tow and measures the litres a metre; from
  * that, the tank tiers are held to the depths they are tuned for (a model, with its assumptions named there).
@@ -211,13 +210,19 @@ public class RescueTugTest {
         });
     }
 
+    /** #2276: a tug tows any pod a Mole can, a working one too, at the one load whatever that pod holds. */
     @GameTest
-    public void aTugTowsOnlyAWreckAtOneLoadWhateverItHolds(GameTestHelper helper) {
+    public void aTugTowsAWorkingPodAndAWreckAtOneLoadWhateverTheyHold(GameTestHelper helper) {
         floor(helper);
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
         PodEntity working = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
         PodEntity wreck = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 5.5));
         wreck.damageHull(wreck.maxHull());
+        working.setFuel(0f);
+        working.setStranded(true);
+        while (HoldLoads.add(working, OreRegistry.stack(OreType.values()[0]))) {
+            // Fill the hold.
+        }
         MockPlayer person = MockPlayers.join(helper, "tug-hooker");
         Runnable end = () -> {
             person.leave();
@@ -230,38 +235,49 @@ public class RescueTugTest {
             person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
             expect(
                     helper,
-                    PodTowing.refusal(tug, working).equals(Optional.of(PodTowing.Refusal.TUG_TOWS_WRECKS_ONLY)),
-                    "every route that fits a cable refuses a tug and a working pod, got %s",
+                    PodTowing.refusal(tug, wreck).isEmpty()
+                            && PodTowing.refusal(tug, working).isEmpty(),
+                    "a tug may tow a wreck and a working pod, got %s and %s",
+                    PodTowing.refusal(tug, wreck),
                     PodTowing.refusal(tug, working));
             expect(helper, use(person, tug) == InteractionResult.SUCCESS, "picking the tug on foot works");
-            expect(helper, use(person, working) == InteractionResult.FAIL, "a tug cannot tow a pod that still works");
-            expect(helper, !PodTowing.isTowed(working), "the working pod stays off the cable");
-        } catch (RuntimeException failed) {
+            expect(helper, use(person, working) == InteractionResult.SUCCESS, "the tug hooks the working pod");
+            expect(helper, PodTowing.towerId(working).equals(Optional.of(tug.getUUID())), "it hangs from the tug");
+            expect(
+                    helper,
+                    Math.abs(PodEvents.extraMass(tug) - TugTuning.DEFAULT.towLoad()) < EPSILON,
+                    "a loaded pod weighs the tug's tow load %s, it weighs %s",
+                    TugTuning.DEFAULT.towLoad(),
+                    PodEvents.extraMass(tug));
+            helper.succeed();
+        } finally {
             end.run();
-            throw failed;
         }
-        helper.runAfterDelay(2, () -> {
-            try {
-                expectTold(
-                        helper, person.actionBarMessages(), "message.deepcharter.towing.refused.tug_tows_wrecks_only");
-                expect(helper, Wrecks.isWreck(wreck), "the second pod is a wreck");
-                expect(helper, use(person, wreck) == InteractionResult.SUCCESS, "the tug hooks the wreck");
-                expect(
-                        helper,
-                        PodTowing.towerId(wreck).equals(Optional.of(tug.getUUID())),
-                        "the wreck hangs from the tug, its tower is %s",
-                        PodTowing.towerId(wreck));
-                expect(
-                        helper,
-                        Math.abs(PodEvents.extraMass(tug) - TugTuning.DEFAULT.towLoad()) < EPSILON,
-                        "the wreck weighs the tug's tow load %s, it weighs %s",
-                        TugTuning.DEFAULT.towLoad(),
-                        PodEvents.extraMass(tug));
-                helper.succeed();
-            } finally {
-                end.run();
-            }
-        });
+    }
+
+    /** The rules on whose pod may be towed are the same for a tug as for a Mole. */
+    @GameTest
+    public void aTugTowsNoPodOfAnotherCharter(GameTestHelper helper) {
+        floor(helper);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
+        PodEntity theirs = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        MockPlayer mine = MockPlayers.join(helper, "tug-mine");
+        MockPlayer other = MockPlayers.join(helper, "tug-theirs");
+        try {
+            PodComponents.register(tug, foundCharter(helper, mine));
+            PodComponents.register(theirs, foundCharter(helper, other));
+            mine.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            expect(helper, use(mine, tug) == InteractionResult.SUCCESS, "picking the own tug");
+            expect(helper, use(mine, theirs) == InteractionResult.FAIL, "another charter's working pod is refused");
+            expect(helper, !PodTowing.isTowed(theirs), "it stays off the cable");
+            helper.succeed();
+        } finally {
+            mine.leave();
+            other.leave();
+            tug.discard();
+            theirs.discard();
+            clearFloor(helper);
+        }
     }
 
     @GameTest

@@ -245,11 +245,7 @@ public final class TowJob {
                         .ifPresent(job -> data.put(job.withFreeTugSpent())));
     }
 
-    /** True when {@code pod} is in one of the old shafts, below the yard. */
-    static boolean isDownAShaft(MinecraftServer server, PodEntity pod) {
-        return TowJobSite.all(server).stream().anyMatch(site -> isDownShaft(site, pod));
-    }
-
+    /** True when {@code entity} is in the old shaft of {@code site}, below the yard. */
     static boolean isDownShaft(TowJobSite site, Entity entity) {
         return entity.level() == site.level()
                 && Math.abs(entity.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1

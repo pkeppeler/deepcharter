@@ -40,6 +40,8 @@ import net.minecraft.resources.Identifier;
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
  * @param writeOffCost     what writing a wreck off puts on the charter's debt, in dollars
  * @param tugPrice         what a rescue tug costs at the console, in dollars
+ * @param molePlacesKeptFromTugs the Mole places of the bay that no rescue tug is ever stood in (#2271), so a due Mole or
+ *                          a pod towed home always has room
  * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
  * @param deliveryRadius   a free Mole is put in the bay once its player is this near the hangar anchor, in blocks on
  *                         the level: the whole town, so it comes on the tick they join at the contract terminal, and
@@ -75,6 +77,7 @@ public record HangarTuning(
         int slotGap,
         long writeOffCost,
         long tugPrice,
+        int molePlacesKeptFromTugs,
         long repaintPrice,
         int dockSettleTicks,
         double deliveryRadius,
@@ -107,6 +110,7 @@ public record HangarTuning(
             1,
             2_000,
             100,
+            4,
             25,
             40,
             64,

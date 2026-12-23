@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -124,7 +125,10 @@ public final class Hangar {
                         .map(data -> data.isCondemned(pod.getUUID()))
                         .orElse(false));
         PodEvents.AFTER_TICK.register(Hangar::watchTug);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> tellOwedMove(handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            tellOwedMove(handler.getPlayer());
+            tellOwedTow(handler.getPlayer());
+        });
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
         // Last: a removal listener that throws then leaves the place held.
@@ -210,10 +214,10 @@ public final class Hangar {
         if (data.isEmpty() || charter.isEmpty()) {
             return;
         }
-        // A rescue tug out is theirs too: they must still be able to board it (#2217).
+        // Their rescue tugs out are theirs too: they must still be able to board them (#2217).
         data.get()
-                .tugOf(player)
-                .ifPresent(tug -> reassignPod(server, tug.pod(), charter.get().id()));
+                .tugsOf(player)
+                .forEach(tug -> reassignPod(server, tug.pod(), charter.get().id()));
         data.get().slotOf(player).ifPresent(slot -> {
             HangarTerminal.disarm(slot.pod());
             moveMole(server, data.get(), slot, charter.get().id());
@@ -258,6 +262,54 @@ public final class Hangar {
         HangarData.readable(player.level().getServer()).ifPresent(data -> {
             if (data.takeMoveNotice(player.getUUID())) {
                 data.slotOf(player.getUUID()).ifPresent(slot -> tellMoved(player, slot));
+            }
+        });
+    }
+
+    /**
+     * Tells the owner of each working pod a docking tug brought home where it is (#2276): the holder of its Mole place,
+     * now or at their next login, else the charter's members who are online. The tug's crew are told by the dock's own
+     * line.
+     */
+    private static void tellTowedHome(MinecraftServer server, List<PodEntity> towed, List<Entity> crew) {
+        Optional<HangarData> data = HangarData.readable(server);
+        for (PodEntity pod : towed) {
+            if (Wrecks.isWreck(pod) || data.isEmpty()) {
+                continue;
+            }
+            Optional<UUID> holder = data.get().slotHolding(pod.getUUID()).map(HangarData.Slot::player);
+            List<ServerPlayer> owners = holder.isPresent()
+                    ? Optional.ofNullable(server.getPlayerList().getPlayer(holder.get())).stream()
+                            .toList()
+                    : PodComponents.registration(pod)
+                            .flatMap(registration -> Charters.readableFind(server, registration.owner()))
+                            .stream()
+                            .flatMap(charter -> charter.roster().stream())
+                            .map(server.getPlayerList()::getPlayer)
+                            .filter(Objects::nonNull)
+                            .toList();
+            if (holder.isPresent() && owners.isEmpty()) {
+                data.get().oweTowNotice(holder.get());
+            }
+            owners.stream()
+                    .filter(owner -> !crew.contains(owner))
+                    .forEach(owner -> owner.sendSystemMessage(towedHome(pod)));
+        }
+    }
+
+    private static Component towedHome(PodEntity pod) {
+        return Component.translatable("deepcharter.hangar.towed_home", PodTowing.nameOf(pod));
+    }
+
+    /** Tells a joining player of their Mole that was towed home while they were away. Never throws. */
+    private static void tellOwedTow(ServerPlayer player) {
+        HangarData.readable(player.level().getServer()).ifPresent(data -> {
+            if (data.takeTowNotice(player.getUUID())) {
+                // The pod may not be loaded yet, so its serial comes from the hangar's record.
+                data.slotOf(player.getUUID())
+                        .flatMap(HangarData.Slot::serial)
+                        .ifPresent(serial -> player.sendSystemMessage(
+                                Component.translatable("deepcharter.hangar.towed_home", serial)));
             }
         });
     }
@@ -437,13 +489,15 @@ public final class Hangar {
         }
         CAME_IN.remove(pod);
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
-        boolean towing = !PodTowing.towed(pod).isEmpty();
+        List<PodEntity> brought = PodTowing.towed(pod);
+        boolean towing = !brought.isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         // Before it retires: retiring drops the hold in the bay.
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
         PodTug.retire(pod);
         TowJob.tugDocked(server);
+        tellTowedHome(server, brought, crew);
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
@@ -456,6 +510,12 @@ public final class Hangar {
                                         : "deepcharter.hangar.tug_docked_empty"));
             }
         }
+    }
+
+    /** Makes a docking tug's settle wait {@code ticks} older, as if it had waited. */
+    // test-seam: a test that works within one tick stands in for the settle wait
+    public static void ageDocking(PodEntity tug, long ticks) {
+        CAME_IN.computeIfPresent(tug, (pod, came) -> new CameIn(came.since() - ticks, came.told()));
     }
 
     /** The over-bay line and chime, to one player aboard a tug that came into the bay. */
@@ -517,8 +577,34 @@ public final class Hangar {
         return freeSlot(level, anchor, chassis, slot -> true);
     }
 
+    /**
+     * A free place for a rescue tug: as {@link #freeSlot}, but one that leaves at least
+     * {@link HangarTuning#molePlacesKeptFromTugs} places a Mole could stand in, so tugs never fill the bay (#2271).
+     */
+    static Optional<Vec3> freeTugSlot(ServerLevel level, BlockPos anchor) {
+        List<AABB> molePlaces = places(anchor, Chassis.MOLE).stream()
+                .filter(slot ->
+                        LoadedBlocks.isLoaded(level, BlockPos.containing(slot)) && fits(level, slot, Chassis.MOLE))
+                .map(slot -> PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(slot))
+                .toList();
+        return freeSlot(level, anchor, Chassis.TUG, slot -> {
+            AABB taken = PodRegistry.typeOf(Chassis.TUG).getDimensions().makeBoundingBox(slot);
+            return molePlaces.stream().filter(mole -> !mole.intersects(taken)).count()
+                    >= HangarTuning.DEFAULT.molePlacesKeptFromTugs();
+        });
+    }
+
     /** {@link #freeSlot} among the places {@code wanted} accepts: it looks on past one that is turned down. */
     static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
+        return places(anchor, chassis).stream()
+                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
+                        && fits(level, slot, chassis)
+                        && wanted.test(slot))
+                .findFirst();
+    }
+
+    /** The bay's places for a pod of {@code chassis}, the nearest to the anchor first. */
+    private static List<Vec3> places(BlockPos anchor, Chassis chassis) {
         HangarTuning tuning = HangarTuning.DEFAULT;
         int spacing = chassis.boreWidth() + tuning.slotGap();
         int reach = tuning.bayRadius() / spacing * spacing;
@@ -529,11 +615,7 @@ public final class Hangar {
             }
         }
         slots.sort(Comparator.comparingDouble(slot -> slot.distanceToSqr(Vec3.atBottomCenterOf(anchor))));
-        return slots.stream()
-                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
-                        && fits(level, slot, chassis)
-                        && wanted.test(slot))
-                .findFirst();
+        return slots;
     }
 
     /** Whether a pod of {@code chassis} standing at {@code at} is clear of blocks and of other pods. */

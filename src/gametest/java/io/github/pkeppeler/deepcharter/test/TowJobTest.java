@@ -1189,17 +1189,13 @@ public class TowJobTest {
 
         TowJobSite site = firstSite(helper);
         PodEntity below = moved(helper, tug, site.level(), site.wreckPos());
-        expectRefused(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug");
+        expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug, no cap");
+        tugOf(helper, before, presser).discard();
 
         BlockPos anchor = hangarAnchor(helper);
         PodEntity up = moved(
                 helper, below, server.overworld(), Vec3.atBottomCenterOf(anchor).add(0, 40, 0));
         dockEmpty(helper, steps, presser, up, () -> {
-            expect(
-                    helper,
-                    said(presser.actionBarMessages(), "deepcharter.hangar.refusal.tug_down_shaft") == 1,
-                    "the console said the tug is down the shaft: %s",
-                    presser.actionBarMessages());
             freeAgain(helper, presser, console);
             buyAndDockAgain(helper, steps, presser, console, before);
         });

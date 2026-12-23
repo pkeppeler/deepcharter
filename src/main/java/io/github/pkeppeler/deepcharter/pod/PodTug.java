@@ -21,8 +21,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The rescue tug's own rules (#1627, ADR 0129), beside the ones the parts it shares with every pod ask of it: its tank
- * and what it carries here; no drill in {@link PodDrill}; a cable for wrecks only in {@link PodTowing}; only a fuel
- * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought, capped and docked at the hangar.
+ * and what it carries here; no drill in {@link PodDrill}; one tow load for every pod in {@link PodTowing}; only a fuel
+ * tank part in {@link Chassis#takes}; lost, not wrecked, in the wreck feature; bought and docked at the hangar.
  * It burns fuel as any pod does and strands when it runs dry.
  */
 public final class PodTug {

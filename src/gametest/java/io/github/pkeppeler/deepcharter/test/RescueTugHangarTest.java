@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -29,18 +30,23 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,7 +70,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #1627, the rescue tug at the hangar (ADR 0129): it is bought at the console for its price,
- * holds no Mole place and is one per member until it docks or is lost; it docks only once it has left the bay, drops
+ * holds no Mole place and has no cap (#2271), with places kept free of it for Moles; it docks only once it has left the bay, drops
  * what it carries and lets its wreck go in the console's reach. {@link RescueTugTest} has the tug's own rules.
  */
 public class RescueTugHangarTest {
@@ -76,9 +82,11 @@ public class RescueTugHangarTest {
     private static final int DOCK_TICKS = 80;
     /** Ticks after the dock in which the mock has recorded its line and the tug is gone. */
     private static final int MESSAGE_TICKS = 4;
+    /** Blocks east of the hangar anchor the warned tug hangs. */
+    private static final int WARN_BLOCKS = 30;
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aMemberBuysOneTugAtATimeForItsPriceAndItHoldsNoPlace(GameTestHelper helper) {
+    public void aMemberBuysTugsWithNoCapForItsPriceAndItHoldsNoPlace(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -149,28 +157,32 @@ public class RescueTugHangarTest {
                                     .filter(tug.getUUID()::equals)
                                     .isPresent(),
                             "the hangar records the buyer's tug out");
-                    // One tug out for each member: a second, with money for it, is refused.
+                    // No cap (#2271): a second tug is sold while the first is out, and both are on record.
                     deposit(helper, buyer, price);
-                    expectRefused(
+                    expectDone(
                             helper,
                             act(buyer.player(), console, HangarTerminal.BUY_TUG),
                             "a second tug while one is out");
-                    expect(helper, madeSince(helper, before).size() == 1, "the refused purchase makes no tug");
+                    expect(helper, madeSince(helper, before).size() == 2, "the second purchase makes a second tug");
+                    expect(
+                            helper,
+                            data.tugsOf(buyer.player().getUUID()).size() == 2,
+                            "the hangar records both tugs, records %s",
+                            data.tugsOf(buyer.player().getUUID()));
                     // The buyer's free Mole is still theirs to take: the tug took no place.
                     expectDone(
                             helper,
                             act(buyer.player(), console, HangarTerminal.TAKE_MOLE),
                             "taking a Mole beside a tug");
-                    // The tug goes, and the record with it: another can be bought.
+                    // A tug that goes takes its own record with it, and no other.
                     tug.discard();
                     expect(
                             helper,
-                            data.tugOf(buyer.player().getUUID()).isEmpty(),
-                            "a tug that leaves the world frees its buyer's record");
-                    expectDone(
-                            helper,
-                            act(buyer.player(), console, HangarTerminal.BUY_TUG),
-                            "buying a tug once the first is gone");
+                            data.tugsOf(buyer.player().getUUID()).size() == 1
+                                    && data.tugsOf(buyer.player().getUUID()).stream()
+                                            .noneMatch(record -> record.pod().equals(tug.getUUID())),
+                            "a tug that leaves the world frees only its own record: %s",
+                            data.tugsOf(buyer.player().getUUID()));
                     expect(
                             helper,
                             TerminalWares.of(HangarTerminal.TYPE).stream()
@@ -181,56 +193,9 @@ public class RescueTugHangarTest {
                 }));
     }
 
-    /**
-     * The operator's release frees a tug the hangar never saw leave: a member with a tug out and no Mole place is
-     * released, not refused as holding nothing, and can buy a tug again.
-     */
+    /** The operator's release frees a Mole place and leaves the tugs: no record of a tug blocks anything (#2271). */
     @GameTest(maxTicks = MAX_TICKS)
-    public void theOperatorsReleaseFreesATugTheHangarNeverSawLeave(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    MinecraftServer server = server(helper);
-                    MockPlayer pilot = member(helper, "TugStranded");
-                    BlockPos console = console(helper, pilot);
-                    long price = HangarTuning.DEFAULT.tugPrice();
-                    deposit(helper, pilot, 2 * price);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
-                    PodEntity tug = madeSince(helper, before).getFirst();
-                    // Unloaded with a far chunk, as a tug stranded deep is: the record stays, so no tug can be bought.
-                    tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                    HangarData data = HangarData.readable(server)
-                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
-                    expect(
-                            helper,
-                            data.tugOf(pilot.player().getUUID()).isPresent()
-                                    && data.slotOf(pilot.player().getUUID()).isEmpty(),
-                            "an unloaded tug keeps its record, and its pilot holds no Mole place");
-                    expectRefused(
-                            helper,
-                            act(pilot.player(), console, HangarTerminal.BUY_TUG),
-                            "a second tug while the stranded one is out");
-                    server.getCommands()
-                            .performPrefixedCommand(
-                                    server.createCommandSourceStack(), "deepcharter hangar release TugStranded");
-                    // A refusal ("holds nothing") would leave the record: its absence is the release.
-                    expect(
-                            helper,
-                            data.tugOf(pilot.player().getUUID()).isEmpty(),
-                            "the operator's release frees a tug-only record rather than refusing it");
-                    expectDone(
-                            helper,
-                            act(pilot.player(), console, HangarTerminal.BUY_TUG),
-                            "buying a tug once the stranded one is released");
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    /** Releasing a stranded tug frees the tug alone: the member's Mole place stays, so no second free Mole (#2217). */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void theOperatorsReleaseOfATugKeepsTheMole(GameTestHelper helper) {
+    public void theOperatorsReleaseFreesTheMoleAndKeepsTheTugs(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -246,18 +211,64 @@ public class RescueTugHangarTest {
                                     server.createCommandSourceStack(), "deepcharter hangar release TugAndMole");
                     HangarData data = HangarData.readable(server)
                             .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
-                    expect(helper, data.tugOf(pilot.player().getUUID()).isEmpty(), "the tug is freed");
                     expect(
                             helper,
-                            data.slotOf(pilot.player().getUUID()).isPresent()
-                                    && !data.isDue(pilot.player().getUUID()),
-                            "the Mole place stays and no free Mole is due");
-                    expectRefused(
-                            helper,
-                            act(pilot.player(), console, HangarTerminal.TAKE_MOLE),
-                            "a second Mole after releasing a tug");
+                            data.slotOf(pilot.player().getUUID()).isEmpty()
+                                    && data.isDue(pilot.player().getUUID()),
+                            "the release frees the Mole place");
+                    expect(helper, data.tugsOf(pilot.player().getUUID()).size() == 1, "the tug stays the pilot's");
                     clearFloor(helper);
                     helper.succeed();
+                }));
+    }
+
+    /** A bay full of tugs still takes a Mole: the console keeps places free of them (#2271). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBayFullOfTugsStillTakesAMole(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer buyer = member(helper, "TugHoarder");
+                    BlockPos console = console(helper, buyer);
+                    deposit(helper, buyer, 100 * HangarTuning.DEFAULT.tugPrice());
+                    int sold = 0;
+                    Optional<TerminalRefusal> refusal = Optional.empty();
+                    while (refusal.isEmpty() && sold < 100) {
+                        refusal = act(buyer.player(), console, HangarTerminal.BUY_TUG);
+                        sold += refusal.isEmpty() ? 1 : 0;
+                    }
+                    expectRefused(helper, refusal, "a tug with the bay full, after " + sold);
+                    expect(helper, sold > 4, "many tugs fit before the bay is full, sold %s", sold);
+                    BlockPos anchor = Colony.anchor(server(helper), ColonyAnchor.HANGAR)
+                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    // Every place kept free of tugs takes a Mole: a due one, and then any that is towed or parked.
+                    for (int i = 0; i < HangarTuning.DEFAULT.molePlacesKeptFromTugs(); i++) {
+                        Vec3 slot = Hangar.freeSlot(server(helper).overworld(), anchor, Chassis.MOLE)
+                                .orElseThrow(() -> failure(helper, "a Mole place kept from the tugs is gone"));
+                        PodEntity mole = TestEntities.create(
+                                PodRegistry.POD, server(helper).overworld());
+                        mole.setPos(slot);
+                        server(helper).overworld().addFreshEntity(mole);
+                    }
+                    madeSince(helper, before).stream()
+                            .filter(pod -> pod.getType() == PodRegistry.POD)
+                            .forEach(PodEntity::discard);
+                    expectDone(
+                            helper,
+                            act(buyer.player(), console, HangarTerminal.TAKE_MOLE),
+                            "a due Mole in a bay full of tugs");
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                buyer.actionBarMessages().stream()
+                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                                && contents.getKey().equals("deepcharter.hangar.refusal.bay_full_tug")),
+                                "the refusal says the bay is full, heard %s",
+                                buyer.actionBarMessages());
+                        clearFloor(helper);
+                        helper.succeed();
+                    });
                 }));
     }
 
@@ -431,6 +442,166 @@ public class RescueTugHangarTest {
                 Hangar.farthestDockedWreck(),
                 HangarTuning.DEFAULT.wreckRadius());
         helper.succeed();
+    }
+
+    /**
+     * #2276: a tug that docks with a working Mole in tow sets it down unharmed, still its owner's working Mole, and
+     * tells the owner where it is: at once when they are online, at their next login when they are not.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTugDocksAWorkingMoleAndItsOwnerIsTold(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    ServerLevel level = server.overworld();
+                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
+                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    HangarData data = HangarData.readable(server)
+                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    MockPlayer[] homeOwner = {null};
+                    for (boolean away : new boolean[] {false, true}) {
+                        MockPlayer owner = member(helper, away ? "Away Owner" : "Home Owner");
+                        UUID id = owner.player().getUUID();
+                        expectDone(
+                                helper,
+                                act(owner.player(), console(helper, owner), HangarTerminal.TAKE_MOLE),
+                                "the owner's Mole");
+                        PodEntity mole = Hangar.moleOf(server, id)
+                                .orElseThrow(() -> failure(helper, "the Mole is not in the bay"));
+                        float hull = mole.hull();
+                        Vec3 slot = Hangar.freeSlot(level, anchor, Chassis.TUG)
+                                .orElseThrow(() -> failure(helper, "no place for a tug"));
+                        PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+                        tug.setPos(slot);
+                        level.addFreshEntity(tug);
+                        MockPlayer pilot = MockPlayers.join(server, away ? "tow-away" : "tow-home", level, slot);
+                        expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards");
+                        PodTowing.attach(tug, mole);
+                        if (away) {
+                            owner.leave();
+                        }
+                        // Out of the bay and back: the hangar marks it launched, and it docks.
+                        tug.setPos(slot.add(0, LIFT, 0));
+                        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+                        tug.setPos(slot);
+                        tug.setOnGround(true);
+                        // The first tick back in the bay tells the pilot; the settle wait after it is aged away.
+                        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+                        Hangar.ageDocking(tug, HangarTuning.DEFAULT.dockSettleTicks());
+                        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+                        expect(helper, !PodTowing.isTowed(mole), "the Mole comes off the cable");
+                        expect(
+                                helper,
+                                !mole.isRemoved() && !Wrecks.isWreck(mole) && mole.hull() == hull,
+                                "the Mole is unharmed, hull %s of %s",
+                                mole.hull(),
+                                hull);
+                        expect(
+                                helper,
+                                data.slotOf(id)
+                                        .filter(held ->
+                                                !held.wrecked() && held.pod().equals(mole.getUUID()))
+                                        .isPresent(),
+                                "it stays its owner's working Mole");
+                        pilot.leave();
+                        if (away) {
+                            expect(
+                                    helper,
+                                    data.state().owedTowNotices().contains(id),
+                                    "an owner who is away is owed the line, owed %s",
+                                    data.state().owedTowNotices());
+                        } else {
+                            homeOwner[0] = owner;
+                        }
+                        mole.discard();
+                    }
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                homeOwner[0].chatMessages().stream()
+                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                                && contents.getKey().equals("deepcharter.hangar.towed_home")),
+                                "an owner online is told where their Mole is, heard %s",
+                                homeOwner[0].chatMessages());
+                        homeOwner[0].leave();
+                        clearFloor(helper);
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * #2276: a tug's fuel gauge marks the way home, the climb and the drive to the bay, and its pilot is told once when
+     * the tank nears it, in time to feed it or turn.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTugsPilotIsWarnedWhenTheTankNearsTheWayHome(GameTestHelper helper) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos anchor = Colony.anchor(server(helper), ColonyAnchor.HANGAR)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        Vec3 high = Vec3.atBottomCenterOf(anchor).add(WARN_BLOCKS, 40, 0);
+        PodEntity[] pods = {null};
+        MockPlayer[] pilot = {null};
+        int[] age = {0};
+        Runnable end = () -> {
+            if (pilot[0] != null) {
+                pilot[0].leave();
+            }
+            if (pods[0] != null) {
+                pods[0].discard();
+            }
+        };
+        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(high), () -> {
+            PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+            tug.setPos(high);
+            tug.setNoGravity(true);
+            level.addFreshEntity(tug);
+            pods[0] = tug;
+            pilot[0] = MockPlayers.join(server(helper), "tug-warned", level, high);
+            expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards the tug");
+        });
+        TestTicks.each(helper, () -> {
+            PodEntity tug = pods[0];
+            if (tug == null) {
+                return;
+            }
+            try {
+                age[0]++;
+                long warned = pilot[0].actionBarMessages().stream()
+                        .filter(line -> line.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.hangar.tug_way_home"))
+                        .count();
+                if (age[0] == ReturnGauge.REFRESH_TICKS * 2) {
+                    ReturnGauge.Mark mark = ReturnGauge.mark(tug)
+                            .orElseThrow(() -> failure(helper, "a tug marks the way home on its fuel gauge"));
+                    float drive = drivePercent(tug, WARN_BLOCKS);
+                    expect(
+                            helper,
+                            Math.abs(mark.percent() - drive) < 0.2f && mark.chimes(),
+                            "over the pad the way home is the drive to the bay, %s%%, marked %s",
+                            drive,
+                            mark);
+                    expect(helper, warned == 0, "a full tank gets no warning, got %s", warned);
+                    tug.setFuel(drive);
+                } else if (age[0] == ReturnGauge.REFRESH_TICKS * 8) {
+                    expect(helper, warned == 1, "a tank at the mark is warned once, got %s", warned);
+                    end.run();
+                    helper.succeed();
+                }
+            } catch (RuntimeException failed) {
+                end.run();
+                throw failed;
+            }
+        });
+    }
+
+    /** The share of a tug's tank that driving {@code blocks} flat burns. */
+    private static float drivePercent(PodEntity tug, double blocks) {
+        PodStats stats = PodStats.of(tug);
+        double ticks = blocks / stats.horizontalSpeed();
+        return (float) ticks * PodFuel.drainPercentPerTick(stats, PodFuel.Activity.MOVING);
     }
 
     /**

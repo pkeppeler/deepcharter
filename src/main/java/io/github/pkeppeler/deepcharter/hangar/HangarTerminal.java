@@ -240,7 +240,8 @@ public final class HangarTerminal {
     /**
      * Sells a rescue tug (#1627, ADR 0129): a one-seat pod with no drill, full of fuel, standing in a free place in the
      * bay and registered to the player's charter. It holds no Mole place, so any member may buy one whatever their
-     * Mole's state, but one at a time: the record goes when the tug docks or is lost ({@link Hangar}).
+     * Mole's state, and as many as they like (#2271), in the places that the bay does not keep for Moles. The record of
+     * a tug goes when it docks or is lost ({@link Hangar}).
      */
     private static Optional<Component> buyTug(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -254,14 +255,6 @@ public final class HangarTerminal {
         if (data.isEmpty()) {
             return refuse("unreadable");
         }
-        // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
-        Optional<HangarData.Tug> out = data.get().tugOf(context.player().getUUID());
-        if (out.isPresent()) {
-            boolean down = Hangar.podOf(server, out.get().pod())
-                    .filter(tug -> TowJob.isDownAShaft(server, tug))
-                    .isPresent();
-            return refuse(down ? "tug_down_shaft" : "tug_out");
-        }
         // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
         if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
                 && TowJob.takeable(server, charter)) {
@@ -270,7 +263,7 @@ public final class HangarTerminal {
         boolean free = TowJob.owesTug(server, charter.id());
         long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
-        Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
+        Optional<Vec3> slot = Hangar.freeTugSlot(level, anchor.get());
         if (slot.isEmpty()) {
             return refuse("bay_full_tug");
         }

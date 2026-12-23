@@ -249,7 +249,6 @@ public final class PodTowing {
         TOWER_IS_TOWED,
         TOWED_TOWS,
         ALREADY_TOWING,
-        TUG_TOWS_WRECKS_ONLY,
         UNREADABLE;
 
         public Component message() {
@@ -382,10 +381,6 @@ public final class PodTowing {
     static Optional<Refusal> refusal(PodEntity tower, PodEntity towed, TowTuning tuning) {
         if (tower == towed) {
             return Optional.of(Refusal.SAME_POD);
-        }
-        // Every way a cable is fitted asks this, the tow cable and the tether alike (#1627).
-        if (tower.chassis().isTug() && !PodTether.isWrecked(towed)) {
-            return Optional.of(Refusal.TUG_TOWS_WRECKS_ONLY);
         }
         // Both are read before the test, so each unreadable pod is logged.
         boolean towerReadable = Versioned.readable(tower, STATE).isPresent();
@@ -522,7 +517,7 @@ public final class PodTowing {
         }
         float mass = 0f;
         for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
-            // A tug's winch takes any wreck at one load, whatever its hold (#1627): no hold pins a tug to the floor.
+            // A tug's winch takes any pod at one load, whatever it holds (#2276): no hold pins a tug to the floor.
             mass += tower.chassis().isTug()
                     ? TugTuning.DEFAULT.towLoad()
                     : TowTuning.DEFAULT.baseMass() + towed.cargoMass() + PodEvents.extraMass(towed);

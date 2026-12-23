@@ -248,6 +248,7 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
+deepcharter.hangar.tug_way_home  100 | 100 | Left Control
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100
