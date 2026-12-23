@@ -49,6 +49,7 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_keep_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_require_approval", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_open_signing", "a Director's setting, no price"),
+            Map.entry("hangar_console/take_tow_job", "a paid job the player is given, no price"),
             Map.entry(
                     "hangar_console/scrap_wreck",
                     "takes the player's own wreck apart into its parts and hold, for no money either way"),
@@ -64,6 +65,8 @@ public class TerminalWaresTest {
             Map.entry("ore_processor/withdraw_ore", "hands back ore the player already owns"),
             Map.entry("ore_processor/work_order_deliver", "pays the player for ore delivered"),
             Map.entry("fuel_pump/select_pod", "picks which parked pod the terminal serves, no price"),
+            Map.entry("fuel_pump/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
+            Map.entry("hoist_house/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
             Map.entry("repair_station/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("hangar_console/select_pod", "picks which parked pod the console paints, no price"));

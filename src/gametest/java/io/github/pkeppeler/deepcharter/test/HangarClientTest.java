@@ -53,8 +53,11 @@ public class HangarClientTest implements FabricClientGameTest {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(
-                                new HangarView(shown.mole(), shown.armedTicksLeft(), HangarView.PaintOffer.NO_POD)),
+                        Optional.<TerminalFeature>of(new HangarView(
+                                shown.mole(),
+                                shown.armedTicksLeft(),
+                                HangarView.PaintOffer.NO_POD,
+                                HangarView.Job.NONE)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -107,8 +110,11 @@ public class HangarClientTest implements FabricClientGameTest {
         return new TerminalView(
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(
-                        new HangarView(HangarView.MoleState.WRECKED, armedTicksLeft, HangarView.PaintOffer.NO_POD)),
+                Optional.<TerminalFeature>of(new HangarView(
+                        HangarView.MoleState.WRECKED,
+                        armedTicksLeft,
+                        HangarView.PaintOffer.NO_POD,
+                        HangarView.Job.NONE)),
                 List.of(),
                 PodChoice.NONE);
     }

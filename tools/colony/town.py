@@ -109,6 +109,8 @@ SITES = {
     "brickworks": {"breaker": (-15, 1, -16), "facing": "east", "door": [(-16, 1, -18), (-16, 2, -18)]},
     "personnel_office": {"breaker": (18, 1, 13), "facing": "north", "door": [(16, 1, 14), (16, 2, 14)],
                          "terminal": (18, 1, 17), "house_before": True},
+    "hoist_house": {"breaker": (-11, 1, -31), "facing": "west", "door": [(-10, 1, -33), (-10, 2, -33)], "terminal": (-6, 1, -33),
+                    "house_before": True},
 }
 
 # The dim glow's light level, which TownLights restores.
@@ -415,6 +417,9 @@ def hoist_house(doors: list[Door]) -> Piece:
     for wx in WHEELS_X:
         p.clear(int(wx // 1), 6, -30)
     doors.append(Door("hoist_house", parts.door(p, walls["west"], -33), "west"))
+    # Shut until the Hoist House's fuse is in (SITES): TownLights takes the shutter away then.
+    for cell in SITES["hoist_house"]["door"]:
+        p.set(*cell, state("shutter", facing="west"))
     parts.ladder(p, walls["east"], -33, 7)
     parts.wall_sign(p, south, "slogan", -4, 4)
     parts.stack(p, 5.5, -33.5, 1.3, 18)
