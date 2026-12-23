@@ -77,9 +77,9 @@ public final class Buildings {
 
     /**
      * What a shut building's door and breaker say to {@code player}: that the town has no power yet, that their fuse
-     * goes in here, or what it needs and where that is.
+     * goes in here, or what it needs and where that is. A fuse the dig gives once is sold after it has turned up.
      */
-    // test-seam: BuildingTest reads which of the three lines a player is told
+    // test-seam: BuildingTest reads which line a player is told
     public static Component doorLine(ServerPlayer player, Building building) {
         TownPower town = TownPower.get(player.level().getServer());
         if (town.isReadable() && !town.powered()) {

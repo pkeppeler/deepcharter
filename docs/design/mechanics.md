@@ -802,7 +802,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 - **Overflow lies outside the shell (#1055, A).** What does not fit the inventory lies at the builder when the builder stands outside the shell. Else, after the cut, it lies on the first of: the cell just outside the wall on the builder's side if that is air; an air cell with a sturdy top under it, up to 4 cells further out on that line and in no other outpost's hall; a cell inside the new hall that the cut leaves as air (not entombed, and not lootable, as the hall is sealed). No block is ever set, so a neighbour's wall, a placed block or a fluid is never carved.
 - **Another charter's items are not swept (#1055, A).** An item thrown by a player who is not on the builder's charter refuses the kit (`occupied_items`, naming that player), so a build never loots another crew's death pile and never buries it. The builder's charter's items, and items nobody threw, are swept. An item whose thrower is offline or unloaded counts as nobody's.
 - **The terminals are the owner's, unless the owner shares (#752, A).** A pump or a sell terminal at depth serves the charter whose hall it stands in (`OutpostAccess`, wrapped round every pump and processor action). Another charter is served only while the owner's Director has opened the charter's outposts to others; a terminal that stands in no hall (one placed by hand) serves no one (`not_yours`).
-- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `SHARE OUTPOSTS: OFF/ON` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`.
+- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `OUTPOSTS: PRIVATE/SHARED` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`.
 - **A dormant charter's outposts are closed to guests.** A charter with no Director cannot close its outposts, so `OutpostAccess` refuses a guest while the owner is dormant. The flag is kept: a revived charter is open again as it was left.
 - **A guest pays the outpost's own prices and the owner takes no cut.** Rates read the level, not the charter (`OutpostRates`), and SPEC section 6 forbids money passing between charters.
 - The shell is sealed against lava and gas before the cut (`RoomSeal`), and the outposts are saved per charter in `OutpostData` (version 1, `Unreadable` fallback).
@@ -1874,6 +1874,8 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 ## Renewable salvage (#470, A)
 
+Since #2206 pressing crates and fusing spoil into brick are the Brickworks' services, off until it has power ([ADR 0215](../adr/0215-the-brickworks-fuse-is-uncovered-by-the-drill-in-the-deep-claim.md)).
+
 **Problem.** Neither crates nor stalks regrow ([ADR 0047](../adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)). The yard holds about 6 times what the colony's repairs take, but a long multiplayer world breaks every crate in the end, and then it has no scrap iron, scrap copper, redstone or cloth, and wood only from the few stalks of the craters and of layer 1. Iron is not only the repairs: a tow cable takes 6, a reserve tank 10 with its bucket, and the vanilla tools take it too.
 
 **Candidates.** Numbers are from `SalvageRenewalTest` (the real loot table over 4000 seeds, and `EarlyRunModel` for a stock Mole's run) and, for the first two rows, from the game's own tick rules by arithmetic. A layer 1 run of a stock Mole with a hopper nets $115 and brings home 42 spoil of the bay's 64. A crate holds on average 2.0 planks, 1.0 sticks, 0.5 cloth, 1.0 scrap iron, 1.0 scrap copper and 0.5 redstone.
@@ -2179,7 +2181,7 @@ The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of 
 
 ## The deepest point (#476)
 
-A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD. "Reach layer 3", which opens the Morale Initiative, means reaching the top of layer 3 (`LayerChain.topDepth(3)`, depth 575, the bottom row of layer 2's crust): a charter has drilled through the crust, or come down the Kells' shaft.
+A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD.
 
 ## Densestone and the straight shaft (#509, A)
 
@@ -4106,7 +4108,9 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. They go in the pack's rows before the hotbar, so the fuel is not in hand at the first boarding, and a dead player is issued nothing until they respawn. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none.
+
+**The low tank with fuel in hand.** While the tank is low, or the pod is stranded, and the rider's own pack holds pod fuel, the pod's readout shows one warning line with the inventory key: "LOW FUEL: LAND, the key, FUEL SLOT", or "NO FUEL: the key, FUEL SLOT". It is where the pilot looks: a chat line fades while the drill key is held. The pod screen's fuel gauge says FUEL. Opening that screen releases the rotor key, so a pod in flight falls: the low-fuel line and the issue line say to land first.
 
 **The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
@@ -4116,12 +4120,45 @@ A default build is not harder than on main: the hint and the handbook page only 
 |---|---|
 | First press of the drill to layer 1 | 214 s |
 | 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 275 s |
-| Left in tank and slot on landing | 3.3 L (with three biofuel, 0.3 L) |
+| Left in tank and pack on landing, one biofuel put in at each low-fuel tone | 3.3 L (with three biofuel, 0.3 L) |
 | Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
 
 **Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
 **Knobs.** `HangarTuning.spareBiofuel` (4).
+
+## Hal on the pod radio (#2203)
+
+The problem: a new player read a book to start, and nobody in it was a person, so finding Hal's pod in layer 4 meant nothing.
+
+- **One voice, one player.** Hal talks to the player who is driving, in whatever pod, each line once. No passengers: a two-seater, a new Mole after a wreck or a Prospector needs no rule of its own. A crew of five in one place hears five copies, each at its own moment, and hears only its own.
+- **Moments, not places:** boarding, driving, drilling, the first ore, the way out of a bore, the dark town, the lights, a first hard landing. Only the dark town is tied to a place.
+- **Voice, never instruction.** The climb out and the hard landing wait for the first dig. What can play before it stays short: boarding, drive and drill, or boarding, drive, the dark town and the lights for a pilot who puts the fuse in first.
+- **Veterans are not new hands.** A player who had already dug has only the lights left.
+- **What waits.** What can play before a first dig, and the first ore, waits for the screen, and only a later moment drops it (the hello never). The climb and the hard landing are dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
+- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth) and `theme/transmission.json` (size, place, hold and wait).
+
+## The Personnel Office wakes (#2207, A)
+
+**What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were. A town built without the office keeps the old rule (a powered town, a charter that has reached layer 3), has no records board and is never due or sold the fuse.
+
+**The fuse.** The first rock bored in the Upper Levels while the office is shut, by a pod's drill or by hand, turns it up, once in a world (`FuseFinds`, shared with the other buildings). A lost one is bought at the upgrade terminal.
+
+**The board.** One entry per charter, in founding order, with no score.
+
+| Count | From | In a world older than the board |
+|---|---|---|
+| Deepest point | the charter | whole |
+| Orders filled | the work orders: every repeat round and each finished one-shot | whole |
+| Outposts | the outposts standing | whole |
+| Ore sold | dollars the ore processor paid for ore, finds and order rewards | from the day the board began counting |
+| Wrecks salvaged | wrecks the hangar restored or scrapped | from the day the board began counting |
+
+A count that began late carries a mark, and the foot of the board says that earlier work is not on file. The reader's own charter is marked and on screen.
+
+**Trade-offs.** A crew can raise "wrecks salvaged" by wrecking its own Mole and restoring it for $100. It is a bragging number that pays nothing.
+
+**Knobs.** `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).
 
 ## Buildings wake by fuse, and the Company Store (#2205, A)
 
@@ -4150,4 +4187,24 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSpotEast`, `jobSpotSouth`, `jobSpotColumns`, `jobSpotRows`, `jobSpotStepEast`, `jobSpotStepSouth`.
 
-**Open.** The handbook and the objective line do not speak of the job yet (#2202 owns both). A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.
+**Open.** A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.
+
+## Pads (#2208, A)
+
+**Problem.** By layer 3 the trip from town to an outpost is about 72 s down and 119 s up at the Mole's own speed (`PadCommuteTest`), with the surface drive besides. A crew that has already dug the way learns nothing by driving it again.
+
+**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse, which is in the first deep crate of the Hollows. Ride down empty, drive the ore home.
+
+**Trade-offs.** The plate costs $5,000, and each trip its fare: $20 on foot and $100 in a Mole from layer 1's floor, $45 and $225 from layer 3's. Nothing mined rides, so a trip home by pad means a sale at the outpost's 80%. A trip waits for a 3 second count, which damage calls off: a pad is no way out of a fight.
+
+**Modelled** (`PadEarningsTest`: a Prospector with tier 3 parts, a layer 3 run from the outpost on the layer 1 floor, with the town's own distances).
+
+| Zone | Drive both ways, a minute | Pad out, haul home | Pad both ways |
+|---|---|---|---|
+| Garden | $755 | $765 (1.01) | $638 (0.85) |
+| Spore Fields | $794 | $808 (1.02) | $679 (0.85) |
+| Quiet | $1,383 | $1,455 (1.05) | $1,298 (0.94) |
+
+**Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat, the count and how still it asks for, and how near the pump a plate lies. The replacement fuse's price (`Building.HOIST_HOUSE`).
+
+**Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.

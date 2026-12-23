@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -57,6 +58,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -190,8 +192,32 @@ public class BuildingTest {
         helper.succeed();
     }
 
+    /** Once the dig has given its one fuse, the Hoist House's door names the terminal that sells one. */
+    @GameTest
+    public void theHoistHouseDoorNamesTheTerminalOnceItsFuseHasTurnedUp(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer caller = player(helper, helper.getLevel(), "Knocker", helper.absolutePos(TERMINAL));
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    Building house = Building.HOIST_HOUSE;
+                    expectLine(helper, caller.player(), house, house.doorLineKey());
+                    FuseFinds.crateOpened(caller.player(), 3, FuseFinds::where);
+                    expectLine(helper, caller.player(), house, house.carriedLineKey());
+                    caller.player().getInventory().clearContent();
+                    expectLine(helper, caller.player(), house, house.soldLineKey());
+                });
+        helper.succeed();
+    }
+
     private static void expectLine(GameTestHelper helper, ServerPlayer player, String key) {
-        Component line = Buildings.doorLine(player, Building.PAY_OFFICE);
+        expectLine(helper, player, Building.PAY_OFFICE, key);
+    }
+
+    private static void expectLine(GameTestHelper helper, ServerPlayer player, Building building, String key) {
+        Component line = Buildings.doorLine(player, building);
         expect(
                 helper,
                 line.getContents() instanceof TranslatableContents said
@@ -301,7 +327,7 @@ public class BuildingTest {
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
         ColonyLayout.Power power = ColonyLayout.read(server).power().orElseThrow();
         List<BlockPos> own = power.lights().stream()
-                .filter(light -> light.building().isPresent())
+                .filter(light -> light.building().equals(Optional.of(Building.PAY_OFFICE.id())))
                 .map(light -> colony.center().offset(light.at()))
                 .toList();
         ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
@@ -423,6 +449,10 @@ public class BuildingTest {
                     missing.add(id + ": no lang key " + key);
                 }
             }
+            // A fuse the dig gives once has a second door line, for after it has turned up.
+            if (FuseFinds.where(building).isPresent() && !Language.getInstance().has(building.soldLineKey())) {
+                missing.add(id + ": no lang key " + building.soldLineKey());
+            }
             String model = "items/" + id + "_fuse.json";
             if (BuildingTest.class.getResource("/assets/deepcharter/" + model) == null) {
                 missing.add(id + ": no " + model);
@@ -467,16 +497,104 @@ public class BuildingTest {
                                 TownLights.breaker(server, Building.PAY_OFFICE).isEmpty(),
                                 "no breaker stands");
                         expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "a dark town has no power");
+                        expectNoHoistHouse(helper, level, charter);
                         WorldData.replace(server, TownPower.TYPE, TownPowers.on());
+                        expectNoHoistHouse(helper, level, charter);
                         expect(helper, Buildings.isAwake(server, Building.PAY_OFFICE), "power opens what was open");
                         expect(helper, !FuseSale.forSale(level, charter, Building.PAY_OFFICE), "nothing is sold");
                         FuseFinds.crateOpened(buyer.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
                         expect(helper, !FuseFinds.get(server).turnedUp(Building.PAY_OFFICE), "and nothing is ever due");
+                        FuseFinds.crateOpened(buyer.player(), 3, FuseFinds::where);
+                        expect(helper, !FuseFinds.get(server).turnedUp(Building.HOIST_HOUSE), "nor the Hoist House's");
                     });
             TownLights.replan();
             expect(helper, TownLights.breaker(server, Building.PAY_OFFICE).isPresent(), "the real colony keeps it");
             helper.succeed();
         });
+    }
+
+    /**
+     * #2206: a town built before the Brickworks has no kiln house and no breaker for it. No fuse of its is due or sold,
+     * and brick and crates, which it made before, stay at the ore processor while the town has power.
+     */
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void aTownBuiltBeforeTheBrickworksKeepsItsBrick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = level.getServer();
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        ListTag held = new ListTag();
+        held.add(StringTag.valueOf(Building.PAY_OFFICE.id()));
+        ColonySite without = saved(helper, server, ColonySite.VERSION, held);
+        ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
+            MockPlayer buyer = player(helper, level, "Old hand", colony.center());
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, without)
+                    .with(TownPower.TYPE, TownPowers.on())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(FuseFinds.TYPE, new FuseFinds())
+                    .with(CharterData.TYPE, new CharterData())
+                    .run(() -> {
+                        Charter charter = charterOf(server, charter(helper, buyer.player()));
+                        TownLights.replan();
+                        expect(
+                                helper,
+                                TownLights.breaker(server, Building.BRICKWORKS).isEmpty(),
+                                "no breaker stands for it");
+                        expect(helper, Buildings.isAwake(server, Building.BRICKWORKS), "brick stays open");
+                        expect(helper, !FuseFinds.isDue(server, Building.BRICKWORKS), "no fuse is due");
+                        expect(helper, !FuseSale.forSale(level, charter, Building.BRICKWORKS), "none is sold");
+                        expect(
+                                helper,
+                                OreProcessor.view(server, buyer.player(), Optional.of(charter), colony.center())
+                                        .bricks()
+                                        .isPresent(),
+                                "the processor still makes brick");
+                    });
+            TownLights.replan();
+            helper.succeed();
+        });
+    }
+
+    /** #2206: once the dig has given its one fuse, the Brickworks' door names the terminal that sells one. */
+    @GameTest
+    public void theBrickworksDoorNamesTheTerminalOnceItsFuseHasTurnedUp(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer caller = player(helper, helper.getLevel(), "Knocker", helper.absolutePos(TERMINAL));
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.doorLineKey());
+                    FuseFinds.collect(caller.player(), Building.BRICKWORKS);
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.carriedLineKey());
+                    caller.player().getInventory().clearContent();
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.soldLineKey());
+                });
+        helper.succeed();
+    }
+
+    private static void expectDoor(GameTestHelper helper, ServerPlayer player, String key) {
+        Component line = Buildings.doorLine(player, Building.BRICKWORKS);
+        expect(
+                helper,
+                line.getContents() instanceof TranslatableContents said
+                        && said.getKey().equals(key),
+                "the door should say %s, says %s",
+                key,
+                line);
+    }
+
+    /**
+     * The Hoist House was not open before it had a door, so where it does not stand it is shut: no breaker (and so no
+     * shutter or terminal, which stand with it), no fuse on sale, and no pad offers a trip.
+     */
+    private static void expectNoHoistHouse(GameTestHelper helper, ServerLevel level, Charter charter) {
+        MinecraftServer server = level.getServer();
+        expect(helper, TownLights.breaker(server, Building.HOIST_HOUSE).isEmpty(), "no Hoist House breaker");
+        expect(helper, !Buildings.isAwake(server, Building.HOIST_HOUSE), "the Hoist House is shut");
+        expect(helper, !FuseSale.forSale(level, charter, Building.HOIST_HOUSE), "its fuse is not sold");
     }
 
     /** Buys at the upgrade terminal as a world does where no fuse is sold from the start. */

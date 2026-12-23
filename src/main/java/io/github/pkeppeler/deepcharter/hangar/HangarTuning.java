@@ -47,7 +47,7 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
- * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230)
+ * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254)
  * @param jobSpotEast      blocks east of the pad's centre of the middle of the first tow's north west shaft (#2204),
  *                         in the striped dig yard
  * @param jobSpotSouth     blocks south of the pad's centre of that shaft

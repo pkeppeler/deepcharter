@@ -39,6 +39,8 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -774,6 +776,7 @@ public class ObtainableItemsTest {
                 "fuse_rack",
                 "gauge_panel",
                 "grating",
+                "hoist_house",
                 "hangar_console",
                 "hazard_band",
                 "lume_band",
@@ -785,6 +788,7 @@ public class ObtainableItemsTest {
                 "pipe_brass",
                 "pipe_brass_joint",
                 "railing",
+                "records_board",
                 "repair_station",
                 "company_store",
                 "shutter",
@@ -883,6 +887,9 @@ public class ObtainableItemsTest {
             items.add(SlagBrick.item());
         }
         items.add(HandbookRegistry.HANDBOOK);
+        if (TerminalActions.registered(PadRegistry.HOIST_HOUSE).contains(PadTerminals.BUY_PLATE)) {
+            items.add(PadRegistry.PLATE_ITEM);
+        }
         // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
         items.add(TownFuse.ITEM);
         // A building's fuse turns up in the dig (FuseFindsTest).

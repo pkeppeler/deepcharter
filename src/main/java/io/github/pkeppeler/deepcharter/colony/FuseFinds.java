@@ -10,8 +10,6 @@ import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,12 +29,13 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * The one way a building's fuse turns up in the dig (#2193): {@link #where} names each building's place, a zone the
- * drill turns it up in or a layer's deep crates. It is certain, not a chance: the first rock bored there, by a pod's
- * drill or by hand, or the first crate opened there, while the building is shut, puts the fuse in the finder's pack, or
- * at their feet. Once per world; after that the upgrade terminal sells a replacement. It is no worldgen, so it works in
- * a world whose chunks were drawn before the building. It saves which fuses have turned up; data of another version
- * loads as unreadable and then turns up none.
+ * The one way a building's fuse turns up in the dig (#2193): {@link #where} names each building's place, a zone of a
+ * layer or a layer's deep crates. It is certain, not a chance, while the building is shut and its fuse has not turned
+ * up. A pod's drill in the zone uncovers a fuse box in the wall of its bore (pod/FuseBox, #2206), and the fuse turns
+ * up when it goes from the box to a pack. Rock dug there by hand, or a crate opened there, puts it in the finder's
+ * pack, or at their feet. Once per world; after that the upgrade terminal sells a replacement. It is no worldgen, so
+ * it works in a world whose chunks were drawn before the building. It saves which fuses have turned up; data of
+ * another version loads as unreadable and then turns up none.
  */
 public final class FuseFinds extends SavedData {
     public static final int VERSION = 1;
@@ -122,11 +121,15 @@ public final class FuseFinds extends SavedData {
         return switch (building) {
             // Aboard the wreck of the first tow (#2204).
             case PAY_OFFICE -> Optional.empty();
+            // The Deep Claim, where lava starts (#2206).
+            case BRICKWORKS -> Optional.of(new Where.Dig(1, Zones.count(1) - 1));
+            // The Upper Levels, the top of layer 2 (#2207).
+            case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
+            case HOIST_HOUSE -> Optional.of(new Where.Crate(3));
         };
     }
 
     static void init() {
-        PodEvents.BORED.register(pod -> onBored(pod));
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (!(player instanceof ServerPlayer finder) || finder.isCreative() || finder.isSpectator()) {
                 return;
@@ -139,13 +142,7 @@ public final class FuseFinds extends SavedData {
         });
     }
 
-    private static void onBored(PodEntity pod) {
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            dug(pilot, pod.level(), pod.blockPosition().getY(), FuseFinds::where);
-        }
-    }
-
-    /** {@code finder} has dug rock at height {@code y} of {@code level}, by drill or by hand. */
+    /** {@code finder} has dug rock at height {@code y} of {@code level} by hand. */
     // test-seam: FuseFindsTest gives a building a place of its own
     public static void dug(ServerPlayer finder, Level level, int y, Function<Building, Optional<Where>> places) {
         Zones.of(level, y).ifPresent(zone -> turnUp(finder, new Where.Dig(zone.layer(), zone.index()), places));
@@ -165,6 +162,20 @@ public final class FuseFinds extends SavedData {
         }
     }
 
+    /**
+     * The building whose fuse a dig at {@code here} turns up now: its place, while it is shut and its fuse has not
+     * turned up. Empty when there is none, or the saved data is unreadable.
+     */
+    public static Optional<Building> due(
+            MinecraftServer server, Where here, Function<Building, Optional<Where>> places) {
+        for (Building building : Building.values()) {
+            if (places.apply(building).equals(Optional.of(here)) && isDue(server, building)) {
+                return Optional.of(building);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** True while {@code building} stands, is shut and its fuse has not turned up. */
     public static boolean isDue(MinecraftServer server, Building building) {
         FuseFinds finds = get(server);
@@ -172,20 +183,19 @@ public final class FuseFinds extends SavedData {
                 && Buildings.stands(server, building)
                 && !Buildings.isAwake(server, building)
                 && finds.state.isReadable()
-                && !finds.state.orThrow().found().contains(building.id());
+                && !finds.turnedUp(building);
     }
 
     /**
-     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack with the sound of a find, and
-     * records that it has turned up. The caller says what was found. False, changing nothing, when there is no room.
+     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack and records that it has turned up,
+     * with its sound and lines: the one hand-over of every find. False, changing nothing, when the pack has no room.
      */
-    // const-param: each later building whose fuse is handed to a player has its own caller
-    public static boolean handOver(ServerPlayer finder, Building building) {
+    public static boolean collect(ServerPlayer finder, Building building) {
         if (!finder.getInventory().add(new ItemStack(building.fuse()))) {
             return false;
         }
         get(finder.level().getServer()).turnUp(building);
-        chime(finder);
+        announce(finder, building);
         return true;
     }
 
@@ -202,7 +212,7 @@ public final class FuseFinds extends SavedData {
         announce(finder, building);
     }
 
-    private static void chime(ServerPlayer finder) {
+    private static void announce(ServerPlayer finder, Building building) {
         finder.level()
                 .playSound(
                         null,
@@ -213,10 +223,13 @@ public final class FuseFinds extends SavedData {
                         SoundSource.PLAYERS,
                         1.0F,
                         1.0F);
-    }
-
-    private static void announce(ServerPlayer finder, Building building) {
-        chime(finder);
+        finder.level()
+                .getServer()
+                .getPlayerList()
+                .broadcastSystemMessage(
+                        Component.translatable(
+                                "message.deepcharter.fuse_find.has", finder.getDisplayName(), building.title()),
+                        false);
         finder.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
     }
 }

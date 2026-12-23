@@ -33,11 +33,13 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the hangar console: buy a bare Mole for a player who has none (free when one is due), restore or
@@ -64,6 +66,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     /** Whether the armed Write Off still takes no second press, as last laid out. */
     private boolean confirmLocked;
+
+    /** The write-off button of the last layout; null before the first. */
+    private @Nullable CrtButton writeOffButton;
 
     private final Typewriter typewriter;
 
@@ -225,8 +230,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
             x += width + GAP;
         }
         Component scrap = Component.translatable("screen.deepcharter.hangar.scrap");
+        boolean confirms = armed();
         Component off = Component.translatable(
-                armed() ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
+                confirms ? "screen.deepcharter.hangar.write_off_confirm" : "screen.deepcharter.hangar.write_off",
                 Money.format(tuning.writeOffCost()));
         // Each takes its label's width and half the room left: the write-off names its debt and is the longer.
         int scrapText = CrtText.width(font, scrap.getString());
@@ -241,10 +247,34 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        button -> send(HangarTerminal.WRITE_OFF))
+                        button -> send(confirms ? HangarTerminal.CONFIRM_WRITE_OFF : HangarTerminal.WRITE_OFF))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
         writeOff.active = !confirmLocked;
         addRenderableWidget(writeOff);
+        writeOffButton = writeOff;
+    }
+
+    /**
+     * Keeps the keys where they were, which vanilla drops on a rebuild: on the write-off button, whose label changes
+     * when it arms, else on the button with the same label. Without it the second press of a write-off lands on the
+     * first widget.
+     */
+    @Override
+    protected void rebuildWidgets() {
+        GuiEventListener before = getFocused();
+        boolean onWriteOff = before != null && before == writeOffButton;
+        Optional<String> other = !onWriteOff && before instanceof Button button
+                ? Optional.of(button.getMessage().getString())
+                : Optional.empty();
+        super.rebuildWidgets();
+        if (onWriteOff) {
+            setFocused(writeOffButton);
+        }
+        other.ifPresent(label -> children().stream()
+                .filter(child -> child instanceof Button button
+                        && button.getMessage().getString().equals(label))
+                .findFirst()
+                .ifPresent(this::setFocused));
     }
 
     /** The line the first tow puts in the price list's place: an offer shows only with its button. */

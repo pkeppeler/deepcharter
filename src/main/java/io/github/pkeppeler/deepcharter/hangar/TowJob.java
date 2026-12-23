@@ -542,7 +542,7 @@ public final class TowJob {
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         Optional<TowJobSite.Ground> ground = TowJobSite.layerOne(server);
         if (!FuseFinds.isDue(server, Building.PAY_OFFICE)) {
-            return shut + ".fit";
+            return Building.PAY_OFFICE.soldLineKey();
         }
         if (data.isEmpty() || charter.isEmpty() || ground.isEmpty()) {
             return shut;
@@ -602,17 +602,16 @@ public final class TowJob {
                         && player.level() == server.overworld()
                         && player.position().distanceTo(bay) <= HANDOVER_REACH)
                 .findFirst()
-                .ifPresent(player -> handFuse(server, data, job, charter.get(), player));
+                .ifPresent(player -> handFuse(server, data, job, player));
     }
 
     /** Hands the fuse the job earned, unless it has turned up some other way. A full pack keeps it owed. */
-    private static void handFuse(
-            MinecraftServer server, TowJobData data, TowJobData.Job job, Charter charter, ServerPlayer player) {
+    private static void handFuse(MinecraftServer server, TowJobData data, TowJobData.Job job, ServerPlayer player) {
         if (!FuseFinds.isDue(server, Building.PAY_OFFICE)) {
             data.put(job.withFuseHanded());
             return;
         }
-        if (!FuseFinds.handOver(player, Building.PAY_OFFICE)) {
+        if (!FuseFinds.collect(player, Building.PAY_OFFICE)) {
             // Said once, not at every look while they stand in the hangar with a full pack.
             if (NO_ROOM.add(player.getUUID())) {
                 player.sendOverlayMessage(Component.translatable("message.deepcharter.fuse.no_room"));
@@ -621,11 +620,6 @@ public final class TowJob {
         }
         NO_ROOM.remove(player.getUUID());
         data.put(job.withFuseHanded());
-        tellCharter(
-                server,
-                charter,
-                Component.translatable(
-                        "deepcharter.hangar.job.fuse", player.getGameProfile().name()));
     }
 
     /** A job's wreck that leaves the world other than through the hangar's delivery opens the job again. */

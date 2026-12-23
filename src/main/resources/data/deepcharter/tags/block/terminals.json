@@ -5,8 +5,10 @@
     "deepcharter:ore_processor",
     "deepcharter:upgrade_terminal",
     "deepcharter:company_store",
+    "deepcharter:hoist_house",
     "deepcharter:repair_station",
     "deepcharter:hangar_console",
-    "deepcharter:contract_terminal"
+    "deepcharter:contract_terminal",
+    "deepcharter:records_board"
   ]
 }

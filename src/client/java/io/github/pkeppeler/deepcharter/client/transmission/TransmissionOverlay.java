@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
@@ -11,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@link #dismiss} drops the one on screen at once, with its sound (#1949); the server's comms log still holds it.
  *
+ * <p>Hal's radio lines ({@link #radio}) use the same panel, smaller and higher ({@link TransmissionHud}), and give way
+ * to every transmission.
+ *
  * <p>Read and written on the client thread. {@link TransmissionHud} draws it.
  */
 public final class TransmissionOverlay {
@@ -42,8 +47,20 @@ public final class TransmissionOverlay {
     private static final long TICKS_PER_DAY = 24_000L;
     private static final String PARAGRAPH = "\n\n";
 
-    /** One transmission being typed. */
-    private record Current(Transmission transmission, Typewriter header, Typewriter body, int filed) {}
+    /** Hal's sender key, live or on the radio (#2203): he has a sound of his own. */
+    private static final String HAL = "hal";
+
+    /**
+     * One transmission or radio line being typed. {@code radio} is set for a line of Hal's on the radio, which has no
+     * {@code transmission}.
+     */
+    private record Current(
+            @Nullable Transmission transmission,
+            @Nullable RadioLine radio,
+            Transmission.Framing framing,
+            Typewriter header,
+            Typewriter body,
+            int filed) {}
 
     private static final Deque<TransmissionPayload> PENDING = new ArrayDeque<>();
     /** The transmissions already reported as dropped, so that one broken id logs once. */
@@ -51,6 +68,22 @@ public final class TransmissionOverlay {
 
     private static @Nullable Current current;
     private static int heldTicks;
+    /** A radio line waiting for the screen, and the client ticks since it arrived. */
+    private static final class Waiting {
+        private final RadioLine line;
+        private int age;
+
+        private Waiting(RadioLine line) {
+            this.line = line;
+        }
+    }
+
+    /** How many lines may be ahead of one that does not wait out. */
+    private static final int WAITING = 2;
+
+    private static final Deque<Waiting> RADIO = new ArrayDeque<>();
+    /** Client ticks since the radio line on screen arrived. */
+    private static int radioAge;
     /** Set by the letter hook, which can fire several times in a tick, and played once at the end of the tick. */
     private static boolean letterTyped;
     /** The arrival sound of the transmission on screen, and its latest typing sound: what {@link #dismiss} stops. */
@@ -97,6 +130,18 @@ public final class TransmissionOverlay {
         }
     }
 
+    /**
+     * Takes a line of Hal's (#2203). It waits for the screen to be free. Lines it overtakes are dropped
+     * ({@link RadioLine#overtakes()}). One that does not wait out ({@link RadioLine#waitsOut()}) is dropped
+     * {@link TransmissionLook#radioWaitTicks()} after it came, and at once where {@link #WAITING} lines are ahead.
+     */
+    public static void radio(RadioLine line) {
+        RADIO.removeIf(next -> line.overtakes().contains(next.line));
+        if (line.waitsOut() || RADIO.size() < WAITING) {
+            RADIO.add(new Waiting(line));
+        }
+    }
+
     /** True when {@code payload} can be shown; otherwise logs once that it is dropped. */
     private static boolean showable(TransmissionPayload payload) {
         try {
@@ -114,6 +159,7 @@ public final class TransmissionOverlay {
     /** Forgets everything on screen and waiting. */
     public static void reset() {
         PENDING.clear();
+        RADIO.clear();
         drop();
     }
 
@@ -143,26 +189,29 @@ public final class TransmissionOverlay {
     /** One client tick. */
     public static void tick() {
         Minecraft client = Minecraft.getInstance();
+        // A late line's clock runs behind a screen too: read after it closes, it would be wrong. The theme is read only
+        // for a line: the first ticks come before the client's resources.
+        RADIO.removeIf(next ->
+                !next.line.waitsOut() && ++next.age > TransmissionLook.current().radioWaitTicks());
+        RadioLine shownRadio = current == null ? null : current.radio();
+        boolean stale = shownRadio != null
+                && !shownRadio.waitsOut()
+                && ++radioAge > TransmissionLook.current().radioWaitTicks();
         if (client.gui.screen() != null) {
+            if (stale) {
+                drop();
+            }
             return;
         }
-        if (current == null) {
-            TransmissionPayload next = PENDING.poll();
-            if (next == null) {
-                return;
-            }
-            current = build(next);
-            heldTicks = 0;
-            arrival = play(
-                    current.transmission().framing() == Transmission.Framing.UNKNOWN
-                            ? DeepSound.TRANSMISSION_MENACE
-                            : DeepSound.TRANSMISSION_INCOMING);
+        if (current == null && !start()) {
+            return;
         }
-        if (!current.header().done()) {
-            current.header().advance(SECONDS_PER_TICK);
-        } else if (!current.body().done()) {
-            current.body().advance(SECONDS_PER_TICK);
-        } else if (++heldTicks >= TransmissionLook.current().holdTicks()) {
+        Current shown = Objects.requireNonNull(current);
+        if (!shown.header().done()) {
+            shown.header().advance(SECONDS_PER_TICK);
+        } else if (!shown.body().done()) {
+            shown.body().advance(SECONDS_PER_TICK);
+        } else if (++heldTicks >= holdTicks(shown)) {
             current = null;
         }
         if (letterTyped) {
@@ -171,14 +220,56 @@ public final class TransmissionOverlay {
         }
     }
 
-    /** True while a transmission is on screen. */
+    /** Puts the next transmission on screen, or with none queued the waiting radio line; false with neither. */
+    private static boolean start() {
+        TransmissionPayload next = PENDING.poll();
+        if (next != null) {
+            current = build(next);
+        } else if (!RADIO.isEmpty()) {
+            Waiting radio = RADIO.remove();
+            current = build(radio.line);
+            radioAge = radio.age;
+        } else {
+            return false;
+        }
+        heldTicks = 0;
+        arrival = play(sound(Objects.requireNonNull(current)));
+        return true;
+    }
+
+    private static DeepSound sound(Current next) {
+        Transmission transmission = next.transmission();
+        if (transmission == null || transmission.sender().equals(HAL)) {
+            return DeepSound.RADIO_HAL;
+        }
+        return next.framing() == Transmission.Framing.UNKNOWN
+                ? DeepSound.TRANSMISSION_MENACE
+                : DeepSound.TRANSMISSION_INCOMING;
+    }
+
+    private static int holdTicks(Current shown) {
+        TransmissionLook look = TransmissionLook.current();
+        return shown.radio() == null ? look.holdTicks() : look.radioHoldTicks();
+    }
+
+    /** True while a transmission or a radio line is on screen. */
     public static boolean active() {
         return current != null;
     }
 
-    /** The transmission on screen, if any. */
+    /** The transmission on screen, if any. A radio line of Hal's is none. */
     public static Optional<Transmission> transmission() {
         return Optional.ofNullable(current).map(Current::transmission);
+    }
+
+    /** The radio line on screen, if any. */
+    public static Optional<RadioLine> radioShown() {
+        return Optional.ofNullable(current).map(Current::radio);
+    }
+
+    /** The framing of what is on screen, which sets its header's colour. */
+    static Transmission.Framing framing() {
+        return Objects.requireNonNull(current, "something is on screen").framing();
     }
 
     /**
@@ -241,12 +332,34 @@ public final class TransmissionOverlay {
                 + translate(transmission.framing().endKey());
     }
 
+    /** A radio line types out as a transmission does, with no typing clicks under it: it is a voice. */
+    private static Current build(RadioLine line) {
+        Transmission.Framing framing = Transmission.Framing.LIVE;
+        String header = translate(
+                framing.headerKey(),
+                Component.translatable(framing.headerKey(), translate("deepcharter.transmission.sender." + HAL)));
+        Typewriter.LetterHook silent = (index, typedLetter) -> {};
+        return new Current(
+                null,
+                line,
+                framing,
+                new Typewriter(header, silent),
+                new Typewriter(translate(line.bodyKey()), silent),
+                0);
+    }
+
     private static Current build(TransmissionPayload payload) {
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
         String header = header(transmission);
         String body = body(payload);
         Typewriter.LetterHook hook = (index, letter) -> letterTyped |= !Character.isWhitespace(letter);
-        return new Current(transmission, new Typewriter(header, hook), new Typewriter(body, hook), payload.filed());
+        return new Current(
+                transmission,
+                null,
+                transmission.framing(),
+                new Typewriter(header, hook),
+                new Typewriter(body, hook),
+                payload.filed());
     }
 
     private static String translate(String key) {

@@ -43,6 +43,8 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_approve", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_deny", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_leave", "leaving or withdrawing, no price"),
+            Map.entry("contract_terminal/charter_remove", "removing a crew member, no price"),
+            Map.entry("contract_terminal/charter_confirm_remove", "removing a crew member, no price"),
             Map.entry("contract_terminal/charter_share_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_keep_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_require_approval", "a Director's setting, no price"),
@@ -54,6 +56,8 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/move_parts",
                     "moves the charter's own parts between two of its pods, for no money either way"),
+            Map.entry(
+                    "hangar_console/confirm_write_off", "the second press of write_off, whose ware says what it does"),
             Map.entry("ore_processor/sell_cargo", "the terminal buys the player's ore"),
             Map.entry("ore_processor/sell_inventory", "the terminal buys the player's ore"),
             Map.entry("ore_processor/fuse_spoil", "turns spoil the player brings into ore, nothing is bought"),
@@ -61,6 +65,8 @@ public class TerminalWaresTest {
             Map.entry("ore_processor/withdraw_ore", "hands back ore the player already owns"),
             Map.entry("ore_processor/work_order_deliver", "pays the player for ore delivered"),
             Map.entry("fuel_pump/select_pod", "picks which parked pod the terminal serves, no price"),
+            Map.entry("fuel_pump/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
+            Map.entry("hoist_house/pad_send", "a trip, not a ware: the pads' screen shows each fare before the press"),
             Map.entry("repair_station/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("hangar_console/select_pod", "picks which parked pod the console paints, no price"));

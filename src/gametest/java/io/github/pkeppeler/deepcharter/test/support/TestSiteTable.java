@@ -424,6 +424,10 @@ final class TestSiteTable {
 
         claim("OvergrowthTest", 1, 4990, 5900, 6590, 6610);
         claim("OvergrowthVeneerTest", 1, 4990, 5740, 6890, 6910);
+        // Each stage is an outpost hall at the floor of layer 1.
+        claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
+        row("PadTest", 1, 11990, 12010, 100, 21, 7590, 7610);
+
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
 
@@ -436,6 +440,12 @@ final class TestSiteTable {
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
         row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
 
+        claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
+        claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
+        claim("FuseBoxTest", 2, 9925, 9935, 3395, 3405);
+        claim("FuseBoxTest", 2, 9955, 9977, 3395, 3405);
+        claim("FuseBoxTest", 2, 9985, 10007, 3395, 3405);
+        claim("FuseBoxTest", 1, 10015, 10025, 3395, 3405);
         claim("PodDrillTest", 0, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", 0, 3187, 3198, 2995, 3005);
         claim("PodDrillTest", 1, 3947, 3974, 2987, 3013);

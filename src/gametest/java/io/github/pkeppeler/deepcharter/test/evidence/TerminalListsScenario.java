@@ -125,11 +125,11 @@ public class TerminalListsScenario extends EvidenceScenario {
                 at,
                 TerminalTypes.ORE_PROCESSOR.id(),
                 Optional.of(new ProcessorView(
-                        new WorkOrdersView(true, List.of()),
+                        new WorkOrdersView(true, List.of(), false),
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 12))
                                 .toList(),
-                        new ProcessorView.Bricks(0, 0, 0))),
+                        Optional.of(new ProcessorView.Bricks(0, 0, 0)))),
                 List.of(),
                 PodChoice.NONE);
         TransmissionLogPayload log = new TransmissionLogPayload(

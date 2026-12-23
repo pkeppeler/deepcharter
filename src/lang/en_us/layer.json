@@ -51,6 +51,10 @@
   "hint.deepcharter.too_hard_by_hand": "Too hard by hand: hand drill or pod",
   "tooltip.deepcharter.hand_drill.not_crust": "Not crust or Densestone",
   "tooltip.deepcharter.hand_drill.reach": "Cuts rock down to layer %s",
-  "deepcharter.layer.first_lava_burn": "Your hull is burning in lava. Slag brick holds it off: buy a spoil hopper at the upgrade terminal, fuse the stone it keeps at the ore processor (MAKE SLAG BRICK), then stop beside the lava and press %s.",
-  "deepcharter.layer.first_lava_burn_coolant": "Your hull is burning in lava. The coolant system fires after its prime, while the rack holds canisters (load them at the fuel pump). Slag brick holds lava off for good: buy a spoil hopper at the upgrade terminal, fuse its stone at the ore processor (MAKE SLAG BRICK), then press %s beside the lava."
+  "deepcharter.layer.first_lava_burn": "LAVA: fly up and out, now.",
+  "deepcharter.layer.first_lava_burn_coolant": "LAVA: your coolant is priming. Fly up and out, now.",
+  "deepcharter.layer.lava_brick.awake": "Slag brick holds lava off. Buy a spoil hopper, MAKE SLAG BRICK at the ore processor, then press %s beside the lava.",
+  "deepcharter.layer.lava_brick.coolant": "Your coolant quenches lava while it has canisters. Load them at the fuel pump.",
+  "deepcharter.layer.lava_brick.fuse_found": "Slag brick holds lava off, once the Brickworks has power. Its breaker is behind the ore processor.",
+  "deepcharter.layer.lava_brick.no_fuse": "Slag brick holds lava off, once the Brickworks has power. A fuse for it is in the Deep Claim."
 }

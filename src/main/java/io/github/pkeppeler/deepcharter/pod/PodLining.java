@@ -5,7 +5,8 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -290,8 +291,7 @@ public final class PodLining {
     }
 
     static boolean mayUseStores(PodEntity pod, ServerPlayer pilot) {
-        return PodComponents.mayAccess(
-                pod, Charters.readableCharterOf(pilot.level().getServer(), pilot.getUUID()));
+        return PodComponents.mayUse(pilot, pod);
     }
 
     static int carried(Inventory inventory) {
@@ -371,7 +371,10 @@ public final class PodLining {
     }
 
     private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
-        pilot.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.out"));
+        boolean awake = Buildings.isAwake(pilot.level().getServer(), Building.BRICKWORKS);
+        // action-bar: deepcharter.pod.lining.out deepcharter.pod.lining.out_shut
+        pilot.sendOverlayMessage(
+                Component.translatable(awake ? "deepcharter.pod.lining.out" : "deepcharter.pod.lining.out_shut"));
         pod.level()
                 .playSound(
                         null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.DRILL_BLOCKED.event(), SoundSource.NEUTRAL);

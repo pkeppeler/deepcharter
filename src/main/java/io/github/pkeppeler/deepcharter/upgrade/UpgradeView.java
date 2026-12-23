@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
@@ -28,6 +29,17 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuse
 
     public UpgradeView {
         fuses = List.copyOf(fuses);
+    }
+
+    /** The building that must have power for a part of {@code track} to do anything, while it is shut. */
+    public Optional<Building> shutBuildingFor(ComponentTrack track) {
+        Optional<Building> needed = switch (track) {
+            // What brick is made from and burned by (#2206).
+            case SPOIL_HOPPER, LINER, HEAT_SHIELD -> Optional.of(Building.BRICKWORKS);
+            default -> Optional.empty(); // enum-default: every other part works with the gate fuse alone
+        };
+        return needed.filter(
+                building -> fuses.stream().anyMatch(fuse -> fuse.building().equals(building.id())));
     }
 
     /**

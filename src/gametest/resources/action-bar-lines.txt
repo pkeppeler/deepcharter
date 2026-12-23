@@ -64,11 +64,15 @@ deepcharter.pod.hard_landing  180 | Left Control
 
 # Pod
 deepcharter.fuel.launch_refused
+deepcharter.pod.fuse_box.empty
+deepcharter.pod.fuse_box.no_room
+deepcharter.pod.fuse_box.uncovered
 deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out
+deepcharter.pod.lining.out_shut
 deepcharter.pod.lining.progress  2300 | 2300
 deepcharter.pod.lining.stopped  2300 | 2300
 deepcharter.pod.overloaded  @key.keyboard.right.control | @key.keyboard.right.control
@@ -107,7 +111,6 @@ message.deepcharter.tether.not_clipped
 message.deepcharter.tether.reeled_in
 message.deepcharter.tether.snagged
 message.deepcharter.tether.refused.*
-message.deepcharter.tether.unclipped.not_allowed
 message.deepcharter.tether.unclipped.pod_gone
 message.deepcharter.tether.unclipped.pod_lost
 message.deepcharter.tether.unclipped.snagged
@@ -151,6 +154,7 @@ message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
 message.deepcharter.repair.not_piloting
+message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
 message.deepcharter.repair.scrape_left
 message.deepcharter.repair.scrape_pod_left
@@ -210,12 +214,12 @@ message.deepcharter.power.*
 message.deepcharter.building.*.shut
 message.deepcharter.building.pay_office.shut.*
 message.deepcharter.building.pay_office.shut.deeper
-message.deepcharter.building.pay_office.shut.fit
 message.deepcharter.building.pay_office.shut.job
 message.deepcharter.building.pay_office.shut.owed
 message.deepcharter.building.pay_office.shut.reach
 message.deepcharter.building.pay_office.shut.taken
 message.deepcharter.building.*.carried
+message.deepcharter.building.*.sold
 deepcharter.terminal.refusal.building_shut  @building.deepcharter.pay_office
 message.deepcharter.fuse.*
 message.deepcharter.fuse.not_yet.*
@@ -314,3 +318,12 @@ deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
 notice.deepcharter.outpost.burst_ate
 deepcharter.objective_hidden  Left Control
+
+# Pads (#2208)
+message.deepcharter.pad.*
+message.deepcharter.pad.plate.*
+message.deepcharter.pad.desk.*
+message.deepcharter.pad.fare_changed  $2,200
+message.deepcharter.pad.arrived  $2,200
+message.deepcharter.pad.cannot_pay_fare  $2,200
+message.deepcharter.pad.count  3
