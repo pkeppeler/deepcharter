@@ -116,9 +116,7 @@ public final class HudTop {
         if (kept.hinted() || option().get() > 0) {
             return;
         }
-        Boolean pretended = pretendedMac;
-        boolean mac = pretended != null ? pretended : Util.getPlatform() == Util.OS.OSX;
-        if (mac
+        if (mac()
                 && fullscreen(client)
                 && client.player != null
                 && client.gui.screen() == null
@@ -157,6 +155,11 @@ public final class HudTop {
     private static boolean fullscreen(Minecraft client) {
         Boolean pretended = pretendedFullscreen;
         return pretended != null ? pretended : client.options.fullscreen().get();
+    }
+
+    private static boolean mac() {
+        Boolean pretended = pretendedMac;
+        return pretended != null ? pretended : Util.getPlatform() == Util.OS.OSX;
     }
 
     /** The margin in GUI pixels, now. Client thread. */

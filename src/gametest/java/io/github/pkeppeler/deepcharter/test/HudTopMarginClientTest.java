@@ -107,14 +107,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                     expectEverythingUnderTheMargin(context, "seated at " + size[0] + "x" + size[1], true);
                     expectTheScannerViewUnderTheMargin(context);
                 }
-                singleplayer.getServer().runOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                    player.stopRiding();
-                });
-                ClientWait.until(
-                        context,
-                        "the pilot out of the pod",
-                        client -> client.player != null && client.player.getVehicle() == null);
+                leaveThePod(context, singleplayer);
                 for (int[] size : WINDOWS) {
                     resize(context, size);
                     expectEverythingUnderTheMargin(context, "on foot at " + size[0] + "x" + size[1], false);
@@ -143,6 +136,27 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                 client -> client.getWindow().getGuiScale() == size[2]);
     }
 
+    /** Takes the pilot out of the pod, and returns once the client has seen it. */
+    public static void leaveThePod(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
+        ClientWait.until(
+                context,
+                "the pilot out of the pod",
+                client -> client.player != null && client.player.getVehicle() == null);
+    }
+
+    /** Focuses the margin's slider on the Video Settings screen that is open, and returns it. Client thread. */
+    public static AbstractWidget focusSlider(Minecraft client) {
+        OptionsList list = Objects.requireNonNull(
+                ((OptionsSubScreenAccess) Objects.requireNonNull(client.gui.screen())).deepcharter$list());
+        AbstractWidget slider = Objects.requireNonNull(list.findOption(HudTop.option()), "the slider");
+        slider.setFocused(true);
+        return slider;
+    }
+
     private static void expectTheSettingIsInVideoSettingsAndKept(ClientGameTestContext context) {
         context.runOnClient(client -> {
             HudTop.option().set(NOTCH);
@@ -157,10 +171,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
         });
         context.runOnClient(client -> {
             HudTop.pretendFullscreen(true);
-            OptionsList list = Objects.requireNonNull(
-                    ((OptionsSubScreenAccess) Objects.requireNonNull(client.gui.screen())).deepcharter$list());
-            AbstractWidget slider = Objects.requireNonNull(list.findOption(HudTop.option()), "the slider");
-            slider.setFocused(true);
+            focusSlider(client);
         });
         context.waitTicks(2);
         Path shot = context.takeScreenshot("hud-top-margin-video-settings");
@@ -390,8 +401,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the boss bar and the player list on screen",
-                client -> hudText(client).stream().anyMatch(text -> text.text().equals("Test Boss"))
-                        && hudText(client).stream().anyMatch(text -> text.text().equals(name)));
+                client -> draws(client, "Test Boss") && draws(client, name));
         context.runOnClient(client -> {
             int margin = HudTop.margin(client);
             for (DrawnText.Drawn text : hudText(client)) {
@@ -486,17 +496,24 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                     client -> Hud.now(client).rects().containsKey("camera badge"));
             context.runOnClient(client -> {
                 int margin = HudTop.margin(client);
-                int on = Objects.requireNonNull(Hud.now(client).rects().get("camera badge"))
-                        .y();
+                int on = badgeTop(client);
                 HudTop.pretendFullscreen(false);
-                int off = Objects.requireNonNull(Hud.now(client).rects().get("camera badge"))
-                        .y();
+                int off = badgeTop(client);
                 HudTop.pretendFullscreen(true);
                 require(on == off + margin, "the camera badge moves down by the margin: " + off + " to " + on);
             });
         } finally {
             ClientPacks.disable(context, TestPacks.COCKPIT_CAMERA);
         }
+    }
+
+    private static int badgeTop(Minecraft client) {
+        return Objects.requireNonNull(Hud.now(client).rects().get("camera badge"))
+                .y();
+    }
+
+    private static boolean draws(Minecraft client, String line) {
+        return hudText(client).stream().anyMatch(text -> text.text().equals(line));
     }
 
     private static List<DrawnText.Drawn> hudText(Minecraft client) {
