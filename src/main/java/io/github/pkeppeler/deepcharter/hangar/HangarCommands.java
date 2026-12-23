@@ -11,9 +11,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * {@code /deepcharter hangar release <player>}: the operator's way out for a Mole place or a rescue tug that nothing
- * frees, such as a pod lost in a way the hangar never saw. It frees the player's place; the pod, if it exists, stays as
- * it is. A world's operator is trusted with it, as with every command at gamemaster level.
+ * {@code /deepcharter hangar release <player>}: the operator's way out for a rescue tug or a Mole place that nothing
+ * frees, such as a pod lost in a way the hangar never saw. A tug out is freed first and alone, so freeing it never
+ * frees the player's Mole too; run it again for the Mole. The pod, if it exists, stays as it is. A world's operator is
+ * trusted with it, as with every command at gamemaster level.
  */
 final class HangarCommands {
     private HangarCommands() {}
@@ -42,16 +43,20 @@ final class HangarCommands {
                     "commands.deepcharter.hangar.release.none", player.getName().getString()));
             return 0;
         }
-        held.ifPresent(slot -> data.get().release(slot.pod()));
-        // Its replacement is free: the operator frees a place that the game never saw lost.
-        data.get().forgetIssue(player.getUUID());
-        // A rescue tug the hangar never saw leave (#1627) frees the player's one tug too.
-        tug.ifPresent(out -> data.get().releaseTug(out.pod()));
-        source.sendSuccess(
-                () -> Component.translatable(
-                        "commands.deepcharter.hangar.release.success",
-                        player.getName().getString()),
-                true);
+        String key;
+        if (tug.isPresent()) {
+            // A rescue tug the hangar never saw leave (#1627) frees the player's one tug.
+            data.get().releaseTug(tug.get().pod());
+            key = held.isPresent()
+                    ? "commands.deepcharter.hangar.release.tug_first"
+                    : "commands.deepcharter.hangar.release.tug";
+        } else {
+            data.get().release(held.orElseThrow().pod());
+            // Its replacement is free: the operator frees a place that the game never saw lost.
+            data.get().forgetIssue(player.getUUID());
+            key = "commands.deepcharter.hangar.release.success";
+        }
+        source.sendSuccess(() -> Component.translatable(key, player.getName().getString()), true);
         return 1;
     }
 }

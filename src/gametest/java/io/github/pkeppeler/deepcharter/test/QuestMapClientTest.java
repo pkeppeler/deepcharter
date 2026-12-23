@@ -141,6 +141,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
         return chapters;
     }
 
+    /** The chapters the book lists with {@link #done}: the current one, the previewed one and one classified. */
+    private static final int LISTED = 3;
+
     /** Chapter 1's first five steps are done. */
     private static Set<Identifier> done() {
         Set<Identifier> done = new HashSet<>();
@@ -298,9 +301,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
             case HandbookPage.Slip slip -> 0;
             case HandbookPage.Letter letter -> 0;
             case HandbookPage.Contents contents -> 0;
-            case HandbookPage.Controls controls -> 0;
+            case HandbookPage.Controls controls -> -1;
             case HandbookPage.ChapterText text -> text.number();
-            case HandbookPage.ChapterControls controls -> controls.number();
             case HandbookPage.Chapter map -> map.number();
             case HandbookPage.Pencil pencil -> throw new AssertionError("these pages hold no pencil sheet");
             case HandbookPage.Appendix appendix -> -1;
@@ -311,7 +313,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static void everyPageShowsTheTabsAndSelectsItsSection() {
         HandbookScreen screen = screen(new HandbookMemory(), WIDTH, HEIGHT);
         List<HandbookPage> pages = pages();
-        require(tabs(screen).size() == IDS.size() + 1, "a tab for the intro and one for each chapter");
+        require(
+                tabs(screen).size() == IDS.size(),
+                "a tab for the intro and one for each chapter up to the classified one");
         for (int index = 0; index < pages.size(); index++) {
             screen.goTo(index);
             List<AbstractWidget> tabs = tabs(screen);
@@ -351,10 +355,10 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     private static void aClassifiedChapterKeepsItsRedactedPage() {
-        HandbookScreen screen = mapScreen(new HandbookMemory(), 4);
+        HandbookScreen screen = mapScreen(new HandbookMemory(), 3);
         List<String> texts = texts(screen);
         require(
-                texts.stream().noneMatch(text -> text.contains("Do thing 4") || text.contains("Title 4")),
+                texts.stream().noneMatch(text -> text.contains("Do thing 3") || text.contains("Title 3")),
                 "a classified chapter shows no title and no step: " + texts);
         require(
                 String.join(" ", texts)
@@ -613,7 +617,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static void theMapFitsTheDefaultWindowAndTheSmallest() {
         int[][] windows = {{WIDTH, HEIGHT}, {MIN_WIDTH, MIN_HEIGHT}};
         for (int[] window : windows) {
-            for (int chapter = 1; chapter <= IDS.size(); chapter++) {
+            for (int chapter = 1; chapter <= LISTED; chapter++) {
                 HandbookScreen screen = screen(new HandbookMemory(), window[0], window[1]);
                 screen.goTo(mapPage(chapter));
                 settle(screen);
@@ -860,7 +864,11 @@ public class QuestMapClientTest implements FabricClientGameTest {
         HandbookScreen screen = new HandbookScreen(
                 HandbookPages.of(chapters(), all), id -> true, id -> {}, List.of(), new HandbookMemory());
         screen.init(WIDTH, HEIGHT);
-        screen.goTo(mapPage(1));
+        // Its own book: with chapter 1 done there is one contents page more.
+        screen.goTo(HandbookPages.of(chapters(), all).stream()
+                .map(page -> page instanceof HandbookPage.Chapter map && map.number() == 1)
+                .toList()
+                .indexOf(true));
         settle(screen);
         click(screen, drawn(screen, done("Do thing 1.6")).box());
         List<String> texts = texts(screen);

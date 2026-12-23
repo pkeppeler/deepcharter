@@ -32,7 +32,8 @@ public class PodRenamesTest {
     private static CompoundTag savedPodUnder(ServerLevel level, String id) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setHull(11.5f);
-        pod.setFuel(3.25f);
+        // Dry, as a stranded pod is: one saved with fuel loads without the mark (#2280).
+        pod.setFuel(0f);
         pod.setStranded(true);
         if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
             throw new IllegalStateException("the fixture pod must take one ore");
@@ -69,7 +70,7 @@ public class PodRenamesTest {
         }
         if (pod.chassis() != PodRegistry.chassisOf(PodRegistry.POD)
                 || pod.hull() != 11.5f
-                || pod.fuel() != 3.25f
+                || pod.fuel() != 0f
                 || !pod.stranded()
                 || pod.cargo().entries().size() != 1
                 || pod.cargo().entries().getFirst().stack().getItem()

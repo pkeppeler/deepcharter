@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; ADR 0204 (#2198) replaced its terminal-repair part
 ---
 
 # Solid fuel weighs through a default cargo weight component and fouls the engine through a versioned soot attachment

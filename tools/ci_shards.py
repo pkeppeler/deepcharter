@@ -9,7 +9,7 @@ REPO = Path(__file__).resolve().parents[1]
 DEFAULT_CLIENT_WEIGHT = 10
 DEFAULT_SERVER_WEIGHT = 6
 
-_LITERALS_AND_COMMENTS = re.compile(
+LITERALS_AND_COMMENTS = re.compile(
     r"\"\"\"(?:\\.|.)*?\"\"\"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|/\*.*?\*/|//[^\n]*", re.S
 )
 _CLIENT_SIDE = re.compile(r"\bimplements\s+[^{]*\bFabricClientGameTest\b|\bextends\s+EvidenceScenario\b")
@@ -48,7 +48,7 @@ def scan(root: Path = REPO) -> tuple[list[str], list[str], dict[str, set[str]]]:
     server, client, named = [], [], {}
     for source in files:
         name = ".".join(source.relative_to(java).with_suffix("").parts)
-        text = _LITERALS_AND_COMMENTS.sub(lambda m: " " if m[0].startswith("/") else '""', source.read_text())
+        text = LITERALS_AND_COMMENTS.sub(lambda m: " " if m[0].startswith("/") else '""', source.read_text())
         if _ABSTRACT.search(text):
             continue
         if _GAME_TEST.search(text) and not _CLIENT_SIDE.search(text):

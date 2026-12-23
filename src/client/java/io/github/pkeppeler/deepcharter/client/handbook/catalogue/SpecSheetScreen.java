@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,6 +17,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,9 +77,16 @@ public final class SpecSheetScreen extends Screen {
         return now == null ? null : now.layout().recipes();
     }
 
-    /** Whether the Recipes link does anything: the window has room for the recipe console or the catalogue it opens. */
+    /**
+     * Whether the Recipes link does anything: a recipe can make the item, and the window has room for the recipe
+     * console or the catalogue it opens.
+     */
     // test-seam: the client test reads whether the link is lit
     public boolean recipesLinkActive() {
+        // No recipe makes a part unit (#2195), so there is none to show.
+        if (PartUnits.trackOf(new ItemStack(sheet.item())).isPresent()) {
+            return false;
+        }
         return recipesOnAConsole() ? RecipeConsoleScreen.fits(width, height) : CatalogueScreens.canOpen();
     }
 

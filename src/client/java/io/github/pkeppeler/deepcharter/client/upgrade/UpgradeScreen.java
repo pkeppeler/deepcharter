@@ -203,8 +203,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         boolean showFuses = !shut.isEmpty() && (shownPod.isEmpty() || fusesAsked.orElse(false));
         showsFuses = showFuses;
         builtFuses = shut.stream().map(this::fuseLabel).toList();
+        // The lines saying where fuses turn up show only when CLOSE still fits under all of them; each row's tip has
+        // its own.
+        boolean showWhere =
+                showFuses && fuseColumnBottom(shut, tierWidth, true) + rowGap + rowHeight <= contentBottom(MARGIN);
         if (showFuses) {
-            closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth) + rowGap);
+            closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth, showWhere) + rowGap);
         }
         hintX = tierX + CLOSE_WIDTH + COLUMN_GAP;
         hintY = closeY + (rowHeight - font.lineHeight) / 2;
@@ -216,7 +220,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
         if (showFuses) {
-            layoutFuses(shut, tierX, tierWidth, rowHeight);
+            layoutFuses(shut, tierX, tierWidth, rowHeight, showWhere);
         }
         if (shownPod.isEmpty()) {
             return;
@@ -280,7 +284,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         long balance = account.orElse(0L);
         for (TrackOffer.Row shown : offer.rows()) {
             int tier = shown.tier();
-            long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
+            long price = offer.price(shown);
             // What the account lacks for a tier the terminal would otherwise sell this pod.
             boolean buyable =
                     account.isPresent() && shown.forSale() && !pod.serial().isEmpty();
@@ -330,19 +334,20 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return Component.translatable("screen.deepcharter.upgrade.fuse.where." + building.id());
     }
 
-    /** The lines under a row that cannot be bought yet: where its fuse turns up. */
-    private List<String> fuseWhere(FuseRow row, int tierWidth) {
-        return row.forSale() ? List.of() : wrap(whereFuseTurnsUp(row.building()), tierWidth);
+    /** The lines under a row that cannot be bought yet, where its fuse turns up; none unless {@code shown}. */
+    private List<String> fuseWhere(FuseRow row, int tierWidth, boolean shown) {
+        return !shown || row.forSale() ? List.of() : wrap(whereFuseTurnsUp(row.building()), tierWidth);
     }
 
-    private int fuseColumnBottom(List<FuseRow> shut, int tierWidth) {
-        int where =
-                shut.stream().mapToInt(row -> fuseWhere(row, tierWidth).size()).sum();
+    private int fuseColumnBottom(List<FuseRow> shut, int tierWidth, boolean showWhere) {
+        int where = shut.stream()
+                .mapToInt(row -> fuseWhere(row, tierWidth, showWhere).size())
+                .sum();
         return listTop() + (fuseIntro(tierWidth).size() + where) * lineStep() + TEXT_GAP + shut.size() * PITCH;
     }
 
     /** One row for each shut building's fuse, under the line that says what a fuse is for. */
-    private void layoutFuses(List<FuseRow> shut, int tierX, int tierWidth, int rowHeight) {
+    private void layoutFuses(List<FuseRow> shut, int tierX, int tierWidth, int rowHeight, boolean showWhere) {
         int y = listTop();
         for (String line : fuseIntro(tierWidth)) {
             texts.add(new Text(line, tierX, y));
@@ -360,7 +365,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             button.active = row.forSale() && !carried(building) && balance() >= building.fusePrice();
             addRenderableWidget(button);
             y += PITCH;
-            for (String line : fuseWhere(row, tierWidth)) {
+            for (String line : fuseWhere(row, tierWidth, showWhere)) {
                 texts.add(new Text(line, tierX, y));
                 y += lineStep();
             }

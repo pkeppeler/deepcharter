@@ -9,7 +9,8 @@ import net.minecraft.network.chat.Component;
  * it, or that it has no power.
  */
 final class TerminalReadout {
-    private static final Component RIGHT_CLICK = Component.translatable("hint.deepcharter.right_click_use");
+    private static final Component RIGHT_CLICK =
+            Component.translatable("hint.deepcharter.right_click_use", Component.keybind("key.use"));
 
     private static final Component NO_POWER = Component.translatable("hint.deepcharter.no_power");
 

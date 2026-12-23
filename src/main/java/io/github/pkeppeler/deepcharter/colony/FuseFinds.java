@@ -123,6 +123,8 @@ public final class FuseFinds extends SavedData {
             case PAY_OFFICE -> Optional.empty();
             // The Deep Claim, where lava starts (#2206).
             case BRICKWORKS -> Optional.of(new Where.Dig(1, Zones.count(1) - 1));
+            // The Upper Levels, the top of layer 2 (#2207).
+            case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
         };
     }
 

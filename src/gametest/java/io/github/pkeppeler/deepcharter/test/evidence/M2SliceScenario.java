@@ -1237,8 +1237,8 @@ public class M2SliceScenario extends EvidenceScenario {
             click("DELIVER BRONZIUM");
             ClientWait.until(
                     ctx,
-                    "the last order line starting 4 / 10",
-                    client -> screen.orderLines().getLast().startsWith("4 / 10"),
+                    "the last order line starting 4/10",
+                    client -> screen.orderLines().getLast().startsWith("4/10"),
                     client -> "the order lines " + screen.orderLines());
             snap(HOLD_FRAMES);
             still("51-four-handed-in-by-the-player");

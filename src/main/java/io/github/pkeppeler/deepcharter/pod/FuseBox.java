@@ -81,7 +81,8 @@ public final class FuseBox {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> state.is(BLOCK)
                 ? Optional.of(Component.translatable(
                         "hint.deepcharter.take_building_fuse",
-                        state.getValue(BUILDING).title()))
+                        state.getValue(BUILDING).title(),
+                        Component.keybind("key.use")))
                 : Optional.empty());
     }
 

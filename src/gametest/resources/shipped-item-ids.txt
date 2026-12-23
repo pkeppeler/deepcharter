@@ -201,4 +201,6 @@ deepcharter:lume_band
 deepcharter:brickworks_fuse
 deepcharter:company_store
 deepcharter:pay_office_fuse
+deepcharter:personnel_office_fuse
+deepcharter:records_board
 deepcharter:shutter

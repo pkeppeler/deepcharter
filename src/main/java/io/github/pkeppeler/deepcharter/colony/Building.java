@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
@@ -21,7 +22,9 @@ public enum Building implements StringRepresentable {
      * The Brickworks (#2206), which puts slag brick and crate pressing on the ore processor's screen. Its fuse turns up
      * in the Deep Claim.
      */
-    BRICKWORKS("brickworks", 100, true);
+    BRICKWORKS("brickworks", 100, true),
+    /** Posts the repeatable work orders, and holds the records board (#2207). */
+    PERSONNEL_OFFICE("personnel_office", 100, true);
 
     private final String id;
     private final long fusePrice;
@@ -91,6 +94,7 @@ public enum Building implements StringRepresentable {
         return switch (this) {
             case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
             case BRICKWORKS -> Optional.empty();
+            case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
         };
     }
 
