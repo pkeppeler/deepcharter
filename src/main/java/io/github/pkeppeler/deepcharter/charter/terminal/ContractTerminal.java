@@ -278,17 +278,11 @@ public final class ContractTerminal {
         if (name.isEmpty() || charter.isEmpty()) {
             return Optional.empty();
         }
-        return onlyNamed(context.server(), charter.get().applications(), name.get());
-    }
-
-    /**
-     * The one player of {@code players} with this name. Two with one name: none, so nobody answers or removes the wrong
-     * one.
-     */
-    private static Optional<UUID> onlyNamed(MinecraftServer server, List<UUID> players, String name) {
-        List<UUID> matches = players.stream()
-                .filter(player -> Charters.displayName(server, player).equals(name))
+        List<UUID> matches = charter.get().applications().stream()
+                .filter(applicant ->
+                        Charters.displayName(context.server(), applicant).equals(name.get()))
                 .toList();
+        // Two applicants with one name: refuse, so the Director never answers the wrong one.
         return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 

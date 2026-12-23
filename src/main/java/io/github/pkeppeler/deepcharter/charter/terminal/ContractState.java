@@ -84,10 +84,7 @@ public record ContractState(
         }
     }
 
-    /**
-     * A crew member. The one place this state carries a player's id: a removal names its target by it, since two may
-     * share a name.
-     */
+    /** A crew member, with the id a removal names its target by, since two may share a name. */
     public record Member(UUID id, String name) {
         static final StreamCodec<ByteBuf, Member> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, Member::id, ByteBufCodecs.stringUtf8(MAX_TEXT), Member::name, Member::new);

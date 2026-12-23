@@ -576,9 +576,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         contentLeft(MARGIN),
                         refusalY,
                         tuning.refusalColor()));
-        if (crewShown) {
-            crewList.drawBar(graphics);
-        }
         state.filter(shown -> shown.revivableCount() > shown.revivable().size())
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,
