@@ -50,6 +50,9 @@ import org.slf4j.LoggerFactory;
 public class FirstTowScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(FirstTowScenario.class);
     private static final int TICKS_PER_FRAME = 4;
+    /** The recorder plays 15 frames a second: this many for {@link #TICKS_PER_FRAME} ticks is the game's own speed. */
+    private static final int FRAMES_PER_SHOT = 3;
+
     private static final int TYPING_FRAMES = 30;
     private static final int HOLD_FRAMES = 8;
     private static final int WAIT_TICKS = 600;
@@ -160,8 +163,8 @@ public class FirstTowScenario extends EvidenceScenario {
                     context.getInput().releaseKey(options -> options.keyJump);
                 }
                 context.waitTicks(1); // tick-wait: the rotor is tapped each tick, so the drop lands soft
-                if (ticks % (2 * TICKS_PER_FRAME) == 0) {
-                    frame(context);
+                if (ticks % TICKS_PER_FRAME == 0) {
+                    shot(context);
                 }
             }
             context.getInput().releaseKey(options -> options.keyJump);
@@ -170,7 +173,7 @@ public class FirstTowScenario extends EvidenceScenario {
             LOGGER.info("[first-tow] down the shaft in {} ticks", gameTime(singleplayer) - down);
             // Still seated: the line says how, and the cable comes off the tug's own screen.
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            context.waitTicks(40);
+            film(context, 40);
             context.runOnClient(client -> TransmissionOverlay.reset());
             still(context, "seated-at-the-foot-of-the-shaft");
             context.getInput().pressKey(options -> options.keyInventory);
@@ -184,6 +187,7 @@ public class FirstTowScenario extends EvidenceScenario {
             SlotClicks.shiftClick(context, screen, cable);
             await(context, singleplayer, server -> player(server).getInventory().countItem(PodRegistry.TOW_CABLE) > 0);
             context.setScreen(() -> null);
+            film(context, 20);
             context.getInput().holdKey(options -> options.keyShift);
             await(context, singleplayer, server -> player(server).getVehicle() == null);
             context.getInput().releaseKey(options -> options.keyShift);
@@ -209,8 +213,8 @@ public class FirstTowScenario extends EvidenceScenario {
             teleportLooking(singleplayer, stand, stand.add(0, 1.62, 0), wreckAt.add(0, 1.0, 0));
             ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(client -> TransmissionOverlay.reset());
-            context.waitTicks(20);
-            still(context, "the-wreck-in-its-chamber");
+            film(context, 40);
+            screenshot(context, "the-wreck-in-its-chamber");
             useAt(context, singleplayer, tugId);
             await(
                     context,
@@ -218,9 +222,9 @@ public class FirstTowScenario extends EvidenceScenario {
                     server -> PodTowing.pickedPodId(player(server)).isPresent());
             useAt(context, singleplayer, wreckId);
             await(context, singleplayer, server -> PodTowing.isTowed(pod(server, wreckId)));
-            context.waitTicks(20);
+            film(context, 40);
             context.runOnClient(client -> TransmissionOverlay.reset());
-            still(context, "hooked-on-foot");
+            screenshot(context, "hooked-on-foot");
             // The cable stays in the hand: a plain right-click on the towing tug boards it.
             useAt(context, singleplayer, tugId);
             await(context, singleplayer, server -> player(server).getVehicle() == pod(server, tugId));
@@ -237,10 +241,7 @@ public class FirstTowScenario extends EvidenceScenario {
                 if (y >= out) {
                     break;
                 }
-                context.waitTicks(TICKS_PER_FRAME);
-                if (ticks % (2 * TICKS_PER_FRAME) == 0) {
-                    frame(context);
-                }
+                film(context, TICKS_PER_FRAME);
                 if (!shot && y > mouth.y + 2) {
                     context.runOnClient(client -> {
                         TransmissionOverlay.reset();
@@ -267,6 +268,16 @@ public class FirstTowScenario extends EvidenceScenario {
                 pod(server, tugId).setPos(bay.add(0, OVER_THE_BAY, 0));
                 pod(server, wreckId).setPos(bay.add(2, OVER_THE_BAY, 2));
             });
+            // Filmed until the tug has docked and the job has paid.
+            for (int ticks = 0;
+                    ticks < WAIT_TICKS
+                            && singleplayer
+                                    .getServer()
+                                    .computeOnServer(
+                                            server -> server.overworld().getEntity(wreckId) != null);
+                    ticks += TICKS_PER_FRAME) {
+                film(context, TICKS_PER_FRAME);
+            }
             await(context, singleplayer, server -> server.overworld().getEntity(wreckId) == null);
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             // Outside the hangar's door, looking back at the bay, so the lines are read against the town.
@@ -276,13 +287,23 @@ public class FirstTowScenario extends EvidenceScenario {
                             Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
             teleportLooking(singleplayer, door.add(4, 0, -2), door.add(4, 1.62, -2), door.add(-2, 1.5, -2));
             ClientWait.arrived(context, singleplayer.getServer());
-            for (int i = 0; i < 3; i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            context.waitTicks(100);
+            film(context, 100);
             screenshot(context, "home-the-pay-and-the-fuse");
             LOGGER.info("[first-tow] job taken to delivered in {} ticks", gameTime(singleplayer) - taken);
+        }
+    }
+
+    /** Records {@code ticks} of play at the game's own speed. */
+    private void film(ClientGameTestContext context, int ticks) {
+        for (int done = 0; done < ticks; done += TICKS_PER_FRAME) {
+            context.waitTicks(TICKS_PER_FRAME); // tick-wait: the picture moves on between two shots
+            shot(context);
+        }
+    }
+
+    private void shot(ClientGameTestContext context) {
+        for (int i = 0; i < FRAMES_PER_SHOT; i++) {
+            frame(context);
         }
     }
 
