@@ -116,7 +116,7 @@ public class RadioClientTest implements FabricClientGameTest {
         dismissAndExpectNothing(context);
     }
 
-    /** The very next thing on screen must be {@code line}: a wait for it alone would sit out one that should not play. */
+    /** The very next thing on screen must be {@code line}: a wait for it alone would sit out one that should not. */
     private static void expectNext(ClientGameTestContext context, RadioLine line) {
         ClientWait.until(context, "something on screen", client -> TransmissionOverlay.active());
         Optional<RadioLine> shown = context.computeOnClient(client -> TransmissionOverlay.radioShown());
