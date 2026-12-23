@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
@@ -36,7 +39,7 @@ public enum Consumable {
     // Layer 1 tool (#509): the only thing that clears Company rock. A straight layer 1 bore needs several, so one costs
     // a fraction of a stock layer 1 run, and the shaft at most three runs. Twice as deep since #1458, so a row costs
     // less than a slab the drill bites through (#526).
-    BLASTING_CHARGE("blasting_charge", 60, Kind.CONSUMED, Use.PILOT_SEAT),
+    BLASTING_CHARGE("blasting_charge", 60, Kind.CONSUMED, Use.PILOT_SEAT, 1, Cost.Kind.RUNNING),
     // Layer 2 and 3 tool (#526): the same set-up as the blasting charge, but it clears a whole Company rock column.
     // $160 is under three blasting charges ($180), the three it replaces in a thick stretch.
     SHAPED_CHARGE("shaped_charge", 160, Kind.CONSUMED, Use.PILOT_SEAT),
@@ -60,7 +63,7 @@ public enum Consumable {
     // bands and BoltDriverPacingTest what a fight and a stretch of tunnel cost.
     BOLT_DRIVER("bolt_driver", 175, Kind.TOOL, Use.OWN),
     // The driver's ammunition, bought in packs of 8 for a twentieth of a layer 2 run; the driver spends them.
-    BOLT("bolt", 24, Kind.CONSUMED, Use.OWN, 8),
+    BOLT("bolt", 24, Kind.CONSUMED, Use.OWN, 8, Cost.Kind.CHOICE),
     // On foot (#1194): a layer 3 item, about a third of a Mole layer 2 run ($455). It tops up the suit's reserve
     // anywhere, so it is sold at the repair station and has no recipe.
     AIR_CANISTER("air_canister", 150, Kind.CONSUMED, Use.SUIT),
@@ -95,19 +98,20 @@ public enum Consumable {
     }
 
     private final Identifier itemId;
-    private final long price;
+    private final Cost.Charge sale;
     private final Kind kind;
     private final Use use;
     private final int perPurchase;
 
     /** A single item. */
     Consumable(String path, long price, Kind kind, Use use) {
-        this(path, price, kind, use, 1);
+        this(path, price, kind, use, 1, Cost.Kind.CHOICE);
     }
 
-    Consumable(String path, long price, Kind kind, Use use, int perPurchase) {
+    Consumable(String path, long price, Kind kind, Use use, int perPurchase, Cost.Kind buys) {
         this.itemId = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
-        this.price = price;
+        this.sale =
+                Economy.charge("item/" + path, buys, kind == Kind.TOOL ? Often.ONCE_A_PLAYER : Often.NO_LIMIT, price);
         this.kind = kind;
         this.use = use;
         this.perPurchase = perPurchase;
@@ -156,7 +160,12 @@ public enum Consumable {
 
     /** Dollars, taken from the charter's account. */
     public long price() {
-        return price;
+        return sale.dollars();
+    }
+
+    /** What one purchase costs a charter. */
+    public Cost.Charge sale() {
+        return sale;
     }
 
     /** Items the station hands over for one purchase: a pack of bolts, otherwise one. */

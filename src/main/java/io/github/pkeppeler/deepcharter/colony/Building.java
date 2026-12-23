@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.economy.Cost;
+import io.github.pkeppeler.deepcharter.economy.Economy;
+import io.github.pkeppeler.deepcharter.economy.Often;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -30,7 +33,7 @@ public enum Building implements StringRepresentable {
     HOIST_HOUSE("hoist_house", 1000, false);
 
     private final String id;
-    private final long fusePrice;
+    private final Cost.Charge fuseSale;
     private final boolean openBefore;
 
     /**
@@ -42,7 +45,7 @@ public enum Building implements StringRepresentable {
     // const-param: each entry of the list has its own values; the later buildings vary all three
     Building(String id, long fusePrice, boolean openBefore) {
         this.id = id;
-        this.fusePrice = fusePrice;
+        this.fuseSale = Economy.charge("fuse/" + id, Cost.Kind.CHOICE, Often.ONCE_A_CHARTER, fusePrice);
         this.openBefore = openBefore;
     }
 
@@ -56,7 +59,12 @@ public enum Building implements StringRepresentable {
     }
 
     public long fusePrice() {
-        return fusePrice;
+        return fuseSale.dollars();
+    }
+
+    /** What a replacement fuse costs a charter. */
+    public Cost.Charge fuseSale() {
+        return fuseSale;
     }
 
     boolean openBefore() {

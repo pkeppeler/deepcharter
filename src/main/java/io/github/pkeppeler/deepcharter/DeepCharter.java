@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterInit;
 import io.github.pkeppeler.deepcharter.colony.ColonyInit;
 import io.github.pkeppeler.deepcharter.continuity.ContinuityInit;
 import io.github.pkeppeler.deepcharter.creature.CreatureInit;
+import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.fuel.FuelInit;
 import io.github.pkeppeler.deepcharter.handbook.HandbookInit;
 import io.github.pkeppeler.deepcharter.hangar.HangarInit;
@@ -35,7 +36,7 @@ public class DeepCharter implements ModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     // One line per feature. Features register their own parts from their XInit.init(), so a new
-    // part never edits this class.
+    // part never edits this class. The economy closes after the last.
     @Override
     public void onInitialize() {
         CharterInit.init();
@@ -64,6 +65,7 @@ public class DeepCharter implements ModInitializer {
         TransmissionInit.init();
         UpgradeInit.init();
         WreckInit.init();
+        Economy.freeze();
         LOGGER.info("Deep Charter initialised");
     }
 }
