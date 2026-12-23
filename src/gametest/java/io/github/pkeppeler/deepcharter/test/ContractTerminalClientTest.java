@@ -385,6 +385,9 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                                 .director()
                                 .orElseThrow(),
                         ContractState.CONFIRM_DELAY_TICKS));
+        // The aged arming reaches the screen, which may have locked again on a state from a lagging server.
+        show(context, two, charter, true);
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
         context.getInput().pressKey(InputConstants.KEY_RETURN);
         awaitState(context, open -> !ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
         require(!onRoster(two, mock), "the second Enter removes the member");

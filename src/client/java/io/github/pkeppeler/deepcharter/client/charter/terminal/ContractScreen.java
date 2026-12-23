@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
@@ -158,15 +159,18 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /**
-     * Keeps the keys on the row they were on. With nothing focused, or only a widget that is gone, they go to the armed
-     * row, so the confirming press is one more Enter; a Director who has moved elsewhere is left there. Vanilla drops
-     * the focus on a rebuild.
+     * Keeps the keys where they were: on a crew row by its member, on any other button by its label. With nothing
+     * focused, or only a widget that is gone, they go to the armed row, so the confirming press is one more Enter.
+     * Vanilla drops the focus on a rebuild.
      */
     @Override
     protected void rebuildWidgets() {
         GuiEventListener before = getFocused();
         boolean nowhere = before == null || !children().contains(before);
         Optional<UUID> row = Optional.ofNullable(crewButtons.get(before));
+        Optional<String> other = !nowhere && row.isEmpty() && before instanceof Button button
+                ? Optional.of(button.getMessage().getString())
+                : Optional.empty();
         super.rebuildWidgets();
         Optional<UUID> wanted = nowhere
                 ? state.flatMap(shown -> shown.crew().armed())
@@ -178,6 +182,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 setFocused(button);
             }
         });
+        other.ifPresent(label -> children().stream()
+                .filter(child -> child instanceof Button button
+                        && button.getMessage().getString().equals(label))
+                .findFirst()
+                .ifPresent(this::setFocused));
     }
 
     private int crewCount() {
