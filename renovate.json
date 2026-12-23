@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>pkeppeler/renovate", "github>pkeppeler/renovate:no-automerge"],
+  "lockFileMaintenance": {
+    "description": "Gradle has no release-age cooldown, so a lock refresh would bring in same-day versions.",
+    "enabled": false
+  },
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
