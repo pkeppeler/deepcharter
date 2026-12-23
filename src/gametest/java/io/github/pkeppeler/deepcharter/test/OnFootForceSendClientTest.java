@@ -8,11 +8,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 /**
  * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client dropped onto each of our blocks and standing
  * on them makes vanilla's server log no force-send line.
- *
- * <p>Jumping is left out: vanilla's check is a false alarm on a jump's take-off and landing, with none of our blocks
- * near. So is a lagging server, which makes the line on plain stone too (#1343): the render distance is small, so the
- * server generates nothing far off, and the player is counted only once the client holds every chunk in view and the
- * server is calm. Each step records the server's slowest tick, so a red run tells lag from a block disagreement.
  */
 public class OnFootForceSendClientTest extends OnFootForceSendCases implements FabricClientGameTest {
     private static final int STAND_TICKS = 60;

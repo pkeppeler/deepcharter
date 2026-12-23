@@ -4,7 +4,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 
-/** Layer-structure trials, part 1 of 3 ({@link StaleClientLightCases}). */
+/** Layer-structure trials, part 1 of 4 ({@link StaleClientLightCases}). */
 public class StaleClientLightTrialsAClientTest extends StaleClientLightCases implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {

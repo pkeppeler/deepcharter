@@ -7,7 +7,8 @@
 # Each is its time in a cloud container times 1.34, the CI weight over container seconds of nine unchanged classes run there:
 # CampaignPresetsClientTest, CampaignWorldClientTest, OnFootForceSendClientTest, OnFootTetherForceSendClientTest,
 # PodDriveLateClientTest, PodDriveLateSprintClientTest, PodDriveSmoothClientTest, PodDriveSnapClientTest,
-# TransmissionCrossingClientTest, TransmissionsClientTest.
+# StaleClientLightTrialsAClientTest, StaleClientLightTrialsBClientTest, StaleClientLightTrialsCClientTest, StaleClientLightTrialsDClientTest,
+# TransmissionCrossingClientTest, TransmissionsClientTest, TwoPlayerClientTest, TwoPlayerScannerClientTest.
 AccountClearsChatClientTest 40
 ActionBarFitClientTest 1
 AmbienceClientTest 51
@@ -149,9 +150,10 @@ SpareFuelHudClientTest 17
 SpecSheetClientTest 27
 SpecSheetKeyClientTest 22
 StaleClientLightClientTest 35
-StaleClientLightTrialsAClientTest 86
-StaleClientLightTrialsBClientTest 91
-StaleClientLightTrialsCClientTest 105
+StaleClientLightTrialsAClientTest 63
+StaleClientLightTrialsBClientTest 63
+StaleClientLightTrialsCClientTest 55
+StaleClientLightTrialsDClientTest 72
 StalkSignClientTest 15
 SteadyBoreClientTest 40
 StepToastClearOfHudClientTest 27
@@ -181,7 +183,8 @@ TugCockpitClientTest 23
 TugDockingClientTest 18
 TugPilotHeadroomClientTest 27
 TugUpgradeClientTest 23
-TwoPlayerClientTest 100
+TwoPlayerClientTest 71
+TwoPlayerScannerClientTest 32
 UiThemeClientTest 38
 UnbuiltDepthClientTest 41
 UnderwaterFogClientTest 68

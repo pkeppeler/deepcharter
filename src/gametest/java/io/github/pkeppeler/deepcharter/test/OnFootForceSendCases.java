@@ -64,7 +64,8 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
     /** Chunks; the integrated server's view distance follows it, so nothing far off generates while counting. */
     private static final int RENDER_DISTANCE = 2;
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("OnFootForceSendClientTest");
+    /** Named for the running class; the probe's static listener logs through it too. */
+    private static volatile Logger log = LoggerFactory.getLogger(OnFootForceSendCases.class);
 
     /** Each force-send line, as the server and then the client saw it, while {@code ForceSendProbe} watches. */
     private static final ConcurrentLinkedQueue<Seen> FORCE_SENDS = new ConcurrentLinkedQueue<>();
@@ -104,6 +105,7 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
 
     /** What each concrete class's {@code runTest} runs after {@code ClientTestLog.start(this)}. */
     final void runCheck(ClientGameTestContext context) {
+        log = LoggerFactory.getLogger(getClass().getSimpleName());
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
@@ -162,7 +164,7 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
         TickWatch.start();
         ForceSendProbe.watch(true);
         probing = true;
-        LOGGER.info("Counting force-send lines from here; {} in the setup", setup);
+        log.info("Counting force-send lines from here; {} in the setup", setup);
         Steps steps = new Steps(before);
         ClientWait.until(
                 context,
@@ -172,12 +174,12 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
 
         measure(context, server, floor, steps);
         int total = ForceSends.total() - before;
-        LOGGER.info("Force-send lines and slowest server tick per step: {}", steps);
+        log.info("Force-send lines and slowest server tick per step: {}", steps);
         List<Seen> seen = List.copyOf(FORCE_SENDS);
         List<String> excused = steps.excused();
-        LOGGER.info("Excused force-send lines, server-supported: {}", excused.size());
+        log.info("Excused force-send lines, server-supported: {}", excused.size());
         for (String line : excused) {
-            LOGGER.info("Excused: {}", line);
+            log.info("Excused: {}", line);
         }
         int flew = ForceSends.flightTicks() - flightBefore;
         require(
@@ -195,6 +197,16 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
 
         // No line since the count began, and a setup line was waited out before it, so vanilla's cooldown is clear.
         Patch stone = PATCHES.getLast();
+        // Off the stone first: a player standing on it when it goes could log the line from standing, not from landing.
+        Patch other = PATCHES.getFirst();
+        dropOnto(context, server, floor, other);
+        ClientWait.until(
+                context,
+                "the player standing off the stone patch",
+                client -> client.player != null
+                        && client.player.onGround()
+                        && Math.abs(client.player.getX() - (X + other.dx() + 0.5)) < 0.5
+                        && Math.abs(client.player.getZ() - (X + other.dz() + 0.5)) < 0.5);
         server.runOnServer(s -> s.overworld()
                 .setBlock(
                         new BlockPos(X + stone.dx(), floor - 1, X + stone.dz()),
@@ -279,7 +291,7 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
                             ? "none"
                             : client.player.position() + " onGround " + client.player.onGround());
             Seen seen = new Seen(text, shot.serverSupported());
-            LOGGER.info("{}", seen);
+            log.info("{}", seen);
             FORCE_SENDS.add(seen);
         }
     }
