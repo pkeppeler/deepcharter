@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
@@ -24,6 +27,9 @@ import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -32,6 +38,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +51,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -87,6 +95,7 @@ public class ObjectiveLineTest {
             "deepcharter.transmission.t06.body",
             "deepcharter.hangar.issued",
             "deepcharter.hangar.spare_fuel",
+            "message.deepcharter.surface.salvage_lot",
             "message.deepcharter.terminal.in_reach.how",
             "deepcharter.objective.fuse.take",
             "deepcharter.objective.mole.get",
@@ -396,6 +405,13 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
             scene.mole().setFuel(10f);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
+            // The station serves a parked pod, and a dry one cannot drive there.
+            scene.mole().setStranded(true);
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "damaged and dry");
+            scene.mole().setStranded(false);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
+            scene.mole().cargo().takeAll(scene.mole());
             scene.mole().setHull(scene.mole().maxHull());
             scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "whole again");
         });
@@ -420,7 +436,7 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tow", "a wreck with every step done");
             PodEntity tug = helper.spawn(PodRegistry.TUG, 2, 1, 2);
             scene.player().startRiding(tug);
-            scene.expect(ObjectiveState.TUG, "wreck.hook", "in a tug with a wreck to fetch");
+            scene.expect(ObjectiveState.TUG, "wreck.fly", "in a tug far from the wreck");
             scene.player().stopRiding();
             tug.discard();
             HandbookTriggers.pollMet(scene.server(), scene.player());
@@ -432,6 +448,97 @@ public class ObjectiveLineTest {
             scene.mole().discard();
             scene.expect(ObjectiveState.FOOT_NO_MOLE, "mole.get", "no Mole left");
         });
+    }
+
+    /** A tug's seat cannot work the cable, so the steps differ by seat and by what is at hand. */
+    @GameTest(maxTicks = TICKS)
+    public void aWreckIsTowedWithATugOneStepAtATime(GameTestHelper helper) {
+        scene(helper, scene -> {
+            PodEntity tug = buyTug(helper, scene);
+            // High over the console: out of the hangar's reach, in chunks that are loaded.
+            BlockPos wreck = hangarAnchor(helper).above(200);
+            scene.mole().damageHull(scene.mole().maxHull());
+            scene.mole().setPos(Vec3.atBottomCenterOf(wreck));
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.take_cable", "in the seat by the wreck");
+            tug.setPos(Vec3.atBottomCenterOf(wreck.below(100)));
+            scene.player().setPos(tug.position());
+            expectTarget(
+                    helper,
+                    expect(helper, scene.server(), scene.player(), ObjectiveState.TUG, "wreck.fly", "far off"),
+                    wreck,
+                    "the way to the wreck");
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_WRECK,
+                            "wreck.board",
+                            "the tug left behind"),
+                    tug.blockPosition(),
+                    "the way to the tug");
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand");
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.below(100)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "walked away from the wreck");
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            PodTowing.attach(tug, scene.mole());
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "hooked, and still on foot");
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, in the seat");
+            scene.player().stopRiding();
+            PodTowing.detach(scene.mole());
+            tug.discard();
+        });
+    }
+
+    /** A step done at a terminal is not named to a player far under it, nor one they cannot pay for. */
+    @GameTest(maxTicks = TICKS)
+    public void stepsDoneInTownWaitUntilThePlayerIsUp(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done(
+                    "fuel_is_life/fly_mole",
+                    "fuel_is_life/drill_down",
+                    "fuel_is_life/return_to_colony",
+                    "every_sale_counts/sell_ore",
+                    "every_sale_counts/buy_component",
+                    "seeing_below/install_scanner",
+                    "seeing_below/find_ore");
+            scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel() * 0.4f);
+            scene.mole().setHull(scene.mole().maxHull() * 0.6f);
+            scene.seat();
+            scene.sink(40);
+            scene.expect(ObjectiveState.NOTHING, null, "half a tank below: the pump waits");
+            scene.done("fuel_is_life/refuel_mole");
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "damaged and below");
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "below with money");
+            scene.done("staying_safe/repair_hull");
+            scene.mole().setHull(scene.mole().maxHull());
+            scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            scene.sink(0);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper");
+            Charters.spend(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with no money");
+        });
+    }
+
+    private static PodEntity buyTug(GameTestHelper helper, Scene scene) {
+        stand(helper, scene.pilot(), hangarAnchor(helper));
+        expectDone(helper, act(scene.player(), console(helper, scene.pilot()), HangarTerminal.BUY_TUG), "a tug");
+        UUID tug = HangarData.readable(scene.server())
+                .orElseThrow()
+                .tugOf(scene.player().getUUID())
+                .orElseThrow()
+                .pod();
+        return Hangar.podOf(scene.server(), tug).orElseThrow();
     }
 
     @GameTest(maxTicks = TICKS)
@@ -468,6 +575,9 @@ public class ObjectiveLineTest {
                             "far below"),
                     null,
                     "no arrow through rock");
+            PodEntity tug = buyTug(helper, scene);
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.down_tug", "far below, with a tug out");
+            tug.discard();
         });
     }
 
@@ -526,10 +636,15 @@ public class ObjectiveLineTest {
             scene.done("fuel_is_life/fly_mole", "fuel_is_life/return_to_colony", "first_breach/breach_workings");
             scene.expect(ObjectiveState.OPEN_STEP, "dig_ground", "back to one left open");
             scene.player().stopRiding();
-            // Every step of the open chapters done: a later chapter's is not named while it is closed.
-            scene.done("fuel_is_life/drill_down", "every_sale_counts/sell_ore", "every_sale_counts/buy_component");
-            scene.doneAll();
-            scene.expect(ObjectiveState.NOTHING, null, "nothing open");
+            // All that is left in reach is filling a full tank, which holds the later chapters closed: nothing from
+            // them is named.
+            scene.done(
+                    "fuel_is_life/drill_down",
+                    "every_sale_counts/sell_ore",
+                    "every_sale_counts/buy_component",
+                    "seeing_below/install_scanner",
+                    "seeing_below/find_ore");
+            scene.expect(ObjectiveState.NOTHING, null, "nothing to do in reach");
         });
     }
 
