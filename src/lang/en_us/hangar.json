@@ -72,7 +72,7 @@
   "deepcharter.hangar.tug_bought": "Tug %s in the bay, $%s: a tow cable is in its hold",
   "deepcharter.hangar.tug_docked": "Tug docked and used up: the wreck is off its cable",
   "deepcharter.hangar.tug_docked_empty": "Tug docked and used up, with no wreck in tow",
-  "deepcharter.hangar.tug_free": "Tug %s in the bay, free for the job: a tow cable is in its hold",
+  "deepcharter.hangar.tug_free": "Free tug %s in the bay: cable in its hold",
   "deepcharter.hangar.tug_over_bay": "Hangar bay: docks in %s s, used up. Lift off to keep it",
   "deepcharter.hangar.write_off_armed": "Write-off armed: press again within %s s",
   "deepcharter.hangar.written_off": "Wreck written off: $%s on the debt",
