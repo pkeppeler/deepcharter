@@ -770,6 +770,7 @@ public class ObtainableItemsTest {
                 "fuse_rack",
                 "gauge_panel",
                 "grating",
+                "hauler_locker",
                 "hangar_console",
                 "hazard_band",
                 "lume_band",

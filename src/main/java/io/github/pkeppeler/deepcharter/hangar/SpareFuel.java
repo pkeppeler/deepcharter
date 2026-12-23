@@ -60,6 +60,11 @@ public final class SpareFuel {
         });
     }
 
+    /** Whether {@code player} has a Mole from the motor pool that has not yet stood in the lit town. */
+    public static boolean onTheRoad(ServerPlayer player) {
+        return Versioned.readable(player, OWED).map(Owed::owed).orElse(false);
+    }
+
     static void owe(ServerPlayer player) {
         if (Versioned.readable(player, OWED).isPresent()) {
             player.setAttached(OWED, Versioned.of(new Owed(true)));
@@ -72,7 +77,7 @@ public final class SpareFuel {
      */
     // test-seam: tests hand it over within the tick of their swapped-in records
     public static void hand(MinecraftServer server, ServerPlayer player) {
-        if (!Versioned.readable(player, OWED).map(Owed::owed).orElse(false)) {
+        if (!onTheRoad(player)) {
             return;
         }
         Optional<PodEntity> mole = HangarData.readable(server)

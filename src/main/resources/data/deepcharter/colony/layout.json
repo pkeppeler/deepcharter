@@ -259,8 +259,8 @@
       "low": -8,
       "high": -4,
       "full": 16,
-      "cracked": 790,
-      "scattered": 796,
+      "cracked": 720,
+      "scattered": 775,
       "length": 800
     },
     "areas": [
@@ -317,11 +317,11 @@
       {
         "structure": "deepcharter:colony/road_lamps",
         "offset": [
-          -808,
+          -816,
           0,
           -10
         ],
-        "blocks": 184,
+        "blocks": 180,
         "displays": 0
       },
       {
@@ -331,7 +331,7 @@
           0,
           -15
         ],
-        "blocks": 290,
+        "blocks": 190,
         "displays": 0
       },
       {
@@ -341,7 +341,7 @@
           1,
           -3
         ],
-        "blocks": 108,
+        "blocks": 109,
         "displays": 0
       },
       {
@@ -547,6 +547,11 @@
         2
       ],
       "lamps": [
+        [
+          -816,
+          3,
+          -10
+        ],
         [
           -808,
           3,
@@ -764,16 +769,6 @@
         ],
         [
           -84,
-          3,
-          -10
-        ],
-        [
-          -66,
-          3,
-          -2
-        ],
-        [
-          -48,
           3,
           -10
         ]

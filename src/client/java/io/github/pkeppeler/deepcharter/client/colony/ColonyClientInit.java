@@ -26,5 +26,6 @@ public final class ColonyClientInit {
         PlinthRenderer.registerModels();
         BlockEntityRendererRegistry.register(PlinthRegistry.PLINTH_ENTITY, PlinthRenderer::new);
         ClientFindSets.init();
+        TownSilhouette.init();
     }
 }

@@ -25,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import horizon  # noqa: E402
 import kit  # noqa: E402
 import road  # noqa: E402
 import nbt  # noqa: E402
@@ -82,6 +83,7 @@ def outputs() -> dict[Path, bytes]:
     lang.update({f"{BLOCK_KEY}{b.name}": b.english for b in kit.CATALOGUE.values()})
     files[LANG] = _json(dict(sorted(lang.items())))
     built = town.build()
+    files[ASSETS / "horizon/town.json"] = _json(horizon.drawing(built, town.lights(built)))
     pieces, later, road_pieces = [], [], []
     for path, piece in built.pieces + built.later + built.road:
         root, origin = piece.to_nbt()

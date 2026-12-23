@@ -17,6 +17,7 @@ public final class ColonyInit {
         ColonySpawns.init();
         TownLights.init();
         RoadTerminals.init();
+        HaulRoadEvents.init();
         Conduit.init();
         FounderStatue.init();
         ColonyDisplays.init();

@@ -4104,21 +4104,39 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 ## The first dive (#2230, A)
 
-**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash. The drilling to get there was about three minutes of empty rock.
+**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.**
-1. **Fast drill above layer 1.** In the campaign world's surface band the pod's drill takes a twelfth of the ticks for a slab of natural ground straight down (`PodTuning.Drill.surfaceBandSpeed`, the block tag `deepcharter:surface_ground`). A slab with anything else in it, planks or a crate say, takes its usual time. Sideways keeps the usual time: at that pace the drawn pod ran into rock still there when the server was late, and a pilot who holds W against a wall keeps the old time. The client holds the drilling pose and sound for half a second after the drill stops, through the one-block fall between slabs (`PodMotion.DRILL_HOLD_TICKS`). A slab is sped up only when its lowest cell is in the band, so one that reaches into layer 1 takes layer 1's time. Crusts, Company rock and drill-proof blocks keep their times, as do hand tools and every layer. The flat and uncharted worlds are unchanged.
-2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+
+**The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
 **Measured** (`FirstDiveTest`, the sample terrain, a scripted pilot, 3 L wasted first):
 
 | | |
 |---|---|
-| First press of the drill to layer 1 | 48 s |
-| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 109 s |
-| Left in tank and slot on landing | 14.2 L |
+| First press of the drill to layer 1 | 214 s |
+| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 275 s |
+| Left in tank and slot on landing | 3.3 L (with three biofuel, 0.3 L) |
 | Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
 
-**Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
+**Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
-**Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+**Knobs.** `HangarTuning.spareBiofuel` (4).
+
+## The Haul Road (#2200, user decision and A)
+
+**Problem.** Friends took hours to reach the dig and lost interest ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193)). The user decided a new player starts at the far end of a dark road, walks about three minutes past hints of what happened, finds their pod and drives it into the blacked-out town. #2200 builds the place; #2201 moves the spawn there and hands out the Moles.
+
+**What it does.**
+1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
+2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
+3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 48 blocks toward town, and stay lit.
+4. **The toolbox** gives each player 3 biofuel and a lantern once. The first also takes the world's gate fuse. The box by the breaker still replaces a fuse.
+5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
+6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, 2.4 times life size, behind any nearer ground.
+
+**Ladder and trade-offs.** No upgrade path: this is the way in, walked once. The road costs about 250 more chunks at world creation. The shaft's ore refills once per player, so a world with many players holds that much more ore, at $30 each and at most one fill a player.
+
+**Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach, fuel), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
+
+**Open.** #2201 moves the spawn and puts the Moles in the bays. The town's own contract terminal stays lit until then.

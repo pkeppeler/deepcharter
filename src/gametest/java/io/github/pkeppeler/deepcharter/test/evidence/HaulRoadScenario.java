@@ -1,0 +1,142 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Haul Road (#2200), in a natural world at night as a player meets it, with no night vision: stills from the road
+ * head with the town on the horizon, at the contract terminal, the hauler, the motor pool and the old shaft, then a
+ * signed-on player walking from the head toward town while the lamps come on ahead of them.
+ */
+public class HaulRoadScenario extends EvidenceScenario {
+    private static final double EYE = 1.62;
+    private static final float EAST = -90f;
+    /** Ticks a still waits after the camera arrives, for the software renderer to draw the chunks. */
+    private static final int SETTLE_TICKS = 60;
+
+    private static final int WALK_FRAMES = 160;
+    private static final int TICKS_PER_FRAME = 4;
+
+    @Override
+    protected String name() {
+        return "haul-road";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder()
+                .setUseConsistentSettings(false)
+                .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
+                .create()) {
+            awaitWorld(context);
+            EvidenceWorld.pin(context, singleplayer);
+            HaulRoad road = singleplayer
+                    .getServer()
+                    .computeOnServer(server ->
+                            HaulRoad.of(server).orElseThrow(() -> new AssertionError("there is no Haul Road")));
+            ColonySite.Placed colony = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> Colony.placed(server).orElseThrow());
+            singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
+            EvidencePins.handsHidden = true;
+            try {
+                ClientChecks.withHudHidden(context, () -> stills(context, singleplayer, road, colony));
+            } finally {
+                EvidencePins.reset();
+            }
+            walk(context, singleplayer, road);
+        }
+    }
+
+    private void stills(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            HaulRoad road,
+            ColonySite.Placed colony) {
+        Vec3 head = Vec3.atBottomCenterOf(road.roadHead().pos());
+        Vec3 town = Vec3.atBottomCenterOf(colony.center()).add(0, 8, -8);
+        // What a new player sees first: down the road toward a town they cannot make out yet.
+        shot(context, singleplayer, head.add(-4, EYE, 0), head.add(40, 2.5, 0), "road-head");
+        shot(context, singleplayer, head.add(-2, EYE, 0), town, "town-on-the-horizon");
+        // The road's lamps as a player who has walked up to each stop finds them.
+        singleplayer.getServer().runOnServer(server -> lightAll(server.overworld(), road));
+        shot(context, singleplayer, head.add(5, 2.6, 2), head.add(-3, 1, -6), "road-head-shelter");
+        Vec3 terminal = Vec3.atCenterOf(road.terminal().pos());
+        shot(context, singleplayer, terminal.add(-4, 1.2, 2.5), terminal, "terminal");
+        Vec3 hauler = Vec3.atBottomCenterOf(road.hauler().pos());
+        shot(context, singleplayer, hauler.add(-12, 2.8, -7), hauler.add(0, 1, 3), "hauler");
+        shot(context, singleplayer, hauler.add(2, 2.2, -3.5), hauler.add(0, 0.3, 0), "hauler-toolbox");
+        Vec3 stall = Vec3.atBottomCenterOf(road.stalls().getFirst().pos());
+        shot(context, singleplayer, stall.add(-9, 4.5, 14), stall.add(12, 0, 0), "motor-pool");
+        shot(context, singleplayer, stall.add(34, 3.2, 14), stall.add(33, 0.8, 8), "lunch-table");
+        Vec3 shaft = Vec3.atBottomCenterOf(road.shaft());
+        shot(context, singleplayer, shaft.add(-8, 4, -9), shaft.add(1, -1, 2), "old-shaft");
+        shot(context, singleplayer, shaft.add(0.5, 3.5, -2.5), shaft.add(0.5, -4, 1.5), "old-shaft-down");
+        Vec3 gate = new Vec3(colony.center().getX() - 45.5, road.shaft().getY() + EYE, shaft.z - 7);
+        shot(context, singleplayer, gate.add(-60, 0, 0), town, "town-from-the-road");
+    }
+
+    /** A signed-on player walks down the road from its head, the lamps coming on ahead. */
+    private void walk(ClientGameTestContext context, TestSingleplayerContext singleplayer, HaulRoad road) {
+        BlockPos head = road.roadHead().pos();
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            player.setGameMode(GameType.SURVIVAL);
+            player.teleportTo(
+                    server.overworld(), head.getX() + 0.5, head.getY(), head.getZ() + 0.5, Set.of(), EAST, 2f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        context.waitTicks(SETTLE_TICKS);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> Charters.found(server, player(server).getUUID(), "Haul Road"));
+        context.getInput().holdKey(options -> options.keyUp);
+        for (int i = 0; i < WALK_FRAMES; i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+        context.getInput().releaseKey(options -> options.keyUp);
+        screenshot(context, "walk-end");
+    }
+
+    private void shot(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 eye, Vec3 target, String name) {
+        teleportLooking(singleplayer, eye.subtract(0, EYE, 0), eye, target);
+        ClientWait.arrived(context, singleplayer.getServer());
+        context.waitTicks(SETTLE_TICKS);
+        screenshot(context, name);
+    }
+
+    private static void lightAll(ServerLevel level, HaulRoad road) {
+        for (BlockPos lamp : road.lamps()) {
+            level.getChunk(lamp);
+            BlockState state = level.getBlockState(lamp);
+            if (state.is(ColonyBlocks.COMPANY_LAMP)) {
+                level.setBlock(lamp, state.setValue(TextureProperties.ACTIVE, true), Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+}

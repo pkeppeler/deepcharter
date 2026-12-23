@@ -52,6 +52,11 @@ public final class ColonyKit {
             "fuse_rack",
             SoundType.METAL,
             properties -> new FuseRackBlock(properties.noOcclusion(), Block.box(1, 0, 3, 15, 11, 13)));
+    /** The broken-down hauler's toolbox on the Haul Road ({@link HaulerLockerBlock}). */
+    public static final Block HAULER_LOCKER = ColonyBlocks.register(
+            "hauler_locker",
+            SoundType.METAL,
+            properties -> new HaulerLockerBlock(properties.noOcclusion(), Block.box(1, 0, 3, 15, 9, 14)));
     /** Lies flat and has no collision: a pod or a player crosses it, and the ore cars stand on it. */
     public static final Block MINE_TRACK = ColonyBlocks.register(
             "mine_track",

@@ -626,9 +626,6 @@ final class TestSiteTable {
         claim("SurfaceBreachTest", 1, 2499, 2501, 2499, 2501);
         claim("SurfaceBreachTest", 1, 2599, 2601, 2599, 2601);
 
-        claim("SurfaceDrillTest", 0, 53000, 53111, 52999, 53009);
-        claim("SurfaceDrillTest", 1, 53000, 53111, 52999, 53009);
-
         claim("SurfaceTerrainTest", 0, -1040, 1040, -1040, 1040);
 
         claim("SurfaceWritesTest", 0, 16001590, 16001625, 16001590, 16001625);
@@ -738,6 +735,7 @@ final class TestSiteTable {
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("HaulRoadTest", spawn);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);
         exempt("LayerAtmosphereTest", spawn);
@@ -745,6 +743,9 @@ final class TestSiteTable {
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         exempt("SalvageLotsTest", spawn);
+        exempt(
+                "ArrivalPathTest",
+                "walks the Haul Road the colony built, in a batch of its own, and puts back the vein it drills");
         exempt(
                 "RoadArrivalTest",
                 "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"

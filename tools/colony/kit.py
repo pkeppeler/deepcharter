@@ -334,6 +334,31 @@ def fuse_rack(full: bool) -> Model:
     return Model(t, boxes, ambient_occlusion=False)
 
 
+def hauler_locker(full: bool) -> Model:
+    """The hauler's toolbox set down by the road: a red steel chest with brass corners and its lid propped open. The gate
+    fuse lies in it until someone takes it."""
+    t = {"red": tex("riveted_plate_red"), "iron": tex("lamp_iron"), "brass": tex("brass_trim"), "particle": tex("riveted_plate_red")}
+    boxes = [
+        Box((1, 0, 3), (15, 1, 13), {"*": "#iron"}),
+        Box((1, 1, 3), (15, 8, 4), {"*": "#red"}),
+        Box((1, 1, 12), (15, 8, 13), {"*": "#red"}),
+        Box((1, 1, 4), (2, 8, 12), {"*": "#red"}),
+        Box((14, 1, 4), (15, 8, 12), {"*": "#red"}),
+        # The lid, standing open at the back (south).
+        Box((1, 8, 13), (15, 16, 14), {"*": "#red"}),
+    ]
+    boxes += [Box((x, 7, z), (x + 2, 9, z + 2), {"*": "#brass"}) for x in (0.5, 13.5) for z in (2.5, 11.5)]
+    if full:
+        t.update({"fuse": tex("fuse_ceramic"), "lume": tex("lume")})
+        boxes += [
+            Box((4, 1, 5.5), (12, 5, 10.5), {"*": "#fuse"}),
+            Box((3, 1, 5), (5, 5.5, 11), {"*": "#brass"}),
+            Box((11, 1, 5), (13, 5.5, 11), {"*": "#brass"}),
+            Box((7, 1.4, 5.4), (9, 5.1, 10.6), {"*": "#lume"}, glow=True),
+        ]
+    return Model(t, boxes, ambient_occlusion=False)
+
+
 def sign_tile(index: int, lit: bool = True) -> Model:
     """One tile of a Company sign: a plate 2 units thick against the wall behind it (south), its face to the north, with the lit
     letters of a lit sign drawn full-bright over it while it has power."""
@@ -483,6 +508,7 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
              lambda: {"lume_band": lume_band()}, model_id("lume_band")),
     switched("breaker", "Gate Breaker", breaker, "false"),
     switched("fuse_rack", "Fuse Box", fuse_rack),
+    switched("hauler_locker", "Hauler Toolbox", hauler_locker),
     facing("railing", "Catwalk Railing", railing),
     facing("steel_ladder", "Steel Ladder", steel_ladder),
     facing("brace", "Lattice Brace", lambda: brace("lattice")),
