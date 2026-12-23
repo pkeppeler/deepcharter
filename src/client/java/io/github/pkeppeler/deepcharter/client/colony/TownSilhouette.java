@@ -32,10 +32,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The town on the horizon (#2200): from far down the Haul Road, past the chunks the client holds and the reach of the
- * fog, the town is drawn as the dark shape of itself, standing where it stands. It is the drawing
- * {@code assets/deepcharter/horizon/town.json} (tools/colony/horizon.py projects it from the town's own blocks) on a
- * plane a short way off, scaled so that it covers somewhat more than the angle the town would, and hidden by any ground nearer than that
- * plane. Once the gate fuse is in, its lamps shine in it.
+ * fog, the town is drawn as the dark shape of itself, standing where it stands. It is the drawing {@code
+ * assets/deepcharter/horizon/town.json} (tools/colony/horizon.py projects it from the town's own blocks) on a plane a
+ * short way off, scaled so that it covers somewhat more than the angle the town would, and hidden by any ground
+ * nearer than that plane. Once the gate fuse is in, its lamps shine in it.
  */
 final class TownSilhouette {
     private static final Identifier FILE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "horizon/town.json");
