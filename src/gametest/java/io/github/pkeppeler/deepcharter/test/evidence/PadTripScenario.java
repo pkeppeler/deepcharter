@@ -126,7 +126,7 @@ public class PadTripScenario extends EvidenceScenario {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
                 }
             });
-            openPads(context, scene.pump());
+            PadScene.openPads(context, scene.pump());
             context.waitTicks(10);
             still(context, "pad-6-greyed-row");
             context.runOnClient(client -> client.gui.setScreen(null));
@@ -155,7 +155,7 @@ public class PadTripScenario extends EvidenceScenario {
                 standInTown(server, -22, -11, 180f);
             });
             context.waitTicks(40);
-            openPads(context, townPump);
+            PadScene.openPads(context, townPump);
             context.waitTicks(10);
             clearTransmissions(context);
             still(context, "pad-8-a-shared-outpost");
@@ -189,14 +189,6 @@ public class PadTripScenario extends EvidenceScenario {
         }
         Charters.charterOfOrThrow(server, player.getUUID())
                 .ifPresent(charter -> Charters.deposit(server, charter.id(), 10_000));
-    }
-
-    private static void openPads(ClientGameTestContext context, BlockPos pump) {
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(pump)));
-        ClientWait.screen(context, FuelPumpScreen.class);
-        context.waitTicks(5);
-        context.clickScreenButton("PADS");
-        ClientWait.screen(context, PadScreen.class);
     }
 
     /** Opens the pump at {@code pump}, presses PADS and the first destination, taking a still named {@code still}. */

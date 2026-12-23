@@ -45,6 +45,8 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -216,7 +218,23 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
                         new ProcessorView.Bricks(999, 999, 9999)));
+        // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
+        features.put(TerminalTypes.FUEL_PUMP, padView());
+        features.put(PadRegistry.HOIST_HOUSE, padView());
         return features;
+    }
+
+    /** Every outpost of this charter and of three that share, at the longest name and a dear fare, from a full pod. */
+    private static PadView padView() {
+        List<PadView.Destination> destinations = new ArrayList<>();
+        for (int crew = 0; crew < 4; crew++) {
+            for (int layer = 1; layer <= 3; layer++) {
+                String name = crew == 0 ? "" : "W".repeat(NAME_LENGTH);
+                destinations.add(new PadView.Destination(false, layer, UUID.randomUUID(), name, 9999, crew == 3));
+            }
+        }
+        return new PadView(
+                true, false, destinations, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"));
     }
 
     /**

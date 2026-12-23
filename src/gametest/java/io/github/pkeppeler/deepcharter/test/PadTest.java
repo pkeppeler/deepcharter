@@ -47,17 +47,18 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -128,41 +129,29 @@ public class PadTest {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "padder-" + x);
         mock.player().setGameMode(GameType.SURVIVAL);
-        if (Charters.found(
-                        server,
-                        mock.player().getUUID(),
-                        "Pad Test " + UUID.randomUUID().toString().substring(0, 8))
-                .isPresent()) {
-            throw failure(helper, "founding the charter should succeed");
-        }
-        CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
-                .orElseThrow()
-                .id();
+        CharterId charter = TestCharters.found(helper, server, mock.player());
         Charters.deposit(server, charter, 100_000);
         return new Stage(level, floor, mock, charter);
     }
 
     /** Runs {@code body} once the hall's chunk ticks, in a world with power, a woken Hoist House and no pads. */
     static void whenReady(GameTestHelper helper, Stage stage, Runnable body) {
-        MinecraftServer server = helper.getLevel().getServer();
-        FarChunks.awaitEntityTicking(helper, stage.level(), stage.floor(), () -> {
-            BuildingPower buildings = new BuildingPower();
-            buildings.wake(Building.HOIST_HOUSE, 0);
-            WorldData.swap(server)
-                    .with(TownPower.TYPE, TownPowers.on())
-                    .with(BuildingPower.TYPE, buildings)
-                    .with(OutpostData.TYPE, new OutpostData())
-                    .with(PadData.TYPE, new PadData())
-                    .run(() -> {
-                        buildHall(helper, stage);
-                        body.run();
-                        helper.succeed();
-                    });
-        });
+        inHall(helper, stage, body, helper::succeed);
     }
 
     /** As {@link #whenReady}, then {@code then} a few ticks later, once the mock has read what it was sent. */
     static void whenReadyThen(GameTestHelper helper, Stage stage, Runnable body, Runnable then) {
+        inHall(
+                helper,
+                stage,
+                body,
+                () -> helper.runAfterDelay(5, () -> {
+                    then.run();
+                    helper.succeed();
+                }));
+    }
+
+    private static void inHall(GameTestHelper helper, Stage stage, Runnable body, Runnable after) {
         MinecraftServer server = helper.getLevel().getServer();
         FarChunks.awaitEntityTicking(helper, stage.level(), stage.floor(), () -> {
             BuildingPower buildings = new BuildingPower();
@@ -176,10 +165,7 @@ public class PadTest {
                         buildHall(helper, stage);
                         body.run();
                     });
-            helper.runAfterDelay(5, () -> {
-                then.run();
-                helper.succeed();
-            });
+            after.run();
         });
     }
 
@@ -254,8 +240,7 @@ public class PadTest {
     }
 
     static Optional<Component> home(Stage stage) {
-        return PadTravel.send(
-                stage.player(), stage.crew(), stage.pump(), 0, stage.charter().value(), OptionalLong.empty());
+        return sendAs(stage, stage.player(), stage.pump());
     }
 
     static Optional<Component> out(Stage stage, BlockPos townPump) {
@@ -423,16 +408,11 @@ public class PadTest {
             expectRefusal(helper, home(stage), "carries", "ore in the pack");
             stage.player().getInventory().clearContent();
 
-            ItemStack bundle = new ItemStack(net.minecraft.world.item.Items.BUNDLE);
-            bundle.set(
-                    DataComponents.BUNDLE_CONTENTS,
-                    new BundleContents(
-                            List.of(ItemStackTemplate.fromNonEmptyStack(OreRegistry.stack(OreType.IRONIUM)))));
-            stage.player().getInventory().add(bundle);
+            stage.player().getInventory().add(oreBundle());
             expectRefusal(helper, home(stage), "carries", "ore in a bundle");
             stage.player().getInventory().clearContent();
 
-            stage.player().containerMenu.setCarried(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+            stage.player().containerMenu.setCarried(new ItemStack(Items.COBBLESTONE));
             expectRefusal(helper, home(stage), "carries", "rock on the cursor");
             stage.player().containerMenu.setCarried(ItemStack.EMPTY);
 
@@ -567,38 +547,13 @@ public class PadTest {
             setPlate(helper, stage);
             MockPlayer guest = MockPlayers.join(helper, "pad-guest");
             MinecraftServer server = stage.server();
-            if (Charters.found(
-                            server,
-                            guest.player().getUUID(),
-                            "Pad Guests " + guest.player().getUUID().toString().substring(0, 8))
-                    .isPresent()) {
-                throw failure(helper, "founding the guests' charter should succeed");
-            }
-            CharterId guests = Charters.charterOfOrThrow(server, guest.player().getUUID())
-                    .orElseThrow()
-                    .id();
+            CharterId guests = TestCharters.found(helper, server, guest.player());
             Charters.deposit(server, guests, 10_000);
             guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            expectRefusal(
-                    helper,
-                    PadTravel.send(
-                            guest.player(),
-                            Charters.readableCharterOf(server, guest.player().getUUID()),
-                            stage.pump(),
-                            0,
-                            stage.charter().value(),
-                            OptionalLong.empty()),
-                    "closed",
-                    "an unshared outpost");
+            expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "an unshared outpost");
             Charters.setOutpostsShared(server, stage.player().getUUID(), true);
             long owners = stage.account();
-            Optional<Component> said = PadTravel.send(
-                    guest.player(),
-                    Charters.readableCharterOf(server, guest.player().getUUID()),
-                    stage.pump(),
-                    0,
-                    stage.charter().value(),
-                    OptionalLong.empty());
+            Optional<Component> said = sendAs(stage, guest.player(), stage.pump());
             if (said.isPresent()) {
                 throw failure(helper, "a guest of a shared outpost should go, it said %s", key(said));
             }
@@ -675,26 +630,21 @@ public class PadTest {
                     () -> pod.removeAttached(PodStrongbox.STATE)));
             cases.add(carried(player, "a find", FindRegistry.stack(Find.values()[0])));
             cases.add(carried(player, "our own mined tag", new ItemStack(Items.COBBLESTONE)));
-            ItemStack bundle = new ItemStack(Items.BUNDLE);
-            bundle.set(
-                    DataComponents.BUNDLE_CONTENTS,
-                    new BundleContents(
-                            List.of(ItemStackTemplate.fromNonEmptyStack(OreRegistry.stack(OreType.IRONIUM)))));
             ItemStack box = new ItemStack(Items.SHULKER_BOX);
-            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(bundle)));
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(oreBundle())));
             cases.add(carried(player, "a bundle in a box", box));
 
             for (Case one : cases) {
                 one.spoil().run();
-                expect(helper, home(stage), one.key(), one.what());
+                expectRefusal(helper, home(stage), one.key(), one.what());
                 one.mend().run();
             }
             if (!pod.position().equals(at) || stage.account() != before || PadCountdown.isCounting(player)) {
                 throw failure(helper, "a refused press must move, bill and count nothing");
             }
-            expect(helper, sendAs(stage, player, stage.floor().offset(8, 1, 0)), "not_parked", "a far terminal");
+            expectRefusal(helper, sendAs(stage, player, stage.floor().offset(8, 1, 0)), "not_parked", "a far terminal");
             Charters.spend(stage.server(), stage.charter(), stage.account());
-            expect(helper, home(stage), "cannot_pay_fare", "an empty account, in a pod");
+            expectRefusal(helper, home(stage), "cannot_pay_fare", "an empty account, in a pod");
             other.damageHull(10_000f);
             if (!PadCargo.refusal(other).equals(Optional.of("wreck"))) {
                 throw failure(helper, "a wreck should not go by pad, got %s", PadCargo.refusal(other));
@@ -702,6 +652,14 @@ public class PadTest {
             pod.discard();
             other.discard();
         });
+    }
+
+    private static ItemStack oreBundle() {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(
+                DataComponents.BUNDLE_CONTENTS,
+                new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(OreRegistry.stack(OreType.IRONIUM)))));
+        return bundle;
     }
 
     private static Case carried(ServerPlayer player, String what, ItemStack stack) {
@@ -722,12 +680,6 @@ public class PadTest {
                 OptionalLong.empty());
     }
 
-    private static void expect(GameTestHelper helper, Optional<Component> said, String key, String what) {
-        if (!key(said).equals("message.deepcharter.pad." + key)) {
-            throw failure(helper, "%s: the pad should say %s, it said %s", what, key, key(said));
-        }
-    }
-
     @GameTest(maxTicks = MAX_TICKS)
     public void aRiderWithOreInACraftingGridAndAPassengerWhoIsNotPilot(GameTestHelper helper) {
         Stage stage = stage(helper, 13100);
@@ -737,7 +689,7 @@ public class PadTest {
             pod.setPos(onPlate(stage));
             stage.level().addFreshEntity(pod);
             stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            io.github.pkeppeler.deepcharter.pod.PodComponents.register(pod, stage.charter());
+            PodComponents.register(pod, stage.charter());
             MockPlayer guest = MockPlayers.join(helper, "pad-passenger");
             Charters.signOn(stage.server(), guest.player().getUUID(), stage.charter())
                     .ifPresent(refusal -> {
@@ -748,15 +700,20 @@ public class PadTest {
                 throw failure(helper, "both should board the Prospector");
             }
             ServerPlayer rider = guest.player();
-            expect(helper, sendAs(stage, rider, stage.pump()), "not_pilot", "a passenger pressing");
+            expectRefusal(helper, sendAs(stage, rider, stage.pump()), "not_pilot", "a passenger pressing");
 
             rider.openMenu(new SimpleMenuProvider(
                     (id, inventory, who) ->
                             new CraftingMenu(id, inventory, ContainerLevelAccess.create(stage.level(), stage.pump())),
                     Component.literal("bench")));
             rider.containerMenu.getSlot(1).set(OreRegistry.stack(OreType.IRONIUM));
-            expect(helper, home(stage), "carries", "ore in a rider's crafting grid");
+            expectRefusal(helper, home(stage), "carries", "ore in a rider's crafting grid");
             rider.getInventory().clearContent();
+
+            expectCountOff(helper, stage, "a passenger leaving", rider::stopRiding);
+            if (!rider.startRiding(pod, true, false)) {
+                throw failure(helper, "the passenger should board again");
+            }
 
             long before = stage.account();
             Optional<Component> said = home(stage);
@@ -784,7 +741,7 @@ public class PadTest {
         whenReady(helper, stage, () -> {
             setPlate(helper, stage);
             stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            expect(
+            expectRefusal(
                     helper,
                     PadTravel.send(
                             stage.player(),
@@ -860,8 +817,8 @@ public class PadTest {
             desk(helper, stage, Optional.of("all_plated"), "a plate in every hall");
             WorldData.with(
                     stage.server(),
-                    io.github.pkeppeler.deepcharter.outpost.OutpostData.TYPE,
-                    new io.github.pkeppeler.deepcharter.outpost.OutpostData(),
+                    OutpostData.TYPE,
+                    new OutpostData(),
                     () -> desk(helper, stage, Optional.of("no_outpost"), "no outpost"));
             UnreadableChecks.assertSavedDataNoThrow(
                     helper,
@@ -870,12 +827,9 @@ public class PadTest {
                     PadData.TYPE,
                     Map.of(
                             "the press",
-                            () -> expect(helper, home(stage), "unreadable", "unreadable pads"),
+                            () -> expectRefusal(helper, home(stage), "unreadable", "unreadable pads"),
                             "the desk",
                             () -> desk(helper, stage, Optional.of("unreadable"), "unreadable pads")));
-            if (PadTuning.DEFAULT.platePrice() <= 0) {
-                throw failure(helper, "a plate costs money");
-            }
         });
     }
 
@@ -898,39 +852,40 @@ public class PadTest {
                     server,
                     ColonySite.TYPE,
                     new ColonySite(),
-                    () -> expect(helper, home(stage), "dark", "no colony, so no Hoist House"));
+                    () -> expectRefusal(helper, home(stage), "dark", "no colony, so no Hoist House"));
 
             ServerLevel town = server.overworld();
             BlockPos apron = apron(helper, server);
-            Map<BlockPos, BlockState> was = new java.util.LinkedHashMap<>();
+            // Pressed while the apron is clear: walled by the end of the count, the trip is not made.
+            long account = stage.account();
+            Optional<Component> pressed = home(stage);
+            if (pressed.isPresent()) {
+                throw failure(helper, "the press should start a count, it said %s", key(pressed));
+            }
+            Map<BlockPos, BlockState> was = new LinkedHashMap<>();
             for (BlockPos cell : BlockPos.betweenClosed(apron.offset(-6, 0, -6), apron.offset(6, 0, 6))) {
                 was.put(cell.immutable(), town.getBlockState(cell));
                 town.setBlock(
                         cell, Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            expect(helper, home(stage), "apron_full", "a walled apron");
+            count(stage, stage.player());
+            if (stage.account() != account || !stage.player().level().equals(stage.level())) {
+                throw failure(helper, "a trip that cannot be made must move and bill nothing");
+            }
+            expectRefusal(helper, home(stage), "apron_full", "a walled apron");
             was.forEach((cell, state) -> town.setBlock(cell, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
 
             MockPlayer guest = MockPlayers.join(helper, "pad-closed");
-            if (Charters.found(
-                            server,
-                            guest.player().getUUID(),
-                            "Pad Closed " + guest.player().getUUID().toString().substring(0, 8))
-                    .isPresent()) {
-                throw failure(helper, "founding the guests' charter should succeed");
-            }
-            CharterId guests = Charters.charterOfOrThrow(server, guest.player().getUUID())
-                    .orElseThrow()
-                    .id();
+            CharterId guests = TestCharters.found(helper, server, guest.player());
             Charters.deposit(server, guests, 10_000);
             guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-            expect(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "another charter's plate");
+            expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "another charter's plate");
             Charters.setOutpostsShared(server, stage.player().getUUID(), true);
             Charters.setOutpostsShared(server, stage.player().getUUID(), false);
-            expect(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "sharing switched off");
+            expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "sharing switched off");
             Charters.setOutpostsShared(server, stage.player().getUUID(), true);
             Charters.leave(server, stage.player().getUUID());
-            expect(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "a dormant owner's plate");
+            expectRefusal(helper, sendAs(stage, guest.player(), stage.pump()), "closed", "a dormant owner's plate");
         });
     }
 
@@ -965,6 +920,41 @@ public class PadTest {
                         throw failure(
                                 helper,
                                 "the pilot should be told they arrived, got %s",
+                                stage.mock().actionBarMessages());
+                    }
+                    if (stage.player().getVehicle() != null) {
+                        stage.player().getVehicle().discard();
+                    }
+                });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void anAccountEmptiedDuringTheCountRefusesAndBillsNothing(GameTestHelper helper) {
+        Stage stage = stage(helper, 13700);
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    setPlate(helper, stage);
+                    PodEntity pod = seat(helper, stage, stage.level(), onPlate(stage));
+                    Optional<Component> said = home(stage);
+                    if (said.isPresent()) {
+                        throw failure(helper, "the press should start a count, it said %s", key(said));
+                    }
+                    Charters.spend(stage.server(), stage.charter(), stage.account());
+                    count(stage, stage.player());
+                    Charter charter = stage.crew().orElseThrow();
+                    if (!pod.level().equals(stage.level()) || pod.isRemoved() || charter.debt() != 0) {
+                        throw failure(helper, "nobody moves and nothing goes on the debt, debt %d", charter.debt());
+                    }
+                },
+                () -> {
+                    boolean told = stage.mock().actionBarMessages().stream()
+                            .anyMatch(line -> key(Optional.of(line)).equals("message.deepcharter.pad.cannot_pay_fare"));
+                    if (!told) {
+                        throw failure(
+                                helper,
+                                "the pilot should hear they cannot pay, got %s",
                                 stage.mock().actionBarMessages());
                     }
                     if (stage.player().getVehicle() != null) {

@@ -2,14 +2,13 @@ package io.github.pkeppeler.deepcharter.pad;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -46,10 +45,7 @@ public final class PadCountdown {
             this.traveller = traveller;
             this.at = traveller.position();
             this.hull = traveller instanceof PodEntity pod ? pod.hull() : 0;
-            traveller
-                    .getSelfAndPassengers()
-                    .filter(ServerPlayer.class::isInstance)
-                    .map(ServerPlayer.class::cast)
+            PadTravel.riders(traveller)
                     .forEach(rider -> health.put(rider.getUUID(), rider.getHealth() + rider.getAbsorptionAmount()));
             this.plate = plate;
             this.again = again;
@@ -70,9 +66,9 @@ public final class PadCountdown {
     }
 
     /** Begins {@code player}'s count, in place of one already running. */
-    static void start(ServerPlayer player, PadTravel.Plan plan, Supplier<PadTravel.Plan> again) {
-        Entity traveller = Objects.requireNonNull(plan.traveller(), "a plan that goes has a traveller");
-        COUNTS.put(player.getUUID(), new Count(traveller, plan.departFrom(), again));
+    static void start(ServerPlayer player, PadTravel.Plan.Trip trip, Supplier<PadTravel.Plan> again) {
+        Entity traveller = trip.traveller();
+        COUNTS.put(player.getUUID(), new Count(traveller, trip.departFrom(), again));
         sound((ServerLevel) traveller.level(), traveller.position(), DeepSound.TOWN_BREAKER);
     }
 
@@ -112,16 +108,21 @@ public final class PadCountdown {
             return;
         }
         COUNTS.remove(player);
-        PadTravel.Plan plan = count.again.get();
-        plan.refusal()
-                .or(() -> PadTravel.go(pressed, plan))
-                // action-bar: message.deepcharter.pad.*
-                .ifPresent(pressed::sendOverlayMessage);
+        Optional<Component> refusal = switch (count.again.get()) {
+            case PadTravel.Plan.Refused refused -> Optional.of(refused.line());
+            case PadTravel.Plan.Trip trip -> PadTravel.go(pressed, trip);
+        };
+        // action-bar: message.deepcharter.pad.*
+        refusal.ifPresent(pressed::sendOverlayMessage);
     }
 
     private static Optional<String> calledOff(MinecraftServer server, ServerPlayer pressed, Count count) {
         Entity traveller = pressed.getVehicle() == null ? pressed : pressed.getVehicle();
-        if (!pressed.isAlive() || traveller != count.traveller || count.traveller.isRemoved()) {
+        boolean sameRiders = PadTravel.riders(count.traveller)
+                .map(ServerPlayer::getUUID)
+                .collect(Collectors.toSet())
+                .equals(count.health.keySet());
+        if (!pressed.isAlive() || traveller != count.traveller || count.traveller.isRemoved() || !sameRiders) {
             return Optional.of("off_left");
         }
         if (traveller.position().distanceTo(count.at) > PadTuning.DEFAULT.stillBlocks()) {
@@ -142,13 +143,8 @@ public final class PadCountdown {
     }
 
     private static void tell(Count count, Component line) {
-        for (Entity rider :
-                new ArrayList<>(count.traveller.getSelfAndPassengers().toList())) {
-            if (rider instanceof ServerPlayer person) {
-                // action-bar: message.deepcharter.pad.count
-                person.sendOverlayMessage(line);
-            }
-        }
+        // action-bar: message.deepcharter.pad.count
+        PadTravel.riders(count.traveller).toList().forEach(person -> person.sendOverlayMessage(line));
     }
 
     private static void sound(ServerLevel level, Vec3 at, DeepSound sound) {

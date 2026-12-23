@@ -12,9 +12,8 @@ public final class PadDesk {
     private PadDesk() {}
 
     /**
-     * The end of the {@code message.deepcharter.pad.desk} key that says why {@code player} of {@code charter} is
-     *    sold no
-     * plate, or empty when they are. Never throws.
+     * The end of the {@code message.deepcharter.pad.desk} key that says why {@code player} of {@code charter} is sold
+     * no plate, or empty when they are. Never throws.
      */
     public static Optional<String> refusal(MinecraftServer server, ServerPlayer player, Charter charter) {
         OutpostData outposts = OutpostData.get(server);

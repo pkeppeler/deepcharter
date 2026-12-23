@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.pad;
 
 import io.github.pkeppeler.deepcharter.charter.CharterView;
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
@@ -18,8 +19,6 @@ import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
-import io.github.pkeppeler.deepcharter.terminal.TerminalType;
-import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
@@ -30,7 +29,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Where the pads go from here and what each trip costs: the Hoist House's own screen, which also sells plates, and the
@@ -40,8 +38,8 @@ import org.jspecify.annotations.Nullable;
 public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_HEIGHT = 18;
-    private static final int CLOSE_WIDTH = 100;
-    private static final int BUY_WIDTH = 140;
+    private static final int CLOSE_WIDTH = 80;
+    private static final int BUY_WIDTH = 124;
     private static final int GAP = 4;
     /** Rows of the header: the intro's two lines, the account, who goes and why nobody can. */
     private static final int HEAD_LINES = 5;
@@ -49,7 +47,6 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private TerminalView view;
     private final Typewriter typewriter;
     private final List<CrtButton> buttons = new ArrayList<>();
-    private @Nullable CrtButton buyButton;
     private int page;
 
     public PadScreen(TerminalView view) {
@@ -58,9 +55,19 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         this.typewriter = typewriter(Component.translatable("screen.deepcharter.pad.fare"), new TypewriterSound());
     }
 
-    private TerminalType type() {
-        return TerminalTypes.get(view.type())
-                .orElseThrow(() -> new IllegalStateException("unknown terminal type " + view.type()));
+    /** True on the Hoist House's own terminal, false on the page a fuel pump opened. */
+    private boolean atDesk() {
+        return view.type().equals(PadRegistry.HOIST_HOUSE.id());
+    }
+
+    /** Why nobody can go from here, or empty. */
+    private Optional<Component> blockedLine() {
+        return pads().flatMap(PadView::blocked).map(key -> Component.translatable("message.deepcharter.pad." + key));
+    }
+
+    /** Why the desk sells no plate, or empty. */
+    private Optional<Component> deskLine() {
+        return pads().flatMap(PadView::desk).map(key -> Component.translatable("message.deepcharter.pad.desk." + key));
     }
 
     @Override
@@ -92,7 +99,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     }
 
     /** The words on the button that goes to {@code destination}. */
-    public static Component label(PadView.Destination destination) {
+    private static Component label(PadView.Destination destination) {
         long fare = destination.fare();
         if (destination.town()) {
             return Component.translatable("screen.deepcharter.pad.go_town", Money.format(fare));
@@ -108,9 +115,9 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
 
     /** Why the button to {@code destination} is greyed, or empty when it is not. */
     private Optional<Component> greyed(PadView.Destination destination) {
-        Optional<String> blocked = pads().flatMap(PadView::blocked);
+        Optional<Component> blocked = blockedLine();
         if (blocked.isPresent()) {
-            return Optional.of(Component.translatable("message.deepcharter.pad." + blocked.get()));
+            return blocked;
         }
         return destination.tooDear()
                 ? Optional.of(Component.translatable(
@@ -127,7 +134,6 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     @Override
     protected void layout() {
         buttons.clear();
-        buyButton = null;
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         addRenderableWidget(new CrtButton(
                 contentLeft(MARGIN),
@@ -136,8 +142,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> close()));
-        if (type().equals(PadRegistry.HOIST_HOUSE)) {
-            Optional<String> why = pads().flatMap(PadView::desk);
+        if (atDesk()) {
+            Optional<Component> why = deskLine();
             CrtButton buy = addRenderableWidget(new CrtButton(
                     contentRight(MARGIN) - BUY_WIDTH,
                     closeY,
@@ -146,16 +152,17 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                     Component.translatable("screen.deepcharter.pad.buy", Money.format(PadTuning.DEFAULT.platePrice())),
                     button -> ClientPlayNetworking.send(
                             new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
-            buy.about(why.<Component>map(key -> Component.translatable("message.deepcharter.pad.desk." + key))
-                    .orElseGet(() -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
+            buy.about(why.orElseGet(
+                    () -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
             buy.active = why.isEmpty();
-            buyButton = buy;
         }
         List<PadView.Destination> destinations = destinations();
         int top = listTop();
         int rows = Math.max(1, (closeY - GAP - top) / (BUTTON_HEIGHT + GAP));
-        // One column while the list fits it, so a shared charter's long name has the whole width; then two, then pages.
-        int columns = destinations.size() > rows ? 2 : 1;
+        // One column while the list fits, then two, then pages. A shared charter's long name keeps the whole width.
+        int half = (contentWidth(MARGIN) - GAP) / 2;
+        boolean narrow = destinations.stream().allMatch(found -> font.width(label(found)) <= half - 2 * GAP);
+        int columns = destinations.size() > rows && narrow ? 2 : 1;
         int perPage = rows * columns;
         int pages = Math.max(1, Math.ceilDiv(destinations.size(), perPage));
         page = Math.min(page, pages - 1);
@@ -163,7 +170,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
             addRenderableWidget(new CrtButton(
                     contentLeft(MARGIN) + CLOSE_WIDTH + GAP,
                     closeY,
-                    contentWidth(MARGIN) - CLOSE_WIDTH - GAP - (buyButton == null ? 0 : BUY_WIDTH + GAP),
+                    contentWidth(MARGIN) - CLOSE_WIDTH - GAP - (atDesk() ? BUY_WIDTH + GAP : 0),
                     BUTTON_HEIGHT,
                     Component.translatable("screen.deepcharter.pad.more", page + 1, pages),
                     button -> {
@@ -193,12 +200,13 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         return contentTop(MARGIN)
                 + font.lineHeight
                 + 14
-                + HEAD_LINES * (font.lineHeight + CrtTuning.current().lineSpacing())
+                + (HEAD_LINES + (AccountText.debtLine().isPresent() ? 1 : 0))
+                        * (font.lineHeight + CrtTuning.current().lineSpacing())
                 + GAP;
     }
 
     private void close() {
-        if (type().equals(PadRegistry.HOIST_HOUSE)) {
+        if (atDesk()) {
             onClose();
         } else {
             // Back to the pump, built from the newest view.
@@ -244,19 +252,24 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 .orElse("");
         int y = below + GAP;
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), y, tuning.phosphorColor());
-        CrtDraw.glowText(graphics, font, who().getString(), contentLeft(MARGIN), y + step, tuning.phosphorColor());
-        Optional<Component> say = pads().flatMap(PadView::blocked)
-                .<Component>map(key -> Component.translatable("message.deepcharter.pad." + key))
+        Optional<Component> debt = AccountText.debtLine();
+        int whoY = y + step;
+        if (debt.isPresent()) {
+            CrtDraw.glowText(graphics, font, debt.get().getString(), contentLeft(MARGIN), whoY, tuning.phosphorColor());
+            whoY += step;
+        }
+        CrtDraw.glowText(graphics, font, who().getString(), contentLeft(MARGIN), whoY, tuning.phosphorColor());
+        int sayY = whoY + step;
+        Optional<Component> say = blockedLine()
                 .or(() -> destinations().isEmpty()
                         ? Optional.of(Component.translatable("screen.deepcharter.pad.empty"))
                         : Optional.empty());
         // The desk's greyed button says why on the page too, not only under the pointer.
-        if (say.isEmpty() && type().equals(PadRegistry.HOIST_HOUSE)) {
-            say = pads().flatMap(PadView::desk)
-                    .map(key -> Component.translatable("message.deepcharter.pad.desk." + key));
+        if (say.isEmpty() && atDesk()) {
+            say = deskLine();
         }
         say.ifPresent(line -> {
-            int at = y + 2 * step;
+            int at = sayY;
             for (String part : CrtText.wrap(font, line.getString(), contentWidth(MARGIN))) {
                 CrtDraw.glowText(graphics, font, part, contentLeft(MARGIN), at, tuning.phosphorColor());
                 at += step;

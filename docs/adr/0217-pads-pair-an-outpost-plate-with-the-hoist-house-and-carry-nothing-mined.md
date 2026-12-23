@@ -27,8 +27,7 @@ Things made from what was dug are supplies, and go: slag brick, ingots and parts
 ## Why
 
 - The count keeps the pad from being the way out of a fight or a lava bath.
-- Hauling stays the best way home. Modelled on a Prospector's layer 3 run from the outpost on the layer 1 floor (`PadEarningsTest`), with the town's own distances from apron to dig yard to processor: pad out and haul home earns 1.01 to 1.05 times what driving both ways does, so the plate pays for the empty trip down; pad both ways and sell at the outpost earns 0.85 of it in the Garden and the Spore Fields and 0.94 in the Quiet.
-- No price for a unit holds "under 0.9" in the Quiet and "at least 1.0" in the Garden together: the Quiet asks $7 or more, the Garden $5 or less. $5 is taken, and pad both ways stays under driving in every zone.
+- Hauling stays the best way home: the plate pays for the empty trip down, and pad both ways stays under driving in every zone. No price for a unit also holds pad both ways under 0.9 of driving in the Quiet and "pad out, haul home" at 1.0 or more in the Garden: the Quiet asks $7 or more, the Garden $5 or less. $5 is taken. The table is in [mechanics.md](../design/mechanics.md) ("Pads").
 - Dollars add no new resource to manage and show the price before the press.
 
 ## Consequences

@@ -369,17 +369,12 @@ public final class EarlyRunModel {
      * the bore of each slab, and the climb. (A) It leaves out the walk to the pump and the processor, which a run of any pod pays alike.
      */
     public static double runSeconds(Zone zone, PodStats stats, int shaftBlocks, Run run) {
-        double drive = shaftBlocks / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-        double bore = slabSeconds(Chassis.MOLE, zone, stats, shaftBlocks + run.slabs() / 2.0) * run.slabs();
-        double climb = (shaftBlocks + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
-        return drive + bore + climb;
+        return seconds(Chassis.MOLE, zone, stats, shaftBlocks, shaftBlocks, run);
     }
 
     /** The seconds {@code run} takes, from {@link #layerTwoRun(Zone, PodStats)} with the same stats (#320): the bore of each slab and the climb of those slabs, no drive down the shaft. */
     public static double layerTwoRunSeconds(Zone zone, PodStats stats, Run run) {
-        double bore = slabSeconds(Chassis.MOLE, zone, stats, layerOneBlocks() + run.slabs() / 2.0) * run.slabs();
-        double climb = run.slabs() / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
-        return bore + climb;
+        return seconds(Chassis.MOLE, zone, stats, layerOneBlocks(), 0, run);
     }
 
     /**
@@ -387,10 +382,15 @@ public final class EarlyRunModel {
      * layer 2's shaft, the bore of each slab, and the climb back up both.
      */
     public static double layerThreeRunSeconds(Chassis chassis, Zone zone, PodStats stats, Run run) {
-        double drive = layerTwoBlocks() / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-        double depth = layerOneBlocks() + layerTwoBlocks() + run.slabs() / 2.0;
-        double bore = slabSeconds(chassis, zone, stats, depth) * run.slabs();
-        double climb = (layerTwoBlocks() + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
+        return seconds(chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), run);
+    }
+
+    /** A run's time, with the depth and the open shaft of {@link #run} above. */
+    private static double seconds(
+            Chassis chassis, Zone zone, PodStats stats, int depthBlocks, int shaftBlocks, Run run) {
+        double drive = shaftBlocks / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
+        double bore = slabSeconds(chassis, zone, stats, depthBlocks + run.slabs() / 2.0) * run.slabs();
+        double climb = (shaftBlocks + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
         return drive + bore + climb;
     }
 

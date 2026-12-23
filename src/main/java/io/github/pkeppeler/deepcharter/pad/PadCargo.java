@@ -59,8 +59,8 @@ public final class PadCargo {
         return spoil ? Optional.of("spoil") : Optional.empty();
     }
 
-    /** The first mined thing {@code rider} carries, or empty. */
-    public static Optional<ItemStack> mined(ServerPlayer rider) {
+    /** True when {@code rider} carries anything mined. */
+    static boolean carriesMined(ServerPlayer rider) {
         Inventory inventory = rider.getInventory();
         List<ItemStack> carried = new ArrayList<>();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
@@ -69,7 +69,7 @@ public final class PadCargo {
         // What a player holds on the cursor or has laid in their own crafting grid travels with them too.
         carried.add(rider.containerMenu.getCarried());
         rider.inventoryMenu.getCraftSlots().getItems().forEach(carried::add);
-        return carried.stream().flatMap(PadCargo::mined).findFirst();
+        return carried.stream().flatMap(PadCargo::mined).findAny().isPresent();
     }
 
     private static Stream<ItemStack> mined(ItemStack stack) {

@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
@@ -15,7 +14,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
  * The pads on a real client (#2208): PADS opens the page from the pump, a refused press leaves it open with the row
@@ -43,10 +41,7 @@ public class PadClientTest implements FabricClientGameTest {
             PodEntity pod = singleplayer.getServer().computeOnServer(server -> PadScene.seatOnPlate(server, scene));
             context.waitTicks(20);
 
-            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
-            ClientWait.screen(context, FuelPumpScreen.class);
-            context.clickScreenButton("PADS");
-            ClientWait.screen(context, PadScreen.class);
+            PadScene.openPads(context, scene.pump());
             String label = context.computeOnClient(client -> ClientSession.screen(client, PadScreen.class)
                     .destinationButtons()
                     .getFirst()
@@ -69,11 +64,7 @@ public class PadClientTest implements FabricClientGameTest {
             ClientWait.screen(context, FuelPumpScreen.class);
 
             singleplayer.getServer().runOnServer(server -> pod.cargo().takeAll(pod));
-            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
-            ClientWait.screen(context, FuelPumpScreen.class);
-            context.waitTicks(5);
-            context.clickScreenButton("PADS");
-            ClientWait.screen(context, PadScreen.class);
+            PadScene.openPads(context, scene.pump());
             context.clickScreenButton(label);
             ClientWait.until(context, "the page closed for the count", client -> client.gui.screen() == null);
             ClientWait.until(

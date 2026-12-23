@@ -99,9 +99,11 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     @Override
     public void update(TerminalView newer) {
         boolean podsChanged = !view.pods().equals(newer.pods())
-                || !view.feature(PadView.class).equals(newer.feature(PadView.class));
+                || !view.feature(PadView.class)
+                        .map(PadView::awake)
+                        .equals(newer.feature(PadView.class).map(PadView::awake));
         view = newer;
-        // Only the pod switch is built from the view: a buy keeps the buttons, and the focus on the one pressed.
+        // Only the pod switch and PADS come from the view: a buy keeps the buttons and the focus on the one pressed.
         if (podsChanged) {
             rebuildWidgets();
         }
@@ -165,8 +167,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         button -> ClientPlayNetworking.send(
                                 new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
-        // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them. Its row is set
-        // each frame.
+        // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them.
         padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
                 ? addRenderableWidget(new CrtButton(
                                 contentRight(MARGIN) - PADS_WIDTH,
@@ -199,6 +200,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.fuel_pump.fill"),
                         button -> fill())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL))));
+        placePads(rows());
     }
 
     private void buy(int litres) {
@@ -316,6 +318,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
      */
     private record Rows(int account, int debt, int tank, int coolant, boolean shared) {}
 
+    /** PADS sits at the end of the account line, which moves down as the intro types out. */
+    private void placePads(Rows rows) {
+        if (padsButton != null) {
+            padsButton.setY(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2);
+        }
+    }
+
     private Rows rows() {
         int introLines = Math.max(
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size(), 1);
@@ -416,9 +425,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         int y = rows.coolant();
         CrtDraw.glowText(graphics, font, coolantLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
         coolantLineY = y;
-        if (padsButton != null) {
-            padsButton.setY(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2);
-        }
+        placePads(rows);
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);

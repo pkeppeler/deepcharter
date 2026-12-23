@@ -1,11 +1,16 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -50,5 +55,14 @@ public final class PadScene {
             throw new AssertionError("the pilot could not mount the pod");
         }
         return pod;
+    }
+
+    /** Opens the pump at {@code pump} and presses PADS. */
+    public static void openPads(ClientGameTestContext context, BlockPos pump) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(pump)));
+        ClientWait.screen(context, FuelPumpScreen.class);
+        context.waitTicks(5);
+        context.clickScreenButton("PADS");
+        ClientWait.screen(context, PadScreen.class);
     }
 }
