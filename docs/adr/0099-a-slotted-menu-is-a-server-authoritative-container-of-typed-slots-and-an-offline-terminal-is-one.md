@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; ADR 0204 (#2198) replaced its terminal-repair part
 ---
 
 # A slotted menu is a server-authoritative container of typed slots, and an offline terminal is one

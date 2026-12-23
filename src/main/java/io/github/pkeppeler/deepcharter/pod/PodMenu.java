@@ -2,8 +2,6 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.charter.Charter;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.menu.MirrorContainer;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
@@ -30,7 +28,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
@@ -48,8 +45,8 @@ import net.minecraft.world.item.Items;
 
 /**
  * The pod screen (ADR 0102): one slot for each part track, the fuel slot, and a page of the hold, over the player's
- * inventory and the offhand beside it. It opens for the pod's own charter only: by sneak and use from outside, or by
- * the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
+ * inventory and the offhand beside it. It opens for who may use the pod ({@link PodComponents#mayUse}): by sneak and
+ * use from outside, or by the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
  *
  * <ul>
  *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, or a faded stock or empty ghost. A
@@ -235,9 +232,8 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Server only: opens the pod screen of {@code pod} for {@code player}, or says why not. Only the pod's own charter
-     * may open it ({@link PodComponents#mayAccess}); while the saved charters cannot be read, a readable pod opens, as
-     * it lets anyone board.
+     * Server only: opens the pod screen of {@code pod} for {@code player}, or says why not. Who may open it is who may
+     * board it ({@link PodComponents#mayUse}).
      */
     public static Optional<Component> open(ServerPlayer player, PodEntity pod) {
         if (player.isSpectator()
@@ -274,12 +270,7 @@ public final class PodMenu extends SlottedMenu {
 
     /** Whether {@code player} may use the pod's screen and its hold: the rule {@link #open} states. */
     static boolean mayOpen(ServerPlayer player, PodEntity pod) {
-        MinecraftServer server = player.level().getServer();
-        if (!Charters.isReadable(server)) {
-            return Versioned.readable(pod, PodComponents.STATE).isPresent();
-        }
-        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        return PodComponents.mayAccess(pod, charter);
+        return PodComponents.mayUse(player, pod);
     }
 
     // ---- what the screen reads ----
@@ -623,12 +614,15 @@ public final class PodMenu extends SlottedMenu {
         return super.routes(slot, stack);
     }
 
+    /** The line that says a fitted part stays. */
+    public static Component fittedForGood() {
+        return Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good");
+    }
+
     /** A fitted part stays for good. Ore moves between the hold and the pack like any item (ADR 0110). */
     @Override
     protected Optional<Component> keeps(RuleSlot slot) {
-        return slot.container == parts
-                ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good"))
-                : Optional.empty();
+        return slot.container == parts ? Optional.of(fittedForGood()) : Optional.empty();
     }
 
     /** A hold slot past what the hold shows is not there, nor is the strongbox while it does not show. */

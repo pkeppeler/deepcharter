@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/terminal_item",
+  "textures": {
+    "front": "deepcharter:block/company_store_front",
+    "front_glow": "deepcharter:block/company_store_front_glow"
+  }
+}

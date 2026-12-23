@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
@@ -130,6 +131,14 @@ public class LangFitClientTest implements FabricClientGameTest {
                                 Component.translatable(key),
                                 room.size().width(),
                                 room.size().height()),
+                        SHORTEN));
+        panels.put(
+                "objective_line",
+                new Panel(
+                        (room, key) -> ObjectiveHud.fit(
+                                // The widest thing a %s takes: a bound key's name in brackets.
+                                Component.translatable(key, "[Left Control]"),
+                                room.size().width()),
                         SHORTEN));
         panels.put("catalogue_name", new Panel(LangFitClientTest::catalogueName, SHORTEN));
         panels.put("upgrade_track", new Panel(LangFitClientTest::upgradeTrack, SHORTEN));

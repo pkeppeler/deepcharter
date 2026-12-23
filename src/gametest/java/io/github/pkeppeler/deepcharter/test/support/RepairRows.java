@@ -37,11 +37,23 @@ public final class RepairRows {
                 return Integer.parseInt(matcher.group(2));
             }
         }
-        return ClientChecks.buttons(screen).size() - RepairStationScreen.Tab.values().length - 1;
+        int tabs = tabbed(screen) ? RepairStationScreen.Tab.values().length : 0;
+        return ClientChecks.buttons(screen).size() - tabs - 1;
     }
 
-    /** The tab shown, which the narration names. Client thread. */
+    /** Whether the screen has the station's tabs: the Company Store's is one list without them. */
+    private static boolean tabbed(RepairStationScreen screen) {
+        return ClientChecks.buttons(screen).stream()
+                .anyMatch(button -> button.getMessage().getString().equals(label(RepairStationScreen.Tab.REPAIRS)));
+    }
+
+    /**
+     * The tab shown, which the narration names; the Store's one list reads as SUPPLIES. Client thread.
+     */
     public static RepairStationScreen.Tab tab(RepairStationScreen screen) {
+        if (!tabbed(screen)) {
+            return RepairStationScreen.Tab.SUPPLIES;
+        }
         String narration = screen.getNarrationMessage().getString();
         for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
             if (narration.contains(label(tab) + " tab")) {

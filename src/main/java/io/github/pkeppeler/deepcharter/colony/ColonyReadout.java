@@ -8,14 +8,19 @@ import net.minecraft.network.chat.Component;
 /**
  * The block readout's hints for the colony's right-click blocks (#892): the canteen gives a ration, and an ore car gives its tins
  * until it is looted, after which there is nothing to do and no hint. While the power is off the fuse box offers its
- * fuse and the breaker asks for it (#2198).
+ * fuse and the breaker asks for it (#2198). A shut
+ * building's shutter says what it needs (#2205).
  */
 final class ColonyReadout {
     private static final Component CANTEEN = Component.translatable("hint.deepcharter.right_click_ration");
     private static final Component ORE_CAR = Component.translatable("hint.deepcharter.right_click_search");
 
-    private static final Component TAKE_FUSE = Component.translatable("hint.deepcharter.take_fuse");
-    private static final Component PUT_FUSE = Component.translatable("hint.deepcharter.put_fuse");
+    private static final Component TAKE_FUSE =
+            Component.translatable("hint.deepcharter.take_fuse", Component.keybind("key.use"));
+    private static final Component PUT_FUSE =
+            Component.translatable("hint.deepcharter.put_fuse", Component.keybind("key.use"));
+
+    private static final Component SHUT_DOOR = Component.translatable("hint.deepcharter.shut_door");
 
     private ColonyReadout() {}
 
@@ -33,6 +38,9 @@ final class ColonyReadout {
             }
             if (state.getBlock() instanceof BreakerBlock && !state.getValue(TextureProperties.ACTIVE)) {
                 return Optional.of(PUT_FUSE);
+            }
+            if (state.getBlock() instanceof ShutterBlock) {
+                return Optional.of(SHUT_DOOR);
             }
             return Optional.empty();
         });

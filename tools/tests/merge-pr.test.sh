@@ -123,10 +123,12 @@ case "$method $path" in
   "GET "*/compare/*)
     # The gate-sweep or cost-pair sha against the head (#1639, ADR 0124): STUB_COMPARE is GitHub's status,
     # STUB_COMPARE_FILES the files changed between them (space-separated, after the status), STUB_COMPARE_FAIL an
-    # unreadable compare.
+    # unreadable compare. STUB_FIXTURE_COMPARE is a whole answer, read by the gate's own --jq.
     [[ ${STUB_COMPARE_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-    echo "${STUB_COMPARE-ahead}"
-    [[ -z ${STUB_COMPARE_FILES:-} ]] || printf '%s\n' $STUB_COMPARE_FILES ;;
+    if [[ -n ${STUB_FIXTURE_COMPARE-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMPARE" "$jq"; exit; fi
+    # shellcheck disable=SC2086 # the list is split on purpose
+    gh_fixture_jq <(command jq -n --arg status "${STUB_COMPARE-ahead}" \
+      '{status: $status, files: [$ARGS.positional[] | {filename: .}]}' --args ${STUB_COMPARE_FILES-}) "$jq" ;;
   "GET "*/pulls/*)
     [[ ${STUB_VIEW_FAIL-0} == 1 ]] && exit 1
     if [[ -n ${STUB_FIXTURE_PR-} ]]; then gh_fixture_jq "$STUB_FIXTURE_PR" "$jq"; exit; fi
@@ -1421,6 +1423,32 @@ for who in mark merge preflight; do
   cp_refused "$who: a PR that renames a worldgen file away is a worldgen PR"
   cp_run "$who" "$cp_first" "" "STUB_FILES=$(files added:src/main/resources/data/deepcharter/worldgen/placed_feature/x.json)"
   cp_refused "$who: an added worldgen file is a worldgen change"
+  # The colony's pieces, which no chunk places, owe nothing (#2248); every other structure file still does.
+  piece=src/main/resources/data/deepcharter/structure/colony/gate.nbt
+  other=src/main/resources/data/deepcharter/structure/halls/gate.nbt
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$piece")"
+  cp_allowed "$who: a PR whose only listed file is a colony piece needs no line"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$other")"
+  cp_refused "$who: another structure file still owes a line" "changes worldgen ($other)"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$piece" "modified:$other")"
+  cp_refused "$who: a PR with a colony piece and another structure file owes a line" "changes worldgen ($other)"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "renamed:$piece:$other")"
+  cp_refused "$who: a structure file moved out of the colony's folder owes a line"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "renamed:$other:$piece")"
+  cp_refused "$who: a structure file moved into the colony's folder owes a line"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="$piece"
+  cp_allowed "$who: a later colony piece change keeps the measurement"
+  printf '{"status":"ahead","files":[{"filename":"%s","previous_filename":"%s"}]}' "$piece" "$other" >"$work/compare.json"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_FIXTURE_COMPARE="$work/compare.json"
+  cp_refused "$who: a later move of a structure file into the colony's folder voids the measurement" "the worldgen path $other changed after it"
+  for n in 299 300; do
+    cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="$(seq -s ' ' "$n")"
+    if [[ $n == 299 ]]; then
+      cp_allowed "$who: $n files after the measurement are all read"
+    else
+      cp_refused "$who: a full compare list of $n files is refused" "too many files since it to verify"
+    fi
+  done
 done
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.TetherItem;
 import java.util.EnumMap;
 import java.util.Map;
@@ -35,6 +36,11 @@ public final class RepairRegistry {
 
     static {
         for (Consumable consumable : Consumable.values()) {
+            if (consumable == Consumable.TOW_CABLE) {
+                // The tow feature registers its own item; this list only sells it.
+                ITEMS.put(consumable, PodRegistry.TOW_CABLE);
+                continue;
+            }
             ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, consumable.itemId());
             Item item = switch (consumable.kind()) {
                 case TOOL -> tool(consumable, new Item.Properties().setId(key).stacksTo(1));

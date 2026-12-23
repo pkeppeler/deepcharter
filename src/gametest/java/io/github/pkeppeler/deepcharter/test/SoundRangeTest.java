@@ -29,6 +29,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
@@ -78,6 +79,7 @@ public class SoundRangeTest {
                 List.of(DeepSound.UI_TYPEWRITER, DeepSound.TRANSMISSION_INCOMING, DeepSound.TRANSMISSION_MENACE)) {
             AT_EARS.put(sound, "TypewriterSound and TransmissionOverlay, SimpleSoundInstance.forUI");
         }
+        AT_EARS.put(DeepSound.RADIO_HAL, "TransmissionOverlay, forUI: the pod's own radio");
         for (DeepSound sound : List.of(DeepSound.UI_PURCHASE, DeepSound.UI_SALE, DeepSound.UI_ERROR)) {
             AT_EARS.put(sound, "TerminalSounds, SoundPackets.playTo the player at the terminal, bound to them");
         }
@@ -142,7 +144,7 @@ public class SoundRangeTest {
 
     /** The pod and colony sounds: each the server sends is played at a pod in the far-player test. */
     private static final Set<String> POD_AND_COLONY =
-            Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.");
+            Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.", "fuse.");
 
     private static Identifier id(DeepSound sound) {
         return sound.event().location();
@@ -217,7 +219,7 @@ public class SoundRangeTest {
                     pod,
                     HullCause.HARD_LANDING,
                     2f,
-                    "deepcharter.pod.hard_landing",
+                    shown -> Component.literal("landed " + shown),
                     DeepSound.POD_CRASH,
                     ParticleTypes.POOF,
                     1);

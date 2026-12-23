@@ -366,6 +366,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
             CatalogueScene.openInventory(context);
             theSpecSheetButtonOpensTheSheet(context);
             theRecipesLinkOpensTheRecipes(context);
+            aRetiredUnitsLinkIsDead(context);
             theRecipesLinkIsDeadInAWindowTooSmallForTheCatalogue(context);
             theSheetTakesEveryKeyAndHidesTheTooltipUnderIt(context, singleplayer);
             context.setScreen(() -> null);
@@ -503,6 +504,19 @@ public class SpecSheetClientTest implements FabricClientGameTest {
                 there != null && there.item() == motor && there.mode() == CatalogueState.Mode.RECIPES,
                 "from a sheet of its own the link opens the inventory at the recipes, got " + there);
         context.runOnClient(client -> opened.state().clear());
+    }
+
+    /** No recipe makes a part unit, so its sheet's RECIPES link is dead at any window size (#2217). */
+    private static void aRetiredUnitsLinkIsDead(ClientGameTestContext context) {
+        context.setScreen(() -> null);
+        context.runOnClient(client -> SpecSheetOpener.show(item("drill_unit")));
+        ClientWait.screen(context, SpecSheetScreen.class);
+        context.waitTicks(2);
+        require(
+                context.computeOnClient(
+                        client -> !((SpecSheetScreen) Objects.requireNonNull(client.gui.screen())).recipesLinkActive()),
+                "a unit's sheet has no live RECIPES link");
+        context.setScreen(() -> null);
     }
 
     /** A window too small for the catalogue has nothing for the link to open: it is drawn dim, and a click does nothing and keeps the sheet. */
