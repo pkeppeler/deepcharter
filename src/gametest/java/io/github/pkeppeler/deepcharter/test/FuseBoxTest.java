@@ -1,0 +1,218 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
+
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.pod.FuseBox;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.Optional;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for the fuse box (#2206), what a drilled fuse looks like. The two that drill with a real pod are in a
+ * batch of their own, so that no other test turns the Brickworks' fuse up while they run. The others do their work in
+ * one tick on records of their own, with the Pay Office standing in for a second building with a place.
+ */
+public class FuseBoxTest {
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1000;
+    private static final int Z = 3400;
+    /** Rows of Stone Benches the pod bores through before the Deep Claim. */
+    private static final int ABOVE = 2;
+    /** Rows of the Deep Claim by which the fuse must be in the pack. */
+    private static final int BY_ROW = 2;
+
+    private static final Building SECOND = Building.PAY_OFFICE;
+
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box")
+    public void aStraightDownPilotHasTheFuseAsTheDrillEntersTheDeepClaim(GameTestHelper helper) {
+        drillDown(helper, 9800, "fuse-finder", ItemStack.EMPTY);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box")
+    public void aPilotWhoAlreadyHasTheFuseIsShownNoBox(GameTestHelper helper) {
+        drillDown(helper, 9864, "fuse-holder", new ItemStack(Building.BRICKWORKS.fuse()));
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void aBoxServesASecondBuildingAndLosesNothingLeftBehind(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 2);
+        int top = TestLayers.zoneSpan(CampaignBands.ofLayer(2), 0).high();
+        int floor = top - 4;
+        int x = 9930;
+        MinecraftServer server = helper.getLevel().getServer();
+        BlockPos at = new BlockPos(x, floor, Z);
+        FarChunks.awaitEntityTicking(helper, level, at, () -> {
+            RoomCarver.carve(level, x - 4, x + 4, floor - 4, floor + 6, Z - 4, Z + 4, Blocks.STONE);
+            RoomCarver.carve(level, x - 1, x, floor, floor + 3, Z - 1, Z, Blocks.AIR);
+            WorldData.swap(server)
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(FuseFinds.TYPE, new FuseFinds())
+                    .run(() -> leftBehind(helper, level, x, floor));
+            helper.succeed();
+        });
+    }
+
+    private static void leftBehind(GameTestHelper helper, ServerLevel level, int x, int floor) {
+        MockPlayer pilot = MockPlayers.join(helper, "fuse-leaver");
+        MockPlayer other = MockPlayers.join(helper, "fuse-passer");
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        other.player().setGameMode(GameType.SURVIVAL);
+        pilot.teleportTo(level, new Vec3(x, floor, Z), 0, 0);
+        other.teleportTo(level, new Vec3(x, floor + 2, Z), 0, 0);
+        Function<Building, Optional<FuseFinds.Where>> places =
+                building -> building == SECOND ? Optional.of(new FuseFinds.Where.Dig(2, 0)) : Optional.empty();
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setPos(x, floor, Z);
+        level.addFreshEntity(pod);
+        try {
+            expect(helper, pilot.player().startRiding(pod), "the pilot mounts");
+
+            FuseBox.bored(pod, places);
+            BlockPos first = box(helper, level, x, floor);
+            expect(
+                    helper,
+                    level.getBlockState(first).getValue(FuseBox.BUILDING) == SECOND,
+                    "the box holds the second building's fuse");
+            expect(helper, FuseFinds.isDue(server(helper), SECOND), "a box uncovered has turned nothing up");
+
+            // The pilot's pack is full: the box stays, its fuse still due.
+            for (int slot = 0;
+                    slot < pilot.player().getInventory().getNonEquipmentItems().size();
+                    slot++) {
+                pilot.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+            }
+            FuseBox.bored(pod, places);
+            expect(helper, level.getBlockState(first).is(FuseBox.BLOCK), "a full pack leaves the box");
+            expect(helper, FuseFinds.isDue(server(helper), SECOND), "and its fuse due");
+
+            // The pilot drives off and gets out: the box stays, and another player takes its fuse.
+            pilot.player().stopRiding();
+            level.getBlockState(first)
+                    .useWithoutItem(
+                            level,
+                            other.player(),
+                            new BlockHitResult(Vec3.atCenterOf(first), Direction.UP, first, false));
+            expect(helper, fuses(other) == 1, "anyone may take a box left behind, got %s", fuses(other));
+            expect(helper, !level.getBlockState(first).is(FuseBox.BLOCK), "and the box is gone");
+            expect(helper, !FuseFinds.isDue(server(helper), SECOND), "the fuse has turned up");
+
+            // Turned up: no more boxes, and one left over is empty.
+            pilot.player().getInventory().clearContent();
+            expect(helper, pilot.player().startRiding(pod), "the pilot mounts again");
+            FuseBox.bored(pod, places);
+            expect(helper, boxes(level, x, floor - 4) == 0, "no box once the fuse has turned up");
+            level.setBlockAndUpdate(first, FuseBox.BLOCK.defaultBlockState().setValue(FuseBox.BUILDING, SECOND));
+            FuseBox.bored(pod, places);
+            expect(helper, fuses(pilot) == 0, "a box left over is empty");
+            expect(helper, boxes(level, x, floor - 4) == 0, "and goes");
+        } finally {
+            pod.discard();
+        }
+    }
+
+    private static MinecraftServer server(GameTestHelper helper) {
+        return helper.getLevel().getServer();
+    }
+
+    private static int fuses(MockPlayer mock) {
+        return mock.player().getInventory().countItem(SECOND.fuse());
+    }
+
+    private static void drillDown(GameTestHelper helper, int x, String name, ItemStack held) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int deepTop = TestLayers.zoneSpan(CampaignBands.ofLayer(1), 2).high();
+        int floor = deepTop + 1 + ABOVE;
+        RoomCarver.carve(level, x - 4, x + 3, deepTop - 8, floor - 1, Z - 4, Z + 4, Blocks.STONE);
+        RoomCarver.carve(level, x - 4, x + 3, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
+        boolean fresh = held.isEmpty();
+        MockPlayer pilot = MockPlayers.join(helper, name);
+        Vec3 at = new Vec3(x, floor, Z + 1);
+        pilot.teleportTo(level, at, 0f, 0f);
+        PodEntity[] pods = new PodEntity[1];
+        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> {
+            // Tests of earlier batches bore the Deep Claim too, and may have turned the fuse up.
+            FuseFinds.get(helper.getLevel().getServer()).forget(Building.BRICKWORKS);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(at);
+            level.addFreshEntity(pod);
+            if (!held.isEmpty()) {
+                pilot.player().getInventory().add(held);
+            }
+            if (!pilot.player().startRiding(pod)) {
+                throw failure(helper, "the pilot could not mount the pod");
+            }
+            pilot.setInput(SPRINT);
+            pods[0] = pod;
+        });
+        boolean[] boxSeen = {false};
+        TestTicks.each(helper, () -> {
+            PodEntity pod = pods[0];
+            if (pod == null) {
+                return;
+            }
+            boolean box = boxes(level, x, deepTop - 8) > 0;
+            boxSeen[0] |= box;
+            boolean fuse = pilot.player().getInventory().contains(stack -> stack.is(Building.BRICKWORKS.fuse()));
+            if (fresh && box && pod.getY() > deepTop + 1.5) {
+                throw failure(helper, "a box above the Deep Claim, pod at %s", pod.position());
+            }
+            // The floor of the pod's bore: BY_ROW rows into the Deep Claim.
+            if (pod.onGround() && pod.getY() <= deepTop + 1 - BY_ROW - 1 + 0.1) {
+                if (fresh && !(fuse && boxSeen[0])) {
+                    throw failure(helper, "rows %s in: box seen %s, fuse in the pack %s", BY_ROW, boxSeen[0], fuse);
+                }
+                if (!fresh && boxSeen[0]) {
+                    throw failure(helper, "a pilot who has the fuse was shown a box");
+                }
+                pod.discard();
+                helper.succeed();
+            }
+        });
+    }
+
+    private static BlockPos box(GameTestHelper helper, ServerLevel level, int x, int floor) {
+        for (BlockPos pos : BlockPos.betweenClosed(x - 4, floor - 4, Z - 4, x + 4, floor + 8, Z + 4)) {
+            if (level.getBlockState(pos).is(FuseBox.BLOCK)) {
+                return pos.immutable();
+            }
+        }
+        throw failure(helper, "no box was uncovered");
+    }
+
+    /** The boxes round the column {@code x}, from {@code low} up twenty rows. */
+    private static int boxes(ServerLevel level, int x, int low) {
+        int found = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(x - 4, low, Z - 4, x + 4, low + 20, Z + 4)) {
+            if (level.getBlockState(pos).is(FuseBox.BLOCK)) {
+                found++;
+            }
+        }
+        return found;
+    }
+}

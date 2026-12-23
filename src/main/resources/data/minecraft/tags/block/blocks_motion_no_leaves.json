@@ -97,7 +97,7 @@
     "deepcharter:breaker",
     "deepcharter:shutter",
     "deepcharter:fuse_rack",
-    "deepcharter:brickworks_fuse_box",
+    "deepcharter:fuse_box",
     "deepcharter:lume_band"
   ]
 }

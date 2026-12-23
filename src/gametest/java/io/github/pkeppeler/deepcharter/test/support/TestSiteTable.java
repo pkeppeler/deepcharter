@@ -430,8 +430,9 @@ final class TestSiteTable {
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
         row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
 
-        claim("BrickworksFuseBoxTest", 1, 9795, 9804, 3395, 3405);
-        claim("BrickworksFuseBoxTest", 1, 9859, 9868, 3395, 3405);
+        claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
+        claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
+        claim("FuseBoxTest", 2, 9925, 9935, 3395, 3405);
         claim("BrickworksScenario", 1, 9895, 9904, 3395, 3405);
         claim("PodDrillTest", 0, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", 0, 3187, 3198, 2995, 3005);
@@ -720,6 +721,7 @@ final class TestSiteTable {
         exempt("CampaignAtmosphereTest", spawn);
         exempt("CampaignContentTest", spawn);
         // Bores campaign_sample's dig yard in a batch of its own and puts the blocks back (#2230).
+        exempt("FuseFindsTest", "waits on its own test box's chunk and changes no block");
         exempt("FirstDiveTest", "a batch of its own, which restores the pad's columns it bores");
         exempt("ColonyInteriorLightTest", spawn);
         exempt("ColonyPhonographTest", spawn);

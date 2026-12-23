@@ -20,7 +20,7 @@ public final class PodInit {
         PodCollisions.init();
         PodCues.init();
         PodDrill.init();
-        BrickworksFuseBox.init();
+        FuseBox.init();
         PodCargo.init();
         PodMenu.init();
         PodDump.init();

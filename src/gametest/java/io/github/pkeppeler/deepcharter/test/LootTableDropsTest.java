@@ -78,7 +78,6 @@ public class LootTableDropsTest {
             Map.entry("regolith_packed", "regolith_packed"),
             Map.entry("regolith_rock", "regolith_rock"),
             Map.entry("silverium_ore", "silverium"),
-            Map.entry("brickworks_fuse_box", "brickworks_fuse"),
             Map.entry("slag_brick", "slag_brick"),
             Map.entry("stalk_planks", "stalk_planks"),
             Map.entry("packed_shale", "packed_shale"),

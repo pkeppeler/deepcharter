@@ -25,6 +25,8 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
  *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
  *       flame burning down
+ *   <li>a fuse tin turning up in the dig, {@code fuse.find}: the file of {@code find_set.place}, with its own
+ *       subtitle (#2193)
  * </ul>
  */
 public enum DeepSound {
@@ -180,7 +182,8 @@ public enum DeepSound {
     LIGHT_OUT("light.out"),
     LIGHT_FIZZLE("light.fizzle"),
     FIND_SET_PLACE("find_set.place"),
-    FIND_SET_COMPLETE("find_set.complete");
+    FIND_SET_COMPLETE("find_set.complete"),
+    FUSE_FIND("fuse.find");
 
     private final SoundEvent event;
 

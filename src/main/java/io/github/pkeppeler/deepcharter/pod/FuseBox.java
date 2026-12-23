@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Building;
-import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -25,30 +26,33 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where the Brickworks' fuse is found (#2206, ADR 0215): the claim's fuse box, lit, in the rock of the Deep Claim,
- * where lava starts. Worldgen cannot place it, because a pod bores wherever its pilot likes, so the drill uncovers
- * it: while the Brickworks is shut, a pod that bores down into the Deep Claim, piloted by someone with no such
- * fuse, gets a box in the wall of its own bore, on the side it faces. The next slab it bores fetches the fuse into
- * the pilot's pack, so a pilot who only holds the drill has it one slab later. A box drilled or used also gives
- * it. There is no saved state: a pilot who has lost the fuse is shown another box by the next slab, and the
- * upgrade terminal sells one.
+ * The claim's fuse box (#2206, ADR 0215): what a {@link FuseFinds.Where.Dig} find looks like to a pod. Worldgen cannot
+ * place a fixed one, because a pod bores wherever its pilot likes, so the drill uncovers it: a pod that bores down in a
+ * building's zone while its fuse {@link FuseFinds#isDue is due}, piloted by someone with no such fuse, gets a lit box in
+ * the wall of its own bore, at the pilot's eye row, on the side it faces. The next slab it bores fetches the fuse into
+ * the pilot's pack, so a pilot who only holds the drill has it one slab later. A box drilled or used also gives it.
+ *
+ * <p>The fuse turns up only when it reaches a pack, so a box left behind (the pilot stops, dies or logs off) loses
+ * nothing: anyone may use it, and the next slab bored in the zone uncovers another. A box whose fuse has turned up since
+ * is empty.
  */
-public final class BrickworksFuseBox {
-    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "brickworks_fuse_box");
+public final class FuseBox {
+    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuse_box");
 
-    /** The layer whose bottom zone, where lava starts, holds the box. */
-    private static final int LAYER = 1;
+    /** Whose fuse a box holds. */
+    public static final EnumProperty<Building> BUILDING = EnumProperty.create("building", Building.class);
 
     private static final int LIGHT = 11;
 
@@ -63,19 +67,22 @@ public final class BrickworksFuseBox {
                         .setId(key)
                         .strength(1.5F, 6.0F)
                         .lightLevel(state -> LIGHT)
-                        .sound(SoundType.METAL)));
+                        .sound(SoundType.METAL)
+                        // A broken box drops nothing: the fuse it did not give is still due.
+                        .noLootTable()));
     }
 
-    private BrickworksFuseBox() {}
+    private FuseBox() {}
 
     static void init() {
-        PodEvents.BORED.register(BrickworksFuseBox::onBored);
+        PodEvents.BORED.register(pod -> bored(pod, FuseFinds::where));
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
                 state.is(BLOCK) ? Optional.of(Component.translatable("hint.deepcharter.take_fuse")) : Optional.empty());
     }
 
-    /** After a slab is bored: fetch a box beside the bore, or else uncover one if this pilot needs the fuse. */
-    private static void onBored(PodEntity pod) {
+    /** After a slab is bored: fetch a box beside the bore, or else uncover one if this pilot is due a fuse here. */
+    // test-seam: FuseBoxTest gives a second building a place of its own
+    public static void bored(PodEntity pod, Function<Building, Optional<FuseFinds.Where>> places) {
         if (!(pod.level() instanceof ServerLevel level)
                 || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
             return;
@@ -87,18 +94,13 @@ public final class BrickworksFuseBox {
         if (beside.isPresent()) {
             // A pilot whose pack is full keeps the box in the wall, and gets no second one.
             take(pilot, level, beside.get());
-        } else if (pod.drillDirection() == Direction.DOWN && needs(level, pilot, row)) {
-            uncover(level, pod, pilot, foot, row);
+        } else if (pod.drillDirection() == Direction.DOWN) {
+            Zones.of(level, row)
+                    .flatMap(zone -> FuseFinds.due(
+                            level.getServer(), new FuseFinds.Where.Dig(zone.layer(), zone.index()), places))
+                    .filter(building -> !pilot.getInventory().contains(stack -> stack.is(building.fuse())))
+                    .ifPresent(building -> uncover(level, pod, pilot, foot, row, building));
         }
-    }
-
-    private static boolean needs(ServerLevel level, ServerPlayer pilot, int row) {
-        return Zones.of(level, row)
-                        .filter(zone -> zone.layer() == LAYER && zone.index() == Zones.count(LAYER) - 1)
-                        .isPresent()
-                && Buildings.isReadable(level.getServer())
-                && !Buildings.isAwake(level.getServer(), Building.BRICKWORKS)
-                && !pilot.getInventory().contains(stack -> stack.is(Building.BRICKWORKS.fuse()));
     }
 
     /** A box in the walls round the bore, from the row just cut up to the pod's own. */
@@ -115,7 +117,8 @@ public final class BrickworksFuseBox {
     }
 
     /** Puts a box in the first rock cell of the wall, trying the side the pod faces first. */
-    private static void uncover(ServerLevel level, PodEntity pod, ServerPlayer pilot, PodFootprint foot, int row) {
+    private static void uncover(
+            ServerLevel level, PodEntity pod, ServerPlayer pilot, PodFootprint foot, int row, Building building) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Direction facing = PodSteering.nearestCardinal(pod);
         Direction side = facing;
@@ -123,9 +126,10 @@ public final class BrickworksFuseBox {
             // The row over the one just cut: at the pilot's eye once the pod has settled.
             for (BlockPos pos : wall(foot, row + 1, side)) {
                 if (blocks.canChange(pos) && blocks.getBlockState(pos).is(SlagBrick.WASTE_ROCK)) {
-                    level.setBlockAndUpdate(pos, BLOCK.defaultBlockState());
+                    level.setBlockAndUpdate(pos, BLOCK.defaultBlockState().setValue(BUILDING, building));
                     SoundPackets.playTo(pilot, DeepSound.UI_CONFIRM);
-                    pilot.sendSystemMessage(Component.translatable("deepcharter.pod.fuse_box.uncovered"));
+                    pilot.sendSystemMessage(
+                            Component.translatable("deepcharter.pod.fuse_box.uncovered", building.title()));
                     return;
                 }
             }
@@ -148,20 +152,21 @@ public final class BrickworksFuseBox {
     }
 
     /**
-     * The fuse of the box at {@code pos} into {@code player}'s pack, and rock back where the box was, so the wall
-     * is whole. False, leaving the box, when the pack has no room.
+     * The fuse of the box at {@code pos} into {@code player}'s pack, and rock back where the box was, so the wall is
+     * whole. An empty box goes the same way and gives nothing. False, leaving the box, when the pack has no room.
      */
     static boolean take(@Nullable ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (player == null) {
             return false;
         }
-        if (!player.getInventory().add(new ItemStack(Building.BRICKWORKS.fuse()))) {
+        Building building = level.getBlockState(pos).getValue(BUILDING);
+        if (!FuseFinds.isDue(level.getServer(), building)) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
+        } else if (!FuseFinds.collect(player, building)) {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.no_room"));
             return false;
         }
         level.setBlockAndUpdate(pos, rockBy(level, pos));
-        SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
-        player.sendSystemMessage(Component.translatable("deepcharter.pod.fuse_box.taken"));
         return true;
     }
 
@@ -180,6 +185,11 @@ public final class BrickworksFuseBox {
     private static final class Box extends Block {
         Box(Properties properties) {
             super(properties);
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            builder.add(BUILDING);
         }
 
         @Override

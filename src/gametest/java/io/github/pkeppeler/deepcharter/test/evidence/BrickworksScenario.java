@@ -8,7 +8,7 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.pod.BrickworksFuseBox;
+import io.github.pkeppeler.deepcharter.pod.FuseBox;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -204,7 +204,7 @@ public class BrickworksScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
             TestEntities.require(one, pod[0], PodEntity.class).discard();
-            one.setBlockAndUpdate(box[0], BrickworksFuseBox.BLOCK.defaultBlockState());
+            one.setBlockAndUpdate(box[0], FuseBox.BLOCK.defaultBlockState());
             player.setGameMode(GameType.SPECTATOR);
             Vec3 eye = new Vec3(box[0].getX() + 0.6, box[0].getY() + 2.2, box[0].getZ() + 2.4);
             Aim aim = Aim.from(eye, Vec3.atCenterOf(box[0]));
@@ -227,7 +227,7 @@ public class BrickworksScenario extends EvidenceScenario {
     private static @Nullable BlockPos findBox(MinecraftServer server, int deepTop, int floor) {
         ServerLevel one = TestLayers.level(server, 1);
         for (BlockPos pos : BlockPos.betweenClosed(X - 4, deepTop - 8, Z - 4, X + 3, floor, Z + 4)) {
-            if (one.getBlockState(pos).is(BrickworksFuseBox.BLOCK)) {
+            if (one.getBlockState(pos).is(FuseBox.BLOCK)) {
                 return pos.immutable();
             }
         }

@@ -59,6 +59,7 @@ public class SoundEventsTest {
             "continuity.lamp_out",
             "light.out",
             "light.fizzle",
+            "fuse.find",
             "creature.tally_click",
             "creature.tally_clamp",
             "creature.tally_break",
@@ -204,7 +205,7 @@ public class SoundEventsTest {
      * and the lamps coming on (#2198, {@code town.*}).
      * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
      * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
-     * no lamp that burns down and no fuse.
+     * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -221,7 +222,8 @@ public class SoundEventsTest {
                 || path.equals("fuel.return_chime")
                 || path.startsWith("continuity.")
                 || path.startsWith("find_set.")
-                || path.startsWith("light.");
+                || path.startsWith("light.")
+                || path.startsWith("fuse.");
     }
 
     /**
