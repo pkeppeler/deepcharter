@@ -122,8 +122,9 @@ case "$method $path" in
     # unreadable compare. STUB_FIXTURE_COMPARE is a whole answer, read by the gate's own --jq.
     [[ ${STUB_COMPARE_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     if [[ -n ${STUB_FIXTURE_COMPARE-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMPARE" "$jq"; exit; fi
-    echo "${STUB_COMPARE-ahead}"
-    [[ -z ${STUB_COMPARE_FILES:-} ]] || printf '%s\n' $STUB_COMPARE_FILES ;;
+    # shellcheck disable=SC2086 # the list is split on purpose
+    gh_fixture_jq <(command jq -n --arg status "${STUB_COMPARE-ahead}" \
+      '{status: $status, files: [$ARGS.positional[] | {filename: .}]}' --args ${STUB_COMPARE_FILES-}) "$jq" ;;
   "GET "*/pulls/*)
     [[ ${STUB_VIEW_FAIL-0} == 1 ]] && exit 1
     if [[ -n ${STUB_FIXTURE_PR-} ]]; then gh_fixture_jq "$STUB_FIXTURE_PR" "$jq"; exit; fi
@@ -1436,6 +1437,14 @@ for who in mark merge preflight; do
   printf '{"status":"ahead","files":[{"filename":"%s","previous_filename":"%s"}]}' "$piece" "$other" >"$work/compare.json"
   cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_FIXTURE_COMPARE="$work/compare.json"
   cp_refused "$who: a later move of a structure file into the colony's folder voids the measurement" "the worldgen path $other changed after it"
+  for n in 299 300; do
+    cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="$(seq -s ' ' "$n")"
+    if [[ $n == 299 ]]; then
+      cp_allowed "$who: $n files after the measurement are all read"
+    else
+      cp_refused "$who: a full compare list of $n files is refused" "too many files since it to verify"
+    fi
+  done
 done
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"

@@ -5,7 +5,7 @@
 # dimension or anything a chunk runs while it generates, and every class a listed Java path calls: test_cost_paths.py
 # fails a direct callee that is neither listed here nor in tools/cost-callees-exempt.txt with why it costs no chunk.
 # A `!<glob>` line takes its paths off the list, whatever its place in the file. It may only name a structure folder of one
-# namespace, and test_cost_paths.py fails when worldgen data or a cost path's Java can reach a file in that folder.
+# namespace, and test_cost_paths.py fails when worldgen data, a cost path's Java or an exempt callee can reach a file in that folder.
 src/main/resources/data/*/worldgen/*
 src/main/resources/data/*/dimension/*
 src/main/resources/data/*/dimension_type/*

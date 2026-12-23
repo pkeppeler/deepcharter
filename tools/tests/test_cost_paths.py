@@ -13,7 +13,7 @@ placer, carver or value provider) and is no cost path: those are what the game c
 names.
 
 A `!` glob takes a structure folder off the list because no chunk places its files (#2248). The rule fails when that
-stops being so: a JSON cost path names one of those files, or a cost path's Java is, or calls, a class that loads one (a
+stops being so: a JSON cost path names one of those files, or a cost path or an exempt callee is, or calls, a loader (a
 class that names one in a string literal, and each class that calls such a class). It looks one call far: the whole call
 graph reaches nearly every class through the entrypoint.
 
@@ -204,13 +204,22 @@ def exclusion_violations(root: Path, patterns: list[str], known: dict[str, str])
                         f"{path} names {text}, which {COST_PATHS} exempts as a piece no chunk places: drop the exemption"
                     )
     loaders = piece_loaders(root, known, pieces)
-    for path in sorted(known.values()):
-        if is_cost_path(path, patterns):
-            for loader in sorted(loaders & (callees(path, root, known) | {path})):
-                problems.append(
-                    f"{path} is or calls {loader}, which loads a piece {COST_PATHS} exempts as one no chunk places: drop"
-                    " the exemption"
-                )
+    # The exempt callees too: generation reaches them, so one that calls a loader places a piece from a chunk.
+    reached = {path for path in known.values() if is_cost_path(path, patterns)} | exemptions(root)[0].keys()
+    for path in sorted(reached & set(known.values())):
+        hit = sorted(loaders & callees(path, root, known))
+        if path in loaders:
+            found = f"{path} names a piece that {COST_PATHS} exempts, or calls a class that does"
+        elif hit:
+            found = (
+                f"{path} calls {', '.join(hit)}, which names a piece that {COST_PATHS} exempts or calls a class that does"
+            )
+        else:
+            continue
+        problems.append(
+            f"{found}: if nothing a chunk reaches places a piece, move what it needs out of that class; otherwise drop"
+            " the exemption"
+        )
     return problems
 
 
@@ -239,6 +248,18 @@ def violations(root: Path) -> list[str]:
     return problems + exclusion_violations(root, patterns, known)
 
 
+def bash_answers(root: Path, paths: list[str]) -> list[bool]:
+    """What the merge gate's `is_cost_path` says of each path, in the tree at `root`."""
+    script = 'source "$1"; shift; for p; do if is_cost_path "$p"; then echo 1; else echo 0; fi; done'
+    out = subprocess.run(
+        ["bash", "-c", script, "bash", str(root / "tools/lib/cost-paths.sh"), *paths],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    return [answer == "1" for answer in out]
+
+
 class CostPathsTest(unittest.TestCase):
     def test_every_callee_of_a_worldgen_path_is_a_cost_path_or_exempt(self) -> None:
         self.assertEqual(violations(ROOT), [])
@@ -254,7 +275,6 @@ class CostPathsTest(unittest.TestCase):
         layer = f"{JAVA}/io/github/pkeppeler/deepcharter/layer"
         for name in ("BreachService", "CaveIns", "Overgrowth", "GrainedCrustBlock", "OvergrowthVeneerBlock"):
             self.assertFalse(is_cost_path(f"{layer}/{name}.java", patterns), name)
-
 
     def test_only_the_colonys_pieces_owe_nothing(self) -> None:
         patterns = globs(ROOT)
@@ -286,15 +306,8 @@ class CostPathsTest(unittest.TestCase):
             f"{PKG}/layer/Zones.java",
             "README.md",
         ]
-        script = 'source "$1"; shift; for p; do if is_cost_path "$p"; then echo 1; else echo 0; fi; done'
-        out = subprocess.run(
-            ["bash", "-c", script, "bash", str(ROOT / "tools/lib/cost-paths.sh"), *paths],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.split()
         patterns = globs(ROOT)
-        self.assertEqual(out, [str(int(is_cost_path(path, patterns))) for path in paths])
+        self.assertEqual(bash_answers(ROOT, paths), [is_cost_path(path, patterns) for path in paths])
 
 
 PKG = "src/main/java/io/github/pkeppeler/deepcharter"
@@ -451,9 +464,36 @@ class FixtureTest(unittest.TestCase):
             'String s = "town/" + name;',
         ):
             root = self.tree({**files, gen: self.java("layer", "Gen", body)}, cost)
-            self.assertTrue(any("which loads a piece" in line for line in violations(root)), body)
+            self.assertTrue(any("class that does" in line for line in violations(root)), body)
         quiet = self.java("layer", "Gen", '/** "town/gate" */ String s = "town/layout.json";')
         self.assertEqual(violations(self.tree({**files, gen: quiet}, cost)), [])
+
+    def test_an_exempt_callee_that_calls_a_loader_fails_and_a_loader_is_not_said_to_call_itself(self) -> None:
+        colony = f"{PKG}/colony"
+        files = {
+            self.PIECE: "",
+            f"{colony}/Layout.java": self.java("colony", "Layout", 'static final String P = "town/gate";'),
+            f"{colony}/Builder.java": self.java("colony", "Builder", "static Object build() { return Layout.P; }"),
+            f"{colony}/Site.java": self.java("colony", "Site", "static void load() { Builder.build(); }"),
+            f"{PKG}/layer/Gen.java": self.java(
+                "layer", "Gen", "void f() { io.github.pkeppeler.deepcharter.colony.Site.load(); }"
+            ),
+        }
+        cost = [*self.PIECES, f"{PKG}/layer/Gen.java"]
+        found = violations(self.tree(files, cost, [f"{colony}/Site.java  reads saved data only"]))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(f"{colony}/Site.java calls {colony}/Builder.java", found[0])
+        self.assertIn("move what it needs out of that class; otherwise drop the exemption", found[0])
+        own = violations(self.tree(files, [*cost, f"{colony}/Builder.java"], [f"{colony}/Layout.java  holds names only"]))
+        self.assertTrue(any(line.startswith(f"{colony}/Builder.java names a piece") for line in own), own)
+        self.assertFalse(any(f"{colony}/Builder.java calls {colony}/Builder.java" in line for line in own), own)
+
+    def test_both_readers_keep_a_last_glob_with_no_newline(self) -> None:
+        root = self.tree({"tools/lib/cost-paths.sh": (ROOT / "tools/lib/cost-paths.sh").read_text(encoding="utf-8")}, [])
+        (root / COST_PATHS).write_text("src/a/*\n!src/a/b", encoding="utf-8")
+        self.assertEqual(bash_answers(root, ["src/a/c", "src/a/b"]), [True, False])
+        (root / COST_PATHS).write_text("src/a/*", encoding="utf-8")
+        self.assertEqual(bash_answers(root, ["src/a/c"]), [is_cost_path("src/a/c", globs(root))])
 
     def test_an_exclusion_wider_than_one_namespaces_structure_folder_fails(self) -> None:
         for line in (f"!{DATA}/*/structure/town/*", f"!{DATA}/deepcharter/worldgen/*", f"!{PKG}/layer/*"):

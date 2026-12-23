@@ -5,7 +5,8 @@
 is_cost_path() {
   local glob listed=1
   [[ -n $1 ]] || return 1
-  while IFS= read -r glob; do
+  # The `||` keeps a last line with no newline, which `read` would drop.
+  while IFS= read -r glob || [[ -n $glob ]]; do
     [[ -n ${glob//[[:space:]]/} && $glob != \#* ]] || continue
     if [[ $glob == '!'* ]]; then
       # shellcheck disable=SC2053 # the glob is the rule

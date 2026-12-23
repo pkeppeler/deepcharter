@@ -192,16 +192,19 @@ check_cost_pair() {
   [[ -n $measured ]] \
     || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
-  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
+  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
   [[ -n $status ]] \
     || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
   [[ $status == identical || $status == ahead ]] \
     || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
+  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change.
+  [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
+    || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"
   while IFS= read -r path; do
     ! is_cost_path "$path" \
       || refuse "has a 'Cost pair ($measured)' line, but the worldgen path $path changed after it: run tools/cost-pair.sh again at the head and update the line"
-  done < <(tail -n +2 <<<"$answer")
+  done < <(tail -n +3 <<<"$answer")
 }
 
 # All the body and label checks, for a caller that does not need them interleaved with others
