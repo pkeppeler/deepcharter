@@ -1,10 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
@@ -18,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -34,6 +37,7 @@ public class DryMoleTowScenario extends EvidenceScenario {
     private static final int OVER_THE_TOP = 10;
     private static final int OVER_THE_BAY = 3;
     private static final double BESIDE = 4;
+    private static final float CHASE_PITCH = 55f;
 
     @Override
     protected String name() {
@@ -50,6 +54,13 @@ public class DryMoleTowScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
             singleplayer.getServer().computeOnServer(RescueTugScenario::setUp);
+            // The rock in the sky is unlit, and the pods must show.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getCommands()
+                            .performPrefixedCommand(
+                                    server.createCommandSourceStack(),
+                                    "effect give @a minecraft:night_vision infinite 0 true"));
             context.waitTicks(40);
             Vec3 bay = singleplayer
                     .getServer()
@@ -59,6 +70,17 @@ public class DryMoleTowScenario extends EvidenceScenario {
             int floor = RescueTugScenario.FLOOR_Y;
             UUID[] ids = singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
+                // The lid the other scenario's tug drops through: this one only climbs.
+                int lid = floor + RescueTugScenario.ROCK_HEIGHT;
+                TowStage.fill(
+                        level,
+                        rock.getX() + 1,
+                        rock.getX() + 2,
+                        lid,
+                        lid,
+                        rock.getZ() + 1,
+                        rock.getZ() + 2,
+                        Blocks.AIR);
                 PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
                 tug.setPos(rock.getX() + 2.0, floor, rock.getZ() + 2.0);
                 tug.setYRot(-90f);
@@ -80,6 +102,7 @@ public class DryMoleTowScenario extends EvidenceScenario {
                     tunnel.add(0, 1.62, 0),
                     new Vec3(rock.getX() + 5.0, floor + 1, rock.getZ() + 2.0));
             ClientWait.arrived(context, singleplayer.getServer());
+            quiet(context);
             still(context, "a-dry-mole-at-the-foot-of-the-shaft");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -90,6 +113,7 @@ public class DryMoleTowScenario extends EvidenceScenario {
                     throw new AssertionError("the tug did not hook the dry Mole");
                 }
             });
+            quiet(context);
             still(context, "the-dry-mole-hooked");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -99,12 +123,16 @@ public class DryMoleTowScenario extends EvidenceScenario {
                 }
             });
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            quiet(context);
             hold(context);
             context.getInput().holdKey(options -> options.keyJump);
             double out = floor + RescueTugScenario.ROCK_HEIGHT + OVER_THE_TOP;
+            // Down the line at the Mole, which hangs below the tug.
+            context.runOnClient(client -> ClientSession.player(client).setXRot(CHASE_PITCH));
             boolean climbed = false;
             for (int ticks = 0; ticks < MAX_CLIMB_TICKS && !climbed; ticks += TICKS_PER_FRAME) {
                 context.waitTicks(TICKS_PER_FRAME);
+                quiet(context);
                 frame(context);
                 climbed = singleplayer
                                 .getServer()
@@ -116,6 +144,7 @@ public class DryMoleTowScenario extends EvidenceScenario {
             if (!climbed) {
                 throw new AssertionError("the tug did not climb out of the shaft in " + MAX_CLIMB_TICKS + " ticks");
             }
+            quiet(context);
             screenshot(context, "climbing-out-with-the-dry-mole");
             singleplayer.getServer().runOnServer(server -> {
                 RescueTugScenario.pod(server, tugId).setPos(bay.add(0, OVER_THE_BAY, 0));
@@ -126,6 +155,7 @@ public class DryMoleTowScenario extends EvidenceScenario {
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
+            quiet(context);
             screenshot(context, "docked-with-the-dry-mole");
             Vec3 moleAt = singleplayer
                     .getServer()
@@ -134,8 +164,17 @@ public class DryMoleTowScenario extends EvidenceScenario {
             Vec3 near = moleAt.add(BESIDE, 0, BESIDE);
             teleportLooking(singleplayer, near, near.add(0, 1.62, 0), moleAt.add(0, 1, 0));
             context.waitTicks(20);
+            quiet(context);
             still(context, "the-dry-mole-in-the-bay");
         }
+    }
+
+    /** Clears the story boxes, which would cover what the shot is about. */
+    private static void quiet(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.hud.getChat().clearMessages(false);
+        });
     }
 
     private void hold(ClientGameTestContext context) {
