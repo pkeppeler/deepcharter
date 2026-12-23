@@ -142,7 +142,7 @@ final class RoadArrival {
         }
     }
 
-    /** Whether the Mole of {@code player} stands in the hangar, or will be put there; an unloaded one is not said to. */
+    /** Whether the Mole of {@code player} is, or will be put, in the hangar; an unloaded one is not said to be. */
     private static boolean moleInTheHangar(MinecraftServer server, ServerPlayer player) {
         Optional<HangarData> data = HangarData.readable(server);
         if (data.isEmpty()) {
