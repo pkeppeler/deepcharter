@@ -255,8 +255,9 @@ public record Dive(
 
     /**
      * What one ware brings: the terminal's price where the dive ends, or for an ore of a repeatable work order its
-     * share of the reward, when that is more. Such an order repeats without end and pays in full at an outpost too. (A) The
-     * Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns up.
+     * share of the reward, when that is more. Such an order repeats without end and pays in full at an outpost too. (A)
+     * The Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns
+     * up.
      */
     private static double price(Ware ware, int layer, double sale) {
         double best = ware.value() * sale;

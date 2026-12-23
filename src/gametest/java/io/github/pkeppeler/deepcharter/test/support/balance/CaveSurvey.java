@@ -134,8 +134,8 @@ public final class CaveSurvey {
 
     /**
      * How far luck with gold seams spreads one player's Mole, over {@code charters} seeded charters that draw their
-     * caves from the ones flown here: a sentence for each fact. It is the one thing the averages cannot show, and needs the
-     * caves themselves, so it is told here and not in the snapshot.
+     * caves from the ones flown here: a sentence for each fact. It is the one thing the averages cannot show, and needs
+     * the caves themselves, so it is told here and not in the snapshot.
      */
     public List<String> luck(int charters) {
         Map<String, List<CaveWalk.Cave>> caves = new HashMap<>();
