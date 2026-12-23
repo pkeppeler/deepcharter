@@ -9,5 +9,6 @@ public final class MarketInit {
 
     public static void init() {
         MarketRegistry.register();
+        BrickworksNotice.init();
     }
 }

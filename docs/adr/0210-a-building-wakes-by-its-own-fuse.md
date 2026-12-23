@@ -26,3 +26,19 @@ Issue [#2205](https://github.com/pkeppeler/deepcharter/issues/2205), part of the
 
 - The Pay Office's note (N02) is behind the shutter until the building wakes.
 - A crew in a new world buys explosives only after it buys the fuse. #2204 gives the fuse a source in the dig, and the door line changes with it.
+
+## What a building needs
+
+`BuildingTest.everyBuildingHasAllItsParts` walks `Building.values()` and fails on a missing one.
+
+- A constant in `Building` (fuse price, `openBefore`) and its case in `terminal()`.
+- A site in `tools/colony/town.py` (`SITES`): breaker, facing, doorway, terminal cell when it has a terminal. Its piece holds the shutter in the doorway, and at least one of its lights is tagged with it.
+- Lang: `building.deepcharter.<id>`, `item.deepcharter.<id>_fuse`, `deepcharter.spec.item.<id>_fuse`, `message.deepcharter.building.<id>.shut`, `.woke` and `.found`, `message.deepcharter.fuse.not_yet.<id>`, `screen.deepcharter.upgrade.fuse.where.<id>`, `screen.deepcharter.upgrade.about.fuse.<id>`.
+- The fuse's item model, `items/<id>_fuse.json`, and its line in `shipped-item-ids.txt`.
+- Where its fuse turns up (`FuseFinds.where`), or its layer in `FuseSale.layerOf`.
+
+A service a building adds to another building's terminal (#2206 and #2207 on the ore processor) checks `Buildings.isAwake` on the server itself: `Terminals` refuses only a terminal that stands inside a shut building.
+
+## When a fuse is sold
+
+A replacement is for sale once the fuse has turned up, or once the charter has gone past the layer it turns up in. A world without that layer sells it from its last layer on. A fuse in the last layer is sold only once it has turned up.

@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestRegions;
 import io.github.pkeppeler.deepcharter.test.support.TourShots;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.io.IOException;
 import java.io.InputStream;
@@ -972,8 +973,7 @@ public class ColonyPlacementTest {
      */
     private static void withTheShuttersUp(GameTestHelper helper, Runnable check) {
         MinecraftServer server = server(helper);
-        BuildingPower woken = new BuildingPower();
-        woken.meet(true);
+        BuildingPower woken = TownPowers.everyBuildingAwake();
         TownLights.draw(server, TownPower.get(server), woken);
         try {
             check.run();

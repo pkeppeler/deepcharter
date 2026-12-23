@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -103,6 +104,19 @@ public final class TransmissionTriggers {
                         .forEach(transmission -> Transmissions.fire(server, charter.id(), transmission.id())));
     }
 
+    /* Rows at the top of a zone in which its transmissions wait, while the zone's fuse is still in the rock. */
+    private static final int FUSE_ROWS = 6;
+
+    /*
+     * True while the member at row y may be looking at a fuse box (#2206): a message over the screen would cover it.
+     * The fuse in a pack, or a few rows further down, ends the wait.
+     */
+    private static boolean holdForFuse(MinecraftServer server, Zones.Zone zone, Zones.Span span, int y) {
+        return y > span.high() - FUSE_ROWS
+                && FuseFinds.due(server, new FuseFinds.Where.Dig(zone.layer(), zone.index()), FuseFinds::where)
+                        .isPresent();
+    }
+
     /** Fires the transmissions of the zone each charter member stands in, and of its lower half when they are in that. */
     public static void pollZones(MinecraftServer server) {
         if (!Charters.isReadable(server)) {
@@ -117,6 +131,9 @@ public final class TransmissionTriggers {
                         .ifPresent(band -> Zones.of(band.layer(), band.minY(), band.height(), y)
                                 .ifPresent(zone -> {
                                     Zones.Span span = Zones.span(band, zone.index());
+                                    if (holdForFuse(server, zone, span, y)) {
+                                        return;
+                                    }
                                     boolean lowerHalf = y < span.low() + span.size() / 2;
                                     TransmissionCatalog.forZone(zone.layer(), zone.index(), lowerHalf)
                                             .forEach(transmission ->

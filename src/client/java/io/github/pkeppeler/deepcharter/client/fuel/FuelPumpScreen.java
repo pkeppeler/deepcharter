@@ -154,14 +154,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         closeY,
                         buttonWidth,
                         BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.fuel_pump.spare"),
+                        Component.translatable(
+                                "screen.deepcharter.fuel_pump.spare",
+                                Money.format(Consumable.RESERVE_FUEL_TANK.price())),
                         button -> ClientPlayNetworking.send(
                                 new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
-                .about(Component.translatable(
-                        "screen.deepcharter.fuel_pump.spare.about",
-                        Money.format(Consumable.RESERVE_FUEL_TANK.price()),
-                        TerminalWares.about(
-                                TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK)))));
+                .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
         int rowY = closeY - GAP - BUTTON_HEIGHT;
         Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
         int x = contentLeft(MARGIN);

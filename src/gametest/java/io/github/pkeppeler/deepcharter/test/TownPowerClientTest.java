@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TickTimes;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -130,7 +131,7 @@ public class TownPowerClientTest implements FabricClientGameTest {
                     "Town lighting: {} lights over {} ticks; longest server tick {} ms quiet, {} ms lighting",
                     singleplayer
                             .getServer()
-                            .computeOnServer(server -> lights(server).lights().size()),
+                            .computeOnServer(server -> townLights(server).size()),
                     ticks,
                     quiet,
                     lighting);
@@ -166,16 +167,22 @@ public class TownPowerClientTest implements FabricClientGameTest {
                 () -> singleplayer
                         .getServer()
                         .computeOnServer(server -> Colony.placed(server).isPresent()
-                                && dark(server)
-                                        == (lit ? 0 : lights(server).lights().size())),
+                                && dark(server) == (lit ? 0 : townLights(server).size())),
                 () -> singleplayer
                         .getServer()
                         .computeOnServer(server ->
-                                dark(server) + " of " + lights(server).lights().size() + " out"));
+                                dark(server) + " of " + townLights(server).size() + " out"));
     }
 
     private static ColonyLayout.Power lights(MinecraftServer server) {
         return ColonyLayout.read(server).power().orElseThrow();
+    }
+
+    /** The switched blocks the town's own power lights: a building with a fuse of its own keeps its own dark. */
+    private static List<ColonyLayout.Light> townLights(MinecraftServer server) {
+        return lights(server).lights().stream()
+                .filter(light -> light.building().isEmpty())
+                .toList();
     }
 
     /** How many of the town's switched blocks are out. It loads their chunks, so it sees the whole pad. */
@@ -183,7 +190,7 @@ public class TownPowerClientTest implements FabricClientGameTest {
         ServerLevel level = server.overworld();
         BlockPos centre = Colony.placed(server).orElseThrow().center();
         int dark = 0;
-        for (ColonyLayout.Light light : lights(server).lights()) {
+        for (ColonyLayout.Light light : townLights(server)) {
             BlockState state = level.getBlockState(centre.offset(light.at()));
             boolean on = BuiltInRegistries.BLOCK.getValue(light.block()) == Blocks.LIGHT
                     ? state.is(Blocks.LIGHT)

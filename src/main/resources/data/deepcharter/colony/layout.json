@@ -117,7 +117,7 @@
         0,
         -21
       ],
-      "blocks": 177,
+      "blocks": 180,
       "displays": 0
     },
     {
@@ -1321,6 +1321,24 @@
           13
         ],
         "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -16,
+          1,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -16,
+          1,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
       },
       {
         "at": [

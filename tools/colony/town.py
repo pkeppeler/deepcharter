@@ -522,8 +522,8 @@ def bed(part: str):
 
 
 def brickworks(doors: list[Door]) -> Piece:
-    """A kiln house behind the ore processor, on the west street: two furnace hatches, the slag bricks of its last firing
-    and its stack."""
+    """A kiln house behind the ore processor, on the west street: furnace hatches in its front and inside, the slag bricks
+    of its last firing stacked beside it, a lamp over the door and its stack. All of its light waits for its fuse."""
     p = Piece("brickworks")
     walls = parts.cabin(p, -22, -20, -16, -16, 5, {"north": (-19,), "west": (-18,)}, dark("brickworks"))
     east = walls["east"]
@@ -534,6 +534,13 @@ def brickworks(doors: list[Door]) -> Piece:
         p.set(-21, 1, z, state("furnace_hatch", facing="east"))
     p.fill(-19, 1, -19, -18, 1, -19, state("deepcharter:slag_brick"))
     p.set(-18, 2, -19, state("deepcharter:slag_brick"))
+    # The front reads apart from the chapel's: two hatches glow beside the door once the fuse is in, under a lamp, and
+    # the bricks stand on the street.
+    for z in (-19, -17):
+        p.set(-16, 1, z, state("furnace_hatch", facing="east"))
+    p.set(-15, 3, -18, state("wall_lamp", facing="east"))
+    p.fill(-15, 1, -21, -15, 1, -20, state("deepcharter:slag_brick"))
+    p.set(-15, 2, -20, state("deepcharter:slag_brick"))
     parts.stack(p, -20.5, -18.5, 0.8, 11)
     return p
 

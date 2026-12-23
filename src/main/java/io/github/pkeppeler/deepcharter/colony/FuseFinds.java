@@ -86,6 +86,11 @@ public final class FuseFinds extends SavedData {
         return state.versioned(body -> body);
     }
 
+    /** Whether {@code building}'s fuse has turned up in this world. False when the save cannot be read. */
+    public boolean turnedUp(Building building) {
+        return state.isReadable() && state.orThrow().found().contains(building.id());
+    }
+
     /** Records that {@code building}'s fuse has turned up. False, changing nothing, when it had or cannot be saved. */
     private boolean turnUp(Building building) {
         if (!state.isReadable() || state.orThrow().found().contains(building.id())) {
@@ -172,7 +177,7 @@ public final class FuseFinds extends SavedData {
         return Buildings.isReadable(server)
                 && !Buildings.isAwake(server, building)
                 && finds.state.isReadable()
-                && !finds.state.orThrow().found().contains(building.id());
+                && !finds.turnedUp(building);
     }
 
     /**
@@ -212,6 +217,13 @@ public final class FuseFinds extends SavedData {
                         SoundSource.PLAYERS,
                         1.0F,
                         1.0F);
+        finder.level()
+                .getServer()
+                .getPlayerList()
+                .broadcastSystemMessage(
+                        Component.translatable(
+                                "message.deepcharter.fuse.has", finder.getDisplayName(), building.title()),
+                        false);
         finder.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
     }
 }

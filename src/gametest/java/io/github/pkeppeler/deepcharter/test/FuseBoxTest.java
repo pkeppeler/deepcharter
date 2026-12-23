@@ -5,6 +5,10 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterData;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
@@ -20,6 +24,10 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +37,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Input;
@@ -169,6 +178,108 @@ public class FuseBoxTest {
                 .filter(message -> message.getContents() instanceof TranslatableContents contents
                         && contents.getKey().equals("deepcharter.pod.fuse_box.free_a_slot"))
                 .count();
+    }
+
+    /** A drill going sideways in the zone of a fuse that is due uncovers nothing: the box is a down bore's. */
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box_sideways_due")
+    public void aSidewaysBoreInADueZoneUncoversNothing(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int floor = TestLayers.zoneSpan(CampaignBands.ofLayer(1), 2).high() - 6;
+        int x = 10020;
+        RoomCarver.carve(level, x - 4, x + 4, floor - 4, floor - 1, Z - 4, Z + 4, Blocks.STONE);
+        RoomCarver.carve(level, x - 4, x + 4, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
+        RoomCarver.carve(level, x + 1, x + 3, floor, floor + 5, Z - 3, Z + 2, Blocks.STONE);
+        MockPlayer pilot = MockPlayers.join(helper, "fuse-sideways");
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        pilot.teleportTo(level, new Vec3(x, floor, Z), -90f, 0f);
+        PodEntity[] pods = new PodEntity[1];
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, floor, Z), () -> {
+            FuseFinds.get(helper.getLevel().getServer()).forget(Building.BRICKWORKS);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(x, floor, Z);
+            pod.setYRot(-90f);
+            level.addFreshEntity(pod);
+            if (!pilot.player().startRiding(pod)) {
+                throw failure(helper, "the pilot could not mount the pod");
+            }
+            pilot.setInput(FORWARD);
+            pods[0] = pod;
+        });
+        TestTicks.each(helper, () -> {
+            if (pods[0] == null
+                    || !level.getBlockState(new BlockPos(x + 1, floor, Z)).isAir()) {
+                return;
+            }
+            expect(helper, boxes(level, x, floor - 4) == 0, "a sideways bore shows no box");
+            pods[0].discard();
+            helper.succeed();
+        });
+    }
+
+    /** The wares made of brick say the Brickworks is shut, and say nothing once it has power. */
+    @GameTest
+    public void theBrickWaresSayTheyNeedTheBrickworks(GameTestHelper helper) {
+        UpgradeView shut = new UpgradeView(
+                Optional.empty(), false, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), false)));
+        UpgradeView awake = new UpgradeView(Optional.empty(), false, List.of());
+        for (ComponentTrack track : ComponentTrack.values()) {
+            boolean needs = track == ComponentTrack.SPOIL_HOPPER
+                    || track == ComponentTrack.LINER
+                    || track == ComponentTrack.HEAT_SHIELD;
+            expect(
+                    helper,
+                    shut.shutBuildingFor(track).isPresent() == needs,
+                    "%s with the Brickworks shut: %s",
+                    track,
+                    shut.shutBuildingFor(track));
+            expect(helper, awake.shutBuildingFor(track).isEmpty(), "%s with it awake needs nothing", track);
+        }
+        helper.succeed();
+    }
+
+    /** A transmission of the zone waits while the fuse is still in the rock near its top, and comes once it is not. */
+    @GameTest
+    public void theZonesTransmissionWaitsForTheFuse(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int top = TestLayers.zoneSpan(CampaignBands.ofLayer(1), 2).high();
+        MinecraftServer server = helper.getLevel().getServer();
+        Identifier t10 = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t10");
+        MockPlayer mock = MockPlayers.join(helper, "fuse-listener");
+        mock.teleportTo(level, new Vec3(10040, top, Z), 0, 0);
+        WorldData.swap(server)
+                .with(CharterData.TYPE, new CharterData())
+                .with(TransmissionData.TYPE, new TransmissionData())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    expect(
+                            helper,
+                            Charters.found(server, mock.player().getUUID(), "Listeners")
+                                    .isEmpty(),
+                            "founding");
+                    CharterId charter = Charters.charterOfOrThrow(
+                                    server, mock.player().getUUID())
+                            .orElseThrow()
+                            .id();
+                    TransmissionTriggers.pollZones(server);
+                    expect(
+                            helper,
+                            !TransmissionData.get(server)
+                                    .progress(charter)
+                                    .fired()
+                                    .contains(t10),
+                            "held while the fuse is in the rock");
+                    FuseFinds.collect(mock.player(), Building.BRICKWORKS);
+                    TransmissionTriggers.pollZones(server);
+                    expect(
+                            helper,
+                            TransmissionData.get(server)
+                                    .progress(charter)
+                                    .fired()
+                                    .contains(t10),
+                            "sent once the fuse is in a pack");
+                });
+        helper.succeed();
     }
 
     /** A box in the slab a down bore cuts costs no tick and no second pass: the fuse is taken and every cell is air. */

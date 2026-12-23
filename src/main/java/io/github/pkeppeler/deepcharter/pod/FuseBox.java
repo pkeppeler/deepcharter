@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,8 +23,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -52,7 +53,7 @@ import net.minecraft.world.phys.BlockHitResult;
 public final class FuseBox {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuse_box");
 
-    /** Whose fuse a box holds. */
+    /** Whose fuse a box holds, saved by the building's id: a building that is renamed keeps its old id. */
     public static final EnumProperty<Building> BUILDING = EnumProperty.create("building", Building.class);
 
     private static final int LIGHT = 11;
@@ -78,8 +79,11 @@ public final class FuseBox {
 
     static void init() {
         PodEvents.BORED.register(pod -> bored(pod, FuseFinds::where));
-        BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
-                state.is(BLOCK) ? Optional.of(Component.translatable("hint.deepcharter.take_fuse")) : Optional.empty());
+        BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> state.is(BLOCK)
+                ? Optional.of(Component.translatable(
+                        "hint.deepcharter.take_building_fuse",
+                        state.getValue(BUILDING).title()))
+                : Optional.empty());
     }
 
     /** After a slab is bored: fetch a box beside the bore, or else uncover one if this pilot is due a fuse here. */
@@ -109,7 +113,7 @@ public final class FuseBox {
                     .filter(building -> !pilot.getInventory().contains(stack -> stack.is(building.fuse())))
                     .ifPresent(building -> {
                         if (hasSlot(pilot)) {
-                            uncover(level, pod, pilot, foot, row, building);
+                            uncover(level, pod, foot, row, building);
                         } else {
                             tellNoSlot(pilot, building);
                         }
@@ -131,8 +135,7 @@ public final class FuseBox {
     }
 
     /** Puts a box in the first rock cell of the wall, trying the side the pod faces first. */
-    private static void uncover(
-            ServerLevel level, PodEntity pod, ServerPlayer pilot, PodFootprint foot, int row, Building building) {
+    private static void uncover(ServerLevel level, PodEntity pod, PodFootprint foot, int row, Building building) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Direction facing = PodSteering.nearestCardinal(pod);
         Direction side = facing;
@@ -141,9 +144,12 @@ public final class FuseBox {
             for (BlockPos pos : wall(foot, row + 1, side)) {
                 if (blocks.canChange(pos) && blocks.getBlockState(pos).is(SlagBrick.WASTE_ROCK)) {
                     level.setBlockAndUpdate(pos, BLOCK.defaultBlockState().setValue(BUILDING, building));
-                    SoundPackets.playTo(pilot, DeepSound.UI_CONFIRM);
-                    pilot.sendSystemMessage(
-                            Component.translatable("deepcharter.pod.fuse_box.uncovered", building.title()));
+                    level.playSound(null, pos, DeepSound.FUSE_FIND.event(), SoundSource.BLOCKS, 1.0F, 1.0F);
+                    for (Entity rider : pod.getPassengers()) {
+                        if (rider instanceof ServerPlayer crew) {
+                            crew.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.uncovered"));
+                        }
+                    }
                     return;
                 }
             }

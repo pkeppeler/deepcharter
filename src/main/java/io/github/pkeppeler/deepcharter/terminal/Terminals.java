@@ -226,7 +226,7 @@ public final class Terminals {
             // action-bar: message.deepcharter.repair.no_room message.deepcharter.suit.unknown_track
             // action-bar: message.deepcharter.fuse.unknown message.deepcharter.fuse.unreadable
             // action-bar: message.deepcharter.fuse.awake message.deepcharter.fuse.carried
-            // action-bar: message.deepcharter.fuse.no_room
+            // action-bar: message.deepcharter.fuse.no_room message.deepcharter.fuse.not_yet.*
             // action-bar: message.deepcharter.suit.tracks_unreadable message.deepcharter.suit.already_fitted
             // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
