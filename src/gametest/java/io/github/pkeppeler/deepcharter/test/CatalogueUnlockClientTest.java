@@ -43,10 +43,10 @@ import org.jspecify.annotations.Nullable;
  * Client GameTest for #1955: the parts catalogue never stops at an unexplained dead end. With the pale stalk sign's
  * recipe known and no fungal stalk ever carried, a real click on the planks in that recipe opens the planks, whose
  * recipe the charter does not know yet: the console says to carry fungal stalk and shows it, and a click on the stalk
- * follows the chain to its end, an item no recipe makes, and says so. Salvage cloth, which no recipe makes either,
- * has a second line naming the salvage crate it is found in (#1984). Every line sits inside the console's glass; the widest lines keep their cell at the narrowest window; a
- * recipe only its result teaches says to carry one. Once a stalk is carried, the planks' recipe is there, as the line
- * promised.
+ * follows the chain to its end, an item no recipe makes, and says so. Salvage cloth, which no recipe makes either, has
+ * a second line naming the salvage crate it is found in (#1984). Every line sits inside the console's glass; the widest
+ * lines keep their cell at the narrowest window; a recipe only its result teaches says to carry one. Once a stalk is
+ * carried, the planks' recipe is there, as the line promised.
  */
 public class CatalogueUnlockClientTest implements FabricClientGameTest {
     private static final Item STALK_SIGN = item("stalk_sign");
