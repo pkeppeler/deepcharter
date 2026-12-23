@@ -253,17 +253,12 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         String labelTotal = Component.translatable(
                         "screen.deepcharter.processor.sell_total", label, Money.format(total))
                 .getString();
-        String bare = Component.translatable(
-                        "screen.deepcharter.processor.split",
-                        Money.format(split.toAccount()),
-                        Money.format(split.toDebt()))
-                .getString();
         String you = Component.translatable(
                         "screen.deepcharter.processor.split_you", Money.format(total), Money.format(split.toAccount()))
                 .getString();
         String toDebt = Component.translatable("screen.deepcharter.processor.split_debt", Money.format(split.toDebt()))
                 .getString();
-        return List.of(List.of(label, withTotal), List.of(labelTotal, bare), List.of(label, you, toDebt));
+        return List.of(List.of(label, withTotal), List.of(labelTotal, splitLine(split)), List.of(label, you, toDebt));
     }
 
     private int widest(List<String> lines) {
@@ -282,16 +277,15 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         if (entry.done() || debt() <= 0) {
             return Optional.empty();
         }
-        SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
-        return Optional.of(Component.translatable(
+        return Optional.of(splitLine(SaleSplit.of(entry.order().reward(), debt())));
+    }
+
+    private static String splitLine(SaleSplit split) {
+        return Component.translatable(
                         "screen.deepcharter.processor.split",
                         Money.format(split.toAccount()),
                         Money.format(split.toDebt()))
-                .getString());
-    }
-
-    private static int sellHeight(List<String> lines) {
-        return lines.size() > 2 ? LinesButton.TALL_HEIGHT : BUTTON_HEIGHT;
+                .getString();
     }
 
     /** A sell button of {@code lines}: its label, and under it, while the charter owes, how the sale divides. */
@@ -367,9 +361,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 button -> onClose()));
         List<String> carried = sellLines("screen.deepcharter.processor.sell_inventory", sales().carried());
         List<String> hold = sellLines("screen.deepcharter.processor.sell_cargo", sales().cargo());
-        int inventoryY = closeY - GAP - sellHeight(carried);
+        int inventoryY = closeY - GAP - LinesButton.heightOf(carried);
         addSellButton(inventoryY, "screen.deepcharter.processor.sell_inventory", carried, OreProcessor.SELL_INVENTORY);
-        int cargoY = inventoryY - GAP - sellHeight(hold);
+        int cargoY = inventoryY - GAP - LinesButton.heightOf(hold);
         addSellButton(cargoY, "screen.deepcharter.processor.sell_cargo", hold, OreProcessor.SELL_CARGO);
         if (brickworks) {
             layoutBrickworks(left, closeY, closeWidth);
@@ -541,20 +535,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         }
         for (WorkOrdersView.Entry entry : listedOrders()) {
             int text = Math.max(CrtText.width(font, titleLine(entry)), CrtText.width(font, progressLine(entry)));
-            widest = Math.max(widest, text + 2 * LABEL_PAD);
-        }
-        if (debt() > 0) {
-            for (WorkOrdersView.Entry entry : listedOrders()) {
-                if (!entry.done()) {
-                    SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
-                    String line = Component.translatable(
-                                    "screen.deepcharter.processor.split",
-                                    Money.format(split.toAccount()),
-                                    Money.format(split.toDebt()))
-                            .getString();
-                    widest = Math.max(widest, CrtText.width(font, line) + 2 * LABEL_PAD);
-                }
-            }
+            int split = orderSplit(entry).map(line -> CrtText.width(font, line)).orElse(0);
+            widest = Math.max(widest, Math.max(text, split) + 2 * LABEL_PAD);
         }
         return Math.max(widest, splitWidth(false));
     }

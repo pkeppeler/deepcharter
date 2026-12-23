@@ -27,9 +27,8 @@ import net.minecraft.resources.Identifier;
  * closed or open (the open chat's input box is lower still), and vanilla's status rows start right of it, at the
  * hotbar's left edge. On a GUI narrower than vanilla's narrowest (213 x 120), it goes up to {@code accountY}, above
  * the status rows, but never above the bottom of the block readout's room (#1871). Shown while on a charter, in the
- * same spot on foot and in the pilot's seat (#1642), so the money never moves. While the charter owes, what it owes
- * follows in the sidebar's words (#2272): on the same line where that fits, else on a second row under it, left of
- * vanilla's status rows and hotbar. While the charter accounts sidebar is drawn with this charter's row on it, the
+ * same spot on foot and in the pilot's seat (#1642), so the money never moves. While the charter owes, the line says
+ * that too (#2272, {@link #place}). While the charter accounts sidebar is drawn with this charter's row on it, the
  * line leaves out what the sidebar says (#2266), so no figure shows twice.
  */
 public final class AccountHud {

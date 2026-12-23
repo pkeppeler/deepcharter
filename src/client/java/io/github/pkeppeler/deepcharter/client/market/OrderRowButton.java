@@ -16,13 +16,4 @@ public final class OrderRowButton extends LinesButton {
         super(x, y, width, message, lines, 2, onPress);
         this.active = open;
     }
-
-    // test-seam: OreProcessorClientTest reads which order a row is for
-    public String title() {
-        return lines().getFirst();
-    }
-
-    public String progress() {
-        return lines().get(1);
-    }
 }

@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
@@ -45,11 +46,9 @@ public class DebtShownTest {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer director = MockPlayers.join(helper, "DebtReader");
         UUID id = director.player().getUUID();
-        String name = "Owes " + UUID.randomUUID().toString().substring(0, 8);
-        if (Charters.found(server, id, name).isPresent()) {
-            throw failure(helper, "founding %s should succeed", name);
-        }
+        TestCharters.found(helper, server, director.player());
         Charter charter = Charters.charterOfOrThrow(server, id).orElseThrow();
+        String name = charter.name();
         expectStart(
                 helper, name + ": 1 person, 0 applications, account $0, deepest point", run(server, director, "info"));
         expectStart(helper, name + ": 1 person, account $0", run(server, director, "list"));
@@ -88,13 +87,7 @@ public class DebtShownTest {
             MockPlayer mock = MockPlayers.join(helper, "DebtSeller");
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);
-            String name = "Sells " + UUID.randomUUID().toString().substring(0, 8);
-            if (Charters.found(server, player.getUUID(), name).isPresent()) {
-                throw failure(helper, "founding %s should succeed", name);
-            }
-            CharterId id = Charters.charterOfOrThrow(server, player.getUUID())
-                    .orElseThrow()
-                    .id();
+            CharterId id = TestCharters.found(helper, server, player);
             BlockPos processor = helper.absolutePos(new BlockPos(2, 1, 2));
             helper.getLevel()
                     .setBlock(processor, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);

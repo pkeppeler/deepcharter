@@ -10,16 +10,14 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorScreens;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -98,7 +96,7 @@ public class DebtMoneyScenario extends EvidenceScenario {
         CharterSidebarHud.setHidden(true);
         show(context, "two-charters-sidebar-hidden");
 
-        OreProcessorScreen screen = open(context, processor);
+        OreProcessorScreen screen = ProcessorScreens.open(context, processor);
         show(context, "processor-before-sale-in-debt");
         context.clickScreenButton("SELL ALL POD CARGO");
         ClientWait.until(
@@ -116,7 +114,7 @@ public class DebtMoneyScenario extends EvidenceScenario {
                 throw new AssertionError("selling should succeed");
             }
         });
-        OreProcessorScreen again = open(context, processor);
+        OreProcessorScreen again = ProcessorScreens.open(context, processor);
         context.clickScreenButton("SELL ALL CARRIED CARGO");
         ClientWait.until(
                 context,
@@ -136,20 +134,6 @@ public class DebtMoneyScenario extends EvidenceScenario {
         });
         tickFrames(context, HOLD);
         still(context, name);
-    }
-
-    private static OreProcessorScreen open(ClientGameTestContext context, BlockPos processor) {
-        context.setScreen(() -> null);
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
-        ClientWait.screen(context, OreProcessorScreen.class);
-        OreProcessorScreen screen =
-                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        ClientWait.until(
-                context,
-                "the processor typed out",
-                client -> screen.typewriter().done(),
-                client -> screen.typewriter().text());
-        return screen;
     }
 
     private static BlockPos setUp(MinecraftServer server) {

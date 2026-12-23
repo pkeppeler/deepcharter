@@ -39,9 +39,14 @@ public class LinesButton extends Button implements PanelButton {
      *     before the press and so are never softened. The number of lines where none does
      */
     LinesButton(int x, int y, int width, Component message, List<String> lines, int splitFrom, OnPress onPress) {
-        super(x, y, width, lines.size() > 2 ? TALL_HEIGHT : HEIGHT, message, onPress, DEFAULT_NARRATION);
+        super(x, y, width, heightOf(lines), message, onPress, DEFAULT_NARRATION);
         this.lines = List.copyOf(lines);
         this.splitFrom = splitFrom;
+    }
+
+    /** How tall a button of {@code lines} is. */
+    static int heightOf(List<String> lines) {
+        return lines.size() > 2 ? TALL_HEIGHT : HEIGHT;
     }
 
     private boolean softened(int line) {

@@ -648,7 +648,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             }
             for (OrderRowButton row : orderRows(screen)) {
                 if (row.getY() < accountBottom(screen)) {
-                    return Optional.of(row.title() + " starts above the account line");
+                    return Optional.of(row.lines().getFirst() + " starts above the account line");
                 }
             }
             return Optional.<String>empty();

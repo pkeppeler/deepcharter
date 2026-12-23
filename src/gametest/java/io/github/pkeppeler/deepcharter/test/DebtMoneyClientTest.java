@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -29,16 +28,17 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorScreens;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
@@ -173,7 +173,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
     private static void lineInTheSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer player = player(server);
             require(player.startRiding(parkedPod(server)), "the player should mount the pod");
         });
         ClientWait.until(
@@ -182,10 +182,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
         expectLine(context, List.of("$0", "owes $" + Money.format(DEBT)), "in the seat");
         ScreenInk.shot(context, "debt-money-line-seated-320x240");
-        singleplayer
-                .getServer()
-                .runOnServer(
-                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
+        singleplayer.getServer().runOnServer(server -> player(server).stopRiding());
         ClientWait.until(
                 context, "the pilot out", client -> ClientSession.player(client).getVehicle() == null);
     }
@@ -206,9 +203,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             int height = client.getWindow().getGuiScaledHeight();
             HudKeepClear.Rect box =
                     AccountHud.placed(client, width, height).orElseThrow().box();
-            require(
-                    VanillaHudRows.clashes(box, width, height).isEmpty(),
-                    "six figures: " + box + " runs into " + VanillaHudRows.clashes(box, width, height));
+            requireClearOfVanilla(box, width, height, "six figures");
         });
     }
 
@@ -253,7 +248,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
     private static void processorInDebt(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos processor) {
-        OreProcessorScreen screen = open(context, processor);
+        OreProcessorScreen screen = ProcessorScreens.open(context, processor);
         long carried = (long) OreType.LAWRENCIUM.value() * LAWRENCIUM;
         long hold = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
         require(carried >= 10_000 && carried < 2 * DEBT, "the carried sale is five figures: " + carried);
@@ -288,12 +283,12 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
         // A completing delivery pays the order's reward, divided the same way.
         singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer player = player(server);
             for (int i = 0; i < 10; i++) {
                 player.getInventory().add(OreRegistry.stack(OreType.BRONZIUM));
             }
         });
-        OreProcessorScreen again = open(context, processor);
+        OreProcessorScreen again = ProcessorScreens.open(context, processor);
         showOrderRows(context, again);
         context.clickScreenButton("DELIVER BRONZIUM");
         long left = owed - 300;
@@ -310,7 +305,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         long iron = 8L * OreType.IRONIUM.value();
         require(iron / 2 > 100, "half of the iron is more than the $100 left: " + iron);
         singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayer player = player(server);
             Charter charter = charter(server);
             require(
                     Charters.sell(server, charter.id(), 2 * (charter.debt() - 100))
@@ -321,7 +316,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             }
         });
         ClientWait.until(context, "$100 left", client -> MoneyLine.read(client).endsWith("owes $100"), MoneyLine::read);
-        OreProcessorScreen last = open(context, processor);
+        OreProcessorScreen last = ProcessorScreens.open(context, processor);
         expectButton(context, last, "SELL ALL CARRIED CARGO", iron, 100);
         context.clickScreenButton("SELL ALL CARRIED CARGO");
         expectResult(
@@ -342,20 +337,6 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 MoneyLine::read);
     }
 
-    private static OreProcessorScreen open(ClientGameTestContext context, BlockPos processor) {
-        context.setScreen(() -> null);
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
-        ClientWait.screen(context, OreProcessorScreen.class);
-        OreProcessorScreen screen =
-                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        ClientWait.until(
-                context,
-                "the processor screen typed out",
-                client -> screen.typewriter().done(),
-                client -> screen.typewriter().text());
-        return screen;
-    }
-
     private static void expectResult(ClientGameTestContext context, OreProcessorScreen screen, String result) {
         ClientWait.until(
                 context,
@@ -369,9 +350,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
     private static void expectButton(
             ClientGameTestContext context, OreProcessorScreen screen, String label, long total, long debt) {
         long toDebt = Math.min(debt, (total + 1) / 2);
-        List<String> lines = context.computeOnClient(client -> screen.children().stream()
-                .filter(child -> child.getClass() == LinesButton.class)
-                .map(LinesButton.class::cast)
+        List<String> lines = context.computeOnClient(client -> sellButtons(screen)
                 .filter(button -> button.getMessage().getString().equals(label))
                 .findFirst()
                 .map(LinesButton::lines)
@@ -413,10 +392,14 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
     /** The second line of each sell button that has one. */
     private static List<String> splits(OreProcessorScreen screen) {
+        return sellButtons(screen).map(button -> button.lines().get(1)).toList();
+    }
+
+    /** The sell buttons of more than one line; an order row is a subclass, so the class is matched exactly. */
+    private static Stream<LinesButton> sellButtons(OreProcessorScreen screen) {
         return screen.children().stream()
                 .filter(child -> child.getClass() == LinesButton.class)
-                .map(child -> ((LinesButton) child).lines().get(1))
-                .toList();
+                .map(LinesButton.class::cast);
     }
 
     private static void expectFits(ClientGameTestContext context, OreProcessorScreen screen, String when) {
@@ -466,11 +449,15 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             require(drawn.equals(rows), when + ": the money line reads " + rows + ", got " + drawn);
             HudKeepClear.Rect box = placed.box();
             require(box.bottom() <= height && box.right() <= width, when + ": the line leaves the GUI: " + box);
-            require(
-                    VanillaHudRows.clashes(box, width, height).isEmpty(),
-                    when + ": " + box + " runs into " + VanillaHudRows.clashes(box, width, height));
+            requireClearOfVanilla(box, width, height, when);
             require(!box.overlaps(VanillaHudRows.chatInput(width, height)), when + ": on chat's input box " + box);
         });
+    }
+
+    private static void requireClearOfVanilla(HudKeepClear.Rect box, int width, int height, String when) {
+        require(
+                VanillaHudRows.clashes(box, width, height).isEmpty(),
+                when + ": " + box + " runs into " + VanillaHudRows.clashes(box, width, height));
     }
 
     private static int rows(Minecraft client) {
@@ -485,15 +472,19 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         return Charters.findByName(server, NAME).orElseThrow();
     }
 
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
     private static PodEntity parkedPod(MinecraftServer server) {
-        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        ServerPlayer player = player(server);
         return server.overworld()
                 .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
                 .getFirst();
     }
 
     private static BlockPos setUp(MinecraftServer server) {
-        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        ServerPlayer player = player(server);
         require(Charters.found(server, player.getUUID(), NAME).isEmpty(), "founding should succeed");
         BlockPos processor = player.blockPosition().relative(Direction.EAST, 2);
         server.overworld()

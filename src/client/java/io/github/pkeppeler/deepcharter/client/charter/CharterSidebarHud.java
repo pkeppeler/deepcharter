@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -121,7 +122,7 @@ public final class CharterSidebarHud {
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
         return objective(client)
                 .filter(CharterSidebarHud::compares)
-                .flatMap(objective -> box(client.font, objective, guiWidth, guiHeight));
+                .map(objective -> box(client.font, objective, guiWidth, guiHeight));
     }
 
     /** The rows vanilla draws, in its order. */
@@ -160,7 +161,7 @@ public final class CharterSidebarHud {
         return !owes || owners.contains(CharterSidebar.debtRow(row)) ? Says.ALL : Says.BALANCE;
     }
 
-    private static Optional<HudKeepClear.Rect> box(Font font, Objective objective, int guiWidth, int guiHeight) {
+    private static HudKeepClear.Rect box(Font font, Objective objective, int guiWidth, int guiHeight) {
         Scoreboard scoreboard = objective.getScoreboard();
         NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
         List<PlayerScoreEntry> rows = rows(objective);
@@ -176,7 +177,7 @@ public final class CharterSidebarHud {
         int left = guiWidth - widest - EDGE - BACKDROP;
         int right = guiWidth - EDGE + BACKDROP;
         int top = bottom - rowsHeight - LINE - 1;
-        return Optional.of(new HudKeepClear.Rect("charter accounts", left, top, right - left, bottom - top));
+        return new HudKeepClear.Rect("charter accounts", left, top, right - left, bottom - top);
     }
 
     /**
@@ -192,8 +193,8 @@ public final class CharterSidebarHud {
         if (box.isEmpty() || box.get().overlaps(AccountHud.crosshair(guiWidth, guiHeight))) {
             return false;
         }
-        // The money line asks what this draws, so it is left out: it is not there while this says its figures.
-        return HudKeepClear.rectsExcept(SOURCE, AccountHud.KEEP_CLEAR, client, guiWidth, guiHeight).stream()
+        // Not the money line either: it asks whether this is drawn, so asking it here would never end.
+        return HudKeepClear.rectsExcept(Set.of(SOURCE, AccountHud.KEEP_CLEAR), client, guiWidth, guiHeight).stream()
                 .noneMatch(box.get()::overlaps);
     }
 
