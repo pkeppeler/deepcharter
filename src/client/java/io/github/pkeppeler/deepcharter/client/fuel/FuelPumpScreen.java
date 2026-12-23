@@ -225,7 +225,6 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtButton coolant = Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
         coolant.active = greyed.isEmpty();
-        // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
         CrtButton spare = Objects.requireNonNull(spareButton, "SPARE TANK button is built by layout() in init()");
         long shortfall = Consumable.RESERVE_FUEL_TANK.price() - balance();
         spare.active = shortfall <= 0;
@@ -235,6 +234,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 shortfall <= 0
                         ? spareLine
                         : Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
+        // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
         coolant.about(greyed.<Component>map(Component::translatable)
                 .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
     }

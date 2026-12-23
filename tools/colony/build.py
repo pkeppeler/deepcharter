@@ -105,7 +105,8 @@ def outputs() -> dict[Path, bytes]:
                                                               name: {"breaker": list(site["breaker"]), "facing": site["facing"],
                                                                      "door": [list(at) for at in site["door"]],
                                                                      **({"terminal": list(site["terminal"])}
-                                                                        if "terminal" in site else {})}
+                                                                        if "terminal" in site else {}),
+                                                                     **({"house_before": True} if site.get("house_before") else {})}
                                                               for name, site in sorted(town.SITES.items())}},
                                                 "rooms": [{"piece": path, "from": list(low), "to": list(high), "dark": dark}
                                                           for path, low, high, dark in built.rooms()]})

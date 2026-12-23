@@ -103,7 +103,8 @@ FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
 # which is also the piece's path: where the breaker stands outside the door, the way both face, the doorway the shutter
 # fills, and where the building's own terminal stands inside. TownLights stands them, in a colony built before them too.
 SITES = {
-    "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16)},
+    "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16),
+                   "house_before": True},
     # No terminal of its own: what it makes is on the ore processor's screen.
     "brickworks": {"breaker": (-15, 1, -16), "facing": "east", "door": [(-16, 1, -18), (-16, 2, -18)]},
 }

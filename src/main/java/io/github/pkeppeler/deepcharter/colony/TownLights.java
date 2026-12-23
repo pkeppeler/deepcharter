@@ -182,6 +182,13 @@ public final class TownLights {
         unpowerable = false;
     }
 
+    /** Plans the colony from {@code power} in place of the world's layout, until the next {@link #replan()}. */
+    // test-seam: BuildingTest plans a layout that marks no house as standing before
+    public static void replan(MinecraftServer server, ColonyLayout.Power power) {
+        replan();
+        Colony.placed(server).ifPresent(colony -> plan = planned(server, colony.center(), power));
+    }
+
     /** Whether the power is on and its light has reached the farthest block. It follows from the saved time. */
     public static boolean lit(MinecraftServer server) {
         TownPower power = TownPower.get(server);
@@ -189,25 +196,26 @@ public final class TownLights {
     }
 
     /** Whether {@code light} is on at game time {@code now}. */
-    private static boolean reached(State state, long now, Light light) {
+    private static boolean reached(Plan found, State state, long now, Light light) {
         if (light.building().isEmpty()) {
             return reached(state.town(), now, () -> ticksTo(light.distance()));
         }
         Building building = light.building().get();
-        return state.town().powered()
-                && state.buildings().awake(building)
-                && state.buildings()
-                        .since(building)
-                        .map(since -> now - since >= rollTicks() + ticksTo(light.distance()))
-                        .orElse(true);
+        Site site = Objects.requireNonNull(found.sites().get(building), "a building's light has its site");
+        return state.town().powered() && awakeFor(state, now, building, rollTicks(site) + ticksTo(light.distance()));
     }
 
     /** Whether the shutter has left the doorway's cell {@code cell}, counted from the bottom. */
     private static boolean rolledUp(State state, long now, Building building, int cell) {
+        return awakeFor(state, now, building, liftTick(cell));
+    }
+
+    /** Whether {@code building} is awake and its fuse went in {@code ticks} ago, or before a time was saved. */
+    private static boolean awakeFor(State state, long now, Building building, int ticks) {
         return state.buildings().awake(building)
                 && state.buildings()
                         .since(building)
-                        .map(since -> now - since >= liftTick(cell))
+                        .map(since -> now - since >= ticks)
                         .orElse(true);
     }
 
@@ -216,9 +224,9 @@ public final class TownLights {
         return TownPowerTuning.DEFAULT.shutterDelayTicks() + cell * TownPowerTuning.DEFAULT.shutterStepTicks();
     }
 
-    /** How long a shutter takes to roll up its two cells, after which its building's lamps start. */
-    private static int rollTicks() {
-        return liftTick(2);
+    /** How long {@code site}'s shutter takes to roll up, after which its building's lamps start. */
+    private static int rollTicks(Site site) {
+        return liftTick(site.door().size());
     }
 
     /** Whether the power is on and its light has run for {@code ticks}, at game time {@code now}. */
@@ -244,35 +252,42 @@ public final class TownLights {
             unpowerable = true;
             return Optional.empty();
         }
-        BlockPos centre = colony.get().center();
+        Plan built = planned(server, colony.get().center(), power.get());
+        plan = built;
+        return Optional.of(built);
+    }
+
+    /** The colony at {@code centre}, as {@code power} lays it out. */
+    private static Plan planned(MinecraftServer server, BlockPos centre, ColonyLayout.Power power) {
         ServerLevel level = server.overworld();
-        BlockPos breaker = place(level, centre.offset(power.get().breaker()), ColonyKit.BREAKER, null);
-        BlockPos rack = place(level, centre.offset(power.get().fuseRack()), ColonyKit.FUSE_RACK, breaker);
+        BlockPos breaker = place(level, centre.offset(power.breaker()), ColonyKit.BREAKER, null);
+        BlockPos rack = place(level, centre.offset(power.fuseRack()), ColonyKit.FUSE_RACK, breaker);
         Map<Building, Site> sites = new EnumMap<>(Building.class);
-        power.get()
-                .buildings()
+        power.buildings()
                 .forEach((id, at) -> Building.byId(id)
                         .filter(building -> Buildings.stands(server, building))
                         .ifPresent(building -> sites.put(building, site(level, building, centre, at))));
         List<Light> lights = new ArrayList<>();
-        for (ColonyLayout.Light light : power.get().lights()) {
+        for (ColonyLayout.Light light : power.lights()) {
             BlockPos pos = centre.offset(light.at());
-            // A block of a building this list does not hold, or with no breaker, is the town's. One of a building that
-            // does not stand here is nobody's: nothing is drawn where it would be.
+            // A block of a building this list does not hold, or with no breaker, is the town's. So is one of a building
+            // that does not stand here, where its house was there before it had a breaker. A new house is not built:
+            // nothing is drawn where it would be.
             Optional<Building> named = light.building().flatMap(Building::byId);
-            if (named.isPresent() && !Buildings.stands(server, named.get())) {
+            boolean newHouse = light.building()
+                    .map(power.buildings()::get)
+                    .map(at -> !at.houseBefore())
+                    .orElse(true);
+            if (named.isPresent() && newHouse && !Buildings.stands(server, named.get())) {
                 continue;
             }
             Optional<Building> building = named.filter(sites::containsKey);
-            BlockPos from = building.flatMap(found -> Optional.ofNullable(sites.get(found)))
-                    .map(Site::breaker)
-                    .orElse(breaker);
+            BlockPos from = building.map(sites::get).map(Site::breaker).orElse(breaker);
             lights.add(new Light(
                     pos, BuiltInRegistries.BLOCK.getValue(light.block()), building, Math.sqrt(pos.distSqr(from))));
         }
         lights.sort(Comparator.comparingDouble(Light::distance));
-        plan = new Plan(breaker, rack, power.get().glowLevel(), List.copyOf(lights), sites);
-        return Optional.of(plan);
+        return new Plan(breaker, rack, power.glowLevel(), List.copyOf(lights), sites);
     }
 
     /** A building's parts in the world: where the layout says, or the nearest cell that takes them. */
@@ -422,6 +437,7 @@ public final class TownLights {
         plan = null;
         plan(server).ifPresent(found -> {
             ServerLevel level = server.overworld();
+            // The gate's face out of town, so that whoever throws one looks east up the street and sees it light.
             stand(level, found.breaker(), ColonyKit.BREAKER, Direction.WEST);
             stand(level, found.fuseRack(), ColonyKit.FUSE_RACK, Direction.WEST);
             found.sites().forEach((building, site) -> {
@@ -444,7 +460,6 @@ public final class TownLights {
 
     private static void stand(ServerLevel level, BlockPos pos, Block block, Direction facing) {
         if (!level.getBlockState(pos).is(block) && level.getBlockState(pos).canBeReplaced()) {
-            // The gate's face out of town, so that whoever throws one looks east up the street and sees it light.
             level.setBlock(pos, block.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing), FLAGS);
         }
     }
@@ -503,7 +518,7 @@ public final class TownLights {
             return;
         }
         long elapsed = level.getGameTime() - since.get();
-        int roll = of.isPresent() ? rollTicks() : 0;
+        int roll = of.map(found.sites()::get).map(TownLights::rollTicks).orElse(0);
         if (elapsed < 0 || elapsed > roll + ticksTo(found.reach(of)) + 1) {
             return;
         }
@@ -615,7 +630,7 @@ public final class TownLights {
         if (light.building().isPresent() && !saved.buildings().isReadable()) {
             return false;
         }
-        boolean lit = reached(saved, level.getGameTime(), light);
+        boolean lit = reached(found, saved, level.getGameTime(), light);
         BlockState state = level.getBlockState(light.pos());
         BlockState right = state;
         if (light.block() == Blocks.LIGHT) {
