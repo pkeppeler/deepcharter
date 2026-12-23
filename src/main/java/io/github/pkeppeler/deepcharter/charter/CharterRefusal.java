@@ -15,6 +15,8 @@ public enum CharterRefusal {
     NOT_A_FORMER_MEMBER,
     NOT_THE_DIRECTOR,
     NO_APPLICATION,
+    /** The player a Director would remove is not on their crew: they left, or are the Director. */
+    NOT_YOUR_CREW,
     NOT_ON_A_CHARTER,
     /** The last member of a charter in debt may not leave it. */
     OWES_DEBT,

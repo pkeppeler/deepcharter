@@ -236,7 +236,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         long balance = account.orElse(0L);
         for (TrackOffer.Row shown : offer.rows()) {
             int tier = shown.tier();
-            long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
+            long price = offer.price(shown);
             // What the account lacks for a tier the terminal would otherwise sell this pod.
             boolean buyable =
                     account.isPresent() && shown.forSale() && !pod.serial().isEmpty();

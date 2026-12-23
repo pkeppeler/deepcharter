@@ -336,7 +336,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // default window, so the second order is on page 2.
             require(
                     context.computeOnClient(client -> two.orderLines())
-                            .equals(List.of("ORDERS  1/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
+                            .equals(List.of("ORDERS 1/2", "RESTORE THE FOUNDER'S HANDS", "DONE")),
                     "the finished order is on page 1, got " + context.computeOnClient(client -> two.orderLines()));
             require(
                     context.computeOnClient(client -> orderRows(two).stream()
@@ -349,7 +349,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "page 2 of the orders",
-                    client -> two.orderLines().equals(List.of("ORDERS  2/2", "MORALE INITIATIVE", "0 / 10 SILVERIUM")),
+                    client -> two.orderLines().equals(List.of("ORDERS 2/2", "MORALE INITIATIVE", "0 / 10 SILVERIUM")),
                     client -> "order lines " + two.orderLines());
             require(
                     context.computeOnClient(client -> orderRows(two).stream()
@@ -412,7 +412,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 int pages = (5 + rows - 1) / rows;
                 require(
                         context.computeOnClient(client -> crowded.orderLines().getFirst())
-                                .equals("ORDERS  1/" + pages),
+                                .equals("ORDERS 1/" + pages),
                         "the heading shows the page, got "
                                 + context.computeOnClient(
                                         client -> crowded.orderLines().getFirst()));
@@ -420,7 +420,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 checkBrickLine(context, crowded, size[0] >= 427);
                 for (int page = 2; page <= pages; page++) {
                     context.clickScreenButton(">");
-                    String heading = "ORDERS  " + page + "/" + pages;
+                    String heading = "ORDERS " + page + "/" + pages;
                     ClientWait.until(
                             context,
                             "the crowded screen's first line at the heading",
@@ -438,12 +438,45 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 ClientWait.until(
                         context,
                         "the crowded screen back on the previous page",
-                        client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
+                        client -> crowded.orderLines().getFirst().equals("ORDERS " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            longOrderLeavesThePagerRoom(context, processor);
             withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2217: at 320 wide, beside the longest order title, the pager and the page heading both fit: the heading falls
+     * back to the page numbers.
+     */
+    private static void longOrderLeavesThePagerRoom(ClientGameTestContext context, BlockPos processor) {
+        TerminalView view = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(
+                                true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0))),
+                        List.of(),
+                        WIDEST_BRICKS)),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new OreProcessorScreen(view));
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        context.runOnClient(client -> screen.resize(320, 240));
+        ClientWait.until(
+                context,
+                "the two-order screen finished typing",
+                client -> screen.typewriter().done(),
+                client -> "typewriter text '" + screen.typewriter().text() + "'");
+        require(
+                context.computeOnClient(client -> screen.orderLines().getFirst().equals("1/2")),
+                "the heading beside a long order is the page numbers, got "
+                        + context.computeOnClient(client -> screen.orderLines()));
+        require(context.computeOnClient(client -> screen.layoutFits()), "the heading and pager fit at 320 by 240");
+        context.setScreen(() -> null);
     }
 
     /**

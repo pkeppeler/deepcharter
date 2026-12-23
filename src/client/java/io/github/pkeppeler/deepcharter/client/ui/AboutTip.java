@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -133,10 +134,18 @@ public final class AboutTip {
     }
 
     /**
-     * The box for {@code button}'s line, inside {@code bounds}, clear of the other rows of {@code screen} that sell
-     * something and of {@code readouts}, and covering the title and the intro whole or not at all.
+     * The strip a tip may take besides the room round its row, and the button beside it that the tip leaves uncovered
+     * when some place allows.
      */
-    public static Box boxFor(Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts) {
+    public record Spare(Rect strip, Rect keepClear) {}
+
+    /**
+     * The box for {@code button}'s line, inside {@code bounds}, clear of the other rows of {@code screen} that sell
+     * something and of {@code readouts}, and covering the title and the intro whole or not at all. {@code spare} is an
+     * empty strip and the button beside it that the tip leaves clear when some place allows.
+     */
+    public static Box boxFor(
+            Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts, Optional<Spare> spare) {
         List<Rect> occupied = new ArrayList<>(readouts);
         for (GuiEventListener child : screen.children()) {
             if (child instanceof CrtButton row
@@ -158,6 +167,12 @@ public final class AboutTip {
             int y = Math.max(bounds.top(), Math.min(beside.y(), bounds.bottom() - beside.height()));
             candidates.add(new Box(beside.x(), y, beside.width(), beside.height(), beside.lines()));
         }
+        spare.map(Spare::strip).ifPresent(strip -> {
+            Box found = box(font, button, strip.x(), strip.y(), strip.width(), false);
+            if (inside(found, strip)) {
+                candidates.add(found);
+            }
+        });
         // Over the intro, or over the title and the intro: each covers the whole of what it is over, halo and rule
         // ends included, so no line of it shows in part under the box's edge.
         Rect introArea = introArea(bounds);
@@ -167,13 +182,15 @@ public final class AboutTip {
         candidates.add(stretched(font, button, titleArea(font, bounds), introArea.y() + introArea.height()));
         Rect allowed = allowed(font, bounds);
         Rect title = titleArea(font, bounds);
+        // The first box that leaves the button beside the strip clear, else the first of all that fit.
         return candidates.stream()
                 .filter(box -> inside(box, allowed)
                         && box.lines().size() <= MAX_LINES
                         && box.coversWholeOrNone(title)
                         && box.coversWholeOrNone(introArea)
                         && occupied.stream().noneMatch(box::covers))
-                .findFirst()
+                .min(Comparator.comparing((Box box) ->
+                        spare.map(area -> box.covers(area.keepClear())).orElse(false)))
                 .orElse(intro);
     }
 
@@ -205,9 +222,22 @@ public final class AboutTip {
             List<Rect> readouts,
             int mouseX,
             int mouseY) {
+        draw(graphics, font, screen, bounds, readouts, Optional.empty(), mouseX, mouseY);
+    }
+
+    /** As {@link #draw}, with a {@code spare} strip the box may take. */
+    public static void draw(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            Screen screen,
+            Bounds bounds,
+            List<Rect> readouts,
+            Optional<Spare> spare,
+            int mouseX,
+            int mouseY) {
         pointed(screen, mouseX, mouseY).ifPresent(button -> {
             CrtTuning tuning = CrtTuning.current();
-            Box box = boxFor(font, bounds, screen, button, readouts);
+            Box box = boxFor(font, bounds, screen, button, readouts, spare);
             graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.backgroundColor());
             CrtDraw.border(
                     graphics, box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), tuning.phosphorColor());
