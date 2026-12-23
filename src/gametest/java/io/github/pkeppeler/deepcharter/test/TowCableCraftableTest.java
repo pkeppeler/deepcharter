@@ -70,25 +70,23 @@ public class TowCableCraftableTest {
                 Identifier.withDefaultNamespace("lead"),
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "string_from_cloth"),
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"))) {
-            expectShown(helper, server, player, recipe, true);
+            expectShown(helper, server, player, recipe);
         }
         helper.succeed();
     }
 
     private static void expectShown(
-            GameTestHelper helper, MinecraftServer server, ServerPlayer player, Identifier recipe, boolean expected) {
+            GameTestHelper helper, MinecraftServer server, ServerPlayer player, Identifier recipe) {
         expect(
                 helper,
-                KnownRecipes.knownFor(server, player.getUUID()).contains(recipe) == expected,
-                "%s should %sbe known, knows %s",
+                KnownRecipes.knownFor(server, player.getUUID()).contains(recipe),
+                "%s should be known, knows %s",
                 recipe,
-                expected ? "" : "not ",
                 KnownRecipes.knownFor(server, player.getUUID()));
         expect(
                 helper,
-                player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, recipe)) == expected,
-                "the recipe book should %shold %s",
-                expected ? "" : "not ",
+                player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, recipe)),
+                "the recipe book should hold %s",
                 recipe);
     }
 

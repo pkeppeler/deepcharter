@@ -60,7 +60,7 @@ public final class RecipeUnlocks {
 
     /**
      * Why {@code catalogue} shows no recipe of {@code item}. The unlocker named is the one the player can follow
-     * furthest: one whose own recipe is known, then one no recipe makes, then the server's first.
+     * furthest: the lowest {@link #rank}, then the server's first.
      */
     public static Unlock of(Item item, PartsCatalogue catalogue) {
         Map<Item, List<Item>> unlockers = sent.unlockers();
@@ -85,7 +85,7 @@ public final class RecipeUnlocks {
         List<Item> candidates = sent.unlockers().get(item);
         return candidates != null
                 && !unnamed(item)
-                && (candidates.isEmpty() || !candidates.stream().allMatch(RecipeUnlocks::unnamed));
+                && (candidates.isEmpty() || candidates.stream().anyMatch(each -> !unnamed(each)));
     }
 
     /** Every item {@link #nameable} may name. */

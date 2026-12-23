@@ -89,8 +89,7 @@ public final class CatalogueState {
         if (!craftableOnly && !query.isBlank()) {
             Set<Item> known = new HashSet<>(catalogue.items());
             RecipeUnlocks.named()
-                    .filter(item ->
-                            !known.contains(item) && CatalogueSearch.matches(query, item) && greyed(catalogue, item))
+                    .filter(item -> !known.contains(item) && CatalogueSearch.matches(query, item))
                     .sorted(PartsCatalogue.ORDER)
                     .forEach(shown::add);
         }

@@ -1120,14 +1120,11 @@ public final class CataloguePanel {
         CatalogueState.Lookup lookup = state.lookup();
         boolean lit = (hit != null && hit.cell().equals(cell)) || (lookup != null && lookup.item() == item);
         CatalogueHardware.slot(graphics, cell, lit, CrtTuning.current());
-        graphics.item(new ItemStack(item), cell.x() + look.iconInset(), cell.y() + look.iconInset());
+        int iconX = cell.x() + look.iconInset();
+        int iconY = cell.y() + look.iconInset();
+        graphics.item(new ItemStack(item), iconX, iconY);
         if (greyed(item)) {
-            graphics.fill(
-                    cell.x() + look.iconInset(),
-                    cell.y() + look.iconInset(),
-                    cell.x() + look.iconInset() + ICON,
-                    cell.y() + look.iconInset() + ICON,
-                    look.unknownColor());
+            graphics.fill(iconX, iconY, iconX + ICON, iconY + ICON, look.unknownColor());
         }
         if (marksTable(item)) {
             CatalogueHardware.tableIcon(

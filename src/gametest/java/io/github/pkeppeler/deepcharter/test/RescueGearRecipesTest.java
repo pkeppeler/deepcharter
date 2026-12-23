@@ -4,16 +4,15 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -45,7 +44,7 @@ public class RescueGearRecipesTest {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = MockPlayers.join(helper, "Newcomer").player();
         expectKnown(helper, server, player, "on no charter");
-        found(helper, server, player);
+        TestCharters.found(helper, server, player);
         expectKnown(helper, server, player, "on a new charter");
         helper.succeed();
     }
@@ -55,7 +54,7 @@ public class RescueGearRecipesTest {
     public void aCharterFromAnOlderSaveKnowsTheRescueGear(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = MockPlayers.join(helper, "OldHand").player();
-        CharterId charter = found(helper, server, player);
+        CharterId charter = TestCharters.found(helper, server, player);
         Identifier learnedBefore = Identifier.withDefaultNamespace("chest");
         KnownRecipesData.get(server).addToCharter(charter, Set.of(learnedBefore));
 
@@ -101,18 +100,6 @@ public class RescueGearRecipesTest {
                     places);
         }
         helper.succeed();
-    }
-
-    private static CharterId found(GameTestHelper helper, MinecraftServer server, ServerPlayer player) {
-        expect(
-                helper,
-                Charters.found(
-                                server,
-                                player.getUUID(),
-                                "Rescue " + UUID.randomUUID().toString().substring(0, 8))
-                        .isEmpty(),
-                "founding a charter should succeed");
-        return Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow().id();
     }
 
     private static void expectKnown(GameTestHelper helper, MinecraftServer server, ServerPlayer player, String when) {

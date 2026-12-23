@@ -146,14 +146,19 @@ public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
     }
 
     private static void requireHovered(ClientGameTestContext context, String words) {
+        String drawn = drawnAtCursor(context);
+        require(drawn.contains(words), "the greyed cell's strip says '" + words + "', drew " + drawn);
+    }
+
+    /** Everything the screen draws itself with the cursor where it is, in capitals. */
+    private static String drawnAtCursor(ClientGameTestContext context) {
         Screen screen = Objects.requireNonNull(context.computeOnClient(client -> client.gui.screen()));
-        String drawn = context.computeOnClient(client -> String.join(
+        return context.computeOnClient(client -> String.join(
                         " ",
                         DrawnText.atCursor(screen).stream()
                                 .map(DrawnText.Drawn::text)
                                 .toList()))
                 .toUpperCase(Locale.ROOT);
-        require(drawn.contains(words), "the greyed cell's strip says '" + words + "', drew " + drawn);
     }
 
     private static List<Item> shown(ClientGameTestContext context, CataloguePanel panel) {
@@ -162,10 +167,7 @@ public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
 
     /** Clears the recipe shown, clicks the search field, replaces what it holds with {@code query} and leaves it. */
     private static void search(ClientGameTestContext context, CataloguePanel panel, String query) {
-        context.runOnClient(client -> {
-            panel.state().clear();
-            panel.state().setQuery("");
-        });
+        CatalogueScene.clearSearch(context, panel);
         CatalogueLayout layout = CatalogueScene.layout(context, panel);
         CatalogueScene.hover(context, layout.shelf().search());
         context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
@@ -190,13 +192,7 @@ public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
 
     private static void requireDrawn(ClientGameTestContext context, CataloguePanel panel, String line) {
         CatalogueScene.parkCursor(context, CatalogueScene.layout(context, panel));
-        Screen screen = Objects.requireNonNull(context.computeOnClient(client -> client.gui.screen()));
-        String drawn = context.computeOnClient(client -> String.join(
-                        " ",
-                        DrawnText.atCursor(screen).stream()
-                                .map(DrawnText.Drawn::text)
-                                .toList()))
-                .toUpperCase(Locale.ROOT);
+        String drawn = drawnAtCursor(context);
         require(drawn.contains(line), "expected '" + line + "', drew " + drawn);
     }
 }

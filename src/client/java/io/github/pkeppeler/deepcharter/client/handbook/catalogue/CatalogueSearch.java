@@ -22,8 +22,7 @@ public final class CatalogueSearch {
     /** What else a player may call the item ({@code deepcharter.catalogue.also.<namespace>.<path>}), or nothing. */
     private static String otherWords(Identifier id) {
         String key = "deepcharter.catalogue.also." + id.getNamespace() + "." + id.getPath();
-        Language language = Language.getInstance();
-        return language.has(key) ? language.getOrDefault(key) : "";
+        return Language.getInstance().getOrDefault(key, "");
     }
 
     public static boolean matches(String query, Item item) {
