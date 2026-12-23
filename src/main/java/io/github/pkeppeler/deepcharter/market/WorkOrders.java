@@ -63,6 +63,8 @@ public final class WorkOrders {
 
     /** In a town built without the Personnel Office, the layer a charter must have reached for a repeatable order. */
     private static final int LAYER_WITHOUT_AN_OFFICE = 3;
+    /** The layer the office's fuse lies in: from there on the processor says that the office has more orders. */
+    private static final int LAYER_OF_THE_OFFICE = 2;
 
     /**
      * True when the processor offers {@code order} to {@code charter}. A one-shot order is offered from the start. A
@@ -201,7 +203,7 @@ public final class WorkOrders {
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         WorkOrderData data = WorkOrderData.get(server);
         if (!data.isReadable()) {
-            return new WorkOrdersView(false, List.of());
+            return new WorkOrdersView(false, List.of(), false);
         }
         Charter own = charter.orElseThrow();
         return new WorkOrdersView(
@@ -210,6 +212,9 @@ public final class WorkOrders {
                         .filter(order -> offered(player.level(), server, own, order))
                         .map(order -> new WorkOrdersView.Entry(
                                 order, data.delivered(own.id(), order), data.rounds(own.id(), order)))
-                        .toList());
+                        .toList(),
+                Buildings.stands(server, Building.PERSONNEL_OFFICE)
+                        && !Buildings.isAwake(server, Building.PERSONNEL_OFFICE)
+                        && own.deepestPoint() >= LayerChain.topDepth(player.level(), LAYER_OF_THE_OFFICE));
     }
 }

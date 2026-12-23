@@ -32,6 +32,7 @@ public class RecordsClientTest implements FabricClientGameTest {
                     context.computeOnClient(client -> client.options.guiScale().get());
             try {
                 for (int[] size : new int[][] {{854, 480, 2}, {640, 480, 2}, {1708, 960, 4}}) {
+                    check(context, 0, size[0] + "x" + size[1]);
                     context.getInput().resizeWindow(size[0], size[1]);
                     context.runOnClient(client -> client.options.guiScale().set(size[2]));
                     String window = size[0] + "x" + size[1] + " at GUI scale " + size[2];
@@ -60,8 +61,15 @@ public class RecordsClientTest implements FabricClientGameTest {
             throw new AssertionError("the board does not fit at " + window);
         }
         List<String> first = context.computeOnClient(client -> screen.shownLines());
-        if (!first.getFirst().startsWith("1 ")) {
-            throw new AssertionError("the first charter founded is first, got " + first);
+        if (charters == 0) {
+            if (!first.isEmpty()) {
+                throw new AssertionError("a board with no charters lists none, got " + first);
+            }
+            return;
+        }
+        // The last one founded is the reader's: it is marked, and on screen as the board opens.
+        if (first.stream().noneMatch(line -> line.startsWith("> " + charters + " "))) {
+            throw new AssertionError("the reader's own charter is marked and shown, got " + first);
         }
         context.takeScreenshot("records-%d-%s".formatted(charters, window.replace(' ', '-')));
         if (charters > 1) {
@@ -71,12 +79,12 @@ public class RecordsClientTest implements FabricClientGameTest {
                 throw new AssertionError("a late count says from when");
             }
             for (int i = 0; i < charters; i++) {
-                context.getInput().scroll(-1);
+                context.getInput().scroll(1);
             }
             context.waitTicks(2); // tick-wait: the wheel turns over frames
             List<String> last = context.computeOnClient(client -> screen.shownLines());
-            if (last.stream().noneMatch(line -> line.startsWith(charters + " "))) {
-                throw new AssertionError("the wheel reaches the last charter at " + window + ", got " + last);
+            if (last.stream().noneMatch(line -> line.startsWith("1 "))) {
+                throw new AssertionError("the wheel reaches the first charter at " + window + ", got " + last);
             }
             context.takeScreenshot("records-%d-%s-end".formatted(charters, window.replace(' ', '-')));
         }
@@ -95,7 +103,8 @@ public class RecordsClientTest implements FabricClientGameTest {
                     Optional.of(999),
                     Optional.of(999),
                     Optional.of(8),
-                    i == 1 ? Optional.empty() : Optional.of(9_999L)));
+                    i != 1,
+                    i == count));
         }
         return entries;
     }

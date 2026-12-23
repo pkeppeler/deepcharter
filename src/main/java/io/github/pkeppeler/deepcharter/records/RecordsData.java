@@ -12,7 +12,6 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -21,14 +20,13 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * The records nothing else in the world keeps (#2207): what each charter has hauled and how many wrecks it has
- * salvaged. Counting begins when a world first loads with this data. The charters that existed then are remembered with
- * the day, so the board can say that their counts leave out what came before. Data of another version loads as
+ * salvaged. Counting begins when a world first loads with this data. The charters that existed then are remembered,
+ * so the board can say that their counts leave out what came before. Data of another version loads as
  * unreadable, is written back unchanged and is then not counted into.
  */
 public final class RecordsData extends SavedData {
     public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "records");
-    private static final long TICKS_PER_DAY = 24_000;
 
     /** What a charter has done since counting began. */
     public record Tally(long hauled, int salvaged) {
@@ -44,12 +42,12 @@ public final class RecordsData extends SavedData {
     }
 
     /**
-     * @param since  the day of the world counting began, empty until it has
-     * @param before the charters that existed already on that day
+     * @param begun  false until counting has
+     * @param before the charters that existed already when it began
      */
-    private record Body(Optional<Long> since, List<CharterId> before, List<Saved> tallies) {
+    private record Body(boolean begun, List<CharterId> before, List<Saved> tallies) {
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        Codec.LONG.optionalFieldOf("since").forGetter(Body::since),
+                        Codec.BOOL.fieldOf("begun").forGetter(Body::begun),
                         CharterId.CODEC.listOf().fieldOf("before").forGetter(Body::before),
                         Saved.CODEC.listOf().fieldOf("tallies").forGetter(Body::tallies))
                 .apply(instance, Body::new));
@@ -71,7 +69,7 @@ public final class RecordsData extends SavedData {
     private final SavedState<Body> state;
 
     public RecordsData() {
-        this.state = SavedState.fresh(ID, VERSION, new Body(Optional.empty(), List.of(), List.of()));
+        this.state = SavedState.fresh(ID, VERSION, new Body(false, List.of(), List.of()));
     }
 
     private RecordsData(Versioned<Body> loaded) {
@@ -92,20 +90,24 @@ public final class RecordsData extends SavedData {
         return state.isReadable();
     }
 
-    /** Begins counting, once, at game time {@code now}, in a world that holds {@code existing} charters already. */
+    /** Begins counting, once, in a world that holds {@code existing} charters already. */
     // test-seam: RecordsTest begins counting on data of its own
-    public void begin(Collection<CharterId> existing, long now) {
+    public void begin(Collection<CharterId> existing) {
         Body body = state.orThrow();
-        if (body.since().isEmpty()) {
-            state.set(new Body(Optional.of(now / TICKS_PER_DAY + 1), List.copyOf(existing), body.tallies()));
+        if (!body.begun()) {
+            state.set(new Body(true, List.copyOf(existing), body.tallies()));
             setDirty();
         }
     }
 
-    /** The day counting began, when {@code charter} is older than that; empty when its counts are all it ever did. */
-    public Optional<Long> countedSince(CharterId charter) {
-        Body body = state.orThrow();
-        return body.before().contains(charter) ? body.since() : Optional.empty();
+    // test-seam: RecordsTest reads that the server start began the count
+    public boolean begun() {
+        return state.orThrow().begun();
+    }
+
+    /** True for a charter older than the counting: its counts leave out what it did before. */
+    public boolean countsLate(CharterId charter) {
+        return state.orThrow().before().contains(charter);
     }
 
     public Tally tally(CharterId charter) {
@@ -128,7 +130,7 @@ public final class RecordsData extends SavedData {
         Tally now = tally(charter);
         long total = now.hauled() > Long.MAX_VALUE - hauled ? Long.MAX_VALUE : now.hauled() + hauled;
         tallies.put(charter, new Saved(charter, total, now.salvaged() + salvaged));
-        state.set(new Body(body.since(), body.before(), new ArrayList<>(tallies.values())));
+        state.set(new Body(body.begun(), body.before(), new ArrayList<>(tallies.values())));
         setDirty();
     }
 }

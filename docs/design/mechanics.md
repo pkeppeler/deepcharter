@@ -4121,7 +4121,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
-**Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+**Knobs.** `HangarTuning.spareBiofuel` (4).
 
 ## The Personnel Office wakes (#2207, A)
 
@@ -4136,16 +4136,14 @@ A default build is not harder than on main: the hint and the handbook page only 
 | Deepest point | the charter | whole |
 | Orders filled | the work orders: every repeat round and each finished one-shot | whole |
 | Outposts | the outposts standing | whole |
-| Wealth hauled | dollars the ore processor paid for ore, finds and order rewards | from the day the board began counting |
+| Ore sold | dollars the ore processor paid for ore, finds and order rewards | from the day the board began counting |
 | Wrecks salvaged | wrecks the hangar restored or scrapped | from the day the board began counting |
 
-A count that began late carries a mark, and the foot of the board names the day.
+A count that began late carries a mark, and the foot of the board says that earlier work is not on file. The reader's own charter is marked and on screen.
 
 **Trade-offs.** A crew can raise "wrecks salvaged" by wrecking its own Mole and restoring it for $100. It is a bragging number that pays nothing.
 
 **Knobs.** `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).
-
-**Knobs.** `HangarTuning.spareBiofuel` (4).
 
 ## Buildings wake by fuse, and the Company Store (#2205, A)
 

@@ -21,9 +21,7 @@ public final class Records {
     static void begin(MinecraftServer server) {
         RecordsData data = RecordsData.get(server);
         if (data.isReadable() && Charters.isReadable(server)) {
-            data.begin(
-                    Charters.allOrThrow(server).stream().map(Charter::id).toList(),
-                    server.overworld().getGameTime());
+            data.begin(Charters.allOrThrow(server).stream().map(Charter::id).toList());
         }
     }
 
@@ -45,13 +43,13 @@ public final class Records {
     }
 
     /** One entry per charter, in the order they were founded: the board ranks nobody. Charter data must be readable. */
-    public static RecordsView view(MinecraftServer server) {
+    public static RecordsView view(MinecraftServer server, Optional<CharterId> reader) {
         return new RecordsView(Charters.allOrThrow(server).stream()
-                .map(charter -> entry(server, charter))
+                .map(charter -> entry(server, charter, reader.equals(Optional.of(charter.id()))))
                 .toList());
     }
 
-    private static RecordsView.Entry entry(MinecraftServer server, Charter charter) {
+    private static RecordsView.Entry entry(MinecraftServer server, Charter charter, boolean own) {
         RecordsData records = RecordsData.get(server);
         Optional<RecordsData.Tally> tally =
                 records.isReadable() ? Optional.of(records.tally(charter.id())) : Optional.empty();
@@ -63,7 +61,8 @@ public final class Records {
                 tally.map(RecordsData.Tally::salvaged),
                 ordersFilled(server, charter.id()),
                 outposts(server, charter.id()),
-                records.isReadable() ? records.countedSince(charter.id()) : Optional.empty());
+                records.isReadable() && records.countsLate(charter.id()),
+                own);
     }
 
     /** Every round of a repeatable order and every finished one-shot, all of which the orders have always saved. */

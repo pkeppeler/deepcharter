@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -34,6 +35,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -371,9 +373,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             widest = Math.max(widest, labelWidth(key) + 2 * LABEL_PAD);
         }
         for (WorkOrdersView.Entry entry : listedOrders()) {
-            String title =
-                    Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT);
-            int text = Math.max(CrtText.width(font, title), CrtText.width(font, progressLine(entry)));
+            int text = Math.max(CrtText.width(font, titleLine(entry)), CrtText.width(font, progressLine(entry)));
             widest = Math.max(widest, text + 2 * LABEL_PAD);
         }
         return widest;
@@ -701,10 +701,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     rowY,
                     showingOrders() ? BUTTON_WIDTH : leftWidth,
                     deliver,
-                    Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT),
+                    titleLine(entry),
                     progressLine(entry),
                     !entry.done(),
                     button -> deliver(entry.order()));
+            if (entry.order().repeatable()) {
+                row.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.processor.order_repeat_tip")));
+            }
             orderRows.add(row);
             addRenderableWidget(row);
             rowY += ORDER_ROW_PITCH;
@@ -784,30 +787,64 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     /** Every order the charter is offered, done or not: a done order keeps its (inactive) row. */
     private List<WorkOrdersView.Entry> listedOrders() {
-        return orders().map(WorkOrdersView::orders).orElse(List.of());
+        // Open ones first, so that on a sheet of one row a new order is not behind a finished one.
+        return orders().map(WorkOrdersView::orders).orElse(List.of()).stream()
+                .sorted(Comparator.comparing(WorkOrdersView.Entry::done))
+                .toList();
     }
 
-    /** The second line of an order's row. */
+    /** The first line of an order's row: its title, with the rounds filled of a repeatable one. */
+    private static String titleLine(WorkOrdersView.Entry entry) {
+        String title =
+                Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT);
+        return entry.rounds() == 0
+                ? title
+                : Component.translatable("screen.deepcharter.processor.order_rounds", title, entry.rounds())
+                        .getString();
+    }
+
+    /** The second line of an order's row: what is in, what it takes and what it pays. */
     private static String progressLine(WorkOrdersView.Entry entry) {
         if (entry.done()) {
             return Component.translatable("screen.deepcharter.processor.order_done")
                     .getString();
         }
-        String ore = entry.order().oreName().getString().toUpperCase(Locale.ROOT);
-        return entry.rounds() == 0
-                ? Component.translatable(
-                                "screen.deepcharter.processor.order",
-                                entry.delivered(),
-                                entry.order().quantity(),
-                                ore)
-                        .getString()
-                : Component.translatable(
-                                "screen.deepcharter.processor.order_repeat",
-                                entry.delivered(),
-                                entry.order().quantity(),
-                                ore,
-                                entry.rounds())
-                        .getString();
+        return Component.translatable(
+                        "screen.deepcharter.processor.order",
+                        entry.delivered(),
+                        entry.order().quantity(),
+                        entry.order().oreName().getString().toUpperCase(Locale.ROOT),
+                        Money.format(entry.order().reward()))
+                .getString();
+    }
+
+    /** The line saying the Personnel Office has more orders, wrapped to {@code width}; empty when it is not said. */
+    private List<String> moreOrders(int width) {
+        return orders().filter(WorkOrdersView::officeShut).isPresent()
+                ? CrtText.wrap(
+                        font,
+                        Component.translatable("screen.deepcharter.processor.more_orders")
+                                .getString(),
+                        width)
+                : List.of();
+    }
+
+    /** Where {@link #moreOrders} goes: under the order sheet's rows, or under the heading in the right column. */
+    private int moreOrdersTop() {
+        return showingOrders()
+                ? sheetRowsTop() + orderRows.size() * ORDER_ROW_PITCH + GAP
+                : headingRowBottom(headingTop()) + ORDER_GAP;
+    }
+
+    private int moreOrdersWidth() {
+        return showingOrders() ? contentWidth(MARGIN) : contentRight(MARGIN) - rightColumn();
+    }
+
+    /** The lines as drawn, none when they do not fit above the bottom row. */
+    // test-seam: OreProcessorClientTest reads what the sheet says about the shut office
+    public List<String> moreOrdersLines() {
+        List<String> lines = moreOrders(moreOrdersWidth());
+        return moreOrdersTop() + lines.size() * font.lineHeight <= priceRoomBottom() ? lines : List.of();
     }
 
     /** The heading of the work order block, with the page when the orders take more than one. */

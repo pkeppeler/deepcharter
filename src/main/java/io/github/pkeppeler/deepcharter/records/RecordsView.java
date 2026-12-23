@@ -14,7 +14,8 @@ public record RecordsView(List<Entry> entries) implements TerminalFeature {
      * One charter's line on the board.
      *
      * @param deepest      blocks below the surface, shown as metres
-     * @param countedSince the day counting began, for a charter older than that: its pay and salvage start there
+     * @param late         true for a charter older than the counting: its pay and salvage leave out what came before
+     * @param own          true for the reader's own charter
      */
     public record Entry(
             String name,
@@ -24,7 +25,8 @@ public record RecordsView(List<Entry> entries) implements TerminalFeature {
             Optional<Integer> salvaged,
             Optional<Integer> orders,
             Optional<Integer> outposts,
-            Optional<Long> countedSince) {
+            boolean late,
+            boolean own) {
         public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.of(Entry::encode, Entry::decode);
 
         private static final StreamCodec<ByteBuf, Optional<Long>> LONG = ByteBufCodecs.optional(ByteBufCodecs.VAR_LONG);
@@ -39,7 +41,8 @@ public record RecordsView(List<Entry> entries) implements TerminalFeature {
             INT.encode(buffer, entry.salvaged);
             INT.encode(buffer, entry.orders);
             INT.encode(buffer, entry.outposts);
-            LONG.encode(buffer, entry.countedSince);
+            ByteBufCodecs.BOOL.encode(buffer, entry.late);
+            ByteBufCodecs.BOOL.encode(buffer, entry.own);
         }
 
         private static Entry decode(ByteBuf buffer) {
@@ -51,7 +54,8 @@ public record RecordsView(List<Entry> entries) implements TerminalFeature {
                     INT.decode(buffer),
                     INT.decode(buffer),
                     INT.decode(buffer),
-                    LONG.decode(buffer));
+                    ByteBufCodecs.BOOL.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer));
         }
     }
 

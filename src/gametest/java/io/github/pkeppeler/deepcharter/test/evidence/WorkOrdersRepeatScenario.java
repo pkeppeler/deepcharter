@@ -36,8 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "m2-work-orders-repeat" for #188 and #2207: with the Founder's hands done and the Personnel Office
  * shut, the ore processor lists that one order. Then the office is awake and a pod of the charter parked at the
  * processor holds 10 Silverium: the processor lists two orders (the finished one greyed out, the Morale Initiative
- * active). One click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row reads
- * "0 / 10 SILVERIUM  DONE x1", ready for the next round. The pager is left out: two orders never need it.
+ * active). One click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row's title
+ * reads "MORALE INITIATIVE  x1", ready for the next round. The pager is left out: two orders never need it.
  */
 public class WorkOrdersRepeatScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
@@ -123,8 +123,8 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             context.clickScreenButton("DELIVER SILVERIUM");
             ClientWait.until(
                     context,
-                    "the last order line 0 / 10 SILVERIUM  DONE x1",
-                    client -> second.orderLines().getLast().equals("0 / 10 SILVERIUM  DONE x1"),
+                    "the round counted in the order's title",
+                    client -> second.orderLines().contains("MORALE INITIATIVE  x1"),
                     client -> "the order lines " + second.orderLines());
             singleplayer.getServer().runOnServer(server -> {
                 if (Terminals.parkedPods(server.overworld(), processor).stream()

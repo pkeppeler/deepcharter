@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -232,10 +233,17 @@ public class MoleDebtTest {
                     expect(helper, PodTowing.isTowed(mole), "the wreck is on the tug's cable");
                     PodTowing.detach(mole);
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+                    CharterId restorer = charterOf(helper, pilot).id();
+                    RecordsData records = RecordsData.get(helper.getLevel().getServer());
+                    int salvaged = records.tally(restorer).salvaged();
                     expectDone(
                             helper,
                             act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring with $0, on debt");
+                    expect(
+                            helper,
+                            records.tally(restorer).salvaged() == salvaged + 1,
+                            "the records board counts a restored wreck");
 
                     expect(
                             helper,

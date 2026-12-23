@@ -211,7 +211,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         features.put(
                 TerminalTypes.ORE_PROCESSOR,
                 new ProcessorView(
-                        new WorkOrdersView(true, orders),
+                        new WorkOrdersView(true, orders, true),
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
@@ -839,7 +839,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return new TerminalView(
                 view.pos(),
                 view.type(),
-                Optional.of(new ProcessorView(new WorkOrdersView(true, orders), processor.cargo(), processor.bricks())),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(true, orders, true), processor.cargo(), processor.bricks())),
                 view.notices(),
                 view.pods());
     }

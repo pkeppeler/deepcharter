@@ -77,16 +77,20 @@ public final class Buildings {
 
     /**
      * What a shut building's door and breaker say to {@code player}: that the town has no power yet, that their fuse
-     * goes in here, or what it needs and where that is.
+     * goes in here, or what it needs and where that is. A fuse the dig gives once is sold after it has turned up.
      */
-    // test-seam: BuildingTest reads which of the three lines a player is told
+    // test-seam: BuildingTest reads which line a player is told
     public static Component doorLine(ServerPlayer player, Building building) {
         TownPower town = TownPower.get(player.level().getServer());
         if (town.isReadable() && !town.powered()) {
             return Component.translatable("message.deepcharter.power.town_dark");
         }
-        boolean carried = player.getInventory().contains(stack -> stack.is(building.fuse()));
-        return Component.translatable(carried ? building.carriedLineKey() : building.doorLineKey());
+        if (player.getInventory().contains(stack -> stack.is(building.fuse()))) {
+            return Component.translatable(building.carriedLineKey());
+        }
+        boolean sold = FuseFinds.where(building).isPresent()
+                && FuseFinds.get(player.level().getServer()).turnedUp(building);
+        return Component.translatable(sold ? building.soldLineKey() : building.doorLineKey());
     }
 
     /** False for a terminal that stands in a building that is still shut. */

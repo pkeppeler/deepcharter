@@ -34,6 +34,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     private static final int ENTRY_GAP = 5;
 
     private TerminalView view;
+    private boolean opened;
     private final Typewriter typewriter;
     private final ScrollList list = new ScrollList(
             "screen.deepcharter.records.scroll", () -> entries().size(), this::entriesShown, this::rebuildWidgets);
@@ -65,26 +66,31 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
         return view.feature(RecordsView.class).map(RecordsView::entries).orElse(List.of());
     }
 
-    /** The day counting began, when the board lists a charter older than that. */
-    private Optional<Long> countedSince() {
-        return entries().stream()
-                .flatMap(entry -> entry.countedSince().stream())
-                .findFirst();
+    private boolean anyLate() {
+        return entries().stream().anyMatch(RecordsView.Entry::late);
     }
 
     private int listTop() {
         return contentTop(MARGIN) + font.lineHeight + 12;
     }
 
+    /** The foot: what a mark means, and, under a list that needs no scrolling, the Company's word. */
     private List<String> footnote() {
         int room = contentWidth(MARGIN);
-        return countedSince()
-                .map(day -> CrtText.wrap(
-                        font,
-                        Component.translatable("screen.deepcharter.records.since", day)
-                                .getString(),
-                        room))
-                .orElse(List.of());
+        List<String> lines = new ArrayList<>();
+        if (anyLate()) {
+            lines.addAll(CrtText.wrap(font, text("since"), room));
+        }
+        if (!entries().isEmpty() && entries().size() <= entriesAbove(lines.size() + 1)) {
+            lines.addAll(CrtText.wrap(font, text("company"), room));
+        }
+        return lines;
+    }
+
+    /** How many entries fit over a foot of {@code footLines} lines. */
+    private int entriesAbove(int footLines) {
+        int top = closeTop() - GAP - footLines * font.lineHeight;
+        return Math.max(1, (top - GAP - listTop() + ENTRY_GAP) / entryPitch());
     }
 
     private int closeTop() {
@@ -100,7 +106,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     }
 
     private int entriesShown() {
-        return Math.max(1, (footnoteTop() - GAP - listTop() + ENTRY_GAP) / entryPitch());
+        return entriesAbove(footnote().size());
     }
 
     /**
@@ -118,6 +124,15 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
 
     @Override
     protected void layout() {
+        // The reader's own charter is on screen when the board opens.
+        if (!opened) {
+            opened = true;
+            for (int i = 0; i < entries().size(); i++) {
+                if (entries().get(i).own()) {
+                    list.openAt(i);
+                }
+            }
+        }
         list.beginLayout();
         list.placeBar(
                 contentRight(MARGIN) - CrtTuning.current().scrollBarWidth(),
@@ -147,8 +162,9 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     }
 
     private static List<String> lines(RecordsView.Entry entry) {
-        String mark = entry.countedSince().isPresent() ? "*" : "";
-        String name = entry.name().toUpperCase(Locale.ROOT);
+        String mark = entry.late() ? "*" : "";
+        String upper = entry.name().toUpperCase(Locale.ROOT);
+        String name = entry.own() ? text("own", upper) : upper;
         return List.of(
                 entry.dormant() ? text("dormant", name) : name,
                 text(

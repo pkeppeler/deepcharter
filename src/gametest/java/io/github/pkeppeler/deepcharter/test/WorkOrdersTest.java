@@ -757,8 +757,8 @@ public class WorkOrdersTest {
             BlockPos processor = processorFor(helper, mock);
             Optional<Charter> charter = Charters.charterOfOrThrow(server, player.getUUID());
             WorkOrdersView fresh = WorkOrders.view(server, player, charter, processor);
-            if (!fresh.equals(
-                    new WorkOrdersView(true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0))))) {
+            if (!fresh.equals(new WorkOrdersView(
+                    true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0)), false))) {
                 throw failure(helper, "a new charter has handed in nothing, got %s", fresh);
             }
             carry(player, OreType.BRONZIUM, 4);
@@ -767,8 +767,8 @@ public class WorkOrdersTest {
                     Terminals.act(player, processor, WorkOrders.DELIVER, orderArgs(WorkOrder.FOUNDERS_HANDS)),
                     "a delivery");
             WorkOrdersView after = WorkOrders.view(server, player, charter, processor);
-            if (!after.equals(
-                    new WorkOrdersView(true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 4, 0))))) {
+            if (!after.equals(new WorkOrdersView(
+                    true, List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 4, 0)), false))) {
                 throw failure(helper, "the view should show four in, got %s", after);
             }
         });
