@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
@@ -58,6 +59,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -163,6 +165,16 @@ public class ObjectiveLineTest {
 
         void expect(ObjectiveState state, @Nullable String key, String when) {
             ObjectiveLineTest.expect(helper, server, player(), state, key, when);
+        }
+
+        /** As {@link #expect} for an open step, with the line's argument {@code index}. */
+        void expectArgument(String key, int index, Object argument, String when) {
+            ObjectiveLine line = ObjectiveLineTest.expect(helper, server, player(), ObjectiveState.OPEN_STEP, key, when)
+                    .orElseThrow();
+            Object got = ((TranslatableContents) line.text().getContents()).getArgs()[index];
+            if (!got.equals(argument)) {
+                throw helper.assertionException("%s: %s should show %s, shows %s", when, key, argument, got);
+            }
         }
 
         /** Seats the player in the Mole. */
@@ -706,6 +718,10 @@ public class ObjectiveLineTest {
 
                     FuseFinds.crateOpened(scene.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
                     scene.player().getInventory().clearContent();
+                    long price = Building.BRICKWORKS.fusePrice();
+                    scene.expectArgument("wake.earn", 0, Money.format(price), "on sale, with nothing in the account");
+                    Charters.deposit(scene.server(), scene.charter().id(), price);
+                    scene.expectArgument("wake.buy", 1, Money.format(price), "on sale and paid for");
                     expectTarget(
                             helper,
                             expect(
@@ -714,38 +730,68 @@ public class ObjectiveLineTest {
                                     scene.player(),
                                     ObjectiveState.OPEN_STEP,
                                     "wake.buy",
-                                    "turned up and not carried"),
+                                    "on sale"),
                             Colony.anchor(scene.server(), ColonyAnchor.UPGRADE_TERMINAL)
                                     .orElseThrow(),
                             "turned up and not carried");
+                    Charters.spend(scene.server(), scene.charter().id(), price);
                 }));
     }
 
     /** With every later building shut, a player who takes each step in turn always has a line. */
     @GameTest(maxTicks = TICKS)
     public void noShutBuildingEverEmptiesTheLine(GameTestHelper helper) {
+        scene(helper, scene -> scene.shut(() -> walk(helper, scene)));
+    }
+
+    /** The same with the Brickworks awake and nobody with the money or the stone for its two steps. */
+    @GameTest(maxTicks = TICKS)
+    public void noStepShortOfMoneyOrStoneEverEmptiesTheLine(GameTestHelper helper) {
         scene(
                 helper,
-                scene -> scene.shut(() -> {
-                    for (HandbookChapter.Entry entry : HandbookChapters.all(scene.server()).stream()
-                            .flatMap(chapter -> chapter.value().directives().stream())
-                            .toList()) {
-                        if (HandbookProgress.completedFor(
-                                        scene.server(), scene.player().getUUID())
-                                .contains(entry.id())) {
-                            continue;
-                        }
-                        if (ObjectiveLine.of(scene.server(), scene.player()).isEmpty()) {
-                            throw helper.assertionException("no line with %s open", entry.id());
-                        }
-                        // A shut Brickworks lets nobody do these two, so the walk goes past them.
-                        if (entry.id().equals(step("staying_safe/fit_hopper"))
-                                || entry.id().equals(step("staying_safe/fuse_brick"))) {
-                            continue;
-                        }
-                        HandbookProgressData.get(scene.server())
-                                .complete(scene.charter().id(), entry.id());
-                    }
+                scene -> WorldData.with(
+                        scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> walk(helper, scene)));
+    }
+
+    /** Takes every step in turn but the Brickworks' two, and fails on an empty line. */
+    private static void walk(GameTestHelper helper, Scene scene) {
+        for (HandbookChapter.Entry entry : HandbookChapters.all(scene.server()).stream()
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .toList()) {
+            if (HandbookProgress.completedFor(scene.server(), scene.player().getUUID())
+                    .contains(entry.id())) {
+                continue;
+            }
+            if (ObjectiveLine.of(scene.server(), scene.player()).isEmpty()) {
+                throw helper.assertionException("no line with %s open", entry.id());
+            }
+            // Nobody does these two here, so the walk goes past them.
+            if (entry.id().equals(step("staying_safe/fit_hopper"))
+                    || entry.id().equals(step("staying_safe/fuse_brick"))) {
+                continue;
+            }
+            HandbookProgressData.get(scene.server()).complete(scene.charter().id(), entry.id());
+        }
+    }
+
+    /** A step of an awake Brickworks that waits for money or stone says how to get it. */
+    @GameTest(maxTicks = TICKS)
+    public void stepsShortOfMoneyOrStoneSayHowToGetIt(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> WorldData.with(scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> {
+                    scene.doneAllBut("staying_safe/fit_hopper", "staying_safe/fuse_brick");
+                    long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+                    scene.expectArgument("hopper.earn", 0, Money.format(price), "money short for the hopper");
+                    scene.done("staying_safe/fit_hopper");
+                    PodComponents.install(
+                            scene.mole(),
+                            ComponentItems.mint(
+                                    scene.server(),
+                                    ComponentTrack.SPOIL_HOPPER,
+                                    1,
+                                    scene.charter().id()));
+                    scene.expect(ObjectiveState.OPEN_STEP, "hopper.stone", "a hopper with too little spoil");
                 }));
     }
 
