@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.server.MinecraftServer;
@@ -19,7 +20,23 @@ public final class RepairEvents {
                 }
             });
 
+    /**
+     * An emergency teleporter has moved {@code pod} and left its hold behind. A listener must not throw, and must not
+     * move or change the pod.
+     */
+    public static final Event<Teleported> TELEPORTED =
+            EventFactory.createArrayBacked(Teleported.class, listeners -> (server, pod) -> {
+                for (Teleported listener : listeners) {
+                    listener.onTeleported(server, pod);
+                }
+            });
+
     private RepairEvents() {}
+
+    @FunctionalInterface
+    public interface Teleported {
+        void onTeleported(MinecraftServer server, PodEntity pod);
+    }
 
     @FunctionalInterface
     public interface Bought {

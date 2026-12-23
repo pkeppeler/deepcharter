@@ -38,7 +38,6 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -55,6 +54,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogRecords;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -78,6 +78,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -252,6 +253,15 @@ public class MoleDebtTest {
                             helper,
                             act(pilot.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring with $0, on debt");
+                    List<CompoundTag> restored = PlayLogRecords.of(server(helper), "losses", pilot.player());
+                    expect(
+                            helper,
+                            restored.stream()
+                                    .anyMatch(loss ->
+                                            loss.getStringOr("outcome", "").equals("restored")
+                                                    && loss.getLongOr("cost", 0) == restore),
+                            "the play log should hold the restore, got %s",
+                            restored);
                     expect(
                             helper,
                             records.tally(restorer).salvaged() == salvaged + 1,
@@ -303,16 +313,34 @@ public class MoleDebtTest {
                             charterOf(helper, pilot));
                     expect(helper, !MoleIssue.issue(server(helper), pilot.player()), "and there is only one");
                     // The play log has the loss as given up, at the price of the write-off (#2317).
-                    CompoundTag log = (CompoundTag) PlayLogData.CODEC
-                            .encodeStart(NbtOps.INSTANCE, PlayLogData.get(server(helper)))
-                            .getOrThrow();
-                    String id = pilot.player().getUUID().toString();
-                    boolean givenUp = log.getCompoundOrEmpty("log").getListOrEmpty("losses").stream()
-                            .map(entry -> (CompoundTag) entry)
-                            .anyMatch(loss -> loss.getStringOr("pilot", "").equals(id)
-                                    && loss.getStringOr("outcome", "").equals("given_up")
-                                    && loss.getLongOr("cost", 0) == HangarTuning.DEFAULT.writeOffCost());
-                    expect(helper, givenUp, "the play log should hold the write-off, got %s", log);
+                    List<CompoundTag> losses = PlayLogRecords.of(server(helper), "losses", pilot.player());
+                    expect(
+                            helper,
+                            losses.stream()
+                                    .anyMatch(loss -> loss.getStringOr("outcome", "")
+                                                    .equals("given_up")
+                                            && loss.getLongOr("cost", 0) == HangarTuning.DEFAULT.writeOffCost()),
+                            "the play log should hold the write-off, got %s",
+                            losses);
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    /** A wreck nobody was flying, whose owner is away, has no clock: the play log writes no loss for it (#2317). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWreckWhoseOwnerIsAwayIsNoLossInThePlayLog(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Away Owner");
+                    PodEntity mole = issue(helper, before, pilot);
+                    ServerPlayer owner = pilot.player();
+                    pilot.leave();
+                    mole.damageHull(mole.maxHull());
+                    List<CompoundTag> losses = PlayLogRecords.of(server(helper), "losses", owner);
+                    expect(helper, losses.isEmpty(), "no loss without its owner's clock, got %s", losses);
                     clearFloor(helper);
                     helper.succeed();
                 }));

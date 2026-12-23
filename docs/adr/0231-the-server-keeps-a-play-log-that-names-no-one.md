@@ -9,9 +9,13 @@ status: accepted
 ## Decision
 
 - **One JSON object a line in `deepcharter-playlog.jsonl`, in the world's own folder.** Nothing is sent anywhere and nothing is shown to a player. `tools/playlog.py` reads it.
-- **Every line has `v` (1), `type`, `player` and `minutes`.** `player` is a number in the order players joined; no name and no UUID is written. `minutes` is that player's play time in the world, so time away does not count. `type` is `dive`, `purchase`, `loss` or `back`. A reader skips a line it cannot use.
-- **A dive** is one pilot's trip in one pod, from leaving the colony and every outpost to the sale, a wreck, or coming home with nothing. It is written only if it reached a layer. A haul waits for its sale and is `kept` if the pod goes out again. A tug makes no dive.
-- **A loss writes two lines:** `loss` at once, and `back` when its pilot is next down, with what became of the pod (`restored`, `given_up`, `towed_home`, `left`) and the minutes between. A pilot who never dives again still leaves the loss.
+- **Every line has `v` (1) and `type`** (`dive`, `purchase`, `loss` or `back`). `player` is a number in the order players joined; no name and no UUID is written. `minutes` is that one player's play time in the world, so time away does not count. A reader skips a line it cannot use.
+- **A dive** is one pilot's trip in one pod, from leaving the colony and every outpost until its haul goes, a wreck, or coming home with nothing. It is written only if it reached a layer.
+- **A dive's clock is its own pilot's, never a rider's.** `seconds` counts only the time that pilot was in the pod, to within one look (a second); walking about at the dig site is not counted, because it cannot be told from dying there or going to town. `start_minutes` is when the dive left.
+- **Each ore is counted once:** `ores` is what the hold gained since the dive left.
+- **Money is counted once:** only `sale` and `order` give `dollars`. A sale gives all that sold, and `carried` says how much of it earlier dives had left aboard. A haul taken out again is `kept`; one withdrawn or dumped is `withdrawn` or `dumped`; all give no dollars. A sale is the sale of that pod, not any sale.
+- **A loss writes two lines:** `loss` at once, on the clock of whoever had the controls, and `back` when that player is next down, with what became of the pod (`restored`, `given_up`, `towed_home`, `left`), whether it was at home already, and the minutes between. A pilot who never dives again still leaves the loss. A loss whose player's clock is not known (nobody flying, owner away) writes neither.
+- **A purchase nobody claimed** (a pad's fare, taken after its countdown) has no `player` and no `minutes`.
 - **What a line needs from before it is saved with the world** (`PlayLogData`: the player numbers, dives still out, losses), so a restart or a logoff loses no dive.
 - **At 8 MiB the file is moved to `.1`,** over the one before, so a world holds at most 16 MiB. Lines are appended where they happen: they are a few hundred bytes and a few a minute. A failed write is logged once and the line dropped.
 
@@ -25,3 +29,5 @@ status: accepted
 
 - A change to a line's meaning bumps `v`, and the tool learns both.
 - The play time of a player who is away when a tug brings their dive home is the last one seen.
+- A work order's pay is in the log only when its delivery empties a dive's hold.
+- The market and the repair station each gained an event (`MarketEvents`, `RepairEvents.TELEPORTED`), so that the log is told what emptied a hold and does not guess.

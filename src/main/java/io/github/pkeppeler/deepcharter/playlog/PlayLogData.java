@@ -1,19 +1,24 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -30,17 +35,78 @@ public final class PlayLogData extends SavedData {
     public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "play_log");
 
+    private static final Codec<HullCause> HULL_CAUSE = Codec.STRING.comapFlatMap(
+            name -> Arrays.stream(HullCause.values())
+                    .filter(cause -> word(cause).equals(name))
+                    .findFirst()
+                    .map(DataResult::success)
+                    .orElseGet(() -> DataResult.error(() -> "no hull cause " + name)),
+            PlayLogData::word);
+
+    /** How a constant is written, in the saved data and in a line. */
+    static String word(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Why a dive came home. */
+    enum Ended implements StringRepresentable {
+        FUEL,
+        FULL_HOLD,
+        WEIGHT,
+        TURNED_BACK,
+        TELEPORTED,
+        WRECK;
+
+        static final Codec<Ended> CODEC = StringRepresentable.fromEnum(Ended::values);
+
+        @Override
+        public String getSerializedName() {
+            return word(this);
+        }
+    }
+
+    /** What became of a dive and its haul. Only a sale and a work order pay. */
+    enum Result {
+        SALE,
+        ORDER,
+        WITHDRAWN,
+        DUMPED,
+        NOTHING,
+        KEPT,
+        LEFT_POD,
+        WRECK
+    }
+
+    /** What became of a lost pod. */
+    enum Outcome implements StringRepresentable {
+        RESTORED,
+        GIVEN_UP,
+        TOWED_HOME,
+        LEFT;
+
+        static final Codec<Outcome> CODEC = StringRepresentable.fromEnum(Outcome::values);
+
+        @Override
+        public String getSerializedName() {
+            return word(this);
+        }
+    }
+
     /**
-     * One dive still out, keyed by its pilot.
+     * One dive still out, keyed by its pilot. Its clocks are the pilot's play time in ticks, never a rider's.
      *
-     * @param pilot   who flew it out
-     * @param pod     the pod that is out
-     * @param crew    everyone else seen aboard
-     * @param start   the pilot's play time when it left, in ticks
-     * @param seen    their play time when it was last looked at, or when it came home
-     * @param arrived whether it has come home and waits for the sale
-     * @param ended   why it came home, once it has
-     * @param hull    hull lost, by cause
+     * @param pilot      who flew it out, and owns the dive
+     * @param pod        the pod that is out
+     * @param crew       everyone else seen aboard
+     * @param start      the pilot's play time when it left
+     * @param seen       their play time when it was last looked at, or when it came home
+     * @param aboard     the ticks of it the pilot has been in the pod
+     * @param arrived    whether it has come home and waits for its haul to go
+     * @param ended      why it came home, once it has
+     * @param teleported whether an emergency teleporter took it
+     * @param before     the hold as it left, which an earlier dive counted
+     * @param hold       the hold at the last look before it came home
+     * @param hull       hull lost, by cause
      */
     record Dive(
             UUID pilot,
@@ -48,26 +114,32 @@ public final class PlayLogData extends SavedData {
             List<UUID> crew,
             long start,
             long seen,
+            long aboard,
             boolean arrived,
-            String ended,
+            Optional<Ended> ended,
+            boolean teleported,
             Build build,
             Reach reach,
+            Hold before,
             Hold hold,
             Burn burn,
-            Map<String, Float> hull) {
+            Map<HullCause, Float> hull) {
         static final Codec<Dive> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.STRING_CODEC.fieldOf("pilot").forGetter(Dive::pilot),
                         UUIDUtil.STRING_CODEC.fieldOf("pod").forGetter(Dive::pod),
                         UUIDUtil.STRING_CODEC.listOf().fieldOf("crew").forGetter(Dive::crew),
                         Codec.LONG.fieldOf("start").forGetter(Dive::start),
                         Codec.LONG.fieldOf("seen").forGetter(Dive::seen),
+                        Codec.LONG.fieldOf("aboard").forGetter(Dive::aboard),
                         Codec.BOOL.fieldOf("arrived").forGetter(Dive::arrived),
-                        Codec.STRING.fieldOf("ended").forGetter(Dive::ended),
+                        Ended.CODEC.optionalFieldOf("ended").forGetter(Dive::ended),
+                        Codec.BOOL.fieldOf("teleported").forGetter(Dive::teleported),
                         Build.CODEC.fieldOf("build").forGetter(Dive::build),
                         Reach.CODEC.fieldOf("reach").forGetter(Dive::reach),
+                        Hold.CODEC.fieldOf("before").forGetter(Dive::before),
                         Hold.CODEC.fieldOf("hold").forGetter(Dive::hold),
                         Burn.CODEC.fieldOf("burn").forGetter(Dive::burn),
-                        Codec.unboundedMap(Codec.STRING, Codec.FLOAT)
+                        Codec.unboundedMap(HULL_CAUSE, Codec.FLOAT)
                                 .fieldOf("hull")
                                 .forGetter(Dive::hull))
                 .apply(instance, Dive::new));
@@ -77,17 +149,88 @@ public final class PlayLogData extends SavedData {
             hull = Map.copyOf(hull);
         }
 
-        Dive seenAs(List<UUID> newCrew, long now, Build newBuild, Reach newReach, Hold newHold, Burn newBurn) {
+        /** With the pilot's clock moved on to {@code now}, counting it as time in the pod when {@code inPod}. */
+        Dive at(long now, boolean inPod) {
+            long more = inPod ? Math.max(0, now - seen) : 0;
             return new Dive(
-                    pilot, pod, newCrew, start, now, arrived, ended, newBuild, newReach, newHold, newBurn, hull);
+                    pilot,
+                    pod,
+                    crew,
+                    start,
+                    now,
+                    aboard + more,
+                    arrived,
+                    ended,
+                    teleported,
+                    build,
+                    reach,
+                    before,
+                    hold,
+                    burn,
+                    hull);
         }
 
-        Dive cameHome(String why) {
-            return new Dive(pilot, pod, crew, start, seen, true, why, build, reach, hold, burn, hull);
+        Dive looked(List<UUID> newCrew, Build newBuild, Reach newReach, Hold newHold, Burn newBurn) {
+            return new Dive(
+                    pilot,
+                    pod,
+                    newCrew,
+                    start,
+                    seen,
+                    aboard,
+                    arrived,
+                    ended,
+                    teleported,
+                    newBuild,
+                    newReach,
+                    before,
+                    newHold,
+                    newBurn,
+                    hull);
         }
 
-        Dive losing(Map<String, Float> newHull) {
-            return new Dive(pilot, pod, crew, start, seen, arrived, ended, build, reach, hold, burn, newHull);
+        Dive cameHome(Ended why) {
+            return new Dive(
+                    pilot,
+                    pod,
+                    crew,
+                    start,
+                    seen,
+                    aboard,
+                    true,
+                    Optional.of(why),
+                    teleported,
+                    build,
+                    reach,
+                    before,
+                    hold,
+                    burn,
+                    hull);
+        }
+
+        Dive tookTheTeleporter() {
+            return new Dive(
+                    pilot, pod, crew, start, seen, aboard, arrived, ended, true, build, reach, before, hold, burn,
+                    hull);
+        }
+
+        Dive losing(Map<HullCause, Float> newHull) {
+            return new Dive(
+                    pilot,
+                    pod,
+                    crew,
+                    start,
+                    seen,
+                    aboard,
+                    arrived,
+                    ended,
+                    teleported,
+                    build,
+                    reach,
+                    before,
+                    hold,
+                    burn,
+                    newHull);
         }
     }
 
@@ -158,6 +301,7 @@ public final class PlayLogData extends SavedData {
      * @param pilot   who lost it
      * @param owner   who holds it as their Mole, when someone does
      * @param at      the pilot's play time at the loss
+     * @param atHome  whether it was in the colony or an outpost already, so that nothing has to tow it
      * @param outcome what became of it: empty while nothing has
      * @param cost    dollars the recovery cost
      */
@@ -169,7 +313,8 @@ public final class PlayLogData extends SavedData {
             String chassis,
             int layer,
             String zone,
-            String outcome,
+            boolean atHome,
+            Optional<Outcome> outcome,
             long cost) {
         static final Codec<Loss> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.STRING_CODEC.fieldOf("pod").forGetter(Loss::pod),
@@ -179,12 +324,13 @@ public final class PlayLogData extends SavedData {
                         Codec.STRING.fieldOf("chassis").forGetter(Loss::chassis),
                         Codec.INT.fieldOf("layer").forGetter(Loss::layer),
                         Codec.STRING.fieldOf("zone").forGetter(Loss::zone),
-                        Codec.STRING.fieldOf("outcome").forGetter(Loss::outcome),
+                        Codec.BOOL.fieldOf("at_home").forGetter(Loss::atHome),
+                        Outcome.CODEC.optionalFieldOf("outcome").forGetter(Loss::outcome),
                         Codec.LONG.fieldOf("cost").forGetter(Loss::cost))
                 .apply(instance, Loss::new));
 
-        Loss became(String what, long dollars) {
-            return new Loss(pod, pilot, owner, at, chassis, layer, zone, what, dollars);
+        Loss became(Outcome what, long dollars) {
+            return new Loss(pod, pilot, owner, at, chassis, layer, zone, atHome, Optional.of(what), dollars);
         }
     }
 

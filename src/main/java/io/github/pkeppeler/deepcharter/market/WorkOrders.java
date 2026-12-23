@@ -145,6 +145,7 @@ public final class WorkOrders {
             Records.hauled(server, charter.id(), order.reward());
             DebtNotices.tellRepaid(server, context.player(), charter);
         }
+        MarketEvents.TAKEN.invoker().onTaken(server, holds, MarketEvents.Way.ORDER, completes ? order.reward() : 0);
         context.player()
                 .sendOverlayMessage(
                         completes

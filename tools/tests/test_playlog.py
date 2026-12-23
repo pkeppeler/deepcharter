@@ -19,6 +19,7 @@ def dive(player: int, minutes: float, seconds: int, **more: object) -> dict:
         "player": player,
         "crew": [],
         "minutes": minutes,
+        "start_minutes": minutes - seconds / 60,
         "seconds": seconds,
         "chassis": "mole",
         "parts": {},
@@ -29,6 +30,7 @@ def dive(player: int, minutes: float, seconds: int, **more: object) -> dict:
         "hull": {},
         "ores": {"ironium": 4},
         "dollars": 300,
+        "carried": 0,
         "ended": "weight",
         "result": "sale",
     }
@@ -54,6 +56,7 @@ SAMPLE = [
     dive(1, 25.0, 300),
     purchase(2, 30.0, "drill_1", 200),
     purchase(1, 40.0, "cargo_bay_1", 200),
+    {"v": 1, "type": "purchase", "kind": "other", "what": "other", "price": 8, "account": 1},
 ]
 
 SNAPSHOT = """\
@@ -88,19 +91,34 @@ class PlayLog(unittest.TestCase):
 
     def test_dives_between_purchases_count_parts_only(self) -> None:
         self.write(SAMPLE)
-        self.assertIn("dives between part purchases: player 1: 1, 2; player 2: 1", self.report())
+        self.assertIn("dives between part purchases: player 1: 1, 2; player 2: 1; crew: 2, 2, 0", self.report())
 
     def test_dives_say_what_ended_them_and_show_the_models_dive(self) -> None:
         self.write(SAMPLE)
         text = self.report()
-        self.assertIn("player 1: 3 dives; ended: weight 2, wreck 1", text)
-        self.assertIn("crew: 4 dives; ended: turned_back 1, weight 2, wreck 1", text)
-        self.assertIn("stone_benches: 4 dives, 3.5 min, $175 a dive | model: 3.8 min, $660\n", text)
+        self.assertIn("player 1: 3 dives; ended: weight 2, wreck 1; result: sale 2, wreck 1", text)
+        self.assertIn("crew: 4 dives; ended: turned_back 1, weight 2, wreck 1; result: sale 3, wreck 1", text)
+        self.assertIn("stone_benches: 4 dives, 3.5 min, $233 a sale | model: 3.8 min, $660\n", text)
 
-    def test_hull_lost_is_given_by_cause_and_zone(self) -> None:
+    def test_a_dive_earns_only_what_it_brought_aboard(self) -> None:
+        self.write([dive(1, 8.0, 180, result="kept", dollars=0), dive(1, 14.0, 180, dollars=500, carried=200)])
+        self.assertIn("$300 a sale", self.report())
+
+    def test_hull_lost_is_given_for_each_player_the_crew_and_the_zone(self) -> None:
         self.write(SAMPLE)
         text = self.report()
-        self.assertIn("stone_benches: gas_blast 40, lava 25", text)
+        self.assertIn("player 1: gas_blast 40, lava 5\n", text)
+        self.assertIn("player 2: lava 20\n", text)
+        self.assertIn("crew: gas_blast 40, lava 25\n", text)
+        self.assertIn("stone_benches: gas_blast 40, lava 25\n", text)
+
+    def test_minutes_lost_to_losses_are_summed_for_each_player_and_the_crew(self) -> None:
+        back = next(line for line in SAMPLE if line["type"] == "back")
+        self.write([*SAMPLE, {**back, "player": 2, "after_minutes": 3.0, "dollars": 0}])
+        text = self.report()
+        self.assertIn("player 1: 6.0 min to dive again, 2.0 min of digging paid", text)
+        self.assertIn("player 2: 3.0 min to dive again, 0.0 min of digging paid", text)
+        self.assertIn("crew: 9.0 min to dive again, 2.0 min of digging paid", text)
 
     def test_each_loss_is_priced_in_minutes(self) -> None:
         self.write(SAMPLE)

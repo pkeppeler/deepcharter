@@ -1,0 +1,101 @@
+package io.github.pkeppeler.deepcharter.playlog;
+
+import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Set;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The purchases: money an action takes from an account, held from the account's change until the action says what it
+ * was. A charge that no terminal action claims, such as a pad's fare after its countdown, is written with no player and
+ * no time.
+ */
+final class Purchases {
+    /** Actions whose money is no purchase: a sale, and the hangar's prices of a loss, which the way back carries. */
+    private static final Set<Identifier> NOT_PURCHASES = Set.of(
+            OreProcessor.SELL_CARGO,
+            OreProcessor.SELL_INVENTORY,
+            HangarTerminal.RESTORE_WRECK,
+            HangarTerminal.WRITE_OFF,
+            HangarTerminal.CONFIRM_WRITE_OFF);
+
+    /** What the action now running has taken from an account; null when it has touched none. */
+    private static @Nullable Spend pending;
+
+    /** @param part the pod part bought, when it was one */
+    private record Spend(long price, long account, @Nullable String part) {}
+
+    private Purchases() {}
+
+    static void forget() {
+        pending = null;
+    }
+
+    static void accountChanged(long delta, long account) {
+        if (delta <= 0) {
+            long before = pending == null ? 0 : pending.price();
+            String part = pending == null ? null : pending.part();
+            pending = new Spend(before - delta, account, part);
+        }
+    }
+
+    static void part(ComponentTrack track, int tier) {
+        if (pending != null) {
+            pending = new Spend(pending.price(), pending.account(), track.id() + "_" + tier);
+        }
+    }
+
+    static void acted(MinecraftServer server, TerminalType type, ServerPlayer player, Identifier action) {
+        Spend spend = pending;
+        pending = null;
+        if (spend == null) {
+            return;
+        }
+        if (action.equals(HangarTerminal.WRITE_OFF) || action.equals(HangarTerminal.CONFIRM_WRITE_OFF)) {
+            Losses.writtenOff(server, player.getUUID());
+        }
+        if (NOT_PURCHASES.contains(action) || !player.gameMode.isSurvival()) {
+            return;
+        }
+        // A new Mole and a tug may go on the debt, which the account does not show.
+        long price = spend.price();
+        if (action.equals(HangarTerminal.TAKE_MOLE)) {
+            price = HangarTuning.DEFAULT.newMolePrice();
+        } else if (action.equals(HangarTerminal.BUY_TUG)) {
+            price = HangarTuning.DEFAULT.tugPrice();
+        }
+        if (price <= 0 && spend.part() == null) {
+            return;
+        }
+        long paid = price;
+        PlayLog.state(server).ifPresent(state -> {
+            JsonObject line =
+                    PlayLog.line("purchase", PlayLog.number(server, state, player.getUUID()), PlayLog.playTime(player));
+            write(line, spend.part(), type.id().getPath() + "/" + action.getPath(), paid, spend.account());
+        });
+    }
+
+    /** Writes, at the end of a tick, money taken that no terminal action claimed. */
+    static void unclaimed(MinecraftServer server) {
+        Spend spend = pending;
+        pending = null;
+        if (spend != null && spend.price() > 0) {
+            write(PlayLog.line("purchase"), null, "other", spend.price(), spend.account());
+        }
+    }
+
+    private static void write(JsonObject line, @Nullable String part, String action, long price, long account) {
+        line.addProperty("kind", part == null ? "other" : "part");
+        line.addProperty("what", part == null ? action : part);
+        line.addProperty("price", price);
+        line.addProperty("account", account);
+        PlayLog.write(line);
+    }
+}

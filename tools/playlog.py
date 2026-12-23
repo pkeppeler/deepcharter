@@ -20,9 +20,10 @@ VERSION = 1
 # The fields each kind of line must carry, with their types.
 NUMBER = (int, float)
 FIELDS = {
-    "dive": {"player": int, "minutes": NUMBER, "seconds": int, "zone": str, "hull": dict, "dollars": int,
-             "ended": str},
-    "purchase": {"player": int, "minutes": NUMBER, "kind": str, "what": str},
+    "dive": {"player": int, "minutes": NUMBER, "start_minutes": NUMBER, "seconds": int, "zone": str, "hull": dict,
+             "dollars": int, "carried": int, "result": str},
+    # A charge no terminal action claimed names no player and no time.
+    "purchase": {"kind": str, "what": str},
     "loss": {"player": int},
     "back": {"player": int, "chassis": str, "zone": str, "outcome": str, "dollars": int, "after_minutes": NUMBER},
 }
@@ -81,12 +82,18 @@ def count(number: int, noun: str, plural: str | None = None) -> str:
     return f"{number} {noun if number == 1 else plural or noun + 's'}"
 
 
+def by_player(lines: list[dict]) -> list[tuple[str, list[dict]]]:
+    """The lines of each player, then of the crew, which is all of them."""
+    players = sorted({line["player"] for line in lines})
+    return [(f"player {player}", [line for line in lines if line["player"] == player]) for player in players] + [
+        ("crew", lines)]
+
+
 def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
     started: dict[int, float] = {}
     for line in lines:
         if line["type"] == "dive":
-            began = line["minutes"] - line["seconds"] / 60
-            started[line["player"]] = min(began, started.get(line["player"], began))
+            started[line["player"]] = min(line["start_minutes"], started.get(line["player"], line["start_minutes"]))
     bought: dict[str, dict[int, float]] = defaultdict(dict)
     for line in lines:
         if line["type"] == "purchase" and line["kind"] == "part" and line["player"] in started:
@@ -100,55 +107,76 @@ def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
 
 
 def between_lines(lines: list[dict]) -> list[str]:
+    """Dives before each part bought: a player's own, and the crew's by everyone's between any two buys."""
     since: Counter = Counter()
-    gaps: dict[int, list[int]] = defaultdict(list)
-    for line in sorted(lines, key=lambda one: (one["player"], one.get("minutes", 0))):
+    gaps: dict[str, list[int]] = defaultdict(list)
+    # The log is in the order things happened, which is the only order two players' clocks share.
+    for line in lines:
         if line["type"] == "dive":
-            since[line["player"]] += 1
+            since[f"player {line['player']}"] += 1
+            since["crew"] += 1
         elif line["type"] == "purchase" and line["kind"] == "part":
-            gaps[line["player"]].append(since.pop(line["player"], 0))
-    each = "; ".join(f"player {player}: {', '.join(map(str, found))}" for player, found in sorted(gaps.items()))
+            for who in (f"player {line['player']}", "crew"):
+                gaps[who].append(since.pop(who, 0))
+    each = "; ".join(f"{who}: {', '.join(map(str, found))}" for who, found in sorted(
+        gaps.items(), key=lambda item: (item[0] == "crew", item[0])))
     return [f"dives between part purchases: {each or 'no part bought'}"]
 
 
 def dive_lines(dives: list[dict], figures: dict[str, str]) -> list[str]:
     out = ["## Dives"]
-    groups = [(f"player {player}", [d for d in dives if d["player"] == player])
-              for player in sorted({d["player"] for d in dives})]
-    for name, found in [*groups, ("crew", dives)]:
-        ended = Counter(d["ended"] for d in found)
-        out.append(f"{name}: {count(len(found), 'dive')}; ended: "
-                   + ", ".join(f"{why} {times}" for why, times in sorted(ended.items())))
+    for name, found in by_player(dives):
+        results = Counter(d["result"] for d in found)
+        ended = Counter(d["ended"] for d in found if "ended" in d)
+        out.append(f"{name}: {count(len(found), 'dive')}; ended: {tally(ended)}; result: {tally(results)}")
     for zone in sorted({d["zone"] for d in dives}):
         found = [d for d in dives if d["zone"] == zone]
         minutes = sum(d["seconds"] for d in found) / 60 / len(found)
-        dollars = sum(d["dollars"] for d in found) / len(found)
-        out.append(f"{zone}: {count(len(found), 'dive')}, {minutes:.1f} min, ${dollars:,.0f} a dive"
-                   f"{beside(figures.get(zone))}")
+        sales = [d["dollars"] - d["carried"] for d in found if d["result"] == "sale"]
+        earned = f", ${sum(sales) / len(sales):,.0f} a sale" if sales else ""
+        out.append(f"{zone}: {count(len(found), 'dive')}, {minutes:.1f} min{earned}{beside(figures.get(zone))}")
     return out
 
 
-def hull_lines(dives: list[dict]) -> list[str]:
-    zones: dict[str, Counter] = defaultdict(Counter)
+def tally(found: Counter) -> str:
+    return ", ".join(f"{name} {times}" for name, times in sorted(found.items())) or "none"
+
+
+def causes(dives: list[dict]) -> str:
+    lost: Counter = Counter()
     for dive in dives:
-        zones[dive["zone"]].update(dive["hull"])
-    out = ["## Hull lost, by zone and cause"]
-    for zone, causes in sorted(zones.items()):
-        if causes:
-            out.append(f"{zone}: " + ", ".join(f"{cause} {amount:.0f}" for cause, amount in causes.most_common()))
+        lost.update(dive["hull"])
+    return ", ".join(f"{cause} {amount:.0f}" for cause, amount in lost.most_common()) or "none"
+
+
+def hull_lines(dives: list[dict]) -> list[str]:
+    out = ["## Hull lost, by cause"]
+    out += [f"{name}: {causes(found)}" for name, found in by_player(dives)]
+    for zone in sorted({d["zone"] for d in dives}):
+        out.append(f"{zone}: {causes([d for d in dives if d['zone'] == zone])}")
     return out
 
 
 def loss_lines(lines: list[dict], dives: list[dict]) -> list[str]:
     out = ["## Losses and the way back"]
     backs = [line for line in lines if line["type"] == "back"]
+    totals: dict[int, list[float]] = {}
     for back in backs:
         own = [d for d in dives if d["player"] == back["player"]]
         seconds = sum(d["seconds"] for d in own)
         dollars = sum(d["dollars"] for d in own)
-        digging = f" ({back['dollars'] / (dollars / seconds * 60):.1f} min of digging)" if dollars and seconds else ""
+        digging = back["dollars"] / (dollars / seconds * 60) if dollars and seconds else 0.0
+        total = totals.setdefault(back["player"], [0.0, 0.0])
+        total[0] += back["after_minutes"]
+        total[1] += digging
+        price = f" ({digging:.1f} min of digging)" if dollars and seconds else ""
         out.append(f"player {back['player']}, {back['chassis']} in {back['zone'] or 'the surface'}: "
-                   f"{back['outcome']}, ${back['dollars']:,}{digging}, {back['after_minutes']:.1f} min to the next dive")
+                   f"{back['outcome']}, ${back['dollars']:,}{price}, {back['after_minutes']:.1f} min to the next dive")
+    for player, (away, digging) in sorted(totals.items()):
+        out.append(f"player {player}: {away:.1f} min to dive again, {digging:.1f} min of digging paid")
+    if totals:
+        away, digging = (sum(column) for column in zip(*totals.values()))
+        out.append(f"crew: {away:.1f} min to dive again, {digging:.1f} min of digging paid")
     lost = Counter(line["player"] for line in lines if line["type"] == "loss")
     lost.subtract(Counter(back["player"] for back in backs))
     for player, number in sorted(lost.items()):

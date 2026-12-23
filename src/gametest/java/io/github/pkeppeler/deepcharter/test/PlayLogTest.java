@@ -6,9 +6,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -22,7 +25,9 @@ import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -259,7 +264,7 @@ public class PlayLogTest {
                     2 * OutpostRates.outpostOrePrice(OreType.IRONIUM) + OutpostRates.outpostOrePrice(OreType.BRONZIUM);
             JsonObject dive = one(stage, from, "dive");
             has(stage, dive, """
-                    {"v":1,"player":1,"crew":[2],"seconds":90,"chassis":"prospector","parts":{},"layer":1,
+                    {"v":1,"player":1,"crew":[2],"seconds":90,"start_minutes":5.0,"carried":0,"chassis":"prospector","parts":{},"layer":1,
                      "hull":{"lava":12.0},"ores":{"bronzium":1,"ironium":2},"ended":"turned_back","result":"sale"}""");
             has(stage, dive, "{\"dollars\":" + dollars + ",\"minutes\":6.5}");
             if (dive.get("litres").getAsDouble() <= 0
@@ -284,6 +289,11 @@ public class PlayLogTest {
                     one(stage, before, "purchase"),
                     "{\"v\":1,\"player\":1,\"kind\":\"part\",\"what\":\"scanner_1\"," + "\"price\":" + price
                             + ",\"account\":" + (account - price) + ",\"minutes\":6.5}");
+            pod.setFuel(1f);
+            BlockPos pump = terminal(stage, -3, TerminalTypes.FUEL_PUMP);
+            before = size(stage);
+            expectDone(stage, miner, Terminals.act(miner.player(), pump, FuelPump.FILL, new CompoundTag()));
+            has(stage, one(stage, before, "purchase"), "{\"kind\":\"other\",\"what\":\"fuel_pump/fill_fuel\"}");
             String everything = linesAfter(stage, from).toString();
             for (ServerPlayer named : List.of(miner.player(), mate.player())) {
                 if (everything.contains(named.getScoreboardName())
@@ -370,6 +380,233 @@ public class PlayLogTest {
             first.discard();
             second.discard();
             third.discard();
+            miner.leave();
+        });
+    }
+
+    private static void load(PodEntity pod, OreType ore, int count) {
+        for (int i = 0; i < count; i++) {
+            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+        }
+    }
+
+    private static void sell(Stage stage, MockPlayer mock, BlockPos processor) {
+        expectDone(stage, mock, Terminals.act(mock.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+    }
+
+    /** Out to the open ground and a look there. */
+    private static void out(Stage stage, PodEntity pod) {
+        at(pod, stage.away());
+        PlayLog.poll(stage.server());
+    }
+
+    /** Back to the hall and a look there. */
+    private static void back(Stage stage, PodEntity pod) {
+        at(pod, stage.home());
+        PlayLog.poll(stage.server());
+    }
+
+    /** A haul kept for another trip is counted once, and only the pod that was sold is sold. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aKeptHaulIsCountedOnceAndOnlyTheSoldPodIsSold(GameTestHelper helper) {
+        staged(helper, X + 128, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogKeeper");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            MockPlayer stranger = pilot(stage, "LogStranger");
+            TestCharters.found(helper, server, stranger.player());
+            PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, pod);
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, 2);
+            back(stage, pod);
+            long from = size(stage);
+            out(stage, pod);
+            has(
+                    stage,
+                    one(stage, from, "dive"),
+                    "{\"result\":\"kept\",\"dollars\":0,\"carried\":0,\"ores\":{\"ironium\":2}}");
+
+            load(pod, OreType.BRONZIUM, 1);
+            back(stage, pod);
+            PodEntity theirs = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, stranger, theirs);
+            out(stage, theirs);
+            load(theirs, OreType.IRONIUM, 1);
+            back(stage, theirs);
+            // Dumped, and somebody else sells before the log looks again.
+            theirs.cargo().takeAll(theirs);
+            from = size(stage);
+            sell(stage, miner, terminal(stage, 0, TerminalTypes.ORE_PROCESSOR));
+            long old = 2 * OutpostRates.outpostOrePrice(OreType.IRONIUM);
+            has(
+                    stage,
+                    one(stage, from, "dive"),
+                    "{\"player\":1,\"result\":\"sale\",\"ores\":{\"bronzium\":1},"
+                            + "\"carried\":" + old + ",\"dollars\":"
+                            + (old + OutpostRates.outpostOrePrice(OreType.BRONZIUM))
+                            + "}");
+            from = size(stage);
+            PlayLog.poll(server);
+            has(stage, one(stage, from, "dive"), "{\"player\":2,\"result\":\"dumped\",\"dollars\":0}");
+            pod.discard();
+            theirs.discard();
+            miner.leave();
+            stranger.leave();
+        });
+    }
+
+    /** A second pilot takes the controls and loses the pod: each line is on its own player's clock. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void twoPilotsOfOnePodKeepTheirOwnClocks(GameTestHelper helper) {
+        staged(helper, X + 192, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer first = pilot(stage, "LogFirst");
+            MockPlayer second = pilot(stage, "LogSecond");
+            PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, first, pod);
+            out(stage, pod);
+            playedFor(first.player(), START + 30 * SECOND);
+            PlayLog.poll(server);
+            // Time out of the pod is no digging.
+            first.player().stopRiding();
+            playedFor(first.player(), START + 90 * SECOND);
+            PlayLog.poll(server);
+            playedFor(second.player(), START + 1000 * SECOND);
+            board(stage, second, pod);
+            PlayLog.poll(server);
+            long from = size(stage);
+            HullLosses.take(pod, HullCause.LAVA, 10_000f);
+            has(
+                    stage,
+                    one(stage, from, "dive"),
+                    "{\"player\":1,\"crew\":[2],\"seconds\":30,\"minutes\":6.5,\"result\":\"wreck\"}");
+            has(stage, one(stage, from, "loss"), "{\"player\":2,\"minutes\":21.7}");
+            pod.discard();
+            first.leave();
+            second.leave();
+        });
+    }
+
+    /** A pod left for another, a wreck at home, a wreck left where it lies, and a lost tug. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void leftPodsWrecksAtHomeAndTugsAreSaid(GameTestHelper helper) {
+        staged(helper, X + 256, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogLeaver");
+            PodEntity one = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, one);
+            out(stage, one);
+            miner.player().stopRiding();
+            PodEntity two = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, two);
+            long from = size(stage);
+            out(stage, two);
+            JsonObject left = one(stage, from, "dive");
+            has(stage, left, "{\"result\":\"left_pod\",\"dollars\":0}");
+            if (left.has("ended")) {
+                throw failure(helper, "a dive that never came home ended on nothing: %s", left);
+            }
+
+            load(two, OreType.IRONIUM, 1);
+            back(stage, two);
+            miner.player().stopRiding();
+            from = size(stage);
+            HullLosses.take(two, HullCause.CHARGE, 10_000f);
+            has(stage, one(stage, from, "loss"), "{\"at_home\":true}");
+            PlayLog.poll(server);
+            PodEntity three = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, three);
+            from = size(stage);
+            PlayLog.poll(server);
+            has(stage, one(stage, from, "back"), "{\"outcome\":\"left\",\"at_home\":true}");
+
+            miner.player().stopRiding();
+            HullLosses.take(three, HullCause.CHARGE, 10_000f);
+            PlayLog.poll(server);
+            PodEntity four = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, four);
+            from = size(stage);
+            PlayLog.poll(server);
+            has(stage, one(stage, from, "back"), "{\"outcome\":\"left\",\"at_home\":false}");
+
+            MockPlayer tugger = pilot(stage, "LogTugger");
+            PodEntity tug = pod(stage, PodRegistry.TUG, stage.away());
+            board(stage, tugger, tug);
+            from = size(stage);
+            PlayLog.poll(server);
+            HullLosses.take(tug, HullCause.LAVA, 10_000f);
+            has(stage, one(stage, from, "loss"), "{\"chassis\":\"tug\"}");
+            if (linesAfter(stage, from).size() != 1) {
+                throw failure(helper, "a tug makes no dive: %s", linesAfter(stage, from));
+            }
+            one.discard();
+            two.discard();
+            three.discard();
+            four.discard();
+            miner.leave();
+            tugger.leave();
+        });
+    }
+
+    /** What brought each dive home, and where ore that was not sold went. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void whatEndedADiveAndWhereItsOreWentAreSaid(GameTestHelper helper) {
+        staged(helper, X + 320, (stage, charter, founder) -> {
+            MinecraftServer server = stage.server();
+            MockPlayer miner = pilot(stage, "LogHauler");
+            TestCharters.join(helper, server, charter, founder, miner.player());
+            PodEntity pod = pod(stage, PodRegistry.POD, stage.home());
+            PodComponents.register(pod, charter);
+            board(stage, miner, pod);
+            BlockPos processor = terminal(stage, 0, TerminalTypes.ORE_PROCESSOR);
+
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, PodStats.of(pod).cargoSlots());
+            back(stage, pod);
+            long from = size(stage);
+            sell(stage, miner, processor);
+            has(stage, one(stage, from, "dive"), "{\"ended\":\"full_hold\",\"result\":\"sale\"}");
+
+            out(stage, pod);
+            while (!PodLoad.of(pod).cannotClimb()) {
+                load(pod, OreType.LAWRENCIUM, 1);
+            }
+            back(stage, pod);
+            from = size(stage);
+            sell(stage, miner, processor);
+            has(stage, one(stage, from, "dive"), "{\"ended\":\"weight\"}");
+
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, 1);
+            pod.setFuel(1f);
+            back(stage, pod);
+            from = size(stage);
+            sell(stage, miner, processor);
+            has(stage, one(stage, from, "dive"), "{\"ended\":\"fuel\"}");
+            pod.setFuel(100f);
+
+            out(stage, pod);
+            load(pod, OreType.IRONIUM, 1);
+            back(stage, pod);
+            from = size(stage);
+            CompoundTag withdrawal = new CompoundTag();
+            withdrawal.putString(OreProcessor.ORE_KEY, "ironium");
+            withdrawal.putInt(OreProcessor.COUNT_KEY, 1);
+            expectDone(stage, miner, Terminals.act(miner.player(), processor, OreProcessor.WITHDRAW_ORE, withdrawal));
+            has(stage, one(stage, from, "dive"), "{\"result\":\"withdrawn\",\"dollars\":0}");
+
+            out(stage, pod);
+            load(pod, WorkOrder.FOUNDERS_HANDS.ore(), 1);
+            back(stage, pod);
+            from = size(stage);
+            CompoundTag order = new CompoundTag();
+            order.putString(WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
+            // The pack goes first, so it gives up the ore withdrawn above before the hold does.
+            miner.player().getInventory().clearContent();
+            expectDone(stage, miner, Terminals.act(miner.player(), processor, WorkOrders.DELIVER, order));
+            has(stage, one(stage, from, "dive"), "{\"result\":\"order\",\"dollars\":0}");
+            pod.discard();
             miner.leave();
         });
     }
