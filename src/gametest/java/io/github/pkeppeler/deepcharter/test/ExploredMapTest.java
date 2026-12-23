@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMap;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
@@ -20,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.netty.buffer.Unpooled;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,9 +35,12 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -202,6 +207,43 @@ public class ExploredMapTest {
         BlockPos above = mock.player().blockPosition().above(20);
         expect(helper, map.at(above).isEmpty(), "the sky should be left out, it is %s", map.at(above));
         helper.succeed();
+    }
+
+    /** The cubes a client is sent arrive as they left, and a kind of reading no server sends is refused. */
+    @GameTest
+    public void theWireCarriesCubesAndRefusesAnUnknownKind(GameTestHelper helper) {
+        ExploredCubesPayload sent = new ExploredCubesPayload(
+                helper.getLevel().dimension(),
+                List.of(Reading.OPEN, new Reading(Kind.ORE, Blocks.GOLD_ORE.defaultBlockState())),
+                List.of(new ExploredCubesPayload.Cube(42, new byte[] {1, 2, 3})));
+        RegistryFriendlyByteBuf wire =
+                new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        ExploredCubesPayload.CODEC.encode(wire, sent);
+        ExploredCubesPayload back = ExploredCubesPayload.CODEC.decode(wire);
+        expect(
+                helper,
+                back.level() == sent.level()
+                        && back.readings().equals(sent.readings())
+                        && back.cubes().getFirst().section() == 42
+                        && Arrays.equals(back.cubes().getFirst().packed(), new byte[] {1, 2, 3}),
+                "the cubes arrived as %s",
+                back);
+
+        RegistryFriendlyByteBuf bad =
+                new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        ResourceKey.streamCodec(Registries.DIMENSION)
+                .encode(bad, helper.getLevel().dimension());
+        bad.writeVarInt(1);
+        bad.writeVarInt(99);
+        bad.writeVarInt(0);
+        bad.writeVarInt(0);
+        try {
+            ExploredCubesPayload.CODEC.decode(bad);
+        } catch (RuntimeException refused) {
+            helper.succeed();
+            return;
+        }
+        throw failure(helper, "a reading of the kind 99 should be refused");
     }
 
     /** What is packed and saved comes back the same, and a second save adds to the first. */
