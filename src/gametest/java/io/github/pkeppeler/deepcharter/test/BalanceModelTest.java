@@ -10,7 +10,11 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
+import io.github.pkeppeler.deepcharter.test.support.balance.Targets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.slf4j.Logger;
@@ -45,6 +49,90 @@ public class BalanceModelTest {
             throw failure(helper, "%s", problem);
         });
         helper.succeed();
+    }
+
+    @GameTest
+    public void everyUpgradeComesWhenItsTargetSays(GameTestHelper helper) {
+        List<String> problems = Targets.problems(BalanceFiles.read(BalanceFiles.TARGETS), new Snapshot().soloMinutes());
+        expect(
+                helper,
+                problems.isEmpty(),
+                "the balance is not the one in balance/targets.txt. A target moves only with the user's decision:\n  %s",
+                String.join("\n  ", problems));
+        helper.succeed();
+    }
+
+    /** Rule 2 of #2294, broken on purpose: one figure that is not the committed one is named with both its values. */
+    @GameTest
+    public void aBalanceThatMovedIsNamedLineByLine(GameTestHelper helper) {
+        List<String> lines = new Snapshot().lines();
+        List<String> moved = new ArrayList<>(lines);
+        int gold = moved.indexOf("ore goldium: sells for $250, weighs 10");
+        expect(helper, gold >= 0, "the snapshot has no line for goldium as it is");
+        moved.set(gold, "ore goldium: sells for $400, weighs 10");
+        expect(helper, BalanceFiles.diff(lines, lines).isEmpty(), "a balance that did not move is a change");
+        List<String> changes = BalanceFiles.diff(lines, moved);
+        expect(
+                helper,
+                changes.equals(List.of(
+                        "- ore goldium: sells for $250, weighs 10", "+ ore goldium: sells for $400, weighs 10")),
+                "one changed line reads as %s",
+                changes);
+        expect(
+                helper,
+                !BalanceFiles.diff(lines, lines.subList(1, lines.size())).isEmpty(),
+                "a line that is gone is no change");
+        List<String> swapped = new ArrayList<>(lines);
+        Collections.swap(swapped, 0, 1);
+        expect(helper, !BalanceFiles.diff(lines, swapped).isEmpty(), "two lines in another order are no change");
+        helper.succeed();
+    }
+
+    /** Rules 1 and 3 of #2294, broken on purpose: each way a balance and its targets can disagree says which upgrade. */
+    @GameTest
+    public void aBalanceOutsideItsTargetsNamesTheUpgradeTheTimeAndTheRange(GameTestHelper helper) {
+        expectProblems(helper, List.of("drill 2: 30 to 45 min"), 30);
+        expectProblems(helper, List.of("drill 2: 30 to 45 min, until #2267"), 16);
+        expectProblems(helper, List.of("drill 2: free, bought by choice"), 16);
+        expectProblems(
+                helper,
+                List.of("drill 2: 30 to 45 min"),
+                16,
+                "drill 2 is bought at 16 minutes, too early: its target is 30 to 45");
+        expectProblems(
+                helper,
+                List.of("drill 2: 30 to 45 min"),
+                46,
+                "drill 2 is bought at 46 minutes, too late: its target is 30 to 45");
+        expectProblems(
+                helper,
+                List.of("drill 2: 30 to 45 min, until #2267"),
+                40,
+                "drill 2 is bought at 40 minutes, inside its target of 30 to 45: delete ', until #2267'");
+        expectProblems(helper, List.of(), 16, "drill 2 is bought at 16 minutes and has no target");
+        expectProblems(
+                helper,
+                List.of("drill 2: 10 to 20 min", "drill 9: 10 to 20 min"),
+                16,
+                "drill 9 has a target and no built pod can buy it");
+        expectProblems(
+                helper,
+                List.of("drill 2: 10 to 20 min", "drill 2: 30 to 45 min"),
+                40,
+                "drill 2 has two targets",
+                "drill 2 is bought at 40");
+        expectProblems(helper, List.of("drill 2: 10 to 20 min", "drill 2 soon"), 16, "'drill 2 soon' is not a target");
+        helper.succeed();
+    }
+
+    /** Expects drill 2 at {@code minutes} to give one problem for each of {@code starts}, which it starts with. */
+    private static void expectProblems(GameTestHelper helper, List<String> targets, int minutes, String... starts) {
+        List<String> problems = Targets.problems(targets, Map.of("drill 2", minutes));
+        boolean same = problems.size() == starts.length;
+        for (int i = 0; same && i < starts.length; i++) {
+            same = problems.get(i).startsWith(starts[i]);
+        }
+        expect(helper, same, "%s at %s minutes gives %s, not %s", targets, minutes, problems, List.of(starts));
     }
 
     @GameTest
