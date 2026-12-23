@@ -514,7 +514,7 @@ public class BuildingTest {
         });
     }
 
-    /** #2206: once the dig has given its one fuse, the Brickworks' door sends players to the terminal that sells one. */
+    /** #2206: once the dig has given its one fuse, the Brickworks' door names the terminal that sells one. */
     @GameTest
     public void theBrickworksDoorNamesTheTerminalOnceItsFuseHasTurnedUp(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();

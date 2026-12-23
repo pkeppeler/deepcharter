@@ -213,6 +213,7 @@ message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.
 message.deepcharter.power.*
 message.deepcharter.building.*.shut
 message.deepcharter.building.*.carried
+message.deepcharter.building.brickworks.sold
 deepcharter.terminal.refusal.building_shut  @building.deepcharter.pay_office
 message.deepcharter.fuse.*
 message.deepcharter.fuse.not_yet.*
