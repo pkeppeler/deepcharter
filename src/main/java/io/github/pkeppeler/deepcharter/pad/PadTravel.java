@@ -332,8 +332,8 @@ public final class PadTravel {
     }
 
     /**
-     * What the pads' page says for {@code refusal}: the refusal itself, but for mined goods it names the first holder and
-     * what they carry, since the page covers the chat that the bar points to.
+     * What the pads' page says for {@code refusal}: the refusal itself, but for mined goods it names the first holder
+     * and what they carry, since the page covers the chat that the bar points to.
      */
     static Component pageLine(ServerPlayer player, Component refusal) {
         if (!refusal.equals(line("carries"))) {

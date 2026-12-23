@@ -22,8 +22,8 @@ public final class TerminalActions {
 
     /**
      * As {@link #register}, for an action whose screen covers the bar and stays open on a refusal: it is sent the view
-     * afresh, with a line among its notices that says why. {@code pageLine} makes that line from the refusal, for a page
-     * that has room to say more than the bar.
+     * afresh, with a line among its notices that says why. {@code pageLine} makes that line from the refusal, for a
+     * page that has room to say more than the bar.
      */
     public static void registerRefreshing(
             TerminalType type,
