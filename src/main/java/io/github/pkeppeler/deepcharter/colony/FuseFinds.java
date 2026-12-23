@@ -32,10 +32,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * The one way a building's fuse turns up in the dig (#2193): {@link #where} names each building's place, a zone of a
  * layer or a layer's deep crates. It is certain, not a chance, while the building is shut and its fuse has not turned
  * up. A pod's drill in the zone uncovers a fuse box in the wall of its bore (pod/FuseBox, #2206), and the fuse turns
- * up when it goes from the box to a pack. Rock dug there by hand, or a crate opened there, puts it in the finder's pack,
- * or at their feet. Once per world; after that the upgrade terminal sells a replacement. It is no worldgen, so it works
- * in a world whose chunks were drawn before the building. It saves which fuses have turned up; data of another version
- * loads as unreadable and then turns up none.
+ * up when it goes from the box to a pack. Rock dug there by hand, or a crate opened there, puts it in the finder's
+ * pack, or at their feet. Once per world; after that the upgrade terminal sells a replacement. It is no worldgen, so
+ * it works in a world whose chunks were drawn before the building. It saves which fuses have turned up; data of
+ * another version loads as unreadable and then turns up none.
  */
 public final class FuseFinds extends SavedData {
     public static final int VERSION = 1;
@@ -153,8 +153,8 @@ public final class FuseFinds extends SavedData {
     }
 
     /**
-     * The building whose fuse a dig at {@code here} turns up now: its place, while it is shut and its fuse has not turned
-     * up. Empty when there is none, or the saved data is unreadable.
+     * The building whose fuse a dig at {@code here} turns up now: its place, while it is shut and its fuse has not
+     * turned up. Empty when there is none, or the saved data is unreadable.
      */
     public static Optional<Building> due(
             MinecraftServer server, Where here, Function<Building, Optional<Where>> places) {

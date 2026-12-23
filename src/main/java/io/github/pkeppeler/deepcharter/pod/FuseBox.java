@@ -38,15 +38,16 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The claim's fuse box (#2206, ADR 0215): what a {@link FuseFinds.Where.Dig} find looks like to a pod. Worldgen cannot
- * place a fixed one, because a pod bores wherever its pilot likes, so the drill uncovers it: a pod that bores down in a
- * building's zone while its fuse {@link FuseFinds#isDue is due}, piloted by someone with no such fuse, gets a lit box in
- * the wall of its own bore, at the pilot's eye row, on the side it faces. The next slab it bores fetches the fuse into
- * the pilot's pack, so a pilot who only holds the drill has it one slab later. A box drilled or used also gives it.
+ * The claim's fuse box (#2206, ADR 0215): what a {@link FuseFinds.Where.Dig} find looks like to a pod. Worldgen
+ * cannot place a fixed one, because a pod bores wherever its pilot likes, so the drill uncovers it: a pod that bores
+ * down in a building's zone while its fuse {@link FuseFinds#isDue is due}, piloted by someone with no such fuse, gets
+ * a lit box in the wall of its own bore, at the pilot's eye row, on the side it faces. The next slab it bores fetches
+ * the fuse into the pilot's pack, so a pilot who only holds the drill has it one slab later. A box drilled or used
+ * also gives it.
  *
  * <p>The fuse turns up only when it reaches a pack, so a box left behind (the pilot stops, dies or logs off) loses
- * nothing: anyone may use it, and the next slab bored in the zone uncovers another. A box whose fuse has turned up since
- * is empty.
+ * nothing: anyone may use it, and the next slab bored in the zone uncovers another. A box whose fuse has turned up
+ * since is empty.
  */
 public final class FuseBox {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuse_box");

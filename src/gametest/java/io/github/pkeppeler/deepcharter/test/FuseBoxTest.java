@@ -35,9 +35,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for the fuse box (#2206), what a drilled fuse looks like. The two that drill with a real pod are in a
- * batch of their own, so that no other test turns the Brickworks' fuse up while they run. The others do their work in
- * one tick on records of their own, with the Pay Office standing in for a second building with a place.
+ * Server GameTests for the fuse box (#2206), what a drilled fuse looks like. The two that drill with a real pod are
+ * in a batch of their own, so that no other test turns the Brickworks' fuse up while they run. The others do their
+ * work in one tick on records of their own, with the Pay Office standing in for a second building with a place.
  */
 public class FuseBoxTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1000;
