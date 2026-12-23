@@ -28,14 +28,12 @@ case ${1-} in
     ;;
   check)
     mine=$(inputs)
-    recorded=
-    [[ ! -f build/ci-compiled-inputs ]] || read -r recorded <build/ci-compiled-inputs || true
+    # The download (download-compiled) fails unless this file came with it.
+    read -r recorded <build/ci-compiled-inputs
     skip=
     if [[ $recorded == "$mine" ]]; then
       skip="-x compileJava -x compileClientJava -x compileGametestJava"
       echo "The downloaded classes were compiled from these inputs ($mine): skipping the compile tasks"
-    elif [[ -z $recorded ]]; then
-      echo "::warning::No compiled output (build/ci-compiled-inputs) came with the artifact: this job compiles itself"
     else
       echo "::warning::The compile job's inputs ($recorded) are not this job's ($mine): main moved in between, and this job compiles itself"
     fi

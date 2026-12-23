@@ -25,6 +25,8 @@ check "workflow-only skips" false 0 .github/workflows/ci.yml
 check "client-tests workflow change runs" true 0 .github/workflows/client-tests.yml
 check "client-gametest action change runs" true 0 .github/actions/client-gametest/action.yml
 check "loom-assets action change runs" true 0 .github/actions/loom-assets/action.yml
+check "compile output download change runs" true 0 .github/actions/download-compiled/action.yml
+check "compile output upload change runs" true 0 .github/actions/upload-compiled/action.yml
 check "GL fetch change runs" true 0 tools/ci-gl-fetch.sh
 check "GL update sources change runs" true 0 tools/ci-gl-sources.sh
 check "client run script change runs" true 0 tools/ci-client-run.sh
