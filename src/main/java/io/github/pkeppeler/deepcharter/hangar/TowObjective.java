@@ -128,6 +128,9 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (record.isPresent()) {
             return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
         }
+        if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
+            return Optional.empty();
+        }
         // Somebody else has the job's tug, or flies one of their own that may be bound for the wreck.
         boolean tugOut = job.freeTug()
                         .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
@@ -135,10 +138,16 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                 || charter.roster().stream()
                         .map(member -> hangar.flatMap(data -> data.tugOf(member))
                                 .flatMap(tug -> Hangar.podOf(server, tug.pod())))
-                        .anyMatch(tug -> tug.filter(PodTug::launched).isPresent());
-        return !tugOut && job.taker().filter(player.getUUID()::equals).isPresent()
-                ? line(hangarPlace(server), "get_tug")
-                : Optional.empty();
+                        .anyMatch(tug ->
+                                tug.filter(found -> underWay(server, found)).isPresent());
+        return tugOut ? Optional.empty() : line(hangarPlace(server), "get_tug");
+    }
+
+    // A tug somebody may be flying to the wreck: it has left the bay, has fuel, and is not back there standing empty.
+    private static boolean underWay(MinecraftServer server, PodEntity tug) {
+        return PodTug.launched(tug)
+                && !tug.stranded()
+                && !(Hangar.inBay(server, tug) && tug.getPassengers().isEmpty());
     }
 
     private static Optional<TowObjective> onFootWithTug(

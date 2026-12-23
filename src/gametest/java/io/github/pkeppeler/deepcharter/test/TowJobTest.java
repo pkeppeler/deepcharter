@@ -1540,6 +1540,13 @@ public class TowJobTest {
                 Optional.of(friend.player().getUUID())));
         PodTug.markLaunched(up);
         noLine(helper, friend, "the taker while a crewmate flies a tug of their own");
+        up.setStranded(true);
+        line(helper, friend, "get_tug", "that tug dry and left");
+        up.setStranded(false);
+        Vec3 away = up.position();
+        up.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+        line(helper, friend, "get_tug", "that tug back in the bay with nobody aboard");
+        up.setPos(away);
         up.discard();
         line(helper, friend, "get_tug", "the job's tug destroyed");
         moved(helper, lying, site.level(), site.wreckPos());

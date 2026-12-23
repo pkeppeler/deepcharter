@@ -449,6 +449,14 @@ public final class Hangar {
                 && Math.abs(pod.getY() - floor.y) <= BAY_HEIGHT;
     }
 
+    /** As the docking's test: false before the colony is built. */
+    static boolean inBay(MinecraftServer server, PodEntity pod) {
+        return pod.level() instanceof ServerLevel level
+                && Colony.anchor(server, ColonyAnchor.HANGAR)
+                        .filter(anchor -> inBay(level, server, anchor, pod))
+                        .isPresent();
+    }
+
     /**
      * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is full. The
      * places are a bore width and {@link HangarTuning#slotGap()} apart, as many as fit within {@link HangarTuning#bayRadius()} of the anchor, and
