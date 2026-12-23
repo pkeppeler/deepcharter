@@ -208,7 +208,8 @@ public class HaulRoadTest {
         helper.succeed();
     }
 
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    // A batch of its own: it empties the vein the other tests of the road count.
+    @GameTest(environment = "deepcharter-test:haul_road_vein", maxTicks = MAX_TICKS)
     public void theVeinIsWholeAgainForANewPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
