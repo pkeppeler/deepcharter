@@ -114,6 +114,12 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertEqual(list(seconds), ["test.BetaTest"])
         self.assertEqual(finished, [])
 
+    def test_a_vanilla_tests_hold_is_no_class_of_ours_and_is_not_batch_time(self):
+        vanilla = f"{stamp(30)} (SlowTests) [slow-test] minecraft:always_pass held the server thread 3000 ms in its tick 0"
+        seconds = server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:-1] + [vanilla, LOG[-1]])})[0]
+        # The default batch is 14 s wall less 5 s and 3 s held, over 3 tests: 2 s each.
+        self.assertAlmostEqual(seconds["test.AlphaTest"], 5 + 2 * 2)
+
     def test_a_class_with_one_of_its_environments_cut_off_is_left_out(self):
         # The campaign batch ended when the pooled one began; the pooled one never did.
         self.assertEqual(server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:3])})[0], {})
