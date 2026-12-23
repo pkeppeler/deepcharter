@@ -943,7 +943,9 @@ public class PadTest {
                 () -> {
                     setPlate(helper, stage);
                     // The campaign world is one level: the town's pump and the plate are two heights of it.
-                    BlockPos pump = stage.floor().atY(100).offset(8, 0, 0);
+                    int surface =
+                            TestLayers.band(stage.level(), TestLayers.SURFACE).minY();
+                    BlockPos pump = stage.floor().atY(surface + 128).offset(8, 0, 0);
                     townPump(helper, stage.level(), pump);
                     seat(helper, stage, stage.level(), Vec3.atBottomCenterOf(pump.offset(0, 0, 2)));
                     Optional<Component> said = out(stage, pump);

@@ -73,9 +73,8 @@ public class PadEarningsTest {
                             both,
                             both / drive,
                             fare));
-            // The Quiet pays so well that a sale at the outpost's share loses little to the drive's time: no price a
-            // unit
-            // holds both bounds in every zone, so its pad both ways is held under 0.95 (ADR 0217).
+            // The Quiet pays so well that a sale at the outpost's share loses little to the drive's time. No price a
+            // unit holds both bounds in every zone, so its pad both ways is held under 0.95 (ADR 0217).
             double mostBoth = name.equals("quiet") ? 0.95 : 0.9;
             if (haul / drive < 1.0 || haul / drive > 1.1 || both / drive >= mostBoth) {
                 throw failure(
