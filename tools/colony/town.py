@@ -105,6 +105,8 @@ FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
 SITES = {
     "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16),
                    "house_before": True},
+    "personnel_office": {"breaker": (18, 1, 13), "facing": "north", "door": [(16, 1, 14), (16, 2, 14)],
+                         "terminal": (18, 1, 17), "house_before": True},
 }
 
 # The dim glow's light level, which TownLights restores.
@@ -543,6 +545,9 @@ def personnel_office(doors: list[Door]) -> Piece:
     walls = parts.cabin(p, 12, 14, 20, 22, 5, {"north": (13, 19), "south": (16,), "west": (18,), "east": (18,)}, dark("personnel_office"))
     north = walls["north"]
     doors.append(Door("personnel office", parts.door(p, north, 16), "north"))
+    # Shut until the Personnel Office's fuse is in (SITES).
+    for cell in SITES["personnel_office"]["door"]:
+        p.set(*cell, state("shutter", facing="north"))
     p.fill(15, 1, 20, 17, 1, 20, state("minecraft:spruce_planks"))
     p.set(16, 2, 20, state("deepcharter:note", note="1"))
     parts.wall_sign(p, north, "personnel", 16, 5)

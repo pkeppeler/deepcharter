@@ -60,7 +60,8 @@ public class SmallFixesScenario extends EvidenceScenario {
                                     true,
                                     List.of(
                                             new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0),
-                                            new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, 0, 0))),
+                                            new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, 0, 0)),
+                                    false),
                             List.of(),
                             new ProcessorView.Bricks(48, 48, 36 * 64))),
                     List.of(),

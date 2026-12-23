@@ -30,7 +30,7 @@ public class WorkOrdersScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
     private static final int SETTLE_TICKS = 60;
-    private static final String FIRST_DELIVERY = "4 / 10 BRONZIUM";
+    private static final String FIRST_DELIVERY = "4/10 BRONZIUM  PAYS $600";
 
     @Override
     protected String name() {
