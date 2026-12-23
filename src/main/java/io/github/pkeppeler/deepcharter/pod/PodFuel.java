@@ -44,6 +44,15 @@ public final class PodFuel {
         pod.setFuel(Math.max(0f, pod.fuel() - drainPercentPerTick(stats, Activity.DRILLING) * (multiplier - 1f)));
     }
 
+    /**
+     * Server only: fills the tank and lifts a stranding, for what fills a tank without pouring fuel into it (#2280). A
+     * pod left marked stranded has no power, burns nothing and takes no fuel, so it would never move again.
+     */
+    public static void fillTank(PodEntity pod) {
+        pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+        pod.setStranded(false);
+    }
+
     /** True at the beep threshold and below. */
     public static boolean isLow(float fuelPercent) {
         return fuelPercent <= PodTuning.DEFAULT.fuel().lowFuelPercent();

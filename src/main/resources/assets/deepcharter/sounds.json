@@ -69,6 +69,7 @@
 	"town.lamps": { "sounds": [{ "name": "deepcharter:town/lamps" }] },
 	"terminal.teleport": { "sounds": [{ "name": "minecraft:entity.enderman.teleport", "type": "event" }] },
 
+	"radio.hal": { "sounds": [{ "name": "deepcharter:radio/hal" }] },
 	"transmission.incoming": { "sounds": [{ "name": "minecraft:block.note_block.bit", "type": "event" }] },
 	"transmission.menace": { "sounds": [{ "name": "minecraft:entity.wither.ambient", "type": "event" }] },
 
