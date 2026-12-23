@@ -5,7 +5,6 @@
   "message.deepcharter.pad.arrived": "Arrived. $%s of power billed",
   "message.deepcharter.pad.apron_full": "The apron is full. Move a pod off it and press again",
   "message.deepcharter.pad.blocked": "Something will not let that move. Get clear",
-  "message.deepcharter.pad.cannot_pay": "Not enough in the account: this takes $%s",
   "message.deepcharter.pad.cannot_pay_fare": "Not enough for the $%s fare. You can still drive",
   "message.deepcharter.pad.count": "Pads in %s. Stand still",
   "message.deepcharter.pad.off_hurt": "Pads off: damage taken. Nothing billed",

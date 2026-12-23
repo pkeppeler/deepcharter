@@ -2,8 +2,8 @@ package io.github.pkeppeler.deepcharter.client.pad;
 
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -202,7 +202,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
             onClose();
         } else {
             // Back to the pump, built from the newest view.
-            minecraft.gui.setScreen(TerminalScreens.create(view));
+            minecraft.gui.setScreen(new FuelPumpScreen(view));
         }
     }
 

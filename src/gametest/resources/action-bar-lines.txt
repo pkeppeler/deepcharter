@@ -311,6 +311,5 @@ message.deepcharter.pad.plate.*
 message.deepcharter.pad.desk.*
 message.deepcharter.pad.fare_changed  $2,200
 message.deepcharter.pad.arrived  $2,200
-message.deepcharter.pad.cannot_pay  $25,000
 message.deepcharter.pad.cannot_pay_fare  $2,200
 message.deepcharter.pad.count  3
