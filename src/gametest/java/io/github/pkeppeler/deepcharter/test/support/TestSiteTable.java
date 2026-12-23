@@ -433,6 +433,8 @@ final class TestSiteTable {
         claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
         claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
         claim("FuseBoxTest", 2, 9925, 9935, 3395, 3405);
+        claim("FuseBoxTest", 2, 9955, 9977, 3395, 3405);
+        claim("FuseBoxTest", 2, 9985, 10007, 3395, 3405);
         claim("PodDrillTest", 0, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", 0, 3187, 3198, 2995, 3005);
         claim("PodDrillTest", 1, 3947, 3974, 2987, 3013);

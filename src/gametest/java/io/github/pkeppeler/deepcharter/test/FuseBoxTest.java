@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
@@ -19,14 +20,18 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -54,7 +59,7 @@ public class FuseBoxTest {
         drillDown(helper, 9800, "fuse-finder", ItemStack.EMPTY);
     }
 
-    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box")
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box_holder")
     public void aPilotWhoAlreadyHasTheFuseIsShownNoBox(GameTestHelper helper) {
         drillDown(helper, 9864, "fuse-holder", new ItemStack(Building.BRICKWORKS.fuse()));
     }
@@ -70,16 +75,20 @@ public class FuseBoxTest {
         FarChunks.awaitEntityTicking(helper, level, at, () -> {
             RoomCarver.carve(level, x - 4, x + 4, floor - 4, floor + 6, Z - 4, Z + 4, Blocks.STONE);
             RoomCarver.carve(level, x - 1, x, floor, floor + 3, Z - 1, Z, Blocks.AIR);
+            MockPlayer pilot = MockPlayers.join(helper, "fuse-leaver");
             WorldData.swap(server)
                     .with(BuildingPower.TYPE, new BuildingPower())
                     .with(FuseFinds.TYPE, new FuseFinds())
-                    .run(() -> leftBehind(helper, level, x, floor));
-            helper.succeed();
+                    .run(() -> leftBehind(helper, level, pilot, x, floor));
+            // The mock reads its chat on its own tick.
+            helper.runAfterDelay(3, () -> {
+                expect(helper, freeASlot(pilot) == 1, "a full pack is told once, got %s", freeASlot(pilot));
+                helper.succeed();
+            });
         });
     }
 
-    private static void leftBehind(GameTestHelper helper, ServerLevel level, int x, int floor) {
-        MockPlayer pilot = MockPlayers.join(helper, "fuse-leaver");
+    private static void leftBehind(GameTestHelper helper, ServerLevel level, MockPlayer pilot, int x, int floor) {
         MockPlayer other = MockPlayers.join(helper, "fuse-passer");
         pilot.player().setGameMode(GameType.SURVIVAL);
         other.player().setGameMode(GameType.SURVIVAL);
@@ -93,6 +102,17 @@ public class FuseBoxTest {
         try {
             expect(helper, pilot.player().startRiding(pod), "the pilot mounts");
 
+            pilot.player().setGameMode(GameType.CREATIVE);
+            FuseBox.bored(pod, places);
+            expect(helper, boxes(level, x, floor - 4) == 0, "a creative pilot is shown no box");
+            pilot.player().setGameMode(GameType.SURVIVAL);
+
+            fill(pilot);
+            FuseBox.bored(pod, places);
+            FuseBox.bored(pod, places);
+            expect(helper, boxes(level, x, floor - 4) == 0, "a pilot with no free slot is shown no box");
+            pilot.player().getInventory().clearContent();
+
             FuseBox.bored(pod, places);
             BlockPos first = box(helper, level, x, floor);
             expect(
@@ -102,11 +122,7 @@ public class FuseBoxTest {
             expect(helper, FuseFinds.isDue(server(helper), SECOND), "a box uncovered has turned nothing up");
 
             // The pilot's pack is full: the box stays, its fuse still due.
-            for (int slot = 0;
-                    slot < pilot.player().getInventory().getNonEquipmentItems().size();
-                    slot++) {
-                pilot.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
-            }
+            fill(pilot);
             FuseBox.bored(pod, places);
             expect(helper, level.getBlockState(first).is(FuseBox.BLOCK), "a full pack leaves the box");
             expect(helper, FuseFinds.isDue(server(helper), SECOND), "and its fuse due");
@@ -119,7 +135,11 @@ public class FuseBoxTest {
                             other.player(),
                             new BlockHitResult(Vec3.atCenterOf(first), Direction.UP, first, false));
             expect(helper, fuses(other) == 1, "anyone may take a box left behind, got %s", fuses(other));
-            expect(helper, !level.getBlockState(first).is(FuseBox.BLOCK), "and the box is gone");
+            expect(
+                    helper,
+                    level.getBlockState(first).is(Blocks.STONE),
+                    "and the wall holds rock where the box was, got %s",
+                    level.getBlockState(first));
             expect(helper, !FuseFinds.isDue(server(helper), SECOND), "the fuse has turned up");
 
             // Turned up: no more boxes, and one left over is empty.
@@ -134,6 +154,116 @@ public class FuseBoxTest {
         } finally {
             pod.discard();
         }
+    }
+
+    private static void fill(MockPlayer mock) {
+        for (int slot = 0;
+                slot < mock.player().getInventory().getNonEquipmentItems().size();
+                slot++) {
+            mock.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+        }
+    }
+
+    private static long freeASlot(MockPlayer mock) {
+        return mock.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.pod.fuse_box.free_a_slot"))
+                .count();
+    }
+
+    /** A box in the slab a down bore cuts costs no tick and no second pass: the fuse is taken and every cell is air. */
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box_down")
+    public void aBoxInADownSlabIsBoredInOnePassLikeRock(GameTestHelper helper) {
+        boxInASlab(helper, 9960, Direction.DOWN, SPRINT, "fuse-down");
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, environment = "deepcharter-test:fuse_box_side")
+    public void aBoxInASidewaysSlabIsBoredInOnePassLikeRock(GameTestHelper helper) {
+        boxInASlab(helper, 9990, Direction.EAST, FORWARD, "fuse-side");
+    }
+
+    /**
+     * Two Moles drill side by side, one into plain rock and one into a slab with a box in it, in layer 2, where no drill
+     * turns a fuse up. The box holds {@link #SECOND}'s fuse, which its pilot then has.
+     */
+    private static void boxInASlab(GameTestHelper helper, int x, Direction direction, Input input, String name) {
+        ServerLevel level = TestLayers.level(helper, 2);
+        int floor = TestLayers.zoneSpan(CampaignBands.ofLayer(2), 0).high() - 6;
+        int[] columns = {x, x + 12};
+        for (int column : columns) {
+            RoomCarver.carve(level, column - 4, column + 4, floor - 4, floor - 1, Z - 4, Z + 4, Blocks.STONE);
+            RoomCarver.carve(level, column - 4, column + 4, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
+        }
+        // The slab each bores: under the pod, or the face of a wall it stands against.
+        List<List<BlockPos>> slabs = new ArrayList<>();
+        for (int column : columns) {
+            List<BlockPos> slab = new ArrayList<>();
+            for (int a = 0; a < 2; a++) {
+                for (int b = 0; b < 2; b++) {
+                    slab.add(
+                            direction == Direction.DOWN
+                                    ? new BlockPos(column - 1 + a, floor - 1, Z - 1 + b)
+                                    : new BlockPos(column + 1, floor + a, Z - 1 + b));
+                }
+            }
+            if (direction != Direction.DOWN) {
+                RoomCarver.carve(level, column + 1, column + 3, floor, floor + 5, Z - 3, Z + 2, Blocks.STONE);
+            }
+            slabs.add(slab);
+        }
+        BlockPos box = slabs.get(1).getFirst();
+        level.setBlockAndUpdate(box, FuseBox.BLOCK.defaultBlockState().setValue(FuseBox.BUILDING, SECOND));
+        List<MockPlayer> pilots = new ArrayList<>();
+        PodEntity[] pods = new PodEntity[2];
+        for (int i = 0; i < 2; i++) {
+            MockPlayer pilot = MockPlayers.join(helper, name + i);
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            pilot.teleportTo(level, new Vec3(columns[i], floor, Z), -90f, 0f);
+            pilots.add(pilot);
+        }
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(columns[0], floor, Z), () -> {
+            FuseFinds.get(helper.getLevel().getServer()).forget(SECOND);
+            for (int i = 0; i < 2; i++) {
+                PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+                pod.setPos(columns[i], floor, Z);
+                pod.setYRot(-90f);
+                level.addFreshEntity(pod);
+                if (!pilots.get(i).player().startRiding(pod)) {
+                    throw failure(helper, "the pilot could not mount the pod");
+                }
+                pilots.get(i).setInput(input);
+                pods[i] = pod;
+            }
+        });
+        int[] started = {-1, -1};
+        int[] took = {-1, -1};
+        TestTicks.each(helper, () -> {
+            for (int i = 0; i < 2; i++) {
+                if (pods[i] == null || took[i] >= 0) {
+                    continue;
+                }
+                if (started[i] < 0 && pods[i].drilling()) {
+                    started[i] = pods[i].tickCount;
+                }
+                long air = slabs.get(i).stream()
+                        .filter(pos -> level.getBlockState(pos).isAir())
+                        .count();
+                if (air == 4) {
+                    took[i] = pods[i].tickCount - started[i];
+                    pilots.get(i).releaseInput();
+                } else if (air > 0) {
+                    throw failure(helper, "a slab was bored in part: %s of 4 cells air", air);
+                }
+            }
+            if (took[0] >= 0 && took[1] >= 0) {
+                expect(helper, took[0] == took[1], "a box slows no bore: rock %s ticks, box %s", took[0], took[1]);
+                expect(helper, fuses(pilots.get(1)) == 1, "the pilot who drilled the box has its fuse");
+                for (PodEntity pod : pods) {
+                    pod.discard();
+                }
+                helper.succeed();
+            }
+        });
     }
 
     private static MinecraftServer server(GameTestHelper helper) {
@@ -152,6 +282,7 @@ public class FuseBoxTest {
         RoomCarver.carve(level, x - 4, x + 3, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
         boolean fresh = held.isEmpty();
         MockPlayer pilot = MockPlayers.join(helper, name);
+        pilot.player().setGameMode(GameType.SURVIVAL);
         Vec3 at = new Vec3(x, floor, Z + 1);
         pilot.teleportTo(level, at, 0f, 0f);
         PodEntity[] pods = new PodEntity[1];

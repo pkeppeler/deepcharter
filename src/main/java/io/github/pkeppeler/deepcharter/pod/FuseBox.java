@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.pod;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -35,7 +36,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The claim's fuse box (#2206, ADR 0215): what a {@link FuseFinds.Where.Dig} find looks like to a pod. Worldgen
@@ -66,7 +66,8 @@ public final class FuseBox {
                 key,
                 new Box(BlockBehaviour.Properties.of()
                         .setId(key)
-                        .strength(1.5F, 6.0F)
+                        // Softer than any rock, so a box in a slab never slows its bore.
+                        .strength(0.5F, 6.0F)
                         .lightLevel(state -> LIGHT)
                         .sound(SoundType.METAL)
                         // A broken box drops nothing: the fuse it did not give is still due.
@@ -85,7 +86,8 @@ public final class FuseBox {
     // test-seam: FuseBoxTest gives a second building a place of its own
     public static void bored(PodEntity pod, Function<Building, Optional<FuseFinds.Where>> places) {
         if (!(pod.level() instanceof ServerLevel level)
-                || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
+                || !(pod.getControllingPassenger() instanceof ServerPlayer pilot)
+                || !mayFind(pilot)) {
             return;
         }
         PodFootprint foot = PodFootprint.of(pod);
@@ -94,13 +96,24 @@ public final class FuseBox {
         Optional<BlockPos> beside = boxBeside(level, foot, row);
         if (beside.isPresent()) {
             // A pilot whose pack is full keeps the box in the wall, and gets no second one.
-            take(pilot, level, beside.get());
+            Building building = level.getBlockState(beside.get()).getValue(BUILDING);
+            if (FuseFinds.isDue(level.getServer(), building) && !hasSlot(pilot)) {
+                tellNoSlot(pilot, building);
+            } else {
+                take(pilot, level, beside.get());
+            }
         } else if (pod.drillDirection() == Direction.DOWN) {
             Zones.of(level, row)
                     .flatMap(zone -> FuseFinds.due(
                             level.getServer(), new FuseFinds.Where.Dig(zone.layer(), zone.index()), places))
                     .filter(building -> !pilot.getInventory().contains(stack -> stack.is(building.fuse())))
-                    .ifPresent(building -> uncover(level, pod, pilot, foot, row, building));
+                    .ifPresent(building -> {
+                        if (hasSlot(pilot)) {
+                            uncover(level, pod, pilot, foot, row, building);
+                        } else {
+                            tellNoSlot(pilot, building);
+                        }
+                    });
         }
     }
 
@@ -152,23 +165,58 @@ public final class FuseBox {
         return cells;
     }
 
-    /**
-     * The fuse of the box at {@code pos} into {@code player}'s pack, and rock back where the box was, so the wall is
-     * whole. An empty box goes the same way and gives nothing. False, leaving the box, when the pack has no room.
+    /*
+     * A creative or spectating player finds nothing: a creative pack takes a fuse and throws it away.
      */
-    static boolean take(@Nullable ServerPlayer player, ServerLevel level, BlockPos pos) {
-        if (player == null) {
-            return false;
+    private static boolean mayFind(ServerPlayer player) {
+        return !player.isCreative() && !player.isSpectator();
+    }
+
+    private static boolean hasSlot(ServerPlayer player) {
+        return player.getInventory().getFreeSlot() >= 0;
+    }
+
+    /* Says once, for each building, what keeps the fuse out of a full pack. */
+    private static void tellNoSlot(ServerPlayer player, Building building) {
+        Identifier mark = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/fuse_pack_full/" + building.id());
+        if (ReadMarks.isReadable(player) && !ReadMarks.isRead(player, mark)) {
+            ReadMarks.mark(player, mark);
+            player.sendSystemMessage(Component.translatable("deepcharter.pod.fuse_box.free_a_slot"));
+        }
+    }
+
+    /**
+     * The drill has bored the box at {@code pos}, a cell of the slab: its fuse goes into {@code player}'s pack if it can.
+     * The caller breaks the box with the rest of the slab. A fuse that was not taken stays due.
+     */
+    static void drilledOut(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (!mayFind(player)) {
+            return;
+        }
+        Building building = level.getBlockState(pos).getValue(BUILDING);
+        if (!FuseFinds.isDue(level.getServer(), building)) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
+        } else if (!FuseFinds.collect(player, building)) {
+            tellNoSlot(player, building);
+        }
+    }
+
+    /**
+     * The fuse of the box at {@code pos}, in a wall, into {@code player}'s pack, and rock back where the box was, so the
+     * wall is whole. An empty box goes the same way and gives nothing. The box stays when the pack has no room.
+     */
+    static void take(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (!mayFind(player)) {
+            return;
         }
         Building building = level.getBlockState(pos).getValue(BUILDING);
         if (!FuseFinds.isDue(level.getServer(), building)) {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
         } else if (!FuseFinds.collect(player, building)) {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.no_room"));
-            return false;
+            return;
         }
         level.setBlockAndUpdate(pos, rockBy(level, pos));
-        return true;
     }
 
     /** The rock under or over {@code pos}, the layer's own, or stone where neither is rock. */

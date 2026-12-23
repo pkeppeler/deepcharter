@@ -84,7 +84,7 @@
   "item.deepcharter.fuse": "Gate Fuse",
   "item.deepcharter.pay_office_fuse": "Pay Office Fuse",
   "item.deepcharter.stalk_meal": "Stalk Mash",
-  "message.deepcharter.building.brickworks.found": "You have the Brickworks fuse. Put it in the Brickworks' breaker in town",
+  "message.deepcharter.building.brickworks.found": "You have the Brickworks fuse. Lava starts here: go carefully. Its breaker is behind the ore processor, and brick comes once it has power.",
   "message.deepcharter.building.brickworks.shut": "Shut: needs its fuse. One turns up in the Deep Claim",
   "message.deepcharter.building.brickworks.woke": "%s powered the Brickworks: the ore processor now fuses slag brick and presses crates. Fit a spoil hopper, drill, MAKE SLAG BRICK, then line off lava from your seat",
   "message.deepcharter.building.pay_office.shut": "Shut: needs its fuse. The upgrade terminal sells one",

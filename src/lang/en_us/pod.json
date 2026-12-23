@@ -19,6 +19,7 @@
   "deepcharter.pod.flooded_below_too_deep": "Below the Quiet the caverns are flooded, and this cab leaks under that water: no hull this pod takes seals it.",
   "deepcharter.pod.hard_landing": "Hard landing: the hull took %s. Hold jump to brake",
   "deepcharter.pod.fuse_box.empty": "The fuse box is empty",
+  "deepcharter.pod.fuse_box.free_a_slot": "Free a slot in your pack: a fuse is in this rock",
   "deepcharter.pod.fuse_box.no_room": "Pack full: the fuse stays in its box",
   "deepcharter.pod.fuse_box.uncovered": "A lit fuse box is in the wall of your bore, stamped %s. Your drill will fetch the fuse as you go",
   "deepcharter.pod.lining.covered": "Lava covered: %s bricks, %s left. Press again for ring",
