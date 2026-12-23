@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.OptionsList;
-import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The rows at the top of the screen that a camera notch may cover, which everything anchored to the top starts under
- * (#2251, ADR 0228). The player sets them in Video Settings, in screen pixels, so the margin stays the same size at
+ * (#2251, ADR 0228). The player sets them in Accessibility Settings, in screen pixels, so the margin stays the same size at
  * every GUI scale; it is 0 until set, and 0 in a window, which sits below the notch. It is read on every frame, so
  * going fullscreen and changing the GUI scale take effect at once.
  *
@@ -46,6 +46,9 @@ public final class HudTop {
 
     private static final double HIGHEST_NOTCHED = 1.57;
 
+    /** How long after a join the hint waits, so it is not lost among the join's own lines: 5 seconds. */
+    public static final int HINT_DELAY_TICKS = 100;
+
     private static final String KEY = "options.deepcharter.hud_top_margin";
     private static final String HINT_KEY = "message.deepcharter.hud.top_margin_hint";
 
@@ -67,21 +70,22 @@ public final class HudTop {
         below(VanillaHudElements.PLAYER_LIST);
         ClientTickEvents.END_CLIENT_TICK.register(HudTop::hint);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof VideoSettingsScreen videoSettings) {
-                showWhereTheMarginEnds(videoSettings);
+            if (screen instanceof AccessibilityOptionsScreen settings) {
+                showWhereTheMarginEnds(settings);
             }
         });
     }
 
     /** While the slider is hovered or focused in fullscreen, a band as high as the margin lies over the screen top. */
-    private static void showWhereTheMarginEnds(VideoSettingsScreen screen) {
+    private static void showWhereTheMarginEnds(AccessibilityOptionsScreen screen) {
         @Nullable OptionsList list = ((OptionsSubScreenAccess) screen).deepcharter$list();
         @Nullable AbstractWidget slider = list == null ? null : list.findOption(option());
         if (slider == null) {
             // Another mod's options screen: the mixin that adds the slider is not required, so say so, once.
             if (!warnedNoSlider) {
                 warnedNoSlider = true;
-                DeepCharter.LOGGER.warn("Video Settings has no HUD top margin slider: something replaced its options");
+                DeepCharter.LOGGER.warn(
+                        "Accessibility Settings has no HUD top margin slider: something replaced its options");
             }
             return;
         }
@@ -121,6 +125,7 @@ public final class HudTop {
         if (mac
                 && fullscreen(client)
                 && client.player != null
+                && client.player.tickCount >= HINT_DELAY_TICKS
                 && client.gui.screen() == null
                 && !client.gui.hud.isHidden()
                 && looksNotched(
@@ -167,7 +172,7 @@ public final class HudTop {
                 : 0;
     }
 
-    /** The slider in Video Settings, in screen pixels. */
+    /** The slider in Accessibility Settings, in screen pixels. */
     public static synchronized OptionInstance<Integer> option() {
         OptionInstance<Integer> made = option;
         if (made == null) {

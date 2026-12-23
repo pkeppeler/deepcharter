@@ -7,5 +7,5 @@
 	"options.deepcharter.hud_top_margin.pixels": "%s px",
 	"options.deepcharter.hud_top_margin.windowed": "%s px (full screen only)",
 	"options.deepcharter.hud_top_margin.tooltip": "Deep Charter: moves the top of the HUD down, below a camera notch. Full screen only. Drag until the line clears the notch.",
-	"message.deepcharter.hud.top_margin_hint": "Notch in the way? Options > Video Settings > HUD top margin."
+	"message.deepcharter.hud.top_margin_hint": "Camera notch? Accessibility Settings > HUD top margin."
 }

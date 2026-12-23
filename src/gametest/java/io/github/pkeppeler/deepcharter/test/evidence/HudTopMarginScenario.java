@@ -17,12 +17,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 
 /**
  * Evidence scenario "hud-top-margin" for #2251: the cockpit at GUI scale 2 with the HUD's top margin off
  * ({@code hud-top-margin-off}) and at a MacBook notch's 74 screen pixels ({@code hud-top-margin-notch}); the slider in
- * Video Settings with its band and tooltip ({@code hud-top-margin-slider}); and the HUD on foot at GUI scale 4
+ * Accessibility Settings with its band and tooltip ({@code hud-top-margin-slider}); and the HUD on foot at GUI scale 4
  * ({@code hud-top-margin-foot-gui4}). The window is not on a notched screen, so the scenario pretends it is fullscreen.
  */
 public class HudTopMarginScenario extends EvidenceScenario {
@@ -71,11 +71,11 @@ public class HudTopMarginScenario extends EvidenceScenario {
         }
     }
 
-    /** Video Settings with the slider focused, so its band shows, and the pointer on it, so its tooltip does. */
+    /** Accessibility Settings, opened from Options, with the slider focused, so its band shows, and the pointer on it, so its tooltip does. */
     private void slider(ClientGameTestContext context) {
-        context.runOnClient(client -> {
-            client.gui.setScreen(new VideoSettingsScreen(new PauseScreen(true), client, client.options));
-        });
+        context.runOnClient(client -> client.gui.setScreen(new OptionsScreen(new PauseScreen(true), client.options)));
+        context.waitTicks(2);
+        context.clickScreenButton("options.accessibility");
         context.waitTicks(2);
         int[] at = context.computeOnClient(client -> {
             OptionsList list = Objects.requireNonNull(

@@ -56,7 +56,7 @@ import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -100,7 +100,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                 expectAFileItCannotReadIsNeverWrittenOver();
                 expectOnlyANotchedShapeLooksNotched();
                 expectTheHintShowsOnce(context);
-                expectTheSettingIsInVideoSettingsAndKept(context);
+                expectTheSettingIsFirstInAccessibilityAndKept(context);
                 ScannerHudTest.rideWithGoldAhead(context, singleplayer.getServer(), 1);
                 for (int[] size : WINDOWS) {
                     resize(context, size);
@@ -143,7 +143,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                 client -> client.getWindow().getGuiScale() == size[2]);
     }
 
-    private static void expectTheSettingIsInVideoSettingsAndKept(ClientGameTestContext context) {
+    private static void expectTheSettingIsFirstInAccessibilityAndKept(ClientGameTestContext context) {
         context.runOnClient(client -> {
             HudTop.option().set(NOTCH);
             Path file = client.gameDirectory.toPath().resolve("config").resolve("deepcharter-hud.json");
@@ -153,7 +153,21 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             } catch (IOException e) {
                 throw new AssertionError("the margin was not written to " + file, e);
             }
-            client.gui.setScreen(new VideoSettingsScreen(new PauseScreen(true), client, client.options));
+            client.gui.setScreen(new OptionsScreen(new PauseScreen(true), client.options));
+        });
+        // The player's own way there: the button on the Options screen.
+        context.clickScreenButton("options.accessibility");
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            OptionsList list = Objects.requireNonNull(
+                    ((OptionsSubScreenAccess) Objects.requireNonNull(client.gui.screen())).deepcharter$list());
+            AbstractWidget slider = Objects.requireNonNull(list.findOption(HudTop.option()), "the slider");
+            require(
+                    ((ContainerEventHandler) (Object) list.children().getFirst())
+                            .children()
+                            .contains(slider),
+                    "the slider is the first row, not "
+                            + ((ContainerEventHandler) (Object) list.children().getFirst()).children());
         });
         context.runOnClient(client -> {
             HudTop.pretendFullscreen(true);
@@ -163,7 +177,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             slider.setFocused(true);
         });
         context.waitTicks(2);
-        Path shot = context.takeScreenshot("hud-top-margin-video-settings");
+        Path shot = context.takeScreenshot("hud-top-margin-settings");
         int[] edge = context.computeOnClient(client -> new int[] {
             (HudTop.margin(client) - 1) * client.getWindow().getGuiScale(),
             HudLook.current().topMarginEdgeColor()
@@ -180,7 +194,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             labels(Objects.requireNonNull(client.gui.screen()), widgets);
             require(
                     widgets.contains("HUD top margin: 74 px (full screen only)"),
-                    "Video Settings shows the HUD top margin and its value: " + widgets);
+                    "Accessibility Settings shows the HUD top margin and its value: " + widgets);
             client.gui.setScreen(null);
         });
     }
@@ -332,6 +346,22 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1512, 982);
         context.waitTicks(3);
         context.runOnClient(client -> {
+            require(client.font.width(hint) <= 320, "the hint fits one chat line: " + client.font.width(hint));
+            require(
+                    Objects.requireNonNull(client.player).tickCount < HudTop.HINT_DELAY_TICKS,
+                    "the player has only just joined");
+            HudTop.pretendFullscreen(true);
+            HudTop.option().set(0);
+            HudTop.pretendMac(true);
+        });
+        context.waitTicks(5);
+        require(hints(context, hint) == 0, "no hint among the join's own lines");
+        ClientWait.until(context, "the hint once the join is past", client -> hints(client, hint) == 1);
+        require(
+                context.computeOnClient(
+                        client -> Objects.requireNonNull(client.player).tickCount >= HudTop.HINT_DELAY_TICKS),
+                "the hint waited");
+        context.runOnClient(client -> {
             HudTop.pretendFullscreen(true);
             HudTop.option().set(0);
             client.gui.hud.getChat().clearMessages(false);
@@ -360,9 +390,12 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
         });
     }
 
+    private static long hints(Minecraft client, String hint) {
+        return ChatLines.received(client).stream().filter(hint::equals).count();
+    }
+
     private static long hints(ClientGameTestContext context, String hint) {
-        return context.computeOnClient(client ->
-                ChatLines.received(client).stream().filter(hint::equals).count());
+        return context.computeOnClient(client -> hints(client, hint));
     }
 
     /** The elements the plain walk above never has on screen: each put there, and its y read. */

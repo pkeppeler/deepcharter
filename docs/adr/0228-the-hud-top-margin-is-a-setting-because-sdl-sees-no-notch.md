@@ -9,7 +9,7 @@ status: accepted
 ## Decision
 
 - **`client/ui/HudTop` holds the one top margin**, and everything measured from the top of the GUI adds it. The margin is also a keep-clear rectangle, so a part that places itself (a step popup, the objective line) stays out of it. `tools/tests/test_hud_top_gate.py` fails a new HUD element that neither reads it nor says why.
-- **The player sets it** with a slider under Video Settings, off by default. It is kept in screen pixels in `config/deepcharter-hud.json`, so the GUI scale does not change how much of the screen it clears.
+- **The player sets it** with a slider in the first row of Accessibility Settings, off by default. Not in Video Settings, where one would look first: Sodium, which the friends' pack requires, answers that button with its own screen, so a slider added to vanilla's is never seen. `tools/tests/test_replaced_screens_gate.py` keeps client code off a screen a mod in the pack replaces. It is kept in screen pixels in `config/deepcharter-hud.json`, so the GUI scale does not change how much of the screen it clears.
 - **It applies only in fullscreen.** A window sits below the notch.
 
 ## Considered Options
