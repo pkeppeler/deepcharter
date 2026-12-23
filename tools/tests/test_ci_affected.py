@@ -85,6 +85,12 @@ def names(result: dict[str, str], suite: str) -> list[str]:
     return [n for n in result[f"{suite}-classes"].split(",") if n]
 
 
+def reaches_nothing(result: dict[str, str]) -> bool:
+    """True when a change reaches no test through the graph: the balance model, which every change to the game runs (ADR 0222), is no
+    sign that a file is tested."""
+    return result["server-full"] == "false" and names(result, "server") in ([], ["BalanceModelTest"]) and result["client-count"] == "0"
+
+
 class MappingTest(unittest.TestCase):
     def test_a_change_runs_the_tests_that_call_what_it_touched(self):
         result = plan([f"{MAIN}/Core.java"], old={f"{MAIN}/Core.java": FILES[f"{MAIN}/Core.java"].replace("return 4", "return 5")})
@@ -127,6 +133,19 @@ class MappingTest(unittest.TestCase):
     def test_a_package_info_change_runs_nothing(self):
         result = plan([f"{MAIN}/package-info.java"], files={f"{MAIN}/package-info.java": "package io.x;\n"})
         self.assertEqual(("0", "0"), (result["server-count"], result["client-count"]))
+
+    def test_the_game_and_a_balance_file_always_run_the_balance_model(self):
+        # ADR 0222: a value the graph does not follow to the model still moves the balance.
+        files = {f"{PKG}/{n}.java": f"public class {n} {{ {GAME_TEST} {{ }} }}\n" for n in ("BalanceModelTest", "CaveOreSurveyTest")}
+        for path in (f"{MAIN}/Island.java", "balance/snapshot.txt", "balance/money-sites.txt"):
+            with self.subTest(path):
+                result = names(plan([path], files=files), "server")
+                self.assertIn("BalanceModelTest", result)
+                self.assertNotIn("CaveOreSurveyTest", result)
+        self.assertEqual(["BalanceModelTest", "CaveOreSurveyTest"], names(plan(["balance/cave-ore.txt"], files=files), "server"))
+        for path in ("docs/design/a.md", f"{CLIENT}/Screen.java", f"{MAIN}/package-info.java"):
+            with self.subTest(path):
+                self.assertNotIn("BalanceModelTest", names(plan([path], files={**files, f"{MAIN}/package-info.java": "package io.x;\n"}), "server"))
 
     def test_docs_tools_weights_and_gates_run_no_game_test(self):
         for path in (
@@ -506,7 +525,7 @@ class RealTreeSelectionTest(unittest.TestCase):
 
     def selects_nothing(self, path: str) -> bool:
         result = affected.plan([path], "1-slug", set(), 16, 34)
-        return result["server-count"] == "0" and result["client-count"] == "0"
+        return reaches_nothing(result)
 
     def test_no_main_or_client_file_selects_no_test_unless_listed_with_a_reason(self):
         silent = [p for p in self.files if self.selects_nothing(p) and p not in self.ALLOWED]
@@ -545,7 +564,7 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
         if old is None:
             return None
         result = affected.plan([path], "1-slug", set(), 16, 34, texts=lambda p: (old if p == path else None, text))
-        return result["server-count"] == "0" and result["client-count"] == "0"
+        return reaches_nothing(result)
 
     def test_a_change_inside_a_member_selects_a_test_unless_listed_with_a_reason(self):
         files = sorted(
@@ -575,6 +594,22 @@ class RealTreeTest(unittest.TestCase):
     def test_a_docs_change_runs_no_game_test(self):
         result = self.real(["docs/design/mechanics.md"])
         self.assertEqual(("0", "0"), (result["server-count"], result["client-count"]))
+
+    def test_the_balance_classes_ci_names_exist(self):
+        self.assertEqual("BalanceModelTest", self.real(["balance/snapshot.txt"])["server-classes"])
+        self.assertEqual("BalanceModelTest,CaveOreSurveyTest", self.real(["balance/cave-ore.txt"])["server-classes"])
+
+    def test_java_that_shapes_a_layer_or_places_its_ore_runs_the_cave_survey(self):
+        game = "src/main/java/io/github/pkeppeler/deepcharter"
+        for path in ("layer/gen/CaveOreFeature.java", "layer/gen/LayerRowsPlacement.java", "ore/ZoneFillFeature.java", "layer/Zones.java"):
+            with self.subTest(path):
+                self.assertTrue((REPO / game / path).is_file(), path)
+                result = self.real([f"{game}/{path}"])
+                self.assertTrue(result["server-full"] == "true" or "CaveOreSurveyTest" in names(result, "server"))
+        # Not every class of the two packages: a find's price places nothing (the import graph still leads there).
+        self.assertTrue(affected._places_rock_or_ore(f"{game}/layer/Zones.java", REPO))
+        for path in ("ore/FindKind.java", "market/MarketTuning.java"):
+            self.assertFalse(affected._places_rock_or_ore(f"{game}/{path}", REPO), path)
 
     def test_a_batch_runs_every_shard(self):
         result = self.real(["docs/design/mechanics.md"], head_ref="batch/20261127T101500Z")

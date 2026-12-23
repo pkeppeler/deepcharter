@@ -29,6 +29,7 @@ import net.minecraft.world.entity.Entity;
  *   <li>{@link #REGISTERED}: the hangar's list of a charter's pods (#380)</li>
  *   <li>{@link #BORED}: the ramp-up's first dig (#2199), Hal's line at it (#2203)</li>
  *   <li>{@link #ORE_KEPT}, {@link #HARD_LANDED}: Hal's lines at them (#2203)</li>
+ *   <li>{@link #HULL_LOST}: the play log's hull by cause (#2317)</li>
  * </ul>
  *
  * <p>Pod stats (#60) and components (#65) are not events of this class: {@code PodStats.of(pod)} is the seam for
@@ -41,6 +42,17 @@ public final class PodEvents {
             EventFactory.createArrayBacked(HullDepleted.class, listeners -> pod -> {
                 for (HullDepleted listener : listeners) {
                     listener.onHullDepleted(pod);
+                }
+            });
+
+    /**
+     * {@link HullLosses#take} is about to take {@code amount} of hull, never more than was left, for {@code cause}.
+     * Server only. A listener must not move or change the pod.
+     */
+    public static final Event<HullLost> HULL_LOST =
+            EventFactory.createArrayBacked(HullLost.class, listeners -> (pod, cause, amount) -> {
+                for (HullLost listener : listeners) {
+                    listener.onHullLost(pod, cause, amount);
                 }
             });
 
@@ -201,6 +213,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface HullDepleted {
         void onHullDepleted(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface HullLost {
+        void onHullLost(PodEntity pod, HullCause cause, float amount);
     }
 
     @FunctionalInterface

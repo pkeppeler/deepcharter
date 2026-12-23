@@ -46,6 +46,7 @@ public final class SlagSlotHud {
 
     static void init() {
         // keep-clear-ok: SeatedHotbar lists this slot's rect with the rest of the bottom edge
+        // hud-top-ok: the slot sits beside the hotbar at the bottom
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, ID, SlagSlotHud::extract);
     }
 

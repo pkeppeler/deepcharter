@@ -1,0 +1,135 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What a pilot meets in one zone: the ore in the rock, from the zone's fill, and the ore on cave walls, from the
+ * committed survey.
+ *
+ * @param rockShare  the share of rows on the way down that are rock to bore; the rest is open cave to drop through
+ * @param wallPerRow ores on cave walls that a pilot passes for each row they go down
+ * @param flownPerOre blocks flown from one of those to the next
+ * @param inRock     each ware in the rock, by its chance for one block
+ * @param onWalls    each ware on cave walls, by its share of what is passed there
+ * @param finds      the finds of {@code onWalls}
+ */
+record ZoneOre(
+        String name,
+        double rockShare,
+        double wallPerRow,
+        double flownPerOre,
+        List<Ware> inRock,
+        List<Ware> onWalls,
+        List<Ware> finds,
+        boolean companyRock) {
+    /**
+     * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
+     * it is.
+     */
+    record Ware(long value, float mass, @Nullable OreType ore, double share) {
+        Ware times(double factor) {
+            return new Ware(value, mass, ore, share * factor);
+        }
+    }
+
+    static ZoneOre load(String name, List<String> survey) {
+        CaveOre caves = CaveOre.parse(name, survey);
+        EarlyRunModel.Zone fill = EarlyRunModel.Zone.load(name);
+        List<Ware> rock = new ArrayList<>();
+        double oreChance = 0;
+        for (OreType type : OreType.values()) {
+            double chance = type == OreType.CICATRIUM
+                    ? fill.cicatriumChance()
+                    : fill.chances().getOrDefault(type, 0.0);
+            if (chance > 0) {
+                rock.add(ware(type, chance));
+                oreChance += chance;
+            }
+        }
+        List<Ware> walls = new ArrayList<>();
+        List<Ware> finds = new ArrayList<>();
+        long passed = Math.max(1, caves.total());
+        caves.ores().forEach((type, count) -> walls.add(ware(type, count / (double) passed)));
+        // The survey counts ores only: a find is as common beside them on a wall as it is in the rock.
+        for (FindKind kind : FindKind.values()) {
+            double chance = EarlyRunModel.placedChance(name, kind.blockId().toString());
+            if (chance > 0) {
+                Ware find = new Ware(kind.value(), kind.mass(), null, chance);
+                rock.add(find);
+                finds.add(find.times(1 / oreChance));
+            }
+        }
+        walls.addAll(finds);
+        double rows = (double) caves.rows();
+        return new ZoneOre(
+                name,
+                Math.min(1, caves.bored() / rows),
+                caves.total() / rows,
+                caves.flown() / (double) passed,
+                List.copyOf(rock),
+                List.copyOf(walls),
+                List.copyOf(finds),
+                EarlyRunModel.companyRockChance(name) > 0);
+    }
+
+    static Ware ware(OreType type, double share) {
+        return new Ware(type.value(), type.mass(), type, share);
+    }
+
+    /** This zone where the ores that {@code dollars} names, by their item's path, sell for that. */
+    ZoneOre sellingFor(Map<String, Long> dollars) {
+        UnaryOperator<List<Ware>> priced = wares -> wares.stream()
+                .map(ware -> ware.ore() == null
+                        ? ware
+                        : new Ware(
+                                dollars.getOrDefault(ware.ore().itemId().getPath(), ware.value()),
+                                ware.mass(),
+                                ware.ore(),
+                                ware.share()))
+                .toList();
+        return new ZoneOre(
+                name,
+                rockShare,
+                wallPerRow,
+                flownPerOre,
+                priced.apply(inRock),
+                priced.apply(onWalls),
+                finds,
+                companyRock);
+    }
+
+    /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */
+    ZoneOre withoutWallGold() {
+        List<Ware> left = onWalls.stream()
+                .filter(ware -> ware.ore() != OreType.GOLDIUM && ware.ore() != OreType.PLATINIUM)
+                .toList();
+        double kept = left.stream().mapToDouble(Ware::share).sum()
+                / onWalls.stream().mapToDouble(Ware::share).sum();
+        return new ZoneOre(name, rockShare, wallPerRow * kept, flownPerOre / kept, inRock, left, finds, companyRock);
+    }
+
+    /** What a pilot who takes one in {@code seenPerTaken} of the walls' ores takes: the dearest, shares adding to 1. */
+    List<Ware> picked(double seenPerTaken) {
+        List<Ware> dearest = new ArrayList<>(onWalls);
+        dearest.sort(Comparator.comparingLong(Ware::value).reversed().thenComparingDouble(Ware::mass));
+        double left = onWalls.stream().mapToDouble(Ware::share).sum() / seenPerTaken;
+        double all = left;
+        List<Ware> picked = new ArrayList<>();
+        for (Ware ware : dearest) {
+            double share = Math.min(left, ware.share());
+            if (share > 0) {
+                picked.add(new Ware(ware.value(), ware.mass(), ware.ore(), share / all));
+                left -= share;
+            }
+        }
+        return picked;
+    }
+}

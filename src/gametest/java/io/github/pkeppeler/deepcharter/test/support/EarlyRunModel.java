@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -37,15 +36,17 @@ import java.util.Set;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * What a run of a Mole earns, worked out from the data the game runs on (issue 201): the ore chances of a zone, the ore values,
- * the pod's stats and the fuel price. It counts the expected ore of a bore, not a sampled one, so it never flakes.
+ * What a short bore of a pod takes: slabs, litres, seconds, ore and spoil, worked out from the data the game runs on
+ * (#201). It counts the expected ore of a bore, not a sampled one, so it never flakes. Tests of a creature, a hazard or
+ * the scanner use it as their unit of digging.
  *
- * <p>A run is a vertical bore of {@code n} slabs from the bottom of an old shaft, and the climb back up. {@code n} is the most
- * slabs that the tank pays for. Its assumptions are the ones marked (A) below.
+ * <p>It works out no income. What a dive earns, and when a player can afford anything, is the progression model's
+ * ({@code support.balance}, ADR 0222), which also reads the zones and the pod's fuel and climb from here.
  *
- * <p>A run starts at one of two places ({@link Start}). A layer 1 run starts at the surface, with fuel bought and ore sold at the colony.
- * A layer 2 run ({@link #layerTwoRun}) starts at the charter's outpost on the layer 1 floor (#320): the pod is already at the
- * bottom of the shaft with a full tank, it climbs only the slabs it bored, and the outpost pays the fuel and the ore at its own prices.
+ * <p>A run is a vertical bore of {@code n} slabs from the bottom of an old shaft, and the climb back up. {@code n} is
+ * the most slabs that a set share of the tank pays for ({@link #PRICING_RUN_TANK_SHARE}): much less than a dive. A
+ * layer 1 run starts at the surface. A layer 2 run ({@link #layerTwoRun}) starts at the charter's outpost on the
+ * layer 1 floor (#320), so it climbs only the slabs it bored. Its assumptions are the ones marked (A) below.
  */
 public final class EarlyRunModel {
     /** (A) The share of the expected ore that a player really gets: bore steps that miss a vein, a company rock to go round, a dead end. */
@@ -55,42 +56,19 @@ public final class EarlyRunModel {
     public static final double DRIVE_DOWN_SINK = 0.6;
 
     /**
-     * (A) The share of a tank that one pricing run burns. The prices are counted in runs, and a run was a whole tank at
-     * the original's burn rates. Issue 963 slowed the burn to a seventh so that a first tank lasts minutes of play, and
-     * left the drill and the ore alone, so what a run earns for the minute it takes is as it was: a run stays the trip
-     * a seventh of the tank paid for, and "runs to afford" keeps its meaning. A pilot who burns the whole tank makes
-     * seven runs of ore, but the bay is full long before, so the model keeps the old run. Issue 1596 made a tank last
-     * 70% as long (the burn is 1 / 0.7 times higher), so the same run now takes 1 / 0.7 times the share of the tank.
+     * (A) The share of a tank that one run burns: a seventh from when issue 963 slowed the burn to a seventh, over 0.7
+     * from when issue 1596 raised it by 1 / 0.7, so a run stays the same short bore.
      */
     public static final double PRICING_RUN_TANK_SHARE = 1.0 / 7.0 / 0.7;
 
     /**
-     * (A) The tank litres the economy was priced on, by tank tier: the ladder before #1596 flattened it (see
-     * {@link UpgradeTuning}). A run is a share of the tank, so the smaller tanks would shorten every tier's pricing run
-     * and make every part dearer in runs; #1596 asked for less fuel, not dearer parts, so a tier's run is still priced
-     * on its old tank. {@link #pricingTankLitres} reads the tier off the live ladder, so a retuned ladder still prices
-     * each tier here.
+     * (A) The tank litres a run is counted on, by tank tier: the ladder before #1596 flattened it (see
+     * {@link UpgradeTuning}), so that the smaller tanks do not shorten a tier's run. {@link #pricingTankLitres} reads
+     * the tier off the live ladder.
      */
     private static final float[] PRICING_TANK_LITRES_BY_TIER = {10f, 15f, 25f, 40f, 60f, 100f, 150f};
 
     private static final int TICKS_PER_SECOND = 20;
-
-    /** Where a run starts and ends: the surface (the colony's terminals, the whole shaft to climb) or the outpost at the bottom of the shaft. */
-    private enum Start {
-        SURFACE,
-        OUTPOST;
-
-        /** The dollars a litre costs where the run refuels. */
-        long pricePerLitre() {
-            long colony = FuelTuning.DEFAULT.pricePerLitre();
-            return this == OUTPOST ? colony * OutpostTuning.DEFAULT.fuelPriceFactor() : colony;
-        }
-
-        /** The share of the colony's price that ore sells for where the run sells. */
-        double sellShare() {
-            return this == OUTPOST ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1.0;
-        }
-    }
 
     private EarlyRunModel() {}
 
@@ -125,7 +103,8 @@ public final class EarlyRunModel {
             return chances.values().stream().mapToDouble(Double::doubleValue).sum();
         }
 
-        double valuePerBlock() {
+        /** What one block of the zone's rock is worth in expectation, Cicatrium apart. */
+        public double valuePerBlock() {
             return chances.entrySet().stream()
                     .mapToDouble(entry -> entry.getValue() * entry.getKey().value())
                     .sum();
@@ -133,15 +112,10 @@ public final class EarlyRunModel {
     }
 
     /**
-     * One run: how deep it bores, the fuel it burns, the ore it brings and what that is worth, before and after fuel, and the
-     * Cicatrium it finds (in expectation, so a fraction), which is not in its income.
+     * One run: how deep it bores, the fuel it burns and the ore in its bore. What a dive earns is {@code
+     * balance.Dive}'s.
      */
-    public record Run(int slabs, double litres, double ores, double gross, double net, double cicatrium) {
-        /** Runs to earn {@code price}, rounded up. */
-        public int toAfford(long price) {
-            return (int) Math.ceil(price / net);
-        }
-    }
+    public record Run(int slabs, double litres, double ores) {}
 
     /**
      * The litres to bore {@code blocks} slabs straight down from the surface in one go, with no climb back: the cost of a first
@@ -273,14 +247,13 @@ public final class EarlyRunModel {
 
     /** As {@link #run(Zone, PodStats, int, float)} for a pod of {@code chassis}: each slab it bores has the chassis' {@link Chassis#slabCells} cells, and so that many chances of ore. */
     public static Run run(Chassis chassis, Zone zone, PodStats stats, int shaftBlocks, float extraMass) {
-        return run(Start.SURFACE, chassis, zone, stats, shaftBlocks, shaftBlocks, extraMass);
+        return run(chassis, zone, stats, shaftBlocks, shaftBlocks, extraMass);
     }
 
     /**
      * A run in layer 2, below layer 1's open shaft, that starts at the charter's outpost on the layer 1 floor (#320). (A) The pod is at the
      * bottom of the shaft with a full tank, which it bought at the outpost's pump at the end of its last run; it bores straight down
-     * from there, climbs back only the slabs it bored (the crossing puts it in the outpost's hall), and sells to the outpost's terminal. Fuel
-     * costs {@link OutpostTuning#fuelPriceFactor} times the colony's price and ore pays {@link OutpostTuning#sellPercent} percent of its value.
+     * from there and climbs back only the slabs it bored (the crossing puts it in the outpost's hall).
      * The first descent of the shaft is not part of it: the pod makes that once, from the surface (see {@link #driveDownLitres}).
      */
     public static Run layerTwoRun(Zone zone, PodStats stats) {
@@ -289,24 +262,16 @@ public final class EarlyRunModel {
 
     /** As {@link #layerTwoRun(Zone, PodStats)} for a pod that carries {@code extraMass} (a spoil hopper's bay and a brick rack, see {@link #hopperMass}). */
     public static Run layerTwoRun(Zone zone, PodStats stats, float extraMass) {
-        return layerTwoRun(Chassis.MOLE, zone, stats, extraMass);
-    }
-
-    /** As {@link #layerTwoRun(Zone, PodStats, float)} for a pod of {@code chassis}. */
-    public static Run layerTwoRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
-        return run(Start.OUTPOST, chassis, zone, stats, layerOneBlocks(), 0, extraMass);
+        return run(Chassis.MOLE, zone, stats, layerOneBlocks(), 0, extraMass);
     }
 
     /**
-     * A run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun} starts. (A) The
-     * pod drives down layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into layer 3 from its
-     * bottom, climbs back the shaft and the slabs it bored, and buys fuel and sells ore at the outpost's prices. No
-     * outpost stands deeper yet (the deeper floors wait for the rating rules), so this is the run that funds layer 3's
-     * prices.
+     * A Prospector's run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun}
+     * starts. (A) The pod drives down layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into
+     * layer 3 from its bottom, climbs back the shaft and the slabs it bored.
      */
-    public static Run layerThreeRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
-        return run(
-                Start.OUTPOST, chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), extraMass);
+    public static Run layerThreeRun(Zone zone, PodStats stats) {
+        return run(Chassis.PROSPECTOR, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), 0f);
     }
 
     /**
@@ -330,13 +295,7 @@ public final class EarlyRunModel {
      * that it drives down and climbs back up from where it starts.
      */
     private static Run run(
-            Start start,
-            Chassis chassis,
-            Zone zone,
-            PodStats stats,
-            int depthBlocks,
-            int shaftBlocks,
-            float extraMass) {
+            Chassis chassis, Zone zone, PodStats stats, int depthBlocks, int shaftBlocks, float extraMass) {
         int cells = chassis.slabCells();
         double oreChance = zone.oreChance();
         double climbSecondsPerBlock = 1 / (climbSpeed(stats, extraMass) * 20);
@@ -358,10 +317,7 @@ public final class EarlyRunModel {
             litres = used;
         }
         double ores = slabs * cells * oreChance * YIELD;
-        double averageOre = zone.valuePerBlock() / oreChance;
-        double gross = averageOre * Math.min(ores, stats.cargoSlots()) * start.sellShare();
-        double cicatrium = slabs * cells * zone.cicatriumChance() * YIELD;
-        return new Run(slabs, litres, ores, gross, gross - litres * start.pricePerLitre(), cicatrium);
+        return new Run(slabs, litres, ores);
     }
 
     /**
@@ -369,27 +325,8 @@ public final class EarlyRunModel {
      * the bore of each slab, and the climb. (A) It leaves out the walk to the pump and the processor, which a run of any pod pays alike.
      */
     public static double runSeconds(Zone zone, PodStats stats, int shaftBlocks, Run run) {
-        return seconds(Chassis.MOLE, zone, stats, shaftBlocks, shaftBlocks, run);
-    }
-
-    /** The seconds {@code run} takes, from {@link #layerTwoRun(Zone, PodStats)} with the same stats (#320): the bore of each slab and the climb of those slabs, no drive down the shaft. */
-    public static double layerTwoRunSeconds(Zone zone, PodStats stats, Run run) {
-        return seconds(Chassis.MOLE, zone, stats, layerOneBlocks(), 0, run);
-    }
-
-    /**
-     * The seconds {@code run} takes, from {@link #layerThreeRun} with the same arguments (#2208): the braked drive down
-     * layer 2's shaft, the bore of each slab, and the climb back up both.
-     */
-    public static double layerThreeRunSeconds(Chassis chassis, Zone zone, PodStats stats, Run run) {
-        return seconds(chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), run);
-    }
-
-    /** A run's time, with the depth and the open shaft of {@link #run} above. */
-    private static double seconds(
-            Chassis chassis, Zone zone, PodStats stats, int depthBlocks, int shaftBlocks, Run run) {
         double drive = shaftBlocks / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-        double bore = slabSeconds(chassis, zone, stats, depthBlocks + run.slabs() / 2.0) * run.slabs();
+        double bore = slabSeconds(Chassis.MOLE, zone, stats, shaftBlocks + run.slabs() / 2.0) * run.slabs();
         double climb = (shaftBlocks + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
         return drive + bore + climb;
     }

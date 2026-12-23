@@ -54,6 +54,7 @@ public final class SeatedHotbar {
 
     static void init() {
         SlagSlotHud.init();
+        // hud-top-ok: the hotbar and held name sit at the bottom
         HudKeepClear.register(SeatedHotbar::keepClear);
         HudKeepClear.register(HELD_NAME);
         // The held item's name steps aside for a transmission: on a short GUI the panel has no room that is not on it
