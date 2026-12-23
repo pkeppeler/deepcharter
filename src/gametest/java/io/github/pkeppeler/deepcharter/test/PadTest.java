@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -31,6 +33,7 @@ import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadTravel;
 import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pad.PadView;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -53,12 +56,17 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -850,6 +858,77 @@ public class PadTest {
                 throw failure(helper, "the fare should be on the debt and the person home, debt %d", debt);
             }
         });
+    }
+
+    /**
+     * The play log's line for a fare holds the whole of it and who pressed, however little of it the account paid, and
+     * two fares of one tick are two lines (#2317).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void thePlayLogHoldsEachFareWholeHoweverItWasPaid(GameTestHelper helper) {
+        Stage stage = stage(helper, 14100);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            MockPlayer mate = MockPlayers.join(helper, "padder-mate");
+            mate.player().setGameMode(GameType.SURVIVAL);
+            TestCharters.join(helper, stage.server(), stage.charter(), stage.player(), mate.player());
+            long from = logged(stage.server());
+
+            // Part of the fare in the account for the first, nothing left for the second.
+            Charters.spend(stage.server(), stage.charter(), stage.account() - 1);
+            for (ServerPlayer player : List.of(stage.player(), mate.player())) {
+                player.teleportTo(
+                        stage.level(), onPlate(stage).x, onPlate(stage).y, onPlate(stage).z, Set.of(), 0f, 0f, true);
+                Optional<Component> said = sendAs(stage, player, stage.pump());
+                if (said.isPresent()) {
+                    throw failure(helper, "a person on foot should get home on debt: %s", key(said));
+                }
+            }
+            count(stage, stage.player());
+            count(stage, mate.player());
+
+            long debt = Charters.findOrThrow(stage.server(), stage.charter())
+                    .orElseThrow()
+                    .debt();
+            List<JsonObject> fares = linesSince(stage.server(), from).stream()
+                    .filter(line -> line.get("type").getAsString().equals("purchase"))
+                    .toList();
+            if (fares.size() != 2
+                    || !fares.stream()
+                            .allMatch(line -> line.get("what").getAsString().equals("pad_fare") && line.has("player"))
+                    || fares.getFirst().get("player").equals(fares.getLast().get("player"))
+                    || fares.stream()
+                                    .mapToLong(line -> line.get("price").getAsLong())
+                                    .sum()
+                            != debt + 1
+                    || fares.stream().anyMatch(line -> line.get("price").getAsLong() <= 1)) {
+                throw failure(helper, "two whole fares, one for each, of $%d in all: %s", debt + 1, fares);
+            }
+            mate.leave();
+        });
+    }
+
+    private static long logged(MinecraftServer server) {
+        try {
+            return Files.exists(PlayLog.path(server)) ? Files.size(PlayLog.path(server)) : 0;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<JsonObject> linesSince(MinecraftServer server, long from) {
+        if (logged(server) == from) {
+            return List.of();
+        }
+        try {
+            byte[] all = Files.readAllBytes(PlayLog.path(server));
+            return new String(all, (int) from, (int) (all.length - from), StandardCharsets.UTF_8)
+                    .lines()
+                    .map(text -> JsonParser.parseString(text).getAsJsonObject())
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)
