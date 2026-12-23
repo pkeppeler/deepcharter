@@ -44,6 +44,8 @@ final class TownSilhouette {
     private static final double LIFE_SIZE_AT_MOST = 250;
     /** The nearest it is at life size, the distance the surface fog closes at. */
     private static final double LIFE_SIZE_AT_LEAST = 150;
+    /** The glow is drawn as this many cells each way, fine enough that its falloff shows no edge. */
+    private static final int GLOW_CELLS = 24;
     /** A camera this far under the pad's ground is underground. */
     private static final int UNDERGROUND = 24;
 
@@ -143,22 +145,34 @@ final class TownSilhouette {
         return lastScale;
     }
 
-    /** A grid of three by three round the town: full in the middle, gone at the sides and top. */
+    /** A grid round the town: full in the middle, going smoothly to nothing at the sides and the top. */
     private static void glow(Plane plane, Glow glow, float alpha) {
-        float[] across = {
-            -glow.coreHalf() - glow.softHalf(), -glow.coreHalf(), glow.coreHalf(), glow.coreHalf() + glow.softHalf()
-        };
-        float[] up = {-glow.depth(), 0, glow.coreTop(), glow.coreTop() + glow.softTop()};
-        int full = faded(glow.color(), alpha);
-        int none = faded(glow.color(), 0);
-        for (int i = 0; i + 1 < across.length; i++) {
-            for (int j = 0; j + 1 < up.length; j++) {
-                plane.vertex(across[i], up[j], i == 0 ? none : full);
-                plane.vertex(across[i + 1], up[j], i + 2 == across.length ? none : full);
-                plane.vertex(across[i + 1], up[j + 1], i + 2 == across.length || j + 2 == up.length ? none : full);
-                plane.vertex(across[i], up[j + 1], i == 0 || j + 2 == up.length ? none : full);
+        float halfWidth = glow.coreHalf() + glow.softHalf();
+        float top = glow.coreTop() + glow.softTop();
+        float across = 2 * halfWidth / GLOW_CELLS;
+        float up = (top + glow.depth()) / GLOW_CELLS;
+        for (int i = 0; i < GLOW_CELLS; i++) {
+            for (int j = 0; j < GLOW_CELLS; j++) {
+                float u0 = -halfWidth + i * across;
+                float y0 = -glow.depth() + j * up;
+                glowVertex(plane, glow, u0, y0, alpha);
+                glowVertex(plane, glow, u0 + across, y0, alpha);
+                glowVertex(plane, glow, u0 + across, y0 + up, alpha);
+                glowVertex(plane, glow, u0, y0 + up, alpha);
             }
         }
+    }
+
+    private static void glowVertex(Plane plane, Glow glow, float u, float y, float alpha) {
+        float share = easeOut((Math.abs(u) - glow.coreHalf()) / glow.softHalf())
+                * easeOut((y - glow.coreTop()) / glow.softTop());
+        plane.vertex(u, y, faded(glow.color(), alpha * share));
+    }
+
+    /** 1 up to the edge of the core, 0 a soft width past it, with no corner at either end. */
+    private static float easeOut(float past) {
+        float left = 1 - Math.clamp(past, 0, 1);
+        return left * left * (3 - 2 * left);
     }
 
     /** An upright plane facing the camera, {@code distance} along {@code fx}, {@code fz}, in the drawing's own blocks. */

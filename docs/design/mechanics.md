@@ -4133,7 +4133,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 48 blocks toward town, and stay lit.
 4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
 5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
-6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, up to 2.2 times life size at the road head, behind any nearer ground.
+6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.
 
 **Ladder and trade-offs.** No upgrade path: this is the way in, walked once. The road costs about 160 more chunks at world creation (about 12 s in a 4 vCPU container). The shaft's ore refills once per player, so a world with many players holds that much more ore, at $30 each and at most one fill a player.
 
