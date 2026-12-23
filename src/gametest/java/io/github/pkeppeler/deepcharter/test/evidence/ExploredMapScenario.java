@@ -9,7 +9,13 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,8 +26,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -44,17 +52,24 @@ public class ExploredMapScenario extends EvidenceScenario {
 
     private static final int Z = 400;
     /** The second shaft: to the east, and this far north of the first. */
-    private static final int EAST = 45;
+    private static final int EAST = 30;
 
     private static final int NORTH = 24;
-    /** The third, to the west in the first one's plane. */
-    private static final int WEST = 60;
+    /** The third, to the west farther off, in the first one's plane. */
+    private static final int WEST = 90;
 
     private static final double BLOCKS_A_TICK = 1.5;
     private static final int MAX_TICKS = 6000;
     /** The stop at each place: the pod moves eight times as fast as a real one, so it stops for the pilot to look. */
     private static final int LOOK_ROUND_TICKS = 45;
 
+    /** The lowest row lava is looked for on, in layer 2 under the crossing, and how many rows over it. */
+    private static final int LAVA_LOWEST = -330;
+
+    private static final int LAVA_ROWS = 160;
+    private static final int SHORT_OF_LAVA = 6;
+    private static final int WALK_SEARCH = 20_000;
+    private static final int WALK_REACH = 30;
     private static final int PAN_FRAMES = 90;
     /** Half the side of the cube a cave is looked for in, round a place on the route. */
     private static final int CAVE_SEARCH = 40;
@@ -189,7 +204,8 @@ public class ExploredMapScenario extends EvidenceScenario {
                             new Leg(X, cave.getY(), Z, 2),
                             new Leg(cave.getX(), cave.getY(), Z, 2),
                             new Leg(cave.getX(), cave.getY(), cave.getZ(), 2)));
-            context.waitTicks(100);
+            context.waitTicks(20);
+            walkTheCave(context, singleplayer, cave);
             go(
                     context,
                     singleplayer,
@@ -198,7 +214,20 @@ public class ExploredMapScenario extends EvidenceScenario {
                             new Leg(X, cave.getY(), Z, 2),
                             new Leg(X, -330, Z, 2),
                             new Leg(X, -330, Z + 28, 2),
-                            new Leg(X, -330, Z, 2),
+                            Leg.head(X, -330, Z)));
+            BlockPos lava = singleplayer.getServer().computeOnServer(server -> lava(server.overworld()));
+            LOGGER.info("explored-map: the lava is at {}", lava);
+            if (lava.equals(BlockPos.ZERO)) {
+                throw new AssertionError("no lava near the first shaft");
+            }
+            int beside = lava.getX() + (lava.getX() > X ? -SHORT_OF_LAVA : SHORT_OF_LAVA);
+            go(
+                    context,
+                    singleplayer,
+                    List.of(
+                            Leg.head(X, lava.getY(), Z),
+                            new Leg(X, lava.getY(), lava.getZ(), 2),
+                            new Leg(beside, lava.getY(), lava.getZ(), 2),
                             // The second, to the side and further back.
                             Leg.head(X + EAST, ground, Z - NORTH),
                             new Leg(X + EAST, -190, Z - NORTH, 2),
@@ -207,11 +236,9 @@ public class ExploredMapScenario extends EvidenceScenario {
                             // The third, to the west.
                             Leg.head(X - WEST, ground, Z),
                             new Leg(X - WEST, -140, Z, 2),
-                            new Leg(X - WEST, -140, Z - 40, 2),
-                            new Leg(X - WEST, -140, Z, 2),
                             Leg.head(X, -110, Z)));
             context.waitTicks(20);
-            pictures(context, cave);
+            pictures(context, cave, lava);
         } finally {
             touring.set(Optional.empty());
             System.clearProperty(MapFeatures.TRIAL_PROPERTY);
@@ -275,62 +302,133 @@ public class ExploredMapScenario extends EvidenceScenario {
         return best;
     }
 
-    private void pictures(ClientGameTestContext context, BlockPos cave) {
+    /** The lava nearest the first shaft's foot, on its level or a little above, that the pod can stop short of. */
+    private static BlockPos lava(ServerLevel level) {
+        BlockPos foot = new BlockPos(X, LAVA_LOWEST, Z);
+        return BlockPos.betweenClosedStream(
+                        foot.offset(-CAVE_SEARCH, 0, -CAVE_SEARCH), foot.offset(CAVE_SEARCH, LAVA_ROWS, CAVE_SEARCH))
+                .filter(pos -> Math.abs(pos.getX() - X) > SHORT_OF_LAVA + 2
+                        && level.getFluidState(pos).is(FluidTags.LAVA))
+                .map(BlockPos::immutable)
+                .min(Comparator.comparingInt(pos -> Math.abs(pos.getX() - X) + Math.abs(pos.getZ() - Z)))
+                .orElse(BlockPos.ZERO);
+    }
+
+    /** The way on foot from {@code from} to the farthest place its open space leads to, block by block. */
+    private static List<BlockPos> walk(ServerLevel level, BlockPos from) {
+        Map<BlockPos, BlockPos> cameFrom = new HashMap<>();
+        ArrayDeque<BlockPos> open = new ArrayDeque<>(List.of(from));
+        cameFrom.put(from, from);
+        BlockPos farthest = from;
+        while (!open.isEmpty() && cameFrom.size() < WALK_SEARCH) {
+            BlockPos at = open.poll();
+            farthest = at.distSqr(from) > farthest.distSqr(from) ? at : farthest;
+            for (Direction way : Direction.values()) {
+                BlockPos next = at.relative(way);
+                // Into the cave, not back up the tunnel the pod came by.
+                if (next.getZ() >= from.getZ() - 2
+                        && next.closerThan(from, WALK_REACH)
+                        && level.getBlockState(next).isAir()
+                        && level.getBlockState(next.above()).isAir()
+                        && !cameFrom.containsKey(next)) {
+                    cameFrom.put(next, at);
+                    open.add(next);
+                }
+            }
+        }
+        List<BlockPos> path = new ArrayList<>();
+        for (BlockPos at = farthest; !at.equals(from); at = Objects.requireNonNull(cameFrom.get(at), "a step back")) {
+            path.add(at);
+        }
+        return path.reversed();
+    }
+
+    /** Gets the player out of the pod, along the cave on foot, and back in. */
+    private static void walkTheCave(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos cave) {
+        List<BlockPos> path = singleplayer.getServer().computeOnServer(server -> walk(server.overworld(), cave));
+        LOGGER.info("explored-map: {} blocks on foot, to {}", path.size(), path.isEmpty() ? cave : path.getLast());
+        PodEntity pod = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            if (!(player.getVehicle() instanceof PodEntity ridden)) {
+                throw new AssertionError("the player left the pod");
+            }
+            player.stopRiding();
+            return ridden;
+        });
+        for (BlockPos at : path) {
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
+            context.waitTicks(2);
+        }
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            // arrived-ok: the pod waits where the player set out, in chunks they have held all along
+            player.teleportTo(pod.getX(), pod.getY(), pod.getZ());
+            if (!player.startRiding(pod)) {
+                throw new AssertionError("the player could not get back in");
+            }
+        });
+        context.waitTicks(5);
+    }
+
+    private void pictures(ClientGameTestContext context, BlockPos cave, BlockPos lava) {
         context.getInput().resizeWindow(1280, 720);
         context.waitTicks(5);
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the explored map open", client -> client.gui.screen() instanceof ExploredViewScreen);
-        shot(context, "1-as-it-opens", 100, screen -> {});
+        shot(context, "01-as-it-opens", 60, screen -> {});
         BlockPos middle = new BlockPos(X, -110, Z);
-        shot(context, "2-west-east", 5, screen -> {
+        shot(context, "02-west-east", 5, screen -> {
             screen.moveTo(middle);
             screen.zoomTo(4);
         });
-        shot(context, "3-west-east-close", 5, screen -> {
-            screen.look(X + 10, -40, Z);
-            screen.zoomTo(8);
+        shot(context, "03-west-east-open-space-over-ore", 5, screen -> screen.showOreFirst(false));
+        shot(context, "04-crosshair-on-the-second-shaft", 5, screen -> {
+            screen.showOreFirst(true);
+            screen.moveTo(new BlockPos(X + EAST, -110, Z - NORTH));
         });
-        shot(context, "2b-west-east-space-over-ore", 5, screen -> {
-            screen.moveTo(middle);
-            screen.zoomTo(4);
-            screen.showOreFirst(false);
-        });
-        shot(context, "4-north-south", 5, screen -> {
+        shot(context, "05-north-south", 5, screen -> {
             screen.moveTo(middle);
             screen.enlarge(2);
-            screen.showOreFirst(true);
-            screen.zoomTo(4);
         });
-        shot(context, "5-cave", 5, screen -> {
-            screen.moveTo(cave);
-            screen.enlarge(1);
-            screen.zoomTo(7);
-        });
-        shot(context, "6-layer-crossing", 5, screen -> {
-            screen.moveTo(new BlockPos(X, -256, Z));
-            screen.zoomTo(6);
-        });
-        shot(context, "7-above-all-depths", 5, screen -> {
-            screen.moveTo(middle);
+        shot(context, "06-above-all-depths", 5, screen -> {
             screen.enlarge(3);
             screen.zoomTo(6);
         });
-        shot(context, "8-above-this-level", 5, screen -> {
-            screen.moveTo(new BlockPos(X, -109, Z));
+        shot(context, "07-above-this-level", 5, screen -> {
             screen.showAllDepths(false);
+            screen.moveTo(cave);
         });
-        shot(context, "9-above-cave-level", 5, screen -> screen.moveTo(cave));
-        shot(context, "10-half", 5, screen -> {
+        shot(context, "08-cave-walked-on-foot", 5, screen -> {
             screen.showAllDepths(true);
-            screen.enlarge(1);
-            screen.moveTo(middle);
-            screen.zoomTo(2);
+            screen.enlarge(2);
+            screen.moveTo(cave);
+            screen.zoomTo(8);
         });
-        shot(context, "11-farthest", 5, screen -> screen.zoomTo(0));
+        shot(context, "09-layer-crossing", 5, screen -> {
+            screen.enlarge(1);
+            screen.moveTo(new BlockPos(X, -256, Z));
+            screen.zoomTo(6);
+        });
+        shot(context, "10-lava", 5, screen -> {
+            screen.moveTo(lava);
+            screen.zoomTo(8);
+        });
+        shot(context, "11-farthest-zoom", 5, screen -> {
+            screen.moveTo(middle);
+            screen.zoomTo(0);
+        });
         context.getInput().resizeWindow(640, 480);
         shot(context, "12-small-window", 5, screen -> screen.zoomTo(4));
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(5);
+        context.runOnClient(client -> screen(client.gui.screen()).moveTo(middle));
         // The recording: the first shaft from the surface down to its foot in layer 2.
         for (int i = 0; i <= PAN_FRAMES; i++) {
             double y = 60 - (60 + 330) * (double) i / PAN_FRAMES;

@@ -10,9 +10,11 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.layer.Zones.Zone;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredViewPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
+import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -171,7 +173,7 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, ScannerLook.current().frameColor());
+        graphics.fill(0, 0, width, height, ScannerLook.current().airColor());
     }
 
     @Override
@@ -198,10 +200,40 @@ public final class ExploredViewScreen extends Screen {
         }
         graphics.text(
                 font,
-                Component.translatable("screen.deepcharter.explored.hint"),
+                hover(mouseX, mouseY).orElseGet(() -> Component.translatable("screen.deepcharter.explored.hint")),
                 MARGIN,
                 height - MARGIN - LINE + 3,
                 look.rulerLabelColor());
+    }
+
+    /** The block under the pointer as it was last seen: its name, its depth and how far it is from the pod. */
+    private Optional<Component> hover(double mouseX, double mouseY) {
+        Optional<Pane> pane = paneAt(mouseX, mouseY);
+        Optional<BlockPos> at = blockAt(mouseX, mouseY);
+        if (pane.isEmpty() || at.isEmpty() || minecraft.player == null) {
+            return Optional.empty();
+        }
+        MapPlane plane = pane.get().plane();
+        BlockPos pod = minecraft.player.blockPosition();
+        return picture(plane)
+                .at(plane.across(at.get()), plane.down(at.get()))
+                .map(seen -> Component.translatable(
+                        "screen.deepcharter.explored.hover",
+                        name(seen.reading()),
+                        Altimeter.readingNumber(level(), seen.pos().getY()),
+                        Math.round(Math.sqrt(seen.pos().distSqr(pod)))));
+    }
+
+    private static Component name(Reading reading) {
+        return switch (reading.kind()) {
+            case OPEN -> Component.translatable("screen.deepcharter.scanner_view.open");
+            case LAVA -> Component.translatable("screen.deepcharter.scanner_view.lava");
+            case LAVA_NEAR -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
+            case GAS -> Component.translatable("screen.deepcharter.scanner_view.gas");
+            case FIND_GLINT -> Component.translatable("screen.deepcharter.scanner_view.find_glint");
+            case CAVE_GLINT -> Component.translatable("screen.deepcharter.scanner_view.cave_glint");
+            case ROCK, ORE, FIND -> reading.state().getBlock().getName();
+        };
     }
 
     private Component zoom() {
@@ -230,11 +262,7 @@ public final class ExploredViewScreen extends Screen {
     private void draw(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
         MapPlane plane = pane.plane();
         graphics.fill(
-                pane.left(),
-                pane.top(),
-                pane.left() + pane.width(),
-                pane.top() + pane.height(),
-                look.outOfRangeColor());
+                pane.left(), pane.top(), pane.left() + pane.width(), pane.top() + pane.height(), look.frameColor());
         int gui = guiScale();
         ExploredPicture picture = picture(plane);
         picture.show(new Shot(
@@ -262,7 +290,8 @@ public final class ExploredViewScreen extends Screen {
                 pane.height(),
                 pane.width(),
                 pane.height());
-        labels(graphics, pane, picture, look);
+        List<ScreenRectangle> taken = plane.isUpright() ? zones(graphics, pane, look) : new ArrayList<>();
+        labels(graphics, pane, picture, taken, look);
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && client.player.getVehicle() instanceof PodEntity pod) {
             int px = screenX(pane, plane.across(pod.blockPosition()) + 0.5);
@@ -280,9 +309,45 @@ public final class ExploredViewScreen extends Screen {
         }
     }
 
-    /** The outlines' distances, the largest outline's first; one that would lie on another is left out. */
-    private void labels(GuiGraphicsExtractor graphics, Pane pane, ExploredPicture picture, ScannerLook look) {
+    /**
+     * The names of the zones the player has been in at the right edge, each under a line at the zone's top, and where
+     * they are written. A deeper zone is not named: the map says nothing of what is unexplored.
+     */
+    private List<ScreenRectangle> zones(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+        double perBlock = scale().pixelsABlock() / guiScale();
+        int first = (int) Math.floor(down(pane.plane()) - pane.height() / 2.0 / perBlock);
+        int last = (int) Math.ceil(down(pane.plane()) + pane.height() / 2.0 / perBlock);
         List<ScreenRectangle> taken = new ArrayList<>();
+        Optional<Zone> before = Optional.empty();
+        int free = pane.top();
+        for (int row = first; row <= last; row++) {
+            int at = -1 - row;
+            Optional<Zone> zone = level().isOutsideBuildHeight(at) || at < ClientExplored.lowest()
+                    ? Optional.empty()
+                    : Zones.of(level(), at);
+            if (zone.isPresent() && !zone.equals(before)) {
+                int py = Math.max(pane.top(), screenY(pane, row));
+                graphics.fill(pane.left(), py, pane.left() + pane.width(), py + 1, look.outOfRangeLineColor());
+                Component name = Component.translatable(zone.get().id().toLanguageKey("biome"));
+                if (py >= free && pane.width() > font.width(name) + RULER_WIDTH) {
+                    int left = pane.left() + pane.width() - font.width(name) - 2;
+                    label(graphics, name, left, py + 2, look);
+                    taken.add(new ScreenRectangle(left - 1, py + 1, font.width(name) + 2, LINE));
+                    free = py + LINE;
+                }
+            }
+            before = zone;
+        }
+        return taken;
+    }
+
+    /** The outlines' distances, the largest outline's first; one that would lie on another line is left out. */
+    private void labels(
+            GuiGraphicsExtractor graphics,
+            Pane pane,
+            ExploredPicture picture,
+            List<ScreenRectangle> taken,
+            ScannerLook look) {
         for (Label label : picture.labels()) {
             Component text = Component.translatable(
                     label.front() ? "screen.deepcharter.explored.front" : "screen.deepcharter.explored.back",
@@ -353,7 +418,13 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        Optional<MapPlane> on = paneAt(event.x(), event.y()).map(Pane::plane);
         blockAt(event.x(), event.y()).ifPresent(at -> crosshair = at);
+        // A small view that is clicked becomes the large one, at the place clicked.
+        on.filter(plane -> plane != large).ifPresent(plane -> {
+            large = plane;
+            moveTo(crosshair);
+        });
         return true;
     }
 

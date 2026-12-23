@@ -42,6 +42,7 @@
   "screen.deepcharter.explored.above_level": "FROM ABOVE · level at %s M",
   "screen.deepcharter.explored.front": "%s M FRONT",
   "screen.deepcharter.explored.back": "%s M BACK",
+  "screen.deepcharter.explored.hover": "%s · %s M · %s M from the pod",
   "screen.deepcharter.explored.zoom_in": "%s PX a block",
   "screen.deepcharter.explored.zoom_out": "%s blocks a PX",
   "screen.deepcharter.explored.hint": "1 2 3 views · L levels · C pod · Shift+wheel cuts"

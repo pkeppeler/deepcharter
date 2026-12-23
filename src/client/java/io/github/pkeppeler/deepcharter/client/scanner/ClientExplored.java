@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -27,6 +28,8 @@ final class ClientExplored {
     /** Cubes held unpacked: enough for the cut of one wide view. */
     private static final int MAX_OPEN = 1024;
 
+    static final int NO_TOP = Integer.MIN_VALUE;
+
     /** Every reading by its number; number 0 is a block never seen. */
     private static final List<Optional<Reading>> READINGS = new ArrayList<>(List.of(Optional.empty()));
 
@@ -35,14 +38,19 @@ final class ClientExplored {
     private static final Long2ObjectOpenHashMap<Column> COLUMNS = new Long2ObjectOpenHashMap<>();
     private static @Nullable ResourceKey<Level> level;
 
+    private static int lowest = Integer.MAX_VALUE;
+
     /** Counts what arrives, so a picture knows when it is out of date. */
     private static int revision;
 
     private ClientExplored() {}
 
-    /** For the 256 block columns of a chunk, how many blocks of each are open and how many are known. */
+    /**
+     * For the 256 block columns of a chunk, how many blocks of each are open, how many are known, and how high the
+     * highest open one lies ({@link #NO_TOP} for none). A top that is filled in again stays until the next session.
+     */
     @SuppressWarnings("ArrayRecordComponent") // never compared, and counted in place
-    record Column(int[] open, int[] known) {}
+    record Column(int[] open, int[] known, int[] tops) {}
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
@@ -54,6 +62,7 @@ final class ClientExplored {
         CUBES.clear();
         OPEN.clear();
         COLUMNS.clear();
+        lowest = Integer.MAX_VALUE;
         level = null;
         revision++;
     }
@@ -63,10 +72,12 @@ final class ClientExplored {
             CUBES.clear();
             OPEN.clear();
             COLUMNS.clear();
+            lowest = Integer.MAX_VALUE;
             level = payload.level();
         }
         payload.readings().forEach(reading -> READINGS.add(Optional.of(reading)));
         for (ExploredCubesPayload.Cube cube : payload.cubes()) {
+            lowest = Math.min(lowest, SectionPos.y(cube.section()) << 4);
             byte[] before = CUBES.get(cube.section());
             if (before != null) {
                 count(cube.section(), ExploredSection.unpack(before), -1);
@@ -80,14 +91,18 @@ final class ClientExplored {
     }
 
     private static void count(long section, short[] cells, int by) {
-        Column column = COLUMNS.computeIfAbsent(
-                ChunkPos.pack(SectionPos.x(section), SectionPos.z(section)),
-                any -> new Column(new int[256], new int[256]));
+        Column column = COLUMNS.computeIfAbsent(ChunkPos.pack(SectionPos.x(section), SectionPos.z(section)), any -> {
+            int[] tops = new int[256];
+            Arrays.fill(tops, NO_TOP);
+            return new Column(new int[256], new int[256], tops);
+        });
+        int bottom = SectionPos.y(section) << 4;
         for (int i = 0; i < cells.length; i++) {
             if (cells[i] != 0) {
                 column.known()[i & 255] += by;
                 if (reading(cells[i]).kind() == Kind.OPEN) {
                     column.open()[i & 255] += by;
+                    column.tops()[i & 255] = Math.max(column.tops()[i & 255], bottom + (i >> 8));
                 }
             }
         }
@@ -106,6 +121,11 @@ final class ClientExplored {
 
     static int cubes() {
         return CUBES.size();
+    }
+
+    /** The lowest row of the lowest cube that anything is known of. */
+    static int lowest() {
+        return lowest;
     }
 
     static long bytes() {

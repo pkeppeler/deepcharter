@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.scanner.explored;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
  * block that is not in it is unknown, and {@link #at} says so. Server thread only.
  */
 public final class ExploredMap {
-    /** The most packed bytes a map keeps; past it the cubes seen longest ago go. */
+    /** The most packed bytes a map keeps; past it solid ground goes first, the longest unseen of it first. */
     public static final int MAX_BYTES = 32 * 1024 * 1024;
 
     /** What a cube costs in memory beside its packed bytes: its objects, and its places in the map and the file. */
@@ -51,6 +52,8 @@ public final class ExploredMap {
     private final ReadingTable table;
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<ExploredSection>> levels = new HashMap<>();
     private final int maxBytes;
+
+    private boolean fullLogged;
 
     /** The packed cubes' bytes and overhead; an unpacked one counts from when it is packed. */
     private long packedBytes;
@@ -236,16 +239,28 @@ public final class ExploredMap {
         return section;
     }
 
-    /** Drops the packed cubes seen longest ago until a sixteenth of the room is free, so it runs seldom. */
+    /**
+     * Drops packed cubes until a sixteenth of the room is free, so it runs seldom: first those with no open space in
+     * them, then any, the longest unseen first of each. What the player dug and walked is the last to go.
+     */
     private void dropOldest() {
-        record Old(At at, ExploredSection section) {}
+        record Old(At at, ExploredSection section, boolean space) {}
+        int open = table.number(Reading.OPEN);
         List<Old> oldest = new ArrayList<>();
         levels.forEach((level, sections) -> sections.long2ObjectEntrySet().forEach(entry -> {
             if (!entry.getValue().isOpen()) {
-                oldest.add(new Old(new At(level, entry.getLongKey()), entry.getValue()));
+                oldest.add(new Old(
+                        new At(level, entry.getLongKey()),
+                        entry.getValue(),
+                        entry.getValue().packedHolds(open)));
             }
         }));
-        oldest.sort(Comparator.comparingLong(old -> old.section().seenAt()));
+        oldest.sort(Comparator.comparing(Old::space)
+                .thenComparingLong(old -> old.section().seenAt()));
+        if (!fullLogged) {
+            fullLogged = true;
+            DeepCharter.LOGGER.warn("An explored map is full at {} bytes: it drops ground, solid rock first", maxBytes);
+        }
         for (Old old : oldest) {
             if (packedBytes <= maxBytes - maxBytes / 16) {
                 break;

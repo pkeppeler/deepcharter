@@ -2,14 +2,15 @@ package io.github.pkeppeler.deepcharter.scanner.explored;
 
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSets;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +43,12 @@ final class ExploredRecorder {
      * blocks of travel uncover little of it, so it can wait for {@link #RESCAN_TICKS}; tier 1's cannot.
      */
     private static final int MOVED_SHARE = 8;
+
+    /**
+     * The cells of a scan read in one tick, about 0.4 ms of work: tiers 1 and 2 in one or two ticks, tier 4 in 7 and
+     * tier 5 in 17, inside {@link #RESCAN_TICKS}.
+     */
+    private static final int CELLS_A_TICK = 1200;
 
     /** Kept off the faces of a body, so it stands in no block it only touches. */
     private static final double SKIN = 1.0e-3;
@@ -84,11 +91,23 @@ final class ExploredRecorder {
         private Optional<Body> body = Optional.empty();
         private Optional<Pose> pose = Optional.empty();
         private long scannedAt;
+        private Optional<Scan> scan = Optional.empty();
+
+        /** The first column of the scan that is not in the map yet, as its place ahead of the pod. */
+        private int nextColumn;
+
         private final ExploredSight sight = new ExploredSight();
     }
 
-    /** One pod's scan in one tick, shared by a crew who see the same. */
-    private record Seen(PodEntity pod, Set<Long> marked, boolean findPerk) {}
+    /** A scan on its way into the map, a part each tick, from where the pod was when it began. */
+    private record Scan(
+            Pose pose,
+            Direction facing,
+            int tier,
+            Chassis chassis,
+            Set<Long> marked,
+            boolean findPerk,
+            Set<BlockPos> echoes) {}
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(ExploredRecorder::tick);
@@ -107,14 +126,14 @@ final class ExploredRecorder {
     }
 
     private static void tick(MinecraftServer server) {
-        Map<Seen, Optional<ScanSlice>> scans = new HashMap<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ExploredMaps.readable(server, player.getUUID()).ifPresent(map -> {
                 long now = player.level().getGameTime();
                 if (counts(player)) {
                     Last last = LAST.computeIfAbsent(player, any -> new Last());
                     body(map, player, last, now);
-                    scan(map, player, last, now, scans);
+                    startScan(player, last, now);
+                    goOnScanning(map, player, last, now);
                     last.sight.look(map, player, now);
                 }
                 map.tick(now);
@@ -156,10 +175,8 @@ final class ExploredRecorder {
         }
     }
 
-    private static void scan(
-            ExploredMap map, ServerPlayer player, Last last, long now, Map<Seen, Optional<ScanSlice>> scans) {
-        if (!(player.getVehicle() instanceof PodEntity pod)) {
-            last.pose = Optional.empty();
+    private static void startScan(ServerPlayer player, Last last, long now) {
+        if (last.scan.isPresent() || !(player.getVehicle() instanceof PodEntity pod)) {
             return;
         }
         int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
@@ -172,22 +189,55 @@ final class ExploredRecorder {
                 pod.blockPosition(),
                 pod.getDirection().getAxis(),
                 pod.getId());
-        int columns = ScannerTuning.DEFAULT.area(tier).columns();
+        ScanArea area = ScannerTuning.DEFAULT.area(tier);
         boolean covered = last.pose
                 .filter(pose::samePlane)
-                .filter(before -> before.origin().distManhattan(pose.origin()) * MOVED_SHARE < columns)
+                .filter(before -> before.origin().distManhattan(pose.origin()) * MOVED_SHARE < area.columns())
                 .isPresent();
         if (covered && since < RESCAN_TICKS) {
             return;
         }
         last.pose = Optional.of(pose);
         last.scannedAt = now;
-        boolean findPerk = FindSets.hasFindPerk(player.level().getServer(), player.getUUID());
+        last.nextColumn = -area.halfWidth();
+        last.scan = Optional.of(new Scan(
+                pose,
+                pod.getDirection(),
+                tier,
+                pod.chassis(),
+                SurveyMarks.of(player),
+                FindSets.hasFindPerk(player.level().getServer(), player.getUUID()),
+                EchoedBlocks.tallyCells(player.level(), pod)));
+    }
+
+    /** Reads the next columns of the scan under way into the map, no more than {@link #CELLS_A_TICK} cells of them. */
+    private static void goOnScanning(ExploredMap map, ServerPlayer player, Last last, long now) {
+        if (last.scan.isEmpty()) {
+            return;
+        }
+        Scan scan = last.scan.get();
+        if (scan.pose().level() != player.level().dimension()) {
+            last.scan = Optional.empty();
+            return;
+        }
+        ScanArea area = ScannerTuning.DEFAULT.area(scan.tier());
+        int half = Math.clamp((CELLS_A_TICK / area.rows() - 1) / 2, 0, area.halfWidth());
+        // The last part ends on the last column, over some of the part before it.
+        int middle = Math.min(last.nextColumn + half, area.halfWidth() - half);
         LoadedChunks blocks = new LoadedChunks(player.level());
-        scans.computeIfAbsent(
-                        new Seen(pod, SurveyMarks.of(player), findPerk),
-                        seen -> ScanSlice.scanCells(blocks, seen.pod(), seen.marked(), seen.findPerk()))
-                .ifPresent(slice -> map.remember(
-                        blocks, slice, EchoedBlocks.tallyCells(player.level(), pod), findPerk, blocks::isSky, now));
+        ScanSlice part = ScanSlice.part(
+                blocks,
+                scan.pose().origin().relative(scan.facing(), middle),
+                scan.facing(),
+                scan.tier(),
+                scan.chassis(),
+                scan.marked(),
+                scan.findPerk(),
+                new ScanArea(half, area.up(), area.down()));
+        map.remember(blocks, part, scan.echoes(), scan.findPerk(), blocks::isSky, now);
+        last.nextColumn = middle + half + 1;
+        if (last.nextColumn > area.halfWidth()) {
+            last.scan = Optional.empty();
+        }
     }
 }

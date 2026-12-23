@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 
 /** An explored map with no player and no running clock, for the tests in other packages. */
 public final class ExploredProbe {
@@ -55,6 +56,11 @@ public final class ExploredProbe {
 
     public void stoodIn(BlockPos pos, long gameTime) {
         map.remember(level.dimension(), pos, Reading.OPEN, gameTime);
+    }
+
+    public void sawRock(BlockPos pos, long gameTime) {
+        map.remember(
+                level.dimension(), pos, new Reading(Reading.Kind.ROCK, Blocks.STONE.defaultBlockState()), gameTime);
     }
 
     /** Ticks the map until every cube is packed, as a player who has gone elsewhere leaves it. */

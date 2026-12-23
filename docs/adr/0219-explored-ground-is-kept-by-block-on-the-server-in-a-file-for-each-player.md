@@ -11,11 +11,11 @@ Issue [#2264](https://github.com/pkeppeler/deepcharter/issues/2264). The large s
 - **One record for each block, by its place in the world.** A map holds a `Reading` (a kind, such as rock, ore or lava, and the block state as it was drawn) for each block seen, in cubes of 16. No picture of a slice is kept, so any plane at any depth can be read from it. A block that is not in the map is unknown.
 - **Four things fill it, all on the server** (`ExploredRecorder`): the scan of the pod the player rides, the blocks they or their pod stand in, the blocks they dig by hand, and the surfaces of open space they can see. It does not depend on what is fitted, so an add-on bought later shows what was explored before it. Every crew member keeps the scan in their own map. It counts on the surface and in the layers. A spectator remembers nothing; a creative player does, because their scanner works.
 - **It holds what the scanner showed, never the block behind it.** A reading is made from the scan's own cells, at the tier fitted: gas a tier cannot tell is stone, a hidden find is its host rock, lava a tier cannot tell is open space. Ground in an unloaded chunk and the echo of a Tally are left out. Nothing looks up a remembered block again, so ore a crewmate mined stays until the player's scanner shows that place.
-- **Sight is rays from the eyes** (`ExploredSight`): 64 a tick, up to 48 blocks, spread over the whole sphere. Each goes from block face to block face and stops at the first block that cannot be seen past, so it cannot slip past the corner of a wall. A surface in the dark is not seen: the open block before it needs light. The open air over the ground is left out.
+- **Sight is rays from the eyes** (`ExploredSight`): 64 a tick, up to 48 blocks, spread over the whole sphere. Each goes from block face to block face and stops at the first block that cannot be seen past, so it cannot slip past the corner of a wall. Within 8 blocks the dark hides nothing, so a cave walked without a lamp is more than a trail. Further off, the open block before a surface needs light. It follows lines of sight and not joined-up space, so it never shows what lies round a corner. The open air over the ground is left out.
 - **A lesser scanner corrects a memory but does not erase it.** When it shows just what it would show of the remembered block, the memory stays; anything else replaces it. The rule reads the two readings alone, so it cannot tell a player more than the scan does.
 - **Each player has a file,** `<world>/deepcharter/explored/<uuid>.dat`, with a version. It is keyed by player and not by entity, so a death, another pod or another level does not touch it. A file this build cannot read is kept as it is, logged, and nothing new is recorded for that player.
 - **Reading and writing have a thread of their own.** A map is read when its player joins. What changed is written with the world's save, when the player leaves and when the server stops. The server thread hands over only the cubes that changed. A crash loses what the world itself loses: the time since the last save.
-- **A map holds at most 32 MB in memory;** past that the cubes seen longest ago go.
+- **A map holds at most 32 MB in memory;** past that cubes go, those with no open space in them first and the longest unseen first of each. What a player dug and walked is the last to go. It is logged once for each map.
 
 ## What is sent
 
@@ -44,7 +44,7 @@ A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of 
 | Write, off the server thread | 0.14 s |
 | Read at login, off the server thread | 0.3 s |
 
-- **The server thread.** A tier 1 pod on the move is scanned every 5 ticks, and a wider scan when the pod has crossed an eighth of its width, turned, or a second has passed. At tier 5 that is about 0.2 ms a tick on a straight run, in single steps of 4 to 5 ms. A pod driven at a slant leaves its plane every few blocks and is scanned up to every 5 ticks, about 1 ms a tick at tier 5. The single steps are the largest cost here. Tiers 4 and 5 wait for a pod that is not in the game yet.
+- **The server thread.** A scan is read at most 1,200 cells a tick. At the measured cost of a cell that is 0.3 to 0.4 ms, so no step of it nears 1 ms. The whole scan takes 1 tick at tier 1, 7 at tier 4 (the Badger's, 8,118 cells, 1.8 to 3.1 ms in one piece) and 16 or 17 at tier 5. A tier 1 pod on the move is scanned every 5 ticks, and a wider scan when the pod has crossed an eighth of its width, turned, or a second has passed.
 - **The save.** Copying all 71,040 cubes on the server thread took 12 to 26 ms, which is why it hands over only the changed ones: the 740 of a tier 5 descent took under 2 ms.
 - **The wire.** The high case takes about 14 seconds at the limit, once a session, with the ground round the pod there at once. That descent is 77 KB, one payload.
 - **Sight.** About 0.2 ms a tick for each player on the move in the open, where rays run longest. A player who stays put is done after 64 ticks.
@@ -56,12 +56,12 @@ A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of 
 - **An attachment on the player.** Rejected: the player's save is written whole on the server thread at every autosave, and an attachment is synced whole.
 - **Keep it on the client, as JourneyMap does.** It costs the server nothing. Rejected: it is lost with the computer, and a client cannot tell one world at an address from the next.
 - **Region files, as the world has.** They would keep far cubes off the heap. Rejected for now: at 16.5 MB for the high case the gain is small, and every read would be a wait. The cubes are packed already, so a later version can move to them.
-- **Send only the cubes a view crosses.** It was the first plan here. Rejected: see "What is sent".
+- **Send only the cubes a view crosses, and a summary of each column for "all depths".** It was the first plan here. Rejected for now: the three views, the outlines (cubes up to 32 blocks either side) and a summary kept up to date on the server come to nearly the whole map and more code. The client works the columns out from the cubes. At the high case it costs a 14-second fill once a session, where a summary would show "all depths" at once.
 - **Drop nothing when the map is full.** Rejected: something must bound it. The limit is about twice the high case.
 
 ## Consequences
 
 - With eight players online the high case holds 130 MB of the server's memory.
-- A player who leaves a pod within a second of moving can lose the last strip a wide scan showed.
 - Marks past the scan's cells (the find set's, the vault) are not ground and are not remembered. Marks on the map (#2160, #2262) need their own store.
+- **Wider scans later (#2291).** Both planes at tier 4 about double what a block of travel adds. The whole box at tier 5 is 2.5 million blocks round one spot: by estimate it fills the 32 MB within some thousands of blocks of travel, so that issue must thin what it keeps or raise the limit.
 - Ground scanned before this change is not in the map: it starts empty in an old world.

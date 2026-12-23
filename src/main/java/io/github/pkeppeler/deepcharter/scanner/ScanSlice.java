@@ -132,24 +132,22 @@ public final class ScanSlice {
     }
 
     /**
-     * The cells {@link #scan(BlockGetter, PodEntity, Set, FindReach)} shows, without its marks: what the explored map
-     * remembers of a scan (#2264). A mark may lie past the cells, and looking for one costs far more than the cells.
+     * A part of the cells a scan shows, without its marks: what the explored map remembers of one (#2264), read a part
+     * at a time so that a wide scan is spread over ticks. {@code part} lies round {@code origin}, which need not be the
+     * pod: a cell reads the same from any origin in its plane.
      *
      * @param findPerk whether the layer 1 set is whole, so finds glint from tier 1
      */
-    public static Optional<ScanSlice> scanCells(BlockGetter level, PodEntity pod, Set<Long> marked, boolean findPerk) {
-        int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
-        return tier == 0
-                ? Optional.empty()
-                : Optional.of(cells(
-                        level,
-                        pod.blockPosition(),
-                        pod.getDirection(),
-                        tier,
-                        pod.chassis(),
-                        marked,
-                        findPerk,
-                        List.of()));
+    public static ScanSlice part(
+            BlockGetter level,
+            BlockPos origin,
+            Direction facing,
+            int tier,
+            Chassis chassis,
+            Set<Long> marked,
+            boolean findPerk,
+            ScanArea part) {
+        return cells(level, origin, facing, tier, chassis, marked, findPerk, part, List.of());
     }
 
     /**
@@ -219,7 +217,7 @@ public final class ScanSlice {
             BlockPos d = vault.subtract(origin);
             marks.add(new Mark(d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ(), d.getY(), MarkKind.VAULT));
         });
-        return cells(level, origin, facing, tier, chassis, marked, reach.findPerk(), marks);
+        return cells(level, origin, facing, tier, chassis, marked, reach.findPerk(), TUNING.area(tier), marks);
     }
 
     private static ScanSlice cells(
@@ -230,11 +228,11 @@ public final class ScanSlice {
             Chassis chassis,
             Set<Long> marked,
             boolean findPerk,
+            ScanArea area,
             List<Mark> marks) {
         if (facing.getAxis().isVertical()) {
             throw new IllegalArgumentException("a slice runs along a horizontal facing, not " + facing);
         }
-        ScanArea area = TUNING.area(tier);
         boolean showsLava = TUNING.showsLava(tier);
         boolean showsGas = TUNING.showsGas(tier);
         boolean glints = TUNING.glintsAtFinds(tier) || findPerk;

@@ -313,23 +313,29 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
-    /** A full map stays under its limit by dropping the cubes seen longest ago. */
+    /** A full map stays under its limit: solid rock goes before anything dug, and the longest unseen goes first. */
     @GameTest
-    public void aFullMapDropsWhatWasSeenLongestAgo(GameTestHelper helper) {
-        int limit = 20_000;
+    public void aFullMapDropsRockBeforeTunnelsAndTheOldestFirst(GameTestHelper helper) {
+        int limit = 40_000;
         ExploredProbe map = ExploredProbe.holding(helper.getLevel(), limit);
         BlockPos first = helper.absolutePos(BlockPos.ZERO);
-        int cubes = 400;
+        int cubes = 150;
         for (int i = 0; i < cubes; i++) {
-            map.stoodIn(first.offset(16 * i, 0, 0), i);
+            map.stoodIn(first.above(16 * (i % 8)).east(16 * (i / 8)), i);
+        }
+        for (int i = 0; i < cubes; i++) {
+            map.sawRock(first.south(16).above(16 * (i % 8)).east(16 * (i / 8)), cubes + i);
         }
         map.packAll(10_000);
         expect(helper, map.packedBytes() <= limit, "%d bytes are held, the limit is %d", map.packedBytes(), limit);
+        expect(helper, map.at(first).isPresent(), "a tunnel, though the longest unseen, should outlast rock");
+        int last = cubes - 1;
         expect(
                 helper,
-                map.at(first).isEmpty()
-                        && map.at(first.offset(16 * (cubes - 1), 0, 0)).isPresent(),
-                "the first cube seen should be gone and the last one kept");
+                map.at(first.south(16)).isEmpty()
+                        && map.at(first.south(16).above(16 * (last % 8)).east(16 * (last / 8)))
+                                .isPresent(),
+                "of the rock the first seen should be gone and the last kept");
         helper.succeed();
     }
 

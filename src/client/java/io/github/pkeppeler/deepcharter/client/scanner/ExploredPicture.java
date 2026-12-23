@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
@@ -13,6 +14,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
@@ -126,6 +128,20 @@ final class ExploredPicture {
         return lastMillis;
     }
 
+    /** A block of the cut, as it is drawn: where it is, and what was last seen there. */
+    record Seen(BlockPos pos, Reading reading) {}
+
+    /** What is drawn at the place ({@code across}, {@code down}) of the cut, or empty where nothing is known. */
+    Optional<Seen> at(int across, int down) {
+        Tile tile = tiles.get(ChunkPos.pack(across >> 4, down >> 4));
+        int cell = ((down & 15) << 4) | (across & 15);
+        if (shown == null || shown.allDepths() || tile == null || tile.readings()[cell] == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new Seen(
+                shown.plane().pos(across, down, tile.depths()[cell]), ClientExplored.reading(tile.readings()[cell])));
+    }
+
     void release() {
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(id);
@@ -172,13 +188,18 @@ final class ExploredPicture {
         lastMillis = (System.nanoTime() - start) / 1.0e6;
     }
 
-    /** From above, all depths: a column is brighter the more of it is open. */
+    /**
+     * From above, all depths: a column is brighter the more of it is open, and coloured by how deep its first
+     * open block lies: from the top of what is explored, gold, by green to blue at the bottom.
+     */
     private static void columns(NativeImage image, Shot shot) {
         double scale = shot.scale().pixelsABlock();
         double left = shot.across() - shot.width() / 2.0 / scale;
-        double top = shot.down() - shot.height() / 2.0 / scale;
+        double upper = shot.down() - shot.height() / 2.0 / scale;
         int size = shot.scale().pixels();
         int[] open = new int[shot.width() * shot.height()];
+        int[] tops = new int[open.length];
+        int[] span = {Integer.MAX_VALUE, Integer.MIN_VALUE};
         ClientExplored.columns().long2ObjectEntrySet().forEach(entry -> {
             int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
             int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
@@ -188,26 +209,42 @@ final class ExploredPicture {
                     continue;
                 }
                 int px = (int) Math.floor((x0 + (i & 15) - left) * scale);
-                int py = (int) Math.floor((z0 + (i >> 4) - top) * scale);
+                int py = (int) Math.floor((z0 + (i >> 4) - upper) * scale);
                 int value = 1 + entry.getValue().open()[i];
+                int top = entry.getValue().tops()[i];
+                if (top != ClientExplored.NO_TOP) {
+                    span[0] = Math.min(span[0], top);
+                    span[1] = Math.max(span[1], top);
+                }
                 for (int y = Math.max(0, py); y < Math.min(shot.height(), py + size); y++) {
                     for (int x = Math.max(0, px); x < Math.min(shot.width(), px + size); x++) {
-                        open[y * shot.width() + x] = Math.max(open[y * shot.width() + x], value);
+                        int at = y * shot.width() + x;
+                        if (value > open[at]) {
+                            open[at] = value;
+                            tops[at] = top;
+                        }
                     }
                 }
             }
         });
         int rock = shot.look().airColor();
-        int bright = shot.look().titleColor();
+        int gold = shot.look().finds().vaultMarkColor();
+        int green = shot.look().finds().heardMarkColor();
+        int blue = shot.look()
+                .oreMarkColors()
+                .getOrDefault(OreType.COBALTIUM, shot.look().rulerLabelColor());
         for (int i = 0; i < open.length; i++) {
             if (open[i] > 0) {
                 // 1 is ground seen with nothing open under it. A shaft must stand out from the caves it passes, and a
                 // tunnel still show: the root of the count does both.
                 int alpha = open[i] == 1 ? 20 : (int) Math.min(255, 40 + 215 * Math.sqrt(open[i] / BRIGHTEST));
+                float deep = open[i] == 1 ? 1 : (float) (span[1] - tops[i]) / Math.max(1, span[1] - span[0]);
+                int colour =
+                        deep < 0.5f ? ARGB.srgbLerp(2 * deep, gold, green) : ARGB.srgbLerp(2 * deep - 1, green, blue);
                 image.setPixel(
                         i % shot.width(),
                         i / shot.width(),
-                        ScannerMap.over(ARGB.color(alpha, bright), rock)); // colour-ok: a theme colour, thinned
+                        ScannerMap.over(ARGB.color(alpha, colour), rock)); // colour-ok: a theme colour, thinned
             }
         }
     }
@@ -505,7 +542,7 @@ final class ExploredPicture {
                     image.setPixel(
                             px,
                             py,
-                            ScannerMap.over(argb, under == 0 ? shot.look().outOfRangeColor() : under));
+                            ScannerMap.over(argb, under == 0 ? shot.look().frameColor() : under));
                 }
             }
         }

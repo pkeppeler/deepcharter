@@ -98,6 +98,18 @@ public final class ExploredSection {
         return bytes().length;
     }
 
+    /** Whether any block of a packed cube has the reading {@code number}. */
+    boolean packedHolds(int number) {
+        ByteBuffer bytes = ByteBuffer.wrap(bytes());
+        int count = bytes.getShort();
+        for (int i = 0; i < count; i++) {
+            if (bytes.getShort() == number) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The cube as it is now, which another thread may read and pack. */
     Snapshot snapshot() {
         if (open == null) {
