@@ -290,6 +290,11 @@ public final class PodLining {
         return (mayUseStores(pod, pilot) ? state.bricks() : 0) + carried(pilot.getInventory());
     }
 
+    /** Whether {@code pilot} has a brick to line with, in the rack or the pack. */
+    public static boolean hasBrick(PodEntity pod, ServerPlayer pilot) {
+        return readable(pod).filter(state -> available(pod, pilot, state) > 0).isPresent();
+    }
+
     static boolean mayUseStores(PodEntity pod, ServerPlayer pilot) {
         return PodComponents.mayUse(pilot, pod);
     }
