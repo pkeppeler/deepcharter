@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -39,10 +41,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * The actions of the ore processor terminal: two sales of ore at {@link OutpostRates#orePrice} ({@link OreType#value()} at the colony, less at depth), the withdrawal of ore from a pod's cargo into the pack
- * (for the units that ask for ore, #536), and the two uses of spoil: the fuse into slag brick and the press into salvage crates. A sale is all or nothing: the account is credited first, and the ore is taken once the
- * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already
- * checked the player's range, the charter and the town's power.
+ * The actions of the ore processor terminal: two sales of ore at {@link OutpostRates#orePrice} ({@link
+ * OreType#value()} at the colony, less at depth), the withdrawal of ore from a pod's cargo into the pack (for the
+ * units that ask for ore, #536), and the two uses of spoil, the Brickworks' services (#2206): the fuse into slag
+ * brick and the press into salvage crates. Both are refused until the Brickworks has power. A sale is all or
+ * nothing: the account is credited first, and the ore is taken once the credit went through, so a refused credit
+ * (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter
+ * and the town's power.
  */
 public final class OreProcessor {
     /**
@@ -222,7 +227,12 @@ public final class OreProcessor {
                 cargo.add(new ProcessorView.Hold(type, count));
             }
         }
-        return new ProcessorView(WorkOrders.view(server, player, charter, pos), cargo, bricks(player, parked));
+        return new ProcessorView(
+                WorkOrders.view(server, player, charter, pos),
+                cargo,
+                Buildings.isAwake(server, Building.BRICKWORKS)
+                        ? Optional.of(bricks(player, parked))
+                        : Optional.empty());
     }
 
     /** The racked brick of the parked pods whose lining can be read, and the brick in the player's pack. */
@@ -256,6 +266,9 @@ public final class OreProcessor {
      * have somewhere to go, and refuses when that is none.
      */
     public static Optional<Component> fuseSpoil(TerminalAction.Context context) {
+        if (!Buildings.isAwake(context.server(), Building.BRICKWORKS)) {
+            return Optional.of(Component.translatable("deepcharter.market.refusal.brickworks_shut"));
+        }
         Charter charter = context.charter().orElseThrow();
         List<PodEntity> pods = podsAt(context, charter);
         if (pods.isEmpty()) {
@@ -311,6 +324,9 @@ public final class OreProcessor {
      * for, and refuses when that is none.
      */
     public static Optional<Component> pressCrates(TerminalAction.Context context) {
+        if (!Buildings.isAwake(context.server(), Building.BRICKWORKS)) {
+            return Optional.of(Component.translatable("deepcharter.market.refusal.brickworks_shut"));
+        }
         Charter charter = context.charter().orElseThrow();
         List<PodEntity> pods = podsAt(context, charter);
         if (pods.isEmpty()) {

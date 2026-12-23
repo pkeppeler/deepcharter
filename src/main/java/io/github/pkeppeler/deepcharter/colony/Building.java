@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
 
 /**
@@ -14,9 +15,14 @@ import net.minecraft.world.item.Item;
  * and door stand is data, the colony layout's ({@link ColonyLayout.Site}, written by tools/colony/town.py). Ask {@link
  * Buildings} whether one is awake, and listen to {@link BuildingEvents#WOKE} for what waking it does.
  */
-public enum Building {
+public enum Building implements StringRepresentable {
     /** The Pay Office, which trades as the Company Store. */
     PAY_OFFICE("pay_office", 100, true),
+    /**
+     * The Brickworks (#2206), which puts slag brick and crate pressing on the ore processor's screen. Its fuse turns up
+     * in the Deep Claim.
+     */
+    BRICKWORKS("brickworks", 100, true),
     /** Posts the repeatable work orders, and holds the records board (#2207). */
     PERSONNEL_OFFICE("personnel_office", 100, true);
 
@@ -38,6 +44,11 @@ public enum Building {
     }
 
     public String id() {
+        return id;
+    }
+
+    @Override
+    public String getSerializedName() {
         return id;
     }
 
@@ -82,6 +93,7 @@ public enum Building {
     public Optional<TerminalType> terminal() {
         return switch (this) {
             case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
+            case BRICKWORKS -> Optional.empty();
             case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
         };
     }

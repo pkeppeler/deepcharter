@@ -2,9 +2,13 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
@@ -13,11 +17,13 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -36,6 +42,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -61,8 +68,16 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
     private static final String KEY = "deepcharter.objective.";
 
     /** The lines that send a player drilling, which a tug cannot do. */
-    private static final Set<String> DRILL_LINES =
-            Set.of("fuel_is_life.drill_down", "first_breach.breach_workings", "drill.there", "dig_ground", "earn");
+    private static final Set<String> DRILL_LINES = Set.of(
+            "fuel_is_life.drill_down",
+            "first_breach.breach_workings",
+            "drill.there",
+            "dig_ground",
+            "earn",
+            "wake.find",
+            "wake.earn",
+            "hopper.earn",
+            "hopper.stone");
 
     /** This far under the colony's ground, in blocks, is below. */
     private static final int BELOW = 8;
@@ -474,20 +489,108 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     .toList())
                             .toList(),
                     done);
+            Optional<ObjectiveLine> inTownLater = Optional.empty();
             for (int index = 0; index < chapters.size(); index++) {
                 if (visibility.get(index) == HandbookVisibility.CLASSIFIED) {
                     break;
                 }
+                Optional<HandbookChapter.Entry> waiting = Optional.empty();
                 for (HandbookChapter.Entry entry : chapters.get(index)) {
-                    if (!done.contains(entry.id()) && applies(entry.id())) {
+                    if (done.contains(entry.id())) {
+                        continue;
+                    }
+                    if (buildingFor(entry.id()).isPresent()) {
+                        waiting = waiting.or(() -> Optional.of(entry));
+                    }
+                    if (applies(entry.id())) {
                         ObjectiveLine line = step(entry);
                         if (!(inTug() && drills(line))) {
                             return Optional.of(line);
                         }
                     }
                 }
+                // A step that waits for a building, money or stone: after the chapter's others, say how to get it.
+                Optional<Wait> wait = waiting.flatMap(this::waitFor);
+                if (wait.isPresent()) {
+                    ObjectiveLine line = wait.get().line();
+                    if (wait.get().inTown() && below()) {
+                        inTownLater = inTownLater.or(() -> Optional.of(line));
+                    } else if (!(inTug() && drills(line))) {
+                        return Optional.of(line);
+                    }
+                }
             }
-            return Optional.empty();
+            // Nothing else can be done down here, so what waits in town is named after all.
+            return inTownLater;
+        }
+
+        /** What an open step waits for, and whether that is got in town. */
+        private record Wait(ObjectiveLine line, boolean inTown) {}
+
+        /** What stands between the player and {@code entry}, a step that needs a building. */
+        private Optional<Wait> waitFor(HandbookChapter.Entry entry) {
+            Building building = buildingFor(entry.id()).orElseThrow();
+            if (!Buildings.isAwake(server, building)) {
+                return Buildings.stands(server, building) ? wake(building) : Optional.empty();
+            }
+            Optional<PodEntity> pod = riding.or(() -> mole);
+            if (entry.id().equals(HandbookTriggers.FUSE_BRICK)) {
+                if (pod.flatMap(PodLining::readable)
+                        .filter(lining -> lining.spoil() >= PodLiningTuning.DEFAULT.spoilPerBrick())
+                        .isPresent()) {
+                    return Optional.of(new Wait(worded(entry), true));
+                }
+                if (pod.filter(found -> PodComponents.effectiveTier(found, ComponentTrack.SPOIL_HOPPER) > 0)
+                        .isPresent()) {
+                    return Optional.of(new Wait(plain(key("hopper.stone")), false));
+                }
+            }
+            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+            if (charter.orElseThrow().account() >= price) {
+                Component buy = key(name(HandbookTriggers.FIT_HOPPER), use());
+                return Optional.of(new Wait(at(buy, ObjectivePlace.UPGRADE_TERMINAL), true));
+            }
+            return Optional.of(shortOf(
+                    price, more -> Component.translatable("deepcharter.objective.hopper.earn", Money.format(more))));
+        }
+
+        /** The way to {@code price} the account is short of: sell what is carried when that pays it, else dig. */
+        private Wait shortOf(long price, LongFunction<Component> earn) {
+            long more = price - charter.orElseThrow().account() - carried();
+            return more <= 0 ? new Wait(sell(), true) : new Wait(plain(earn.apply(more)), false);
+        }
+
+        /** The next thing to do for {@code building}'s fuse: the same facts its door reads ({@link Buildings}). */
+        private Optional<Wait> wake(Building building) {
+            if (player.getInventory().contains(stack -> stack.is(building.fuse()))) {
+                ObjectiveLine put =
+                        at(key("wake.put", building.title()), surface(TownLights.breaker(server, building)));
+                return Optional.of(new Wait(put, true));
+            }
+            if (FuseSale.forSale(player.level(), charter.orElseThrow(), building)) {
+                if (charter.orElseThrow().account() < building.fusePrice()) {
+                    return Optional.of(shortOf(
+                            building.fusePrice(),
+                            more -> Component.translatable(
+                                    "deepcharter.objective.wake.earn", Money.format(more), building.title())));
+                }
+                Component words = Component.translatable(
+                        "deepcharter.objective.wake.buy", building.title(), Money.format(building.fusePrice()));
+                return Optional.of(new Wait(at(words, ObjectivePlace.UPGRADE_TERMINAL), true));
+            }
+            return FuseFinds.where(building)
+                    .filter(FuseFinds.Where.Dig.class::isInstance)
+                    .map(FuseFinds.Where.Dig.class::cast)
+                    .map(dig -> new Wait(plain(key("wake.find", building.title(), zoneName(dig))), false));
+        }
+
+        private static Component zoneName(FuseFinds.Where.Dig dig) {
+            int zones = Zones.count(dig.layer());
+            // A layer of one block a zone from y 0: its top block is the top zone.
+            return Component.translatable(Zones.of(dig.layer(), 0, zones, zones - 1 - dig.zone())
+                    .orElseThrow()
+                    .id()
+                    .toLanguageKey("biome"));
         }
 
         private static boolean drills(ObjectiveLine line) {
@@ -499,6 +602,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private boolean applies(Identifier step) {
             // What is done at a terminal in town waits until they are up; another step may be done down here.
             if (HandbookTriggers.DONE_IN_TOWN.contains(step) && below()) {
+                return false;
+            }
+            // Spoil is no use until the Brickworks can fuse it, and its processor has no button before then.
+            if (buildingFor(step)
+                    .filter(building -> !Buildings.isAwake(server, building))
+                    .isPresent()) {
                 return false;
             }
             Optional<PodEntity> pod = riding.or(() -> mole);
@@ -518,7 +627,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                         .isPresent();
             }
             if (step.equals(HandbookTriggers.LINE_SLAB)) {
+                // With the rack and the pack empty the line key only answers "no brick".
                 return pod.filter(found -> ScanSlice.hasLava(new LoadedBlocks(found.level()), found))
+                        .filter(found ->
+                                Buildings.isAwake(server, Building.BRICKWORKS) || PodLining.hasBrick(found, player))
                         .isPresent();
             }
             return true;
@@ -682,6 +794,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private static Optional<GlobalPos> surface(Optional<BlockPos> pos) {
             return pos.map(found -> GlobalPos.of(Level.OVERWORLD, found));
         }
+    }
+
+    /** The building whose services {@code step} needs, if it needs one. */
+    private static Optional<Building> buildingFor(Identifier step) {
+        return step.equals(HandbookTriggers.FIT_HOPPER) || step.equals(HandbookTriggers.FUSE_BRICK)
+                ? Optional.of(Building.BRICKWORKS)
+                : Optional.empty();
     }
 
     /** The step's path under {@code handbook/}, dots for slashes: the end of its lang key. */

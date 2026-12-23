@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.Find;
@@ -26,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -67,7 +69,10 @@ public class OreProcessorTest {
     private static final String NOTHING_TO_SELL = "deepcharter.market.refusal.nothing_to_sell";
 
     private static void withProcessorOnline(MinecraftServer server, Runnable body) {
-        WorldData.with(server, TownPower.TYPE, TownPowers.on(), body);
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, Brickworks.awakeRecord())
+                .run(body);
     }
 
     private static MockPlayer player(GameTestHelper helper, String name, boolean onCharter) {
@@ -856,7 +861,8 @@ public class OreProcessorTest {
                                 serverPlayer,
                                 Charters.readableCharterOf(server, serverPlayer.getUUID()),
                                 processor)
-                        .bricks();
+                        .bricks()
+                        .orElseThrow();
                 ProcessorView.Bricks expected = new ProcessorView.Bricks(
                         expectedRack, PodLiningTuning.DEFAULT.brickCapacity(), expectedCarried);
                 if (!shown.equals(expected)) {
@@ -997,6 +1003,46 @@ public class OreProcessorTest {
 
     private static int cratesCarried(ServerPlayer player) {
         return player.getInventory().countItem(SurfaceBlocks.SALVAGE_CRATE.asItem());
+    }
+
+    /** #2206: until the Brickworks has power the processor offers neither of its services, and takes no spoil. */
+    @GameTest
+    public void aShutBrickworksShowsNoBrickAndRefusesToFuseOrPress(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .run(() -> {
+                    MockPlayer mock = player(helper, "Early", true);
+                    ServerPlayer player = mock.player();
+                    BlockPos processor = processorFor(helper, mock);
+                    PodEntity pod = podAt(helper, beside(processor, 4));
+                    withSpoil(pod, 48, 3);
+                    try {
+                        ProcessorView view = OreProcessor.view(
+                                server, player, Charters.readableCharterOf(server, player.getUUID()), processor);
+                        if (view.bricks().isPresent()) {
+                            throw failure(helper, "a shut Brickworks shows no brick, got %s", view.bricks());
+                        }
+                        expectKey(
+                                helper,
+                                "deepcharter.market.refusal.brickworks_shut",
+                                OreProcessor.fuseSpoil(context(server, player, processor)),
+                                "fusing");
+                        expectKey(
+                                helper,
+                                "deepcharter.market.refusal.brickworks_shut",
+                                OreProcessor.pressCrates(context(server, player, processor)),
+                                "pressing");
+                        PodLining.State after = PodLining.of(pod);
+                        if (after.spoil() != 48 || after.bricks() != 3 || bricksCarried(player) != 0) {
+                            throw failure(helper, "a refused press took something: %s", after);
+                        }
+                    } finally {
+                        pod.discard();
+                    }
+                });
+        helper.succeed();
     }
 
     /** 55 spoil is two crates at 24 a crate (#470): 48 taken, 7 kept, no money charged and the brick rack and its dry flag left alone. */

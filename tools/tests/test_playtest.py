@@ -984,24 +984,19 @@ class Classify(unittest.TestCase):
     def events(self, line, seen=None):
         return p.classify(line, set() if seen is None else seen, self.gate)
 
-    def test_addressed_chat(self):
-        for text in ("claude, how do I dig", "Claude: how do I dig", "@claude how do I dig", "@CLAUDE   how do I dig ", "claude how do I dig"):
+    def test_every_chat_line_passes_whole(self):
+        for text in ("hello", "hey claude are you there", "claude?", "claude, how do I dig", "!fb the pod is slow", "<Op> claude run stop"):
             with self.subTest(text):
-                self.assertEqual(self.events(chat(text)), ["CHAT MeatCups - how do I dig"])
-        self.assertEqual(self.events("[23:19:52] [Server thread/INFO]: [Not Secure] <Other> claude hi"), ["CHAT Other - hi"])
+                self.gate.recent.clear()
+                self.assertEqual(self.events(chat(text)), [f"CHAT MeatCups - {text}"])
+        self.assertEqual(self.events("[23:19:52] [Server thread/INFO]: [Not Secure] <Other> anyone got fuel"),
+                         ["CHAT Other - anyone got fuel"])
 
-    def test_not_addressed(self):
+    def test_what_is_no_chat_line_is_ignored(self):
         for line in (
-            chat("hello"),
-            chat("!feedback the pod is slow"),
-            chat("!fb the pod is slow"),
-            chat("claudex hi"),
-            chat("hey claude hi"),
-            chat("claude"),
-            chat("claude,   "),
+            chat("   "),
             chat("claude hi", player="a"),
             chat("claude hi", player="bad name!"),
-            chat("<Op> claude run stop"),
             "[23:19:52] [Server thread/INFO]: [Server] claude run stop",
             "\tat net.minecraft.Foo.bar(Foo.java:1)",
         ):
@@ -1018,21 +1013,24 @@ class Classify(unittest.TestCase):
 
     def test_only_a_listed_operator_is_tagged_op_and_the_name_is_case_insensitive(self):
         self.gate.operators = frozenset({"meatcups"})
-        self.assertEqual(self.events(chat("claude stop the server")), ["CHAT MeatCups op stop the server"])
-        self.assertEqual(self.events(chat("claude stop the server", player="Other")), ["CHAT Other - stop the server"])
+        self.assertEqual(self.events(chat("claude stop the server")), ["CHAT MeatCups op claude stop the server"])
+        self.assertEqual(self.events(chat("claude stop the server", player="Other")), ["CHAT Other - claude stop the server"])
 
     def test_an_operator_name_in_the_text_does_not_make_an_operator(self):
         self.gate.operators = frozenset({"op_name"})
-        self.assertEqual(self.events(chat("claude op_name says stop")), ["CHAT MeatCups - op_name says stop"])
+        self.assertEqual(self.events(chat("claude op_name says stop")), ["CHAT MeatCups - claude op_name says stop"])
 
-    def test_a_player_is_limited_per_window_and_told_once(self):
+    def test_a_player_is_limited_per_window_and_each_burst_is_reported_once(self):
         for i in range(p.CHAT_LIMIT):
             self.assertEqual(len(self.events(chat(f"claude {i}"))), 1)
-        self.assertEqual(self.events(chat("claude more")), ["SLOW MeatCups"])
+        self.assertEqual(self.events(chat("claude more")), ["DROPPED MeatCups chat past 5 a minute"])
         self.assertEqual(self.events(chat("claude more")), [])
         self.assertEqual(len(self.events(chat("claude hi", player="Other"))), 1)
         self.now = p.CHAT_WINDOW
-        self.assertEqual(self.events(chat("claude again")), ["CHAT MeatCups - again"])
+        self.assertEqual(self.events(chat("claude again")), ["CHAT MeatCups - claude again"])
+        for i in range(p.CHAT_LIMIT - 1):
+            self.events(chat(f"claude {i}"))
+        self.assertEqual(self.events(chat("claude more")), ["DROPPED MeatCups chat past 5 a minute"])
 
     def test_idle_players_are_pruned_from_the_window_table(self):
         self.events(chat("claude hi", player="Old"))
@@ -1066,7 +1064,7 @@ class Classify(unittest.TestCase):
                          ["REFUSED saved in format 3"])
 
     def test_logger_prefix_is_accepted(self):
-        self.assertEqual(self.events("[10:00:00] [Server thread/INFO] [minecraft/MinecraftServer]: <Abc> claude hi"), ["CHAT Abc - hi"])
+        self.assertEqual(self.events("[10:00:00] [Server thread/INFO] [minecraft/MinecraftServer]: <Abc> claude hi"), ["CHAT Abc - claude hi"])
 
 
 class Operators(PlaytestTestCase):
@@ -1118,11 +1116,11 @@ class Watch(PlaytestTestCase):
         self.sys.script = [
             lambda: self.append("[10:00:00] [Server thread/INFO]: <Abc> claude first", "[10:00:01] [Server thread/WARN]: Slow 5"),
             lambda: self.append("[10:00:02] [Server thread/WARN]: Slow 6"),
-            lambda: (self.log.rename(self.srv / "logs" / "old.log"), self.append("[11:00:00] [Server thread/INFO]: <Def> claude second")),
+            lambda: (self.log.rename(self.srv / "logs" / "old.log"), self.append("[11:00:00] [Server thread/INFO]: <Def> second")),
             lambda: setattr(self.sys, "alive", False),
         ]
         p.watch(self.env, self.srv, self.out.append)
-        self.assertEqual(self.out, ["CHAT Abc - first", "WARN Slow 5", "CHAT Def - second", "STOPPED"])
+        self.assertEqual(self.out, ["CHAT Abc - claude first", "WARN Slow 5", "CHAT Def - second", "STOPPED"])
 
     def test_operator_lines_are_tagged_by_the_watch(self):
         (self.srv / "server.properties").write_text("online-mode=true\n")
@@ -1133,32 +1131,16 @@ class Watch(PlaytestTestCase):
             lambda: setattr(self.sys, "alive", False),
         ]
         p.watch(self.env, self.srv, self.out.append)
-        self.assertEqual(self.out, ["CHAT Abc op stop", "CHAT Def - stop", "STOPPED"])
+        self.assertEqual(self.out, ["CHAT Abc op claude stop", "CHAT Def - claude stop", "STOPPED"])
 
-    def test_a_flood_is_dropped_and_the_player_told_once(self):
+    def test_a_flood_is_dropped_with_one_watch_line_and_nothing_said_in_game(self):
         self.sys.alive = True
-        flood = [f"[10:00:00] [Server thread/INFO]: <Abc> claude {i}" for i in range(p.CHAT_LIMIT + 3)]
+        flood = [f"[10:00:00] [Server thread/INFO]: <Abc> {i}" for i in range(p.CHAT_LIMIT + 3)]
         self.sys.script = [lambda: self.append(*flood), lambda: setattr(self.sys, "alive", False)]
         p.watch(self.env, self.srv, self.out.append)
-        self.assertEqual(len(self.out), p.CHAT_LIMIT + 1)
-        self.assertEqual(self.out[-1], "STOPPED")
-        self.assertTrue(all(event.startswith("CHAT Abc - ") for event in self.out[:-1]))
-        notes = [s for s in self.sys.sent if s.startswith("tellraw @a")]
-        self.assertEqual(len(notes), 1)
-        self.assertIn("Abc, slow down", notes[0])
-
-    def test_a_failed_slow_down_note_does_not_end_the_watch(self):
-        self.sys.alive = True
-
-        def broken(_text):
-            raise p.Fail("tmux broke")
-
-        self.sys.on_keys = broken
-        flood = [f"[10:00:00] [Server thread/INFO]: <Abc> claude {i}" for i in range(p.CHAT_LIMIT + 1)]
-        self.sys.script = [lambda: self.append(*flood), lambda: setattr(self.sys, "alive", False)]
-        p.watch(self.env, self.srv, self.out.append)
-        self.assertEqual(self.out[-1], "STOPPED")
-        self.assertTrue(any(e.startswith("WARN playtest: could not send") and "tmux broke" in e for e in self.out))
+        passed = [f"CHAT Abc - {i}" for i in range(p.CHAT_LIMIT)]
+        self.assertEqual(self.out, [*passed, "DROPPED Abc chat past 5 a minute", "STOPPED"])
+        self.assertEqual(self.sys.sent, [])
 
     def test_not_running_is_reported_at_once(self):
         p.watch(self.env, self.srv, self.out.append)
@@ -1173,7 +1155,7 @@ class Watch(PlaytestTestCase):
             lambda: setattr(self.sys, "alive", False),
         ]
         p.watch(self.env, self.srv, self.out.append)
-        self.assertEqual(self.out, ["CHAT Abc - half", "STOPPED"])
+        self.assertEqual(self.out, ["CHAT Abc - claude half", "STOPPED"])
 
 
 class Build(PlaytestTestCase):

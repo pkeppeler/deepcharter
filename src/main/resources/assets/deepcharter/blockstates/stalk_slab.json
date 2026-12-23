@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "deepcharter:block/stalk_slab"
+    },
+    "type=double": {
+      "model": "deepcharter:block/stalk_planks"
+    },
+    "type=top": {
+      "model": "deepcharter:block/stalk_slab_top"
+    }
+  }
+}

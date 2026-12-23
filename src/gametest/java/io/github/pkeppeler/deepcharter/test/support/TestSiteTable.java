@@ -123,8 +123,8 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 56 in layer 3: the four chunks of each zone, which it forces.
-        row("DrifterOutpostTest", 3, 12784, 12815, 64, 7, 9584, 9615);
+        // SettlingRooms slots 50 to 59 in layer 3: the four chunks of each zone, which it forces.
+        row("DrifterOutpostTest", 3, 12784, 12815, 64, 10, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
         claim("DrifterSpawnTest", 1, 25888, 25908, 25888, 25908);
@@ -434,6 +434,12 @@ final class TestSiteTable {
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
         row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
 
+        claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
+        claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
+        claim("FuseBoxTest", 2, 9925, 9935, 3395, 3405);
+        claim("FuseBoxTest", 2, 9955, 9977, 3395, 3405);
+        claim("FuseBoxTest", 2, 9985, 10007, 3395, 3405);
+        claim("FuseBoxTest", 1, 10015, 10025, 3395, 3405);
         claim("PodDrillTest", 0, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", 0, 3187, 3198, 2995, 3005);
         claim("PodDrillTest", 1, 3947, 3974, 2987, 3013);

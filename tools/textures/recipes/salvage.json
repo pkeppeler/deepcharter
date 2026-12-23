@@ -53,6 +53,52 @@
       {"op": "rect", "rect": [0, 11, 16, 1], "colour": "stalk.2"},
       {"op": "rect", "rect": [0, 15, 16, 1], "colour": "stalk.2"}
     ]},
+    "block/stalk_door_top": {"kind": "cutout", "layers": [
+      {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5", "d": "steel.2", "h": "steel.5", "s": "steel.4"}, "rows": ["2333333333333332", "h444444444444442", "s433333333333342", "2434411111144342", "24341.3..3.14342", "2431..3..3..1342", "2431..3..3..1342", "2431..3..3..1342", "2431..3..3..1342", "2431..3..3..1342", "2434555555554342", "2434222222224342", "2434442442444342", "2434442442444342", "2434442442444hs2", "2434442442444sd2"]}
+    ]},
+    "block/stalk_door_bottom": {"kind": "opaque", "layers": [
+      {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5", "d": "steel.2", "h": "steel.5", "s": "steel.4"}, "rows": ["2434442442454dd2", "2434442442534342", "2434442445314342", "h434442453144342", "s434442531444342", "2434445312444342", "2434453142444342", "2434531442444342", "2434312442444342", "2434142442444342", "2434222222224342", "2433333333333342", "2444444444444442", "h444444444444442", "s333333333333332", "1111111111111111"]}
+    ]},
+    "block/stalk_trapdoor": {"kind": "cutout", "layers": [
+      {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5", "h": "steel.5"}, "rows": ["2222222222222222", "2h444444444444h2", "2433333333333342", "2431111111111342", "2431...33...1342", "2431...33...1342", "2435555445555342", "2434444334444342", "2432222222222342", "2431...33...1342", "2431...33...1342", "2435555445555342", "2434444334444342", "2433333333333342", "2h444444444444h2", "2222222222222222"]}
+    ]},
+    "block/stalk_sign": {"kind": "cutout", "size": 32, "layers": [
+      {"op": "noise", "ramp": ["stalk.4", "stalk.4", "stalk.5"], "seed": 22701, "cell": 8, "octaves": 2, "dither": 0.7, "rect": [0, 2, 24, 12]},
+      {"op": "rect", "rect": [0, 6, 24, 1], "colour": "stalk.3"},
+      {"op": "rect", "rect": [0, 10, 24, 1], "colour": "stalk.3"},
+      {"op": "rect", "rect": [9, 2, 1, 4], "colour": "stalk.3"},
+      {"op": "rect", "rect": [16, 7, 1, 3], "colour": "stalk.3"},
+      {"op": "rect", "rect": [6, 11, 1, 3], "colour": "stalk.3"},
+      {"op": "rect", "rect": [0, 2, 24, 12], "colour": "stalk.2", "outline": true},
+      {"op": "pixels", "legend": {"n": "steel.4"}, "at": [1, 3], "rows": ["n....................n", "", "", "", "", "", "", "", "", "n....................n"]},
+      {"op": "noise", "ramp": ["stalk.4", "stalk.4", "stalk.5"], "seed": 22702, "cell": 8, "octaves": 2, "dither": 0.7, "rect": [0, 16, 24, 12]},
+      {"op": "rect", "rect": [0, 20, 24, 1], "colour": "stalk.3"},
+      {"op": "rect", "rect": [0, 24, 24, 1], "colour": "stalk.3"},
+      {"op": "rect", "rect": [9, 16, 1, 4], "colour": "stalk.3"},
+      {"op": "rect", "rect": [16, 21, 1, 3], "colour": "stalk.3"},
+      {"op": "rect", "rect": [6, 25, 1, 3], "colour": "stalk.3"},
+      {"op": "rect", "rect": [0, 16, 24, 12], "colour": "stalk.2", "outline": true},
+      {"op": "pixels", "legend": {"n": "steel.4"}, "at": [1, 17], "rows": ["n....................n", "", "", "", "", "", "", "", "", "n....................n"]},
+      {"op": "fill", "colour": "stalk.3", "rect": [0, 0, 24, 2]},
+      {"op": "fill", "colour": "stalk.2", "rect": [0, 28, 24, 2]},
+      {"op": "fill", "colour": "stalk.3", "rect": [24, 2, 2, 12]},
+      {"op": "fill", "colour": "stalk.3", "rect": [24, 16, 2, 12]},
+      {"op": "fibres", "ramp": ["stalk.1", "stalk.2", "stalk.2", "stalk.3"], "seed": 22703, "breaks": 5, "spread": 1, "rect": [28, 0, 4, 14]},
+      {"op": "fibres", "ramp": ["stalk.1", "stalk.2", "stalk.2", "stalk.3"], "seed": 22704, "breaks": 5, "spread": 1, "rect": [28, 16, 4, 14]},
+      {"op": "fill", "colour": "stalk.1", "rect": [28, 30, 2, 2]}
+    ]},
+    "item/stalk_sign": {"kind": "cutout", "layers": [
+      {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5"}, "rows": ["", "", "..2222222222222", "..2555555555552", "..2411411411142", "..2444444444442", "..2411141141442", "..2444444444442", "..2333333333332", "..1111111111111", ".......321", ".......321", ".......321", ".......211"]}
+    ]},
+    "item/stalk_door": {"kind": "cutout", "layers": [
+      {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5", "h": "steel.5", "s": "steel.4"}, "rows": ["...2222222222", "...h444444442", "...2441111442", "...241.33.142", "...241.33.142", "...241.33.142", "...2455555542", "...2422222242", "...2444244hs2", "...2444244452", "...h442443442", "...2442434442", "...2423244442", "...2433333342", "...1111111111"]}
+    ]},
+    "block/stalk_button": {"kind": "opaque", "layers": [
+      {"op": "fill", "colour": "stalk.4"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "stalk.2"},
+      {"op": "rect", "rect": [5, 6, 6, 4], "colour": "stalk.1", "outline": true},
+      {"op": "fill", "colour": "stalk.5", "rect": [6, 7, 4, 2]}
+    ]},
     "block/fungal_shelf_top": {"kind": "opaque", "layers": [
       {"op": "noise", "ramp": ["stalk.3", "stalk.4", "stalk.4", "stalk.5"], "seed": 15971, "cell": 8, "octaves": 3, "dither": 0.6},
       {"op": "speckle", "colours": ["stalk.2", "stalk.5"], "density": 0.05, "seed": 15972}

@@ -176,6 +176,15 @@ deepcharter:sounder_unit
 deepcharter:spoil_hopper_unit
 deepcharter:stalk_meal
 deepcharter:stalk_planks
+deepcharter:stalk_sign
+deepcharter:stalk_door
+deepcharter:stalk_trapdoor
+deepcharter:stalk_fence
+deepcharter:stalk_fence_gate
+deepcharter:stalk_stairs
+deepcharter:stalk_slab
+deepcharter:stalk_button
+deepcharter:stalk_pressure_plate
 deepcharter:star_bit
 deepcharter:steel_beam
 deepcharter:steel_ladder
@@ -198,6 +207,7 @@ deepcharter:breaker
 deepcharter:fuse
 deepcharter:fuse_rack
 deepcharter:lume_band
+deepcharter:brickworks_fuse
 deepcharter:company_store
 deepcharter:pay_office_fuse
 deepcharter:personnel_office_fuse
