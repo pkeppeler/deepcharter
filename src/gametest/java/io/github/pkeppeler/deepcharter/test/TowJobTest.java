@@ -530,18 +530,29 @@ public class TowJobTest {
     }
 
     private static PodEntity bringToTheBay(GameTestHelper helper, PodEntity wreck) {
-        BlockPos anchor = hangarAnchor(helper);
-        Entity moved = wreck.teleport(new TeleportTransition(
-                server(helper).overworld(),
-                Vec3.atBottomCenterOf(anchor.offset(2, 0, 2)),
-                Vec3.ZERO,
-                0f,
-                0f,
-                TeleportTransition.DO_NOTHING));
-        if (!(moved instanceof PodEntity pod)) {
-            throw failure(helper, "the wreck should be moved to the bay, got %s", moved);
+        Vec3 bay = Vec3.atBottomCenterOf(hangarAnchor(helper).offset(2, 0, 2));
+        return moved(helper, wreck, server(helper).overworld(), bay);
+    }
+
+    private static PodEntity tugOf(GameTestHelper helper, Set<UUID> before, MockPlayer member) {
+        return madeSince(helper, before).stream()
+                .filter(pod -> pod.chassis().isTug() && ownedBy(pod, idOf(helper, member)))
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "the tug is in the bay"));
+    }
+
+    // A record that holds the shaft, with the job open and nothing else of it used.
+    private static TowJobData.Job holding(CharterId charter, Optional<UUID> wreck, int spot) {
+        return new TowJobData.Job(charter, wreck, false, false, Optional.of(spot), false, Optional.empty(), false);
+    }
+
+    // Every shaft held, by charters of nobody and with no wreck to let go.
+    private static TowJobData allHeld(GameTestHelper helper) {
+        TowJobData full = new TowJobData();
+        for (TowJobSite site : TowJobSite.all(server(helper))) {
+            full.put(holding(new CharterId(UUID.randomUUID()), Optional.empty(), site.spot()));
         }
-        return pod;
+        return full;
     }
 
     // One look of the job at a wreck, now: it looks every few ticks of the pod's age.
@@ -605,10 +616,7 @@ public class TowJobTest {
 
         long start = balance(helper, hauler);
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "taking the free tug");
-        PodEntity tug = madeSince(helper, before).stream()
-                .filter(pod -> ownedBy(pod, idOf(helper, hauler)))
-                .findFirst()
-                .orElseThrow(() -> failure(helper, "the tug is in the bay"));
+        PodEntity tug = tugOf(helper, before, hauler);
         expect(helper, balance(helper, hauler) == start, "the first tug costs nothing");
         expect(helper, !job(helper, hauler, console).freeTug(), "only the first tug is free");
 
@@ -659,7 +667,7 @@ public class TowJobTest {
                             !server(helper)
                                     .overworld()
                                     .getEntitiesOfClass(
-                                            net.minecraft.world.entity.item.ItemEntity.class,
+                                            ItemEntity.class,
                                             new AABB(anchor).inflate(12),
                                             item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
                                     .isEmpty(),
@@ -676,8 +684,7 @@ public class TowJobTest {
                     discardOwn(helper, before, hauler);
                     server(helper)
                             .overworld()
-                            .getEntitiesOfClass(
-                                    net.minecraft.world.entity.item.ItemEntity.class, new AABB(anchor).inflate(8))
+                            .getEntitiesOfClass(ItemEntity.class, new AABB(anchor).inflate(8))
                             .forEach(Entity::discard);
                     hauler.leave();
                     helper.succeed();
@@ -925,18 +932,7 @@ public class TowJobTest {
     @GameTest(maxTicks = JOB_TICKS)
     public void withNoShaftFreeTheConsoleSaysSo(GameTestHelper helper) {
         inHangarAndYard(helper, (before, steps) -> {
-            TowJobData full = new TowJobData();
-            for (TowJobSite site : TowJobSite.all(server(helper))) {
-                full.put(new TowJobData.Job(
-                        new CharterId(UUID.randomUUID()),
-                        Optional.empty(),
-                        false,
-                        false,
-                        Optional.of(site.spot()),
-                        false,
-                        Optional.empty(),
-                        false));
-            }
+            TowJobData full = allHeld(helper);
             withFreshWorld(helper, () -> {
                 foundTheHangar(helper);
                 MockPlayer late = member(helper, "JobLate");
@@ -1119,15 +1115,10 @@ public class TowJobTest {
         full.markCut(site.spot());
         for (TowJobSite taken : sites) {
             boolean first = taken.spot() == site.spot();
-            full.put(new TowJobData.Job(
+            full.put(holding(
                     first ? holder : new CharterId(UUID.randomUUID()),
                     first ? Optional.of(wreck.getUUID()) : Optional.empty(),
-                    false,
-                    false,
-                    Optional.of(taken.spot()),
-                    false,
-                    Optional.empty(),
-                    false));
+                    taken.spot()));
         }
         WorldData.swap(server(helper)).with(TowJobData.TYPE, full).run(() -> {
             Optional<TerminalRefusal> result = act(presser.player(), console, TowJob.TAKE_JOB);
@@ -1150,38 +1141,109 @@ public class TowJobTest {
                 helper,
                 act(presser.player(), console, HangarTerminal.BUY_TUG),
                 "a paid tug while the job with its free one is on offer");
+
+        // With no shaft to be had the job cannot be taken, so a tug is sold for a crewmate's wreck.
+        deposit(helper, presser, 1_000);
+        long funded = balance(helper, presser);
+        WorldData.swap(server)
+                .with(TowJobData.TYPE, allHeld(helper))
+                .run(() -> expectDone(
+                        helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a tug with no shaft free"));
+        expect(
+                helper,
+                funded - balance(helper, presser) == HangarTuning.DEFAULT.tugPrice(),
+                "at its price, got %s",
+                funded - balance(helper, presser));
+        tugOf(helper, before, presser).discard();
+
         expectDone(helper, act(presser.player(), console, TowJob.TAKE_JOB), "the job");
         expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug");
-        PodEntity tug = madeSince(helper, before).stream()
-                .filter(pod -> pod.chassis().isTug() && ownedBy(pod, idOf(helper, presser)))
-                .findFirst()
-                .orElseThrow(() -> failure(helper, "the tug is in the bay"));
+        PodEntity tug = tugOf(helper, before, presser);
         expect(helper, !job(helper, presser, console).freeTug(), "the free tug is out");
 
         TowJobSite site = firstSite(helper);
         PodEntity below = moved(helper, tug, site.level(), site.wreckPos());
         expectRefused(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a second tug");
-        // Out of the bay and back, with nothing in tow: it docks, and the next one is free again.
+
         BlockPos anchor = hangarAnchor(helper);
-        PodEntity out = moved(
+        PodEntity up = moved(
                 helper, below, server.overworld(), Vec3.atBottomCenterOf(anchor).add(0, 40, 0));
-        PodEvents.AFTER_TICK.invoker().afterTick(out);
-        out.setPos(Vec3.atBottomCenterOf(anchor).add(0, 1, 0));
-        expect(helper, presser.player().startRiding(out, true, false), "the pilot boards the tug");
-        steps.when(helper, "the empty tug to dock", out::isRemoved, () -> {
+        dockEmpty(helper, steps, presser, up, () -> {
             expect(
                     helper,
                     said(presser.actionBarMessages(), "deepcharter.hangar.refusal.tug_down_shaft") == 1,
                     "the console said the tug is down the shaft: %s",
                     presser.actionBarMessages());
+            freeAgain(helper, presser, console);
+            buyAndDockAgain(helper, steps, presser, console, before);
+        });
+    }
+
+    // Out of the bay and back with nothing in tow, its pilot aboard: it docks.
+    private static void dockEmpty(GameTestHelper helper, Steps steps, MockPlayer pilot, PodEntity tug, Runnable then) {
+        Vec3 bay = Vec3.atBottomCenterOf(hangarAnchor(helper));
+        tug.setPos(bay.add(0, 40, 0));
+        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+        tug.setPos(bay.add(0, 1, 0));
+        expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
+        steps.when(helper, "the empty tug to dock", tug::isRemoved, then);
+    }
+
+    // The next tug is free again, and the docked one left no cable behind, on the floor or on its pilot.
+    private static void freeAgain(GameTestHelper helper, MockPlayer presser, BlockPos console) {
+        // Docking put its pilot out in the bay, away from the console.
+        FoundingMoleHangarTest.stand(helper, presser, console);
+        withFreshWorld(helper, () -> {
+            foundTheHangar(helper);
+            expect(helper, job(helper, presser, console).freeTug(), "the next tug is free again");
+        });
+        expect(helper, cablesOnTheFloor(helper) == 0, "no cable in the bay, got %s", cablesOnTheFloor(helper));
+        expect(helper, count(presser.player(), PodRegistry.TOW_CABLE) == 0, "and none on the pilot");
+    }
+
+    private static int cablesOnTheFloor(GameTestHelper helper) {
+        return server(helper)
+                .overworld()
+                .getEntitiesOfClass(
+                        ItemEntity.class,
+                        new AABB(hangarAnchor(helper)).inflate(HangarTuning.DEFAULT.bayRadius() + 4),
+                        item -> item.getItem().is(PodRegistry.TOW_CABLE))
+                .size();
+    }
+
+    // A second round is as the first. A third, with the cable taken out of the hold, uses the free tug up.
+    private static void buyAndDockAgain(
+            GameTestHelper helper, Steps steps, MockPlayer presser, BlockPos console, Set<UUID> before) {
+        withFreshWorld(helper, () -> {
+            foundTheHangar(helper);
+            expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug again");
+        });
+        dockEmpty(helper, steps, presser, tugOf(helper, before, presser), () -> {
+            freeAgain(helper, presser, console);
             withFreshWorld(helper, () -> {
                 foundTheHangar(helper);
-                expect(helper, job(helper, presser, console).freeTug(), "the next tug is free again");
+                expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a third");
             });
-            discardOwn(helper, before, presser);
-            presser.leave();
-            clearFloor(helper);
-            helper.succeed();
+            PodEntity bare = tugOf(helper, before, presser);
+            expect(helper, bare.cargo().takeOne(bare, PodRegistry.TOW_CABLE), "its cable is taken out");
+            dockEmpty(helper, steps, presser, bare, () -> {
+                long funded = balance(helper, presser);
+                FoundingMoleHangarTest.stand(helper, presser, console);
+                withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    expect(helper, !job(helper, presser, console).freeTug(), "a tug without its cable is used up");
+                    expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a tug for money");
+                });
+                expect(
+                        helper,
+                        funded - balance(helper, presser) == HangarTuning.DEFAULT.tugPrice(),
+                        "the next one costs its price, got %s",
+                        funded - balance(helper, presser));
+                discardOwn(helper, before, presser);
+                presser.leave();
+                clearFloor(helper);
+                helper.succeed();
+            });
         });
     }
 

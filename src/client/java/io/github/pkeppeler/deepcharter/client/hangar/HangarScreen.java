@@ -166,7 +166,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         boolean offers = hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED;
         List<String> wrapped = wrecked && job.state() != HangarView.JobState.OFFERED
                 ? List.of()
-                : wrap(jobLine(job, offers).orElse(prices));
+                : wrap(jobLine(job, offers).map(Component::getString).orElse(prices));
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
         int moleY = closeY - GAP - status.size() * lineHeight;
         // A blank line's gap above the status, so it reads apart from the prices.
@@ -178,14 +178,14 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int lowerY = pricesY - GAP - BUTTON_HEIGHT;
         int upperY = lowerY - GAP - BUTTON_HEIGHT;
         List<CrtButton> upper = new ArrayList<>();
-        // A wreck holds the player's one place, so there is no new Mole to offer them.
         // A pilot whose Mole works is offered the job where a second Mole would be refused.
-        if (!wrecked && offers) {
+        if (offers) {
             upper.add(rowButton(
                             Component.translatable("screen.deepcharter.hangar.take_job"),
                             button -> send(TowJob.TAKE_JOB))
                     .about(Component.translatable("screen.deepcharter.hangar.about.take_job")));
         } else if (!wrecked) {
+            // A wreck holds the player's one place, so only without one is there a new Mole to offer.
             Component take = hangar.mole() == HangarView.MoleState.DUE
                     ? Component.translatable("screen.deepcharter.hangar.take_mole_free")
                     : Component.translatable(
@@ -248,33 +248,27 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     }
 
     /** The line the first tow puts in the price list's place: an offer shows only with its button. */
-    private static Optional<String> jobLine(HangarView.Job job, boolean offers) {
+    private static Optional<Component> jobLine(HangarView.Job job, boolean offers) {
         return switch (job.state()) {
             case NONE -> Optional.empty();
             case OFFERED ->
                 offers
                         ? Optional.of(Component.translatable(
-                                        job.fuse()
-                                                ? "screen.deepcharter.hangar.job.offered_fuse"
-                                                : "screen.deepcharter.hangar.job.offered",
-                                        job.depth(),
-                                        Money.format(HangarTuning.DEFAULT.jobBounty()))
-                                .getString())
-                        : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting")
-                                .getString());
-            case CLEARING ->
-                Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing")
-                        .getString());
+                                job.fuse()
+                                        ? "screen.deepcharter.hangar.job.offered_fuse"
+                                        : "screen.deepcharter.hangar.job.offered",
+                                job.depth(),
+                                Money.format(HangarTuning.DEFAULT.jobBounty())))
+                        : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting"));
+            case CLEARING -> Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing"));
             case TAKEN ->
                 Optional.of(Component.translatable(
-                                "screen.deepcharter.hangar.job.taken",
-                                job.depth(),
-                                Money.format(HangarTuning.DEFAULT.jobBounty()))
-                        .getString());
+                        "screen.deepcharter.hangar.job.taken",
+                        job.depth(),
+                        Money.format(HangarTuning.DEFAULT.jobBounty())));
             case HOOKED ->
                 Optional.of(Component.translatable(
-                                "screen.deepcharter.hangar.job.hooked", Money.format(HangarTuning.DEFAULT.jobBounty()))
-                        .getString());
+                        "screen.deepcharter.hangar.job.hooked", Money.format(HangarTuning.DEFAULT.jobBounty())));
         };
     }
 

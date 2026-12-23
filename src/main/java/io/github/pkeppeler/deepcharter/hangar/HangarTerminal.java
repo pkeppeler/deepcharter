@@ -252,7 +252,7 @@ public final class HangarTerminal {
         }
         // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
         if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
-                && TowJob.offeredTo(server, charter)) {
+                && TowJob.takeable(server, charter)) {
             return refuse("job_first");
         }
         boolean free = TowJob.owesTug(server, charter.id());

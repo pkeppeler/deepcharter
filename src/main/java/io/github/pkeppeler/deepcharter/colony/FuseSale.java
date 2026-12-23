@@ -85,7 +85,7 @@ public final class FuseSale {
     private static int layerOf(Building building) {
         return FuseFinds.where(building)
                 .map(FuseFinds.Where::layer)
-                // One found another way: the Pay Office's is aboard the first tow's wreck (#2204), in layer 1.
+                // One found another way: the Pay Office's comes with the first tow (#2204), in layer 1.
                 .orElse(1);
     }
 

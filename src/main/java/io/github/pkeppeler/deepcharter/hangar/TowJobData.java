@@ -62,8 +62,13 @@ public final class TowJobData extends SavedData {
                         Codec.BOOL.fieldOf("announced").forGetter(Job::announced))
                 .apply(instance, Job::new));
 
+        /** True while the job is held and its free tug is still to be had. */
+        boolean owesTug() {
+            return spot.isPresent() && !tugUsed;
+        }
+
         /** A charter that has not taken the job yet. */
-        static Job none(CharterId charter) {
+        private static Job none(CharterId charter) {
             return new Job(charter, Optional.empty(), false, false, Optional.empty(), false, Optional.empty(), false);
         }
 
@@ -160,6 +165,11 @@ public final class TowJobData extends SavedData {
 
     Optional<Job> of(CharterId charter) {
         return Optional.ofNullable(state.orThrow().jobs.get(charter));
+    }
+
+    /** The charter's job, a fresh one if it has none. */
+    Job ofOrNone(CharterId charter) {
+        return of(charter).orElseGet(() -> Job.none(charter));
     }
 
     List<Job> all() {

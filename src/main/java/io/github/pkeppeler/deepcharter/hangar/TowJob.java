@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -158,7 +159,7 @@ public final class TowJob {
         if (data.isEmpty() || ground.isEmpty()) {
             return HangarView.Job.NONE;
         }
-        TowJobData.Job job = data.get().of(charter.id()).orElseGet(() -> TowJobData.Job.none(charter.id()));
+        TowJobData.Job job = data.get().ofOrNone(charter.id());
         boolean held = job.spot().isPresent();
         if (job.done() || (!held && !reachedLayerOne(charter, ground.get()))) {
             return HangarView.Job.NONE;
@@ -175,19 +176,28 @@ public final class TowJob {
                                         .isPresent()
                                 ? HangarView.JobState.HOOKED
                                 : HangarView.JobState.TAKEN;
-        return new HangarView.Job(state, depth, held && !job.tugUsed(), fuse);
+        return new HangarView.Job(state, depth, job.owesTug(), fuse);
     }
 
     /** True while {@code charter} holds the job and has not had its free tug. */
     static boolean owesTug(MinecraftServer server, CharterId charter) {
         return TowJobData.readable(server)
                 .flatMap(data -> data.of(charter))
-                .map(job -> job.spot().isPresent() && !job.tugUsed())
-                .orElse(false);
+                .filter(TowJobData.Job::owesTug)
+                .isPresent();
+    }
+
+    /** True when a press of the job's button would take it now: it is on offer and a shaft can be had. */
+    static boolean takeable(MinecraftServer server, Charter charter) {
+        return offeredTo(server, charter)
+                && TowJobData.readable(server)
+                        .filter(data -> freeSite(server, data).isPresent()
+                                || data.all().stream().anyMatch(job -> releasable(server, job)))
+                        .isPresent();
     }
 
     /** True while {@code charter} has the job on offer and has not taken it. */
-    static boolean offeredTo(MinecraftServer server, Charter charter) {
+    private static boolean offeredTo(MinecraftServer server, Charter charter) {
         return view(server, charter).state() == HangarView.JobState.OFFERED;
     }
 
@@ -195,23 +205,30 @@ public final class TowJob {
         TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTug(tug))));
     }
 
-    /** True when {@code tug}, docking with nothing in tow, was a job's free one: the next is then free again. */
-    static boolean returnTug(MinecraftServer server, UUID tug) {
+    /**
+     * {@code tug} is docking with nothing in tow. When it is a job's free one with a tow cable in its hold, the cable
+     * goes with it and the next tug is free again: true. Without the cable it is used up as any tug, so that a docked
+     * free tug never leaves a cable to keep.
+     */
+    static boolean returnTug(MinecraftServer server, PodEntity tug) {
         Optional<TowJobData> data = TowJobData.readable(server);
         Optional<TowJobData.Job> job = data.flatMap(found -> found.all().stream()
-                .filter(held ->
-                        !held.done() && held.freeTug().filter(tug::equals).isPresent())
+                .filter(held -> !held.done()
+                        && held.freeTug().filter(tug.getUUID()::equals).isPresent())
                 .findFirst());
-        job.ifPresent(held -> data.orElseThrow().put(held.withTugBack()));
-        return job.isPresent();
+        if (job.isEmpty() || !tug.cargo().isReadable() || !tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE)) {
+            return false;
+        }
+        data.orElseThrow().put(job.get().withTugBack());
+        return true;
     }
 
     /** True when {@code pod} is in one of the old shafts, below the yard. */
     static boolean isDownAShaft(MinecraftServer server, PodEntity pod) {
         return TowJobSite.all(server).stream()
                 .anyMatch(site -> pod.level() == site.level()
-                        && Math.abs(pod.getX() - site.wreckPos().x) <= 2 * TowJobSite.CHAMBER_HALF_EAST + 1
-                        && Math.abs(pod.getZ() - site.wreckPos().z) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
+                        && Math.abs(pod.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
+                        && Math.abs(pod.getZ() - (site.floor().getZ() + 0.5)) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
                         && pod.getY() >= site.bottom()
                         && pod.getY() < site.mouth().getY() - 1);
     }
@@ -230,7 +247,7 @@ public final class TowJob {
         if (data.isEmpty()) {
             return refuse("unreadable");
         }
-        TowJobData.Job job = data.get().of(charter.id()).orElseGet(() -> TowJobData.Job.none(charter.id()));
+        TowJobData.Job job = data.get().ofOrNone(charter.id());
         if (job.done()) {
             return refuse("job_done");
         }
@@ -285,25 +302,27 @@ public final class TowJob {
     }
 
     /**
-     * With every shaft taken: lets go of one held by a charter with nobody online, whose wreck is on no cable and has
-     * no player near. Its wreck goes and that charter is offered the job again. True when one was let go.
+     * With every shaft taken: lets go of one held by a charter with nobody online whose wreck is untouched. Its wreck
+     * goes and that charter is offered the job again. True when one was let go.
      */
     private static boolean release(MinecraftServer server, TowJobData data) {
-        for (TowJobData.Job job : data.all()) {
-            Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
-            Optional<Charter> holder = Charters.readableFind(server, job.charter());
-            if (wreck.isEmpty()
-                    || holder.filter(charter -> charter.roster().stream()
-                                    .anyMatch(member -> server.getPlayerList().getPlayer(member) != null))
-                            .isPresent()
-                    || !untouched(server, job, wreck.get())) {
-                continue;
-            }
-            data.put(job.reopened());
-            wreck.get().discard();
-            return true;
-        }
-        return false;
+        Optional<TowJobData.Job> job =
+                data.all().stream().filter(held -> releasable(server, held)).findFirst();
+        job.ifPresent(held -> {
+            Optional<PodEntity> wreck = held.wreck().flatMap(id -> Hangar.podOf(server, id));
+            data.put(held.reopened());
+            wreck.ifPresent(PodEntity::discard);
+        });
+        return job.isPresent();
+    }
+
+    private static boolean releasable(MinecraftServer server, TowJobData.Job job) {
+        Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
+        Optional<Charter> holder = Charters.readableFind(server, job.charter());
+        return wreck.isPresent()
+                && holder.filter(charter -> online(server, charter).findAny().isPresent())
+                        .isEmpty()
+                && untouched(server, job, wreck.get());
     }
 
     // Where it was laid, with nothing put in it, on no cable and with no player near.
@@ -399,8 +418,7 @@ public final class TowJob {
             if (charter.isEmpty()) {
                 continue;
             }
-            TowJobData.Job job = data.of(charter.get().id())
-                    .orElseGet(() -> TowJobData.Job.none(charter.get().id()));
+            TowJobData.Job job = data.ofOrNone(charter.get().id());
             if (!job.announced() && offeredTo(server, charter.get())) {
                 data.put(job.withAnnounced());
                 tellCharter(
@@ -506,7 +524,7 @@ public final class TowJob {
             return shut;
         }
         Optional<TowJobData.Job> job = data.get().of(charter.get().id());
-        if (job.map(TowJobData.Job::done).orElse(false)) {
+        if (job.filter(TowJobData.Job::done).isPresent()) {
             return job.orElseThrow().fuseOwed() ? shut + ".owed" : shut + ".deeper";
         }
         if (job.flatMap(TowJobData.Job::spot).isPresent()) {
@@ -540,10 +558,7 @@ public final class TowJob {
         }
         wreck.discard();
         tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)));
-        charter.roster().stream()
-                .map(server.getPlayerList()::getPlayer)
-                .filter(Objects::nonNull)
-                .forEach(member -> SoundPackets.playTo(member, DeepSound.UI_SALE));
+        online(server, charter).forEach(member -> SoundPackets.playTo(member, DeepSound.UI_SALE));
         if (finished.fuseOwed()) {
             handOwedFuse(server, data.get(), finished);
         }
@@ -557,9 +572,7 @@ public final class TowJob {
             return;
         }
         Vec3 bay = Vec3.atBottomCenterOf(anchor.get());
-        charter.get().roster().stream()
-                .map(server.getPlayerList()::getPlayer)
-                .filter(Objects::nonNull)
+        online(server, charter.get())
                 .filter(player -> player.isAlive()
                         && !player.isSpectator()
                         && player.level() == server.overworld()
@@ -597,13 +610,12 @@ public final class TowJob {
                         pod -> pod.chassis().isTug())
                 .isEmpty();
         double reach = towed ? HOOK_EARSHOT : NEAR;
-        for (UUID member : charter.roster()) {
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(member);
-            if (player == null || player.level() != level || player.distanceToSqr(wreck) > reach * reach) {
+        for (ServerPlayer player : online(level.getServer(), charter).toList()) {
+            if (player.level() != level || player.distanceToSqr(wreck) > reach * reach) {
                 continue;
             }
             Lesson lesson = towed ? Lesson.CLIMB : tugAtHand ? Lesson.HOOK : Lesson.TUG;
-            if (!TOLD.add(new Told(member, lesson))) {
+            if (!TOLD.add(new Told(player.getUUID(), lesson))) {
                 continue;
             }
             player.sendSystemMessage(
@@ -666,12 +678,11 @@ public final class TowJob {
         return InteractionResult.SUCCESS;
     }
 
+    private static Stream<ServerPlayer> online(MinecraftServer server, Charter charter) {
+        return charter.roster().stream().map(server.getPlayerList()::getPlayer).filter(Objects::nonNull);
+    }
+
     private static void tellCharter(MinecraftServer server, Charter charter, Component line) {
-        for (UUID member : charter.roster()) {
-            ServerPlayer player = server.getPlayerList().getPlayer(member);
-            if (player != null) {
-                player.sendSystemMessage(line);
-            }
-        }
+        online(server, charter).forEach(player -> player.sendSystemMessage(line));
     }
 }

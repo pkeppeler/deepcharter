@@ -382,9 +382,10 @@ public final class Hangar {
         boolean towing = !PodTowing.towed(pod).isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         pod.ejectPassengers();
+        // Before it retires: retiring drops the hold in the bay.
+        boolean givenBack = !towing && TowJob.returnTug(server, pod);
         PodTug.retire(pod);
         TowJob.tugDocked(server);
-        boolean givenBack = !towing && TowJob.returnTug(server, pod.getUUID());
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty

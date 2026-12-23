@@ -95,7 +95,8 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
         return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }
 
-    private static Optional<Ground> ground(MinecraftServer server) {
+    /** Where the shafts go; empty where there are none. */
+    static Optional<Ground> layerOne(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
         List<Band> bands = LayerChain.campaignLayersIn(overworld);
         if (bands.isEmpty()) {
@@ -106,15 +107,10 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
                         overworld, bands.getFirst().maxY(), colony.center().getY()));
     }
 
-    /** The Y of the top of layer 1 under the town; empty where there are no shafts. */
-    static Optional<Ground> layerOne(MinecraftServer server) {
-        return ground(server);
-    }
-
     /** Every shaft of this world, cut or not; empty before the colony's pad is chosen or where there are none. */
     public static List<TowJobSite> all(MinecraftServer server) {
         HangarTuning tuning = HangarTuning.DEFAULT;
-        Optional<Ground> ground = ground(server);
+        Optional<Ground> ground = layerOne(server);
         Optional<BlockPos> centre = Colony.placed(server).map(colony -> colony.center());
         if (ground.isEmpty() || centre.isEmpty()) {
             return List.of();
@@ -188,8 +184,8 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
         }
         for (int y = floor.getY() - 1; y <= mouth.getY() - CRUST_ROWS; y++) {
             boolean chamber = y <= floor.getY() + HEIGHT;
-            int halfEast = (chamber ? CHAMBER_HALF_EAST : SHAFT_HALF) + 1;
-            int halfSouth = (chamber ? CHAMBER_HALF_SOUTH : SHAFT_HALF) + 1;
+            int halfEast = halfEast(chamber) + 1;
+            int halfSouth = halfSouth(chamber) + 1;
             for (int dx = -halfEast; dx <= halfEast; dx++) {
                 for (int dz = -halfSouth; dz <= halfSouth; dz++) {
                     pos.set(mouth.getX() + dx, y, mouth.getZ() + dz);
@@ -213,6 +209,15 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
     private AABB chamber() {
         return new AABB(floor.offset(-CHAMBER_HALF_EAST - 1, -1, -CHAMBER_HALF_SOUTH - 1))
                 .minmax(new AABB(floor.offset(CHAMBER_HALF_EAST + 1, HEIGHT, CHAMBER_HALF_SOUTH + 1)));
+    }
+
+    // Blocks from the middle to the wall, of the chamber or of the shaft over it.
+    private static int halfEast(boolean chamber) {
+        return chamber ? CHAMBER_HALF_EAST : SHAFT_HALF;
+    }
+
+    private static int halfSouth(boolean chamber) {
+        return chamber ? CHAMBER_HALF_SOUTH : SHAFT_HALF;
     }
 
     // A body a cut must wait for: one that would fall or be shut in. A dropped item is neither.
@@ -248,8 +253,8 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
     /** True while a body stands in or on what the row at {@code y} takes away. */
     boolean occupied(int y) {
         boolean chamber = y - 1 <= floor.getY() + HEIGHT;
-        int halfEast = chamber ? CHAMBER_HALF_EAST : SHAFT_HALF;
-        int halfSouth = chamber ? CHAMBER_HALF_SOUTH : SHAFT_HALF;
+        int halfEast = halfEast(chamber);
+        int halfSouth = halfSouth(chamber);
         AABB row = new AABB(
                 floor.getX() - halfEast,
                 y,
@@ -320,8 +325,8 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
     public void cutRow(int y) {
         boolean chamber = y <= floor.getY() + HEIGHT;
         boolean solid = y < floor.getY() || y == floor.getY() + HEIGHT;
-        int halfEast = chamber ? CHAMBER_HALF_EAST : SHAFT_HALF;
-        int halfSouth = chamber ? CHAMBER_HALF_SOUTH : SHAFT_HALF;
+        int halfEast = halfEast(chamber);
+        int halfSouth = halfSouth(chamber);
         for (int dx = -halfEast - 1; dx <= halfEast + 1; dx++) {
             for (int dz = -halfSouth - 1; dz <= halfSouth + 1; dz++) {
                 BlockPos pos = new BlockPos(floor.getX() + dx, y, floor.getZ() + dz);
