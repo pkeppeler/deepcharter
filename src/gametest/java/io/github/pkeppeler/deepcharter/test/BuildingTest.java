@@ -13,12 +13,15 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
+import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -29,13 +32,16 @@ import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,6 +49,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -231,6 +239,74 @@ public class BuildingTest {
                 });
         // Waking it opened the real colony's door: draw it back from the world's own state.
         TownLights.draw(server, TownPower.get(server));
+        helper.succeed();
+    }
+
+    /** As the terminal sells once #2204 takes the Pay Office's fuse off the list sold from the start. */
+    @GameTest
+    public void aFuseIsSoldOnlyOnceItTurnedUpOrTheCharterWentPastIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel campaign = TestLayers.level(helper, 2);
+        BlockPos terminal = place(helper, TerminalTypes.UPGRADE_TERMINAL);
+        MockPlayer buyer = player(helper, helper.getLevel(), "Early", terminal.south(2));
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .with(CharterData.TYPE, new CharterData())
+                .run(() -> {
+                    CharterId charter = charter(helper, buyer.player());
+                    Charters.deposit(server, charter, 1_000);
+                    CompoundTag args = new CompoundTag();
+                    args.putString(FuseSale.BUILDING_KEY, "pay_office");
+                    Supplier<Optional<Component>> buy = () -> FuseSale.buy(
+                            new TerminalAction.Context(
+                                    server,
+                                    buyer.player(),
+                                    Charters.readableCharterOf(
+                                            server, buyer.player().getUUID()),
+                                    TerminalTypes.UPGRADE_TERMINAL,
+                                    terminal,
+                                    args),
+                            Set.of());
+
+                    Optional<Component> early = buy.get();
+                    expect(
+                            helper,
+                            early.map(Component::getContents).orElse(null) instanceof TranslatableContents refused
+                                    && refused.getKey().equals("message.deepcharter.fuse.not_yet.pay_office"),
+                            "before it turned up the server refuses, saying where, got %s",
+                            early);
+                    expect(helper, account(server, charter) == 1_000, "and charges nothing");
+                    expect(helper, count(buyer.player(), Building.PAY_OFFICE.fuse()) == 0, "and hands nothing out");
+
+                    int below = LayerChain.topDepth(campaign, 2);
+                    Charters.recordDeepestPoint(server, charter, below - 1);
+                    expect(helper, buy.get().isPresent(), "layer 1 itself is not past it");
+                    Charters.recordDeepestPoint(server, charter, below);
+                    expect(helper, buy.get().isEmpty(), "a charter that has reached layer 2 buys it");
+
+                    // Turned up in the dig, any charter buys a replacement.
+                    buyer.player().getInventory().clearContent();
+                    MockPlayer other = player(helper, helper.getLevel(), "Second", terminal.south(2));
+                    CharterId rival = charter(helper, other.player());
+                    other.player().getInventory().clearContent();
+                    Charters.deposit(server, rival, 1_000);
+                    Supplier<Optional<Component>> theirs = () -> FuseSale.buy(
+                            new TerminalAction.Context(
+                                    server,
+                                    other.player(),
+                                    Charters.readableCharterOf(
+                                            server, other.player().getUUID()),
+                                    TerminalTypes.UPGRADE_TERMINAL,
+                                    terminal,
+                                    args),
+                            Set.of());
+                    expect(helper, theirs.get().isPresent(), "a charter that has been nowhere cannot buy it");
+                    FuseFinds.crateOpened(other.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
+                    other.player().getInventory().clearContent();
+                    expect(helper, theirs.get().isEmpty(), "once it has turned up, it can");
+                });
         helper.succeed();
     }
 
