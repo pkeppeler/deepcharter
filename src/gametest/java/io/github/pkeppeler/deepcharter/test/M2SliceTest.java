@@ -279,6 +279,8 @@ public class M2SliceTest {
                         poll(mole);
                         ColonySite.Placed colony = Colony.placed(server).orElseThrow();
                         mole.setFlying(false);
+                        // The dig to ore counts only well under the town's ground (#2201).
+                        mole.setPos(Vec3.atBottomCenterOf(colony.center()).add(0, -20, 0));
                         mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
                         poll(mole);
                         mole.setPos(Vec3.atBottomCenterOf(colony.center()));

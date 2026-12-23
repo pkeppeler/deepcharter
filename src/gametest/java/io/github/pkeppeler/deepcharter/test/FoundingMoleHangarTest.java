@@ -413,11 +413,11 @@ public class FoundingMoleHangarTest {
                     expect(
                             helper,
                             HangarData.get(server).state().founded()
-                                    && TransmissionData.get(server)
+                                    && !TransmissionData.get(server)
                                             .progress(charterOf(helper, first).id())
                                             .fired()
                                             .contains(Hangar.MOLE_TRANSMISSION),
-                            "the hangar records the founding and T06 is sent");
+                            "the hangar records the founding, and in a world with a road T06 is not sent");
                     expect(
                             helper,
                             PodEvents.canMount(derelict, first.player()) && PodEvents.isPowered(derelict),

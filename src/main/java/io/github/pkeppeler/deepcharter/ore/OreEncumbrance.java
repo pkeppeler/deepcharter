@@ -4,10 +4,14 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -59,6 +63,9 @@ public final class OreEncumbrance {
                 return total;
             });
 
+    /** The load the Company put on each player, for this server run. */
+    private static final Map<UUID, Float> GIVEN = new HashMap<>();
+
     private OreEncumbrance() {}
 
     /** One source of extra weight. */
@@ -79,6 +86,7 @@ public final class OreEncumbrance {
             }
             return mass;
         });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> GIVEN.clear());
         ServerTickEvents.END_SERVER_TICK.register(
                 server -> server.getPlayerList().getPlayers().forEach(OreEncumbrance::apply));
     }
@@ -199,6 +207,14 @@ public final class OreEncumbrance {
         return false;
     }
 
+    /**
+     * What {@code player} carries now, and what of it lies {@code dropped} at their feet, came from the Company: the
+     * line about the weight of fuel waits until they carry more than this.
+     */
+    public static void givenByTheCompany(ServerPlayer player, ItemStack dropped) {
+        GIVEN.put(player.getUUID(), carriedMass(player) + massOf(dropped));
+    }
+
     /** Whether the player carries mined rock in a slot. */
     private static boolean carriesRock(Player player) {
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
@@ -229,9 +245,15 @@ public final class OreEncumbrance {
         if (!ReadMarks.isReadable(player)) {
             return;
         }
+        boolean carriesOre = carriesOre(player);
+        // Fuel the Company has just put in their pack is not theirs to have explained.
+        Float given = GIVEN.get(player.getUUID());
+        if (!carriesOre && given != null && carriedMass(player) <= given) {
+            return;
+        }
         Identifier mark;
         String line;
-        if (carriesOre(player)) {
+        if (carriesOre) {
             mark = FIRST_PICKUP_MARK;
             line = "deepcharter.ore.first_pickup";
         } else if (carriesRock(player)) {

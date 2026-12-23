@@ -29,6 +29,8 @@ public final class ContractActions {
     public static final Identifier REQUIRE_APPROVAL = id("charter_require_approval");
     /** As Director, turn approval off again, which signs on everyone waiting. */
     public static final Identifier OPEN_SIGNING = id("charter_open_signing");
+    /** At the Haul Road's head, a crew member skips the road: they are put in town, where their Mole is issued. */
+    public static final Identifier REPORT_STRAIGHT = id("charter_report_straight");
     /** The key of the name in the args of every action that takes one. */
     public static final String NAME_KEY = "name";
 

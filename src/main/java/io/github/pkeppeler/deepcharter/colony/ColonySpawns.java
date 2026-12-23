@@ -1,16 +1,20 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.ChunkPos;
@@ -29,9 +33,6 @@ import org.jspecify.annotations.Nullable;
  * moved off the office, and when the office has no room.
  */
 public final class ColonySpawns {
-    /** Where a player who has never been on the server arrives. #2201 moves this, and the respawn stays. */
-    private static final ColonyAnchor FIRST_ARRIVAL = ColonyAnchor.CONTINUITY_OFFICE;
-
     /** The side of the office its door on the square is on, which a player put in the office faces. */
     public static final Direction OFFICE_DOOR = Direction.WEST;
 
@@ -55,6 +56,27 @@ public final class ColonySpawns {
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> PROMISED.clear());
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> faceTown(handler.getPlayer()));
+    }
+
+    /**
+     * Turns a player who has just arrived at the road head to face the town: vanilla turns a new player the way of the
+     * world spawn, which is the office's door. Public so that a test can turn a player it has put there.
+     */
+    public static void faceTown(ServerPlayer player) {
+        if (player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) > 0) {
+            return;
+        }
+        HaulRoad.of(player.level().getServer())
+                .flatMap(road -> road.spawnSpots().stream()
+                        .filter(spot -> spot.pos().equals(player.blockPosition()))
+                        .findFirst())
+                .ifPresent(spot -> player.connection.teleport(
+                        player.getX(),
+                        player.getY(),
+                        player.getZ(),
+                        spot.facing().toYRot(),
+                        0f));
     }
 
     /** Forgets the spots handed out, so a test starts with an empty office. */
@@ -63,10 +85,28 @@ public final class ColonySpawns {
         PROMISED.clear();
     }
 
-    /** Where a new player whose world spawn is {@code worldSpawn} arrives. */
+    /**
+     * Where a new player whose world spawn is {@code worldSpawn} arrives: a spot at the Haul Road's head (#2201), or in
+     * the office in a world that has no road.
+     */
     public static CompletableFuture<Vec3> firstArrival(
             ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
-        return search(level, worldSpawn, FIRST_ARRIVAL, vanilla);
+        Optional<HaulRoad> road = place(level, worldSpawn).flatMap(colony -> HaulRoad.of(level.getServer()));
+        if (road.isEmpty()) {
+            return byOffice(level, worldSpawn, vanilla);
+        }
+        BlockPos head = road.get().roadHead().pos();
+        return level.getChunkSource()
+                .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(head), 2)
+                .thenComposeAsync(
+                        loaded -> handOut(
+                                        level,
+                                        road.get().spawnSpots().stream()
+                                                .map(HaulRoad.Spot::pos)
+                                                .toList())
+                                .map(CompletableFuture::completedFuture)
+                                .orElseGet(vanilla),
+                        level.getServer());
     }
 
     /**
@@ -74,30 +114,27 @@ public final class ColonySpawns {
      * loads, as vanilla's own search does at a respawn.
      */
     public static Vec3 comeBack(ServerLevel level, BlockPos worldSpawn, Supplier<Vec3> vanilla) {
-        CompletableFuture<Vec3> at = search(
-                level,
-                worldSpawn,
-                ColonyAnchor.CONTINUITY_OFFICE,
-                () -> CompletableFuture.completedFuture(vanilla.get()));
+        CompletableFuture<Vec3> at =
+                byOffice(level, worldSpawn, () -> CompletableFuture.completedFuture(vanilla.get()));
         level.getServer().managedBlock(at::isDone);
         return at.join();
     }
 
     /**
-     * The floor by {@code anchor}, once its chunk has loaded: as vanilla's search, this never loads a chunk on the
+     * The office floor, once its chunk has loaded: as vanilla's search, this never loads a chunk on the
      * server thread itself, because a player joining must not stall the tick for those online.
      */
-    private static CompletableFuture<Vec3> search(
-            ServerLevel level, BlockPos worldSpawn, ColonyAnchor anchor, Supplier<CompletableFuture<Vec3>> vanilla) {
+    private static CompletableFuture<Vec3> byOffice(
+            ServerLevel level, BlockPos worldSpawn, Supplier<CompletableFuture<Vec3>> vanilla) {
         Optional<ColonySite.Placed> colony = place(level, worldSpawn);
         if (colony.isEmpty()) {
             return vanilla.get();
         }
-        BlockPos wanted = anchor.in(colony.get().anchors());
+        BlockPos wanted = ColonyAnchor.CONTINUITY_OFFICE.in(colony.get().anchors());
         return level.getChunkSource()
                 .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(wanted), 1)
                 .thenComposeAsync(
-                        loaded -> roomAt(level, wanted)
+                        loaded -> spotBy(level, wanted)
                                 .map(CompletableFuture::completedFuture)
                                 .orElseGet(vanilla),
                         level.getServer());
@@ -114,27 +151,37 @@ public final class ColonySpawns {
     }
 
     /**
-     * A spot by {@code wanted} on its floor where a player can stand: the first that nobody stands in or has been
-     * handed, so that nobody arrives inside another's head, and the first at all when every one is taken.
+     * A spot by {@code wanted}, whose chunk is loaded, on its floor where a player can stand, for one put there; empty
+     * when there is none.
      */
-    private static Optional<Vec3> roomAt(ServerLevel level, BlockPos wanted) {
+    public static Optional<Vec3> spotBy(ServerLevel level, BlockPos wanted) {
+        List<BlockPos> grid = new ArrayList<>();
+        for (int back : BEHIND) {
+            for (int aside : ASIDE) {
+                grid.add(wanted.relative(OFFICE_DOOR.getOpposite(), back).relative(OFFICE_DOOR.getClockWise(), aside));
+            }
+        }
+        return handOut(level, grid);
+    }
+
+    /**
+     * The first of {@code wanted} that nobody stands in or has been handed, so that nobody arrives inside another's
+     * head, and the first at all when every one is taken.
+     */
+    private static Optional<Vec3> handOut(ServerLevel level, List<BlockPos> wanted) {
         int now = level.getServer().getTickCount();
         PROMISED.values().removeIf(at -> now - at >= PROMISE_TICKS);
         Optional<Vec3> shared = Optional.empty();
-        for (int back : BEHIND) {
-            for (int aside : ASIDE) {
-                BlockPos pos =
-                        wanted.relative(OFFICE_DOOR.getOpposite(), back).relative(OFFICE_DOOR.getClockWise(), aside);
-                Optional<Vec3> feet = feetAt(level, pos);
-                if (feet.isEmpty()) {
-                    continue;
-                }
-                if (!PROMISED.containsKey(pos) && !occupied(level, feet.get())) {
-                    PROMISED.put(pos, now);
-                    return feet;
-                }
-                shared = shared.or(() -> feet);
+        for (BlockPos pos : wanted) {
+            Optional<Vec3> feet = feetAt(level, pos);
+            if (feet.isEmpty()) {
+                continue;
             }
+            if (!PROMISED.containsKey(pos) && !occupied(level, feet.get())) {
+                PROMISED.put(pos, now);
+                return feet;
+            }
+            shared = shared.or(() -> feet);
         }
         return shared;
     }

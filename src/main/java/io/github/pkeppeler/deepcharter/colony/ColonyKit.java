@@ -52,6 +52,12 @@ public final class ColonyKit {
             "fuse_rack",
             SoundType.METAL,
             properties -> new FuseRackBlock(properties.noOcclusion(), Block.box(1, 0, 3, 15, 11, 13)));
+    /** The broken-down hauler's toolbox on the Haul Road ({@link HaulerLockerBlock}). */
+    public static final Block HAULER_LOCKER = ColonyBlocks.register(
+            "hauler_locker",
+            SoundType.METAL,
+            properties -> new HaulerLockerBlock(properties.noOcclusion(), Block.box(0, 0, 2, 16, 13, 15)));
+
     /** The roller shutter in a shut building's doorway ({@link ShutterBlock}). */
     public static final Block SHUTTER = ColonyBlocks.register(
             "shutter",

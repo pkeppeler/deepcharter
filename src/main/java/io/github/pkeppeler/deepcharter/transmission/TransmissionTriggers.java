@@ -5,13 +5,19 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
@@ -41,6 +47,12 @@ public final class TransmissionTriggers {
     /** The welcome of a charter founded in a town that has its fuse already: it asks for none (#2218). */
     private static final Identifier FOUNDED_LIT = id("t01_lit");
 
+    /** The welcome at the Haul Road's head (#2201): the way to town, not the way to the fuse box. */
+    private static final Identifier FOUNDED_ROAD = id("t01_road");
+
+    /** The road's welcome for a charter founded once the town is lit: no fuse to bring. */
+    private static final Identifier FOUNDED_ROAD_LIT = id("t01_road_lit");
+
     private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
@@ -54,13 +66,37 @@ public final class TransmissionTriggers {
         TransmissionData data = TransmissionData.get(server);
         TownPower power = TownPower.get(server);
         boolean powered = power.isReadable() && power.powered();
+        // A founder whose Mole is at the motor pool, or will be, is sent there. One who has had their Mole already,
+        // and not from the pool, is not.
+        boolean road = HaulRoad.of(server).isPresent()
+                && charter.director()
+                        .map(director -> server.getPlayerList().getPlayer(director))
+                        .map(director -> SpareFuel.headsForThePool(server, director))
+                        .orElse(true);
         if (powered) {
             // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
-            Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
+            // A founder who stands by the hangar is issued there, whatever their record still says.
+            boolean byTheHangar = charter.director()
+                    .map(director -> server.getPlayerList().getPlayer(director))
+                    .filter(director -> nearTheHangar(server, director))
+                    .isPresent();
+            Transmissions.fire(server, data, charter.id(), road && !byTheHangar ? FOUNDED_ROAD_LIT : FOUNDED_LIT);
             return;
         }
-        Transmissions.fire(server, data, charter.id(), FOUNDED);
+        Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
+    }
+
+    private static boolean nearTheHangar(MinecraftServer server, ServerPlayer player) {
+        double reach = HangarTuning.DEFAULT.deliveryRadius();
+        return player.level() == server.overworld()
+                && Colony.anchor(server, ColonyAnchor.HANGAR)
+                        .filter(anchor -> {
+                            double dx = player.getX() - (anchor.getX() + 0.5);
+                            double dz = player.getZ() - (anchor.getZ() + 0.5);
+                            return dx * dx + dz * dz <= reach * reach;
+                        })
+                        .isPresent();
     }
 
     /** Whether this server run has sent the power-on. A charter founded later has it from {@link #onFounded}. */
@@ -92,7 +128,8 @@ public final class TransmissionTriggers {
             return true;
         }
         Charters.allOrThrow(server).stream()
-                .filter(charter -> !data.progress(charter.id()).fired().contains(FOUNDED_LIT))
+                .filter(charter -> Stream.of(FOUNDED_LIT, FOUNDED_ROAD_LIT)
+                        .noneMatch(data.progress(charter.id()).fired()::contains))
                 .forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
         return true;
     }

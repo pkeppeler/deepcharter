@@ -60,6 +60,7 @@ deepcharter:fossil_sensor_unit
 deepcharter:fossil_skull
 deepcharter:fossil_tail
 deepcharter:fossils_find
+deepcharter:fuel_can
 deepcharter:fuel_pump
 deepcharter:fuel_tank_unit
 deepcharter:fuel_valve
@@ -206,6 +207,7 @@ deepcharter:window_glass
 deepcharter:breaker
 deepcharter:fuse
 deepcharter:fuse_rack
+deepcharter:hauler_locker
 deepcharter:lume_band
 deepcharter:brickworks_fuse
 deepcharter:company_store

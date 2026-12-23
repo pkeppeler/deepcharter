@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.surface;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,17 +97,45 @@ public final class SalvageLots {
                 return;
             }
             ServerPlayer online = server.getPlayerList().getPlayer(player);
-            if (online != null) {
-                online.sendSystemMessage(Component.translatable(
-                        "message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
+            // On the road only the Mole matters (#2201): the line comes when they reach the lit town.
+            if (online == null) {
+                return;
+            }
+            if (SpareFuel.headsForThePool(server, online)) {
+                SpareFuel.holdLot(online);
+            } else {
+                tell(online);
             }
         });
     }
 
+    /** Tells {@code player} of their lot. */
+    public static void tell(ServerPlayer player) {
+        player.sendSystemMessage(
+                Component.translatable("message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
+    }
+
+    private static boolean pretendsAYard;
+
+    /**
+     * Runs {@code body} as if every level had a yard: a server GameTest's flat world has none, so no lot would be told
+     * of or held there.
+     */
+    // test-seam: the road tests found a charter and are granted a real lot
+    public static void inAYard(Runnable body) {
+        pretendsAYard = true;
+        try {
+            body.run();
+        } finally {
+            pretendsAYard = false;
+        }
+    }
+
     /** True when the level's generator can place the yard. */
     public static boolean hasYard(ServerLevel level) {
-        return level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
-                .anyMatch(biome -> biome.is(YARD));
+        return pretendsAYard
+                || level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
+                        .anyMatch(biome -> biome.is(YARD));
     }
 
     /**
@@ -212,12 +242,14 @@ public final class SalvageLots {
             return 0;
         }
         int spread = SurfaceTuning.DEFAULT.lotSpread();
+        Optional<HaulRoad> road = HaulRoad.of(level.getServer());
         int placed = 0;
         for (int attempt = 0; attempt < patch.crates() * TRIES_PER_CRATE && placed < patch.crates(); attempt++) {
             int x = patch.x() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             int z = patch.z() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
-            if (fits(level, pos, centreY)) {
+            // Never on the Haul Road (#2200), where a crate would stop a pod.
+            if (fits(level, pos, centreY) && road.filter(at -> at.onRoad(pos)).isEmpty()) {
                 level.setBlock(pos, crate(random), Block.UPDATE_ALL);
                 placed++;
             }

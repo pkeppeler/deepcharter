@@ -16,6 +16,22 @@ public enum ObjectiveState {
     TOW_JOB,
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
+    /*
+     * The road's steps (#2201, ADR 0213): a player whose first Mole is at the motor pool, or will be, until it stands
+     * in the lit town.
+     */
+    /** No can, and a Mole never fuelled: the broken hauler has one. */
+    ROAD_HAULER,
+    /** A can to pour into the Mole. */
+    ROAD_FUEL,
+    /** A fuelled Mole to climb into. */
+    ROAD_BOARD,
+    /** Aboard by the old shaft, without a haul that pays yet. */
+    ROAD_DRILL,
+    /** In the shaft with a haul that pays, or the vein empty. */
+    ROAD_FLY_OUT,
+    /** To Prosperity, and the fuse into its breaker. */
+    ROAD_TOWN,
     /** Below, with the low-fuel tone sounding and fuel in the pack. */
     DRIVING_LOW_CARRYING,
     /** Below, with the low-fuel tone sounding. */

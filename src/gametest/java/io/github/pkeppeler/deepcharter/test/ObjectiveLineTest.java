@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -215,6 +216,8 @@ public class ObjectiveLineTest {
                             helper, server, pilot, madeSince(helper, before).getLast(), charter);
                     sampleDone(server, charter);
                     scene.done("back_online/power_town", "meet_the_mole/board_mole");
+                    // Without the spare biofuel of a first issue: each case puts in the pack what it needs.
+                    pilot.player().getInventory().clearContent();
                     body.accept(scene);
                     pilot.player().stopRiding();
                     helper.succeed();
@@ -292,19 +295,29 @@ public class ObjectiveLineTest {
     public void aSpectatorAndAPlayerOnNoCharterAreTheFirstTwoStates(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer player = MockPlayers.join(helper, "Newcomer");
+        BlockPos town = Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL).orElseThrow();
+        BlockPos road = HaulRoad.of(server).orElseThrow().terminal().pos();
         try {
-            Optional<ObjectiveLine> sign = expect(
-                    helper,
+            WorldData.with(
                     server,
-                    player.player(),
-                    ObjectiveState.NO_CHARTER,
-                    "welcome.join_charter",
-                    "on no charter");
-            expectTarget(
-                    helper,
-                    sign,
-                    Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL).orElseThrow(),
-                    "signing on");
+                    TownPower.TYPE,
+                    new TownPower(),
+                    () -> expectTarget(
+                            helper,
+                            ObjectiveLine.of(server, player.player()),
+                            road,
+                            "signing on while the town is dark"));
+            player.teleportTo(server.overworld(), Vec3.atBottomCenterOf(town.south()), 0f, 0f);
+            WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
+                Optional<ObjectiveLine> sign = expect(
+                        helper,
+                        server,
+                        player.player(),
+                        ObjectiveState.NO_CHARTER,
+                        "welcome.join_charter",
+                        "on no charter");
+                expectTarget(helper, sign, town, "signing on in a lit town");
+            });
             player.player().setGameMode(GameType.SPECTATOR);
             expect(helper, server, player.player(), ObjectiveState.SPECTATOR, null, "a spectator");
         } finally {
@@ -343,6 +356,9 @@ public class ObjectiveLineTest {
     private static void founded(GameTestHelper helper, TownPower power, BiConsumer<ServerPlayer, Charter> body) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer founder = MockPlayers.join(helper, "Founder");
+        // In town, where a Mole due to them is put in the hangar (#2201).
+        BlockPos hangar = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+        founder.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangar.south(8)), 0f, 0f);
         WorldData.swap(server)
                 .with(TownPower.TYPE, power)
                 .with(TransmissionData.TYPE, new TransmissionData())

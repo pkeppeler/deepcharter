@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -404,9 +405,17 @@ public final class HandbookTriggers {
                 player,
                 done,
                 DRILL_DOWN,
+                // Ore dug below the town: the Haul Road's shallow vein (#2201) is not yet the way down.
                 player == pod.getControllingPassenger()
-                        && !pod.cargo().entries().isEmpty());
+                        && !pod.cargo().entries().isEmpty()
+                        && below(pod, colony.get()));
         fireOnce(player, done, RETURN_TO_COLONY, done.contains(DRILL_DOWN) && inColony(pod, colony.get()));
+    }
+
+    /** In a layer, or well under the colony's ground. */
+    private static boolean below(PodEntity pod, ColonySite.Placed colony) {
+        return LayerChain.layerAt(pod.level(), pod.getBlockY()).isPresent()
+                || pod.getBlockY() < colony.groundY() - ObjectiveLine.BELOW;
     }
 
     private static void fireOnce(ServerPlayer player, Set<Identifier> done, Identifier directive, boolean happened) {
