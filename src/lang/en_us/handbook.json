@@ -542,6 +542,7 @@
   "deepcharter.objective.tug.fetch": "Fly the tug to your crew's wreck",
   "deepcharter.objective.tug.tow": "HANGAR: tow the wreck home",
   "deepcharter.objective.mole.town": "Your Mole is parked in town",
+  "deepcharter.objective.scanner.fetch": "Fetch your Mole for the upgrade terminal",
   "deepcharter.objective.earn": "Earn $%s for a scanner: drill more ore",
   "deepcharter.objective.drill.there": "Ore depth: drive into a vein, or hold %s to go deeper",
   "deepcharter.objective.dig_ground": "Go to the dig ground, hold %s to drill",

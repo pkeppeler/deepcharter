@@ -776,7 +776,7 @@ public class ObjectiveLineTest {
                         scene.server(), scene.charter().id(), UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1));
                 // The terminal sells only to a parked pod: on foot the way is to the Mole, seated to the terminal.
                 Optional<ObjectiveLine> fetch =
-                        expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.drive", "not parked");
+                        expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.fetch", "not parked");
                 expectTarget(helper, fetch, bare.blockPosition(), "the way to the Mole");
                 second.startRiding(bare);
                 Optional<ObjectiveLine> drive =
@@ -890,11 +890,27 @@ public class ObjectiveLineTest {
                 PodEntity wreck =
                         Hangar.moleOf(scene.server(), crew.player().getUUID()).orElseThrow();
                 wreck.damageHull(wreck.maxHull());
+                // In the bay it only has to be restored, so there is nothing to fetch.
                 PodEntity tug = buyTug(helper, scene);
                 ObjectiveLines.observe(scene.server(), scene.player());
                 scene.player().startRiding(tug);
                 scene.player().setPos(tug.position());
-                scene.expect(ObjectiveState.OPEN_STEP, "tug.fetch", "a wreck to fetch");
+                scene.expect(ObjectiveState.OPEN_STEP, "tug.land", "the only wreck is at the console");
+                BlockPos out = hangarAnchor(helper).above(200);
+                wreck.setPos(Vec3.atBottomCenterOf(out));
+                tug.setPos(Vec3.atBottomCenterOf(out.east(3)));
+                scene.player().setPos(tug.position());
+                expectTarget(
+                        helper,
+                        expect(
+                                helper,
+                                scene.server(),
+                                scene.player(),
+                                ObjectiveState.OPEN_STEP,
+                                "tug.fetch",
+                                "a wreck to fetch"),
+                        wreck.blockPosition(),
+                        "the way to the wreck that is out");
                 PodTowing.attach(tug, wreck);
                 scene.expect(ObjectiveState.OPEN_STEP, "tug.tow", "the wreck on the cable");
                 PodTowing.detach(wreck);
