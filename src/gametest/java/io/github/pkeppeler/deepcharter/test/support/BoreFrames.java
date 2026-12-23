@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -52,9 +51,8 @@ public final class BoreFrames {
         PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
         Camera camera = client.gameRenderer.mainCamera();
         ((CameraAlignAccess) camera).deepcharter$alignWithEntity(partialTick);
-        EntityRenderer<? super PodEntity, ?> found =
-                client.getEntityRenderDispatcher().getRenderer(pod);
-        PodGeoRenderer renderer = (PodGeoRenderer) found;
+        PodGeoRenderer renderer =
+                (PodGeoRenderer) client.getEntityRenderDispatcher().getRenderer(pod);
         PodGeoRenderState state = renderer.createRenderState(pod, partialTick);
         PoseStack pose = new PoseStack();
         renderer.adjustRenderPose(RenderPassInfo.create(renderer, state, pose, new CameraRenderState(), true));

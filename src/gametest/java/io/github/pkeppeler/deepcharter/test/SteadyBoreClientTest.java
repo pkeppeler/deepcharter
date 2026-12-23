@@ -39,9 +39,6 @@ import org.slf4j.LoggerFactory;
  *   <li>in every view the camera itself only ever sinks: it never steps back up and never moves sideways, so the rock
  *       does not judder past a hull that keeps its place.
  * </ul>
- *
- * The shake it guards against moved the hull 0.055 blocks in a frame at 60 a second, and turned it back on three frames
- * in four, a doubled picture.
  */
 public class SteadyBoreClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("SteadyBoreClientTest");

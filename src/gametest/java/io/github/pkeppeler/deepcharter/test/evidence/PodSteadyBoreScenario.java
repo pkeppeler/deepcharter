@@ -68,9 +68,7 @@ public class PodSteadyBoreScenario extends EvidenceScenario {
                 pod.setPos(X, FLOOR_Y, Z);
                 pod.setFuel(100f);
                 one.addFreshEntity(pod);
-                if (!player.startRiding(pod)) {
-                    throw new AssertionError("the player could not mount the pod");
-                }
+                ClientChecks.require(player.startRiding(pod), "the player could not mount the pod");
             });
             ClientWait.until(
                     context,
