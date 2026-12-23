@@ -3,14 +3,19 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState.Role;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -20,18 +25,25 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -45,6 +57,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static final String MOCK_NAME = "MockPilot";
     private static final int GUI_WIDTH = 427;
     private static final int GUI_HEIGHT = 240;
+    private static final int SMALL_WIDTH = 320;
     /** The content margin of ContractScreen. */
     private static final int MARGIN = 24;
 
@@ -54,6 +67,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         aLongCharterNameIsCutAndTheLineKeepsItsEnd(context);
+        theRoadHeadOffersTheWayToTownClearOfEveryButton(context);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mock = two.mock().player().getUUID();
             BlockPos terminal = two.server().computeOnServer(server -> {
@@ -80,6 +94,8 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                             .contains("NO CHARTER"),
                     "a player with no charter is told so");
 
+            aHazardMetPopsNothingOverTheRadio(context);
+            goingToTownTakesTheRoadsWordsAway(context);
             refusalsShowTheirMessage(context);
             foundByTypingAName(context);
             Charter charter = two.server()
@@ -98,6 +114,63 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
             aFormerMemberSeesTheDormantCharterAndRevivesIt(context, two, mock, real);
         }
+    }
+
+    /**
+     * #2201: a hazard's first hurt on the road binds a page (ADR 0208). It is no step, so it pops nothing over the
+     * first radio lines.
+     */
+    private static void aHazardMetPopsNothingOverTheRadio(ClientGameTestContext context) {
+        require(
+                context.computeOnClient(client -> {
+                    Set<Identifier> before = Set.copyOf(ClientHandbook.completed());
+                    Set<Identifier> met = new HashSet<>(before);
+                    met.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard"));
+                    boolean popped = !ClientHandbook.set(met).isEmpty();
+                    ClientHandbook.set(before);
+                    return !popped;
+                }),
+                "what a player has met is not announced");
+    }
+
+    /** #2201: the welcome that sends a player down the road is dropped by the press that takes them to town. */
+    private static void goingToTownTakesTheRoadsWordsAway(ClientGameTestContext context) {
+        Identifier welcome = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01_road");
+        ContractScreen shown = context.computeOnClient(client -> ClientSession.screen(client, ContractScreen.class));
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            TerminalView view = new TerminalView(
+                    BlockPos.ZERO,
+                    ContractTerminal.TYPE.id(),
+                    Optional.of(new ContractView(true)),
+                    List.of(),
+                    PodChoice.NONE);
+            ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
+            client.gui.setScreen(screen);
+            screen.show(new ContractState(
+                    Role.CREW,
+                    "ACME",
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    List.of(),
+                    0,
+                    false,
+                    false,
+                    Optional.empty(),
+                    ContractState.Crew.NONE));
+            TransmissionOverlay.enqueue(new TransmissionPayload(welcome, "ACME", "the Director"));
+        });
+        context.clickScreenButton("GO TO TOWN");
+        context.runOnClient(client -> client.gui.setScreen(null));
+        context.waitTicks(20); // tick-wait: a queued transmission starts on the next tick
+        require(
+                context.computeOnClient(client -> TransmissionOverlay.transmission()
+                        .filter(on -> on.id().equals(welcome))
+                        .isEmpty()),
+                "the road's welcome is not shown to a player who goes to town");
+        context.runOnClient(client -> client.gui.setScreen(shown));
     }
 
     private static ContractScreen open(ClientGameTestContext context, BlockPos terminal) {
@@ -203,6 +276,91 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     screen.statusLine().getString().startsWith("DIRECTOR OF ACME. APPLICATIONS WAITING: 7."),
                     "a short name is left whole, got '" + screen.statusLine().getString() + "'");
         });
+    }
+
+    /**
+     * #2201: at the Haul Road's head a crew member or Director is offered the way to town, clear of every other button,
+     * with the most applications a Director's screen lists.
+     */
+    private static void theRoadHeadOffersTheWayToTownClearOfEveryButton(ClientGameTestContext context) {
+        String label = "GO TO TOWN";
+        List<String> applicants = Collections.nCopies(ContractTerminalTuning.DEFAULT.applicantRows(), "MockApplicant");
+        for (Role role : List.of(Role.CREW, Role.DIRECTOR)) {
+            context.runOnClient(client -> {
+                TerminalView view = new TerminalView(
+                        BlockPos.ZERO,
+                        ContractTerminal.TYPE.id(),
+                        Optional.of(new ContractView(true)),
+                        List.of(),
+                        PodChoice.NONE);
+                ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
+                client.gui.setScreen(screen);
+                screen.show(new ContractState(
+                        role,
+                        "ACME",
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        role == Role.DIRECTOR ? applicants : List.of(),
+                        role == Role.DIRECTOR ? applicants.size() : 0,
+                        false,
+                        false,
+                        Optional.empty(),
+                        ContractState.Crew.NONE));
+                List<AbstractWidget> widgets = Screens.getWidgets(screen);
+                require(
+                        widgets.stream()
+                                .anyMatch(widget ->
+                                        widget.getMessage().getString().equals(label)),
+                        "the " + role + " screen offers the way to town");
+                require(
+                        role != Role.DIRECTOR
+                                || widgets.stream()
+                                        .anyMatch(widget ->
+                                                widget.getMessage().getString().startsWith("OUTPOSTS:")),
+                        "a Director at the road head keeps the outposts toggle");
+                for (AbstractWidget widget : widgets) {
+                    require(
+                            CrtText.width(client.font, widget.getMessage().getString()) <= widget.getWidth(),
+                            "'" + widget.getMessage().getString() + "' does not fit its button on the " + role
+                                    + " screen");
+                }
+                for (int i = 0; i < widgets.size(); i++) {
+                    for (int j = i + 1; j < widgets.size(); j++) {
+                        AbstractWidget a = widgets.get(i);
+                        AbstractWidget b = widgets.get(j);
+                        require(
+                                a.getRight() <= b.getX()
+                                        || b.getRight() <= a.getX()
+                                        || a.getBottom() <= b.getY()
+                                        || b.getBottom() <= a.getY(),
+                                "'" + a.getMessage().getString() + "' and '"
+                                        + b.getMessage().getString() + "' overlap on the " + role + " screen");
+                    }
+                }
+                // The smallest screen the game draws: the way to town stands clear of what a Director is told there.
+                screen.init(SMALL_WIDTH, GUI_HEIGHT);
+                int told = screen.statusBottom();
+                AbstractWidget way = Screens.getWidgets(screen).stream()
+                        .filter(widget -> widget.getMessage().getString().equals(label))
+                        .findFirst()
+                        .orElseThrow();
+                require(way.getY() >= told, "the way to town stands on the lines under the status on " + role);
+                require(
+                        CrtText.width(client.font, label) <= way.getWidth(),
+                        "the way to town does not fit its button at the small size on " + role);
+                require(
+                        role != Role.DIRECTOR
+                                || screen.detailLine()
+                                        .map(Component::getString)
+                                        .filter("APPROVAL OFF ADMITS %d.".formatted(applicants.size())::equals)
+                                        .isPresent(),
+                        "a Director at the road head is told what turning approval off does, got "
+                                + screen.detailLine());
+            });
+        }
+        context.runOnClient(client -> client.gui.setScreen(null));
     }
 
     private static void type(ClientGameTestContext context, String name) {

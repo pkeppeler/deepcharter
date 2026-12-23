@@ -59,6 +59,16 @@ Hal, over the pod's radio (`▌INCOMING — POD MOLE-0117`). He carries voice, n
 >
 > — Joy, Personnel
 
+**T01, road head (`t01_road`) · Event: charter founded in a dark town that has a Haul Road · Personnel**
+> Welcome to H. Colom & Co., [CHARTER]! Follow the lamps to town. Take what the hauler holds. Your Mole is at the motor pool.
+>
+> — Joy, Personnel
+
+**T01, road head in a lit town (`t01_road_lit`) · Event: charter founded after the fuse, the Mole due at the motor pool · Personnel**
+> Welcome to H. Colom & Co., [CHARTER]! The lights are on. Your Mole is at the motor pool, on the road west of town.
+>
+> — Joy, Personnel
+
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
 > Welcome to H. Colom & Co., [CHARTER]! The lights are on.
 >
@@ -69,7 +79,7 @@ Hal, over the pod's radio (`▌INCOMING — POD MOLE-0117`). He carries voice, n
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
-**T06 · Event: a charter's first Mole issued · Personnel**
+**T06 · Event: a charter's first Mole issued, in a world with no Haul Road · Personnel**
 > Your first Mole is waiting at the HANGAR.
 
 **T07 · Layer 1 entered · Personnel · B1**

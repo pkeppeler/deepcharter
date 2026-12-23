@@ -752,6 +752,11 @@ final class TestSiteTable {
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         exempt("FoundingMoleHangarTest", spawn);
+        exempt("HaulRoadLampReachTest", spawn);
+        exempt("HaulRoadSalvageTest", "sets a pad in campaign_sample's yard and restores it within the one tick");
+        exempt("HaulRoadToolboxTest", spawn);
+        exempt("HaulRoadTest", spawn);
+        claim("HaulRoadTest", 0, 130984, 131080, 129984, 130048);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);
         exempt("LayerAtmosphereTest", spawn);
@@ -759,6 +764,16 @@ final class TestSiteTable {
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         exempt("SalvageLotsTest", spawn);
+        exempt(
+                "RoadRulesTest",
+                "stands on the Haul Road the colony built, in a batch of its own, and discards what it makes");
+        exempt(
+                "ArrivalPathTest",
+                "walks the Haul Road the colony built, in a batch of its own, and puts back the vein it drills");
+        exempt(
+                "RoadArrivalTest",
+                "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
+                        + " makes");
         exempt("TugDockingTest", spawn);
         exempt("ServiceApronTest", spawn);
         String structure =

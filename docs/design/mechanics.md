@@ -2091,6 +2091,26 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 **Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `ScannerViewScreen` (the full view's zoom range and layout); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
 
+## The explored map and its parts (#2264, A)
+
+**Problem.** The full scanner view showed only the scan round the pod now. A player 150 m down could not see their own shaft, the ore they had passed, or the way home.
+
+**The ladder** (prices are the user's first guesses, in `UpgradeTuning`).
+1. **By hand.** The full view as it was: one scan, forgotten as the pod moves.
+2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
+3. **Map from above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
+4. **Map outlines, $1,000, over the map from above.** Explored space up to 32 m off a side view's cut, with its distance.
+
+Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
+
+**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
+
+**Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
+
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 64 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
+
+**Open.** Whether ore or open space is drawn on top where they overlap in a cut. The view has both behind one switch.
+
 ## Crafted first-tier parts (#536, A)
 
 **Problem.** The user decided on 2026-10-12 that every first-tier pod part is crafted, not bought, as the scanner's is ([above](#the-crafted-scanner-483-a)). A Mole's drill, hull, engine, tank, radiator and bay are tier 0 stock parts, and the lights, hopper, liner, sounder, brace and heat shield have none; tier 1 of each was a purchase ($100 to $750). Crafting must not make the opening noticeably cheaper or slower by accident.
@@ -4108,7 +4128,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. They go in the pack's rows before the hotbar, so the fuel is not in hand at the first boarding, and a dead player is issued nothing until they respawn. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none.
+**What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. They go in the pack's rows before the hotbar, so the fuel is not in hand at the first boarding, and a dead player is issued nothing until they respawn. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none. A Mole from the Haul Road's motor pool is issued nearly dry, and its four come when it first stands in the lit town (ADR 0213).
 
 **The low tank with fuel in hand.** While the tank is low, or the pod is stranded, and the rider's own pack holds pod fuel, the pod's readout shows one warning line with the inventory key: "LOW FUEL: LAND, the key, FUEL SLOT", or "NO FUEL: the key, FUEL SLOT". It is where the pilot looks: a chat line fades while the drill key is held. The pod screen's fuel gauge says FUEL. Opening that screen releases the rotor key, so a pod in flight falls: the low-fuel line and the issue line say to land first.
 
@@ -4209,24 +4229,20 @@ A count that began late carries a mark, and the foot of the board says that earl
 
 **Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
 
-**Open.** Where the door line points once #2204 lands.
+## The Haul Road (#2200, user decision and A)
 
-## The explored map and its parts (#2264, A)
+**Problem.** Friends took hours to reach the dig and lost interest ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193)). The user decided a new player starts at the far end of a dark road, walks about three minutes past hints of what happened, finds their pod and drives it into the blacked-out town. #2200 builds the place; #2201 moves the spawn there and hands out the Moles.
 
-**Problem.** The full scanner view showed only the scan round the pod now. A player 150 m down could not see their own shaft, the ore they had passed, or the way home.
+**What it does.**
+1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
+2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
+3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 34 blocks toward town, and stay lit.
+4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
+5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
+6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.
 
-**The ladder** (prices are the user's first guesses, in `UpgradeTuning`).
-1. **By hand.** The full view as it was: one scan, forgotten as the pod moves.
-2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
-3. **Map from above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
-4. **Map outlines, $1,000, over the map from above.** Explored space up to 32 m off a side view's cut, with its distance.
+**Ladder and trade-offs.** No upgrade path: this is the way in, walked once. The road costs about 160 more chunks at world creation (about 12 s in a 4 vCPU container). The shaft's ore refills once per player, so a world with many players holds that much more ore, at $30 each and at most one fill a player.
 
-Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
+**Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
 
-**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
-
-**Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
-
-**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 64 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
-
-**Open.** Whether ore or open space is drawn on top where they overlap in a cut. The view has both behind one switch.
+**Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.

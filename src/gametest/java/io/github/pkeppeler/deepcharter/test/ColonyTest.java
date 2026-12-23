@@ -17,6 +17,8 @@ import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -515,53 +517,65 @@ public class ColonyTest {
                 throw failure(helper, "the interrupted record should be begun and not finished");
             }
             var spawn = server.getRespawnData();
-            WorldData.with(server, ColonySite.TYPE, interrupted, () -> {
-                try {
-                    if (!ColonyBuilder.buildIfNeeded(server)) {
-                        throw failure(helper, "an unfinished colony should be built again");
-                    }
-                    if (!ColonySite.get(server).placed().equals(Optional.of(before))) {
-                        throw failure(
-                                helper,
-                                "the rebuilt colony differs: %s, expected %s",
-                                ColonySite.get(server).placed(),
-                                before);
-                    }
-                    // Built over itself at the recorded ground: the statue's plinth is where it was, no display is
-                    // doubled, and no second pad sits above the first.
-                    BlockPos plinth =
-                            TestColony.anchor(before, ColonyAnchor.STATUE).below();
-                    if (!overworld.getBlockState(plinth).is(ColonyKit.BRASS_TRIM)) {
-                        throw failure(
-                                helper, "the statue's plinth is not at %s after the rebuild", plinth.toShortString());
-                    }
-                    int displaysAfter = overworld
-                            .getEntitiesOfClass(Display.BlockDisplay.class, padBox(before))
-                            .size();
-                    if (displaysAfter != displaysBefore) {
-                        throw failure(
-                                helper,
-                                "the rebuild left %s block displays on the pad, there were %s",
-                                displaysAfter,
-                                displaysBefore);
-                    }
-                    for (BlockPos corner : List.of(
-                            before.center().offset(9, 1, 9),
-                            before.center().offset(-38, 1, -38),
-                            before.center().offset(38, 1, 38))) {
-                        if (!overworld.getBlockState(corner).isAir()) {
-                            throw failure(
-                                    helper,
-                                    "a second pad sits above the first at %s: %s",
-                                    corner.toShortString(),
-                                    overworld.getBlockState(corner));
+            // The build stopped between the Haul Road's grade and its end: it finishes the road it did not record.
+            HaulRoad road = HaulRoad.of(server).orElseThrow();
+            HaulRoadData graded = HaulRoadData.TYPE.constructor().get();
+            graded.gradedLand();
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, interrupted)
+                    .with(HaulRoadData.TYPE, graded)
+                    .run(() -> {
+                        try {
+                            if (!ColonyBuilder.buildIfNeeded(server)) {
+                                throw failure(helper, "an unfinished colony should be built again");
+                            }
+                            if (!ColonySite.get(server).placed().equals(Optional.of(before))) {
+                                throw failure(
+                                        helper,
+                                        "the rebuilt colony differs: %s, expected %s",
+                                        ColonySite.get(server).placed(),
+                                        before);
+                            }
+                            if (!HaulRoad.of(server).equals(Optional.of(road))) {
+                                throw failure(helper, "the finished build recorded the road %s", HaulRoad.of(server));
+                            }
+                            // Built over itself at the recorded ground: the plinth is where it was, no display
+                            // is doubled, and no second pad sits above the first.
+                            BlockPos plinth = TestColony.anchor(before, ColonyAnchor.STATUE)
+                                    .below();
+                            if (!overworld.getBlockState(plinth).is(ColonyKit.BRASS_TRIM)) {
+                                throw failure(
+                                        helper,
+                                        "the statue's plinth is not at %s after the rebuild",
+                                        plinth.toShortString());
+                            }
+                            int displaysAfter = overworld
+                                    .getEntitiesOfClass(Display.BlockDisplay.class, padBox(before))
+                                    .size();
+                            if (displaysAfter != displaysBefore) {
+                                throw failure(
+                                        helper,
+                                        "the rebuild left %s block displays on the pad, there were %s",
+                                        displaysAfter,
+                                        displaysBefore);
+                            }
+                            for (BlockPos corner : List.of(
+                                    before.center().offset(9, 1, 9),
+                                    before.center().offset(-38, 1, -38),
+                                    before.center().offset(38, 1, 38))) {
+                                if (!overworld.getBlockState(corner).isAir()) {
+                                    throw failure(
+                                            helper,
+                                            "a second pad sits above the first at %s: %s",
+                                            corner.toShortString(),
+                                            overworld.getBlockState(corner));
+                                }
+                            }
+                        } finally {
+                            server.setRespawnData(LevelData.RespawnData.of(
+                                    spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
                         }
-                    }
-                } finally {
-                    server.setRespawnData(
-                            LevelData.RespawnData.of(spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
-                }
-            });
+                    });
         });
     }
 

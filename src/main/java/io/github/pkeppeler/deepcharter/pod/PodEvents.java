@@ -6,6 +6,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -52,6 +53,14 @@ public final class PodEvents {
                     }
                 }
                 return true;
+            });
+
+    /** A player has just boarded a pod by using it, server side. */
+    public static final Event<Boarded> BOARDED =
+            EventFactory.createArrayBacked(Boarded.class, listeners -> (pod, player) -> {
+                for (Boarded listener : listeners) {
+                    listener.onBoarded(pod, player);
+                }
             });
 
     /**
@@ -239,6 +248,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface AfterTick {
         void afterTick(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface Boarded {
+        void onBoarded(PodEntity pod, ServerPlayer player);
     }
 
     @FunctionalInterface

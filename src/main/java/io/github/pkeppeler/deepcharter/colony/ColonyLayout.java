@@ -36,6 +36,7 @@ public record ColonyLayout(
         Map<ColonyAnchor, Direction> facings,
         List<ColonyRoad> roads,
         Optional<Power> power,
+        Optional<HaulRoadPlan> haulRoad,
         Optional<DigYard> digYard) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
@@ -48,7 +49,7 @@ public record ColonyLayout(
      * @param offset where the piece's lowest corner goes, from the pad's centre
      */
     public record Piece(Identifier structure, BlockPos offset, int blocks, int displays) {
-        private static final Codec<Piece> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<Piece> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Identifier.CODEC.fieldOf("structure").forGetter(Piece::structure),
                         BlockPos.CODEC.fieldOf("offset").forGetter(Piece::offset),
                         Codec.INT.fieldOf("blocks").forGetter(Piece::blocks),
@@ -171,6 +172,8 @@ public record ColonyLayout(
                             .forGetter(ColonyLayout::roads),
                     // Optional, so a data pack's layout from before #2198 still reads: its colony has no breaker.
                     Power.CODEC.optionalFieldOf("power").forGetter(ColonyLayout::power),
+                    // Optional, so a data pack's layout from before #2200 still reads: its world gets no Haul Road.
+                    HaulRoadPlan.CODEC.optionalFieldOf("haul_road").forGetter(ColonyLayout::haulRoad),
                     DigYard.CODEC.optionalFieldOf("dig_yard").forGetter(ColonyLayout::digYard))
             .apply(instance, ColonyLayout::new));
 

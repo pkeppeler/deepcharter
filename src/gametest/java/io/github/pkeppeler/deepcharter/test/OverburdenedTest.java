@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -285,6 +286,42 @@ public class OverburdenedTest {
             walker.leave();
             helper.succeed();
         });
+    }
+
+    /**
+     * Biofuel the Company hands over to a full pack lies on the ground (#2201): picking all of it up is not explained,
+     * and one more of the player's own is.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void fuelTheCompanyDroppedIsNotExplainedWhenPickedUp(GameTestHelper helper) {
+        MockPlayer walker = MockPlayers.join(helper, "burden-given");
+        ServerPlayer player = walker.player();
+        // Enough to slow the player: a lighter load is carried free and explained by nothing.
+        int given = 32;
+        OreEncumbrance.givenByTheCompany(player, new ItemStack(FuelRegistry.BIOFUEL, given));
+        player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, given));
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    requireFuelLines(helper, walker, 0);
+                    player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL));
+                })
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    requireFuelLines(helper, walker, 1);
+                    walker.leave();
+                })
+                .thenSucceed();
+    }
+
+    private static void requireFuelLines(GameTestHelper helper, MockPlayer walker, int wanted) {
+        long got = walker.chatMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents words
+                        && words.getKey().equals(FIRST_FUEL_KEY))
+                .count();
+        if (got != wanted) {
+            throw failure(helper, "wanted %s lines about the weight of fuel, got %s", wanted, got);
+        }
     }
 
     @GameTest(maxTicks = MAX_TICKS)

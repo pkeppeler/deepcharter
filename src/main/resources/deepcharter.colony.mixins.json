@@ -6,7 +6,8 @@
     "CompanyFurnaceBlocksMixin",
     "CompanyWorkstationBlocksMixin",
     "ComeBackMixin",
-    "FirstArrivalMixin"
+    "FirstArrivalMixin",
+    "TickClockAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
