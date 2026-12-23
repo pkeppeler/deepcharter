@@ -87,7 +87,7 @@ public class ColonyHatchScenario extends EvidenceScenario {
                 .getServer()
                 .computeOnServer(server -> TownLights.breaker(server).orElseThrow());
         Vec3 feet = new Vec3(breaker.getX() - ON_THE_ROAD + 0.5, breaker.getY(), breaker.getZ() - TO_ROAD_MIDDLE + 0.5);
-        Vec3 target = Vec3.atCenterOf(breaker.south(1)).add(0, 0.5, -1);
+        Vec3 target = Vec3.atCenterOf(breaker).add(0, 0.5, 0);
         singleplayer.getServer().runOnServer(server -> {
             player(server).setGameMode(GameType.CREATIVE);
             time(server, "midnight");

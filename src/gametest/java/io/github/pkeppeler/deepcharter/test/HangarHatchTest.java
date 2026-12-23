@@ -4,14 +4,13 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charte
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
@@ -81,7 +80,7 @@ public class HangarHatchTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theRoofHasAHatchAndTheBayKeepsItsPlacesRoundIt(GameTestHelper helper) {
         ServerLevel level = server(helper).overworld();
-        BlockPos anchor = anchor(helper);
+        BlockPos anchor = hangarAnchor(helper);
         FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
             for (int dx = -HATCH_HALF; dx <= HATCH_HALF; dx++) {
                 for (int dz = -HATCH_HALF; dz <= HATCH_HALF; dz++) {
@@ -172,11 +171,6 @@ public class HangarHatchTest {
         lower(helper, PodRegistry.TUG, PodRegistry.BADGER, "hatch-badger");
     }
 
-    private static BlockPos anchor(GameTestHelper helper) {
-        return Colony.anchor(server(helper), ColonyAnchor.HANGAR)
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
-    }
-
     /**
      * A pilot in a tower of {@code towerType} lowers a wreck of {@code wreckType} through the hatch. A Mole sets it
      * down, drives aside and lands beside it; a tug comes straight down and docks. Neither is hurt, the wreck rests on
@@ -185,7 +179,7 @@ public class HangarHatchTest {
     private static void lower(
             GameTestHelper helper, EntityType<PodEntity> towerType, EntityType<PodEntity> wreckType, String name) {
         ServerLevel level = server(helper).overworld();
-        BlockPos anchor = anchor(helper);
+        BlockPos anchor = hangarAnchor(helper);
         Vec3 floor = Vec3.atBottomCenterOf(anchor);
         boolean tug = towerType == PodRegistry.TUG;
         PodEntity[] pods = {null, null};
@@ -205,7 +199,6 @@ public class HangarHatchTest {
             }
         };
         FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
-            // The world's derelict Mole stays; what another test left in the bay goes.
             pods[0] = TestEntities.create(towerType, level);
             pods[0].setPos(floor.add(0, START_UP, 0));
             level.addFreshEntity(pods[0]);

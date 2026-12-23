@@ -36,11 +36,15 @@ public class GateBreakerTest {
     /** Eye height on foot and in a Mole's seat, blocks over the road. */
     private static final double[] EYES = {1.62, 2.4};
 
+    private static BlockPos breaker(GameTestHelper helper) {
+        return TownLights.breaker(server(helper))
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+    }
+
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theBreakerAndItsBoxShowFromTheRoadBeforeTheGate(GameTestHelper helper) {
         ServerLevel level = server(helper).overworld();
-        BlockPos breaker = TownLights.breaker(server(helper))
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos breaker = breaker(helper);
         BlockPos rack = TownLights.fuseRack(server(helper)).orElseThrow();
         int gate = breaker.getX() + 2;
         FarChunks.whenBlocksLoaded(
@@ -85,8 +89,7 @@ public class GateBreakerTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theWidestPodStillDrivesThroughTheGate(GameTestHelper helper) {
         ServerLevel level = server(helper).overworld();
-        BlockPos breaker = TownLights.breaker(server(helper))
-                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos breaker = breaker(helper);
         int gate = breaker.getX() + 2;
         double middle = breaker.getZ() - (ROAD_NEAR + ROAD_FAR) / 2.0 + 0.5;
         FarChunks.whenBlocksLoaded(

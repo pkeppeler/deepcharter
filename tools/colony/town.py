@@ -108,7 +108,6 @@ GATE_X = -38
 GATE_POSTS_Z = (WEST_ROAD_Z0 - 1, WEST_ROAD_Z1 + 1)
 GATE_HEIGHT = 5
 # Both face west, so whoever uses them looks east up the street, standing just outside the gate to do it.
-# Level with the gate's lamp post (streets), south of it, so that post stands behind them from every row of the road.
 BREAKER = (GATE_X - 2, 1, WEST_ROAD_Z1 + 2)
 FUSE_RACK = (GATE_X - 2, 1, WEST_ROAD_Z1 + 3)
 # The battery lamp over the breaker, one of the lamps the power does not switch.

@@ -643,9 +643,8 @@ class TownTest(unittest.TestCase):
         # retired, still switched in a colony that has it.
         self.assertEqual(self.cells[(x0, 1, z0 - 1)][0], "deepcharter:company_lamp", "no gate lamp north of the road")
         self.assertNotIn((x0, 1, z1 + 1), self.cells)
-        power = json.loads(LAYOUT.read_text())["power"]
-        self.assertEqual(power["retired_lights"], [{"at": [x0, 1, z1 + 1], "block": "deepcharter:company_lamp"}])
         layout = json.loads(LAYOUT.read_text())
+        self.assertEqual(layout["power"]["retired_lights"], [{"at": [x0, 1, z1 + 1], "block": "deepcharter:company_lamp"}])
         self.assertEqual(layout["roads"], town.ROADS)
 
     def test_the_dig_yard_is_bare_regolith_marked_by_a_hazard_band_beside_the_apron_and_the_road(self):
