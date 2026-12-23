@@ -125,6 +125,7 @@ public final class FuseFinds extends SavedData {
             case BRICKWORKS -> Optional.of(new Where.Dig(1, Zones.count(1) - 1));
             // The Upper Levels, the top of layer 2 (#2207).
             case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
+            case HOIST_HOUSE -> Optional.of(new Where.Crate(3));
         };
     }
 
@@ -186,8 +187,8 @@ public final class FuseFinds extends SavedData {
     }
 
     /**
-     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack and records that it has turned up.
-     * False, changing nothing, when the pack has no room.
+     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack and records that it has turned up,
+     * with its sound and lines: the one hand-over of every find. False, changing nothing, when the pack has no room.
      */
     public static boolean collect(ServerPlayer finder, Building building) {
         if (!finder.getInventory().add(new ItemStack(building.fuse()))) {

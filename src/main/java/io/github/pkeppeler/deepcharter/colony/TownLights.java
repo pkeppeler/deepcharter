@@ -148,7 +148,7 @@ public final class TownLights {
     }
 
     /** Where {@code building}'s breaker stands, or empty before the colony is built or where its layout names none. */
-    // test-seam: BuildingTest stands at it
+    // const-param: every building has a breaker; the objective line points at the Pay Office's so far
     public static Optional<BlockPos> breaker(MinecraftServer server, Building building) {
         return site(server, building).map(Site::breaker);
     }

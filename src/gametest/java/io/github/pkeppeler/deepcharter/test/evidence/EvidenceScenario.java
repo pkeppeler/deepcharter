@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
@@ -23,12 +25,17 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -192,6 +199,66 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         for (int i = 0; i < frames; i++) {
             context.waitTicks(1); // tick-wait: one frame a tick, the recording's frame rate
             frame(context);
+        }
+    }
+
+    /**
+     * Records {@code ticks} ticks at {@code framesPerTick} evenly spaced frames each, so three a tick are the frames a
+     * client at 60 a second draws. {@link #frame} cannot: a screenshot waits at least a tick for its image, so two
+     * calls are never frames of one tick. Here a tick's frames are drawn in one client task, and their images are
+     * written as they come back over the ticks that follow.
+     */
+    protected final void framesWithinTicks(ClientGameTestContext context, int ticks, int framesPerTick) {
+        requireDefaultWindow(context);
+        AtomicInteger pending = new AtomicInteger();
+        for (int tick = 0; tick < ticks; tick++) {
+            context.waitTick(); // tick-wait: the frames of each tick are drawn
+            int first = frame + 1;
+            frame += framesPerTick;
+            context.runOnClient(client -> {
+                for (int i = 0; i < framesPerTick; i++) {
+                    Path file = framesDir().resolve(String.format("frame-%04d.png", first + i));
+                    pending.incrementAndGet();
+                    draw(client, new PartialTick((i + 1) / (float) framesPerTick), image -> {
+                        try (image) {
+                            image.writeToFile(file);
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                        pending.decrementAndGet();
+                    });
+                }
+            });
+        }
+        ClientWait.until(context, "every frame written", _ -> pending.get() == 0);
+    }
+
+    /**
+     * Draws one frame without running a tick, as Fabric's screenshot does, and hands its image over when it is read.
+     */
+    private static void draw(Minecraft client, DeltaTracker time, Consumer<NativeImage> then) {
+        client.gameRenderer.update(time);
+        client.gameRenderer.extract(time, true);
+        client.gameRenderer.render();
+        RenderSystem.getDevice().createCommandEncoder().submit();
+        Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), then);
+    }
+
+    /** A clock held {@code partialTick} of the way through the tick just run. */
+    private record PartialTick(float partialTick) implements DeltaTracker {
+        @Override
+        public float getGameTimeDeltaTicks() {
+            return partialTick;
+        }
+
+        @Override
+        public float getGameTimeDeltaPartialTick(boolean ignoreFrozenGame) {
+            return partialTick;
+        }
+
+        @Override
+        public float getRealtimeDeltaTicks() {
+            return partialTick;
         }
     }
 
@@ -413,6 +480,14 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     }
 
     private static void shoot(ClientGameTestContext context, String fileName, Path dir) {
+        requireDefaultWindow(context);
+        context.takeScreenshot(TestScreenshotOptions.of(fileName)
+                .disableCounterPrefix()
+                .withSize(WIDTH, HEIGHT)
+                .withDestinationDir(dir));
+    }
+
+    private static void requireDefaultWindow(ClientGameTestContext context) {
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
         if (window[0] != WIDTH || window[1] != HEIGHT) {
@@ -422,10 +497,6 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
                     + " Launch the client at the default " + WIDTH + "x" + HEIGHT
                     + " window; HiDPI scaling or a resized window breaks evidence frames");
         }
-        context.takeScreenshot(TestScreenshotOptions.of(fileName)
-                .disableCounterPrefix()
-                .withSize(WIDTH, HEIGHT)
-                .withDestinationDir(dir));
     }
 
     private static void deleteTree(Path dir) throws IOException {

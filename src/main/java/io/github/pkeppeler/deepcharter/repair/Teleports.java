@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  * The emergency teleporters (SPEC section 11): the pod and everyone in it go to the colony, and the whole hold is left
  * behind as item entities where the pod was. Nothing mined teleports.
  */
-final class Teleports {
+public final class Teleports {
     /** How many random spots a scattering teleporter tries before it falls back to the exact column. */
     private static final int SCATTER_TRIES = 5;
 
@@ -81,17 +81,10 @@ final class Teleports {
         }
         Vec3 landing = spot.get();
         Vec3 departure = pod.position();
-        settle(to);
-        Entity arrived = pod.teleport(new TeleportTransition(
-                to, landing, Vec3.ZERO, pod.getYRot(), pod.getXRot(), TeleportTransition.DO_NOTHING));
+        Entity arrived = arrive(pod, to, landing).orElse(null);
         if (arrived == null) {
             return Consumables.refusal("teleport_blocked");
         }
-        // The look-up loaded the landing chunk with a ticket that lapses next tick, and the pilot's own tickets follow
-        // only once its client answers the teleport: hold the chunk until then, as a tow holds a towed pod's (#1353).
-        to.getChunkSource()
-                .addTicketWithRadius(RepairRegistry.TELEPORT_ARRIVAL, arrived.chunkPosition(), ARRIVAL_RADIUS);
-        arrived.getPassengersAndSelf().forEach(Entity::resetFallDistance);
         // The whole hold spills, not only the ore (SPEC section 11: you drop your cargo, and nothing mined teleports),
         // and the strongbox's locked slots with it, since they weigh as cargo (#1878). The saved hold travelled with
         // the pod (a crossing is a new entity), so it is the arriving pod's that empties. The fuel slot is fuel, not
@@ -103,10 +96,34 @@ final class Teleports {
                 from.addFreshEntity(new ItemEntity(from, departure.x, departure.y, departure.z, stack));
             }
         }
-        from.playSound(
-                null, departure.x, departure.y, departure.z, DeepSound.TERMINAL_TELEPORT.event(), SoundSource.PLAYERS);
-        to.playSound(null, landing.x, landing.y, landing.z, DeepSound.TERMINAL_TELEPORT.event(), SoundSource.PLAYERS);
+        sound(from, departure);
+        sound(to, landing);
         return Optional.empty();
+    }
+
+    /**
+     * Moves {@code entity}, with whoever rides it, to {@code landing} in {@code to}, whose chunks are loaded already,
+     * and holds the landing chunk until the riders' own tickets do (#1353, #1364). The teleporters and the pads go this
+     * way. Empty, changing nothing, when vanilla refuses the move.
+     */
+    public static Optional<Entity> arrive(Entity entity, ServerLevel to, Vec3 landing) {
+        settle(to);
+        Entity arrived = entity.teleport(new TeleportTransition(
+                to, landing, Vec3.ZERO, entity.getYRot(), entity.getXRot(), TeleportTransition.DO_NOTHING));
+        if (arrived == null) {
+            return Optional.empty();
+        }
+        // The look-up loaded the landing chunk with a ticket that lapses next tick, and the pilot's own tickets follow
+        // only once its client answers the teleport: hold the chunk until then, as a tow holds a towed pod's (#1353).
+        to.getChunkSource()
+                .addTicketWithRadius(RepairRegistry.TELEPORT_ARRIVAL, arrived.chunkPosition(), ARRIVAL_RADIUS);
+        arrived.getPassengersAndSelf().forEach(Entity::resetFallDistance);
+        return Optional.of(arrived);
+    }
+
+    /** The teleporters' sound at {@code at}, for everyone near it. */
+    public static void sound(ServerLevel level, Vec3 at) {
+        level.playSound(null, at.x, at.y, at.z, DeepSound.TERMINAL_TELEPORT.event(), SoundSource.PLAYERS);
     }
 
     /**

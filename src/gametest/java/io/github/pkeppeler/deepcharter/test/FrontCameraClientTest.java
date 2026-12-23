@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook.CameraLook;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ChatLines;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -79,6 +80,7 @@ public class FrontCameraClientTest implements FabricClientGameTest {
             try {
                 PodEntity pod = seatedPod(context, singleplayer);
                 expectNoCameraWithoutThePart(context);
+                ChatLines.clearTheJobOffer(context);
                 BufferedImage withoutCamera = shot(context, "front-camera-off");
                 ClientPacks.enable(context, TestPacks.COCKPIT_CAMERA);
                 try {

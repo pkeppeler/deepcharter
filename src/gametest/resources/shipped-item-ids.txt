@@ -213,6 +213,9 @@ deepcharter:pay_office_fuse
 deepcharter:personnel_office_fuse
 deepcharter:records_board
 deepcharter:shutter
+deepcharter:hoist_house
+deepcharter:hoist_house_fuse
+deepcharter:pad_plate
 deepcharter:part_map_memory
 deepcharter:part_map_above
 deepcharter:part_map_outlines

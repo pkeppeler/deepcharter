@@ -33,6 +33,11 @@ public final class PodMotion {
     private static final float FAN_DEGREES = 24f;
     private static final float THRUST_PER_TICK = 0.1f;
     private static final float WALK_PER_TICK = 0.2f;
+    /**
+     * How fast the hull's shake fades in as the drill bites and out as it stops, a share of the whole a tick: a bore
+     * stops for the drop after each slab, and a shake cut off mid-swing snaps the hull back (#2257).
+     */
+    private static final float SHAKE_PER_TICK = 0.1f;
     /** Blocks per tick below which the pod counts as standing still. */
     private static final double STILL = 0.01;
     /** Blocks per tick past which a move is a teleport (a breach crossing, a command), not driving: five times a pod's speed. */
@@ -57,6 +62,7 @@ public final class PodMotion {
     private float thrust;
     private float travel;
     private float walk;
+    private float shake;
 
     /**
      * Advances to the state's frame and writes the pose into it. {@code mountRestPitch} is the drill mount's idle angle
@@ -124,6 +130,9 @@ public final class PodMotion {
         }
         thrust = Mth.approach(thrust, pod.flying() ? 1f : 0f, THRUST_PER_TICK * step);
         walk = Mth.approach(walk, moving ? 1f : 0f, WALK_PER_TICK * step);
+        // A pod first seen drilling is already shaking, as one first seen in the air has its rotor out.
+        float shakeTarget = drilling ? 1f : 0f;
+        shake = firstFrame ? shakeTarget : Mth.approach(shake, shakeTarget, SHAKE_PER_TICK * step);
 
         state.heading = heading;
         state.mountPitch = mountPitch;
@@ -134,6 +143,7 @@ public final class PodMotion {
         state.thrust = thrust;
         state.travel = travel;
         state.walk = walk;
+        state.shake = shake;
         state.flying = pod.flying();
         state.drilling = drilling;
         state.lit = powered;

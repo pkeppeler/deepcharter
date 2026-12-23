@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -24,7 +25,9 @@ public enum Building implements StringRepresentable {
      */
     BRICKWORKS("brickworks", 100, true),
     /** Posts the repeatable work orders, and holds the records board (#2207). */
-    PERSONNEL_OFFICE("personnel_office", 100, true);
+    PERSONNEL_OFFICE("personnel_office", 100, true),
+    /** The Hoist House, which runs the colony end of the pads (#2208). */
+    HOIST_HOUSE("hoist_house", 1000, false);
 
     private final String id;
     private final long fusePrice;
@@ -95,6 +98,7 @@ public enum Building implements StringRepresentable {
             case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
             case BRICKWORKS -> Optional.empty();
             case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
+            case HOIST_HOUSE -> Optional.of(PadRegistry.HOIST_HOUSE);
         };
     }
 
