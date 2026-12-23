@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,9 @@ import org.jspecify.annotations.Nullable;
  * once. A wide scan reads a hundred thousand blocks out of a dozen chunks. Make one for a tick and let it go.
  */
 final class LoadedChunks implements BlockGetter {
+    /** Past the walls of the widest bore from its middle. */
+    private static final int SHAFT_REACH = 4;
+
     private final ServerLevel level;
     private final Long2ObjectOpenHashMap<Optional<LevelChunk>> chunks = new Long2ObjectOpenHashMap<>();
     private long lastKey = ChunkPos.INVALID_CHUNK_POS;
@@ -48,6 +52,25 @@ final class LoadedChunks implements BlockGetter {
     /** Whether {@code pos} can be read: in a loaded chunk, and inside the world. */
     boolean knows(BlockPos pos) {
         return !level.isOutsideBuildHeight(pos) && chunk(pos.getX(), pos.getZ()).isPresent();
+    }
+
+    /**
+     * Whether {@code pos} lies in the open air over the ground: nothing is above it, nor above the blocks {@value
+     * #SHAFT_REACH} off to any side. The sides tell a shaft, which has no roof either, from the air over a field.
+     */
+    boolean isSky(BlockPos pos) {
+        for (int x = -SHAFT_REACH; x <= SHAFT_REACH; x += SHAFT_REACH) {
+            for (int z = -SHAFT_REACH; z <= SHAFT_REACH; z += SHAFT_REACH) {
+                Optional<LevelChunk> chunk = chunk(pos.getX() + x, pos.getZ() + z);
+                if (chunk.isPresent()
+                        && pos.getY()
+                                < chunk.get()
+                                        .getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() + x, pos.getZ() + z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Override

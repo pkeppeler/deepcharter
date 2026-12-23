@@ -5,6 +5,8 @@ public final class Explored {
     private Explored() {}
 
     public static void init() {
+        ExploredViewPayload.register();
+        ExploredCubesPayload.register();
         ExploredMaps.init();
         ExploredRecorder.init();
     }

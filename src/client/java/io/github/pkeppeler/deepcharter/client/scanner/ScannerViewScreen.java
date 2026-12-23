@@ -9,9 +9,11 @@ import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -433,7 +435,11 @@ public final class ScannerViewScreen extends Screen {
 
     /** Opens the view over the game, when there is a scan to show. */
     static void open(Minecraft client) {
-        if (ScannerHud.slice() != null) {
+        if (client.player != null
+                && client.player.getVehicle() instanceof PodEntity pod
+                && MapFeatures.of(pod).memory()) {
+            client.gui.setScreen(new ExploredViewScreen(pod.blockPosition(), MapFeatures.of(pod)));
+        } else if (ScannerHud.slice() != null) {
             client.gui.setScreen(new ScannerViewScreen());
         }
     }

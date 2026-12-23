@@ -4,15 +4,19 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -38,6 +42,12 @@ public final class ExploredMap {
     /** The most cubes packed in one tick, so that leaving a wide scan behind costs no tick much. */
     private static final int PACKED_A_TICK = 4;
 
+    /** The most packed bytes in one payload to the client. */
+    private static final int SENT_BYTES = 128 * 1024;
+
+    /** The most unpacked cubes in one: those round the player, and packing one is the work of sending it. */
+    private static final int SENT_PACKED = 12;
+
     private final ReadingTable table;
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<ExploredSection>> levels = new HashMap<>();
     private final int maxBytes;
@@ -49,6 +59,9 @@ public final class ExploredMap {
 
     /** The cubes that differ from what was last taken for the file. */
     private final Set<At> changed = new HashSet<>();
+
+    /** The cubes the player's client lacks or holds an older form of; null until it first asks for the map. */
+    private @Nullable Set<At> unsent;
 
     /** The cube last written, as a scan writes a run of blocks to each. */
     private @Nullable At lastAt;
@@ -69,7 +82,6 @@ public final class ExploredMap {
     }
 
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */
-    // test-seam: the part of #2264 that sends the map to the screen reads it, and drops this marker
     public Optional<Reading> at(ResourceKey<Level> level, BlockPos pos) {
         Long2ObjectOpenHashMap<ExploredSection> sections = levels.get(level);
         ExploredSection section = sections == null ? null : sections.get(SectionPos.asLong(pos));
@@ -83,9 +95,16 @@ public final class ExploredMap {
 
     /**
      * Remembers what {@code slice} shows. A block of a chunk that is not loaded reads as air on a scan, so it is left
-     * out, and so is one outside the world and one in {@code echoes}, where a Tally reads as an ore that is not there.
+     * out, and so is one outside the world, one of the open air over the ground ({@code sky}), and one in {@code
+     * echoes}, where a Tally reads as an ore that is not there.
      */
-    void remember(LoadedChunks blocks, ScanSlice slice, Set<BlockPos> echoes, boolean findPerk, long gameTime) {
+    void remember(
+            LoadedChunks blocks,
+            ScanSlice slice,
+            Set<BlockPos> echoes,
+            boolean findPerk,
+            Predicate<BlockPos> sky,
+            long gameTime) {
         ResourceKey<Level> level = blocks.level().dimension();
         ScanArea area = slice.area();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -99,6 +118,9 @@ public final class ExploredMap {
                 ExploredSection section = section(level, pos, gameTime);
                 int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
                 int before = section.get(index);
+                if (before == ReadingTable.UNKNOWN && seen.equals(Reading.OPEN) && sky.test(pos)) {
+                    continue;
+                }
                 put(
                         section,
                         index,
@@ -129,8 +151,26 @@ public final class ExploredMap {
         int number = table.number(reading);
         if (section.get(index) != number) {
             section.set(index, number);
-            changed.add(Objects.requireNonNull(lastAt, "section() sets it"));
+            At at = Objects.requireNonNull(lastAt, "section() sets it");
+            changed.add(at);
+            if (unsent != null) {
+                unsent.add(at);
+            }
         }
+    }
+
+    /**
+     * Remembers {@code seen} at {@code pos}, where the player's own eyes rest: they tell no more apart than a tier 1
+     * scanner does, so what a better one told apart stays.
+     */
+    void see(ResourceKey<Level> level, BlockPos pos, Reading seen, long gameTime) {
+        ExploredSection section = section(level, pos, gameTime);
+        int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
+        int before = section.get(index);
+        put(
+                section,
+                index,
+                before == ReadingTable.UNKNOWN ? seen : table.reading(before).after(seen, 1, false));
     }
 
     /** The cube at {@code pos}, unpacked, made when there is none. */
@@ -214,6 +254,71 @@ public final class ExploredMap {
             sectionsOf(old.at().level()).remove(old.at().section());
             changed.add(old.at());
         }
+    }
+
+    /**
+     * Starts to keep count of what the player's client lacks, all of it at first, the nearest to {@code from} first.
+     * Later calls do nothing: the client keeps what it has until it disconnects.
+     */
+    void startSending(ResourceKey<Level> level, BlockPos from) {
+        if (unsent != null) {
+            return;
+        }
+        long[] keys = sectionsOf(level).keySet().toLongArray();
+        // The distance in cubes over the place in the list, so one plain sort orders the places by distance.
+        long[] order = new long[keys.length];
+        SectionPos middle = SectionPos.of(from);
+        for (int i = 0; i < keys.length; i++) {
+            long distance = (long) Math.abs(SectionPos.x(keys[i]) - middle.x())
+                    + Math.abs(SectionPos.y(keys[i]) - middle.y())
+                    + Math.abs(SectionPos.z(keys[i]) - middle.z());
+            order[i] = distance << Integer.SIZE | i;
+        }
+        Arrays.sort(order);
+        Set<At> all = new LinkedHashSet<>();
+        for (long next : order) {
+            all.add(new At(level, keys[(int) next]));
+        }
+        levels.forEach((other, sections) -> {
+            if (other != level) {
+                sections.keySet().forEach((long key) -> all.add(new At(other, key)));
+            }
+        });
+        unsent = all;
+    }
+
+    /** A packed cube on its way to the client. */
+    record Cube(long section, Supplier<byte[]> packed) {}
+
+    /** The next cubes of {@code level} that the client lacks, as many as one payload takes. */
+    List<Cube> takeUnsent(ResourceKey<Level> level) {
+        List<Cube> cubes = new ArrayList<>();
+        if (unsent == null) {
+            return cubes;
+        }
+        int bytes = 0;
+        int packed = 0;
+        Iterator<At> next = unsent.iterator();
+        while (next.hasNext() && bytes < SENT_BYTES && packed < SENT_PACKED) {
+            At at = next.next();
+            if (at.level() != level) {
+                continue;
+            }
+            next.remove();
+            ExploredSection section = sectionsOf(level).get(at.section());
+            if (section != null) {
+                packed += section.isOpen() ? 1 : 0;
+                byte[] now = section.packedNow();
+                bytes += now.length;
+                cubes.add(new Cube(at.section(), () -> now));
+            }
+        }
+        return cubes;
+    }
+
+    /** The readings from number {@code from} on, which a client needs before the cubes that use them. */
+    List<Reading> readingsFrom(int from) {
+        return table.inOrder().subList(from - 1, table.size());
     }
 
     /** How many cubes the map holds. */

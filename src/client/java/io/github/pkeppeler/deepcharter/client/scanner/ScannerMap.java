@@ -29,6 +29,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -224,6 +225,44 @@ final class ScannerMap {
             }
         }
         texture.upload();
+    }
+
+    /**
+     * A cell of the explored map (#2264) as this map draws one, {@code pixels} square, but for its rock grain: the
+     * block's texture at the tint of the height {@code y}, or a flat mark where a cell is too small for a texture.
+     */
+    static int[] drawn(ScannerLook look, Cell found, BlockState state, int y, int pixels) {
+        BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+        if (models != tilesFrom) {
+            TILES.clear();
+            tilesFrom = models;
+        }
+        boolean small = pixels < look.oreMarkBelowPixels();
+        int[] cell = new int[pixels * pixels];
+        Optional<Integer> flat = !small
+                ? Optional.empty()
+                : switch (found) {
+                    case Cell.Ore ore -> Optional.of(oreMark(look, ore));
+                    case Cell.FindGlint glint -> Optional.of(glintColor(look, glint));
+                    case Cell.Find find -> Optional.of(findMark(look, find));
+                    case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _ -> Optional.empty();
+                };
+        Optional<int[]> tile = flat.isPresent()
+                ? Optional.empty()
+                : tile(
+                        ScannerSprites.of(found, state),
+                        pixels,
+                        look.airColor(),
+                        ScannerTint.quantise(RockTint.of(state, y)));
+        int colour = OPAQUE | flat.orElseGet(() -> flatColour(look, found));
+        int outline = pixels >= look.oreOutlineMinPixels() ? outline(look, found) : 0;
+        for (int i = 0; i < cell.length; i++) {
+            int argb = tile.isPresent() ? over(overlay(look, found, small), tile.get()[i]) : colour;
+            int x = i % pixels;
+            boolean edge = x == 0 || x == pixels - 1 || i < pixels || i >= cell.length - pixels;
+            cell[i] = edge ? over(outline, argb) : argb;
+        }
+        return cell;
     }
 
     private static void fillTile(NativeImage image, int x, int y, int pixels, int argb) {

@@ -9,19 +9,20 @@ Issue [#2264](https://github.com/pkeppeler/deepcharter/issues/2264). The large s
 ## Decision
 
 - **One record for each block, by its place in the world.** A map holds a `Reading` (a kind, such as rock, ore or lava, and the block state as it was drawn) for each block seen, in cubes of 16. No picture of a slice is kept, so any plane at any depth can be read from it. A block that is not in the map is unknown.
-- **Three things fill it, all on the server** (`ExploredRecorder`): the scan of the pod the player rides, the blocks they or their pod stand in, and the blocks they dig by hand. Every crew member keeps the scan in their own map. It counts on the surface and in the layers. A spectator remembers nothing; a creative player does, because their scanner works.
+- **Four things fill it, all on the server** (`ExploredRecorder`): the scan of the pod the player rides, the blocks they or their pod stand in, the blocks they dig by hand, and the surfaces of open space they can see. It does not depend on what is fitted, so an add-on bought later shows what was explored before it. Every crew member keeps the scan in their own map. It counts on the surface and in the layers. A spectator remembers nothing; a creative player does, because their scanner works.
 - **It holds what the scanner showed, never the block behind it.** A reading is made from the scan's own cells, at the tier fitted: gas a tier cannot tell is stone, a hidden find is its host rock, lava a tier cannot tell is open space. Ground in an unloaded chunk and the echo of a Tally are left out. Nothing looks up a remembered block again, so ore a crewmate mined stays until the player's scanner shows that place.
+- **Sight is rays from the eyes** (`ExploredSight`): 64 a tick, up to 48 blocks, spread over the whole sphere. Each goes from block face to block face and stops at the first block that cannot be seen past, so it cannot slip past the corner of a wall. A surface in the dark is not seen: the open block before it needs light. The open air over the ground is left out.
 - **A lesser scanner corrects a memory but does not erase it.** When it shows just what it would show of the remembered block, the memory stays; anything else replaces it. The rule reads the two readings alone, so it cannot tell a player more than the scan does.
 - **Each player has a file,** `<world>/deepcharter/explored/<uuid>.dat`, with a version. It is keyed by player and not by entity, so a death, another pod or another level does not touch it. A file this build cannot read is kept as it is, logged, and nothing new is recorded for that player.
 - **Reading and writing have a thread of their own.** A map is read when its player joins. What changed is written with the world's save, when the player leaves and when the server stops. The server thread hands over only the cubes that changed. A crash loses what the world itself loses: the time since the last save.
 - **A map holds at most 32 MB in memory;** past that the cubes seen longest ago go.
 
-## What is sent (decided here, built with the screen)
+## What is sent
 
-- Nothing is sent until the view is open.
-- The client says which plane it shows, at which depth or offset, and between which edges. The server sends the cubes that plane crosses, nearest the middle first, at most 32 KB a tick for each player.
-- The server notes which cubes it has sent to a client in this session, and the client keeps them until it disconnects. A second opening, a pan back or another plane through the same ground sends only what is new or has changed.
-- A cube goes as the readings above. The client is never told that there is more to find: a cube with nothing seen in it is not mentioned.
+- Nothing is sent until the map is open, and nothing to a pod that does not show it (`MapFeatures`).
+- **The player's whole map goes once in a session**, the cubes nearest the pod first, at most 128 KB every 4 ticks. The client keeps it until it disconnects. A second opening sends only what is new or has changed.
+- It is the whole map because three views at once, the outlines beside a cut and "all depths" from above between them need nearly all of it, and a later 3D view needs the rest.
+- A cube goes as the readings above. A cube with nothing seen in it is never mentioned.
 
 ## The numbers
 
@@ -45,7 +46,9 @@ A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of 
 
 - **The server thread.** A tier 1 pod on the move is scanned every 5 ticks, and a wider scan when the pod has crossed an eighth of its width, turned, or a second has passed. At tier 5 that is about 0.2 ms a tick on a straight run, in single steps of 4 to 5 ms. A pod driven at a slant leaves its plane every few blocks and is scanned up to every 5 ticks, about 1 ms a tick at tier 5. The single steps are the largest cost here. Tiers 4 and 5 wait for a pod that is not in the game yet.
 - **The save.** Copying all 71,040 cubes on the server thread took 12 to 26 ms, which is why it hands over only the changed ones: the 740 of a tier 5 descent took under 2 ms.
-- **The wire.** The plane of that descent is 77 KB, three ticks at the limit. At the limit a megabyte takes under two seconds.
+- **The wire.** The high case takes about 14 seconds at the limit, once a session, with the ground round the pod there at once. That descent is 77 KB, one payload.
+- **Sight.** About 0.2 ms a tick for each player on the move in the open, where rays run longest. A player who stays put is done after 64 ticks.
+- **What sight adds to the size is not in the model above.** The model counts scans alone.
 
 ## Considered options
 
@@ -53,6 +56,7 @@ A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of 
 - **An attachment on the player.** Rejected: the player's save is written whole on the server thread at every autosave, and an attachment is synced whole.
 - **Keep it on the client, as JourneyMap does.** It costs the server nothing. Rejected: it is lost with the computer, and a client cannot tell one world at an address from the next.
 - **Region files, as the world has.** They would keep far cubes off the heap. Rejected for now: at 16.5 MB for the high case the gain is small, and every read would be a wait. The cubes are packed already, so a later version can move to them.
+- **Send only the cubes a view crosses.** It was the first plan here. Rejected: see "What is sent".
 - **Drop nothing when the map is full.** Rejected: something must bound it. The limit is about twice the high case.
 
 ## Consequences

@@ -34,5 +34,15 @@
   "screen.deepcharter.scanner_view.title": "Scanner full view",
   "screen.deepcharter.scanner_view.up": "%s M up",
   "screen.deepcharter.scanner_view.where": "%s, %s",
-  "screen.deepcharter.scanner_view.zoom": "Zoom: %s PX a block"
+  "screen.deepcharter.scanner_view.zoom": "Zoom: %s PX a block",
+  "screen.deepcharter.explored.title": "Explored map",
+  "screen.deepcharter.explored.west_east": "WEST TO EAST · Z %s",
+  "screen.deepcharter.explored.north_south": "NORTH TO SOUTH · X %s",
+  "screen.deepcharter.explored.above_all": "FROM ABOVE · all depths",
+  "screen.deepcharter.explored.above_level": "FROM ABOVE · level at %s M",
+  "screen.deepcharter.explored.front": "%s M FRONT",
+  "screen.deepcharter.explored.back": "%s M BACK",
+  "screen.deepcharter.explored.zoom_in": "%s PX a block",
+  "screen.deepcharter.explored.zoom_out": "%s blocks a PX",
+  "screen.deepcharter.explored.hint": "1 2 3 views · L levels · C pod · Shift+wheel cuts"
 }

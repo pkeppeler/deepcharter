@@ -1,0 +1,358 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Evidence scenario "explored-map" for #2264: a pod is led along a route on a real seed (three shafts, side tunnels, a
+ * natural cave and the crossing into layer 2), the map records it in play, and each view of it is shot. The pod is
+ * placed a step at a time and its bore cleared round it, as digging the route would take an hour.
+ */
+public class ExploredMapScenario extends EvidenceScenario {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ExploredMapScenario.class);
+    private static final String SEED = "deepcharter-design-tour";
+    /** The first shaft, away from the colony. */
+    private static final int X = 400;
+
+    private static final int Z = 400;
+    /** The second shaft: to the east, and this far north of the first. */
+    private static final int EAST = 45;
+
+    private static final int NORTH = 24;
+    /** The third, to the west in the first one's plane. */
+    private static final int WEST = 60;
+
+    private static final double BLOCKS_A_TICK = 1.5;
+    private static final int MAX_TICKS = 6000;
+    /** The stop at each place: the pod moves eight times as fast as a real one, so it stops for the pilot to look. */
+    private static final int LOOK_ROUND_TICKS = 45;
+
+    private static final int PAN_FRAMES = 90;
+    /** Half the side of the cube a cave is looked for in, round a place on the route. */
+    private static final int CAVE_SEARCH = 40;
+
+    /** Moves the pod to a place, by the bore it clears. */
+    private record Leg(int x, int y, int z, int tier) {}
+
+    /** The pod on its way; the server's tick moves it. */
+    private static final class Tour {
+        private final List<Leg> legs;
+        private final PodEntity pod;
+        private final ServerPlayer player;
+        private int next;
+        private int tier;
+        private int waiting;
+
+        Tour(List<Leg> legs, PodEntity pod, ServerPlayer player) {
+            this.legs = legs;
+            this.pod = pod;
+            this.player = player;
+        }
+
+        boolean done() {
+            return next >= legs.size();
+        }
+
+        void tick() {
+            if (done()) {
+                return;
+            }
+            if (waiting > 0) {
+                waiting--;
+                hold();
+                return;
+            }
+            Leg leg = legs.get(next);
+            if (tier != leg.tier()) {
+                tier = leg.tier();
+                ScannerPods.fit(player.level().getServer(), player, pod, tier);
+            }
+            Vec3 to = new Vec3(leg.x() + 0.5, leg.y(), leg.z() + 0.5).subtract(pod.position());
+            if (to.length() < 0.01) {
+                next++;
+                waiting = LOOK_ROUND_TICKS;
+                return;
+            }
+            if (Math.abs(to.x) + Math.abs(to.z) > 0.5) {
+                pod.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
+            }
+            Vec3 at = pod.position()
+                    .add(to.length() <= BLOCKS_A_TICK ? to : to.normalize().scale(BLOCKS_A_TICK));
+            bore(BlockPos.containing(at));
+            pod.setPos(at);
+            hold();
+        }
+
+        private void hold() {
+            pod.setDeltaMovement(Vec3.ZERO);
+            pod.setFuel(100f);
+            pod.setHull(100f);
+        }
+
+        private void bore(BlockPos feet) {
+            int side = pod.chassis().boreWidth() / 2;
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    feet.offset(-side, -1, -side),
+                    feet.offset(side, pod.chassis().boreHeight(), side))) {
+                player.level()
+                        .setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+    }
+
+    private final AtomicReference<Optional<Tour>> touring = new AtomicReference<>(Optional.empty());
+
+    @Override
+    protected String name() {
+        return "explored-map";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        System.setProperty(MapFeatures.TRIAL_PROPERTY, "true");
+        ServerTickEvents.END_SERVER_TICK.register(server -> touring.get().ifPresent(Tour::tick));
+        try (TestSingleplayerContext singleplayer = context.worldBuilder()
+                .setUseConsistentSettings(false)
+                .adjustSettings(state -> state.setSeed(SEED))
+                .create()) {
+            awaitWorld(context);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.CREATIVE);
+                player.teleportTo(server.overworld(), X + 0.5, SKY_SLAB_Y, Z + 0.5, Set.of(), 0f, 0f, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            int ground = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> board(
+                            server.overworld(),
+                            server.getPlayerList().getPlayers().getFirst()));
+            // The first shaft, with a side tunnel each way, into layer 2.
+            go(
+                    context,
+                    singleplayer,
+                    List.of(
+                            new Leg(X, ground, Z, 1),
+                            new Leg(X, -30, Z, 1),
+                            new Leg(X + 30, -30, Z, 1),
+                            new Leg(X, -30, Z, 1),
+                            new Leg(X, -110, Z, 1),
+                            new Leg(X - 35, -110, Z, 1),
+                            new Leg(X, -110, Z, 1),
+                            new Leg(X, -180, Z, 2)));
+            BlockPos cave = singleplayer.getServer().computeOnServer(server -> cave(server.overworld()));
+            LOGGER.info("explored-map: the cave is at {}", cave);
+            go(
+                    context,
+                    singleplayer,
+                    List.of(
+                            new Leg(X, cave.getY(), Z, 2),
+                            new Leg(cave.getX(), cave.getY(), Z, 2),
+                            new Leg(cave.getX(), cave.getY(), cave.getZ(), 2)));
+            context.waitTicks(100);
+            go(
+                    context,
+                    singleplayer,
+                    List.of(
+                            new Leg(cave.getX(), cave.getY(), Z, 2),
+                            new Leg(X, cave.getY(), Z, 2),
+                            new Leg(X, -330, Z, 2),
+                            new Leg(X, -330, Z + 28, 2),
+                            new Leg(X, -330, Z, 2),
+                            new Leg(X, ground, Z, 2),
+                            // The second, to the side and further back.
+                            new Leg(X + EAST, ground, Z, 2),
+                            new Leg(X + EAST, ground, Z - NORTH, 2),
+                            new Leg(X + EAST, -190, Z - NORTH, 2),
+                            new Leg(X + EAST + 30, -190, Z - NORTH, 2),
+                            new Leg(X + EAST, -190, Z - NORTH, 2),
+                            new Leg(X + EAST, ground, Z - NORTH, 2),
+                            // The third, to the west.
+                            new Leg(X - WEST, ground, Z, 2),
+                            new Leg(X - WEST, -140, Z, 2),
+                            new Leg(X - WEST, -140, Z - 40, 2),
+                            new Leg(X - WEST, -140, Z, 2),
+                            new Leg(X - WEST, ground, Z, 2),
+                            new Leg(X, ground, Z, 2),
+                            new Leg(X, -110, Z, 2)));
+            context.waitTicks(20);
+            pictures(context, cave);
+        } finally {
+            touring.set(Optional.empty());
+            System.clearProperty(MapFeatures.TRIAL_PROPERTY);
+        }
+    }
+
+    private static int board(ServerLevel level, ServerPlayer player) {
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, X, Z) + 1;
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setPos(X + 0.5, ground, Z + 0.5);
+        pod.setFuel(100f);
+        pod.setNoGravity(true);
+        level.addFreshEntity(pod); // arrived-ok: the caller waited for the player to arrive
+        ScannerPods.fit(level.getServer(), player, pod, 1);
+        ScannerPods.fit(level.getServer(), player, pod, ComponentTrack.LIGHTS, 1);
+        if (!player.startRiding(pod)) {
+            throw new AssertionError("the player could not mount the pod");
+        }
+        return ground;
+    }
+
+    private void go(ClientGameTestContext context, TestSingleplayerContext singleplayer, List<Leg> legs) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            if (!(player.getVehicle() instanceof PodEntity pod)) {
+                throw new AssertionError("the player left the pod");
+            }
+            touring.set(Optional.of(new Tour(legs, pod, player)));
+        });
+        for (int ticks = 0; ticks < MAX_TICKS; ticks += 10) {
+            context.waitTicks(10);
+            if (touring.get().filter(Tour::done).isPresent()) {
+                return;
+            }
+        }
+        throw new AssertionError("the tour did not end within " + MAX_TICKS + " ticks");
+    }
+
+    /** The middle of the roomiest natural hollow near the first shaft's foot in layer 1. */
+    private static BlockPos cave(ServerLevel level) {
+        BlockPos best = BlockPos.ZERO;
+        int most = 0;
+        for (int x = X - CAVE_SEARCH; x <= X + CAVE_SEARCH; x += 4) {
+            for (int z = Z - CAVE_SEARCH; z <= Z + CAVE_SEARCH; z += 4) {
+                for (int y = -235; y <= -150; y += 4) {
+                    int open = 0;
+                    for (BlockPos pos : BlockPos.betweenClosed(x - 4, y - 3, z - 4, x + 4, y + 3, z + 4)) {
+                        open += level.getBlockState(pos).isAir() ? 1 : 0;
+                    }
+                    boolean byShaft = Math.abs(x - X) < 10 && Math.abs(z - Z) < 10;
+                    if (open > most && !byShaft) {
+                        most = open;
+                        best = new BlockPos(x, y, z);
+                    }
+                }
+            }
+        }
+        if (most == 0) {
+            throw new AssertionError("no cave near the first shaft");
+        }
+        return best;
+    }
+
+    private void pictures(ClientGameTestContext context, BlockPos cave) {
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(5);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the explored map open", client -> client.gui.screen() instanceof ExploredViewScreen);
+        shot(context, "1-as-it-opens", 100, screen -> {});
+        BlockPos middle = new BlockPos(X, -110, Z);
+        shot(context, "2-west-east", 5, screen -> {
+            screen.moveTo(middle);
+            screen.zoomTo(4);
+        });
+        shot(context, "3-west-east-close", 5, screen -> {
+            screen.look(X + 10, -40, Z);
+            screen.zoomTo(8);
+        });
+        shot(context, "2b-west-east-space-over-ore", 5, screen -> {
+            screen.moveTo(middle);
+            screen.zoomTo(4);
+            screen.showOreFirst(false);
+        });
+        shot(context, "4-north-south", 5, screen -> {
+            screen.moveTo(middle);
+            screen.enlarge(2);
+            screen.showOreFirst(true);
+            screen.zoomTo(4);
+        });
+        shot(context, "5-cave", 5, screen -> {
+            screen.moveTo(cave);
+            screen.enlarge(1);
+            screen.zoomTo(7);
+        });
+        shot(context, "6-layer-crossing", 5, screen -> {
+            screen.moveTo(new BlockPos(X, -256, Z));
+            screen.zoomTo(6);
+        });
+        shot(context, "7-above-all-depths", 5, screen -> {
+            screen.moveTo(middle);
+            screen.enlarge(3);
+            screen.zoomTo(6);
+        });
+        shot(context, "8-above-this-level", 5, screen -> {
+            screen.moveTo(new BlockPos(X, -109, Z));
+            screen.showAllDepths(false);
+        });
+        shot(context, "9-above-cave-level", 5, screen -> screen.moveTo(cave));
+        shot(context, "10-half", 5, screen -> {
+            screen.showAllDepths(true);
+            screen.enlarge(1);
+            screen.moveTo(middle);
+            screen.zoomTo(2);
+        });
+        shot(context, "11-farthest", 5, screen -> screen.zoomTo(0));
+        context.getInput().resizeWindow(640, 480);
+        shot(context, "12-small-window", 5, screen -> screen.zoomTo(4));
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(5);
+        // The recording: the first shaft from the surface down to its foot in layer 2.
+        for (int i = 0; i <= PAN_FRAMES; i++) {
+            double y = 60 - (60 + 330) * (double) i / PAN_FRAMES;
+            context.runOnClient(client -> screen(client.gui.screen()).look(X + 0.5, y, Z + 0.5));
+            context.waitTick();
+            frame(context);
+        }
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the explored map closed", client -> client.gui.screen() == null);
+    }
+
+    private void shot(ClientGameTestContext context, String name, int ticks, Consumer<ExploredViewScreen> change) {
+        context.runOnClient(client -> change.accept(screen(client.gui.screen())));
+        context.waitTicks(ticks);
+        LOGGER.info(
+                "explored-map: {}: {}",
+                name,
+                context.computeOnClient(client -> screen(client.gui.screen()).state()));
+        // Larger than an evidence frame: the user judges the map at the size it is played at.
+        int[] window = context.computeOnClient(client ->
+                new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
+        context.takeScreenshot(
+                TestScreenshotOptions.of(name).withSize(window[0], window[1]).withDestinationDir(screenshotsDir()));
+    }
+
+    private static ExploredViewScreen screen(@Nullable Screen screen) {
+        if (screen instanceof ExploredViewScreen explored) {
+            return explored;
+        }
+        throw new AssertionError("the explored map is not open: " + screen);
+    }
+}

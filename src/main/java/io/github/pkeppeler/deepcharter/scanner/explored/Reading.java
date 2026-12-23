@@ -5,10 +5,16 @@ import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,6 +32,30 @@ public record Reading(Kind kind, BlockState state) {
     public static final Reading OPEN = new Reading(Kind.OPEN, AIR);
 
     static final Reading LAVA = new Reading(Kind.LAVA, AIR);
+
+    /** On the wire, by the game's own numbers for block states: both sides run the same blocks. */
+    static final StreamCodec<ByteBuf, Reading> STREAM = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.map(
+                    id -> Kind.byId(id).orElseThrow(() -> new DecoderException("no reading has the kind " + id)),
+                    Kind::id),
+            Reading::kind,
+            ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY),
+            Reading::state,
+            Reading::new);
+
+    /** What a player sees at a block with their own eyes: gas looks like stone, and a find like what it is. */
+    static Reading byEye(BlockState state) {
+        if (state.getFluidState().is(FluidTags.LAVA)) {
+            return LAVA;
+        }
+        if (isOpen(state)) {
+            return OPEN;
+        }
+        if (state.is(ScanSlice.ORES)) {
+            return new Reading(Kind.ORE, state);
+        }
+        return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : rock(state);
+    }
 
     /** What a block read as. The ids are saved: never change or reuse one. */
     public enum Kind {

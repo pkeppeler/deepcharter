@@ -179,6 +179,31 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
+    /** Eyes see the surfaces in the open round them: not what is walled in, and the sky is no explored space. */
+    @GameTest
+    public void eyesSeeSurfacesAndNothingBehindThem(GameTestHelper helper) {
+        BlockPos seen = new BlockPos(4, 2, 1);
+        BlockPos hidden = new BlockPos(3, 3, 5);
+        helper.setBlock(seen, Blocks.GOLD_ORE);
+        for (Direction side : Direction.values()) {
+            helper.setBlock(hidden.relative(side), Blocks.STONE);
+        }
+        helper.setBlock(hidden, Blocks.DIAMOND_ORE);
+        MockPlayer mock = MockPlayers.join(helper, "Looker");
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        map.look(mock.player(), 64);
+        expectKind(helper, map, helper.absolutePos(seen), Kind.ORE, "ore in the open");
+        expectKind(helper, map, helper.absolutePos(hidden.north()), Kind.ROCK, "the near side of the wall");
+        expect(
+                helper,
+                map.at(helper.absolutePos(hidden)).isEmpty(),
+                "walled-in ore must be unknown, it is %s",
+                map.at(helper.absolutePos(hidden)));
+        BlockPos above = mock.player().blockPosition().above(20);
+        expect(helper, map.at(above).isEmpty(), "the sky should be left out, it is %s", map.at(above));
+        helper.succeed();
+    }
+
     /** What is packed and saved comes back the same, and a second save adds to the first. */
     @GameTest
     public void aSavedMapReadsBackTheSame(GameTestHelper helper) throws IOException {
@@ -276,6 +301,8 @@ public class ExploredMapTest {
         BlockPos ore = new BlockPos(4, 1, 2);
         BlockPos oreAt = helper.absolutePos(ore);
         helper.setBlock(ore, Blocks.GOLD_ORE);
+        // A roof: the open air over the ground is not explored space.
+        helper.setBlock(new BlockPos(2, 6, 2), Blocks.STONE);
         UUID id = UUID.randomUUID();
         MockPlayer mock = MockPlayers.join(helper, "Explorer", id);
         MockPlayer ghost = MockPlayers.join(helper, "ExplorerGhost");

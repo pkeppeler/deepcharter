@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +44,11 @@ public final class ExploredMaps {
     private final Map<UUID, Held> held = new HashMap<>();
 
     /** A player's map once it is read; {@code saveFailed} asks for another try at the next save. */
-    private record Held(ExploredFile file, CompletableFuture<Optional<ExploredMap>> map, AtomicBoolean saveFailed) {
+    private record Held(
+            ExploredFile file,
+            CompletableFuture<Optional<ExploredMap>> map,
+            AtomicBoolean saveFailed,
+            ExploredSender sender) {
         Optional<ExploredMap> ready() {
             return map.getNow(Optional.empty());
         }
@@ -86,10 +91,26 @@ public final class ExploredMaps {
         return map == null ? Optional.empty() : map.ready();
     }
 
+    /** Sends the player's client what it lacks, while its view is open. */
+    static void send(ServerPlayer player) {
+        Held map = of(player.level().getServer()).held.get(player.getUUID());
+        if (map != null) {
+            map.ready().ifPresent(ready -> map.sender().tick(player, ready));
+        }
+    }
+
+    /** The player opened or closed their view, whose middle is {@code at}. */
+    static void view(ServerPlayer player, ExploredViewPayload view) {
+        Held map = of(player.level().getServer()).held.get(player.getUUID());
+        if (map != null) {
+            map.sender().view(view);
+        }
+    }
+
     private void join(UUID id) {
         ExploredFile file = new ExploredFile(folder.resolve(id + ".dat"));
         CompletableFuture<Optional<ExploredMap>> read = CompletableFuture.supplyAsync(() -> read(id, file), disk);
-        held.put(id, new Held(file, read, new AtomicBoolean()));
+        held.put(id, new Held(file, read, new AtomicBoolean(), new ExploredSender()));
     }
 
     private Optional<ExploredMap> read(UUID id, ExploredFile file) {

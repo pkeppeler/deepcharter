@@ -8,6 +8,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /** An explored map with no player and no running clock, for the tests in other packages. */
 public final class ExploredProbe {
@@ -41,7 +42,15 @@ public final class ExploredProbe {
     }
 
     public void remember(ScanSlice slice, Set<BlockPos> echoes, long gameTime) {
-        map.remember(new LoadedChunks(level), slice, echoes, false, gameTime);
+        map.remember(new LoadedChunks(level), slice, echoes, false, _ -> false, gameTime);
+    }
+
+    /** Looks round from {@code player}'s eyes for {@code ticks} ticks. */
+    public void look(ServerPlayer player, int ticks) {
+        ExploredSight sight = new ExploredSight();
+        for (int tick = 0; tick < ticks; tick++) {
+            sight.look(map, player, tick);
+        }
     }
 
     public void stoodIn(BlockPos pos, long gameTime) {

@@ -28,8 +28,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Fills each player's {@link ExploredMap} from play, in three ways and no other: what the scanner of the pod they ride
- * shows, the blocks they (or their pod) stand in, and the blocks they dig by hand. Every crew member sees the scan, so
+ * Fills each player's {@link ExploredMap} from play, in four ways and no other: what the scanner of the pod they ride
+ * shows, the blocks they (or their pod) stand in, the blocks they dig by hand, and the surfaces of open space they can
+ * see ({@link ExploredSight}). Every crew member sees the scan, so
  * each remembers it. Only the surface and the layers count, and a spectator, who flies through rock, remembers nothing.
  */
 final class ExploredRecorder {
@@ -83,6 +84,7 @@ final class ExploredRecorder {
         private Optional<Body> body = Optional.empty();
         private Optional<Pose> pose = Optional.empty();
         private long scannedAt;
+        private final ExploredSight sight = new ExploredSight();
     }
 
     /** One pod's scan in one tick, shared by a crew who see the same. */
@@ -93,7 +95,7 @@ final class ExploredRecorder {
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, entity) -> {
             if (player instanceof ServerPlayer digger && counts(digger)) {
                 ExploredMaps.readable(digger.level().getServer(), digger.getUUID())
-                        .ifPresent(map -> stoodIn(map, level, pos, level.getGameTime()));
+                        .ifPresent(map -> stoodIn(map, new LoadedChunks(digger.level()), pos, level.getGameTime()));
             }
         });
     }
@@ -113,8 +115,10 @@ final class ExploredRecorder {
                     Last last = LAST.computeIfAbsent(player, any -> new Last());
                     body(map, player, last, now);
                     scan(map, player, last, now, scans);
+                    last.sight.look(map, player, now);
                 }
                 map.tick(now);
+                ExploredMaps.send(player);
             });
         }
     }
@@ -131,20 +135,24 @@ final class ExploredRecorder {
         }
         Body filled = last.body.map(at::since).orElse(at);
         last.body = Optional.of(at);
+        LoadedChunks blocks = new LoadedChunks(player.level());
         for (BlockPos pos : BlockPos.betweenClosed(filled.min(), filled.max())) {
-            stoodIn(map, player.level(), pos, now);
+            stoodIn(map, blocks, pos, now);
         }
     }
 
-    /** Remembers {@code pos} as open space, or the lava it is; a solid block a body overlaps (a slab) is left out. */
-    private static void stoodIn(ExploredMap map, Level level, BlockPos pos, long now) {
-        BlockState state = level.getBlockState(pos);
-        if (Reading.isOpen(state)) {
-            map.remember(
-                    level.dimension(),
-                    pos,
-                    state.getFluidState().is(FluidTags.LAVA) ? Reading.LAVA : Reading.OPEN,
-                    now);
+    /**
+     * Remembers {@code pos} as open space, or the lava it is. A solid block a body overlaps (a slab) is left out, and
+     * so is the open air over the ground, unless the player remembers a block there that is now gone.
+     */
+    private static void stoodIn(ExploredMap map, LoadedChunks blocks, BlockPos pos, long now) {
+        BlockState state = blocks.getBlockState(pos);
+        ResourceKey<Level> level = blocks.level().dimension();
+        if (state.getFluidState().is(FluidTags.LAVA)) {
+            map.remember(level, pos, Reading.LAVA, now);
+        } else if (Reading.isOpen(state)
+                && (!blocks.isSky(pos) || map.at(level, pos).isPresent())) {
+            map.remember(level, pos, Reading.OPEN, now);
         }
     }
 
@@ -179,7 +187,7 @@ final class ExploredRecorder {
         scans.computeIfAbsent(
                         new Seen(pod, SurveyMarks.of(player), findPerk),
                         seen -> ScanSlice.scanCells(blocks, seen.pod(), seen.marked(), seen.findPerk()))
-                .ifPresent(slice ->
-                        map.remember(blocks, slice, EchoedBlocks.tallyCells(player.level(), pod), findPerk, now));
+                .ifPresent(slice -> map.remember(
+                        blocks, slice, EchoedBlocks.tallyCells(player.level(), pod), findPerk, blocks::isSky, now));
     }
 }

@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
  * they never saw. It is held unpacked while the player is near and packed otherwise: 8 KB against about a hundred
  * bytes, as a scan leaves one plane of a cube known and the rest blank.
  */
-final class ExploredSection {
-    static final int BLOCKS = 16 * 16 * 16;
+public final class ExploredSection {
+    public static final int BLOCKS = 16 * 16 * 16;
 
     /** The numbers, y then z then x; null while packed. Exactly one of the two is set. */
     private short @Nullable [] open;
@@ -34,7 +34,7 @@ final class ExploredSection {
         this.seenAt = seenAt;
     }
 
-    static int index(int x, int y, int z) {
+    public static int index(int x, int y, int z) {
         return (y & 15) << 8 | (z & 15) << 4 | (x & 15);
     }
 
@@ -86,6 +86,11 @@ final class ExploredSection {
         packed = pack(open());
         open = null;
         return packed.length;
+    }
+
+    /** The packed form of the cube as it is, open or not. */
+    byte[] packedNow() {
+        return open == null ? bytes() : pack(open);
     }
 
     /** The size of a packed cube. */
@@ -161,7 +166,7 @@ final class ExploredSection {
     }
 
     /** The cells of a packed cube. Throws {@link IllegalArgumentException} when {@code packed} is not one. */
-    static short[] unpack(byte[] packed) {
+    public static short[] unpack(byte[] packed) {
         try (Inflater inflater = new Inflater(true)) {
             ByteBuffer in = ByteBuffer.wrap(packed);
             int count = in.getShort();
