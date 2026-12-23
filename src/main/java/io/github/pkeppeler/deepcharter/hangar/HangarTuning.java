@@ -51,7 +51,7 @@ import net.minecraft.resources.Identifier;
  * @param jobSiteEast      blocks east of the pad's centre of the first tow's chamber (#2204), in the dig yard
  * @param jobSiteSouth     blocks south of the pad's centre of the chamber
  * @param jobRowsDown      rows under the top of layer 1 of the chamber's floor: in the Stone Benches, its middle zone
- * @param jobBounty        what bringing the wreck home pays a charter, in dollars: two layer 1 runs, more than a
+ * @param jobBounty        what bringing the wreck home pays a charter, in dollars: one to two layer 1 runs, over a
  *                         tier 1 part and under a tier 2
  */
 public record HangarTuning(

@@ -23,4 +23,4 @@ Issue [#2204](https://github.com/pkeppeler/deepcharter/issues/2204), part of [#2
 ## Consequences
 
 - A charter whose wreck is lost with its chunk's entities (a crash between two saves) cannot take the job again. The same is accepted for a Prospector's wreck.
-- The bounty is one to one to two layer 1 runs: more than a tier 1 part ($200), less than a tier 2 one ($500).
+- The bounty is one to two layer 1 runs: more than a tier 1 part ($200), less than a tier 2 one ($500).
