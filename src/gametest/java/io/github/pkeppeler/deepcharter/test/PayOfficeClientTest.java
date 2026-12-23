@@ -23,6 +23,8 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -98,7 +100,7 @@ public class PayOfficeClientTest implements FabricClientGameTest {
         List<BlockPos> lamps = singleplayer.getServer().computeOnServer(server -> {
             BlockPos centre = Colony.placed(server).orElseThrow().center();
             return ColonyLayout.read(server).power().orElseThrow().lights().stream()
-                    .filter(light -> light.building().isPresent())
+                    .filter(light -> light.building().equals(Optional.of(Building.PAY_OFFICE.id())))
                     .map(light -> centre.offset(light.at()))
                     .toList();
         });
@@ -132,9 +134,11 @@ public class PayOfficeClientTest implements FabricClientGameTest {
 
     private static List<BlockPos> door(MinecraftServer server) {
         BlockPos centre = Colony.placed(server).orElseThrow().center();
-        return ColonyLayout.read(server).power().orElseThrow().buildings().values().stream()
-                .findFirst()
-                .orElseThrow()
+        return Objects.requireNonNull(ColonyLayout.read(server)
+                        .power()
+                        .orElseThrow()
+                        .buildings()
+                        .get(Building.PAY_OFFICE.id()))
                 .door()
                 .stream()
                 .map(centre::offset)
