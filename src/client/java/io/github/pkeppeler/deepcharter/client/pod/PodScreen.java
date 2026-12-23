@@ -152,7 +152,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             graphics.fill(x + 1, y + 1, x + 1 + filled, y + GAUGE_HEIGHT - 1, tuning.phosphorColor());
         }
         String litres = Component.translatable(
-                        "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), tenths(menu.tankTenths()))
+                        "screen.deepcharter.pod.gauge",
+                        tenths(menu.fuelTenths()),
+                        OreEncumbrance.shown(menu.tankTenths()))
                 .getString()
                 .toUpperCase(Locale.ROOT);
         CrtDraw.glowText(graphics, font, litres, x, y + GAUGE_HEIGHT + 3, tuning.phosphorColor());
