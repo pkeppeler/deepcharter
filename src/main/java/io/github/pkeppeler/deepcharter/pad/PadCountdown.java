@@ -25,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The count between a press and a trip, so that a pad is no way out of a fight or a lava bath: the traveller stands
  * still for {@link PadTuning#countTicks}. Moving off, leaving the pod or the seat, damage to the hull or to anyone
- * aboard, a broken plate or a logout calls it off, at no cost. When it ends every check runs again. Held in memory only:
- * a stopped server or a logout drops it, and nothing has been taken or moved.
+ * aboard, a broken plate or a logout calls it off, at no cost. When it ends every check runs again. It is held in
+ * memory only: a stopped server or a logout drops it, and nothing has been taken or moved.
  */
 public final class PadCountdown {
     private static final Map<UUID, Count> COUNTS = new HashMap<>();
