@@ -739,6 +739,39 @@ run_b 1 2 4
 printed "chain on main: all merged" "merged:  #1 (already on main) #2 #4"
 if [[ $(git --git-dir="$ORIGIN" show refs/heads/main:shared.txt | head -n 1) == TWO ]]; then pass "chain on main: the increment is on main"; else fail "chain on main: shared.txt"; fi
 
+# --- a stack across two batches: the predecessor landed earlier, so its PR is closed and its preflight refuses it ---
+# Listed first all the same, it chains its successor, which then lands as its own increment (#2300).
+landed_predecessor() {
+  reset
+  mkpr 1 shared.txt $'ONE\ntwo\nthree'; mkchain 2 1 shared.txt $'TWO\ntwo\nthree'; mkpr 4
+  git -C "$work/dev" checkout -q -B land "$base"
+  printf 'ONE\ntwo\nthree\n' >"$work/dev/shared.txt"
+  git -C "$work/dev" add -A
+  git -C "$work/dev" commit -q -m "Title 1 (#1)"
+  git -C "$work/dev" push -q origin land:refs/heads/main 2>/dev/null
+  echo CLOSED >"$ST/state.1"
+  : >"$ST/pre_fail.1"
+}
+landed_predecessor
+run_b 1 2
+exited "chain across batches: exit 1, for the refused predecessor" 1
+printed "chain across batches: the predecessor is reported refused" "refused: #1 (REFUSED: "
+printed "chain across batches: the successor is chained to it" "PR #2 is chained to PR #1"
+printed "chain across batches: the successor lands" "merged:  #2"
+printed "chain across batches: nothing is dropped" "dropped: none"
+if [[ $(main_subjects) == "Title 1 (#1)|Title 2 (#2)|" ]]; then pass "chain across batches: main gains one commit"; else fail "chain across batches: $(main_subjects)"; fi
+increment=$(git --git-dir="$ORIGIN" log --invert-grep --grep='^Regenerate roadmap' -p -n 1 --format= refs/heads/main | grep -E '^[-+][^-+]' | tr '\n' ' ')
+if [[ $increment == "-ONE +TWO " ]]; then pass "chain across batches: the commit is only the successor's increment"; else fail "chain across batches: diff: $increment"; fi
+not_logged "chain across batches: the refused predecessor is not closed again" "pulls/1 -f $close_arg"
+
+# Without it listed, the successor is squashed whole and conflicts with its predecessor's own squash.
+landed_predecessor
+run_b 2 4
+exited "chain across batches, unlisted: exit 1" 1
+printed "chain across batches, unlisted: the successor is dropped on the conflict" "#2 (conflicts with main or an earlier PR in the batch)"
+printed "chain across batches, unlisted: the other PR lands" "merged:  #4"
+if [[ $(main_subjects) == "Title 1 (#1)|Title 4 (#4)|" ]]; then pass "chain across batches, unlisted: none of the successor is on main"; else fail "chain across batches, unlisted: $(main_subjects)"; fi
+
 # --- listed out of order: the predecessor goes first; the nearest predecessor is the topological one ---
 reset
 mkpr 1 shared.txt $'ONE\ntwo\nthree'; mkchain 2 1 shared.txt $'TWO\ntwo\nthree'; mkchain 3 2 shared.txt $'THREE\ntwo\nthree'
