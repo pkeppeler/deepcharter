@@ -76,8 +76,8 @@ public final class WreckMarkerHud {
     }
 
     /**
-     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing is,
-     * and nothing has a place, while a screen is open or the HUD is hidden.
+     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing
+     * is, and nothing has a place, while a screen is open or the HUD is hidden.
      */
     private static Optional<PlaceMarker.Target> shown(Minecraft client) {
         return client.gui.screen() == null && !client.gui.hud.isHidden() ? target(client) : Optional.empty();

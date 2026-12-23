@@ -33,8 +33,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for #2262: the marker toward the player's wrecked Mole is a line under the objective line while the
- * wreck is out of view, on foot and in a pod, and a cross on the spot while it is in view; it says up for one above, stays off the crosshair, the cockpit and the rest of the HUD at the
- * narrowest GUI, stays after a respawn, comes back after the world is reopened and goes when the Mole is restored.
+ * wreck is out of view, on foot and in a pod, and a cross on the spot while it is in view; it says up for one above,
+ * stays off the crosshair, the cockpit and the rest of the HUD at the narrowest GUI, stays after a respawn, comes back
+ * after the world is reopened and goes when the Mole is restored.
  */
 public class WreckMarkerClientTest implements FabricClientGameTest {
     private static final int NARROW_WIDTH = 320;
