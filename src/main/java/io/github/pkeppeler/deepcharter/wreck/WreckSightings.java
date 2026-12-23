@@ -115,6 +115,16 @@ public final class WreckSightings extends SavedData {
         });
     }
 
+    /** Where {@code pod} was last seen as a wreck, if it is on record. Never throws. Server thread. */
+    public static Optional<Sighting> find(MinecraftServer server, UUID pod) {
+        return readable(server).map(data -> data.state.orThrow().get(pod));
+    }
+
+    /** Notes the place of {@code pod}, a loaded wreck, as it is now. Never throws. Server thread. */
+    public static void refresh(ServerLevel level, PodEntity pod) {
+        note(level, pod);
+    }
+
     static void init() {
         WreckEvents.WRECKED.register(pod -> {
             if (pod.level() instanceof ServerLevel level) {

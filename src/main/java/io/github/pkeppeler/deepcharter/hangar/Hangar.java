@@ -319,6 +319,11 @@ public final class Hangar {
         }
     }
 
+    /** Where the colony's console stands; empty before the colony is built. */
+    static Optional<BlockPos> consolePos(MinecraftServer server) {
+        return Colony.anchor(server, ColonyAnchor.HANGAR).map(anchor -> anchor.offset(CONSOLE_OFFSET));
+    }
+
     /**
      * Places the console on every build, since a rebuild clears the pad (its power lives in {@code TownPower}), and the
      * derelict Mole once. A colony built before the hangar existed is not given one.

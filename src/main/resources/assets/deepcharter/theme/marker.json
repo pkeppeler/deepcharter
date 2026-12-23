@@ -1,0 +1,11 @@
+{
+  "iconPixels": 9,
+  "margin": 14,
+  "gap": 2,
+  "wreckColor": "#FFFF7A2A",
+  "textColor": "#FFE8E8F0",
+  "frameColor": "#FF000000",
+  "nearBlocks": 64,
+  "farBlocks": 1000,
+  "farAlpha": 160
+}

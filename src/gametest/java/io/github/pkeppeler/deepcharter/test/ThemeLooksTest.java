@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
@@ -383,6 +384,11 @@ public class ThemeLooksTest {
                         8,
                         10.0),
                 ContinuityLook.of(area("continuity", null)));
+        expect(
+                helper,
+                "marker",
+                new MarkerLook(9, 14, 2, 0xFFFF7A2A, 0xFFE8E8F0, 0xFF000000, 64, 1000, 160),
+                MarkerLook.of(area("marker", null)));
         helper.succeed();
     }
 
@@ -856,6 +862,7 @@ public class ThemeLooksTest {
                 "sonar",
                 "suit",
                 "continuity",
+                "marker",
                 "plinth")) {
             areas.put(name, area(name, null));
         }

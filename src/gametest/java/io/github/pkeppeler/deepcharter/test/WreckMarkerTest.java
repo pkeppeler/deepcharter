@@ -1,0 +1,214 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.MAX_TICKS;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charterOf;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.pod;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
+import io.github.pkeppeler.deepcharter.hangar.WreckMarkers;
+import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The server's side of the wreck marker (#2262): only the owner of a wrecked Mole is told where it lies, and told again
+ * when it moves or stops being something to find. Every check runs inside one tick of a swapped-in hangar record, and
+ * the players' packets are read the ticks after.
+ */
+public class WreckMarkerTest {
+    /** The ticks after which a mock has read what was sent it. */
+    private static final int READ_TICKS = 3;
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void onlyTheOwnerIsToldWhereTheirWreckedMoleLies(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            List<WreckMarkerPayload.Spot> at = new ArrayList<>();
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                WreckMarkers.check(server);
+                // The crew's Prospector-like pod, registered to the charter but nobody's Mole, is never marked.
+                pod(helper, Optional.of(crew.charter()), true);
+                WreckMarkers.check(server);
+                mole.damageHull(mole.maxHull());
+                expect(helper, Wrecks.isWreck(mole), "the Mole is a wreck");
+                WreckMarkers.check(server);
+                WreckMarkers.check(server);
+                at.add(spotOf(helper, mole));
+            });
+            helper.runAfterDelay(READ_TICKS, () -> {
+                // The record swapped back holds no Mole, so the next tick takes the marker away.
+                expect(
+                        helper,
+                        told(crew.owner()).equals(List.of(Optional.of(at.getFirst()), Optional.empty())),
+                        "the owner is told once where the wreck lies, got %s",
+                        told(crew.owner()));
+                expect(
+                        helper,
+                        told(crew.crewmate()).isEmpty() && told(crew.stranger()).isEmpty(),
+                        "nobody else is told: the crewmate got %s, the stranger %s",
+                        told(crew.crewmate()),
+                        told(crew.stranger()));
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theMarkerFollowsATowedWreckAndGoesWhenThereIsNothingToFind(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            List<Optional<WreckMarkerPayload.Spot>> expected = new ArrayList<>();
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expected.add(Optional.of(spotOf(helper, mole)));
+
+                // Towed: the owner is told its new place.
+                mole.setPos(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+                WreckMarkers.check(server);
+                expected.add(Optional.of(spotOf(helper, mole)));
+
+                // Home, in the console's reach.
+                Vec3 away = mole.position();
+                mole.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+                WreckMarkers.check(server);
+                expected.add(Optional.empty());
+                mole.setPos(away);
+                WreckMarkers.check(server);
+                expected.add(Optional.of(spotOf(helper, mole)));
+
+                Wrecks.restore(mole, mole.maxHull());
+                WreckMarkers.check(server);
+                expected.add(Optional.empty());
+
+                // Wrecked again, then the chunk unloads: the place it was last seen stands.
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expected.add(Optional.of(spotOf(helper, mole)));
+                mole.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                WreckMarkers.check(server);
+            });
+            helper.runAfterDelay(READ_TICKS, () -> {
+                List<Optional<WreckMarkerPayload.Spot>> got = told(crew.owner());
+                // The last check after the unload sends nothing: the place is the one already held. The record swapped
+                // back holds no Mole, so the next tick takes the marker away.
+                expected.add(Optional.empty());
+                expect(helper, got.equals(expected), "the owner is told %s, got %s", expected, got);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theMarkerStaysAcrossAChangeOfCharterAndGoesWhenTheWreckIsGivenUp(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            List<Optional<WreckMarkerPayload.Spot>> expected = new ArrayList<>();
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                expected.add(Optional.of(spotOf(helper, mole)));
+
+                UUID owner = crew.owner().player().getUUID();
+                expect(helper, Charters.leave(server, owner).isEmpty(), "leaving the charter");
+                WreckMarkers.check(server);
+
+                // Gone for good: scrapped, written off or destroyed.
+                mole.discard();
+                WreckMarkers.check(server);
+                expected.add(Optional.empty());
+            });
+            helper.runAfterDelay(READ_TICKS, () -> {
+                expect(
+                        helper,
+                        told(crew.owner()).equals(expected),
+                        "the owner is told %s, got %s",
+                        expected,
+                        told(crew.owner()));
+                helper.succeed();
+            });
+        });
+    }
+
+    private static WreckMarkerPayload.Spot spotOf(GameTestHelper helper, PodEntity pod) {
+        BlockPos pos = pod.blockPosition();
+        return new WreckMarkerPayload.Spot(pos.getX(), Depth.of(helper.getLevel(), pos.getY()), pos.getZ());
+    }
+
+    private static List<Optional<WreckMarkerPayload.Spot>> told(MockPlayer mock) {
+        return mock.payloadsOf(WreckMarkerPayload.class).stream()
+                .map(WreckMarkerPayload::spot)
+                .toList();
+    }
+
+    /** An owner, a member of the same charter, and a player of another, all with the channel announced. */
+    private record Crew(
+            MockPlayer owner, MockPlayer crewmate, MockPlayer stranger, CharterId charter, BlockPos consoleAt) {
+        static Crew of(GameTestHelper helper) {
+            MockPlayer owner = member(helper, "Owner");
+            MockPlayer crewmate = MockPlayers.join(helper, "Crewmate");
+            crewmate.player().setGameMode(GameType.SURVIVAL);
+            MockPlayer stranger = member(helper, "Stranger");
+            CharterId charter = charterOf(helper, owner).id();
+            MinecraftServer server = server(helper);
+            expect(
+                    helper,
+                    Charters.apply(server, crewmate.player().getUUID(), charter).isEmpty()
+                            && Charters.approve(
+                                            server,
+                                            owner.player().getUUID(),
+                                            crewmate.player().getUUID())
+                                    .isEmpty(),
+                    "the crewmate joins the owner's charter");
+            BlockPos console = console(helper, owner);
+            stand(helper, crewmate, console);
+            stand(helper, stranger, console);
+            List.of(owner, crewmate, stranger).forEach(mock -> mock.announceChannel(WreckMarkerPayload.TYPE));
+            return new Crew(owner, crewmate, stranger, charter, console);
+        }
+
+        /** Takes the owner's Mole at the console and brings it to the test's floor, out of the console's reach. */
+        PodEntity takeMole(GameTestHelper helper, Set<UUID> before) {
+            foundTheHangar(helper);
+            expectDone(helper, act(owner.player(), consoleAt, HangarTerminal.TAKE_MOLE), "taking the Mole");
+            PodEntity mole = madeSince(helper, before).getLast();
+            mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 5.5)));
+            return mole;
+        }
+    }
+}
