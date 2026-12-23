@@ -20,8 +20,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The hauler's toolbox follows the saved power with nobody at it (#2200). A batch of its own: it powers the town for the
- * mod's tick listeners, which light the world's colony.
+ * The hauler's toolbox follows the saved power with nobody at it (#2200). A batch of its own: it powers the town
+ * for the mod's tick listeners, which light the world's colony.
  */
 public class HaulRoadToolboxTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
