@@ -90,8 +90,10 @@ class LangTextTest(unittest.TestCase):
 
     def test_hal_says_at_most_60_words_before_the_first_dig(self) -> None:
         lang = json.loads((ROOT / TRANSMISSION_LANG).read_text(encoding="utf-8"))
-        words = sum(len(lang[f"deepcharter.transmission.radio.{line}"].split()) for line in RADIO[:3])
-        self.assertLessEqual(words, 60)
+        # Dig first: hello, drive, drill. Fuse first: hello, drive, the dark town, the lights.
+        for path in (["board", "drive", "drill"], ["board", "drive", "dark_town", "lights_on"]):
+            words = sum(len(lang[f"deepcharter.transmission.radio.{line}"].split()) for line in path)
+            self.assertLessEqual(words, 60, path)
 
     def test_a_placeholder_in_any_fragment_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

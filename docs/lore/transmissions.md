@@ -21,7 +21,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 
 ## The first pod's radio
 
-Hal, over the radio of the player's first pod (`▌INCOMING — POD MOLE-0117`). He carries voice, never an instruction. Nothing here says he is dead: it is only visible looking back. H1 to H3, everything before the first dig, stay under 60 words.
+Hal, over the radio of the player's first pod (`▌INCOMING — POD MOLE-0117`). He carries voice, never an instruction. Nothing here says he is dead: it is only visible looking back. What he can say before the first dig stays under 60 words: H1, H2 and then H3, or H6 and H7 for a player who puts the fuse in first. A wreck gets no line.
 
 **H1 · First boarding · Hal**
 > Well, look at that. A new hand in a Mole. Hal Brennan, kid. Friday I retire, so you're getting the last of me.
@@ -36,13 +36,13 @@ Hal, over the radio of the player's first pod (`▌INCOMING — POD MOLE-0117`).
 > First ore! Hang on to that feeling, kid. Old Benny'd have a drink off you for it.
 
 **H5 · First flight up out of a bore · Hal**
-> Up you come. Best part of any shift. Say hello to the girls in the Pay Office for me.
+> Up you come. Best part of any shift. Say hello to the pay clerks for me.
 
 **H6 · First sight of the town while it is dark · Hal**
-> Huh. Town's dark. Never once seen her dark. Somebody forgot to pay the man.
+> Huh. Town's dark. Never once seen her dark.
 
 **H7 · The lights come on · Hal**
-> There she is. Look at her. Lamp and Pick'll be open. Come Friday, first round's mine.
+> There she is. Look at her. Come Friday, I'm up there, boots off.
 
 **H8 · First hard landing · Hal**
 > Oof. That'll buff out. Mine's got dents older than you.

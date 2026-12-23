@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
+import io.github.pkeppeler.deepcharter.transmission.RadioTuning;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -127,7 +128,8 @@ public class HalRadioScenario extends EvidenceScenario {
             onTheYard(singleplayer, yard, 1);
             context.getInput().releaseKey(options -> options.keyJump);
             // Then off along the ground with the dark town in sight.
-            context.waitTicks(20); // tick-wait: the pod settles from a one block drop
+            // tick-wait: the dark town waits for Hal to have been quiet for a fixed number of ticks
+            context.waitTicks(RadioTuning.DEFAULT.quietTicks());
             context.getInput().holdKey(options -> options.keyUp);
             line(context, RadioLine.DARK_TOWN);
             context.getInput().releaseKey(options -> options.keyUp);

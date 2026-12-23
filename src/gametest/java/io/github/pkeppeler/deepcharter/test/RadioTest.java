@@ -100,19 +100,13 @@ public class RadioTest {
             if (first.tickCount != 3) {
                 return;
             }
-            PodEvents.BORED.invoker().onBored(first);
-            PodEvents.BORED.invoker().onBored(second);
             beside.player().stopRiding();
             away.player().stopRiding();
             away.teleportTo(helper.getLevel(), away.player().position().add(0, 100, 0), 0f, 0f);
             Radio.lightsOn(beside.player());
             Radio.lightsOn(away.player());
-            expect(
-                    helper,
-                    beside,
-                    first,
-                    Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL, RadioLine.LIGHTS_ON));
-            expect(helper, away, second, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
+            expect(helper, beside, first, Set.of(RadioLine.BOARD, RadioLine.LIGHTS_ON));
+            expect(helper, away, second, Set.of(RadioLine.BOARD));
             away.leave();
             done(helper, beside, first, second);
         });

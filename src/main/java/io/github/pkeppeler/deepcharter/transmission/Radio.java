@@ -9,8 +9,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -46,6 +48,9 @@ public final class Radio {
     /** Each flying pod's lowest height since it last stood on the ground. Weak-keyed; the value holds no entity. */
     private static final Map<PodEntity, Double> LOWEST = new WeakHashMap<>();
 
+    /** The game time of each player's last line, not saved: after a restart he has been quiet. */
+    private static final Map<UUID, Long> SAID = new HashMap<>();
+
     private Radio() {}
 
     static void register() {
@@ -58,7 +63,10 @@ public final class Radio {
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(Radio::pollLights);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> wasLit = null);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            wasLit = null;
+            SAID.clear();
+        });
     }
 
     /** Says {@code line} to everyone riding {@code pod} whose first pod it is. */
@@ -114,14 +122,14 @@ public final class Radio {
         } else if (dug(state) && climbing(pod) && !state.over().contains(RadioLine.FLY)) {
             // The way out of a bore, not a hop before the first dig.
             say(player, state, RadioLine.FLY);
-        } else if (dug(state) && !state.over().contains(RadioLine.DARK_TOWN) && seesDarkTown(pod, player)) {
+        } else if (!state.over().contains(RadioLine.DARK_TOWN) && quiet(player) && seesDarkTown(pod, player)) {
             say(player, state, RadioLine.DARK_TOWN);
         }
     }
 
     /**
-     * Whether this player has made their first dig. Until then Hal says nothing but his first boarding, drive and
-     * drill lines and the first ore, so what he says before the dig stays short (#2193's words before the first dive).
+     * Whether this player has made their first dig. The climb out and the first hard landing wait for it, so that
+     * what Hal says before the dig stays short (#2193's words before the first dive).
      */
     private static boolean dug(RadioState state) {
         return state.over().contains(RadioLine.DRILL);
@@ -134,6 +142,15 @@ public final class Radio {
                 && pod.getDeltaMovement().y() > 0
                 && lowest != null
                 && pod.getY() - lowest >= RadioTuning.DEFAULT.climbBlocks();
+    }
+
+    /**
+     * Whether Hal has said nothing to this player for a while. The dark town is in sight from the first drive, so it
+     * waits for him to finish rather than queue behind the drive line and be dropped.
+     */
+    private static boolean quiet(ServerPlayer player) {
+        Long last = SAID.get(player.getUUID());
+        return last == null || player.level().getGameTime() - last >= RadioTuning.DEFAULT.quietTicks();
     }
 
     /**
@@ -171,7 +188,6 @@ public final class Radio {
     // test-seam: RadioTest lights no town of its own, since the test world shares one
     public static void lightsOn(ServerPlayer player) {
         state(player)
-                .filter(Radio::dug)
                 .ifPresent(found -> found.pod().ifPresent(id -> {
                     // entity-query: the pod has to be beside the player to count, so a miss is out of earshot
                     Entity pod = player.level().getEntity(id);
@@ -191,6 +207,7 @@ public final class Radio {
             return;
         }
         player.setAttached(STATE, Versioned.of(state.said(line)));
+        SAID.put(player.getUUID(), player.level().getGameTime());
         if (ServerPlayNetworking.canSend(player, RadioPayload.TYPE)) {
             ServerPlayNetworking.send(player, new RadioPayload(line));
         }
