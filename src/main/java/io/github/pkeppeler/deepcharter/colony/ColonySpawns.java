@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityTypes;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where the colony puts a player on foot whom vanilla sends to the world spawn (#2223, ADR 0205). Vanilla takes only
@@ -146,10 +148,19 @@ public final class ColonySpawns {
                 && up <= LOW;
     }
 
+    /** Whether another player stands inside {@code player}. */
+    public static boolean sharesSpot(ServerLevel level, ServerPlayer player) {
+        return anyoneIn(level, player.getBoundingBox(), player);
+    }
+
     private static boolean occupied(ServerLevel level, Vec3 feet) {
-        AABB box = EntityTypes.PLAYER.getDimensions().makeBoundingBox(feet);
+        return anyoneIn(level, EntityTypes.PLAYER.getDimensions().makeBoundingBox(feet), null);
+    }
+
+    private static boolean anyoneIn(ServerLevel level, AABB box, @Nullable ServerPlayer except) {
         return level.players().stream()
-                .anyMatch(player -> player.isAlive()
+                .anyMatch(player -> player != except
+                        && player.isAlive()
                         && !player.isSpectator()
                         && player.getBoundingBox().intersects(box));
     }

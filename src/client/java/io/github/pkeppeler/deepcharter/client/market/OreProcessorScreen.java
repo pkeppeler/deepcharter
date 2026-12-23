@@ -66,7 +66,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
     private static final int AMOUNT_SHORT_WIDTH = 36;
 
-    private static final int PAGER_WIDTH = 24;
+    private static final int PAGER_WIDTH = 16;
+    /** What the pager takes beside the heading, gaps included. */
+    private static final int PAGER_ROOM = 3 * GAP + 2 * PAGER_WIDTH;
     /** The pixels kept between the pager and the bottom row of buttons. */
     private static final int ROW_CLEARANCE = 2;
     /** The room a button keeps round its label, on each side. */
@@ -302,8 +304,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             }
         }
         // The pager is there only when the orders take more than a page; the heading's text always is.
-        int headingRight =
-                rightColumn() + CrtText.width(font, orderHeading()) + (pages > 1 ? 3 * GAP + 2 * PAGER_WIDTH : 0);
+        int headingRight = rightColumn() + CrtText.width(font, orderHeading()) + (pages > 1 ? PAGER_ROOM : 0);
         boolean heading = headingRowBottom(headingTop()) <= priceRoomBottom() && headingRight <= contentRight(MARGIN);
         return heading && (!pricesInline || rightColumn() + widestPrice() <= contentRight(MARGIN));
     }
@@ -351,7 +352,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
      * heading above the bottom row; otherwise PRICES stands in its place and opens the list as a sheet of its own.
      */
     private void chooseColumns() {
-        int heading = CrtText.width(font, widestHeading()) + 3 * GAP + 2 * PAGER_WIDTH;
+        int heading = CrtText.width(font, widestHeading()) + PAGER_ROOM;
         int leftNeed = leftLabelsWidth();
         int inlineLeft = contentWidth(MARGIN) - 2 * GAP - Math.max(widestPrice(), heading);
         leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, inlineLeft));
@@ -812,10 +813,18 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     /** The heading of the work order block, with the page when the orders take more than one. */
     public String orderHeading() {
-        return pages > 1
-                ? Component.translatable("screen.deepcharter.processor.orders_page", page + 1, pages)
-                        .getString()
-                : Component.translatable("screen.deepcharter.processor.orders").getString();
+        if (pages <= 1) {
+            return Component.translatable("screen.deepcharter.processor.orders").getString();
+        }
+        String full = Component.translatable("screen.deepcharter.processor.orders_page", page + 1, pages)
+                .getString();
+        // The page numbers alone where the word and the pager do not both fit, as beside a long order at 320 wide.
+        boolean fits =
+                showingOrders() || rightColumn() + CrtText.width(font, full) + PAGER_ROOM <= contentRight(MARGIN);
+        return fits
+                ? full
+                : Component.translatable("screen.deepcharter.processor.orders_page_short", page + 1, pages)
+                        .getString();
     }
 
     private void sell(Identifier action) {

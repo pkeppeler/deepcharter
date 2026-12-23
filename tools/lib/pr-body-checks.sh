@@ -1,5 +1,5 @@
 # Sourced by tools/merge-pr.sh and tools/mark-review-passed.sh: the one copy of the PR body and label checks
-# (closing reference, demo, map). The caller sets $repo and $pr first.
+# (closing reference, sign-off, demo, map). The caller sets $repo and $pr first.
 # Each failed check calls refuse, which prints one "REFUSED:" line naming the fix and exits 1.
 # Compatible with bash 3.2.
 
@@ -44,6 +44,16 @@ check_closing_reference() {
   [[ -n $closes ]] || refuse "has no closing reference (put 'Closes #$issue' in the body)"
   [[ $closes == "#$issue" ]] \
     || refuse "body closes $closes but branch $branch is for issue #$issue only (the closing set must be exactly {#$issue}): mention any other issue in prose, not after a closing keyword, and close it by hand after the merge"
+}
+
+# Another player's ticket waits for the user's sign-off (#2258, .claude/CLAUDE.md "Backlog and state"), so no PR may close
+# an issue labelled needs-signoff. These are the closing ISSUE's labels, not the PR's. Fails closed. Needs $issue.
+check_signoff() {
+  local issue_labels
+  gh_list issue_labels "repos/$repo/issues/$issue/labels?per_page=100" '.[].name' \
+    || refuse "could not read the labels of issue #$issue, so its sign-off is unknown: $gh_list_err"
+  ! grep -qxF needs-signoff <<<"$issue_labels" \
+    || refuse "closes #$issue, which is labelled 'needs-signoff': another player filed it and the user has not signed off. Ask the user; once they accept it, record a **User decision (<date>)** comment on #$issue and swap the label for 'signed-off'"
 }
 
 # Sets $labels; has_label <name> tests it.
@@ -192,22 +202,26 @@ check_cost_pair() {
   [[ -n $measured ]] \
     || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
-  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files[]?.filename)' 2>/dev/null) || answer=
+  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
   [[ -n $status ]] \
     || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
   [[ $status == identical || $status == ahead ]] \
     || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
+  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change.
+  [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
+    || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"
   while IFS= read -r path; do
     ! is_cost_path "$path" \
       || refuse "has a 'Cost pair ($measured)' line, but the worldgen path $path changed after it: run tools/cost-pair.sh again at the head and update the line"
-  done < <(tail -n +2 <<<"$answer")
+  done < <(tail -n +3 <<<"$answer")
 }
 
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
   check_closing_reference
+  check_signoff
   load_labels
   load_pr_files
   check_demo

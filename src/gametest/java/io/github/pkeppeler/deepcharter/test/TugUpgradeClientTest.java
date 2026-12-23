@@ -81,7 +81,9 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
             slots.add(new UpgradeView.Slot(track, tier, tier));
         }
         return new UpgradeView(
-                Optional.of(new UpgradeView.Pod("TUG-0001", Chassis.TUG.tierCap(), true, false, slots)), false);
+                Optional.of(new UpgradeView.Pod("TUG-0001", Chassis.TUG.tierCap(), true, false, slots)),
+                false,
+                List.of());
     }
 
     private static Optional<String> problem(UpgradeScreen screen, int held) {

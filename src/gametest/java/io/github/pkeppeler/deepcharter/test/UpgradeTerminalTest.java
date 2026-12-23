@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
@@ -932,6 +933,48 @@ public class UpgradeTerminalTest {
     }
 
     /**
+     * A dormant charter's pod parked beside the player's own never stands in for theirs, even when it is the one they
+     * last flew (#2217).
+     */
+    @GameTest
+    public void aDormantChartersPodBesideTheOwnOneDoesNotBlockTheSale(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 10_000);
+            PodEntity dormantPod = null;
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                UUID founder = UUID.randomUUID();
+                if (Charters.found(
+                                server,
+                                founder,
+                                "Left " + UUID.randomUUID().toString().substring(0, 8))
+                        .isPresent()) {
+                    throw failure(helper, "founding should succeed");
+                }
+                CharterId dormant =
+                        Charters.charterOfOrThrow(server, founder).orElseThrow().id();
+                Charters.leave(server, founder);
+                dormantPod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+                PodComponents.register(dormantPod, dormant);
+                scene.player()
+                        .setAttached(
+                                PodPick.LAST_PILOTED,
+                                Versioned.of(new PodPick.LastPiloted(Optional.of(dormantPod.getUUID()))));
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "buying with a dormant pod parked too");
+                if (PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isEmpty()) {
+                    throw failure(helper, "the own pod should hold the drill");
+                }
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+                if (dormantPod != null) {
+                    dormantPod.discard();
+                }
+            }
+        });
+    }
+
+    /**
      * A pod whose owner is dormant or gone is anyone's to use, but a part sold there would be stamped for the buyer and
      * count for nothing, so the terminal sells none and says whose the pod is.
      */
@@ -1273,7 +1316,8 @@ public class UpgradeTerminalTest {
                         List.of(
                                 new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
                                 new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),
-                false);
+                false,
+                List.of(new UpgradeView.Fuse("pay_office", true)));
         ByteBuf buffer = Unpooled.buffer();
         UpgradeView.STREAM_CODEC.encode(buffer, view);
         UpgradeView decoded = UpgradeView.STREAM_CODEC.decode(buffer);

@@ -43,6 +43,8 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_approve", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_deny", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_leave", "leaving or withdrawing, no price"),
+            Map.entry("contract_terminal/charter_remove", "removing a crew member, no price"),
+            Map.entry("contract_terminal/charter_confirm_remove", "removing a crew member, no price"),
             Map.entry("contract_terminal/charter_share_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_keep_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_require_approval", "a Director's setting, no price"),
@@ -53,6 +55,8 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/move_parts",
                     "moves the charter's own parts between two of its pods, for no money either way"),
+            Map.entry(
+                    "hangar_console/confirm_write_off", "the second press of write_off, whose ware says what it does"),
             Map.entry("ore_processor/sell_cargo", "the terminal buys the player's ore"),
             Map.entry("ore_processor/sell_inventory", "the terminal buys the player's ore"),
             Map.entry("ore_processor/fuse_spoil", "turns spoil the player brings into ore, nothing is bought"),
@@ -135,20 +139,20 @@ public class TerminalWaresTest {
 
     @GameTest
     public void everyShopItemAndSuitTrackIsAWareWithItsSpecSheetLine(GameTestHelper helper) {
-        List<Ware> repair = TerminalWares.of(TerminalTypes.REPAIR_STATION);
         for (Consumable consumable : Consumable.values()) {
             String ware = RepairStation.ware(consumable);
+            TerminalType counter = consumable.counter();
             expect(
                     helper,
-                    repair.stream().anyMatch(known -> known.id().equals(ware)),
-                    "the repair station sells %s with no line",
+                    TerminalWares.of(counter).stream()
+                            .anyMatch(known -> known.id().equals(ware)),
+                    "%s sells %s with no line",
+                    counter.id(),
                     ware);
             Component sheet = SpecSheets.of(RepairRegistry.item(consumable)).blurb();
             expect(
                     helper,
-                    TerminalWares.about(TerminalTypes.REPAIR_STATION, ware)
-                            .getString()
-                            .equals(sheet.getString()),
+                    TerminalWares.about(counter, ware).getString().equals(sheet.getString()),
                     "%s's line is its spec sheet line",
                     ware);
         }
@@ -156,8 +160,9 @@ public class TerminalWaresTest {
             String ware = SuitShop.ware(track);
             expect(
                     helper,
-                    repair.stream().anyMatch(known -> known.id().equals(ware)),
-                    "the repair station sells %s with no line",
+                    TerminalWares.of(TerminalTypes.COMPANY_STORE).stream()
+                            .anyMatch(known -> known.id().equals(ware)),
+                    "the Company Store sells %s with no line",
                     ware);
         }
         helper.succeed();

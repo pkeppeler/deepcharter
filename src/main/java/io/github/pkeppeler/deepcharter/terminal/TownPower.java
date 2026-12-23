@@ -6,10 +6,13 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -27,7 +30,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * throws, as for {@code CharterData} (ADR 0007).
  */
 public final class TownPower extends SavedData {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "terminals");
 
     /**
@@ -35,14 +38,21 @@ public final class TownPower extends SavedData {
      *
      * @param since the game time the fuse went in, from which the town lights outward; empty when the power is off, and
      *     for a town that loaded as powered from version 1, which is lit all at once
+     * @param migrated whether the move from version 1 found parts in a terminal, and if so whether it left the power on
+     * @param told     the players who have heard the notice of that move
      */
-    private record Body(boolean powered, Optional<Long> since, Optional<Boolean> migrated) {
-        private static final Body OFF = new Body(false, Optional.empty(), Optional.empty());
+    private record Body(boolean powered, Optional<Long> since, Optional<Boolean> migrated, List<UUID> told) {
+        private static final Body OFF = new Body(false, Optional.empty(), Optional.empty(), List.of());
 
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("powered").forGetter(Body::powered),
-                        Codec.LONG.optionalFieldOf("since").forGetter(Body::since))
-                .apply(instance, (powered, since) -> new Body(powered, since, Optional.empty())));
+                        Codec.LONG.optionalFieldOf("since").forGetter(Body::since),
+                        Codec.BOOL.optionalFieldOf("migrated").forGetter(Body::migrated),
+                        UUIDUtil.CODEC
+                                .listOf()
+                                .optionalFieldOf("told", List.of())
+                                .forGetter(Body::told))
+                .apply(instance, Body::new));
     }
 
     /**
@@ -79,10 +89,11 @@ public final class TownPower extends SavedData {
     private static Body fromRepairs(List<OldEntry> entries) {
         boolean powered = entries.stream().anyMatch(OldEntry::repaired);
         boolean used = entries.stream().anyMatch(entry -> !entry.parts().isEmpty());
-        return new Body(powered, Optional.empty(), used ? Optional.of(powered) : Optional.empty());
+        return new Body(powered, Optional.empty(), used ? Optional.of(powered) : Optional.empty(), List.of());
     }
 
-    private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of(1, V1));
+    private static final Codec<Versioned<Body>> VERSIONED_CODEC =
+            Versioned.codec(VERSION, Body.CODEC, Map.of(1, V1, 2, Body.CODEC));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<TownPower> CODEC = VERSIONED_CODEC.xmap(TownPower::new, TownPower::versioned);
@@ -99,22 +110,29 @@ public final class TownPower extends SavedData {
 
     private TownPower(Versioned<Body> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, body -> body);
-        // Saved in the new form at once, so the notice of the change is given in one server run only.
-        // Asked of what loaded, not of the state: asking the state logs unreadable data, and its first use does that.
-        if (loaded instanceof Versioned.Readable<Body>(Body body)
-                && body.migrated().isPresent()) {
-            setDirty();
-        }
     }
 
     /**
-     * Set when this server run loaded the data from version 1 with parts in a terminal: whether that left the power on.
-     * Empty once a fuse has since gone into a world it left dark. Not saved.
+     * Set when the world's data moved from version 1 with parts in a terminal: whether that left the power on. Empty
+     * once a fuse has since gone into a world it left dark.
      */
     public Optional<Boolean> migratedPowered() {
         return state.orThrow()
                 .migrated()
                 .filter(powered -> powered == state.orThrow().powered());
+    }
+
+    /** Records that {@code player} has heard the notice of the move. False, changing nothing, when they had already. */
+    boolean noteTold(UUID player) {
+        Body body = state.orThrow();
+        if (body.told().contains(player)) {
+            return false;
+        }
+        List<UUID> told = new ArrayList<>(body.told());
+        told.add(player);
+        state.set(new Body(body.powered(), body.since(), body.migrated(), List.copyOf(told)));
+        setDirty();
+        return true;
     }
 
     /** The world's power. Call on the server thread. */
@@ -149,7 +167,8 @@ public final class TownPower extends SavedData {
         if (powered()) {
             return false;
         }
-        state.set(new Body(true, Optional.of(now), state.orThrow().migrated()));
+        Body body = state.orThrow();
+        state.set(new Body(true, Optional.of(now), body.migrated(), body.told()));
         setDirty();
         return true;
     }

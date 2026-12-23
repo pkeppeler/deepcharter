@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -74,6 +75,7 @@ public final class PodPick {
     private static final Map<UUID, UUID> ACTIVE = new HashMap<>();
 
     private static final Set<Identifier> TYPES = new HashSet<>();
+    private static final Map<Identifier, BiPredicate<PodEntity, Optional<Charter>>> WORKS_ON = new HashMap<>();
 
     private PodPick() {}
 
@@ -90,6 +92,16 @@ public final class PodPick {
         TerminalActions.register(type, SELECT, PodPick::select);
     }
 
+    /**
+     * As {@link #register(TerminalType)}, for a terminal that cannot work on every pod a player may use: while a parked
+     * pod passes {@code worksOn}, it serves and offers only those that do, so one it can do nothing for never stands in
+     * for one it can.
+     */
+    public static void register(TerminalType type, BiPredicate<PodEntity, Optional<Charter>> worksOn) {
+        WORKS_ON.put(type.id(), worksOn);
+        register(type);
+    }
+
     /** Whether {@code type} acts on a parked pod, by {@link #register}. */
     static boolean serves(TerminalType type) {
         return TYPES.contains(type.id());
@@ -100,12 +112,14 @@ public final class PodPick {
      * that they may use.
      */
     public static Optional<PodEntity> served(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        return pick(player, Terminals.parkedPods(player.level(), pos, charter));
+        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        return pick(player, parked, offered(player, pos, parked, charter));
     }
 
     /** What the screen of the terminal at {@code pos} offers {@code player}. */
     static PodChoice choice(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
-        List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> pods = offered(player, pos, parked, charter);
         return new PodChoice(
                 pods.stream()
                         .map(pod -> new PodChoice.Option(
@@ -116,18 +130,35 @@ public final class PodPick {
                                 // A wreck's weathered texture wears no paint, so its switch shows none.
                                 Wrecks.isWreck(pod) ? Optional.empty() : PodCoat.paintOf(pod)))
                         .toList(),
-                pick(player, pods).map(Entity::getUUID));
+                pick(player, parked, pods).map(Entity::getUUID));
     }
 
-    /** The pod of {@code pods} to serve {@code player}. Drops their active pod if it is not among them. */
-    private static Optional<PodEntity> pick(ServerPlayer player, List<PodEntity> pods) {
+    /** The pods of {@code parked} the terminal at {@code pos} can work on, or all of them when it can on none. */
+    private static List<PodEntity> offered(
+            ServerPlayer player, BlockPos pos, List<PodEntity> parked, Optional<Charter> charter) {
+        BiPredicate<PodEntity, Optional<Charter>> worksOn =
+                player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
+                        ? WORKS_ON.get(terminal.type().id())
+                        : null;
+        if (worksOn == null) {
+            return parked;
+        }
+        List<PodEntity> fit =
+                parked.stream().filter(pod -> worksOn.test(pod, charter)).toList();
+        return fit.isEmpty() ? parked : fit;
+    }
+
+    /** The pod of {@code pods} to serve {@code player}. Drops their active pod once it is not {@code parked}. */
+    private static Optional<PodEntity> pick(ServerPlayer player, List<PodEntity> parked, List<PodEntity> pods) {
         UUID active = ACTIVE.get(player.getUUID());
         if (active != null) {
             Optional<PodEntity> found = named(pods, active);
             if (found.isPresent()) {
                 return found;
             }
-            ACTIVE.remove(player.getUUID());
+            if (named(parked, active).isEmpty()) {
+                ACTIVE.remove(player.getUUID());
+            }
         }
         Optional<PodEntity> last = Versioned.readable(player, LAST_PILOTED)
                 .flatMap(LastPiloted::pod)

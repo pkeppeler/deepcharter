@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene.Scene;
@@ -93,6 +94,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                 "with no terminal screen open (the HUD) the text is the game's own font and the panel is not drawn");
         List<String> problems = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             Scene scene = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUp);
             ClientWait.until(
                     context,
@@ -131,6 +133,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             upgradeOnEveryChassis(context, singleplayer, scene, problems);
         }
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             BlockPos contract = singleplayer.getServer().computeOnServer(TerminalPanelScene::setUpContract);
             checkBothSizes(
                     context,
@@ -246,11 +249,13 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
         int tierX = close.getX();
         int top = screen.columnTextLeft().isPresent() ? Integer.MAX_VALUE : 0;
         int bottom = 0;
+        int lines = 0;
         for (DrawnText.Drawn line : DrawnText.of(screen)) {
             // The column's own lines: at the tiers' edge and above Close, not the header or the scroll hint.
             if (line.box().x() != tierX || line.box().y() >= close.getY() + close.getHeight()) {
                 continue;
             }
+            lines++;
             top = Math.min(top, line.box().y());
             bottom = Math.max(bottom, line.box().y() + line.box().height());
             if (line.box().y() + line.box().height() > bottomEdge) {
@@ -258,6 +263,10 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             }
             ClientChecks.textUnderButton("line", line.box().x(), line.box().y(), line.text(), buttons)
                     .ifPresent(message -> problems.add(when + ": " + message));
+        }
+        // A column with no line found would pass every check below, so it fails.
+        if (lines == 0) {
+            problems.add(when + ": found no line of the column at x " + tierX);
         }
         for (Button button : buttons) {
             if (button != close && button.getX() == tierX) {

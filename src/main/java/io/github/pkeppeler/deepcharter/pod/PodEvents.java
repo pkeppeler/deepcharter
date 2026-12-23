@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.resources.Identifier;
@@ -61,6 +62,20 @@ public final class PodEvents {
             EventFactory.createArrayBacked(WrittenOff.class, listeners -> pod -> {
                 for (WrittenOff listener : listeners) {
                     if (listener.isWrittenOff(pod)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
+    /**
+     * Whether {@code player} holds the pod as their own issued Mole, whatever charter it is recorded to. An OR: one yes
+     * is enough; no listener answers no.
+     */
+    public static final Event<HeldBy> HELD_BY =
+            EventFactory.createArrayBacked(HeldBy.class, listeners -> (pod, player) -> {
+                for (HeldBy listener : listeners) {
+                    if (listener.isHeldBy(pod, player)) {
                         return true;
                     }
                 }
@@ -224,6 +239,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface AfterTick {
         void afterTick(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface HeldBy {
+        boolean isHeldBy(PodEntity pod, UUID player);
     }
 
     @FunctionalInterface

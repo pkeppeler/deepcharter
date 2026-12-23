@@ -4,14 +4,18 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -25,9 +29,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The repair station terminal's actions: hull repair at {@link RepairTuning#repairCostPerHp} dollars a point, and the shop. Both
- * charge the player's charter account, and a refused action charges nothing. The terminal framework has already checked that the
- * station has power and the player is in reach; the arguments are the client's and are checked here.
+ * The repair station terminal's actions: hull repair at {@link RepairTuning#repairCostPerHp} dollars a point, and the
+ * shop, whose {@link #BUY} also runs at the Company Store and the fuel pump for what each sells
+ * ({@link Consumable#counter}). Both charge the player's charter account, and a refused action charges nothing. The
+ * terminal framework has already checked that the station has power and the player is in reach; the arguments are the
+ * client's and are checked here.
  */
 public final class RepairStation {
     /** Repair {@code args.hp} hull points (a whole number above 0), or what is missing if that is less. */
@@ -61,14 +67,19 @@ public final class RepairStation {
         TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
+        TerminalActions.register(TerminalTypes.COMPANY_STORE, BUY, RepairStation::buy);
+        TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(RepairStation::buy));
         PodPick.register(TerminalTypes.REPAIR_STATION);
+        TerminalFeatures.register(
+                TerminalTypes.REPAIR_STATION,
+                RepairView.STREAM_CODEC,
+                (server, player, charter, pos) -> new RepairView(!Buildings.isAwake(server, Building.PAY_OFFICE)));
         declareWares();
     }
 
     /**
-     * What the station sells, each with the line that says what it does before the buy (#1645): the hull repairs,
-     * the engine's soot and the suit tracks (see {@code SuitShop}) have a line of their own, an item has its spec
-     * sheet's.
+     * What this shop sells, each with the line that says what it does before the buy (#1645): the hull repairs, the
+     * engine's soot and the suit tracks (see {@code SuitShop}) have a line of their own, an item has its spec sheet's.
      */
     private static void declareWares() {
         for (Identifier action : List.of(REPAIR, REPAIR_TOTAL, SERVICE_ENGINE, SCRAPE_FLUE)) {
@@ -80,7 +91,7 @@ public final class RepairStation {
         }
         for (Consumable consumable : Consumable.values()) {
             TerminalWares.register(
-                    TerminalTypes.REPAIR_STATION,
+                    consumable.counter(),
                     BUY,
                     ware(consumable),
                     "deepcharter.spec.item." + consumable.itemId().getPath());
@@ -92,7 +103,7 @@ public final class RepairStation {
         return action.getPath();
     }
 
-    /** The ware id of an item the station sells. */
+    /** The ware id of an item a terminal sells. */
     public static String ware(Consumable consumable) {
         return "item:" + consumable.itemId().getPath();
     }
@@ -211,7 +222,7 @@ public final class RepairStation {
     private static Optional<Component> buy(TerminalAction.Context context) {
         Optional<Consumable> item =
                 context.args().getString(ITEM_KEY).map(Identifier::tryParse).flatMap(Consumable::byItemId);
-        if (item.isEmpty()) {
+        if (item.isEmpty() || !item.get().counter().equals(context.type())) {
             return Consumables.refusal("unknown_item");
         }
         ServerPlayer player = context.player();
