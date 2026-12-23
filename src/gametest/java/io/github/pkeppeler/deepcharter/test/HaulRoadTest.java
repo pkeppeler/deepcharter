@@ -2,6 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_JUMP;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -19,6 +22,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -145,6 +149,62 @@ public class HaulRoadTest {
                             HaulRoad.of(server).isEmpty(),
                             "a colony built without a road has none to answer for"));
             helper.succeed();
+        });
+    }
+
+    /**
+     * A stock Mole drives off the road into the old shaft, drops to the vein with its hull whole, and flies out again past
+     * the rails, the ladder and the lamp. A batch of its own: it stands in the pit the vein tests empty.
+     */
+    @GameTest(environment = "deepcharter-test:haul_road_drive", maxTicks = MAX_TICKS)
+    public void aStockMoleDrivesIntoTheOldShaftAndFliesOut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        HaulRoad road = road(helper);
+        BoundingBox pit = road.pit();
+        // Lined up with the middle of the mouth, on the road's side of it, facing it (south).
+        Vec3 start = new Vec3(pit.minX() + 2, road.shaft().getY(), pit.minZ() - 5);
+        double ground = road.shaft().getY();
+        MockPlayer pilot = MockPlayers.join(helper, "shaft-pilot");
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        TestCleanups.onFinish(helper, pod::discard);
+        darkenOnFinish(helper, level, road.lamps());
+        int[] phase = {-1};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(BlockPos.containing(start), road.shaft()), () -> {
+            pilot.teleportTo(level, start, 0f, 0f);
+            pod.setPos(start);
+            pod.setYRot(0f);
+            level.addFreshEntity(pod);
+            expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
+            pilot.setInput(FORWARD);
+            phase[0] = 0;
+        });
+        TestTicks.each(helper, () -> {
+            Vec3 now = pod.position();
+            switch (phase[0]) {
+                case 0 -> {
+                    // Down on the pit's floor.
+                    if (now.y <= pit.minY() + 0.01 && pod.onGround()) {
+                        expect(helper, pod.hull() == PodTuning.DEFAULT.shell().fullHull(), "the drop hurt the pod");
+                        pilot.setInput(JUMP);
+                        phase[0] = 1;
+                    }
+                }
+                case 1 -> {
+                    if (now.y >= ground + 2) {
+                        pilot.setInput(FORWARD_JUMP);
+                        phase[0] = 2;
+                    }
+                }
+                case 2 -> {
+                    // Out: clear of the mouth and above the road's level.
+                    if (now.z > pit.maxZ() + 2.5 || now.z < pit.minZ() - 1.5) {
+                        pilot.releaseInput();
+                        helper.succeed();
+                    }
+                }
+                default -> {}
+            }
         });
     }
 
