@@ -289,8 +289,8 @@ public class HaulRoadTest {
     }
 
     /**
-     * The grade on ground shaped with a rise, a dip and a stalk: the area comes out level with clear air over it, and the
-     * land round it meets it with no step over a block.
+     * The grade on ground shaped with a rise, a dip and a stalk: the area comes out level with clear air over it, and
+     * the land round it meets it with no step over a block.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void theGradeLevelsARiseADipAndAStalk(GameTestHelper helper) {
