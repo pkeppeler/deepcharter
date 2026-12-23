@@ -141,6 +141,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
         return chapters;
     }
 
+    /** The chapters the book lists with {@link #done}: the current one, the previewed one and one classified. */
+    private static final int LISTED = 3;
+
     /** Chapter 1's first five steps are done. */
     private static Set<Identifier> done() {
         Set<Identifier> done = new HashSet<>();
@@ -614,7 +617,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static void theMapFitsTheDefaultWindowAndTheSmallest() {
         int[][] windows = {{WIDTH, HEIGHT}, {MIN_WIDTH, MIN_HEIGHT}};
         for (int[] window : windows) {
-            for (int chapter = 1; chapter <= IDS.size(); chapter++) {
+            for (int chapter = 1; chapter <= LISTED; chapter++) {
                 HandbookScreen screen = screen(new HandbookMemory(), window[0], window[1]);
                 screen.goTo(mapPage(chapter));
                 settle(screen);
