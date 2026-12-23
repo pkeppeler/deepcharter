@@ -51,6 +51,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -67,6 +68,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #2205 (ADR 0210): the buildings that stay shut until their own fuse is in, the fuse the upgrade
@@ -425,6 +427,72 @@ public class BuildingTest {
         }
         expect(helper, missing.isEmpty(), "buildings lack parts: %s", String.join("; ", missing));
         helper.succeed();
+    }
+
+    /**
+     * A colony saved before a building existed does not have it: no breaker, no find, no sale, and what was open before
+     * stays open while the town has power.
+     */
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void aColonyBuiltBeforeABuildingDoesNotHaveIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = level.getServer();
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        for (Building building : Building.values()) {
+            expect(helper, colony.buildings().contains(building.id()), "a new colony holds %s", building.id());
+        }
+        ColonySite before = saved(helper, server, 2, null);
+        expect(
+                helper,
+                before.placed().orElseThrow().buildings().equals(List.of("pay_office")),
+                "a save from before the field holds the Pay Office");
+        ColonySite without = saved(helper, server, ColonySite.VERSION, new ListTag());
+        ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
+            MockPlayer buyer = player(helper, level, "Settler", colony.center());
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, without)
+                    .with(TownPower.TYPE, new TownPower())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(FuseFinds.TYPE, new FuseFinds())
+                    .with(CharterData.TYPE, new CharterData())
+                    .run(() -> {
+                        Charter charter = charterOf(server, charter(helper, buyer.player()));
+                        TownLights.replan();
+                        expect(
+                                helper,
+                                TownLights.breaker(server, Building.PAY_OFFICE).isEmpty(),
+                                "no breaker stands");
+                        expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "a dark town has no power");
+                        WorldData.replace(server, TownPower.TYPE, TownPowers.on());
+                        expect(helper, Buildings.isAwake(server, Building.PAY_OFFICE), "power opens what was open");
+                        expect(helper, !FuseSale.forSale(level, charter, Building.PAY_OFFICE), "nothing is sold");
+                        FuseFinds.crateOpened(buyer.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
+                        expect(helper, !FuseFinds.get(server).turnedUp(Building.PAY_OFFICE), "and nothing is ever due");
+                    });
+            TownLights.replan();
+            expect(helper, TownLights.breaker(server, Building.PAY_OFFICE).isPresent(), "the real colony keeps it");
+            helper.succeed();
+        });
+    }
+
+    /** The world's colony, saved as {@code version}, with {@code buildings} or with no such field. */
+    private static ColonySite saved(
+            GameTestHelper helper, MinecraftServer server, int version, @Nullable ListTag buildings) {
+        CompoundTag tag = ((CompoundTag) ColonySite.CODEC
+                        .encodeStart(NbtOps.INSTANCE, ColonySite.get(server))
+                        .getOrThrow())
+                .copy();
+        tag.putInt("version", version);
+        CompoundTag placed = tag.getCompound("colony").orElseThrow();
+        if (buildings == null) {
+            placed.remove("buildings");
+        } else {
+            placed.put("buildings", buildings);
+        }
+        ColonySite loaded = ColonySite.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        expect(helper, loaded.isReadable(), "version %s loads", version);
+        return loaded;
     }
 
     /** A fuse's layer, in the server test world's two layers and in the campaign world's bands. Never throws. */
