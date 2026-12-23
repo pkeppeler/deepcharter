@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -14,11 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.FluidState;
 
 /**
  * Pilots sent down through real terrain ({@link CaveWalk}) in every zone of every built layer, and what they met as the
@@ -81,15 +85,21 @@ public final class CaveSurvey {
     }
 
     private static byte kind(BlockState state) {
-        return OreRegistry.typeOf(state.getBlock())
-                .map(type -> (byte) (CaveWalk.ORE + type.ordinal()))
-                .orElseGet(() -> state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-                                        .isEmpty()
-                                && (state.getFluidState().isEmpty()
-                                        || state.getFluidState().is(Fluids.WATER)
-                                        || state.getFluidState().is(Fluids.FLOWING_WATER))
-                        ? CaveWalk.OPEN
-                        : CaveWalk.ROCK);
+        Optional<OreType> ore = OreRegistry.typeOf(state.getBlock());
+        if (ore.isPresent()) {
+            return (byte) (CaveWalk.ORE + ore.get().ordinal());
+        }
+        if (state.is(HazardBlocks.GAS_POCKET)) {
+            return CaveWalk.GAS;
+        }
+        FluidState fluid = state.getFluidState();
+        if (fluid.is(FluidTags.LAVA)) {
+            return CaveWalk.LAVA;
+        }
+        if (!state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) {
+            return CaveWalk.ROCK;
+        }
+        return fluid.is(FluidTags.WATER) ? CaveWalk.WATER : CaveWalk.OPEN;
     }
 
     /** The chassis a crew works a layer in: the smallest that SPEC section 7 builds for it. */
