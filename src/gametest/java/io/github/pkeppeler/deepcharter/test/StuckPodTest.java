@@ -62,8 +62,13 @@ public class StuckPodTest {
 
     @GameTest
     public void aPodSavedWithFuelAndTheStrandedMarkLoadsFree(GameTestHelper helper) {
-        PodEntity loaded = saveAndLoad(helper, 50f);
-        expect(helper, !loaded.stranded() && PodEvents.isPowered(loaded), "a fuelled pod loads free of the mark");
+        PodEntity loaded = saveAndLoad(helper, 3.25f);
+        expect(
+                helper,
+                loaded.fuel() == 3.25f && !loaded.stranded() && PodEvents.isPowered(loaded),
+                "a fuelled pod loads with its fuel and free of the mark: fuel %s, stranded %s",
+                loaded.fuel(),
+                loaded.stranded());
         helper.succeed();
     }
 

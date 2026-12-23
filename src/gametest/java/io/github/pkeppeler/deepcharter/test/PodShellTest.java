@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -210,6 +211,22 @@ public class PodShellTest {
         } finally {
             loaded.discard();
         }
+    }
+
+    @GameTest
+    public void saveAndLoadKeepsTheFuelInTheTank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setFuel(12.25f);
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        pod.saveWithoutId(output);
+        PodEntity loaded = TestEntities.create(PodRegistry.POD, level);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        if (loaded.fuel() != 12.25f || loaded.stranded()) {
+            throw failure(
+                    helper, "a fuelled pod loads with its fuel: %s, stranded %s", loaded.fuel(), loaded.stranded());
+        }
+        helper.succeed();
     }
 
     @GameTest
