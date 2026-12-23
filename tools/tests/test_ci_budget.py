@@ -350,7 +350,9 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         )
 
     def test_a_shard_count_is_not_larger_than_the_suite_needs(self):
-        # One fewer shard must break the budget, or the count wastes a runner per run on every PR.
+        # A count may hold spare-shards more than the weights need, so a PR that adds test classes does not turn this red. Beyond
+        # that, a full run takes runners it has no use for.
+        spare = int(self.budget["spare-shards"])
         for name, workflow, count_name, suite in (
             ("client", "client-tests.yml", "CLIENT_SHARDS", "client-shard-seconds"),
             ("server", "ci.yml", "BUILD_SHARDS", "server-shard-seconds"),
@@ -364,11 +366,12 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
                     units = shards.campaign_units(self.server, self.environments)
                     weights, default = self.server_weights, shards.DEFAULT_SERVER_WEIGHT
                 limit = self.budget["server-shard-seconds"] if name == "server" else float("inf")
-                fewer = shards.loads(shards.shards(units, count - 1, weights, default, limit), weights, default)
+                fewer = shards.loads(shards.shards(units, count - 1 - spare, weights, default, limit), weights, default)
                 self.assertGreater(
                     max(fewer),
                     self.budget[suite],
-                    f"{count_name}={count - 1} would still fit {self.budget[suite]} s: lower the count and the matrix",
+                    f"{count_name}={count - 1 - spare} would still fit {self.budget[suite]} s, so {count} holds more than {spare}"
+                    f" spare shards: lower {count_name} in {workflow}",
                 )
 
 
