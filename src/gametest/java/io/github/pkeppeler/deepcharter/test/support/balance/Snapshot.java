@@ -53,6 +53,7 @@ public final class Snapshot {
         prices(lines);
         dives(lines);
         upgrades(lines);
+        pace(lines);
         return lines;
     }
 
@@ -154,11 +155,32 @@ public final class Snapshot {
         }
     }
 
+    private void pace(List<String> lines) {
+        lines.add(
+                "pace solo: the Mole is finished after %d dives with %d upgrades, at most %d in a row with nothing bought"
+                        .formatted(
+                                solo.moleDives(0).size(),
+                                solo.moleDives(0).stream()
+                                        .mapToInt(dive -> dive.bought().size())
+                                        .sum(),
+                                solo.longestWait()));
+        List<String> finished = new ArrayList<>();
+        for (int pilot = 0; pilot < CREW; pilot++) {
+            finished.add(minutes(crew.moleFinished(pilot)));
+        }
+        lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
+    }
+
     /** The minutes, as the snapshot rounds them, at which the typical solo pilot buys each thing: what targets hold. */
-    public Map<String, Integer> soloMinutes() {
+    public Map<String, Integer> soloFigures() {
+        return figures(solo);
+    }
+
+    /** As {@link #soloFigures}, of another climb. */
+    public static Map<String, Integer> figures(Climb climb) {
         Map<String, Integer> minutes = new LinkedHashMap<>();
         for (Buy buy : Buy.all()) {
-            solo.first(buy.id()).ifPresent(at -> minutes.put(buy.id(), rounded(at)));
+            climb.first(buy.id()).ifPresent(at -> minutes.put(buy.id(), rounded(at)));
         }
         return minutes;
     }

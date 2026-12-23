@@ -2,7 +2,11 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import java.util.ArrayDeque;
-import org.jspecify.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * A pilot sent down through one patch of real terrain, looking for ore they can see (#2294). They bore straight down,
@@ -27,8 +31,13 @@ final class CaveWalk {
     static final int REACH = 4;
     /** (A) An opening of fewer places for the pod than this is a crack and not a cave: the pilot bores on. */
     static final int CAVE_PLACES = 60;
-    /** (A) A pilot leaves a cave after this many ores: more than any built pod's bay holds from one cave. */
-    static final int ENOUGH = 60;
+    /**
+     * (A) A pilot leaves a cave after this many ores: twenty dives' worth for one who takes every second ore. Much
+     * less and the zone runs dry on the page and not in the ground: at 60, most caves of the top zone ended here.
+     */
+    static final int ENOUGH = 400;
+    /** Goldium blocks on a face, each touching the next, that make a seam, as {@code CaveOreFeature}'s smallest. */
+    static final int SEAM = 3;
 
     private static final int POD_HEIGHT = 3;
 
@@ -43,6 +52,12 @@ final class CaveWalk {
     private final int[] seen;
 
     private int searchBase;
+    /** Where an ore waits on a face of the zone, and how many of those the pod takes from each place. */
+    private final boolean[] loot;
+
+    private final short[] near;
+    /** The Goldium of the zone that lies in a seam. */
+    private final Set<Integer> goldSeams = new HashSet<>();
 
     /**
      * @param cells the patch by y, then z, then x: {@code side} blocks on x and z, {@code height} on y, row 0
@@ -54,22 +69,35 @@ final class CaveWalk {
         this.height = height;
         this.podWidth = podWidth;
         this.seen = new int[cells.length];
+        this.loot = new boolean[cells.length];
+        this.near = new short[cells.length];
+    }
+
+    /** One cave as one pilot flew it. */
+    static final class Cave {
+        /** Its ores by their {@link OreType} ordinal, in the order the pilot came to them. */
+        final List<Byte> ores = new ArrayList<>();
+        /** How many ores the pilot had seen in it when they came to its first Goldium, -1 for none. */
+        int goldAt = -1;
+        /** The same for the first Goldium of a seam. */
+        int goldSeamAt = -1;
     }
 
     /** What pilots met in one zone, summed: integers only, so every machine adds them up alike. */
     static final class Tally {
-        /** Rows of rock bored, and rows of open cave dropped through. */
-        long bored;
+        /** Rows gone down, and the rows of those that were rock to bore. */
+        long rows;
 
-        long open;
-        long caves;
+        long bored;
         long flown;
+        final List<Cave> caves = new ArrayList<>();
         final long[] ores = new long[OreType.values().length];
     }
 
     /** Sends a pilot down from {@code (x, z)} through rows {@code top} to {@code bottom}, and adds what they met. */
     void descend(int x, int z, int top, int bottom, Tally tally) {
-        boolean[] taken = new boolean[cells.length];
+        List<Integer> taken = new ArrayList<>();
+        tally.rows += top - bottom + 1;
         int px = x;
         int pz = z;
         int y = top;
@@ -80,14 +108,11 @@ final class CaveWalk {
                 inCave = false;
                 if (rock(px, y, pz)) {
                     tally.bored++;
-                } else {
-                    tally.open++;
                 }
                 y--;
                 continue;
             }
             if (inCave) {
-                tally.open++;
                 y--;
                 continue;
             }
@@ -97,10 +122,16 @@ final class CaveWalk {
             pz = at / side % side;
             px = at % side;
         }
+        // The next pilot finds the zone as this one did.
+        for (int ore : taken) {
+            loot[ore] = true;
+            count(ore, 1);
+        }
     }
 
     /** Flies the cave from {@code start} and returns where the pilot ends up. */
-    private int fly(int start, int top, int bottom, boolean[] taken, Tally tally) {
+    private int fly(int start, int top, int bottom, List<Integer> taken, Tally tally) {
+        Cave cave = new Cave();
         ArrayDeque<Integer> queue = new ArrayDeque<>();
         int at = start;
         int got = 0;
@@ -115,7 +146,7 @@ final class CaveWalk {
             while (!queue.isEmpty()) {
                 int cell = queue.remove();
                 places++;
-                if (oreNear(cell, top, bottom, taken)) {
+                if (near[cell] > 0) {
                     found = cell;
                     break;
                 }
@@ -136,14 +167,14 @@ final class CaveWalk {
                 if (found < 0 && places < CAVE_PLACES) {
                     return at;
                 }
-                tally.caves++;
+                tally.caves.add(cave);
                 counted = true;
             }
             if (found < 0) {
                 return at;
             }
             tally.flown += seen[found] - searchBase;
-            got += take(found, top, bottom, taken, tally);
+            got += take(found, taken, tally, cave);
             at = found;
         }
         return at;
@@ -160,37 +191,114 @@ final class CaveWalk {
         }
     }
 
-    private boolean oreNear(int cell, int top, int bottom, boolean[] taken) {
-        return ores(cell, top, bottom, taken, null) > 0;
-    }
-
-    private int take(int cell, int top, int bottom, boolean[] taken, Tally tally) {
-        return ores(cell, top, bottom, taken, tally);
-    }
-
-    /** The ores on a face within reach of the pod at {@code cell}: one is enough to look, all of them to take. */
-    private int ores(int cell, int top, int bottom, boolean[] taken, @Nullable Tally into) {
-        int cy = cell / (side * side);
-        int cz = cell / side % side;
-        int cx = cell % side;
-        int count = 0;
-        for (int y = Math.max(bottom, cy - REACH); y <= Math.min(top, cy + POD_HEIGHT - 1 + REACH); y++) {
-            for (int z = Math.max(0, cz - REACH); z <= Math.min(side - 1, cz + podWidth - 1 + REACH); z++) {
-                for (int x = Math.max(0, cx - REACH); x <= Math.min(side - 1, cx + podWidth - 1 + REACH); x++) {
-                    int ore = index(x, y, z);
-                    if (cells[ore] < ORE || taken[ore] || !onFace(x, y, z)) {
-                        continue;
-                    }
-                    count++;
-                    if (into == null) {
-                        return count;
-                    }
-                    taken[ore] = true;
-                    into.ores[cells[ore] - ORE]++;
+    /** Takes the ores on a face within reach of the pod at {@code cell}, those not taken yet, and returns how many. */
+    private int take(int cell, List<Integer> taken, Tally tally, Cave cave) {
+        int before = taken.size();
+        for (int ore : reach(cell, true)) {
+            if (loot[ore]) {
+                loot[ore] = false;
+                count(ore, -1);
+                taken.add(ore);
+                int type = cells[ore] - ORE;
+                tally.ores[type]++;
+                cave.ores.add((byte) type);
+                if (type == OreType.GOLDIUM.ordinal() && cave.goldAt < 0) {
+                    cave.goldAt = cave.ores.size() - 1;
+                }
+                if (goldSeams.contains(ore) && cave.goldSeamAt < 0) {
+                    cave.goldSeamAt = cave.ores.size() - 1;
                 }
             }
         }
-        return count;
+        return taken.size() - before;
+    }
+
+    /** Adds {@code by} to every place the pod can take {@code ore} from. */
+    private void count(int ore, int by) {
+        for (int place : reach(ore, false)) {
+            near[place] += (short) by;
+        }
+    }
+
+    /** The blocks a pod at {@code cell} reaches, or the places a pod reaches the block at {@code cell} from. */
+    private int[] reach(int cell, boolean fromPod) {
+        int cy = cell / (side * side);
+        int cz = cell / side % side;
+        int cx = cell % side;
+        int tall = POD_HEIGHT - 1 + REACH;
+        int wide = podWidth - 1 + REACH;
+        int y0 = Math.max(0, cy - (fromPod ? REACH : tall));
+        int y1 = Math.min(height - 1, cy + (fromPod ? tall : REACH));
+        int z0 = Math.max(0, cz - (fromPod ? REACH : wide));
+        int z1 = Math.min(side - 1, cz + (fromPod ? wide : REACH));
+        int x0 = Math.max(0, cx - (fromPod ? REACH : wide));
+        int x1 = Math.min(side - 1, cx + (fromPod ? wide : REACH));
+        int[] found = new int[(y1 - y0 + 1) * (z1 - z0 + 1) * (x1 - x0 + 1)];
+        int next = 0;
+        for (int y = y0; y <= y1; y++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int x = x0; x <= x1; x++) {
+                    found[next++] = index(x, y, z);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Marks the ores on faces of rows {@code bottom} to {@code top}, the zone that the next pilots work. */
+    void enter(int top, int bottom) {
+        Arrays.fill(loot, false);
+        Arrays.fill(near, (short) 0);
+        goldSeams.clear();
+        for (int y = bottom; y <= top; y++) {
+            for (int z = 0; z < side; z++) {
+                for (int x = 0; x < side; x++) {
+                    int ore = index(x, y, z);
+                    if (cells[ore] >= ORE && onFace(x, y, z)) {
+                        loot[ore] = true;
+                        count(ore, 1);
+                    }
+                }
+            }
+        }
+        findGoldSeams();
+    }
+
+    /** Finds the seams: Goldium on faces, {@link #SEAM} blocks or more that touch. */
+    private void findGoldSeams() {
+        Set<Integer> looked = new HashSet<>();
+        for (int start = 0; start < cells.length; start++) {
+            if (!loot[start] || !gold(start) || !looked.add(start)) {
+                continue;
+            }
+            List<Integer> seam = new ArrayList<>(List.of(start));
+            for (int next = 0; next < seam.size(); next++) {
+                int at = seam.get(next);
+                int x = at % side;
+                int z = at / side % side;
+                int y = at / (side * side);
+                int[] beside = {
+                    x > 0 ? at - 1 : at,
+                    x < side - 1 ? at + 1 : at,
+                    z > 0 ? at - side : at,
+                    z < side - 1 ? at + side : at,
+                    y > 0 ? at - side * side : at,
+                    y < height - 1 ? at + side * side : at
+                };
+                for (int block : beside) {
+                    if (loot[block] && gold(block) && looked.add(block)) {
+                        seam.add(block);
+                    }
+                }
+            }
+            if (seam.size() >= SEAM) {
+                goldSeams.addAll(seam);
+            }
+        }
+    }
+
+    private boolean gold(int cell) {
+        return cells[cell] == ORE + OreType.GOLDIUM.ordinal();
     }
 
     private boolean onFace(int x, int y, int z) {

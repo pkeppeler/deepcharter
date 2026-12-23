@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A charter's whole climb, dive by dive, from its first dive into layer 1 to the last thing that is worth money to a
@@ -41,17 +42,50 @@ public final class ProgressionModel {
         STRAIGHT_DOWN
     }
 
+    /**
+     * What is not as the game has it: the question a run of the model asks.
+     *
+     * @param layerOnePrices how many times their price layer 1's parts cost, all but the first scanner
+     * @param wallGold       false for no Goldium and no Platinium on cave walls
+     * @param layers         the layers the charter plays, from the top
+     * @param luck           what each ore off a wall is; null for the average
+     */
+    public record WhatIf(
+            double layerOnePrices,
+            boolean wallGold,
+            int layers,
+            @Nullable Luck luck) {
+        /** The game as it is. */
+        public static final WhatIf AS_IT_IS = new WhatIf(1, true, CampaignBands.lastLayer(), null);
+
+        /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
+        public static WhatIf layerOnePricesTimes(double times) {
+            return new WhatIf(times, true, CampaignBands.lastLayer(), null);
+        }
+
+        long price(Buy buy) {
+            boolean raised = buy instanceof Buy.Part part
+                    && part.fromLayer() == 1
+                    && part.tier() <= Chassis.MOLE.tierCap()
+                    && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
+            return raised ? Math.round(buy.price() * layerOnePrices) : buy.price();
+        }
+    }
+
     private final Pilot pilot;
     private final Shopper shopper;
+    private final WhatIf whatIf;
     private final List<List<ZoneOre>> layers = new ArrayList<>();
 
-    private ProgressionModel(Pilot pilot, Shopper shopper) {
+    private ProgressionModel(Pilot pilot, Shopper shopper, WhatIf whatIf) {
         this.pilot = pilot;
         this.shopper = shopper;
+        this.whatIf = whatIf;
         List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             layers.add(EarlyRunModel.zoneNames(layer).stream()
                     .map(name -> ZoneOre.load(name, survey))
+                    .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
                     .toList());
         }
     }
@@ -66,6 +100,34 @@ public final class ProgressionModel {
         /** The minutes at which the first pilot has it, empty when no built chassis takes it. */
         public Optional<Double> first(String id) {
             return Optional.ofNullable(bought.get(id)).map(times -> times.getFirst() / 60);
+        }
+
+        /** The dives of {@code pilot} in layer 1, where they fit out the Mole. */
+        public List<Logged> moleDives(int pilot) {
+            return dives.stream()
+                    .filter(dive -> dive.pilot() == pilot && dive.layer() == 1)
+                    .toList();
+        }
+
+        /** The minutes at which {@code pilot} buys the last part they want in layer 1. */
+        public double moleFinished(int pilot) {
+            return moleDives(pilot).stream()
+                            .filter(dive -> !dive.bought().isEmpty())
+                            .mapToDouble(Logged::endSeconds)
+                            .max()
+                            .orElseThrow()
+                    / 60;
+        }
+
+        /** The most dives in a row after which the first pilot bought nothing, in layer 1. */
+        public int longestWait() {
+            int longest = 0;
+            int wait = 0;
+            for (Logged dive : moleDives(0)) {
+                wait = dive.bought().isEmpty() ? wait + 1 : 0;
+                longest = Math.max(longest, wait);
+            }
+            return longest;
         }
 
         /** The minutes at which every pilot has it. */
@@ -108,7 +170,12 @@ public final class ProgressionModel {
      * what the first pilot has already.
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
-        return new ProgressionModel(pilot, shopper).run(crew);
+        return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);
+    }
+
+    /** As {@link #climb(int, Pilot, Shopper)}, in a game that is not quite ours. */
+    public static Climb climb(int crew, Pilot pilot, Shopper shopper, WhatIf whatIf) {
+        return new ProgressionModel(pilot, shopper, whatIf).run(crew);
     }
 
     private Climb run(int crew) {
@@ -139,6 +206,10 @@ public final class ProgressionModel {
                         + next(pod, lead, wares).map(Buy::id).orElse("to go deeper"));
             }
             if (deeper(pod)) {
+                // On the way down they pass the zones they have not worked, and hear what is said there.
+                for (int zone = 0; zone < layers.get(pod.layer - 1).size(); zone++) {
+                    account += bonuses(pod.layer, zone, heard);
+                }
                 pod.layer++;
                 pod.zone = 0;
                 pod.rowsInZone = 0;
@@ -155,14 +226,14 @@ public final class ProgressionModel {
             List<String> basket = new ArrayList<>();
             boolean home = Dive.outpost(layer) == 0;
             for (Optional<Buy> want = next(pod, lead, wares);
-                    want.isPresent() && want.get().price() <= account;
+                    want.isPresent() && whatIf.price(want.get()) <= account;
                     want = next(pod, lead, wares)) {
                 if (!home) {
                     pod.clock += tripHome(pod);
                     home = true;
                 }
                 Buy buy = want.get();
-                account -= buy.price();
+                account -= whatIf.price(buy);
                 account += take(pod, buy, heard);
                 bought.computeIfAbsent(buy.id(), id -> new ArrayList<>()).add(pod.clock);
                 basket.add(buy.id());
@@ -182,7 +253,8 @@ public final class ProgressionModel {
                 zone,
                 pod.zone * zoneRows + pod.rowsInZone,
                 zoneRows - pod.rowsInZone,
-                pod.walls);
+                pod.walls,
+                whatIf.luck());
         pod.rowsInZone += dive.rows();
         pod.walls = dive.wallsLeft();
         if (pod.rowsInZone >= zoneRows && pod.walls < 1) {
@@ -221,17 +293,17 @@ public final class ProgressionModel {
     }
 
     /** True when the pilot goes down a layer before the next dive. */
-    private static boolean deeper(Pod pod) {
-        return pod.layer < CampaignBands.lastLayer()
+    private boolean deeper(Pod pod) {
+        return pod.layer < whatIf.layers()
                 && pod.ready()
                 && pod.chassis.tierCap() >= CaveSurvey.podOf(pod.layer + 1).tierCap();
     }
 
     /** The cheapest thing the pilot can use and does not have; the first of {@link Buy#all} at the same price. */
-    private static Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
+    private Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
         return wares.stream()
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
-                .min(Comparator.comparingLong(Buy::price));
+                .min(Comparator.comparingLong(whatIf::price));
     }
 
     private static boolean wants(Pod pod, Buy buy) {

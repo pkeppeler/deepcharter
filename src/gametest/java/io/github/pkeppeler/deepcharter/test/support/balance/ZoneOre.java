@@ -16,6 +16,7 @@ import java.util.List;
  * @param flownPerOre blocks flown from one of those to the next
  * @param inRock     each ware in the rock, by its chance for one block
  * @param onWalls    each ware on cave walls, by its share of what is passed there
+ * @param finds      the finds of {@code onWalls}
  */
 record ZoneOre(
         String name,
@@ -24,6 +25,7 @@ record ZoneOre(
         double flownPerOre,
         List<Ware> inRock,
         List<Ware> onWalls,
+        List<Ware> finds,
         boolean companyRock) {
     /**
      * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
@@ -50,6 +52,7 @@ record ZoneOre(
             }
         }
         List<Ware> walls = new ArrayList<>();
+        List<Ware> finds = new ArrayList<>();
         long passed = Math.max(1, caves.total());
         caves.ores().forEach((type, count) -> walls.add(ware(type, count / (double) passed)));
         // The survey counts ores only: a find is as common beside them on a wall as it is in the rock.
@@ -58,22 +61,34 @@ record ZoneOre(
             if (chance > 0) {
                 Ware find = new Ware(kind.value(), kind.mass(), false, chance);
                 rock.add(find);
-                walls.add(find.times(1 / oreChance));
+                finds.add(find.times(1 / oreChance));
             }
         }
-        double rows = Math.max(1, caves.bored() + caves.open());
+        walls.addAll(finds);
+        double rows = (double) caves.rows();
         return new ZoneOre(
                 name,
-                caves.bored() / rows,
+                Math.min(1, caves.bored() / rows),
                 caves.total() / rows,
                 caves.flown() / (double) passed,
                 List.copyOf(rock),
                 List.copyOf(walls),
+                List.copyOf(finds),
                 EarlyRunModel.companyRockChance(name) > 0);
     }
 
-    private static Ware ware(OreType type, double share) {
+    static Ware ware(OreType type, double share) {
         return new Ware(type.value(), type.mass(), type == OreType.SILVERIUM, share);
+    }
+
+    /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */
+    ZoneOre withoutWallGold() {
+        List<Ware> left = onWalls.stream()
+                .filter(ware -> ware.value() != OreType.GOLDIUM.value() && ware.value() != OreType.PLATINIUM.value())
+                .toList();
+        double kept = left.stream().mapToDouble(Ware::share).sum()
+                / onWalls.stream().mapToDouble(Ware::share).sum();
+        return new ZoneOre(name, rockShare, wallPerRow * kept, flownPerOre / kept, inRock, left, finds, companyRock);
     }
 
     /** What a pilot who takes one in {@code seenPerTaken} of the walls' ores takes: the dearest, shares adding to 1. */

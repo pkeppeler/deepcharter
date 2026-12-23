@@ -10,18 +10,18 @@ import java.util.Map;
 /**
  * What the pilots of {@link CaveSurvey} met in one zone, as the committed survey holds it.
  *
- * @param bored blocks of rock bored on the way down
- * @param open  blocks of open cave dropped through on the way down
+ * @param rows  rows of the zone that the pilots went down
+ * @param bored the rows of those that were rock to bore
  * @param caves caves the bores opened
  * @param flown blocks flown in those caves from one seam to the next
  * @param ores  the ores taken off their walls
  */
-public record CaveOre(long bored, long open, long caves, long flown, Map<OreType, Long> ores) {
+public record CaveOre(long rows, long bored, long caves, long flown, Map<OreType, Long> ores) {
     static List<String> lines(String zone, CaveWalk.Tally tally) {
         List<String> lines = new ArrayList<>();
+        lines.add("%s rows %d".formatted(zone, tally.rows));
         lines.add("%s bored %d".formatted(zone, tally.bored));
-        lines.add("%s open %d".formatted(zone, tally.open));
-        lines.add("%s caves %d".formatted(zone, tally.caves));
+        lines.add("%s caves %d".formatted(zone, tally.caves.size()));
         lines.add("%s flown %d".formatted(zone, tally.flown));
         for (OreType type : OreType.values()) {
             if (tally.ores[type.ordinal()] > 0) {
@@ -40,7 +40,7 @@ public record CaveOre(long bored, long open, long caves, long flown, Map<OreType
                 numbers.put(line.substring(zone.length() + 1, last), Long.parseLong(line.substring(last + 1)));
             }
         }
-        if (!numbers.containsKey("bored")) {
+        if (!numbers.containsKey("rows")) {
             throw new IllegalStateException("balance/" + BalanceFiles.CAVE_ORE + " has no survey of " + zone
                     + ": run tools/balance.sh --survey");
         }
@@ -52,8 +52,8 @@ public record CaveOre(long bored, long open, long caves, long flown, Map<OreType
             }
         }
         return new CaveOre(
+                numbers.getOrDefault("rows", 0L),
                 numbers.getOrDefault("bored", 0L),
-                numbers.getOrDefault("open", 0L),
                 numbers.getOrDefault("caves", 0L),
                 numbers.getOrDefault("flown", 0L),
                 ores);

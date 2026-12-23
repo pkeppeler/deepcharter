@@ -7,10 +7,13 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -120,12 +123,92 @@ public final class CaveSurvey {
                     bottom = Math.min(bottom, y - minY);
                 }
             }
+            walk.enter(top, bottom);
             for (int x = COLUMN_MARGIN; x < SIDE - COLUMN_MARGIN; x += COLUMN_STEP) {
                 for (int z = COLUMN_MARGIN; z < SIDE - COLUMN_MARGIN; z += COLUMN_STEP) {
                     walk.descend(x, z, top, bottom, tally);
                 }
             }
         }
+    }
+
+    /**
+     * How far luck with gold seams spreads one player's Mole, over {@code charters} seeded charters that draw their caves
+     * from the ones flown here: a sentence for each fact. It is the one thing the averages cannot show, and needs the
+     * caves themselves, so it is told here and not in the snapshot.
+     */
+    public List<String> luck(int charters) {
+        Map<String, List<CaveWalk.Cave>> caves = new HashMap<>();
+        for (String zone : EarlyRunModel.zoneNames(1)) {
+            caves.put(zone, Objects.requireNonNull(tallies.get(zone), () -> "no pilot walked " + zone).caves);
+        }
+        String top = EarlyRunModel.zoneNames(1).getFirst();
+        List<CaveWalk.Cave> first = Objects.requireNonNull(caves.get(top));
+        List<String> facts = new ArrayList<>();
+        for (int sight : new int[] {16, 64, CaveWalk.ENOUGH}) {
+            facts.add("luck: of %d caves of %s, %d show Goldium among their first %d ores and %d a seam of it"
+                    .formatted(
+                            first.size(),
+                            top,
+                            first.stream()
+                                    .filter(cave -> cave.goldAt >= 0 && cave.goldAt < sight)
+                                    .count(),
+                            sight,
+                            first.stream()
+                                    .filter(cave -> cave.goldSeamAt >= 0 && cave.goldSeamAt < sight)
+                                    .count()));
+        }
+        for (int seen : new int[] {2, 8}) {
+            for (double prices : new double[] {1, 4}) {
+                facts.add(luck(charters, caves, seen, prices));
+            }
+        }
+        return facts;
+    }
+
+    private static String luck(int charters, Map<String, List<CaveWalk.Cave>> caves, int seen, double prices) {
+        Assumption.Pilot pilot =
+                Assumption.Pilot.TYPICAL.with(Assumption.SEEN_PER_TAKEN, seen / Assumption.SEEN_PER_TAKEN.value());
+        List<Double> minutes = new ArrayList<>();
+        List<Double> hauls = new ArrayList<>();
+        List<Integer> baskets = new ArrayList<>();
+        for (int seed = 0; seed < charters; seed++) {
+            ProgressionModel.Climb climb = ProgressionModel.climb(
+                    1,
+                    pilot,
+                    ProgressionModel.Shopper.EVERYTHING,
+                    new ProgressionModel.WhatIf(prices, true, 1, new Luck(caves, seen, seed)));
+            minutes.add(climb.moleFinished(0));
+            climb.dives().forEach(dive -> hauls.add(dive.dive().gross()));
+            baskets.add(climb.dives().stream()
+                    .mapToInt(dive -> dive.bought().size())
+                    .max()
+                    .orElseThrow());
+        }
+        Collections.sort(minutes);
+        Collections.sort(hauls);
+        Collections.sort(baskets);
+        return ("luck: one ore in %d taken, layer 1 parts at %.0f times their price, %d charters: Mole at %.0f, %.0f, %.0f"
+                        + " min (10th, 50th, 90th of 100); a haul $%.0f, $%.0f, $%.0f, the best $%.0f; most bought at one"
+                        + " stop %d, %d, %d")
+                .formatted(
+                        seen,
+                        prices,
+                        charters,
+                        at(minutes, 10),
+                        at(minutes, 50),
+                        at(minutes, 90),
+                        at(hauls, 10),
+                        at(hauls, 50),
+                        at(hauls, 90),
+                        hauls.getLast(),
+                        at(baskets, 10),
+                        at(baskets, 50),
+                        at(baskets, 90));
+    }
+
+    private static <T> T at(List<T> sorted, int percent) {
+        return sorted.get((sorted.size() - 1) * percent / 100);
     }
 
     /** What the pilots met, zone by zone from the top. Call once every walk is done. */

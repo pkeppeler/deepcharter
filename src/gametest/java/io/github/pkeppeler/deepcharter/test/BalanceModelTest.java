@@ -3,12 +3,14 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
+import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.test.support.balance.Targets;
 import java.util.ArrayList;
@@ -38,6 +40,9 @@ public class BalanceModelTest {
     /** About this long after their first part, the operator said that they could buy "all the upgrades". */
     private static final double PLAYED_TO_ALL_UPGRADES = 12 * 60 + 8;
 
+    /** A Mole finished within these minutes is fast: a third of curve C's. */
+    private static final double FAST_MOLE = 35;
+
     private static final double ALL_UPGRADES_MARGIN = 1 / 3.0;
     /** What "all the upgrades" is read as: the main tracks at the best tier a Mole takes. */
     private static final List<String> A_MOLES_BEST =
@@ -53,7 +58,7 @@ public class BalanceModelTest {
 
     @GameTest
     public void everyUpgradeComesWhenItsTargetSays(GameTestHelper helper) {
-        List<String> problems = Targets.problems(BalanceFiles.read(BalanceFiles.TARGETS), new Snapshot().soloMinutes());
+        List<String> problems = Targets.problems(BalanceFiles.read(BalanceFiles.TARGETS), new Snapshot().soloFigures());
         expect(
                 helper,
                 problems.isEmpty(),
@@ -166,6 +171,109 @@ public class BalanceModelTest {
                     crew,
                     all,
                     played);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The curves of docs/design/balance.md: layer 1's parts at 1, 1.4, 2 and 4 times their price. Curve C, at 4, is the
+     * user's pick (2026-12-23). It logs them for the page, and holds what the pick was made on: the first upgrade does
+     * not move, and no wait in layer 1 is over 4 dives.
+     */
+    @GameTest
+    public void dearerLayerOnePartsKeepTheFirstUpgradeWhereItIs(GameTestHelper helper) {
+        double first = 0;
+        for (double times : new double[] {1, 1.4, 2, 4}) {
+            WhatIf dearer = WhatIf.layerOnePricesTimes(times);
+            for (Shopper shopper : Shopper.values()) {
+                Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, shopper, dearer);
+                Climb crew = ProgressionModel.climb(4, Pilot.TYPICAL, shopper, dearer);
+                LOGGER.info(
+                        "[balance] curve x{} {}: Mole {} min, {} upgrades in {} dives, longest wait {}, in the first hour {},"
+                                + " Prospector {}, Badger {}, engine 4 {}, crew's Moles {} {} {} {}",
+                        times,
+                        shopper,
+                        Math.round(solo.moleFinished(0)),
+                        solo.moleDives(0).stream()
+                                .mapToInt(dive -> dive.bought().size())
+                                .sum(),
+                        solo.moleDives(0).size(),
+                        solo.longestWait(),
+                        solo.bought().values().stream()
+                                .filter(at -> at.getFirst() <= 3600)
+                                .count(),
+                        Math.round(solo.first("prospector restore").orElseThrow()),
+                        Math.round(solo.first("badger restore").orElseThrow()),
+                        Math.round(solo.first("engine 4").orElseThrow()),
+                        Math.round(crew.moleFinished(0)),
+                        Math.round(crew.moleFinished(1)),
+                        Math.round(crew.moleFinished(2)),
+                        Math.round(crew.moleFinished(3)));
+                for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+                    int in = layer;
+                    List<ProgressionModel.Logged> dives = solo.dives().stream()
+                            .filter(dive -> dive.layer() == in)
+                            .toList();
+                    LOGGER.info(
+                            "[balance] pay x{} {}: layer {}, {} dives, ${} a minute, {} L at most",
+                            times,
+                            shopper,
+                            layer,
+                            dives.size(),
+                            Math.round(60
+                                    * dives.stream()
+                                            .mapToDouble(dive -> dive.dive().net())
+                                            .sum()
+                                    / dives.stream()
+                                            .mapToDouble(dive -> dive.dive().seconds())
+                                            .sum()),
+                            Math.ceil(dives.stream()
+                                    .mapToDouble(dive -> dive.dive().litres())
+                                    .max()
+                                    .orElse(0)));
+                }
+                LOGGER.info("[balance] figures x{} {}: {}", times, shopper, Snapshot.figures(solo));
+                double scanner = solo.first("scanner 1").orElseThrow();
+                first = first == 0 ? scanner : first;
+                expect(helper, scanner == first, "the first upgrade moves from %.1f to %.1f minutes", first, scanner);
+                expect(helper, solo.longestWait() <= 4, "%s dives in a row buy nothing", solo.longestWait());
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * How picky a pilot is cannot be told from outside, so the page gives the whole range: from one who takes every ore
+     * to one who takes one in fifteen. Gold on cave walls speeds each of them up, the pickier the more. But with none of
+     * it layer 1 is still fast for all of them: gold alone is not what #2267 has to answer.
+     */
+    @GameTest
+    public void withNoGoldOnCaveWallsLayerOneIsStillFastHoweverPickyThePilot(GameTestHelper helper) {
+        double seen = Assumption.SEEN_PER_TAKEN.value();
+        for (int picky : new int[] {1, 2, 3, 4, 6, 8, 10, 15}) {
+            Pilot pilot = Pilot.TYPICAL.with(Assumption.SEEN_PER_TAKEN, picky / seen);
+            Climb gold = ProgressionModel.climb(1, pilot, Shopper.EVERYTHING);
+            Climb none = ProgressionModel.climb(
+                    1, pilot, Shopper.EVERYTHING, new WhatIf(1, false, CampaignBands.lastLayer(), null));
+            double with = gold.moleFinished(0);
+            double without = none.moleFinished(0);
+            LOGGER.info(
+                    "[balance] one ore in {}: Mole {} min, {} with no gold on walls; first dive ${} in {} s, ${} with none; ends on {}",
+                    picky,
+                    Math.round(with),
+                    Math.round(without),
+                    Math.round(gold.dives().getFirst().dive().gross()),
+                    Math.round(gold.dives().getFirst().dive().seconds()),
+                    Math.round(none.dives().getFirst().dive().gross()),
+                    gold.dives().getFirst().dive().end());
+            expect(
+                    helper,
+                    without >= with && without <= FAST_MOLE,
+                    "for a pilot who takes one ore in %s, no gold on walls moves the Mole from %.0f to %.0f minutes: say so"
+                            + " in docs/design/balance.md, finding 2",
+                    picky,
+                    with,
+                    without);
         }
         helper.succeed();
     }

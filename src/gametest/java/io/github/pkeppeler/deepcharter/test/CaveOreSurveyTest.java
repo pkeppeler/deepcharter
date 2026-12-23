@@ -22,6 +22,9 @@ import org.slf4j.LoggerFactory;
 public class CaveOreSurveyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CaveOreSurveyTest.class);
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
+    /** Seeded charters whose spread the test logs for docs/design/balance.md. */
+    private static final int LUCKY_CHARTERS = 200;
+
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2000;
 
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
@@ -59,6 +62,7 @@ public class CaveOreSurveyTest {
                                 (read[0] - loaded[0]) / 1_000_000,
                                 (System.nanoTime() - read[0]) / 1_000_000);
                         lines.forEach(line -> LOGGER.info("[balance] {}", line));
+                        survey.luck(LUCKY_CHARTERS).forEach(fact -> LOGGER.info("[balance] {}", fact));
                         BalanceFiles.check(BalanceFiles.CAVE_ORE, lines).ifPresent(problem -> {
                             throw failure(helper, "%s", problem);
                         });

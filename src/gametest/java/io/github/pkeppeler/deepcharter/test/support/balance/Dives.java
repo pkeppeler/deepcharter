@@ -32,7 +32,8 @@ public final class Dives {
                 ZoneOre.load(zone, BalanceFiles.read(BalanceFiles.CAVE_ORE)),
                 0,
                 rows,
-                0);
+                0,
+                null);
     }
 
     /** The typical pilot's dive into the top zone of {@code layer}, in the layer's pod with the best parts it takes. */
@@ -62,7 +63,8 @@ public final class Dives {
                                 ZoneOre.load(zones.get(index), survey),
                                 index * rows,
                                 rows,
-                                0));
+                                0,
+                                null));
             }
         }
         return dives;

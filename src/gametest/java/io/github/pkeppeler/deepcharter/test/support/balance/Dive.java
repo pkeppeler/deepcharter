@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ZoneOre.Ware;
 import java.util.List;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One dive, from leaving the terminals to being ready to leave them again: down the open shaft, ore off the cave walls
@@ -104,6 +105,7 @@ public record Dive(
      * @param rowsBefore rows of the layer already open above the pod: the zones above this one and what it dug here
      * @param rowsLeft   rows of the zone still to go down
      * @param walls      ores in sight that the last dive left
+     * @param luck       what each ore taken off a wall is; null for the average of the walls
      */
     static Dive run(
             Pilot pilot,
@@ -113,7 +115,8 @@ public record Dive(
             ZoneOre zone,
             double rowsBefore,
             double rowsLeft,
-            double walls) {
+            double walls,
+            @Nullable Luck luck) {
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
         List<Ware> picked = zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN));
@@ -160,8 +163,14 @@ public record Dive(
                                 / (stats.horizontalSpeed() * TICKS_PER_SECOND);
                 drill = PodDrill.drillTicks(stats, oreHardness(), depth) / TICKS_PER_SECOND;
                 moreOres = 1;
-                moreValue = pickedValue;
-                moreMass = pickedMass;
+                if (luck == null) {
+                    moreValue = pickedValue;
+                    moreMass = pickedMass;
+                } else {
+                    Ware next = luck.next(zone);
+                    moreValue = price(next, layer, sale);
+                    moreMass = next.mass();
+                }
             } else if (rows >= rowsLeft) {
                 end = End.ZONE_DONE;
                 break;
