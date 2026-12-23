@@ -15,5 +15,10 @@
 	"hud.deepcharter.marker.line.down": "%s, %s m down",
 	"hud.deepcharter.marker.line.up": "%s, %s m up",
 	"hud.deepcharter.marker.below": "Below you:",
-	"hud.deepcharter.marker.above": "Above you:"
+	"hud.deepcharter.marker.above": "Above you:",
+	"options.deepcharter.hud_top_margin": "HUD top margin",
+	"options.deepcharter.hud_top_margin.pixels": "%s px",
+	"options.deepcharter.hud_top_margin.windowed": "%s px (full screen only)",
+	"options.deepcharter.hud_top_margin.tooltip": "Deep Charter: moves the top of the HUD down, below a camera notch. Full screen only. Drag until the line clears the notch.",
+	"message.deepcharter.hud.top_margin_hint": "Camera notch? Accessibility Settings > HUD top margin."
 }

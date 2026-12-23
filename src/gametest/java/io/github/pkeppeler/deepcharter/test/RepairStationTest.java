@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -37,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogRecords;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -1125,8 +1127,14 @@ public class RepairStationTest {
             ServerPlayer player = pilot.player();
             player.getInventory()
                     .setItem(player.getInventory().getSelectedSlot(), new ItemStack(RepairRegistry.item(teleporter)));
+            // The play log sees the dive under way, and then that the teleporter took it (#2317).
+            PlayLog.poll(server);
             player.gameMode.useItem(
                     player, player.level(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+            if (PlayLogRecords.of(server, "dives", player).stream()
+                    .noneMatch(dive -> dive.getBooleanOr("teleported", false))) {
+                throw helper.assertionException("the play log should mark the dive as teleported");
+            }
             used[0] = true;
         });
         helper.succeedWhen(() -> {

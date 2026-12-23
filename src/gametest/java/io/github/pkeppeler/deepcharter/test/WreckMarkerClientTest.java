@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
@@ -61,6 +62,12 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     /** Degrees above the wreck to look so it lies in view, under the crosshair and above the bottom lines. */
     private static final float IN_VIEW_ABOVE = 8f;
+
+    /** A MacBook's notch, in screen pixels. */
+    private static final int NOTCH = 74;
+
+    /** Degrees to look below the wreck so that it lies near the top of the view. */
+    private static final float ABOVE_THE_WRECK = 26f;
 
     /** Degrees down to the wreck from the eye: atan of its drop over its distance, the eye counted in. */
     private static final float AT_WRECK = 63.5f;
@@ -134,6 +141,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             context.takeScreenshot("wreck-marker-crosshair");
 
             theListHidesAndShowsIt(context, singleplayer, ground);
+            theTopMarginPushesAllOfItDown(context, singleplayer, ground);
 
             WreckMarkerScene.seat(context, singleplayer);
             theKeyOpensTheListWithNoScan(context); // in a pod without a scan
@@ -230,6 +238,66 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         }
         level.setBlockAndUpdate(floor.below(), Blocks.STONE.defaultBlockState());
+    }
+
+    /**
+     * With a top margin set, the line stays under it with and without the objective line above, and a cross whose place
+     * is near the top edge steps down under it, label and all.
+     */
+    private static void theTopMarginPushesAllOfItDown(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
+        context.runOnClient(client -> HudTop.pretendFullscreen(true));
+        try {
+            // With the objective line gone, nothing but the margin holds the other parts off the top edge.
+            context.runOnClient(client -> ObjectiveHud.toggle());
+            ClientWait.until(
+                    context,
+                    "the objective line hidden",
+                    client -> ObjectiveHud.shown(client).isEmpty());
+            // Looking well below the wreck puts its place high on the screen.
+            look(context, singleplayer, ground, SOUTH, AT_WRECK + ABOVE_THE_WRECK);
+            context.runOnClient(client -> {
+                HudTop.option().set(0);
+                int reach = Math.ceilDiv(NOTCH, client.getWindow().getGuiScale());
+                require(cross(client).icon().y() < reach, "with no margin the cross sits near the top");
+                HudTop.option().set(NOTCH);
+                require(HudTop.margin(client) == reach, "the margin is " + reach + ", got " + HudTop.margin(client));
+                require(
+                        cross(client).icon().y() >= reach,
+                        "the cross is under the margin " + cross(client).icon());
+                require(
+                        cross(client).label().orElseThrow().y() >= reach,
+                        "so is its label " + cross(client).label());
+            });
+            look(context, singleplayer, ground, NORTH, 0f);
+            context.runOnClient(client -> {
+                HudTop.option().set(NOTCH);
+                requireLineUnderTheMargin(client, "alone");
+            });
+            context.runOnClient(client -> ObjectiveHud.toggle());
+            ClientWait.until(
+                    context,
+                    "the objective line back",
+                    client -> ObjectiveHud.shown(client).isPresent());
+            context.runOnClient(client -> {
+                requireLineUnderTheMargin(client, "under the objective line");
+                checkLine(client, "with a top margin");
+            });
+        } finally {
+            context.runOnClient(client -> {
+                HudTop.option().set(0);
+                HudTop.pretendFullscreen(null);
+            });
+        }
+    }
+
+    private static void requireLineUnderTheMargin(Minecraft client, String when) {
+        for (int[] size : sizes(client)) {
+            HudKeepClear.Rect line = WreckMarkerHud.line(client, size[0], size[1])
+                    .orElseThrow(() -> new AssertionError("no line " + when))
+                    .box();
+            require(line.y() >= HudTop.margin(client), when + ": " + line + " is under the margin");
+        }
     }
 
     /** M on foot opens the list; its switch hides the line and the cross, and shows them again. */

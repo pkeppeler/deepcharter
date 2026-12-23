@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
+import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -18,7 +19,6 @@ public final class WaypointsScreen extends CrtScreen {
     private static final int ROW_HEIGHT = 26;
     private static final int BUTTON_WIDTH = 46;
     private static final int BUTTON_HEIGHT = 16;
-    private static final int ICON = 9;
     private static final int GAP = 6;
     private static final int TITLE_GAP = 14;
 
@@ -73,7 +73,7 @@ public final class WaypointsScreen extends CrtScreen {
     /** How the widest words of {@code entry}'s row fit beside its switch on a screen {@code contentWidth} wide. */
     // test-seam: the client test measures the row at the narrowest GUI, which the window need not have
     public static TextFit rowFit(Font font, Component name, Component distance, int contentWidth) {
-        int room = contentWidth - ICON - BUTTON_WIDTH - 2 * GAP;
+        int room = contentWidth - MarkerLook.current().iconPixels() - BUTTON_WIDTH - 2 * GAP;
         int widest = Math.max(font.width(name), font.width(distance));
         return new TextFit(widest - room, room + " px");
     }
@@ -102,14 +102,15 @@ public final class WaypointsScreen extends CrtScreen {
                     font,
                     Component.translatable("screen.deepcharter.waypoints.empty").getString(),
                     contentWidth(MARGIN))) {
-                CrtDraw.glowText(graphics, font, line, left, y, tuning.dimColor());
+                CrtDraw.glowText(graphics, font, line, left, y, tuning.phosphorColor());
                 y += font.lineHeight + tuning.lineSpacing();
             }
         }
         for (int row = 0; row < rows.size(); row++) {
             Waypoint entry = rows.get(row);
             int top = rowTop(row);
-            int half = ICON / 2;
+            int icon = MarkerLook.current().iconPixels();
+            int half = icon / 2;
             for (int dy = -half; dy <= half; dy++) {
                 for (int dx = -half; dx <= half; dx++) {
                     if (entry.shape().fills(dx, dy, half)) {
@@ -119,7 +120,7 @@ public final class WaypointsScreen extends CrtScreen {
                     }
                 }
             }
-            int textLeft = left + ICON + GAP;
+            int textLeft = left + icon + GAP;
             CrtDraw.glowText(graphics, font, entry.name().getString(), textLeft, top, tuning.phosphorColor());
             entry.target()
                     .ifPresent(target -> CrtDraw.glowText(
@@ -128,7 +129,7 @@ public final class WaypointsScreen extends CrtScreen {
                             target.distance().getString(),
                             textLeft,
                             top + font.lineHeight + 1,
-                            tuning.dimColor()));
+                            tuning.phosphorColor()));
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

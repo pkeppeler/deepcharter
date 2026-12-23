@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
@@ -256,7 +257,9 @@ public final class CockpitHud {
             return Optional.empty();
         }
         CockpitLook look = CockpitLook.current();
-        return look.fits(guiWidth, guiHeight) ? Optional.of(look.ribbon()) : Optional.empty();
+        return look.fits(guiWidth, guiHeight)
+                ? Optional.of(look.ribbon().below(HudTop.margin(client)))
+                : Optional.empty();
     }
 
     /**

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook.CameraLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import java.util.List;
@@ -226,7 +227,7 @@ public final class FrontCameraFeed {
         return new HudKeepClear.Rect(
                 "camera badge",
                 camera.badge().left(width, boxWidth) - pad,
-                camera.badge().top(height, font.lineHeight) - pad,
+                camera.badge().below(HudTop.margin(Minecraft.getInstance())).top(height, font.lineHeight) - pad,
                 boxWidth + 2 * pad,
                 font.lineHeight + 2 * pad);
     }

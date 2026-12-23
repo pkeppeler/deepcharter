@@ -57,7 +57,7 @@ public final class WreckMarkerHud {
             spot = Optional.empty();
             switchedOn = true;
         });
-        // hud-top-ok: the line sits under the objective line, which places itself from the top
+        // hud-top-ok: the line and the cross place themselves by the keep-clear rects, the margin's strip among them
         HudElementRegistry.addLast(LINE_ID, WreckMarkerHud::extractLine);
         HudKeepClear.register(LINE_SOURCE);
         // Like the objective line, it places itself by the transmission panel and the sidebar, which do not ask it.

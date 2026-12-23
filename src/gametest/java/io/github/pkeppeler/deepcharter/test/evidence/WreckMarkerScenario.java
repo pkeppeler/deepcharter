@@ -53,6 +53,11 @@ public class WreckMarkerScenario extends EvidenceScenario {
                             .orElseThrow()
                             .south(10));
             stand(context, singleplayer, town, SOUTH, 0f);
+            quiet(context);
+            WreckMarkerScene.openList(context);
+            context.waitTicks(10); // tick-wait: the screen draws
+            screenshot(context, "waypoints-empty");
+            WreckMarkerScene.closeList(context);
             WreckMarkerScene.wreck(singleplayer, town, SOUTH_OF_PLAYER, DOWN);
             ClientWait.until(
                     context,
