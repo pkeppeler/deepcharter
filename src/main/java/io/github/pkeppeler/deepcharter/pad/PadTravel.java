@@ -331,6 +331,32 @@ public final class PadTravel {
         return new Plan.Trip(traveller, to, spot.get(), fare, viewer, onDebt, home ? plate : Optional.empty());
     }
 
+    /**
+     * What the pads' page says for {@code refusal}: the refusal itself, but for mined goods it names the first holder and
+     * what they carry, since the page covers the chat that the bar points to.
+     */
+    static Component pageLine(ServerPlayer player, Component refusal) {
+        if (!refusal.equals(line("carries"))) {
+            return refusal;
+        }
+        Entity traveller = player.getVehicle() instanceof PodEntity seated ? seated : player;
+        List<ServerPlayer> holders = riders(traveller)
+                .filter(rider -> PadCargo.firstMined(rider).isPresent())
+                .toList();
+        if (holders.isEmpty()) {
+            return refusal;
+        }
+        boolean you = holders.contains(player);
+        ServerPlayer first = you ? player : holders.getFirst();
+        Component held = PadCargo.firstMined(first).orElseThrow().getHoverName();
+        Component said = you
+                ? Component.translatable("screen.deepcharter.pad.carries_you", held)
+                : Component.translatable("screen.deepcharter.pad.carries_them", first.getDisplayName(), held);
+        return holders.size() == 1
+                ? said
+                : Component.translatable("screen.deepcharter.pad.carries_more", said, holders.size() - 1);
+    }
+
     /** Who carries what, to the one who pressed and everyone aboard, whose bar says to look in the chat. */
     private static void tellHolders(ServerPlayer presser, Entity traveller, List<ServerPlayer> holders) {
         MutableComponent names = Component.empty();

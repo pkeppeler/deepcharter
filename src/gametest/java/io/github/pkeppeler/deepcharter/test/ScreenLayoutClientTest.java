@@ -811,6 +811,19 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             problems.addAll(context.computeOnClient(client ->
                     problemsOf(name + " at 320", Objects.requireNonNull(client.gui.screen(), name), List.of())));
         }
+        // The pads' page after a refused press, the owing charter's debt line under it, at the narrowest GUI.
+        Component holder = Component.translatable("screen.deepcharter.pad.carries_them", "W".repeat(16), "Cicatrium");
+        Component refused = Component.translatable("screen.deepcharter.pad.carries_more", holder, 2);
+        List<PadView.Destination> two = padView().destinations().subList(0, 2);
+        TerminalView noticed = new TerminalView(
+                POS,
+                PadRegistry.HOIST_HOUSE.id(),
+                Optional.of(new PadView(
+                        true, false, two, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"))),
+                List.of(refused),
+                PodChoice.NONE);
+        checkNarrow(
+                context, new Case("pads page, refused press in debt", () -> TerminalScreens.create(noticed)), problems);
     }
 
     /** A terminal of a charter in debt that draws no line saying so. Run on the client thread, typed out. */

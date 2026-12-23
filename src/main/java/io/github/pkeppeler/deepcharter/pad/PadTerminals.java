@@ -35,8 +35,9 @@ public final class PadTerminals {
     private PadTerminals() {}
 
     static void init() {
-        TerminalActions.registerRefreshing(TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(PadTerminals::send));
-        TerminalActions.registerRefreshing(PadRegistry.HOIST_HOUSE, SEND, PadTerminals::send);
+        TerminalActions.registerRefreshing(
+                TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(PadTerminals::send), PadTravel::pageLine);
+        TerminalActions.registerRefreshing(PadRegistry.HOIST_HOUSE, SEND, PadTerminals::send, PadTravel::pageLine);
         TerminalActions.register(PadRegistry.HOIST_HOUSE, BUY_PLATE, PadTerminals::buyPlate);
         TerminalFeatures.register(TerminalTypes.FUEL_PUMP, PadView.STREAM_CODEC, PadTravel::view);
         TerminalFeatures.register(PadRegistry.HOIST_HOUSE, PadView.STREAM_CODEC, PadTravel::view);

@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.PadScene;
@@ -78,11 +79,8 @@ public class PadTripScenario extends EvidenceScenario {
             });
             context.waitTicks(40);
             clearTransmissions(context);
-            // The hall is unlit: the stills of the plate need light to show it.
-            nightVision(singleplayer);
-            context.waitTicks(20);
-            still(context, "pad-1-plate-in-the-hall");
-
+            // The still is taken in the hall's own light, once the hall is lit and drawn.
+            ClientWait.chunksAround(context, scene.floor().getX(), scene.floor().getZ(), 8);
             ClientWait.lightSettled(
                     context,
                     singleplayer.getServer(),
@@ -90,6 +88,9 @@ public class PadTripScenario extends EvidenceScenario {
                     scene.floor().getX(),
                     scene.floor().getZ(),
                     8);
+            ClientWait.until(context, "the hall drawn", client -> client.levelRenderer.hasRenderedAllSections());
+            context.waitTicks(10);
+            still(context, "pad-1-plate-in-the-hall");
             singleplayer.getServer().runOnServer(server -> PadScene.seatOnPlate(server, scene));
             context.waitTicks(30);
             goByPad(context, scene.pump(), "pad-2-pads-home");
@@ -127,6 +128,29 @@ public class PadTripScenario extends EvidenceScenario {
             PadScene.openPads(context, scene.pump());
             context.waitTicks(10);
             still(context, "pad-6-greyed-row");
+            context.runOnClient(client -> client.gui.setScreen(null));
+
+            // Ore in the pack instead: the row is open, and the press answers on the page with who carries what.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (player.getVehicle() instanceof PodEntity pod) {
+                    pod.cargo().takeAll(pod);
+                }
+                player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            });
+            PadScene.openPads(context, scene.pump());
+            PadScreen refused = context.computeOnClient(client -> ClientSession.screen(client, PadScreen.class));
+            String row = context.computeOnClient(client ->
+                    refused.destinationButtons().getFirst().getMessage().getString());
+            context.clickScreenButton(row);
+            ClientWait.until(
+                    context,
+                    "the refusal on the page",
+                    client -> DrawnText.of(refused).stream()
+                            .anyMatch(line -> line.text().contains("You carry")));
+            clearTransmissions(context);
+            typeOut(context, () -> refused.typewriter().done());
+            still(context, "pad-6b-refused-press");
             context.runOnClient(client -> client.gui.setScreen(null));
 
             // The desk in the Hoist House: it sells no second plate, and says why.

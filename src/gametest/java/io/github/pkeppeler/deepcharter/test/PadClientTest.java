@@ -8,12 +8,14 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.PadScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The pads on a real client (#2208): PADS opens the page from the pump, a refused press leaves it open with the row
@@ -63,7 +65,40 @@ public class PadClientTest implements FabricClientGameTest {
             context.clickScreenButton("CLOSE");
             ClientWait.screen(context, FuelPumpScreen.class);
 
-            singleplayer.getServer().runOnServer(server -> pod.cargo().takeAll(pod));
+            // A press the server refuses says why on the page, which covers the bar: mined goods in the pack first.
+            singleplayer.getServer().runOnServer(server -> {
+                pod.cargo().takeAll(pod);
+                server.getPlayerList().getPlayers().getFirst().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            });
+            PadScene.openPads(context, scene.pump());
+            context.clickScreenButton(label);
+            untilPageSays(context, "You carry");
+
+            // Then beside the plate, with nothing mined aboard.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.getInventory().clearContent();
+                player.stopRiding();
+                pod.setPos(pod.position().add(2, 0, -2));
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the pilot should mount the pod again");
+                }
+            });
+            context.waitTicks(20);
+            context.clickScreenButton(label);
+            untilPageSays(context, "Park on the pad plate");
+            context.clickScreenButton("CLOSE");
+            ClientWait.screen(context, FuelPumpScreen.class);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.stopRiding();
+                pod.setPos(pod.position().add(-2, 0, 2));
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the pilot should mount the pod again");
+                }
+            });
+            context.waitTicks(20);
+
             PadScene.openPads(context, scene.pump());
             context.clickScreenButton(label);
             ClientWait.until(context, "the page closed for the count", client -> client.gui.screen() == null);
@@ -72,5 +107,14 @@ public class PadClientTest implements FabricClientGameTest {
                     "the pilot in Prosperity",
                     client -> client.level != null && TestLayers.clientIsIn(client, LayerChain.SURFACE));
         }
+    }
+
+    private static void untilPageSays(ClientGameTestContext context, String words) {
+        ClientWait.until(
+                context,
+                "the pads' page saying " + words,
+                client -> client.gui.screen() instanceof PadScreen open
+                        && DrawnText.of(open).stream()
+                                .anyMatch(line -> line.text().contains(words)));
     }
 }

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -195,11 +196,17 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         }
     }
 
+    /** The room the view's notices take under the header, a refused press's reason among them. */
+    private int noticeHeight() {
+        return TerminalNoticeLine.height(font, view, contentWidth(MARGIN));
+    }
+
     /** Below the header and its lines. */
     private int listTop() {
         return contentTop(MARGIN)
                 + font.lineHeight
                 + 14
+                + noticeHeight()
                 + (HEAD_LINES + (AccountText.debtLine().isPresent() ? 1 : 0))
                         * (font.lineHeight + CrtTuning.current().lineSpacing())
                 + GAP;
@@ -255,7 +262,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        int introTop = contentTop(MARGIN) + font.lineHeight + 14;
+        TerminalNoticeLine.draw(graphics, font, view, contentLeft(MARGIN), contentTop(MARGIN), contentWidth(MARGIN));
+        int introTop = contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight();
         int below = drawTypewriter(graphics, typewriter, contentLeft(MARGIN), introTop, contentWidth(MARGIN));
         int step = font.lineHeight + tuning.lineSpacing();
         String account = ClientCharter.view()

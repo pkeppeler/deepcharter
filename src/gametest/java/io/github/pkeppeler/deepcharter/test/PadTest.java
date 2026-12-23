@@ -805,6 +805,12 @@ public class PadTest {
                     expectSaid(helper, stage.mock(), "off_riders");
                     expectSaid(helper, guest, "off_riders");
                     expectSaid(helper, guest, "carries");
+                    boolean named = stage.mock().payloadsOf(TerminalViewPayload.class).stream()
+                            .flatMap(sent -> sent.view().notices().stream())
+                            .anyMatch(line -> key(Optional.of(line)).equals("screen.deepcharter.pad.carries_them"));
+                    if (!named) {
+                        throw failure(helper, "the page should name the holder among its notices");
+                    }
                     String held = stage.player().getDisplayName().getString() + " ("
                             + OreRegistry.stack(OreType.IRONIUM).getHoverName().getString() + ")";
                     if (guest.chatMessages().stream()
