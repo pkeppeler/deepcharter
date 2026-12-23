@@ -20,9 +20,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "pod-steady-bore" for #2257: the real player bores a Mole straight down its own lit shaft, first in
- * first person and then in the chase view, looking down the shaft so its camera stands back. Every tick gives the three
- * frames a client at 60 frames a second draws ({@link #framesWithinTicks}), so at the recorder's 15 a second the clip
- * holds what the eye saw, four times slower.
+ * first person and then in the chase view, looking down the shaft so its camera stands back. Every tick gives the
+ * three frames a client at 60 frames a second draws ({@link #framesWithinTicks}), so at the recorder's 15 a second the
+ * clip holds what the eye saw, four times slower.
  */
 public class PodSteadyBoreScenario extends EvidenceScenario {
     private static final int X = 4200;
