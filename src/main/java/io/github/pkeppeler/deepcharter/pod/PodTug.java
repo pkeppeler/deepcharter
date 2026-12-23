@@ -82,6 +82,16 @@ public final class PodTug {
         RETIRING.add(tug);
     }
 
+    /** Whether the tug's tow cable is still in its hold: without it the tug is not paid back (#2271). */
+    public static boolean hasCable(PodEntity tug) {
+        return tug.cargo().holds(PodRegistry.TOW_CABLE);
+    }
+
+    /** Whether the tug leaves the world at the end of this tick: it has docked or been lost. */
+    public static boolean retiring(PodEntity tug) {
+        return RETIRING.contains(tug);
+    }
+
     /**
      * Server only: the hangar takes a parked, empty tug back (#2271). Its tow cable goes with it, so that a tug paid
      * back leaves nothing to keep; whatever else it carries drops where it stood. It is removed at once, so its place

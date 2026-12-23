@@ -21,6 +21,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -234,6 +236,7 @@ public class RescueTugHangarTest {
                 helper,
                 before -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
+                    issueTheDerelict(helper);
                     MinecraftServer server = server(helper);
                     ServerLevel level = server.overworld();
                     BlockPos anchor = hangarAnchor(helper);
@@ -259,6 +262,7 @@ public class RescueTugHangarTest {
                             tugs.addAll(fill(level, anchor, Chassis.TUG, PodRegistry.TUG));
                         }
                         MockPlayer sitter = MockPlayers.join(helper, packed ? "sitter-packed" : "sitter");
+                        Vec3 droveTo = bought.position();
                         PodEntity sat = tugs.get(1);
                         Vec3 satAt = sat.position();
                         expect(helper, sitter.player().startRiding(sat, true, false), "someone sits in a tug");
@@ -274,6 +278,10 @@ public class RescueTugHangarTest {
                                 helper,
                                 !sat.isRemoved() && sat.position().equals(satAt),
                                 "the tug with someone in it stays where it is");
+                        expect(
+                                helper,
+                                packed || !bought.position().equals(droveTo),
+                                "with a tug place free, the bought tug is moved off the Mole place");
                         expect(
                                 helper,
                                 bought.isRemoved() == packed,
@@ -348,6 +356,74 @@ public class RescueTugHangarTest {
                         clearFloor(helper);
                         helper.succeed();
                     });
+                }));
+    }
+
+    /**
+     * A tug without its tow cable is not paid back (#2271): a full bay's sale leaves it, and for a due Mole it still
+     * goes, with no money. Paid back, each sale would leave a cable to keep for nothing.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTugWithoutItsCableIsNeverPaidBack(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    issueTheDerelict(helper);
+                    MinecraftServer server = server(helper);
+                    ServerLevel level = server.overworld();
+                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
+                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    MockPlayer owner = member(helper, "Cableless");
+                    BlockPos console = console(helper, owner);
+                    deposit(helper, owner, 10 * HangarTuning.DEFAULT.tugPrice());
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.BUY_TUG), "a tug");
+                    PodEntity bought = madeSince(helper, before).stream()
+                            .filter(pod -> pod.getType() == PodRegistry.TUG)
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "no new tug"));
+                    expect(helper, bought.cargo().takeOne(bought, PodRegistry.TOW_CABLE), "its cable is taken");
+                    // Every other place a pod could stand in, so that only the bought tug could make room.
+                    Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
+                    while (moleSlot.isPresent()) {
+                        PodEntity mole = TestEntities.create(PodRegistry.POD, level);
+                        mole.setPos(moleSlot.get());
+                        level.addFreshEntity(mole);
+                        moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
+                    }
+                    long had = balance(helper, owner);
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.BUY_TUG),
+                            "a sale that could only take back a tug with no cable");
+                    expect(helper, !bought.isRemoved() && balance(helper, owner) == had, "it stays, unpaid");
+
+                    // The same tug alone on a Mole place, the rest taken: it makes way for a due Mole.
+                    PodEntity blocking = madeSince(helper, before).stream()
+                            .filter(pod -> pod.getType() == PodRegistry.POD)
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "no Mole in the bay"));
+                    Vec3 place = blocking.position();
+                    blocking.discard();
+                    bought.setPos(place);
+                    Optional<Vec3> tugSlot = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                    while (tugSlot.isPresent()) {
+                        PodEntity filler = TestEntities.create(PodRegistry.TUG, level);
+                        filler.setPos(tugSlot.get());
+                        level.addFreshEntity(filler);
+                        tugSlot = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                    }
+                    expectDone(helper, act(owner.player(), console, HangarTerminal.TAKE_MOLE), "a due Mole");
+                    expect(
+                            helper,
+                            bought.isRemoved() && balance(helper, owner) == had,
+                            "the tug goes without the money: removed %s, %s from %s",
+                            bought.isRemoved(),
+                            balance(helper, owner),
+                            had);
+                    madeSince(helper, before).forEach(Entity::discard);
+                    clearFloor(helper);
+                    helper.succeed();
                 }));
     }
 
@@ -894,5 +970,11 @@ public class RescueTugHangarTest {
                 throw failed;
             }
         });
+    }
+
+    /** The first Mole a world issues is the derelict already standing in the bay, which needs no place: issue it. */
+    private static void issueTheDerelict(GameTestHelper helper) {
+        MockPlayer first = member(helper, "Derelict Owner");
+        expectDone(helper, act(first.player(), console(helper, first), HangarTerminal.TAKE_MOLE), "the derelict");
     }
 }

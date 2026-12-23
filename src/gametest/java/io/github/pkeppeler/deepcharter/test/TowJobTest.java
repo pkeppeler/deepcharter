@@ -1341,7 +1341,13 @@ public class TowJobTest {
                     reachLayerOne(helper, hauler);
                     notTurnedUp(helper);
                     noLine(helper, hauler, "before the job is taken");
+                    // A tug of their own, bought before the job: dry, the free one they are owed is the way on.
+                    expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a paid tug");
+                    PodEntity paid = tugOf(helper, before, hauler);
+                    paid.setStranded(true);
                     expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                    line(helper, hauler, "get_tug", "the only tug dry, the free one still owed");
+                    paid.discard();
                     line(helper, hauler, "get_tug", "no tug yet");
                     noLine(helper, friend, "a friend by, with no tug and no cable");
                     friend.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
@@ -1406,6 +1412,11 @@ public class TowJobTest {
         line(helper, hauler, "hook", "on foot with the cable");
         hauler.player().getInventory().clearContent();
         line(helper, hauler, "sneak_cable", "on foot without it");
+        PodTowing.attach(below, wreck);
+        below.setStranded(true);
+        line(helper, hauler, "bring_fuel", "the tug dry with the wreck on its cable, no fuel in the pack");
+        below.setStranded(false);
+        PodTowing.detach(wreck);
         noLine(helper, friend, "a friend, whatever the hauler does");
         hauler.player().setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
         hauler.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);

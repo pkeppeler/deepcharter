@@ -125,7 +125,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (record.isPresent()
                 && Hangar.allTugsDry(server, player)
                 && !(wrecked && !TowJob.isDownShaft(site, player))) {
-            return Hangar.podOf(server, record.get().pod()).flatMap(tug -> dryTug(player, job, tug, false));
+            return Hangar.nearestTug(server, player).flatMap(tug -> dryTug(player, job, tug, false));
         }
         // Away from the wreck a cable in the pack changes nothing: it hooks nothing there.
         if (carrying && atWreck) {
@@ -136,7 +136,8 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
             return Optional.empty();
         }
         if (record.isPresent()) {
-            return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
+            // None to send them to, one dry and another out of the loaded world: the HANGAR still has a way on.
+            return ownTug.isPresent() ? onFootWithTug(site, dropped, atWreck, ownTug.get()) : anotherTug(server, job);
         }
         if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
             return Optional.empty();
@@ -163,6 +164,10 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (towing) {
             return line(at(tug), "bring_fuel");
         }
+        return anotherTug(server, job);
+    }
+
+    private static Optional<TowObjective> anotherTug(MinecraftServer server, TowJobData.Job job) {
         return line(hangarPlace(server), job.owesTug() ? "get_tug" : "new_tug");
     }
 

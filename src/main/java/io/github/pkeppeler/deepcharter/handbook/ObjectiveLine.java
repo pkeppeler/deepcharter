@@ -562,7 +562,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             BlockPos pos = where.get().pos();
             if (level != null && below(level, pos.getY())) {
                 if (Hangar.allTugsDry(server, player)) {
-                    return plain(key("mole.tug_dry", Math.max(1, depthUnderGround(level, pos))));
+                    return at(key("mole.tug_dry", Math.max(1, depthUnderGround(level, pos))), ObjectivePlace.HANGAR);
                 }
                 String words = tugOut().isPresent() ? "mole.down_tug" : "mole.down";
                 return plain(key(words, Math.max(1, depthUnderGround(level, pos))));

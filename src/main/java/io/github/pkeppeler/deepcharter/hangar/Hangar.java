@@ -353,17 +353,29 @@ public final class Hangar {
      * one that can fly; empty with neither.
      */
     public static Optional<PodEntity> usefulTug(MinecraftServer server, ServerPlayer player) {
-        List<PodEntity> loaded = HangarData.readable(server).stream()
-                .flatMap(data -> data.tugsOf(player.getUUID()).stream())
-                .flatMap(tug -> podOf(server, tug.pod()).stream())
-                .toList();
+        List<PodEntity> loaded = loadedTugs(server, player);
         return loaded.stream()
                 .filter(tug -> !PodTowing.towed(tug).isEmpty())
                 .findFirst()
-                .or(() -> loaded.stream()
-                        .filter(tug -> !tug.stranded())
-                        .min(Comparator.comparingDouble((PodEntity tug) -> tug.level() == player.level() ? 0 : 1)
-                                .thenComparingDouble(tug -> tug.distanceToSqr(player))));
+                .or(() -> nearest(player, loaded.stream().filter(tug -> !tug.stranded())));
+    }
+
+    /** The nearest loaded tug of {@code player}, dry or not: the one to fill when every one is dry. */
+    static Optional<PodEntity> nearestTug(MinecraftServer server, ServerPlayer player) {
+        return nearest(player, loadedTugs(server, player).stream());
+    }
+
+    private static List<PodEntity> loadedTugs(MinecraftServer server, ServerPlayer player) {
+        return HangarData.readable(server).stream()
+                .flatMap(data -> data.tugsOf(player.getUUID()).stream())
+                .flatMap(tug -> podOf(server, tug.pod()).stream())
+                .toList();
+    }
+
+    /** The nearest of {@code tugs} to {@code player}, one in their level before any elsewhere. */
+    private static Optional<PodEntity> nearest(ServerPlayer player, Stream<PodEntity> tugs) {
+        return tugs.min(Comparator.comparingDouble((PodEntity tug) -> tug.level() == player.level() ? 0 : 1)
+                .thenComparingDouble(tug -> tug.distanceToSqr(player)));
     }
 
     /**
@@ -660,8 +672,8 @@ public final class Hangar {
     record TugPlace(Vec3 at, Optional<PodEntity> makesRoom) {}
 
     /**
-     * A place for a tug sold now: a free one, else the one that taking back the oldest tug that was bought and never
-     * left would free (#2271). Empty when there is neither.
+     * A place for a tug sold now: a free one, else the one that taking back the oldest tug that was bought, never
+     * left and still has its cable would free (#2271). Empty when there is neither.
      */
     static Optional<TugPlace> tugPlace(MinecraftServer server, HangarData data, BlockPos anchor) {
         ServerLevel level = server.overworld();
@@ -671,7 +683,10 @@ public final class Hangar {
         }
         return data.state().tugs().stream()
                 .flatMap(bought -> podOf(server, bought.pod()).stream())
-                .filter(parked -> inBay(server, parked) && !PodTug.launched(parked) && clearable(server, parked))
+                .filter(parked -> inBay(server, parked)
+                        && !PodTug.launched(parked)
+                        && PodTug.hasCable(parked)
+                        && clearable(server, parked))
                 .flatMap(parked -> freeTugSlot(level, anchor, parked::equals).stream()
                         .map(at -> new TugPlace(at, Optional.of(parked))))
                 .findFirst();
@@ -680,7 +695,7 @@ public final class Hangar {
     /**
      * A free place in the bay for a Mole that is due (#2271). A tug can be driven onto a place after its sale, so the
      * places are kept here too: with none free, the parked tugs on one are moved to free tug places, and one with
-     * nowhere to go is taken back for its price.
+     * nowhere to go is taken back, for its price if its cable is still aboard.
      */
     static Optional<Vec3> moleSlot(MinecraftServer server, HangarData data, BlockPos anchor) {
         ServerLevel level = server.overworld();
@@ -717,20 +732,26 @@ public final class Hangar {
 
     /**
      * Whether the hangar may move or take back {@code pod}: a tug with nobody in it, on no cable and with nothing on
-     * its own, that is not the free tug of an open job.
+     * its own, that is not the free tug of an open job and has not just docked.
      */
     private static boolean clearable(MinecraftServer server, PodEntity pod) {
         return pod.chassis().isTug()
                 && !pod.isRemoved()
+                // It stays in the world to the end of the tick it docks in, and is used up: nothing pays for it.
+                && !PodTug.retiring(pod)
                 && pod.getPassengers().isEmpty()
                 && !PodTowing.isTowed(pod)
                 && PodTowing.towed(pod).isEmpty()
                 && !TowJob.isJobTug(server, pod.getUUID());
     }
 
-    /** Takes a parked tug back, pays the charter that bought it what it cost, and tells that charter. */
+    /**
+     * Takes a parked tug back and tells its charter, paying it what the tug cost. Without its tow cable nothing is
+     * paid, or each sale would leave a cable to keep for nothing ({@link TowJob#returnTug} has the same rule).
+     */
     static void takeBack(MinecraftServer server, HangarData data, PodEntity tug) {
         boolean paid = data.tug(tug.getUUID()).filter(record -> !record.free()).isPresent();
+        boolean cable = PodTug.hasCable(tug);
         Optional<PodComponents.Registration> registration = PodComponents.registration(tug);
         Component serial = PodTowing.nameOf(tug);
         PodTug.takeBack(tug);
@@ -739,10 +760,15 @@ public final class Hangar {
                 .ifPresent(charter -> {
                     long price = HangarTuning.DEFAULT.tugPrice();
                     boolean repaid = paid
+                            && cable
                             && Charters.deposit(server, charter.id(), price).isEmpty();
                     Component line = repaid
                             ? Component.translatable("deepcharter.hangar.tug_taken_back", serial, Money.format(price))
-                            : Component.translatable("deepcharter.hangar.tug_cleared", serial);
+                            : Component.translatable(
+                                    paid && !cable
+                                            ? "deepcharter.hangar.tug_cleared_no_cable"
+                                            : "deepcharter.hangar.tug_cleared",
+                                    serial);
                     charter.roster().stream()
                             .map(server.getPlayerList()::getPlayer)
                             .filter(Objects::nonNull)

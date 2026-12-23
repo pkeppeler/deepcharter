@@ -207,6 +207,12 @@ public final class PodCargo {
         return true;
     }
 
+    /** Whether the hold has one {@code gear}; false while the cargo is unreadable. */
+    // const-param: the hangar asks for a tug's tow cable; other gear has no asker yet
+    public boolean holds(Item gear) {
+        return isReadable() && slots.stream().anyMatch(stack -> stack.is(gear));
+    }
+
     /** Server only: takes one {@code gear} out of the hold, and returns whether it held one. */
     // const-param: the hangar takes a docking free tug's tow cable; other gear has no taker yet
     public boolean takeOne(PodEntity pod, Item gear) {
