@@ -157,7 +157,7 @@ final class BreakerBlock extends KitFacingBlock {
         // action-bar: message.deepcharter.power.no_fuse message.deepcharter.power.sign_on
         // action-bar: message.deepcharter.power.wrong_fuse message.deepcharter.power.building_on
         // action-bar: message.deepcharter.power.town_dark message.deepcharter.building.*.shut
-        // action-bar: message.deepcharter.building.*.carried
+        // action-bar: message.deepcharter.building.*.carried message.deepcharter.building.hoist_house.sold
         player.sendOverlayMessage(line);
         SoundPackets.playTo(player, DeepSound.UI_ERROR);
     }
