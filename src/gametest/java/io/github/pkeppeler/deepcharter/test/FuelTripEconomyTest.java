@@ -183,7 +183,13 @@ public class FuelTripEconomyTest {
         if (fuel != null) {
             minutes += itemsBurned * (waiting ? prep.withWaiting() : prep.handsOn()) / 60;
         }
-        return new Result(name, trips, services, litres, cash, run.gross() * trips, minutes);
+        return new Result(name, trips, services, litres, cash, soldFor(run) * trips, minutes);
+    }
+
+    /** What the ore of one trip sells for at the colony: the same for every fuel, so only the fuels' costs differ. */
+    private static double soldFor(Run run) {
+        Zone zone = Zone.load("topsoil_claims");
+        return run.ores() * zone.valuePerBlock() / zone.oreChance();
     }
 
     private static void table(

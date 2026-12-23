@@ -94,6 +94,10 @@ final class TestSiteTable {
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
+        for (int layer = 1; layer <= LAST; layer++) {
+            row("CaveOreSurveyTest", layer, 44800, 44863, 640, 5, 44800, 44863);
+        }
+
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
         claim("ColonyTest", 0, 8910, 9090, 8910, 9090);
 

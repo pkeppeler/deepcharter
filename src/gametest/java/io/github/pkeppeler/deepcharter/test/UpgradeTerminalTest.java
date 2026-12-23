@@ -21,13 +21,12 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.DriveAway;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
@@ -300,27 +299,30 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * #2195: the money a stock Mole's first layer 1 haul earns buys a scanner at the terminal, and two more hauls with
-     * what is left buy the drill's tier 1.
+     * #2195: under a third of what a stock Mole's first layer 1 dive earns buys a scanner at the terminal, and with the
+     * rest of that dive the drill's tier 1 is bought too.
      */
     @GameTest
-    public void theFirstHaulBuysAScannerAndTwoMoreHaulsADrill(GameTestHelper helper) {
+    public void aThirdOfTheFirstHaulBuysAScannerAndTheRestADrill(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
-            long haul = (long) Math.floor(EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0)
-                    .net());
-            Scene scene = scene(helper, haul);
+            double haul = Dives.first().net();
+            long third = (long) (0.28 * haul);
+            Scene scene = scene(helper, third);
             try {
-                expectDone(helper, buy(scene, ComponentTrack.SCANNER, 1), "the scanner with the first haul");
+                expectDone(
+                        helper,
+                        buy(scene, ComponentTrack.SCANNER, 1),
+                        "the scanner with under a third of the first haul");
                 expectEqual(
                         helper,
                         "the scanner is fitted",
                         1,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.SCANNER));
-                if (Charters.deposit(helper.getLevel().getServer(), scene.charter(), 2 * haul)
+                if (Charters.deposit(helper.getLevel().getServer(), scene.charter(), (long) (0.84 * haul) - third)
                         .isPresent()) {
-                    throw failure(helper, "depositing two more hauls should succeed");
+                    throw failure(helper, "depositing the rest of the haul should succeed");
                 }
-                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "a drill within two more hauls");
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 1), "a drill with the rest of it");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
