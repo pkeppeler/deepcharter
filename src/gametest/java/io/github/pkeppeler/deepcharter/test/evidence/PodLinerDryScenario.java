@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -85,7 +86,7 @@ public class PodLinerDryScenario extends EvidenceScenario {
                 ScannerPods.fit(server, player, pod, ComponentTrack.LINER, LINER_TIER);
                 ScannerPods.fit(server, player, pod, ComponentTrack.FUEL_TANK, 2);
                 pod.setFuel(100f);
-                PodLining.modify(pod, state -> new PodLining.State(0, BRICKS, 0, false, false));
+                PodLining.modify(pod, state -> LiningStocks.state(0, BRICKS, 0, false, false));
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
                 }

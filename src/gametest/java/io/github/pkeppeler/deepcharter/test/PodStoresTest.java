@@ -1,0 +1,385 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
+import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Server GameTests for #2274: the spoil hopper and the slag rack as slots of the pod screen. Mined rock and slag brick
+ * move both ways by drag and shift-click up to each limit, anything else is refused, and nothing is lost or doubled
+ * with two viewers, on close, or when the pod is wrecked and salvaged. The clicks are the server menu's own
+ * {@code clicked}, which the click packet runs.
+ */
+public class PodStoresTest {
+    private static final AtomicInteger PLAYERS = new AtomicInteger();
+    private static final int HOPPER_LIMIT = PodLiningTuning.DEFAULT.spoilCapacity();
+    private static final int RACK_LIMIT = PodLiningTuning.DEFAULT.brickCapacity();
+
+    private record Scene(ServerPlayer player, PodEntity pod, CharterId charter) {}
+
+    private static MockPlayer join(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "Store" + PLAYERS.incrementAndGet());
+        TestCleanups.onFinish(helper, mock::leave);
+        mock.player().setGameMode(GameType.SURVIVAL);
+        return mock;
+    }
+
+    private static Scene scene(GameTestHelper helper, boolean hopper) {
+        MockPlayer mock = join(helper);
+        CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), mock.player());
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        TestCleanups.onFinish(helper, pod::discard);
+        PodComponents.register(pod, charter);
+        if (hopper) {
+            ScannerPods.fit(helper.getLevel().getServer(), mock.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
+        }
+        mock.teleportTo((ServerLevel) pod.level(), pod.position().add(2, 0, 0), 0f, 0f);
+        return new Scene(mock.player(), pod, charter);
+    }
+
+    private static PodMenu open(GameTestHelper helper, ServerPlayer player, PodEntity pod) {
+        Optional<Component> refusal = PodMenu.open(player, pod);
+        expect(helper, refusal.isEmpty(), "the pod's crew should open its screen, was refused: %s", refusal);
+        if (!(player.containerMenu instanceof PodMenu menu)) {
+            throw failure(helper, "the pod screen should be open, %s is", player.containerMenu);
+        }
+        return menu;
+    }
+
+    private static void click(PodMenu menu, ServerPlayer player, int index, ContainerInput input) {
+        menu.clicked(index, 0, input, player);
+    }
+
+    private static void shiftFromPack(PodMenu menu, ServerPlayer player, Item item) {
+        click(menu, player, SlotClicks.inventorySlot(menu, item).index, ContainerInput.QUICK_MOVE);
+    }
+
+    private static int packed(ServerPlayer player, Item item) {
+        return SettlingRooms.count(player.getInventory(), item);
+    }
+
+    private static int inHopper(PodEntity pod, Item item) {
+        return PodLining.of(pod).hopper().stream()
+                .filter(stack -> stack.is(item))
+                .mapToInt(ItemStack::getCount)
+                .sum();
+    }
+
+    private static int inHold(PodEntity pod, Item item) {
+        int count = 0;
+        for (int i = 0; i < pod.cargo().reach(); i++) {
+            ItemStack stack = pod.cargo().stackAt(i);
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    @GameTest
+    public void rockAndBrickMoveBothWaysByDragAndShiftClick(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        player.getInventory().add(new ItemStack(Items.DIRT, 10));
+        player.getInventory().add(new ItemStack(SlagBrick.item(), 5));
+        PodMenu menu = open(helper, player, pod);
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.DIRT).index, ContainerInput.PICKUP);
+        click(menu, player, menu.hopperSlot(3).index, ContainerInput.PICKUP);
+        shiftFromPack(menu, player, SlagBrick.item());
+        expect(
+                helper,
+                inHopper(pod, Items.DIRT) == 10
+                        && PodLining.of(pod).bricks() == 5
+                        && packed(player, Items.DIRT) == 0
+                        && packed(player, SlagBrick.item()) == 0
+                        && menu.getCarried().isEmpty(),
+                "10 dirt dragged and 5 brick shift-clicked should be in the stores, hopper %s, rack %s",
+                PodLining.of(pod).spoil(),
+                PodLining.of(pod).bricks());
+        click(menu, player, menu.hopperSlot(3).index, ContainerInput.QUICK_MOVE);
+        click(menu, player, menu.rackSlot(0).index, ContainerInput.PICKUP);
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.AIR).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                PodLining.of(pod).spoil() == 0
+                        && PodLining.of(pod).bricks() == 0
+                        && packed(player, Items.DIRT) == 10
+                        && packed(player, SlagBrick.item()) == 5,
+                "both should be back in the pack, %s dirt and %s brick there",
+                packed(player, Items.DIRT),
+                packed(player, SlagBrick.item()));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anythingElseIsRefusedAndStaysWhereItWas(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        List<Item> refused = List.of(Items.OAK_PLANKS, OreRegistry.item(OreType.IRONIUM), SlagBrick.item());
+        for (Item item : refused) {
+            player.getInventory().add(new ItemStack(item, 2));
+        }
+        player.getInventory().add(new ItemStack(Items.STONE, 2));
+        PodMenu menu = open(helper, player, pod);
+        for (Item item : refused) {
+            click(menu, player, SlotClicks.inventorySlot(menu, item).index, ContainerInput.PICKUP);
+            click(menu, player, menu.hopperSlot(0).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    menu.getCarried().is(item)
+                            && menu.getCarried().getCount() == 2
+                            && menu.refusal().isPresent(),
+                    "%s is refused by the hopper and kept on the cursor, carried %s",
+                    item,
+                    menu.getCarried());
+            click(menu, player, SlotClicks.inventorySlot(menu, Items.AIR).index, ContainerInput.PICKUP);
+        }
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.STONE).index, ContainerInput.PICKUP);
+        click(menu, player, menu.rackSlot(0).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                menu.getCarried().is(Items.STONE)
+                        && menu.refusal().isPresent()
+                        && PodLining.of(pod).spoil() == 0
+                        && PodLining.of(pod).bricks() == 0,
+                "stone is refused by the rack, carried %s",
+                menu.getCarried());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void eachStoreStopsAtItsLimitAndKeepsTheRest(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> LiningStocks.state(HOPPER_LIMIT - 4, 0, 0, false, false));
+        player.getInventory().add(new ItemStack(Items.DIRT, 20));
+        player.getInventory().add(new ItemStack(SlagBrick.item(), RACK_LIMIT + 16));
+        PodMenu menu = open(helper, player, pod);
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.DIRT).index, ContainerInput.PICKUP);
+        click(menu, player, menu.hopperSlot(5).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                PodLining.of(pod).spoil() == HOPPER_LIMIT && menu.getCarried().getCount() == 16,
+                "a hopper with room for 4 takes 4 of 20, holds %s, carried %s",
+                PodLining.of(pod).spoil(),
+                menu.getCarried());
+        click(menu, player, menu.hopperSlot(6).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                PodLining.of(pod).spoil() == HOPPER_LIMIT
+                        && menu.getCarried().getCount() == 16
+                        && menu.refusal().isPresent(),
+                "a full hopper refuses more, holds %s",
+                PodLining.of(pod).spoil());
+        click(menu, player, SlotClicks.inventorySlot(menu, Items.AIR).index, ContainerInput.PICKUP);
+        // Full, so the shift-click passes the hopper by and the dirt goes to the hold.
+        shiftFromPack(menu, player, Items.DIRT);
+        expect(
+                helper,
+                inHold(pod, Items.DIRT) == 16 && PodLining.of(pod).spoil() == HOPPER_LIMIT,
+                "a shift-click on a full hopper goes to the hold, %s there",
+                inHold(pod, Items.DIRT));
+        shiftFromPack(menu, player, SlagBrick.item());
+        expect(
+                helper,
+                PodLining.of(pod).bricks() == RACK_LIMIT
+                        && inHold(pod, SlagBrick.item()) + packed(player, SlagBrick.item()) == 16,
+                "the rack takes %s and the rest goes on, rack %s, hold %s, pack %s",
+                RACK_LIMIT,
+                PodLining.of(pod).bricks(),
+                inHold(pod, SlagBrick.item()),
+                packed(player, SlagBrick.item()));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aPodWithNoHopperTakesNoRockIntoOne(GameTestHelper helper) {
+        Scene scene = scene(helper, false);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        player.getInventory().add(new ItemStack(Items.DIRT, 8));
+        PodMenu menu = open(helper, player, pod);
+        expect(helper, !menu.hopperSlot(0).isActive(), "a pod with no hopper shows no hopper slots");
+        shiftFromPack(menu, player, Items.DIRT);
+        expect(
+                helper,
+                PodLining.of(pod).spoil() == 0 && inHold(pod, Items.DIRT) == 8,
+                "the dirt goes to the hold, hopper %s",
+                PodLining.of(pod).spoil());
+        helper.succeed();
+    }
+
+    /** Two screens act on one set of stacks, and a screen's stale copy never undoes what the drill added since. */
+    @GameTest
+    public void twoViewersAndTheDrillShareOneHopper(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        MockPlayer mate = join(helper);
+        TestCharters.join(helper, helper.getLevel().getServer(), scene.charter(), player, mate.player());
+        mate.teleportTo((ServerLevel) pod.level(), pod.position().add(-2, 0, 0), 0f, 0f);
+        PodLining.modify(pod, state -> LiningStocks.state(10, 0, 0, false, false));
+        PodMenu first = open(helper, player, pod);
+        PodMenu second = open(helper, mate.player(), pod);
+        first.broadcastChanges();
+        second.broadcastChanges();
+        // The drill adds a block of stone and one of andesite while both screens are open.
+        PodLining.modify(pod, state -> state.keeping(Items.STONE).orElseThrow());
+        PodLining.modify(pod, state -> state.keeping(Items.ANDESITE).orElseThrow());
+        click(first, player, first.hopperSlot(0).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                first.getCarried().getCount() == 11 && inHopper(pod, Items.ANDESITE) == 1,
+                "the first viewer takes all 11 stone and leaves the andesite, carried %s",
+                first.getCarried());
+        click(second, mate.player(), second.hopperSlot(0).index, ContainerInput.PICKUP);
+        expect(
+                helper,
+                second.getCarried().isEmpty() && PodLining.of(pod).spoil() == 1,
+                "the second viewer finds the slot empty, carried %s, hopper %s",
+                second.getCarried(),
+                PodLining.of(pod).spoil());
+        player.closeContainer();
+        expect(
+                helper,
+                packed(player, Items.STONE) == 11 && inHopper(pod, Items.STONE) == 0,
+                "closing with stone on the cursor puts it in the pack, %s there",
+                packed(player, Items.STONE));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void qDumpsAHopperStackUnderThePod(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> LiningStocks.state(7, 0, 0, false, false));
+        PodMenu menu = open(helper, scene.player(), pod);
+        menu.clicked(menu.hopperSlot(0).index, 1, ContainerInput.THROW, scene.player());
+        AABB around = pod.getBoundingBox().inflate(3);
+        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
+                .filter(item -> item.getItem().is(Items.STONE))
+                .mapToInt(item -> item.getItem().getCount())
+                .sum();
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).forEach(ItemEntity::discard);
+        expect(
+                helper,
+                dropped == 7 && PodLining.of(pod).spoil() == 0,
+                "Ctrl+Q drops the stack under the pod, %s dropped, hopper %s",
+                dropped,
+                PodLining.of(pod).spoil());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aWreckKeepsItsStoresForWhoSalvagesIt(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        ServerPlayer player = scene.player();
+        PodEntity pod = scene.pod();
+        PodLining.modify(pod, state -> LiningStocks.state(12, 5, 0, false, false));
+        PodMenu menu = open(helper, player, pod);
+        click(menu, player, menu.hopperSlot(0).index, ContainerInput.PICKUP);
+        pod.damageHull(pod.maxHull());
+        player.closeContainer();
+        expect(
+                helper,
+                packed(player, Items.STONE) == 12 && PodLining.of(pod).bricks() == 5,
+                "the stone on the cursor comes back and the wreck keeps its brick, %s stone, %s brick",
+                packed(player, Items.STONE),
+                PodLining.of(pod).bricks());
+        PodLining.modify(pod, state -> LiningStocks.state(3, 5, 0, false, false));
+        Wrecks.salvage(player, pod);
+        expect(
+                helper,
+                packed(player, Items.STONE) == 15
+                        && packed(player, SlagBrick.item()) == 5
+                        && PodLining.of(pod).spoil() == 0
+                        && PodLining.of(pod).bricks() == 0,
+                "a salvage moves the stores to the pack: %s stone, %s brick, left %s and %s",
+                packed(player, Items.STONE),
+                packed(player, SlagBrick.item()),
+                PodLining.of(pod).spoil(),
+                PodLining.of(pod).bricks());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aBlockOfMinedRockWeighsTheSameInAPack(GameTestHelper helper) {
+        float ten = OreEncumbrance.massOf(new ItemStack(Items.STONE, 10));
+        expect(
+                helper,
+                Math.abs(ten - 10 * PodLiningTuning.DEFAULT.spoilMass()) < 1e-4f
+                        && OreEncumbrance.massOf(new ItemStack(Items.OAK_PLANKS, 10)) == 0f,
+                "10 mined stone weigh as 10 spoil and planks nothing, got %s",
+                ten);
+        helper.succeed();
+    }
+
+    /** The drill keeps the block itself, so every block it keeps needs an item. */
+    @GameTest
+    public void everyWasteRockBlockHasAnItem(GameTestHelper helper) {
+        List<Block> without = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK) && block.asItem() == Items.AIR)
+                .toList();
+        expect(helper, without.isEmpty(), "waste rock with no item would be lost by the drill: %s", without);
+        helper.succeed();
+    }
+
+    /** The limit is on blocks in all, in any mix; a new kind with every slot taken is lost like any over the limit. */
+    @GameTest
+    public void theHopperKeepsAnyMixUpToItsLimit(GameTestHelper helper) {
+        PodLining.State state = PodLining.State.EMPTY;
+        for (int i = 0; i < HOPPER_LIMIT; i++) {
+            state = state.keeping(i % 2 == 0 ? Items.STONE : Items.DIRT).orElseThrow();
+        }
+        expect(
+                helper,
+                state.spoil() == HOPPER_LIMIT && state.keeping(Items.STONE).isEmpty(),
+                "%s blocks of two kinds fill it, holds %s",
+                HOPPER_LIMIT,
+                state.spoil());
+        PodLining.State less = state.takingSpoil(HOPPER_LIMIT - 1);
+        expect(helper, less.spoil() == 1, "taking all but one leaves one, got %s", less.spoil());
+        helper.succeed();
+    }
+}

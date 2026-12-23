@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The pod screen ({@link PodMenu}): the part slots in two rows with each fitted part's tier on it and its condition in
  * the frame's colour, the fuel slot and its gauge, the hold's mass, the hopper's spoil and the slag rack against their
- * sizes, and a page of the hold beside the inventory and its offhand slot, with buttons to turn the page when the hold
+ * sizes, the row of hopper and rack slots under the parts, and a page of the hold beside the inventory and its offhand slot, with buttons to turn the page when the hold
  * takes more than one. An empty part slot names the stock part or the empty track when the cursor is on it, and a hold
  * stack's tooltip names the key that dumps it.
  */
@@ -46,12 +46,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int READOUT_X = GAUGE_X + GAUGE_WIDTH + 12;
 
     private static final int LINE = 10;
-    /** The refusal line, under the part slots. */
-    private static final int REFUSAL_Y = PodMenu.PARTS_Y + 2 * SLOT + 2;
+    /** The refusal line, under the hopper's row. */
+    private static final int REFUSAL_Y = PodMenu.STORES_Y + SLOT + 1;
     /** The line over the hold and the inventory that names them. */
     private static final int LABEL_Y = PodMenu.INVENTORY_Y - 12;
 
-    /** The line over the pack's label that says what loose ore costs. */
+    /** The line over the pack's label that says what loose ore costs; a refusal takes the same place and wins. */
     private static final int LOOSE_Y = LABEL_Y - 12;
 
     private static final int PAGE_BUTTON = 14;
@@ -178,7 +178,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                         ? Component.translatable("screen.deepcharter.pod.spoil", menu.spoil(), lining.spoilCapacity())
                         : Component.translatable("screen.deepcharter.pod.no_hopper"));
         // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206).
-        if (menu.spoil() >= 0 || menu.bricks() > 0) {
+        if (menu.rackShown()) {
             lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
         }
         return lines.stream()
@@ -208,7 +208,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 leftPos + PodMenu.HOLD_X,
                 topPos + LABEL_Y,
                 tuning.phosphorColor());
-        if (menu.seated() && packHoldsOre()) {
+        if (menu.seated() && menu.refusal().isEmpty() && packHoldsOre()) {
             CrtDraw.glowText(
                     graphics,
                     font,
@@ -263,7 +263,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
         Slot hovered = hoveredSlot;
-        if (hovered != null && menu.isHold(hovered)) {
+        if (hovered != null && (menu.isHold(hovered) || menu.isStore(hovered))) {
             Component drop = minecraft.options.keyDrop.getTranslatedKeyMessage();
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
         }

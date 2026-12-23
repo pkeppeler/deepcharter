@@ -106,7 +106,7 @@ public final class PodTug {
     }
 
     /**
-     * Server only: what the tug carries, its hold and its fuel slot, dropped where it stands, before it leaves the
+     * Server only: what the tug carries, its hold, its fuel slot and its stores, dropped where it stands, before it leaves the
      * world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is left alone, as
      * the cargo's own load refused it.
      */
@@ -123,6 +123,7 @@ public final class PodTug {
                 spilled.add(fuel);
             }
         }
+        spilled.addAll(PodLining.takeStores(tug));
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }

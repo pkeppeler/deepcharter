@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodLooseOre;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
@@ -88,14 +89,14 @@ public final class PodStatusHud {
                             Math.round((EngineSoot.burn(soot) - 1) * 100)),
                     look.podStatusColor()));
         }
-        PodLining.State lining = PodLining.of(pod);
+        // The rack's brick is the slot by the hotbar (SlagSlotHud); the plate carries the hopper.
         if (PodLining.hasHopper(pod)) {
             lines.add(new Line(
-                    Component.translatable("hud.deepcharter.pod.slag", lining.bricks(), lining.spoil()),
+                    Component.translatable(
+                            "hud.deepcharter.pod.spoil",
+                            PodLining.of(pod).spoil(),
+                            PodLiningTuning.DEFAULT.spoilCapacity()),
                     look.podStatusColor()));
-        } else if (lining.bricks() > 0 || PodLiner.tier(pod) > 0) {
-            lines.add(new Line(
-                    Component.translatable("hud.deepcharter.pod.slag_only", lining.bricks()), look.podStatusColor()));
         }
         if (pod.stranded()) {
             lines.add(new Line(Component.translatable("hud.deepcharter.pod.stranded"), look.podStatusColor()));

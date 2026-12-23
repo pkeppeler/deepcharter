@@ -358,8 +358,7 @@ public final class OreProcessor {
         }
         for (Pressing pressing : pressings) {
             // The state was read above, and nothing has changed it since: this cannot fail.
-            PodLining.modify(
-                    pressing.pod(), state -> state.withSpoil(state.spoil() - pressing.crates() * spoilPerCrate));
+            PodLining.modify(pressing.pod(), state -> state.takingSpoil(pressing.crates() * spoilPerCrate));
         }
         giveToPack(context.player(), crate, made);
         context.player()

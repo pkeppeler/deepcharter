@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -336,7 +337,7 @@ final class ChassisChecks {
             owner.player().setGameMode(GameType.SURVIVAL);
             pod[0] = spawn(level, new Vec3(x + middle, FLOOR, Z + middle));
             ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod[0], ComponentTrack.LINER, 1);
-            PodLining.modify(pod[0], state -> new PodLining.State(0, ring + 10, 0, false, false));
+            PodLining.modify(pod[0], state -> LiningStocks.state(0, ring + 10, 0, false, false));
             due.run();
         });
         boolean[] lavaPlaced = {false};

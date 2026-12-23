@@ -116,6 +116,13 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
     }
 
     /**
+     * The most items {@code slot} holds now: its rule's, unless a menu shares a limit between several slots.
+     */
+    protected int maxStack(RuleSlot slot) {
+        return slot.rule().maxStack();
+    }
+
+    /**
      * Whether {@code slot} is there now: an inactive slot is not drawn and takes no click. Every slot is, by default.
      */
     protected boolean active(RuleSlot slot) {
@@ -272,7 +279,7 @@ public abstract class SlottedMenu extends AbstractContainerMenu {
 
         @Override
         public int getMaxStackSize() {
-            return Math.min(rule.maxStack(), super.getMaxStackSize());
+            return Math.min(maxStack(this), super.getMaxStackSize());
         }
 
         @Override

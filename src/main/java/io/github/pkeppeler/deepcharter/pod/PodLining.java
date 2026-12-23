@@ -14,18 +14,21 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -38,6 +41,7 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,12 +50,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
-/** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil and brick rack are one versioned attachment. */
+/** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil hopper and brick rack are one versioned attachment. */
 public final class PodLining {
     /**
-     * 2 (#1673) added the mode and the part; a version 1 state reads as a whole-ring lining ({@link State#V1_BODY}).
+     * 3 (#2274) made the hopper's spoil and the rack's slag brick item stacks. An older state is not read: it is kept
+     * as it was and written back ({@link Versioned.Unreadable}), as no migration is kept while in development.
      */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
+
+    /**
+     * How many slots the hopper has. It holds {@link PodLiningTuning#spoilCapacity} blocks in all, in any mix, so it
+     * has more slots than one stack needs: a run meets many kinds of rock.
+     */
+    public static final int HOPPER_SLOTS = 12;
 
     /**
      * The part of the slab a lining is laying, which the LINING readout names: the lid over the pod (lava above), the
@@ -78,42 +89,50 @@ public final class PodLining {
         }
     }
 
+    /** How many slots the rack has: as many as a full rack of stacks takes, so a larger limit gets more. */
+    public static int rackSlots() {
+        int perStack = Item.DEFAULT_MAX_STACK_SIZE;
+        return (PodLiningTuning.DEFAULT.brickCapacity() + perStack - 1) / perStack;
+    }
+
     /**
-     * What a pod keeps for lining, and what it is doing. Version 2 (#1673) added {@code whole} and {@code part}.
+     * What a pod keeps for lining, and what it is doing. Version 2 (#1673) added {@code whole} and {@code part};
+     * version 3 (#2274) made the stores item stacks. The stacks of a state are not to be changed: a change makes a new
+     * state, so that the change is seen, saved and synced.
      *
-     * @param spoil   waste rock in the bay, up to {@link PodLiningTuning#spoilCapacity}
-     * @param bricks  slag brick in the rack, up to {@link PodLiningTuning#brickCapacity}
+     * @param hopper  the mined blocks in the spoil hopper, a stack or an empty stack for each slot, at least
+     *                {@link #HOPPER_SLOTS}
+     * @param rack    the slag brick in the rack, likewise, at least {@link #rackSlots}
      * @param used    bricks laid by the hand lining in progress, or by the last lining or liner ring
      * @param working the pilot is lining: the pod holds still
      * @param dry     the last lining stopped for want of brick; shown until the pod is lining again
      * @param whole   the lining builds the whole ring; otherwise it covers the lava in reach and stops
      * @param part    the part the hand lining lays now, or laid last: what the LINING readout names
      */
-    public record State(int spoil, int bricks, int used, boolean working, boolean dry, boolean whole, Part part) {
-        public static final State EMPTY = new State(0, 0, 0, false, false);
+    public record State(
+            List<ItemStack> hopper,
+            List<ItemStack> rack,
+            int used,
+            boolean working,
+            boolean dry,
+            boolean whole,
+            Part part) {
+        public static final State EMPTY = new State(List.of(), List.of(), 0, false, false, true, Part.RING);
         public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spoil").forGetter(State::spoil),
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("bricks").forGetter(State::bricks),
+                        ItemStack.OPTIONAL_CODEC.listOf().fieldOf("hopper").forGetter(State::hopper),
+                        ItemStack.OPTIONAL_CODEC.listOf().fieldOf("rack").forGetter(State::rack),
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("used").forGetter(State::used),
                         Codec.BOOL.fieldOf("working").forGetter(State::working),
                         Codec.BOOL.fieldOf("dry").forGetter(State::dry),
                         Codec.BOOL.fieldOf("whole").forGetter(State::whole),
                         Part.CODEC.fieldOf("part").forGetter(State::part))
                 .apply(instance, State::new));
-        /** Version 1 had no mode and no part: it reads as a whole-ring lining of the ring, which is what it did. */
-        static final MapCodec<State> V1_BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spoil").forGetter(State::spoil),
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("bricks").forGetter(State::bricks),
-                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("used").forGetter(State::used),
-                        Codec.BOOL.fieldOf("working").forGetter(State::working),
-                        Codec.BOOL.fieldOf("dry").forGetter(State::dry))
-                .apply(instance, State::new));
 
-        public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT,
-                State::spoil,
-                ByteBufCodecs.VAR_INT,
-                State::bricks,
+        public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM = StreamCodec.composite(
+                ItemStack.OPTIONAL_LIST_STREAM_CODEC,
+                State::hopper,
+                ItemStack.OPTIONAL_LIST_STREAM_CODEC,
+                State::rack,
                 ByteBufCodecs.VAR_INT,
                 State::used,
                 ByteBufCodecs.BOOL,
@@ -127,40 +146,144 @@ public final class PodLining {
                 State::new);
 
         public State {
-            if (spoil < 0 || bricks < 0 || used < 0) {
-                throw new IllegalArgumentException(
-                        "lining counts must not be negative: " + spoil + ", " + bricks + ", " + used);
+            if (used < 0) {
+                throw new IllegalArgumentException("lining counts must not be negative: " + used);
             }
+            hopper = slots(hopper, HOPPER_SLOTS);
+            rack = slots(rack, rackSlots());
         }
 
-        /** A pod's stock, as a version 1 state or a test sets it: the mode and part are a whole ring's. */
-        public State(int spoil, int bricks, int used, boolean working, boolean dry) {
-            this(spoil, bricks, used, working, dry, true, Part.RING);
+        /** Copies of {@code stacks}, padded with empty slots to {@code size}; more are kept, so nothing is dropped. */
+        private static List<ItemStack> slots(List<ItemStack> stacks, int size) {
+            List<ItemStack> slots = new ArrayList<>(Math.max(size, stacks.size()));
+            stacks.forEach(stack -> slots.add(stack.copy()));
+            while (slots.size() < size) {
+                slots.add(ItemStack.EMPTY);
+            }
+            return Collections.unmodifiableList(slots);
         }
 
-        public State withSpoil(int spoil) {
-            return new State(spoil, bricks, used, working, dry, whole, part);
+        /** The blocks in the hopper. */
+        public int spoil() {
+            return count(hopper);
+        }
+
+        /** The slag bricks in the rack. */
+        public int bricks() {
+            return count(rack);
+        }
+
+        private static int count(List<ItemStack> stacks) {
+            int count = 0;
+            for (ItemStack stack : stacks) {
+                count += stack.getCount();
+            }
+            return count;
+        }
+
+        /** This state with {@code stack} (a copy) in hopper slot {@code index}. */
+        public State withHopper(int index, ItemStack stack) {
+            return new State(set(hopper, index, stack), rack, used, working, dry, whole, part);
+        }
+
+        /** This state with {@code stack} (a copy) in rack slot {@code index}. */
+        public State withRack(int index, ItemStack stack) {
+            return new State(hopper, set(rack, index, stack), used, working, dry, whole, part);
+        }
+
+        private static List<ItemStack> set(List<ItemStack> stacks, int index, ItemStack stack) {
+            List<ItemStack> next = new ArrayList<>(stacks);
+            next.set(index, stack);
+            return next;
+        }
+
+        /**
+         * This state with one more {@code block} in the hopper, onto a stack of it or in an empty slot; empty when the
+         * hopper is full, by its limit or for want of a slot.
+         */
+        public Optional<State> keeping(Item block) {
+            if (spoil() >= PodLiningTuning.DEFAULT.spoilCapacity()) {
+                return Optional.empty();
+            }
+            ItemStack one = new ItemStack(block);
+            int free = -1;
+            for (int i = 0; i < hopper.size(); i++) {
+                ItemStack stack = hopper.get(i);
+                if (stack.isEmpty()) {
+                    free = free < 0 ? i : free;
+                } else if (ItemStack.isSameItemSameComponents(stack, one)
+                        && stack.getCount() < stack.getMaxStackSize()) {
+                    return Optional.of(withHopper(i, stack.copyWithCount(stack.getCount() + 1)));
+                }
+            }
+            return free < 0 ? Optional.empty() : Optional.of(withHopper(free, one));
+        }
+
+        /** This state less {@code count} blocks of the hopper, from its first slots, whatever they are. */
+        public State takingSpoil(int count) {
+            return new State(taking(hopper, count), rack, used, working, dry, whole, part);
+        }
+
+        /** This state less {@code count} slag brick of the rack. */
+        public State takingBricks(int count) {
+            return new State(hopper, taking(rack, count), used, working, dry, whole, part);
+        }
+
+        private static List<ItemStack> taking(List<ItemStack> stacks, int count) {
+            if (count < 0 || count > count(stacks)) {
+                throw new IllegalArgumentException("cannot take " + count + " of " + count(stacks));
+            }
+            List<ItemStack> next = new ArrayList<>(stacks.size());
+            int left = count;
+            for (ItemStack stack : stacks) {
+                int taken = Math.min(left, stack.getCount());
+                next.add(taken == 0 ? stack : stack.copyWithCount(stack.getCount() - taken));
+                left -= taken;
+            }
+            return next;
+        }
+
+        /** This state with {@code count} more slag brick in the rack, in as many slots as it takes. */
+        public State racking(int count) {
+            List<ItemStack> next = new ArrayList<>(rack);
+            int left = count;
+            for (int i = 0; left > 0; i++) {
+                if (i == next.size()) {
+                    next.add(ItemStack.EMPTY);
+                }
+                ItemStack stack = next.get(i);
+                if (stack.isEmpty() || stack.is(SlagBrick.item())) {
+                    int moved = Math.min(left, Item.DEFAULT_MAX_STACK_SIZE - stack.getCount());
+                    if (moved > 0) {
+                        next.set(i, new ItemStack(SlagBrick.item(), stack.getCount() + moved));
+                        left -= moved;
+                    }
+                }
+            }
+            return new State(hopper, next, used, working, dry, whole, part);
         }
 
         /** After the processor took {@code spoilUsed} spoil and put {@code toRack} bricks in the rack: fresh stock clears the out-of-brick line. */
         public State fused(int spoilUsed, int toRack) {
-            return new State(spoil - spoilUsed, bricks + toRack, used, working, false, whole, part);
+            State taken = takingSpoil(spoilUsed).racking(toRack);
+            return new State(taken.hopper, taken.rack, used, working, false, whole, part);
         }
 
         State begun(boolean whole, Part part) {
-            return new State(spoil, bricks, 0, true, false, whole, part);
+            return new State(hopper, rack, 0, true, false, whole, part);
         }
 
         public State placed(boolean fromRack) {
-            return new State(spoil, fromRack ? bricks - 1 : bricks, used + 1, working, dry, whole, part);
+            State taken = fromRack ? takingBricks(1) : this;
+            return new State(taken.hopper, taken.rack, used + 1, working, dry, whole, part);
         }
 
         State laying(Part part) {
-            return new State(spoil, bricks, used, working, dry, whole, part);
+            return new State(hopper, rack, used, working, dry, whole, part);
         }
 
         State stopped() {
-            return new State(spoil, bricks, used, false, dry, whole, part);
+            return new State(hopper, rack, used, false, dry, whole, part);
         }
 
         /**
@@ -168,17 +291,56 @@ public final class PodLining {
          * bricks paid for fewer cells than the ring needed. A ring that laid bricks counts as the last lining.
          */
         State linedByLiner(int fromRack, int laid, boolean ranOut) {
-            return new State(spoil, bricks - fromRack, laid > 0 ? laid : used, working, ranOut, whole, part);
+            State taken = takingBricks(fromRack);
+            return new State(taken.hopper, taken.rack, laid > 0 ? laid : used, working, ranOut, whole, part);
         }
 
         State ranDry() {
-            return new State(spoil, bricks, used, false, true, whole, part);
+            return new State(hopper, rack, used, false, true, whole, part);
+        }
+
+        /** Stacks have no value equality of their own, so compare what they hold. */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof State state
+                    && used == state.used
+                    && working == state.working
+                    && dry == state.dry
+                    && whole == state.whole
+                    && part == state.part
+                    && matches(hopper, state.hopper)
+                    && matches(rack, state.rack);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(hash(hopper), hash(rack), used, working, dry, whole, part);
+        }
+
+        private static boolean matches(List<ItemStack> first, List<ItemStack> second) {
+            if (first.size() != second.size()) {
+                return false;
+            }
+            for (int i = 0; i < first.size(); i++) {
+                if (!ItemStack.matches(first.get(i), second.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static int hash(List<ItemStack> stacks) {
+            int hash = 1;
+            for (ItemStack stack : stacks) {
+                hash = 31 * hash + 31 * ItemStack.hashItemAndComponents(stack) + stack.getCount();
+            }
+            return hash;
         }
     }
 
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_lining"),
-            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY, Map.of(1, State.V1_BODY)))
+            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
                     .initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
 
@@ -233,13 +395,40 @@ public final class PodLining {
         return PodComponents.effectiveTier(pod, ComponentTrack.SPOIL_HOPPER) > 0;
     }
 
-    /** The drill has bored one block of waste rock: a pod with a hopper keeps it as spoil if the bay has room, and loses it if not. */
-    static void keepSpoil(PodEntity pod) {
-        Optional<State> state = readable(pod);
-        if (hasHopper(pod) && state.isPresent() && state.get().spoil() < PodLiningTuning.DEFAULT.spoilCapacity()) {
-            pod.setAttached(
-                    STATE, Versioned.of(state.get().withSpoil(state.get().spoil() + 1)));
+    /**
+     * The drill has bored one block of waste rock: a pod with a hopper keeps the block if the hopper has room, and
+     * loses it if not.
+     */
+    static void keepSpoil(PodEntity pod, Block block) {
+        if (!hasHopper(pod)) {
+            return;
         }
+        readable(pod)
+                .flatMap(state -> state.keeping(block.asItem()))
+                .ifPresent(state -> pod.setAttached(STATE, Versioned.of(state)));
+    }
+
+    /**
+     * Server only: empties the hopper and the rack and returns what they held: what a salvage or a tug's loss hands
+     * on. Nothing for a state that cannot be read, which is left as it is.
+     */
+    public static List<ItemStack> takeStores(PodEntity pod) {
+        Optional<State> state = readable(pod);
+        if (state.isEmpty()) {
+            return List.of();
+        }
+        List<ItemStack> held = Stream.concat(state.get().hopper().stream(), state.get().rack().stream())
+                .filter(stack -> !stack.isEmpty())
+                .map(ItemStack::copy)
+                .toList();
+        if (!held.isEmpty()) {
+            pod.setAttached(
+                    STATE,
+                    Versioned.of(state.get()
+                            .takingSpoil(state.get().spoil())
+                            .takingBricks(state.get().bricks())));
+        }
+        return held;
     }
 
     private static float mass(PodEntity pod) {

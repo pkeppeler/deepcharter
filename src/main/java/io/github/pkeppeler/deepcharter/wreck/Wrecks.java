@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.ArrayList;
@@ -87,7 +88,8 @@ public final class Wrecks {
             return;
         }
         PodCargo cargo = pod.cargo();
-        List<ItemStack> held = cargo.isReadable() ? cargo.takeAll(pod) : List.of();
+        List<ItemStack> held = new ArrayList<>(cargo.isReadable() ? cargo.takeAll(pod) : List.of());
+        held.addAll(PodLining.takeStores(pod));
         List<ItemStack> own = takePack(pod, pilot -> pilot.equals(player.getUUID())).stream()
                 .map(WreckPack.Entry::stack)
                 .toList();
@@ -136,11 +138,12 @@ public final class Wrecks {
     }
 
     /**
-     * True when the wreck holds a hold, strongbox or pack of a version this build cannot read. Whatever ends a wreck
+     * True when the wreck holds a hold, hopper and rack, strongbox or pack of a version this build cannot read. Whatever ends a wreck
      * with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
      */
     public static boolean holdsUnreadable(PodEntity pod) {
         return !pod.cargo().isReadable()
+                || PodLining.readable(pod).isEmpty()
                 || PodStrongbox.readable(pod).isEmpty()
                 || Versioned.readable(pod, WreckRegistry.PACK).isEmpty();
     }

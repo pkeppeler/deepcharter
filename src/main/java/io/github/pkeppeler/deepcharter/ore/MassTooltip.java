@@ -13,9 +13,11 @@ import net.minecraft.world.item.ItemStack;
 public final class MassTooltip {
     private MassTooltip() {}
 
-    /** The line for {@code stack}, or empty when it is neither ore nor a {@link CargoWeight} item. */
+    /** The line for {@code stack}, or empty when it is neither ore, mined rock nor a {@link CargoWeight} item. */
     public static Optional<Component> line(ItemStack stack) {
-        if (OreRegistry.typeOf(stack).isEmpty() && !stack.has(OreRegistry.CARGO_WEIGHT)) {
+        if (OreRegistry.typeOf(stack).isEmpty()
+                && !stack.has(OreRegistry.CARGO_WEIGHT)
+                && !SlagBrick.isWasteRock(stack)) {
             return Optional.empty();
         }
         return Optional.of(Component.translatable(

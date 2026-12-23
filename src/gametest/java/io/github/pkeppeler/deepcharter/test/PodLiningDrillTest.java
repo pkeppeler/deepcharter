@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -26,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -109,6 +111,13 @@ public class PodLiningDrillTest {
             List<Item> kept = rig.pod.get().cargo().entries().stream()
                     .map(entry -> entry.stack().getItem())
                     .toList();
+            List<String> hopper = PodLining.of(rig.pod.get()).hopper().stream()
+                    .filter(stack -> !stack.isEmpty())
+                    .map(stack -> stack.getCount() + " " + stack.getItem())
+                    .toList();
+            if (!hopper.equals(List.of("3 " + Items.STONE))) {
+                throw failure(helper, "the hopper holds the 3 stone the drill mined, as stone, it holds %s", hopper);
+            }
             if (PodLining.of(rig.pod.get()).spoil() != 3
                     || kept.size() != 1
                     || !kept.contains(OreRegistry.item(OreType.IRONIUM))) {
@@ -158,7 +167,7 @@ public class PodLiningDrillTest {
         room(level, x);
         Rig rig = Rig.await(helper, level, x, "spoil-full", (pod, pilot) -> {
             fitHopper(helper, pod, pilot);
-            PodLining.modify(pod, state -> state.withSpoil(62));
+            PodLining.modify(pod, state -> LiningStocks.withSpoil(state, 62));
         });
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent() || !slabBored(level, x)) {
@@ -183,7 +192,7 @@ public class PodLiningDrillTest {
         room(level, x);
         // The pod stands in an open room, so its ring is open at the pod's own two levels: 8 cells each, 16 bricks.
         Rig rig = Rig.await(helper, level, x, "line-and-drill", (pod, pilot) -> {
-            PodLining.modify(pod, state -> new PodLining.State(0, 16, 0, false, false));
+            PodLining.modify(pod, state -> LiningStocks.state(0, 16, 0, false, false));
             PodLining.toggle(pilot.player());
             if (!PodLining.working(pod)) {
                 throw failure(helper, "the press should have started the lining");
