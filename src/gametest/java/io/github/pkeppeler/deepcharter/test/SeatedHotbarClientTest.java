@@ -81,11 +81,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40); // tick-wait: the new world's first ticks, as the cockpit test waits
-            context.runOnClient(client -> {
-                client.options.guiScale().set(GUI_SCALE);
-                // A section that fades in changes the pixels behind the slots' glass between two pictures.
-                client.options.chunkSectionFadeInTime().set(0.0);
-            });
+            context.runOnClient(client -> client.options.guiScale().set(GUI_SCALE));
             EvidencePins.lightFlickerOff = true;
             EvidencePins.handsHidden = true;
             try {
