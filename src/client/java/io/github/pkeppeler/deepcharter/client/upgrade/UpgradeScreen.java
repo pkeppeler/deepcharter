@@ -48,6 +48,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -98,8 +99,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private ComponentTrack selected = ComponentTrack.values()[0];
-    /** Whether the last layout shows the parts, whose list the scroll hint speaks of. */
-    private boolean showsTracks;
+    /** Whether the last layout shows the fuses in the right column. */
+    private boolean showsFuses;
+    /** The fuse rows' labels as last laid out, so {@link #tick} rebuilds them when the account or the pack changes. */
+    private List<Component> builtFuses = List.of();
     /** Whether the player asked for the fuses or the parts; empty until they do, and then the pod decides. */
     private Optional<Boolean> fusesAsked = Optional.empty();
     /** True once the first view with a pod has chosen the track the screen opens on. */
@@ -122,7 +125,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         super(Component.translatable("block.deepcharter.upgrade_terminal"));
         this.view = view;
         this.typewriter = typewriter(
-                () -> AccountText.greeting(Component.translatable("screen.deepcharter.upgrade.intro")),
+                () -> AccountText.greeting(Component.translatable(
+                        showsFuses ? "screen.deepcharter.upgrade.intro.fuses" : "screen.deepcharter.upgrade.intro")),
                 new TypewriterSound());
     }
 
@@ -197,12 +201,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         List<FuseRow> shut = shutBuildings();
         // With no pod parked there are no parts to choose, so the fuses are what the screen has.
         boolean showFuses = !shut.isEmpty() && (shownPod.isEmpty() || fusesAsked.orElse(false));
-        boolean toggles = !shut.isEmpty() && shownPod.isPresent();
-        showsTracks = shownPod.isPresent() && !showFuses;
+        showsFuses = showFuses;
+        builtFuses = shut.stream().map(this::fuseLabel).toList();
         if (showFuses) {
             closeY = Math.max(closeY, fuseColumnBottom(shut, tierWidth) + rowGap);
         }
-        hintX = tierX + (toggles ? 2 : 1) * (CLOSE_WIDTH + COLUMN_GAP);
+        hintX = tierX + CLOSE_WIDTH + COLUMN_GAP;
         hintY = closeY + (rowHeight - font.lineHeight) / 2;
         addRenderableWidget(new CrtButton(
                 tierX,
@@ -211,19 +215,6 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 rowHeight,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
-        if (toggles) {
-            addRenderableWidget(new CrtButton(
-                    tierX + CLOSE_WIDTH + COLUMN_GAP,
-                    closeY,
-                    CLOSE_WIDTH,
-                    rowHeight,
-                    Component.translatable(
-                            showFuses ? "screen.deepcharter.upgrade.parts" : "screen.deepcharter.upgrade.fuses"),
-                    button -> {
-                        fusesAsked = Optional.of(!showFuses);
-                        rebuildWidgets();
-                    }));
-        }
         if (showFuses) {
             layoutFuses(shut, tierX, tierWidth, rowHeight);
         }
@@ -237,6 +228,20 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
         int shownTracks = Math.min(visible, ComponentTrack.values().length - scroll.first());
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
+        if (!shut.isEmpty()) {
+            // Under the tracks, which give up a row for it, so it never crowds CLOSE and the scroll hint.
+            addRenderableWidget(new CrtButton(
+                    left,
+                    listTop() + shownTracks * PITCH,
+                    trackWidth,
+                    rowHeight,
+                    Component.translatable(
+                            showFuses ? "screen.deepcharter.upgrade.parts" : "screen.deepcharter.upgrade.fuses"),
+                    button -> {
+                        fusesAsked = Optional.of(!showFuses);
+                        rebuildWidgets();
+                    }));
+        }
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
             // A track the pod cannot take (every part but the tank on a rescue tug, #1627) shows no tier: "DRILL  --".
@@ -344,32 +349,56 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             y += lineStep();
         }
         y += TEXT_GAP;
-        long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
         for (FuseRow row : shut) {
             Building building = row.building();
-            String name =
-                    new ItemStack(building.fuse()).getHoverName().getString().toUpperCase(Locale.ROOT);
-            CrtButton button = new CrtButton(
-                    tierX,
-                    y,
-                    tierWidth,
-                    rowHeight,
-                    row.forSale()
-                            ? Component.translatable(
-                                    "screen.deepcharter.upgrade.fuse", name, Money.format(building.fusePrice()))
-                            : Component.translatable("screen.deepcharter.upgrade.fuse.not_yet", name),
-                    pressed -> buyFuse(building));
+            CrtButton button =
+                    new CrtButton(tierX, y, tierWidth, rowHeight, fuseLabel(row), pressed -> buyFuse(building));
             button.setTooltip(Tooltip.create(
                     row.forSale()
                             ? TerminalWares.about(TerminalTypes.UPGRADE_TERMINAL, FuseSale.ware(building))
                             : whereFuseTurnsUp(building)));
-            button.active = row.forSale() && balance >= building.fusePrice();
+            button.active = row.forSale() && !carried(building) && balance() >= building.fusePrice();
             addRenderableWidget(button);
             y += PITCH;
             for (String line : fuseWhere(row, tierWidth)) {
                 texts.add(new Text(line, tierX, y));
                 y += lineStep();
             }
+        }
+    }
+
+    /** A fuse row's label: its price, or why it cannot be bought now. */
+    private Component fuseLabel(FuseRow row) {
+        Building building = row.building();
+        String name = new ItemStack(building.fuse()).getHoverName().getString().toUpperCase(Locale.ROOT);
+        if (carried(building)) {
+            return Component.translatable("screen.deepcharter.upgrade.fuse.carried", name);
+        }
+        if (!row.forSale()) {
+            return Component.translatable("screen.deepcharter.upgrade.fuse.not_yet", name);
+        }
+        long shortfall = building.fusePrice() - balance();
+        return shortfall > 0
+                ? Component.translatable("screen.deepcharter.upgrade.fuse.short", name, Money.format(shortfall))
+                : Component.translatable("screen.deepcharter.upgrade.fuse", name, Money.format(building.fusePrice()));
+    }
+
+    private static boolean carried(Building building) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getInventory().contains(stack -> stack.is(building.fuse()));
+    }
+
+    private static long balance() {
+        return ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
+    }
+
+    /** The pack and the account change with no new view, so the rows are rebuilt when a label would differ. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (showsFuses
+                && !shutBuildings().stream().map(this::fuseLabel).toList().equals(builtFuses)) {
+            rebuildWidgets();
         }
     }
 
@@ -595,7 +624,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     /** How many tracks fit between the header and the bottom of the content, at least one and at most all of them. */
     public int visibleTracks() {
         int space = contentBottom(MARGIN) - listTop() + (PanelLook.drawn() ? 0 : ROW_GAP);
-        return Mth.clamp(space / PITCH, 1, ComponentTrack.values().length);
+        int rows = space / PITCH - (shutBuildings().isEmpty() ? 0 : 1);
+        return Mth.clamp(rows, 1, ComponentTrack.values().length);
     }
 
     /** The narrator also tells which tracks are shown, so that a player who cannot see the screen knows that there are more. */
@@ -703,7 +733,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentWidth(MARGIN));
         CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
         scroll.hint()
-                .filter(_ -> showsTracks)
+                .filter(_ -> upgrade().flatMap(UpgradeView::pod).isPresent())
                 .ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
         for (Text text : texts) {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
@@ -744,6 +774,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     /** The pod, its tier cap and the account, or why there is no pod. */
     private String status() {
+        if (showsFuses) {
+            return ClientCharter.view()
+                    .map(charter -> Component.translatable(
+                                    "screen.deepcharter.terminal.account", Money.format(charter.balance()))
+                            .getString())
+                    .orElse("");
+        }
         Optional<UpgradeView> shown = upgrade();
         if (shown.isEmpty() || shown.get().pod().isEmpty()) {
             return Component.translatable(

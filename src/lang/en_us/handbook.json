@@ -339,7 +339,7 @@
   "deepcharter.spec.item.fossils_find": "Bone turned to stone. Dig it out whole.",
   "deepcharter.spec.item.fuel_pump": "The colony fuel pump. Fuel is sold by the litre.",
   "deepcharter.spec.item.brickworks_fuse": "The Brickworks' fuse, from a Claim Locker in the Deep Claim. It goes in the Brickworks breaker.",
-  "deepcharter.spec.item.breaker": "The west gate's breaker. The town's power starts here.",
+  "deepcharter.spec.item.breaker": "A Company breaker. It takes the fuse of what it powers.",
   "deepcharter.spec.item.fuse_rack": "The box the gate's spare fuse waits in.",
   "deepcharter.spec.item.lume_band": "Hazard paint that glows of its own. It gives no light to see by.",
   "deepcharter.spec.item.fuse": "The gate breaker's fuse. While the town is dark, the box has a spare.",

@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -13,6 +15,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -67,6 +70,10 @@ public final class RepairStation {
         TerminalActions.register(TerminalTypes.COMPANY_STORE, BUY, RepairStation::buy);
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(RepairStation::buy));
         PodPick.register(TerminalTypes.REPAIR_STATION);
+        TerminalFeatures.register(
+                TerminalTypes.REPAIR_STATION,
+                RepairView.STREAM_CODEC,
+                (server, player, charter, pos) -> new RepairView(!Buildings.isAwake(server, Building.PAY_OFFICE)));
         declareWares();
     }
 

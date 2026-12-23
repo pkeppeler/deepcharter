@@ -124,7 +124,8 @@ public final class LavaHazard {
             player.sendSystemMessage(Component.translatable("deepcharter.layer.lava_brick.coolant"));
         }
         MinecraftServer server = player.level().getServer();
-        String state = Buildings.isAwake(server, Building.BRICKWORKS)
+        // A town built before the Brickworks has no such building to send anyone to.
+        String state = Buildings.isAwake(server, Building.BRICKWORKS) || !Buildings.stands(server, Building.BRICKWORKS)
                 ? "awake"
                 : FuseFinds.isDue(server, Building.BRICKWORKS) ? "no_fuse" : "fuse_found";
         player.sendSystemMessage(Component.translatable(

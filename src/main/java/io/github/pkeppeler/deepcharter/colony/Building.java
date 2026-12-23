@@ -71,6 +71,16 @@ public enum Building implements StringRepresentable {
         return "message.deepcharter.building." + id + ".shut";
     }
 
+    /** What the door and breaker say to a player who carries its fuse. */
+    public String carriedLineKey() {
+        return "message.deepcharter.building." + id + ".carried";
+    }
+
+    /** What they say once a fuse that the dig gives has turned up: where the next one is. */
+    public String soldLineKey() {
+        return "message.deepcharter.building." + id + ".sold";
+    }
+
     /** The line everyone online reads when it wakes. */
     public String wokeLineKey() {
         return "message.deepcharter.building." + id + ".woke";

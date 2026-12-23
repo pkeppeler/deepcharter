@@ -171,10 +171,11 @@ public final class FuseFinds extends SavedData {
         return Optional.empty();
     }
 
-    /** True while {@code building} is shut and its fuse has not turned up. */
+    /** True while {@code building} stands, is shut and its fuse has not turned up. */
     public static boolean isDue(MinecraftServer server, Building building) {
         FuseFinds finds = get(server);
         return Buildings.isReadable(server)
+                && Buildings.stands(server, building)
                 && !Buildings.isAwake(server, building)
                 && finds.state.isReadable()
                 && !finds.turnedUp(building);

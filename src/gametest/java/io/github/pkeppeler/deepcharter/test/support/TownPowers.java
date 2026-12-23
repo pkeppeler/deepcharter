@@ -67,7 +67,8 @@ public final class TownPowers {
     public static BuildingPower everyBuildingAwake() {
         BuildingPower awake = new BuildingPower();
         for (Building building : Building.values()) {
-            awake.wake(building, 0);
+            // Long ago, so that its shutter has rolled and its lamps have run even in a world a few ticks old.
+            awake.wake(building, -1_000_000);
         }
         return awake;
     }

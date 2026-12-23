@@ -196,7 +196,7 @@ public final class UpgradeTerminal {
             MinecraftServer server, ServerPlayer player, Optional<Charter> onCharter, BlockPos terminal) {
         Charter charter = onCharter.orElseThrow();
         List<UpgradeView.Fuse> fuses = Arrays.stream(Building.values())
-                .filter(building -> !Buildings.isAwake(server, building))
+                .filter(building -> Buildings.stands(server, building) && !Buildings.isAwake(server, building))
                 .map(building ->
                         new UpgradeView.Fuse(building.id(), FuseSale.forSale(player.level(), charter, building)))
                 .toList();

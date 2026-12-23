@@ -27,13 +27,17 @@ Issue [#2205](https://github.com/pkeppeler/deepcharter/issues/2205), part of the
 - The Pay Office's note (N02) is behind the shutter until the building wakes.
 - A crew in a new world buys explosives only after it buys the fuse. #2204 gives the fuse a source in the dig, and the door line changes with it.
 
+## A town built before a building
+
+A finished colony never gains a piece (ADR 0030). So the colony saves which buildings it was built with (`ColonySite` version 3; older saves count as holding the Pay Office), and `Buildings.stands` answers. A building that does not stand has no breaker, shutter, lamps or terminal, its fuse never turns up and is never sold, and nothing sends a player to it. What worked before it existed goes on working: an `openBefore` building that does not stand is awake while the town has power. One that is not `openBefore` needs a new world.
+
 ## What a building needs
 
 `BuildingTest.everyBuildingHasAllItsParts` walks `Building.values()` and fails on a missing one.
 
 - A constant in `Building` (fuse price, `openBefore`) and its case in `terminal()`.
 - A site in `tools/colony/town.py` (`SITES`): breaker, facing, doorway, terminal cell when it has a terminal. Its piece holds the shutter in the doorway, and at least one of its lights is tagged with it.
-- Lang: `building.deepcharter.<id>`, `item.deepcharter.<id>_fuse`, `deepcharter.spec.item.<id>_fuse`, `message.deepcharter.building.<id>.shut`, `.woke` and `.found`, `message.deepcharter.fuse.not_yet.<id>`, `screen.deepcharter.upgrade.fuse.where.<id>`, `screen.deepcharter.upgrade.about.fuse.<id>`.
+- Lang: `building.deepcharter.<id>`, `item.deepcharter.<id>_fuse`, `deepcharter.spec.item.<id>_fuse`, `message.deepcharter.building.<id>.shut`, `.carried`, `.woke` and `.found`, `message.deepcharter.fuse.not_yet.<id>`, `screen.deepcharter.upgrade.fuse.where.<id>`, `screen.deepcharter.upgrade.about.fuse.<id>`.
 - The fuse's item model, `items/<id>_fuse.json`, and its line in `shipped-item-ids.txt`.
 - Where its fuse turns up (`FuseFinds.where`), or its layer in `FuseSale.layerOf`.
 
