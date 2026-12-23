@@ -4,8 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -54,11 +54,12 @@ public final class PodEvents {
             });
 
     /** A player has just boarded a pod by using it, server side. */
-    public static final Event<Boarded> BOARDED = EventFactory.createArrayBacked(Boarded.class, listeners -> (pod, player) -> {
-        for (Boarded listener : listeners) {
-            listener.onBoarded(pod, player);
-        }
-    });
+    public static final Event<Boarded> BOARDED =
+            EventFactory.createArrayBacked(Boarded.class, listeners -> (pod, player) -> {
+                for (Boarded listener : listeners) {
+                    listener.onBoarded(pod, player);
+                }
+            });
 
     /**
      * Whether the pod is a written-off wreck still in the world, kept only because this build cannot read what it holds
