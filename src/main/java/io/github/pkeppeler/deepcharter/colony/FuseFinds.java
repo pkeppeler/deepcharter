@@ -222,7 +222,7 @@ public final class FuseFinds extends SavedData {
                 .getPlayerList()
                 .broadcastSystemMessage(
                         Component.translatable(
-                                "message.deepcharter.fuse.has", finder.getDisplayName(), building.title()),
+                                "message.deepcharter.fuse_find.has", finder.getDisplayName(), building.title()),
                         false);
         finder.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
     }

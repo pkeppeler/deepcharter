@@ -54,6 +54,14 @@ public class BrickworksScenario extends EvidenceScenario {
 
     private static final int LOOK_TICKS = 6;
     private static final int SETTLE_TICKS = 40;
+    /** A 320 x 240 GUI, the smallest the game supports. */
+    private static final int NARROW_WIDTH = 640;
+
+    private static final int NARROW_HEIGHT = 480;
+    /** The default window, which recorded frames keep. */
+    private static final int WINDOW_WIDTH = 854;
+
+    private static final int NARROW_SCALE = 2;
 
     private final UUID[] pod = new UUID[1];
 
@@ -78,6 +86,7 @@ public class BrickworksScenario extends EvidenceScenario {
             buildingStill(context, singleplayer, "kiln-house-shut");
 
             findTheFuse(context, singleplayer);
+            clearOverlays(context);
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -97,9 +106,32 @@ public class BrickworksScenario extends EvidenceScenario {
                         true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
+            context.waitTicks(LOOK_TICKS); // tick-wait: the wake lines reach the chat
+            screenshot(context, "wake-lines");
             processorStill(context, processor, "processor-awake");
+            narrowStill(context, processor);
             buildingStill(context, singleplayer, "kiln-house-awake");
         }
+    }
+
+    /** The processor on a 320 x 240 GUI: a screenshot only, since a recorded frame keeps the default window. */
+    private void narrowStill(ClientGameTestContext context, BlockPos processor) {
+        context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
+        context.runOnClient(client -> client.options.guiScale().set(NARROW_SCALE));
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes over a few frames
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+        ClientWait.screen(context, OreProcessorScreen.class);
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        ClientWait.until(
+                context,
+                "the screen finished typing",
+                client -> screen.typewriter().done());
+        clearOverlays(context);
+        context.takeScreenshot("processor-awake-320-wide");
+        context.setScreen(() -> null);
+        context.getInput().resizeWindow(WINDOW_WIDTH, NARROW_HEIGHT);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes back before the next frame
     }
 
     /** The kiln house from across the west street. */
@@ -170,6 +202,7 @@ public class BrickworksScenario extends EvidenceScenario {
                 context,
                 "the pilot seated",
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
+        clearOverlays(context);
         context.getInput().holdKey(options -> options.keySprint);
         BlockPos[] box = new BlockPos[1];
         ClientWait.until(
@@ -178,10 +211,8 @@ public class BrickworksScenario extends EvidenceScenario {
                 () -> (box[0] = singleplayer.getServer().computeOnServer(server -> findBox(server, deepTop, floor)))
                         != null,
                 () -> "no box");
-        clearOverlays(context);
         context.waitTicks(
                 LOOK_TICKS); // tick-wait: the pod settles into the slab and the box's light reaches the client
-        clearOverlays(context);
         frame(context);
         screenshot(context, "fuse-box-from-the-seat");
         ClientWait.until(
@@ -197,6 +228,7 @@ public class BrickworksScenario extends EvidenceScenario {
                 () -> "no fuse");
         context.getInput().releaseKey(options -> options.keySprint);
         still(context, "fuse-taken");
+        lavaLines(context, singleplayer);
 
         // The box again, where it lay, seen from inside the bore: the pod is gone so nothing hides it.
         singleplayer.getServer().runOnServer(server -> {
@@ -222,6 +254,27 @@ public class BrickworksScenario extends EvidenceScenario {
             client.gui.hud.getChat().clearMessages(false);
             TransmissionOverlay.reset();
         });
+    }
+
+    /** Lava against the pod: the warning while the hull burns, and the line about brick once it is gone. */
+    private void lavaLines(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the pod comes to rest in the bore
+        clearOverlays(context);
+        BlockPos beside = singleplayer.getServer().computeOnServer(server -> {
+            ServerLevel one = TestLayers.level(server, 1);
+            PodEntity mole = TestEntities.require(one, pod[0], PodEntity.class);
+            BlockPos wall = BlockPos.containing(mole.getX() + 0.5, mole.getY() + 0.5, mole.getZ());
+            one.setBlockAndUpdate(wall, Blocks.LAVA.defaultBlockState());
+            return wall;
+        });
+        context.waitTicks(LOOK_TICKS); // tick-wait: the line reaches the chat
+        screenshot(context, "lava-warning");
+        singleplayer
+                .getServer()
+                .runOnServer(server ->
+                        TestLayers.level(server, 1).setBlockAndUpdate(beside, Blocks.AIR.defaultBlockState()));
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the hull stops burning and the second line reaches the chat
+        screenshot(context, "lava-brick-line");
     }
 
     private static @Nullable BlockPos findBox(MinecraftServer server, int deepTop, int floor) {

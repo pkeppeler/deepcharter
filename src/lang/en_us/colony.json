@@ -94,7 +94,7 @@
   "message.deepcharter.building.pay_office.woke": "%s powered the Pay Office: the Company Store is open",
   "message.deepcharter.fuse.awake": "That building has power already",
   "message.deepcharter.fuse.carried": "You carry that fuse already",
-  "message.deepcharter.fuse.has": "%s has the %s fuse",
+  "message.deepcharter.fuse_find.has": "%s has the %s fuse",
   "message.deepcharter.fuse.no_room": "No empty slot for the fuse",
   "message.deepcharter.fuse.not_yet.brickworks": "Not sold yet: look in the Deep Claim",
   "message.deepcharter.fuse.not_yet.pay_office": "Not sold yet: look in the Stone Benches",
