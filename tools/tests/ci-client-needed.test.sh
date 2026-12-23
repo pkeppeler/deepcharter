@@ -27,6 +27,7 @@ check "client-gametest action change runs" true 0 .github/actions/client-gametes
 check "loom-assets action change runs" true 0 .github/actions/loom-assets/action.yml
 check "GL fetch change runs" true 0 tools/ci-gl-fetch.sh
 check "GL update sources change runs" true 0 tools/ci-gl-sources.sh
+check "client run script change runs" true 0 tools/ci-client-run.sh
 check "shard weights change runs" true 0 gradle/client-test-weights.txt
 check "gametest scan change runs" true 0 gradle/gametest.gradle.kts
 check "other gradle file skips" false 0 gradle/libs.versions.toml .github/actions/merge-main/action.yml

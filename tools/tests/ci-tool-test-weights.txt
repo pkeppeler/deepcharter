@@ -64,6 +64,7 @@ test_vorbis_guard.py 1
 build-audio-pack.test.sh 3
 branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
+ci-client-run.test.sh 25
 ci-evidence-comment.test.sh 1
 ci-gl-fetch.test.sh 1
 ci-gl-sources.test.sh 1
