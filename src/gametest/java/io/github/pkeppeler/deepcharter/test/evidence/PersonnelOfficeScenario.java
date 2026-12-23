@@ -65,8 +65,7 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             still(context, "office-shut");
 
             singleplayer.getServer().runOnServer(server -> {
-                if (!Buildings.wake(
-                        server.getPlayerList().getPlayers().getFirst(), Building.PERSONNEL_OFFICE)) {
+                if (!Buildings.wake(server.getPlayerList().getPlayers().getFirst(), Building.PERSONNEL_OFFICE)) {
                     throw new AssertionError("the office should wake");
                 }
             });
