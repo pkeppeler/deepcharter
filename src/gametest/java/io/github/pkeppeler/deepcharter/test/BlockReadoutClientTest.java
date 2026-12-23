@@ -20,7 +20,9 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -234,22 +236,21 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
             Readout readout = new Readout(
                     Blocks.STONE.getName(), Optional.of(Component.translatable("hint.deepcharter.too_hard_by_hand")));
             String longest = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
-            List<Component[]> lines = new ArrayList<>();
-            lines.add(new Component[] {AccountHud.whole("Breach Outfitters", 810, 0), AccountHud.money(810)});
-            for (long balance : new long[] {9_999_999, Long.MAX_VALUE}) {
-                lines.add(new Component[] {AccountHud.whole(longest, balance, 0), AccountHud.money(balance)});
-            }
+            Map<String, Long> lines = new LinkedHashMap<>();
+            lines.put("Breach Outfitters", 810L);
+            lines.put(longest, 9_999_999L);
+            lines.put(longest.substring(1), Long.MAX_VALUE);
             List<String> found = new ArrayList<>();
             for (int[] gui : guis) {
                 HudKeepClear.Rect hint = BlockReadoutHud.box(client.font, readout, gui[0], gui[1]);
                 List<HudKeepClear.Rect> covered = List.of(AccountHud.crosshair(gui[0], gui[1]));
-                for (Component[] line : lines) {
+                for (Map.Entry<String, Long> line : lines.entrySet()) {
                     HudKeepClear.Rect account = AccountHud.place(
-                                    client.font, line[0], line[1], Optional.empty(), gui[0], gui[1], covered)
+                                    client.font, line.getKey(), line.getValue(), 0, gui[0], gui[1], covered)
                             .box();
                     if (account.overlaps(hint)) {
-                        found.add(theme + ", " + gui[0] + " x " + gui[1] + ": the account line '" + line[0].getString()
-                                + "' " + account + " is on the block readout " + hint);
+                        found.add(theme + ", " + gui[0] + " x " + gui[1] + ": the account line '" + line.getKey() + "' "
+                                + account + " is on the block readout " + hint);
                     }
                 }
             }

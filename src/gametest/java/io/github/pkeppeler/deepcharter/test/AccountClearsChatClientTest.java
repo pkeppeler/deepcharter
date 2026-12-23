@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
@@ -23,7 +24,6 @@ import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -239,9 +239,8 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
         }
         long balance = ClientCharter.view().orElseThrow().balance();
         String shows = shown(line);
-        String expected = whole
-                ? AccountHud.text().orElseThrow().getString()
-                : AccountHud.money(balance).getString();
+        String expected =
+                whole ? MoneyLine.read(client) : AccountHud.money(balance).getString();
         if (whole ? !shows.equals(expected) : !shows.contains(expected)) {
             found.add(where + ": the account line shows '" + shows + "', not '" + expected + "'");
         }
@@ -297,9 +296,9 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
             String money = AccountHud.money(balance).getString();
             AccountHud.Placed placed = AccountHud.place(
                     client.font,
-                    AccountHud.whole(name, balance, 0),
-                    AccountHud.money(balance),
-                    Optional.empty(),
+                    name,
+                    balance,
+                    0,
                     guiWidth,
                     guiHeight,
                     AccountHud.covered(client, guiWidth, guiHeight));

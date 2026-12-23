@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.market;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
+import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarHud;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
@@ -28,7 +29,8 @@ import net.minecraft.resources.Identifier;
  * the status rows, but never above the bottom of the block readout's room (#1871). Shown while on a charter, in the
  * same spot on foot and in the pilot's seat (#1642), so the money never moves. While the charter owes, what it owes
  * follows in the sidebar's words (#2272): on the same line where that fits, else on a second row under it, left of
- * vanilla's status rows and hotbar.
+ * vanilla's status rows and hotbar. While the charter accounts sidebar is drawn with this charter's row on it, the
+ * line leaves out what the sidebar says (#2266), so no figure shows twice.
  */
 public final class AccountHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "account");
@@ -58,7 +60,8 @@ public final class AccountHud {
     /** Vanilla's crosshair sprite, this many GUI pixels square in the middle of the GUI. */
     private static final int CROSSHAIR = 15;
 
-    private static final HudKeepClear.Source SOURCE = AccountHud::keepClear;
+    /** This line's source of what a popup keeps clear of. */
+    public static final HudKeepClear.Source KEEP_CLEAR = AccountHud::keepClear;
 
     private AccountHud() {}
 
@@ -67,9 +70,9 @@ public final class AccountHud {
 
     public static void init() {
         HudElementRegistry.addLast(ID, AccountHud::extract);
-        HudKeepClear.register(SOURCE);
+        HudKeepClear.register(KEEP_CLEAR);
         // It steps aside for a transmission: on a short GUI the panel has no room that is not on the line (#1476).
-        HudKeepClear.yields(SOURCE);
+        HudKeepClear.yields(KEEP_CLEAR);
     }
 
     /**
@@ -88,19 +91,23 @@ public final class AccountHud {
      * growing balance or a longer name can. The balance always shows in full: one wider than the room runs on toward
      * the status rows, never up onto chat.
      *
-     * <p>With {@code owes}, what the charter owes, the same line ends with it where that fits; otherwise it is a second
-     * row under the name and balance, or under the balance alone where the name does not fit.
+     * <p>While {@code debt} is owed, the same line ends with it where that fits; otherwise it is a second row under the
+     * name and balance, or under the balance alone where the name does not fit, and a figure too wide for the sidebar's
+     * word is written "-$100,000".
      */
     public static Placed place(
             Font font,
-            Component full,
-            Component money,
-            Optional<Component> owes,
+            String name,
+            long balance,
+            long debt,
             int guiWidth,
             int guiHeight,
             List<HudKeepClear.Rect> covered) {
         HudKeepClear.Rect status = statusRows(guiWidth, guiHeight);
-        List<Component> one = List.of(owes.map(debt -> joined(full, debt)).orElse(full));
+        Component full = named(name, balance);
+        Component money = money(balance);
+        Optional<Component> owes = owes(debt);
+        List<Component> one = List.of(owes.map(owed -> joined(full, owed)).orElse(full));
         HudKeepClear.Rect single = box(font, one, top(font, 1, guiWidth, guiHeight));
         if (fits(single, status, covered)) {
             return new Placed(one, single);
@@ -110,7 +117,9 @@ public final class AccountHud {
         }
         int top = top(font, 2, guiWidth, guiHeight);
         Component first = fits(box(font, List.of(full), top), status, covered) ? full : money;
-        List<Component> rows = List.of(first, owes.get());
+        Component owed =
+                box(font, List.of(owes.get()), top).overlaps(status) ? CharterSidebar.debtShort(debt) : owes.get();
+        List<Component> rows = List.of(first, owed);
         return new Placed(rows, box(font, rows, top));
     }
 
@@ -164,19 +173,30 @@ public final class AccountHud {
     }
 
     /**
-     * The line drawn now on a GUI {@code guiWidth} x {@code guiHeight}, or empty when the player is on no charter or
-     * a transmission's panel is over it, where the line waits for the panel to go rather than show cut at its edge.
+     * The line drawn now on a GUI {@code guiWidth} x {@code guiHeight}, or empty when the player is on no charter, when
+     * the sidebar says all of it, or when a transmission's panel is over it, where the line waits for the panel to go
+     * rather than show cut at its edge.
      */
     public static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight) {
         return ClientCharter.view()
-                .map(charter -> place(
-                        client.font,
-                        named(charter.name(), charter.balance()),
-                        money(charter.balance()),
-                        owes(charter.debt()),
-                        guiWidth,
-                        guiHeight,
-                        covered(client, guiWidth, guiHeight)))
+                .flatMap(charter -> switch (CharterSidebarHud.says(
+                        client, guiWidth, guiHeight, charter.row(), charter.debt() > 0)) {
+                    case ALL -> Optional.<Placed>empty();
+                    case BALANCE ->
+                        owes(charter.debt()).map(owed -> {
+                            List<Component> rows = List.of(owed);
+                            return new Placed(rows, box(client.font, rows, top(client.font, 1, guiWidth, guiHeight)));
+                        });
+                    case NOTHING ->
+                        Optional.of(place(
+                                client.font,
+                                charter.name(),
+                                charter.balance(),
+                                charter.debt(),
+                                guiWidth,
+                                guiHeight,
+                                covered(client, guiWidth, guiHeight)));
+                })
                 .filter(line -> TransmissionHud.panel(client, guiWidth, guiHeight)
                         .filter(line.box()::overlaps)
                         .isEmpty());
@@ -202,28 +222,13 @@ public final class AccountHud {
         placed(client, guiWidth, guiHeight).ifPresent(line -> into.add(line.box()));
     }
 
-    /**
-     * The whole line on one row, the charter's name, balance and what it owes, or empty when the player is on no
-     * charter.
-     */
-    // test-seam: client tests read what the line says without reading pixels
-    public static Optional<Component> text() {
-        return ClientCharter.view().map(charter -> whole(charter.name(), charter.balance(), charter.debt()));
-    }
-
-    /** The whole line for a charter named {@code name}: "Name  $12,345", and "  owes $2,000" while it owes. */
-    public static Component whole(String name, long balance, long debt) {
-        Component line = named(name, balance);
-        return owes(debt).map(owed -> joined(line, owed)).orElse(line);
-    }
-
     /** "Name  $12,345". */
     private static Component named(String name, long balance) {
         return Component.translatable(KEY, name, Money.format(balance));
     }
 
     /** "owes $2,000", as the sidebar says it, or empty for a charter that owes nothing. */
-    public static Optional<Component> owes(long debt) {
+    private static Optional<Component> owes(long debt) {
         return debt > 0 ? Optional.of(CharterSidebar.debt(debt)) : Optional.empty();
     }
 

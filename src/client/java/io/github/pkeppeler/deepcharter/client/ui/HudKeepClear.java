@@ -62,17 +62,18 @@ public final class HudKeepClear {
 
     /** Everything a popup must keep clear of on a GUI {@code guiWidth} x {@code guiHeight}, as the HUD draws it now. Client thread. */
     public static List<Rect> rects(Minecraft client, int guiWidth, int guiHeight) {
-        return rectsExcept(null, client, guiWidth, guiHeight);
+        return rectsExcept(null, null, client, guiWidth, guiHeight);
     }
 
     /**
-     * As {@link #rects}, without {@code skip}'s: for a part that steps aside from the rest of the HUD, which must not
-     * ask its own source (and so itself) where it is.
+     * As {@link #rects}, without {@code skip}'s and {@code alsoSkip}'s: for a part that steps aside from the rest of
+     * the HUD, which must not ask its own source (and so itself) where it is, nor one that asks where it is.
      */
-    public static List<Rect> rectsExcept(@Nullable Source skip, Minecraft client, int guiWidth, int guiHeight) {
+    public static List<Rect> rectsExcept(
+            @Nullable Source skip, @Nullable Source alsoSkip, Minecraft client, int guiWidth, int guiHeight) {
         List<Rect> rects = new ArrayList<>();
         for (Source source : SOURCES) {
-            if (source != skip) {
+            if (source != skip && source != alsoSkip) {
                 source.add(client, guiWidth, guiHeight, rects);
             }
         }

@@ -71,7 +71,16 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
      * @param last    how the sale or work order reward this view answers was divided; empty when it answers none, or
      *                the charter owed nothing
      */
-    public record Sales(long cargo, long carried, Optional<SaleSplit> last) {
+    public record Sales(long cargo, long carried, Optional<Last> last) {
+        public Sales {
+            if (cargo < 0 || carried < 0) {
+                throw new IllegalArgumentException("sales of " + cargo + " and " + carried);
+            }
+        }
+
+        /** The sale just made, or with {@code order} the work order reward just paid. */
+        public record Last(SaleSplit split, boolean order) {}
+
         public static final Sales NONE = new Sales(0, 0, Optional.empty());
 
         private static final StreamCodec<ByteBuf, SaleSplit> SPLIT_CODEC = StreamCodec.composite(
@@ -83,12 +92,15 @@ public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Optional<Br
                 SaleSplit::stillOwed,
                 SaleSplit::new);
 
+        private static final StreamCodec<ByteBuf, Last> LAST_CODEC =
+                StreamCodec.composite(SPLIT_CODEC, Last::split, ByteBufCodecs.BOOL, Last::order, Last::new);
+
         public static final StreamCodec<ByteBuf, Sales> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG,
                 Sales::cargo,
                 ByteBufCodecs.VAR_LONG,
                 Sales::carried,
-                ByteBufCodecs.optional(SPLIT_CODEC),
+                ByteBufCodecs.optional(LAST_CODEC),
                 Sales::last,
                 Sales::new);
     }

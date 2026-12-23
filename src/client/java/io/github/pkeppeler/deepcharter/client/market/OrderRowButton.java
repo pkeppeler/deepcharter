@@ -17,10 +17,10 @@ public final class OrderRowButton extends LinesButton {
             int width,
             Component message,
             List<String> lines,
-            boolean endsWithSplit,
+            int splitFrom,
             boolean open,
             OnPress onPress) {
-        super(x, y, width, message, lines, endsWithSplit, onPress);
+        super(x, y, width, message, lines, splitFrom, onPress);
         this.active = open;
     }
 

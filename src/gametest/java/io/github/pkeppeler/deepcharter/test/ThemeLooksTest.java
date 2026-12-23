@@ -257,7 +257,8 @@ public class ThemeLooksTest {
                         0xFF7FE8FF,
                         4,
                         0xFFFFFFFF,
-                        4,
+                        // #2272: 3, not 4, so a five-figure "owes" row stays left of the status rows at 320 wide.
+                        3,
                         // #1919: under chat's lowest line.
                         2,
                         // #1642: lowered from 0.5; only for a GUI too narrow for the line under chat since #1919.

@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.client.market.AccountHud;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -138,7 +138,7 @@ public class AccountSpotScenario extends EvidenceScenario {
         ClientWait.until(
                 context,
                 "the charter's account on the client",
-                client -> AccountHud.text().isPresent() && TestLayers.clientIsIn(client, 1));
+                client -> ClientCharter.view().isPresent() && TestLayers.clientIsIn(client, 1));
         context.waitTicks(
                 TRANSMISSION_TICKS); // tick-wait: a charter's first transmission arrives a moment after founding, and
         // every shot clears it

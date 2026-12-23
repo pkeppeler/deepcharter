@@ -143,7 +143,7 @@ public final class WorkOrders {
             });
             complete(server, order);
             Records.hauled(server, charter.id(), order.reward());
-            OreProcessor.noteSale(context.player(), order.reward(), charter.debt());
+            OreProcessor.noteSale(context.player(), order.reward(), charter.debt(), true);
             DebtNotices.tellRepaid(server, context.player(), charter);
         }
         context.player()

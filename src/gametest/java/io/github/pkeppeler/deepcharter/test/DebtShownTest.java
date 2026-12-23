@@ -124,7 +124,8 @@ public class DebtShownTest {
             }
             // A mock player is sent no view, so the next one made here is the sale's own.
             ProcessorView answer = view(server, player, processor);
-            if (answer.sales().carried() != 0 || !answer.sales().last().equals(Optional.of(expected))) {
+            if (answer.sales().carried() != 0
+                    || !answer.sales().last().equals(Optional.of(new ProcessorView.Sales.Last(expected, false)))) {
                 throw failure(helper, "the sale's view should say %s, got %s", expected, answer.sales());
             }
             ProcessorView later = view(server, player, processor);

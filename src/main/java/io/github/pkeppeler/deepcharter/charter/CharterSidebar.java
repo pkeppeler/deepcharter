@@ -143,7 +143,12 @@ public final class CharterSidebar {
      * right under the charter's own.
      */
     public static ScoreHolder debtHolder(Charter charter) {
-        return ScoreHolder.forNameOnly(charter.id().value() + DEBT_SUFFIX);
+        return ScoreHolder.forNameOnly(debtRow(holder(charter).getScoreboardName()));
+    }
+
+    /** The holder of the debt row under the charter's own row, whose holder is {@code row}. */
+    public static String debtRow(String row) {
+        return row + DEBT_SUFFIX;
     }
 
     /**
@@ -204,6 +209,12 @@ public final class CharterSidebar {
     /** The balance as the row shows it, "$12,345". */
     public static Component money(long balance) {
         return Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
+    }
+
+    /** What a charter owes without the word, "-$100,000", for a money line too narrow for {@link #debt}. */
+    public static Component debtShort(long owed) {
+        return Component.translatable("hud.deepcharter.account_debt_short", Money.format(owed))
+                .withStyle(ChatFormatting.RED);
     }
 
     /** What a charter owes, as the row under it shows it: "owes $2,000". */

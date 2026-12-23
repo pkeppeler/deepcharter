@@ -10,19 +10,27 @@ import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarKeys;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.LinesButton;
+import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.util.List;
@@ -32,20 +40,26 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
- * Client GameTest for #2272, #2266 and #2277, on the narrowest GUI (320 x 240) with a charter of a 14-character name
- * that owes a five-figure debt. The money line says what is owed on its own row, clear of vanilla's HUD, and on one row
- * where the GUI is wide enough. The charter accounts sidebar stays off with one charter, B says why and changes
- * nothing, and it comes and goes as a second charter does. The ore processor says on its sell buttons how a sale
- * divides, and after the press how it did; a sale that clears the debt shows the real figures and then the plain
- * screen.
+ *  Client GameTest for #2272, #2266 and #2277, on the narrowest GUI (320 x 240) with a charter of a 14-character name
+ * that owes a five-figure debt. The charter accounts sidebar stays off with one charter, B says why and changes
+ * nothing, and it comes and goes as a second charter does; while it is drawn with the player's own row the money line
+ * is off, and back when B hides it or that row is missing. The money line says what is owed on its own row, clear of
+ * vanilla's HUD, on foot and in the seat, on one row where the GUI is wide enough, and without the word for a six-
+ * figure debt. The ore processor, with the Brickworks awake, says on both sell buttons and the work order how the
+ * money divides, after a sale and after a reward what came of it, and at the last of the debt the real figures and
+ * then the plain screen.
  */
 public class DebtMoneyClientTest implements FabricClientGameTest {
     private static final String NAME = "Fourteen Chars";
@@ -65,13 +79,18 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the charter on the client",
-                    client -> AccountHud.text().isPresent());
+                    client -> !MoneyLine.read(client).isEmpty());
 
             try {
                 CharterSidebarHud.setHidden(false);
                 sidebarWithOneCharterAndTwo(context, singleplayer);
+                noFigureShowsTwice(context, singleplayer);
+                // Three charters from here on: hidden, so that the money line is there to be read.
+                CharterSidebarHud.setHidden(true);
                 lineInDebt(context, singleplayer);
+                lineInTheSeat(context, singleplayer);
                 processorInDebt(context, singleplayer, processor);
+                aSixFigureDebtKeepsClear(context, singleplayer);
             } finally {
                 CharterSidebarHud.setHidden(false);
                 context.setScreen(() -> null);
@@ -108,10 +127,96 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         expectSidebar(context, false, "when the second charter's row goes");
     }
 
+    private static void noFigureShowsTwice(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            require(Charters.found(server, UUID.randomUUID(), "Day Shift").isEmpty(), "founding should succeed");
+            require(Charters.borrow(server, charter(server).id(), 7).isEmpty(), "borrowing should succeed");
+        });
+        ClientWait.until(context, "three rows again", client -> rows(client) == 3);
+        ClientWait.until(
+                context,
+                "the money line stepping aside for the sidebar",
+                client -> MoneyLine.read(client).isEmpty(),
+                MoneyLine::read);
+        expectSidebar(context, true, "with the player's charter on it");
+        ScreenInk.shot(context, "debt-two-charters-sidebar-on-320x240");
+        context.getInput().pressKey(CharterSidebarKeys.TOGGLE);
+        ClientWait.until(
+                context,
+                "the money line back with the sidebar hidden",
+                client -> MoneyLine.read(client).equals("$0  owes $7"),
+                MoneyLine::read);
+        ScreenInk.shot(context, "debt-two-charters-sidebar-off-320x240");
+        context.getInput().pressKey(CharterSidebarKeys.TOGGLE);
+        ClientWait.until(
+                context, "the line off again", client -> MoneyLine.read(client).isEmpty());
+
+        // The sidebar is up but does not list the player's charter.
+        singleplayer.getServer().runOnServer(server -> {
+            var objective = CharterSidebar.objective(server.getScoreboard());
+            server.getScoreboard().resetSinglePlayerScore(CharterSidebar.holder(charter(server)), objective);
+        });
+        ClientWait.until(context, "the own row gone", client -> rows(client) == 2);
+        ClientWait.until(
+                context,
+                "the money line back with the own row missing",
+                client -> MoneyLine.read(client).equals("$0  owes $7"),
+                MoneyLine::read);
+        expectSidebar(context, true, "without the player's charter");
+        // Pays the $7 and puts every row back.
+        singleplayer.getServer().runOnServer(server -> {
+            require(Charters.sell(server, charter(server).id(), 14).isEmpty(), "selling should succeed");
+            require(Charters.spend(server, charter(server).id(), 7).isEmpty(), "spending should succeed");
+        });
+        ClientWait.until(context, "the rows back", client -> rows(client) == 3);
+    }
+
+    private static void lineInTheSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            require(player.startRiding(parkedPod(server)), "the player should mount the pod");
+        });
+        ClientWait.until(
+                context,
+                "the pilot seated",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
+        expectLine(context, List.of("$0", "owes $" + Money.format(DEBT)), "in the seat");
+        ScreenInk.shot(context, "debt-money-line-seated-320x240");
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
+        ClientWait.until(
+                context, "the pilot out", client -> ClientSession.player(client).getVehicle() == null);
+    }
+
+    private static void aSixFigureDebtKeepsClear(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> require(
+                        Charters.borrow(server, charter(server).id(), 100_000).isEmpty(), "borrowing should succeed"));
+        ClientWait.until(
+                context,
+                "the six-figure debt",
+                client -> MoneyLine.read(client).endsWith("-$100,000"),
+                MoneyLine::read);
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            int width = client.getWindow().getGuiScaledWidth();
+            int height = client.getWindow().getGuiScaledHeight();
+            HudKeepClear.Rect box =
+                    AccountHud.placed(client, width, height).orElseThrow().box();
+            require(
+                    VanillaHudRows.clashes(box, width, height).isEmpty(),
+                    "six figures: " + box + " runs into " + VanillaHudRows.clashes(box, width, height));
+        });
+    }
+
     private static void lineInDebt(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         require(
-                context.computeOnClient(client -> line()).equals(NAME + "  $0"),
-                "with no debt the line is name and balance, got " + context.computeOnClient(client -> line()));
+                context.computeOnClient(MoneyLine::read).equals("$0"),
+                "with no debt the line is the balance alone at 320 wide, got "
+                        + context.computeOnClient(MoneyLine::read));
         singleplayer
                 .getServer()
                 .runOnServer(server -> require(
@@ -120,10 +225,26 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the line saying what is owed",
-                client -> line().equals(NAME + "  $0  " + owes),
-                client -> "line " + line());
+                client -> MoneyLine.read(client).equals("$0  " + owes),
+                MoneyLine::read);
         expectLine(context, List.of("$0", owes), "on 320 x 240");
         ScreenInk.shot(context, "debt-money-line-320x240");
+        context.setScreen(() -> new ChatScreen("", false));
+        expectLine(context, List.of("$0", owes), "with chat open");
+        ScreenInk.shot(context, "debt-money-line-chat-open-320x240");
+        context.setScreen(() -> null);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 16)));
+        ClientWait.until(
+                context,
+                "the off-hand item",
+                client -> !ClientSession.player(client).getOffhandItem().isEmpty());
+        expectLine(context, List.of("$0", owes), "with an off-hand item");
+        ScreenInk.shot(context, "debt-money-line-off-hand-320x240");
         window(context, WIDE);
         expectLine(context, List.of(NAME + "  $0  " + owes), "on 640 x 360");
         ScreenInk.shot(context, "debt-money-line-640x360");
@@ -132,6 +253,97 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
 
     private static void processorInDebt(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos processor) {
+        OreProcessorScreen screen = open(context, processor);
+        long carried = (long) OreType.LAWRENCIUM.value() * LAWRENCIUM;
+        long hold = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
+        require(carried >= 10_000 && carried < 2 * DEBT, "the carried sale is five figures: " + carried);
+        ProcessorView.Sales sales = context.computeOnClient(client ->
+                screen.view().feature(ProcessorView.class).orElseThrow().sales());
+        require(
+                sales.cargo() == hold && sales.carried() == carried,
+                "the view carries the pod's " + hold + " and the pack's " + carried + ", got " + sales);
+        expectButton(context, screen, "SELL ALL POD CARGO", hold, DEBT);
+        expectButton(context, screen, "SELL ALL CARRIED CARGO", carried, DEBT);
+        expectOrderSplit(context, screen, "$300 TO YOU, $300 TO DEBT");
+        expectFits(context, screen, "before the sale");
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.takeScreenshot("debt-processor-before-320x240");
+
+        context.clickScreenButton("SELL ALL CARRIED CARGO");
+        long toDebt = (carried + 1) / 2;
+        long owed = DEBT - toDebt;
+        expectResult(
+                context,
+                screen,
+                "SOLD $" + Money.format(carried) + ": $" + Money.format(carried - toDebt) + " TO YOU, $"
+                        + Money.format(toDebt) + " TO DEBT. $" + Money.format(owed) + " OWED.");
+        ClientWait.until(
+                context,
+                "the line with less owed",
+                client -> MoneyLine.read(client).endsWith("owes $" + Money.format(owed)),
+                MoneyLine::read);
+        expectFits(context, screen, "after the sale");
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.takeScreenshot("debt-processor-after-320x240");
+
+        // A completing delivery pays the order's reward, divided the same way.
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            for (int i = 0; i < 10; i++) {
+                player.getInventory().add(OreRegistry.stack(OreType.BRONZIUM));
+            }
+        });
+        OreProcessorScreen again = open(context, processor);
+        showOrderRows(context, again);
+        context.clickScreenButton("DELIVER BRONZIUM");
+        long left = owed - 300;
+        ClientWait.until(
+                context,
+                "the screen saying how the reward divided",
+                client -> again.typewriter()
+                        .text()
+                        .equals("PAID $600: $300 TO YOU, $300 TO DEBT. $" + Money.format(left) + " OWED."),
+                client -> again.typewriter().text());
+        context.setScreen(() -> null);
+
+        // The last of the debt, less than half of a sale: the real figures, then a screen with no split.
+        long iron = 8L * OreType.IRONIUM.value();
+        require(iron / 2 > 100, "half of the iron is more than the $100 left: " + iron);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charter charter = charter(server);
+            require(
+                    Charters.sell(server, charter.id(), 2 * (charter.debt() - 100))
+                            .isEmpty(),
+                    "selling");
+            for (int i = 0; i < 8; i++) {
+                player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            }
+        });
+        ClientWait.until(context, "$100 left", client -> MoneyLine.read(client).endsWith("owes $100"), MoneyLine::read);
+        OreProcessorScreen last = open(context, processor);
+        expectButton(context, last, "SELL ALL CARRIED CARGO", iron, 100);
+        context.clickScreenButton("SELL ALL CARRIED CARGO");
+        expectResult(
+                context,
+                last,
+                "SOLD $" + Money.format(iron) + ": $" + Money.format(iron - 100)
+                        + " TO YOU, $100 TO DEBT. DEBT CLEARED.");
+        require(
+                context.computeOnClient(client -> splits(last).isEmpty()),
+                "with no debt no button says a split, got " + context.computeOnClient(client -> splits(last)));
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.takeScreenshot("debt-processor-cleared-320x240");
+        context.setScreen(() -> null);
+        ClientWait.until(
+                context,
+                "the plain line back",
+                client -> !MoneyLine.read(client).contains("owes"),
+                MoneyLine::read);
+    }
+
+    private static OreProcessorScreen open(ClientGameTestContext context, BlockPos processor) {
+        context.setScreen(() -> null);
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
         ClientWait.screen(context, OreProcessorScreen.class);
         OreProcessorScreen screen =
@@ -141,79 +353,62 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 "the processor screen typed out",
                 client -> screen.typewriter().done(),
                 client -> screen.typewriter().text());
-        long carried = (long) OreType.LAWRENCIUM.value() * LAWRENCIUM;
-        require(carried >= 10_000 && carried < 2 * DEBT, "the carried sale is five figures: " + carried);
-        long toDebt = (carried + 1) / 2;
-        String split = "$" + Money.format(carried - toDebt) + " YOU, $" + Money.format(toDebt) + " DEBT";
-        String split2 = "$" + Money.format(carried - toDebt) + " TO YOU, $" + Money.format(toDebt) + " TO DEBT";
-        List<String> buttons = context.computeOnClient(client -> splits(screen));
-        require(
-                buttons.size() == 1
-                        && (buttons.getFirst().endsWith(split)
-                                || buttons.getFirst().endsWith(split2)),
-                "SELL ALL CARRIED CARGO says " + split + " before the press, got " + buttons);
-        expectFits(context, screen, "before the sale");
-        context.runOnClient(client -> client.gui.toastManager().clear());
-        context.takeScreenshot("debt-processor-before-320x240");
+        return screen;
+    }
 
-        context.clickScreenButton("SELL ALL CARRIED CARGO");
-        long owed = DEBT - toDebt;
-        String result = "$" + Money.format(carried - toDebt) + " TO YOU, $" + Money.format(toDebt) + " TO DEBT. $"
-                + Money.format(owed) + " STILL OWED.";
+    private static void expectResult(ClientGameTestContext context, OreProcessorScreen screen, String result) {
         ClientWait.until(
                 context,
-                "the screen saying how the sale divided",
+                "the screen saying " + result,
                 client -> screen.typewriter().text().equals(result)
                         && screen.typewriter().done(),
                 client -> screen.typewriter().text());
-        ClientWait.until(
-                context,
-                "the line with less owed",
-                client -> line().endsWith("owes $" + Money.format(owed)),
-                client -> line());
-        expectFits(context, screen, "after the sale");
-        context.runOnClient(client -> client.gui.toastManager().clear());
-        context.takeScreenshot("debt-processor-after-320x240");
+    }
 
-        // The last of the debt, less than half of a sale: the real figures, then a screen with no split.
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Charter charter = charter(server);
-            require(
-                    Charters.sell(server, charter.id(), 2 * (charter.debt() - 100))
-                            .isEmpty(),
-                    "selling");
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
-        });
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
-        long iron = 8L * OreType.IRONIUM.value();
-        require(iron / 2 > 100, "half of the iron is more than the $100 left: " + iron);
-        String last = "$" + Money.format(iron - 100) + " YOU, $100 DEBT";
-        String lastLong = "$" + Money.format(iron - 100) + " TO YOU, $100 TO DEBT";
-        ClientWait.until(
-                context,
-                "the button showing the last of the debt",
-                client -> splits(screen).stream().anyMatch(text -> text.endsWith(last) || text.endsWith(lastLong)),
-                client -> String.join(" / ", splits(screen)));
-        context.clickScreenButton("SELL ALL CARRIED CARGO");
-        String cleared = "$" + Money.format(iron - 100) + " TO YOU, $100 TO DEBT. DEBT CLEARED.";
-        ClientWait.until(
-                context,
-                "the screen saying the debt is cleared",
-                client -> screen.typewriter().text().equals(cleared),
-                client -> screen.typewriter().text());
+    /** The sell button {@code label} says the total and both figures, each with its "TO", before the press. */
+    private static void expectButton(
+            ClientGameTestContext context, OreProcessorScreen screen, String label, long total, long debt) {
+        long toDebt = Math.min(debt, (total + 1) / 2);
+        List<String> lines = context.computeOnClient(client -> screen.children().stream()
+                .filter(child -> child.getClass() == LinesButton.class)
+                .map(LinesButton.class::cast)
+                .filter(button -> button.getMessage().getString().equals(label))
+                .findFirst()
+                .map(LinesButton::lines)
+                .orElse(List.of()));
+        String said = String.join(" ", lines);
         require(
-                context.computeOnClient(client -> splits(screen).isEmpty()),
-                "with no debt no button says a split, got " + context.computeOnClient(client -> splits(screen)));
-        context.setScreen(() -> null);
-        ClientWait.until(context, "the plain line back", client -> !line().contains("owes"), client -> line());
+                said.startsWith(label)
+                        && said.contains("$" + Money.format(total))
+                        && said.contains("$" + Money.format(total - toDebt) + " TO YOU")
+                        && said.contains("$" + Money.format(toDebt) + " TO DEBT"),
+                label + " says the split of " + total + " before the press, got " + lines);
+    }
+
+    /** Puts the work order rows on screen: behind WORK ORDERS where the main sheet has no room for one. */
+    private static void showOrderRows(ClientGameTestContext context, OreProcessorScreen screen) {
+        if (context.computeOnClient(client -> orderRows(screen).isEmpty())) {
+            context.clickScreenButton("WORK ORDERS");
+        }
+    }
+
+    private static void expectOrderSplit(ClientGameTestContext context, OreProcessorScreen screen, String split) {
+        boolean behind = context.computeOnClient(client -> orderRows(screen).isEmpty());
+        showOrderRows(context, screen);
+        List<String> lines =
+                context.computeOnClient(client -> orderRows(screen).getFirst().lines());
+        require(lines.size() == 3 && lines.get(2).equals(split), "the order row says " + split + ", got " + lines);
+        if (behind) {
+            expectFits(context, screen, "the order sheet");
+            context.clickScreenButton("BACK");
+        }
+    }
+
+    private static List<OrderRowButton> orderRows(OreProcessorScreen screen) {
+        return screen.children().stream()
+                .filter(OrderRowButton.class::isInstance)
+                .map(OrderRowButton.class::cast)
+                .toList();
     }
 
     /** The second line of each sell button that has one. */
@@ -228,12 +423,18 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         require(context.computeOnClient(client -> screen.layoutFits()), "the processor's sheet " + when);
         ClientChecks.requireNone(when, context.computeOnClient(client -> {
             var buttons = ClientChecks.buttons(screen);
-            return buttons.stream()
+            var under = DrawnText.of(screen).stream()
+                    .flatMap(drawn ->
+                            ClientChecks.textUnderButton(
+                                    "line", drawn.box().x(), drawn.box().y(), drawn.text(), buttons)
+                                    .stream())
+                    .findFirst();
+            return under.or(() -> buttons.stream()
                     .flatMap(
                             button -> ClientChecks.buttonLeavesScreen(screen, button)
                                     .or(() -> ClientChecks.widgetOverlaps(button, buttons))
                                     .stream())
-                    .findFirst();
+                    .findFirst());
         }));
     }
 
@@ -280,12 +481,15 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 .orElse(0);
     }
 
-    private static String line() {
-        return AccountHud.text().map(Component::getString).orElse("");
-    }
-
     private static Charter charter(MinecraftServer server) {
         return Charters.findByName(server, NAME).orElseThrow();
+    }
+
+    private static PodEntity parkedPod(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        return server.overworld()
+                .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
+                .getFirst();
     }
 
     private static BlockPos setUp(MinecraftServer server) {
@@ -295,6 +499,12 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         server.overworld()
                 .setBlock(processor, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
         TownPowers.switchOn(server);
+        Brickworks.wake(server);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
+        pod.setPos(player.position().add(0, 0, 4));
+        server.overworld().addFreshEntity(pod);
+        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
         for (int i = 0; i < LAWRENCIUM; i++) {
             player.getInventory().add(OreRegistry.stack(OreType.LAWRENCIUM));
         }

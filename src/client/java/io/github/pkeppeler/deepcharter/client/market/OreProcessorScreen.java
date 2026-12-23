@@ -150,6 +150,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         rebuildWidgets();
     }
 
+    // test-seam: DebtMoneyClientTest reads the sale totals the server sent
     public TerminalView view() {
         return view;
     }
@@ -210,49 +211,70 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return view.feature(ProcessorView.class).map(ProcessorView::sales).orElse(ProcessorView.Sales.NONE);
     }
 
-    /** How the sale this view answers was divided, to stand where the greeting stands (#2277). */
+    /** What the sale or order reward this view answers brought in and how it divided (#2277). */
     private Optional<Component> saleResult() {
-        return sales().last()
-                .map(split -> split.stillOwed() > 0
-                        ? Component.translatable(
-                                "screen.deepcharter.processor.sold",
-                                Money.format(split.toAccount()),
-                                Money.format(split.toDebt()),
-                                Money.format(split.stillOwed()))
-                        : Component.translatable(
-                                "screen.deepcharter.processor.sold_cleared",
-                                Money.format(split.toAccount()),
-                                Money.format(split.toDebt())));
+        return sales().last().map(last -> {
+            SaleSplit split = last.split();
+            return split.stillOwed() > 0
+                    ? Component.translatable(
+                            last.order() ? "screen.deepcharter.processor.paid" : "screen.deepcharter.processor.sold",
+                            Money.format(split.amount()),
+                            Money.format(split.toAccount()),
+                            Money.format(split.toDebt()),
+                            Money.format(split.stillOwed()))
+                    : Component.translatable(
+                            last.order()
+                                    ? "screen.deepcharter.processor.paid_cleared"
+                                    : "screen.deepcharter.processor.sold_cleared",
+                            Money.format(split.amount()),
+                            Money.format(split.toAccount()),
+                            Money.format(split.toDebt()));
+        });
     }
 
     /**
-     * How a sale of {@code total} would divide, longest wording first; empty while the charter owes nothing or there is
-     * nothing to sell. The screen draws the first that fits its button.
+     * The lines a sell button for {@code total} may draw, best first: one split line with the total, then the total
+     * beside the label, then the split over two lines. Just the label while the charter owes nothing or there is
+     * nothing to sell.
      */
-    private static List<String> splitForms(long total) {
+    private List<List<String>> sellForms(String key, long total) {
+        String label = Component.translatable(key).getString();
         long owed = debt();
         if (owed <= 0 || total <= 0) {
-            return List.of();
+            return List.of(List.of(label));
         }
         SaleSplit split = SaleSplit.of(total, owed);
-        return List.of(
-                Component.translatable(
-                                "screen.deepcharter.processor.split_total",
-                                Money.format(total),
-                                Money.format(split.toAccount()),
-                                Money.format(split.toDebt()))
-                        .getString(),
-                Component.translatable(
-                                "screen.deepcharter.processor.split_total_short",
-                                Money.format(total),
-                                Money.format(split.toAccount()),
-                                Money.format(split.toDebt()))
-                        .getString(),
-                Component.translatable(
-                                "screen.deepcharter.processor.split_short",
-                                Money.format(split.toAccount()),
-                                Money.format(split.toDebt()))
-                        .getString());
+        String withTotal = Component.translatable(
+                        "screen.deepcharter.processor.split_total",
+                        Money.format(total),
+                        Money.format(split.toAccount()),
+                        Money.format(split.toDebt()))
+                .getString();
+        String labelTotal = Component.translatable(
+                        "screen.deepcharter.processor.sell_total", label, Money.format(total))
+                .getString();
+        String bare = Component.translatable(
+                        "screen.deepcharter.processor.split",
+                        Money.format(split.toAccount()),
+                        Money.format(split.toDebt()))
+                .getString();
+        String you = Component.translatable(
+                        "screen.deepcharter.processor.split_you", Money.format(total), Money.format(split.toAccount()))
+                .getString();
+        String toDebt = Component.translatable("screen.deepcharter.processor.split_debt", Money.format(split.toDebt()))
+                .getString();
+        return List.of(List.of(label, withTotal), List.of(labelTotal, bare), List.of(label, you, toDebt));
+    }
+
+    private int widest(List<String> lines) {
+        return lines.stream().mapToInt(line -> CrtText.width(font, line)).max().orElse(0);
+    }
+
+    /** The lines a sell button draws in the left column as it is now. */
+    private List<String> sellLines(String key, long total) {
+        List<List<String>> forms = sellForms(key, total);
+        int room = leftWidth - 2 * LABEL_PAD;
+        return forms.stream().filter(form -> widest(form) <= room).findFirst().orElse(forms.getLast());
     }
 
     /** How a work order's pay would divide, in the sell buttons' words; empty while the charter owes nothing. */
@@ -261,56 +283,43 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return Optional.empty();
         }
         SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
-        String full = Component.translatable(
+        return Optional.of(Component.translatable(
                         "screen.deepcharter.processor.split",
                         Money.format(split.toAccount()),
                         Money.format(split.toDebt()))
-                .getString();
-        int room = (showingOrders() ? BUTTON_WIDTH : leftWidth) - 2 * LABEL_PAD;
-        return Optional.of(
-                CrtText.width(font, full) <= room
-                        ? full
-                        : Component.translatable(
-                                        "screen.deepcharter.processor.split_short",
-                                        Money.format(split.toAccount()),
-                                        Money.format(split.toDebt()))
-                                .getString());
+                .getString());
     }
 
-    /** A sell button: its label, and under it, while the charter owes, how the sale divides. */
-    private void addSellButton(int y, String key, long total, Identifier action) {
+    private static int sellHeight(List<String> lines) {
+        return lines.size() > 2 ? LinesButton.TALL_HEIGHT : BUTTON_HEIGHT;
+    }
+
+    /** A sell button of {@code lines}: its label, and under it, while the charter owes, how the sale divides. */
+    private void addSellButton(int y, String key, List<String> lines, Identifier action) {
         Component label = Component.translatable(key);
-        List<String> forms = splitForms(total);
-        if (forms.isEmpty()) {
+        if (lines.size() == 1) {
             addRenderableWidget(
                     new CrtButton(contentLeft(MARGIN), y, leftWidth, BUTTON_HEIGHT, label, button -> sell(action)));
             return;
         }
-        int room = leftWidth - 2 * LABEL_PAD;
-        String split = forms.stream()
-                .filter(form -> CrtText.width(font, form) <= room)
-                .findFirst()
-                .orElse(forms.getLast());
-        addRenderableWidget(new LinesButton(
-                contentLeft(MARGIN),
-                y,
-                leftWidth,
-                label,
-                List.of(label.getString(), split),
-                true,
-                button -> sell(action)));
+        addRenderableWidget(
+                new LinesButton(contentLeft(MARGIN), y, leftWidth, label, lines, 1, button -> sell(action)));
     }
 
-    /** The widest of each sell button's longest or shortest split wording; 0 when neither shows one. */
-    private int splitWidth(boolean longest) {
+    /** The room a sell button needs for its best wording, or for its narrowest; 0 when neither shows a split. */
+    private int splitWidth(boolean best) {
         int widest = 0;
-        for (long total : new long[] {sales().cargo(), sales().carried()}) {
-            List<String> forms = splitForms(total);
-            if (!forms.isEmpty()) {
-                widest = Math.max(widest, CrtText.width(font, longest ? forms.getFirst() : forms.getLast()));
+        for (List<List<String>> forms : List.of(
+                sellForms("screen.deepcharter.processor.sell_cargo", sales().cargo()),
+                sellForms("screen.deepcharter.processor.sell_inventory", sales().carried()))) {
+            if (forms.getFirst().size() > 1) {
+                int need = best
+                        ? widest(forms.getFirst())
+                        : forms.stream().mapToInt(this::widest).min().orElseThrow();
+                widest = Math.max(widest, need + 2 * LABEL_PAD);
             }
         }
-        return widest == 0 ? 0 : widest + 2 * LABEL_PAD;
+        return widest;
     }
 
     /** The text of the account line, empty when the player is on no charter. */
@@ -356,14 +365,12 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.close"),
                 button -> onClose()));
-        int inventoryY = closeY - GAP - BUTTON_HEIGHT;
-        addSellButton(
-                inventoryY,
-                "screen.deepcharter.processor.sell_inventory",
-                sales().carried(),
-                OreProcessor.SELL_INVENTORY);
-        int cargoY = inventoryY - GAP - BUTTON_HEIGHT;
-        addSellButton(cargoY, "screen.deepcharter.processor.sell_cargo", sales().cargo(), OreProcessor.SELL_CARGO);
+        List<String> carried = sellLines("screen.deepcharter.processor.sell_inventory", sales().carried());
+        List<String> hold = sellLines("screen.deepcharter.processor.sell_cargo", sales().cargo());
+        int inventoryY = closeY - GAP - sellHeight(carried);
+        addSellButton(inventoryY, "screen.deepcharter.processor.sell_inventory", carried, OreProcessor.SELL_INVENTORY);
+        int cargoY = inventoryY - GAP - sellHeight(hold);
+        addSellButton(cargoY, "screen.deepcharter.processor.sell_cargo", hold, OreProcessor.SELL_CARGO);
         if (brickworks) {
             layoutBrickworks(left, closeY, closeWidth);
         }
@@ -541,7 +548,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 if (!entry.done()) {
                     SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
                     String line = Component.translatable(
-                                    "screen.deepcharter.processor.split_short",
+                                    "screen.deepcharter.processor.split",
                                     Money.format(split.toAccount()),
                                     Money.format(split.toDebt()))
                             .getString();
@@ -888,7 +895,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     deliver,
                     Stream.concat(Stream.of(titleLine(entry), progressLine(entry)), split.stream())
                             .toList(),
-                    split.isPresent(),
+                    2,
                     !entry.done(),
                     button -> deliver(entry.order()));
             if (entry.order().repeatable()) {

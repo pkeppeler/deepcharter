@@ -124,14 +124,46 @@ public final class CharterSidebarHud {
                 .flatMap(objective -> box(client.font, objective, guiWidth, guiHeight));
     }
 
-    private static Optional<HudKeepClear.Rect> box(Font font, Objective objective, int guiWidth, int guiHeight) {
-        Scoreboard scoreboard = objective.getScoreboard();
-        NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
-        List<PlayerScoreEntry> rows = scoreboard.listPlayerScores(objective).stream()
+    /** The rows vanilla draws, in its order. */
+    private static List<PlayerScoreEntry> rows(Objective objective) {
+        return objective.getScoreboard().listPlayerScores(objective).stream()
                 .filter(entry -> !entry.isHidden())
                 .sorted(VANILLA_ORDER)
                 .limit(MAX_ROWS)
                 .toList();
+    }
+
+    /** How much of a charter's money the drawn sidebar says. */
+    public enum Says {
+        NOTHING,
+        /** Its balance, but not the debt it owes, whose row is past the last one drawn. */
+        BALANCE,
+        /** Its balance and whatever it owes. */
+        ALL
+    }
+
+    /**
+     * What the sidebar says now, on a GUI {@code guiWidth} x {@code guiHeight}, of the charter whose own row has the
+     * holder {@code row} and which owes something when {@code owes}. The money line leaves out what is said here, so no
+     * figure shows twice (#2266).
+     */
+    public static Says says(Minecraft client, int guiWidth, int guiHeight, String row, boolean owes) {
+        Optional<Objective> objective = objective(client);
+        if (objective.isEmpty() || !drawn(client, guiWidth, guiHeight)) {
+            return Says.NOTHING;
+        }
+        List<String> owners =
+                rows(objective.get()).stream().map(PlayerScoreEntry::owner).toList();
+        if (!owners.contains(row)) {
+            return Says.NOTHING;
+        }
+        return !owes || owners.contains(CharterSidebar.debtRow(row)) ? Says.ALL : Says.BALANCE;
+    }
+
+    private static Optional<HudKeepClear.Rect> box(Font font, Objective objective, int guiWidth, int guiHeight) {
+        Scoreboard scoreboard = objective.getScoreboard();
+        NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
+        List<PlayerScoreEntry> rows = rows(objective);
         int widest = font.width(objective.getDisplayName());
         int colon = font.width(":");
         for (PlayerScoreEntry row : rows) {
@@ -160,7 +192,8 @@ public final class CharterSidebarHud {
         if (box.isEmpty() || box.get().overlaps(AccountHud.crosshair(guiWidth, guiHeight))) {
             return false;
         }
-        return HudKeepClear.rectsExcept(SOURCE, client, guiWidth, guiHeight).stream()
+        // The money line asks what this draws, so it is left out: it is not there while this says its figures.
+        return HudKeepClear.rectsExcept(SOURCE, AccountHud.KEEP_CLEAR, client, guiWidth, guiHeight).stream()
                 .noneMatch(box.get()::overlaps);
     }
 

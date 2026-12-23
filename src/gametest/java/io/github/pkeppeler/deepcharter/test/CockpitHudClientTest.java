@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
+import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
@@ -67,7 +68,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -134,11 +134,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     private static final int ALTIMETER_RECESS_WIDTH = 40;
 
     /** The widest account line: the longest charter name and a balance in the millions (#1642). */
-    private static final Component LONGEST_ACCOUNT =
-            Component.translatable(AccountHud.KEY, "W".repeat(CharterTuning.DEFAULT.maxNameLength()), "9,999,999");
+    private static final String LONGEST_NAME = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
 
-    /** The balance alone, which the widest account line falls back to where it would run into the cockpit. */
-    private static final Component LONGEST_MONEY = Component.translatable(AccountHud.MONEY_KEY, "9,999,999");
+    private static final long WIDEST_BALANCE = 9_999_999;
+
     /** The recess's top from the band's top, and its height. */
     private static final int ALTIMETER_RECESS_TOP = 2;
 
@@ -216,7 +215,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 expectTheCockpitHidesExactlyTheVanillaBars();
                 expectEveryReadoutLineHasAKindAndTheWarningsAreTheAlerts();
                 expectTheAccountLineIsNotOnThePlate(context);
-                expectTheAccountMoneyReadsTheSameInBothForms();
+                expectTheAccountMoneyReadsTheSameInBothForms(context);
                 expectTheAccountLineKeepsItsSpotSeated(context);
                 expectTheRibbonFitsEveryGuiScaleOfEveryWindow(context);
                 expectTheAltimeterIsSmallPixelDigitsInItsRecessAtGuiScales(context);
@@ -368,12 +367,15 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     /**
      * The whole line and the balance alone group the money the same way, so it does not change as the line shortens.
      */
-    private static void expectTheAccountMoneyReadsTheSameInBothForms() {
-        String whole = AccountHud.whole("Scanner Player0", 12_345, 0).getString();
+    private static void expectTheAccountMoneyReadsTheSameInBothForms(ClientGameTestContext context) {
+        List<String> whole = context.computeOnClient(client ->
+                AccountHud.place(client.font, "Scanner Player0", 12_345, 0, 640, 360, List.of()).rows().stream()
+                        .map(Component::getString)
+                        .toList());
         String money = AccountHud.money(12_345).getString();
-        if (!whole.equals("Scanner Player0  $12,345") || !money.equals("$12,345")) {
-            throw new AssertionError("the account line reads 'Scanner Player0  $12,345' and '$12,345', got '" + whole
-                    + "' and '" + money + "'");
+        if (!whole.equals(List.of("Scanner Player0  $12,345")) || !money.equals("$12,345")) {
+            throw new AssertionError("the account line reads 'Scanner Player0  $12,345' and '$12,345', got " + whole
+                    + " and '" + money + "'");
         }
     }
 
@@ -386,18 +388,19 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the charter's account on the client",
-                client -> AccountHud.text().isPresent());
+                client -> ClientCharter.view().isPresent());
         String problem = context.computeOnClient(client -> {
             int width = client.getWindow().getGuiScaledWidth();
             int height = client.getWindow().getGuiScaledHeight();
             if (!CockpitHud.showsReadout(client, width, height)) {
                 return "the cockpit's plate is not up, so this does not test the seated HUD";
             }
+            CharterView charter = ClientCharter.view().orElseThrow();
             HudKeepClear.Rect onFoot = AccountHud.place(
                             client.font,
-                            AccountHud.text().orElseThrow(),
-                            AccountHud.money(ClientCharter.view().orElseThrow().balance()),
-                            Optional.empty(),
+                            charter.name(),
+                            charter.balance(),
+                            charter.debt(),
                             width,
                             height,
                             List.of(AccountHud.crosshair(width, height)))
@@ -922,12 +925,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     guis.add(guiSize(window[0], window[1], requested));
                 }
             }
-            Component line = Component.translatable(AccountHud.KEY, "Scanner Player0", "12,345");
-            Component money = Component.translatable(AccountHud.MONEY_KEY, "12,345");
             for (int[] gui : guis) {
                 HudKeepClear.Rect crosshair = AccountHud.crosshair(gui[0], gui[1]);
                 HudKeepClear.Rect box = AccountHud.place(
-                                client.font, line, money, Optional.empty(), gui[0], gui[1], List.of(crosshair))
+                                client.font, "Scanner Player0", 12_345, 0, gui[0], gui[1], List.of(crosshair))
                         .box();
                 if (box.overlaps(crosshair)) {
                     found.add(gui[0] + " x " + gui[1] + ": the account line " + box + " crosses the crosshair");
@@ -1310,8 +1311,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<HudKeepClear.Rect> covered = new ArrayList<>(fixed);
         covered.add(plate.rect("plate"));
         covered.addAll(slots);
-        HudKeepClear.Rect line = AccountHud.place(
-                        font, LONGEST_ACCOUNT, LONGEST_MONEY, Optional.empty(), guiWidth, guiHeight, covered)
+        HudKeepClear.Rect line = AccountHud.place(font, LONGEST_NAME, WIDEST_BALANCE, 0, guiWidth, guiHeight, covered)
                 .box();
         List<String> problems = new ArrayList<>();
         if (line.x() != HudLook.current().accountMargin() || line.height() != font.lineHeight) {

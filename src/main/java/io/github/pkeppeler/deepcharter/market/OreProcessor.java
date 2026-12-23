@@ -87,7 +87,7 @@ public final class OreProcessor {
     private static final Set<PodEntity> SKIPPED_LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
 
     /** The split of each player's last sale, until the view that answers it is made. */
-    private static final Map<ServerPlayer, SaleSplit> LAST_SALE = new WeakHashMap<>();
+    private static final Map<ServerPlayer, ProcessorView.Sales.Last> LAST_SALE = new WeakHashMap<>();
 
     private OreProcessor() {}
 
@@ -179,10 +179,13 @@ public final class OreProcessor {
         return new Tally(total, count, finds);
     }
 
-    /** Notes how {@code amount}, just credited to a charter that owed {@code debtBefore}, was divided. */
-    static void noteSale(ServerPlayer player, long amount, long debtBefore) {
+    /**
+     * Notes how {@code amount}, just credited to a charter that owed {@code debtBefore}, was divided; {@code order} for
+     * a work order's reward.
+     */
+    static void noteSale(ServerPlayer player, long amount, long debtBefore, boolean order) {
         if (debtBefore > 0) {
-            LAST_SALE.put(player, SaleSplit.of(amount, debtBefore));
+            LAST_SALE.put(player, new ProcessorView.Sales.Last(SaleSplit.of(amount, debtBefore), order));
         }
     }
 
@@ -436,7 +439,7 @@ public final class OreProcessor {
             return refusal;
         }
         Records.hauled(context.server(), charter.id(), total);
-        noteSale(context.player(), total, charter.debt());
+        noteSale(context.player(), total, charter.debt(), false);
         ServerPlayer player = context.player();
         DebtNotices.tellRepaid(context.server(), player, charter);
         Component sold;
