@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.records.RecordsScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
@@ -7,9 +9,11 @@ import io.github.pkeppeler.deepcharter.records.RecordsView;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -39,12 +43,53 @@ public class RecordsClientTest implements FabricClientGameTest {
                     check(context, 1, window);
                     check(context, CHARTERS, window);
                 }
+                theFootFollowsTheDebt(context, singleplayer);
             } finally {
                 context.getInput().resizeWindow(854, 480);
                 context.runOnClient(client -> client.options.guiScale().set(scale));
                 context.setScreen(() -> null);
             }
         }
+    }
+
+    /** A debt that changes while the board is open reaches its foot, with no new view from the server. */
+    private static void theFootFollowsTheDebt(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        CharterId charter = singleplayer.getServer().computeOnServer(server -> {
+            UUID player = server.getPlayerList().getPlayers().getFirst().getUUID();
+            if (Charters.found(server, player, "Debtors").isPresent()) {
+                throw new AssertionError("founding should succeed");
+            }
+            CharterId id =
+                    Charters.charterOfOrThrow(server, player).orElseThrow().id();
+            if (Charters.borrow(server, id, 500).isPresent()) {
+                throw new AssertionError("the loan should be made");
+            }
+            return id;
+        });
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                RecordsTerminal.TYPE.id(),
+                Optional.of(new RecordsView(entries(1))),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> TerminalScreens.create(view));
+        ClientWait.screen(context, RecordsScreen.class);
+        RecordsScreen screen = context.computeOnClient(client -> ClientSession.screen(client, RecordsScreen.class));
+        ClientWait.until(
+                context,
+                "the foot saying $500 is owed",
+                client -> String.join(" ", screen.footLines()).contains("$500"),
+                client -> "foot " + screen.footLines());
+        singleplayer.getServer().runOnServer(server -> {
+            if (Charters.borrow(server, charter, 250).isPresent()) {
+                throw new AssertionError("the second loan should be made");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the foot following the debt to $750",
+                client -> String.join(" ", screen.footLines()).contains("$750"),
+                client -> "foot " + screen.footLines());
     }
 
     private static void check(ClientGameTestContext context, int charters, String window) {

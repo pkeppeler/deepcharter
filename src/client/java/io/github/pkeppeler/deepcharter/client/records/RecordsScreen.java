@@ -38,6 +38,8 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     private boolean opened;
     /** The foot, wrapped once by each layout. */
     private List<String> foot = List.of();
+    /** The debt line the foot was wrapped with. */
+    private Optional<String> builtDebt = Optional.empty();
 
     private final Typewriter typewriter;
     private final ScrollList list = new ScrollList(
@@ -83,7 +85,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
         int room = contentWidth(MARGIN);
         List<String> lines = new ArrayList<>();
         // As on every terminal, a reader in debt is told so (#2196).
-        AccountText.debtLine().ifPresent(debt -> lines.addAll(CrtText.wrap(font, debt.getString(), room)));
+        debtLine().ifPresent(debt -> lines.addAll(CrtText.wrap(font, debt, room)));
         if (anyLate()) {
             lines.addAll(CrtText.wrap(font, text("since"), room));
         }
@@ -97,6 +99,19 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     private int entriesAbove(int footLines) {
         int top = closeTop() - GAP - footLines * font.lineHeight;
         return Math.max(1, (top - GAP - listTop() + ENTRY_GAP) / entryPitch());
+    }
+
+    private static Optional<String> debtLine() {
+        return AccountText.debtLine().map(Component::getString);
+    }
+
+    /** A crewmate's sale pays the debt down with no new view, so the foot is rebuilt when the line would differ. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (!debtLine().equals(builtDebt)) {
+            rebuildWidgets();
+        }
     }
 
     private int closeTop() {
@@ -135,6 +150,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
 
     @Override
     protected void layout() {
+        builtDebt = debtLine();
         foot = footnote();
         // The reader's own charter is on screen when the board opens.
         if (!opened) {
