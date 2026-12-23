@@ -315,8 +315,8 @@ public class MoleDebtTest {
     }
 
     /**
-     * A screen's clock can lapse before a lagging server's window, and its button then reads Write Off again. That press
-     * arms anew and gives nothing up (#2217).
+     * A screen's clock can lapse before a lagging server's window, and its button then reads Write Off again. That
+     * press arms anew and gives nothing up (#2217).
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPlainPressOnAStillArmedWriteOffGivesNothingUp(GameTestHelper helper) {
