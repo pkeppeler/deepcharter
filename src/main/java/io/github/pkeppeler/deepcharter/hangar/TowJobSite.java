@@ -43,8 +43,8 @@ import org.jspecify.annotations.Nullable;
  * at its mouth, down to a lamplit chamber in the Stone Benches where the wreck lies. It is cut when a charter takes the
  * job, once in a world, a few rows a tick. It exists only where layer 1 is a band of the same world as the town.
  *
- * <p>A shaft is cut only through ground: {@link #clear} refuses a place holding anything a player or the world built. Its
- * walls, floor and roof are then solid, so no lava, water or gas runs in.
+ * <p>A shaft is cut only through ground: {@link #clear} refuses a place holding anything a player or the world built.
+ * Its walls, floor and roof are then solid, so no lava, water or gas runs in.
  *
  * @param spot  which of the yard's shafts this is
  * @param level the level it is cut in

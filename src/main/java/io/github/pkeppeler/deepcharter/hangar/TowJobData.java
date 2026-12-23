@@ -33,7 +33,8 @@ public final class TowJobData extends SavedData {
     /**
      * One charter's job. A charter with no entry has not taken it.
      *
-     * @param wreck    the wreck it is to bring home; empty before it is laid, once it is home, or when it left the world
+     * @param wreck    the wreck it is to bring home; empty before it is laid, once it is home, or when it left the
+     *                 world
      * @param done     the wreck came home and the bounty was paid: the job is not offered again
      * @param tugUsed  the charter has had its free tug
      * @param spot     the shaft the charter holds while its job is open

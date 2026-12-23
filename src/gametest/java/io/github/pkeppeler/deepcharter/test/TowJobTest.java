@@ -295,9 +295,9 @@ public class TowJobTest {
         }
     }
 
-    // Checks the fuel of the climb measured, with the way down and the level runs to and from the yard added. What
-    // went up also went down at no more than that, since the pilot only brakes, and a level second costs the moving
-    // rate.
+    // Checks the fuel of the climb measured, with the way down and the level runs to and from the yard added.
+    // What went up also went down at no more than that, since the pilot only brakes, and a level second costs
+    // the moving rate.
     private static void flew(GameTestHelper helper, PodEntity tug, float full) {
         PodStats stats = PodStats.of(tug);
         float climb = full - litres(tug);
@@ -463,11 +463,8 @@ public class TowJobTest {
     }
 
     private static void reachLayerOne(GameTestHelper helper, MockPlayer member) {
-        expect(
-                helper,
-                Charters.recordDeepestPoint(server(helper), idOf(helper, member), 2000)
-                        .isEmpty(),
-                "recording the depth works");
+        Charters.recordDeepestPoint(server(helper), idOf(helper, member), 2000);
+        expect(helper, charterOf(helper, member).deepestPoint() == 2000, "recording the depth works");
     }
 
     private static HangarView.Job job(GameTestHelper helper, MockPlayer member, BlockPos console) {

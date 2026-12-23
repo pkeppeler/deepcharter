@@ -295,9 +295,7 @@ public class FirstTowScenario extends EvidenceScenario {
         player.setPermanentlyInvulnerable(true);
         UUID id = player.getUUID();
         Charter charter = Charters.charterOfOrThrow(server, id).orElseThrow();
-        if (Charters.recordDeepestPoint(server, charter.id(), 200).isPresent()) {
-            throw new AssertionError("the charter should have drilled to layer 1");
-        }
+        Charters.recordDeepestPoint(server, charter.id(), 200);
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");

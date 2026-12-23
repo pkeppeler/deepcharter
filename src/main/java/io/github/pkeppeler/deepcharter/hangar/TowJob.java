@@ -55,16 +55,16 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. A charter
- * that has drilled down to layer 1 is offered it. Taking it cuts one of the old shafts under the striped yard ({@link
- * TowJobSite}) and lays a wrecked Mole of the charter's at its foot. Bringing her to the hangar pays {@link
+ * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. A
+ * charter that has drilled down to layer 1 is offered it. Taking it cuts one of the old shafts under the striped yard
+ * ({@link TowJobSite}) and lays a wrecked Mole of the charter's at its foot. Bringing her to the hangar pays {@link
  * HangarTuning#jobBounty}, earns the Pay Office's fuse while that building is shut, and the Company takes the wreck.
  * Each charter gets the job once, with its first tug free.
  *
  * <p>Nothing here can go wrong for good: a wreck dropped on the way lies where it fell, still the charter's to hook; a
  * wreck that leaves the world some other way opens the job again; no other hangar action takes a job's wreck; a fuse
- * nobody could be handed is kept owed. Every listener is safe on a callback path: unreadable records are logged once and
- * skipped.
+ * nobody could be handed is kept owed. Every listener is safe on a callback path: unreadable records are logged once
+ * and skipped.
  */
 public final class TowJob {
     public static final Identifier TAKE_JOB = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "take_tow_job");
@@ -238,8 +238,8 @@ public final class TowJob {
     }
 
     /**
-     * With every shaft taken: lets go of one held by a charter with nobody online, whose wreck is on no cable and has no
-     * player near. Its wreck goes and that charter is offered the job again. True when one was let go.
+     * With every shaft taken: lets go of one held by a charter with nobody online, whose wreck is on no cable and has
+     * no player near. Its wreck goes and that charter is offered the job again. True when one was let go.
      */
     private static boolean release(MinecraftServer server, TowJobData data) {
         for (TowJobData.Job job : data.all()) {
@@ -381,9 +381,9 @@ public final class TowJob {
     }
 
     /**
-     * True when the wreck is in the hangar's bay: on no cable within reach of where a docking tug lets one go, or on the
-     * cable of a working pod that has landed in it. A tug's wreck waits for the tug to dock. A cable whose tower is gone
-     * is no cable.
+     * True when the wreck is in the hangar's bay: on no cable within reach of where a docking tug lets one go, or on
+     * the cable of a working pod that has landed in it. A tug's wreck waits for the tug to dock. A cable whose tower is
+     * gone is no cable.
      */
     private static boolean isHome(MinecraftServer server, PodEntity wreck) {
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
