@@ -10,8 +10,8 @@ src/main/resources/data/*/worldgen/*
 src/main/resources/data/*/dimension/*
 src/main/resources/data/*/dimension_type/*
 src/main/resources/data/*/structure/*
-# The colony's pieces owe no cost pair (#2248): the colony's own code places them (at world start, the Host's hands at
-# a work order), never a generating chunk, so the pair cannot see them and reads 1.00x whatever they hold.
+# The colony's pieces owe no cost pair (#2248): the colony's own code places them (at world start; host_hands when its
+# work order is filled), never a generating chunk, so the pair cannot see them and reads 1.00x whatever they hold.
 !src/main/resources/data/deepcharter/structure/colony/*
 src/main/java/io/github/pkeppeler/deepcharter/layer/BadgerShrine.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CampaignBands.java

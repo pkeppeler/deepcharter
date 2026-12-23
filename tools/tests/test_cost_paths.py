@@ -14,8 +14,8 @@ names.
 
 A `!` glob takes a structure folder off the list because no chunk places its files (#2248). The rule fails when that
 stops being so: a JSON cost path names one of those files, or a cost path or an exempt callee is, or calls, a loader (a
-class that names one in a string literal, and each class that calls such a class). It looks one call far: the whole call
-graph reaches nearly every class through the entrypoint.
+class that names one in a string literal, and each class that calls such a class). A longer chain is not followed: the
+whole call graph reaches nearly every class through the entrypoint.
 
 A name in code is a reference whether it is called or not (a method reference, a generic argument and a type in a
 signature all count), so the derivation over-counts. A comment or string literal is no reference. Known blind spots:
@@ -155,17 +155,6 @@ def excluded_pieces(root: Path, patterns: list[str]) -> dict[str, str]:
     return found
 
 
-def strings_of(value: object) -> list[str]:
-    """Every string of a parsed JSON value, keys included."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [found for key, item in value.items() for found in [key, *strings_of(item)]]
-    if isinstance(value, list):
-        return [found for item in value for found in strings_of(item)]
-    return []
-
-
 def names_a_piece(source: str, pieces: dict[str, str]) -> bool:
     """A string literal of the code is a piece's id or path, or the start of one up to a folder."""
     names = set()
@@ -198,10 +187,11 @@ def exclusion_violations(root: Path, patterns: list[str], known: dict[str, str])
     for file in sorted((root / DATA).glob("**/*.json")):
         path = file.relative_to(root).as_posix()
         if is_cost_path(path, patterns):
-            for text in strings_of(json.loads(file.read_text(encoding="utf-8"))):
-                if text.removesuffix(".nbt") in pieces:
+            data = json.dumps(json.loads(file.read_text(encoding="utf-8")))
+            for piece in pieces:
+                if any(f'"{text}"' in data for text in (piece, f"{piece}.nbt")):
                     problems.append(
-                        f"{path} names {text}, which {COST_PATHS} exempts as a piece no chunk places: drop the exemption"
+                        f"{path} names {piece}, which {COST_PATHS} exempts as a piece no chunk places: drop the exemption"
                     )
     loaders = piece_loaders(root, known, pieces)
     # The exempt callees too: generation reaches them, so one that calls a loader places a piece from a chunk.
@@ -276,38 +266,28 @@ class CostPathsTest(unittest.TestCase):
         for name in ("BreachService", "CaveIns", "Overgrowth", "GrainedCrustBlock", "OvergrowthVeneerBlock"):
             self.assertFalse(is_cost_path(f"{layer}/{name}.java", patterns), name)
 
-    def test_only_the_colonys_pieces_owe_nothing(self) -> None:
+    def test_only_the_colonys_pieces_owe_nothing_to_either_reader(self) -> None:
         patterns = globs(ROOT)
         structure = f"{DATA}/deepcharter/structure"
         self.assertEqual([p for p in patterns if p.startswith("!")], [f"!{structure}/colony/*"])
-        self.assertFalse(is_cost_path(f"{structure}/colony/gate.nbt", patterns))
-        for path in (
-            f"{structure}/halls/gate.nbt",
-            f"{structure}/colony.nbt",
-            f"{DATA}/minecraft/structure/colony/gate.nbt",
-            f"{DATA}/deepcharter/worldgen/structure/colony/gate.json",
-        ):
-            self.assertTrue(is_cost_path(path, patterns), path)
+        owes = {
+            f"{structure}/colony/gate.nbt": False,
+            f"{structure}/colony/sub/gate.nbt": False,
+            f"{structure}/halls/gate.nbt": True,
+            f"{structure}/colony.nbt": True,
+            f"{DATA}/minecraft/structure/colony/gate.nbt": True,
+            f"{DATA}/deepcharter/worldgen/structure/colony/gate.json": True,
+            f"{PKG}/layer/Zones.java": True,
+            "README.md": False,
+        }
+        self.assertEqual({path: is_cost_path(path, patterns) for path in owes}, owes)
+        self.assertEqual(dict(zip(owes, bash_answers(ROOT, list(owes)), strict=True)), owes)
 
     def test_the_exemption_guard_sees_the_colonys_loaders(self) -> None:
         known = classes(ROOT)
         loaders = piece_loaders(ROOT, known, excluded_pieces(ROOT, globs(ROOT)))
         for name in ("ColonyLayout", "ColonyBuilder", "FounderStatue"):
             self.assertIn(f"{PKG}/colony/{name}.java", loaders)
-
-    def test_bash_and_python_answer_alike(self) -> None:
-        structure = f"{DATA}/deepcharter/structure"
-        paths = [
-            f"{structure}/colony/gate.nbt",
-            f"{structure}/colony/sub/gate.nbt",
-            f"{structure}/halls/gate.nbt",
-            f"{DATA}/minecraft/structure/colony/gate.nbt",
-            f"{DATA}/deepcharter/worldgen/structure/colony/gate.json",
-            f"{PKG}/layer/Zones.java",
-            "README.md",
-        ]
-        patterns = globs(ROOT)
-        self.assertEqual(bash_answers(ROOT, paths), [is_cost_path(path, patterns) for path in paths])
 
 
 PKG = "src/main/java/io/github/pkeppeler/deepcharter"
