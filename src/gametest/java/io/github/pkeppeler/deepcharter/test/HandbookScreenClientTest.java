@@ -349,14 +349,9 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         require(
                 HandbookControls.bound(joined).size() > 1,
                 "signing on binds more, got " + HandbookControls.bound(joined));
-        List<HandbookPage> pages = HandbookPages.of(realChapters(), Set.of());
-        require(pages.size() <= 8, "a new book has at most eight pages, got " + pages.size() + ": " + pages);
         require(
-                pages.get(4) instanceof HandbookPage.Chapter first && first.number() == 1,
-                "chapter 1 follows the contents, got " + pages.get(4));
-        require(
-                pages.getLast() instanceof HandbookPage.Controls,
-                "the controls come after the chapters, got " + pages.getLast());
+                HandbookPages.of(realChapters(), Set.of()).getLast() instanceof HandbookPage.Controls,
+                "the controls come after the chapters");
     }
 
     /** Every contents entry opens the first page of its chapter: the first text page when it has one, else its page of directives. */

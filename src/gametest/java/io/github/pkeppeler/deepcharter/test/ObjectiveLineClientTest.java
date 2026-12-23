@@ -39,6 +39,9 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
     private static final int NARROW_WIDTH = 320;
     private static final int NARROW_HEIGHT = 240;
     private static final int STAND_OFF = 10;
+    /** The most pages the book has when first opened. */
+    private static final int MOST_PAGES_AT_FIRST = 8;
+
     private static final float NORTH = 180f;
     private static final float SOUTH = 0f;
 
@@ -55,6 +58,13 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
             context.runOnClient(client -> require(
                     ShippedHandbook.pages(client).stream().noneMatch(HandbookPage.ChapterText.class::isInstance),
                     "a new player's book holds no chapter page"));
+            context.runOnClient(client -> {
+                var pages = ShippedHandbook.pages(client);
+                require(pages.size() <= MOST_PAGES_AT_FIRST, "a new book has few pages, got " + pages.size());
+                require(
+                        pages.get(4) instanceof HandbookPage.Chapter first && first.number() == 1,
+                        "chapter 1 follows the contents, got " + pages.get(4));
+            });
 
             BlockPos terminal = singleplayer
                     .getServer()
