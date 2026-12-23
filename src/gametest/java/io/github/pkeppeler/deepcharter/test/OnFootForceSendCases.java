@@ -37,8 +37,8 @@ import org.slf4j.LoggerFactory;
  * vanilla's server log no "standing on air - force-sending blocks below". That line means the client reports on-ground
  * where the server's last move found nothing below, so a block the client holds and the server does not would make it.
  * A mock player cannot show that: only a real client holds its own copy of the chunks and does its own collision.
- * Standing on the blocks is {@link OnFootForceSendClientTest}'s; walking on them, the tether's winch and the taut line are
- * {@link OnFootTetherForceSendClientTest}'s. Each sets up its own world and runs its own control.
+ * Standing on the blocks is {@link OnFootForceSendClientTest}'s; walking on them, the tether's winch and the taut line
+ * are {@link OnFootTetherForceSendClientTest}'s. Each sets up its own world and runs its own control.
  *
  * <p>Jumping is left out: vanilla's check is a false alarm on a jump's take-off and landing, with none of our blocks
  * near. So is a lagging server, which makes the line on plain stone too (#1343): the render distance is small, so the

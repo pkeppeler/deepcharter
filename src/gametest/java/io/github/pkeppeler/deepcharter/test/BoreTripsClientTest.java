@@ -68,8 +68,8 @@ public class BoreTripsClientTest implements FabricClientGameTest {
      */
     private static final int TRIPS = 6;
     /**
-     * The longest the last trip's settle waits. A settle takes about 4 s (the first, while the area generates, up to
-     * 20 s, and keeps the default wait); the last starts some 120 s into the class's 180 s ({@code ClientTestWatchdog}),
+     * The longest the last trip's settle waits. A settle takes about 4 s (the first, while the area generates, up to 20
+     * s, and keeps the default wait); the last starts some 120 s into the class's 180 s ({@code ClientTestWatchdog}),
      * so the default wait would end in the watchdog's dump instead of naming the chunk.
      */
     private static final int LAST_SETTLE_SECONDS = 30;
@@ -386,9 +386,9 @@ public class BoreTripsClientTest implements FabricClientGameTest {
      * The chunks of both layers round the site, out to the last ring that ticks, that LightSync holds, watches or waits
      * on queued light tasks for, or whose send to a player is queued, each tagged with why. Not the outermost loaded
      * ring past it: a chunk there never ticks, so a watch on it lasts until the chunk unloads, and a settle that took
-     * in the ring waited out its whole wait on a handful of them (#1394 drops such watches; once it lands, the ring can join the
-     * settle). The last ticking ring is one past the simulation distance, which TwoPlayerServer leaves at the view
-     * distance's default.
+     * in the ring waited out its whole wait on a handful of them (#1394 drops such watches; once it lands, the ring can
+     * join the settle). The last ticking ring is one past the simulation distance, which TwoPlayerServer leaves at the
+     * view distance's default.
      */
     private static List<String> unsettled(MinecraftServer server, Site site) {
         List<String> unsettled = new ArrayList<>();
