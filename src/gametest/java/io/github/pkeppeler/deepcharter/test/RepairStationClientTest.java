@@ -292,8 +292,8 @@ public class RepairStationClientTest implements FabricClientGameTest {
                     List<Button> buttons = ClientChecks.buttons(screen);
                     for (int i = 0; i < buttons.size(); i++) {
                         if (buttons.get(i).getMessage().getString().equals(label)
-                                && rows.add(tab + " " + (RepairRows.firstRow(screen) + i))) {
-                            shownOn = tab;
+                                && rows.add(RepairRows.tab(screen) + " " + (RepairRows.firstRow(screen) + i))) {
+                            shownOn = RepairRows.tab(screen);
                             shownAt = RepairRows.firstRow(screen);
                         }
                     }
