@@ -27,6 +27,8 @@ import net.minecraft.sounds.SoundEvent;
  *       flame burning down
  *   <li>a fuse tin turning up in the dig, {@code fuse.find}: the file of {@code find_set.place}, with its own
  *       subtitle (#2193)
+ *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
+ *       (#2205)
  * </ul>
  */
 public enum DeepSound {
@@ -183,7 +185,8 @@ public enum DeepSound {
     LIGHT_FIZZLE("light.fizzle"),
     FIND_SET_PLACE("find_set.place"),
     FIND_SET_COMPLETE("find_set.complete"),
-    FUSE_FIND("fuse.find");
+    FUSE_FIND("fuse.find"),
+    TOWN_SHUTTER("town.shutter");
 
     private final SoundEvent event;
 

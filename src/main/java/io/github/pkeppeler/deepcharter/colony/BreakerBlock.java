@@ -58,10 +58,13 @@ final class BreakerBlock extends KitFacingBlock {
         if (player instanceof ServerPlayer serverPlayer) {
             Optional<Building> building =
                     TownLights.buildingWithBreaker(serverPlayer.level().getServer(), pos);
+            // The right fuse in the other hand or the pack goes in, whichever fuse was clicked with.
+            Item needed = building.map(Building::fuse).orElse(TownFuse.ITEM);
+            ItemStack right = stack.is(needed) ? stack : carriedFuse(serverPlayer, needed);
             if (building.isPresent()) {
-                wake(serverPlayer, building.get(), stack, state, pos);
-            } else if (stack.is(TownFuse.ITEM)) {
-                insert(serverPlayer, stack, state, pos);
+                wake(serverPlayer, building.get(), right, state, pos);
+            } else if (!right.isEmpty()) {
+                insert(serverPlayer, right, state, pos);
             } else {
                 say(serverPlayer, Component.translatable("message.deepcharter.power.wrong_fuse"));
             }
@@ -138,10 +141,8 @@ final class BreakerBlock extends KitFacingBlock {
             say(player, TerminalRefusal.STATE_UNREADABLE.message());
         } else if (Buildings.isAwake(server, building)) {
             say(player, Component.translatable("message.deepcharter.power.building_on"));
-        } else if (!town.powered()) {
-            say(player, Component.translatable("message.deepcharter.power.town_dark"));
-        } else if (!fuse.is(building.fuse())) {
-            say(player, Component.translatable(building.doorLineKey()));
+        } else if (!town.powered() || !fuse.is(building.fuse())) {
+            say(player, Buildings.doorLine(player, building));
         } else if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()) {
             say(player, Component.translatable("message.deepcharter.power.sign_on"));
         } else if (Buildings.wake(player, building)) {
@@ -156,6 +157,7 @@ final class BreakerBlock extends KitFacingBlock {
         // action-bar: message.deepcharter.power.no_fuse message.deepcharter.power.sign_on
         // action-bar: message.deepcharter.power.wrong_fuse message.deepcharter.power.building_on
         // action-bar: message.deepcharter.power.town_dark message.deepcharter.building.*.shut
+        // action-bar: message.deepcharter.building.*.carried
         player.sendOverlayMessage(line);
         SoundPackets.playTo(player, DeepSound.UI_ERROR);
     }

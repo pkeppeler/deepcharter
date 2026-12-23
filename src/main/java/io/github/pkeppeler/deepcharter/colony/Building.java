@@ -63,6 +63,11 @@ public enum Building {
         return "message.deepcharter.building." + id + ".shut";
     }
 
+    /** What the door and breaker say to a player who carries its fuse. */
+    public String carriedLineKey() {
+        return "message.deepcharter.building." + id + ".carried";
+    }
+
     /** The line everyone online reads when it wakes. */
     public String wokeLineKey() {
         return "message.deepcharter.building." + id + ".woke";

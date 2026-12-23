@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -37,6 +38,8 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Draws the town's power on its blocks: every lamp, glowing panel, lit sign and dim glow the layout names is out while
@@ -58,6 +61,13 @@ public final class TownLights {
      * the road's five blocks.
      */
     private static final int[] ROWS = {0, 1, 2, -7, -8, -9};
+
+    /** How far from the layout's cell a building's breaker may stand, and its terminal inside its room. */
+    private static final int SITE_REACH = 4;
+
+    private static final int ROOM_REACH = 2;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TownLights.class);
 
     /**
      * One switched block, in the world, and how far it is from the breaker that lights it: the gate's, or its
@@ -83,10 +93,6 @@ public final class TownLights {
 
     /** The saved state the drawing follows. */
     private record State(TownPower town, BuildingPower buildings) {
-        boolean readable() {
-            return town.isReadable() && buildings.isReadable();
-        }
-
         static State of(MinecraftServer server) {
             return new State(TownPower.get(server), BuildingPower.get(server));
         }
@@ -185,8 +191,27 @@ public final class TownLights {
                 && state.buildings().awake(building)
                 && state.buildings()
                         .since(building)
-                        .map(since -> now - since >= ticksTo(light.distance()))
+                        .map(since -> now - since >= rollTicks() + ticksTo(light.distance()))
                         .orElse(true);
+    }
+
+    /** Whether the shutter has left the doorway's cell {@code cell}, counted from the bottom. */
+    private static boolean rolledUp(State state, long now, Building building, int cell) {
+        return state.buildings().awake(building)
+                && state.buildings()
+                        .since(building)
+                        .map(since -> now - since >= liftTick(cell))
+                        .orElse(true);
+    }
+
+    /** The tick after the fuse at which the shutter leaves {@code cell}. */
+    private static int liftTick(int cell) {
+        return TownPowerTuning.DEFAULT.shutterDelayTicks() + cell * TownPowerTuning.DEFAULT.shutterStepTicks();
+    }
+
+    /** How long a shutter takes to roll up its two cells, after which its building's lamps start. */
+    private static int rollTicks() {
+        return liftTick(2);
     }
 
     /** Whether the power is on and its light has run for {@code ticks}, at game time {@code now}. */
@@ -220,13 +245,7 @@ public final class TownLights {
         power.get()
                 .buildings()
                 .forEach((id, at) -> Building.byId(id)
-                        .ifPresent(building -> sites.put(
-                                building,
-                                new Site(
-                                        centre.offset(at.breaker()),
-                                        at.facing(),
-                                        at.door().stream().map(centre::offset).toList(),
-                                        at.terminal().map(centre::offset)))));
+                        .ifPresent(building -> sites.put(building, site(level, building, centre, at))));
         List<Light> lights = new ArrayList<>();
         for (ColonyLayout.Light light : power.get().lights()) {
             BlockPos pos = centre.offset(light.at());
@@ -242,6 +261,80 @@ public final class TownLights {
         lights.sort(Comparator.comparingDouble(Light::distance));
         plan = new Plan(breaker, rack, power.get().glowLevel(), List.copyOf(lights), sites);
         return Optional.of(plan);
+    }
+
+    /** A building's parts in the world: where the layout says, or the nearest cell that takes them. */
+    private static Site site(ServerLevel level, Building building, BlockPos centre, ColonyLayout.Site at) {
+        List<BlockPos> door = at.door().stream().map(centre::offset).toList();
+        BlockPos breaker = siteCell(
+                        centre.offset(at.breaker()),
+                        door.getFirst(),
+                        at.facing(),
+                        true,
+                        SITE_REACH,
+                        pos -> level.getBlockState(pos).is(ColonyKit.BREAKER),
+                        pos -> takes(level, pos, at.facing()))
+                .orElseGet(() -> noCell(building, "breaker", centre.offset(at.breaker())));
+        Optional<BlockPos> terminal = at.terminal()
+                .map(centre::offset)
+                .map(wanted -> siteCell(
+                                wanted,
+                                door.getFirst(),
+                                at.facing(),
+                                false,
+                                ROOM_REACH,
+                                pos -> building.terminal()
+                                        .filter(type -> level.getBlockState(pos).is(type.block()))
+                                        .isPresent(),
+                                pos -> takes(level, pos, at.facing()) && takes(level, pos.above(), at.facing()))
+                        .orElseGet(() -> noCell(building, "terminal", wanted)));
+        return new Site(breaker, at.facing(), door, terminal);
+    }
+
+    /** Whether {@code pos} holds only what may be replaced, stands on something and has room in front of it. */
+    private static boolean takes(ServerLevel level, BlockPos pos, Direction facing) {
+        return level.getBlockState(pos).canBeReplaced()
+                && !level.getBlockState(pos.below()).canBeReplaced()
+                && level.getBlockState(pos.relative(facing)).canBeReplaced();
+    }
+
+    private static BlockPos noCell(Building building, String part, BlockPos wanted) {
+        LOGGER.warn(
+                "The {} has no free cell for its {} by {}: clear one and restart",
+                building.id(),
+                part,
+                wanted.toShortString());
+        return wanted;
+    }
+
+    /**
+     * Where a building's breaker or terminal stands, or can: the cell within {@code reach} of {@code wanted} on its
+     * row, nearest first, on the right side of the door, that holds it already, else the nearest that is free. Nothing
+     * is ever replaced, as at the gate.
+     */
+    // test-seam: BuildingTest blocks the wanted cell
+    public static Optional<BlockPos> siteCell(
+            BlockPos wanted,
+            BlockPos door,
+            Direction facing,
+            boolean outside,
+            int reach,
+            Predicate<BlockPos> stands,
+            Predicate<BlockPos> free) {
+        List<BlockPos> cells = BlockPos.betweenClosedStream(
+                        wanted.offset(-reach, 0, -reach), wanted.offset(reach, 0, reach))
+                .map(BlockPos::immutable)
+                .filter(pos -> {
+                    int out = (pos.getX() - door.getX()) * facing.getStepX()
+                            + (pos.getZ() - door.getZ()) * facing.getStepZ();
+                    return outside ? out > 0 : out < 0;
+                })
+                .sorted(Comparator.comparingDouble(pos -> pos.distSqr(wanted)))
+                .toList();
+        return cells.stream()
+                .filter(stands)
+                .findFirst()
+                .or(() -> cells.stream().filter(free).findFirst());
     }
 
     private static BlockPos place(ServerLevel level, BlockPos wanted, Block block, @Nullable BlockPos taken) {
@@ -324,7 +417,7 @@ public final class TownLights {
                 standTerminal(level, building, site);
             });
             State state = State.of(server);
-            if (!state.readable()) {
+            if (!state.town().isReadable()) {
                 return;
             }
             // Only what is loaded now: the rest is drawn as its chunk loads.
@@ -368,7 +461,7 @@ public final class TownLights {
         ServerLevel level = server.overworld();
         State state = State.of(server);
         Optional<Plan> found = plan(server);
-        if (found.isEmpty() || !state.readable()) {
+        if (found.isEmpty() || !state.town().isReadable()) {
             STALE.clear();
             return;
         }
@@ -377,6 +470,9 @@ public final class TownLights {
             return;
         }
         sweep(level, found.get(), state, Optional.empty(), state.town().since());
+        if (!state.buildings().isReadable()) {
+            return;
+        }
         for (Building building : found.get().sites().keySet()) {
             if (state.buildings().awake(building)) {
                 sweep(
@@ -395,13 +491,21 @@ public final class TownLights {
             return;
         }
         long elapsed = level.getGameTime() - since.get();
-        if (elapsed < 0 || elapsed > ticksTo(found.reach(of)) + 1) {
+        int roll = of.isPresent() ? rollTicks() : 0;
+        if (elapsed < 0 || elapsed > roll + ticksTo(found.reach(of)) + 1) {
             return;
         }
         switches(level, found, state);
+        of.map(found.sites()::get).ifPresent(site -> {
+            for (int cell = 0; cell < site.door().size(); cell++) {
+                if (elapsed == liftTick(cell)) {
+                    level.playSound(null, site.door().get(cell), DeepSound.TOWN_SHUTTER.event(), SoundSource.BLOCKS);
+                }
+            }
+        });
         @Nullable Light thud = null;
         for (Light light : found.lights()) {
-            if (!light.building().equals(of) || ticksTo(light.distance()) > elapsed) {
+            if (!light.building().equals(of) || roll + ticksTo(light.distance()) > elapsed) {
                 continue;
             }
             if (level.isLoaded(light.pos()) && draw(level, found, light, state) && light.block() != Blocks.LIGHT) {
@@ -456,10 +560,15 @@ public final class TownLights {
     private static void switches(ServerLevel level, Plan found, State state) {
         set(level, found.breaker(), ColonyKit.BREAKER, state.town().powered());
         set(level, found.fuseRack(), ColonyKit.FUSE_RACK, !state.town().powered());
+        if (!state.buildings().isReadable()) {
+            return;
+        }
         found.sites().forEach((building, site) -> {
-            boolean awake = state.buildings().awake(building);
-            set(level, site.breaker(), ColonyKit.BREAKER, awake);
-            site.door().forEach(pos -> shutter(level, pos, site.facing(), !awake));
+            set(level, site.breaker(), ColonyKit.BREAKER, state.buildings().awake(building));
+            for (int cell = 0; cell < site.door().size(); cell++) {
+                boolean up = rolledUp(state, level.getGameTime(), building, cell);
+                shutter(level, site.door().get(cell), site.facing(), !up);
+            }
         });
     }
 
@@ -491,6 +600,9 @@ public final class TownLights {
 
     /** Puts {@code light} on or out as the saved state says now. A block something else replaced is left alone. */
     private static boolean draw(ServerLevel level, Plan found, Light light, State saved) {
+        if (light.building().isPresent() && !saved.buildings().isReadable()) {
+            return false;
+        }
         boolean lit = reached(saved, level.getGameTime(), light);
         BlockState state = level.getBlockState(light.pos());
         BlockState right = state;
@@ -507,7 +619,7 @@ public final class TownLights {
         return right != state && level.setBlock(light.pos(), right, FLAGS);
     }
 
-    /** The moment a building wakes: its breaker slams, its shutter goes up and every player online reads of it. */
+    /** The moment a building wakes: its breaker slams, its terminal lights and every player online reads of it. */
     private static void slam(MinecraftServer server, Building building, ServerPlayer player) {
         site(server, building).ifPresent(found -> {
             ServerLevel level = server.overworld();
@@ -518,7 +630,8 @@ public final class TownLights {
                     SoundSource.BLOCKS,
                     TownPowerTuning.DEFAULT.breakerVolume(),
                     1.0F);
-            found.door().forEach(pos -> shutter(level, pos, found.facing(), false));
+            // Its own terminal lights up.
+            found.terminal().ifPresent(pos -> TerminalActivity.sync(level, pos));
         });
         server.getPlayerList()
                 .broadcastSystemMessage(Component.translatable(building.wokeLineKey(), player.getDisplayName()), false);
