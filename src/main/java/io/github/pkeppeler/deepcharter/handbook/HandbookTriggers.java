@@ -93,6 +93,7 @@ public final class HandbookTriggers {
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
     /** Public: a charter that has dug is no new hand to Hal (#2203). */
     public static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");
+
     private static final Identifier RETURN_TO_COLONY = directive("fuel_is_life/return_to_colony");
     static final Identifier SELL_ORE = directive("every_sale_counts/sell_ore");
     private static final Set<OreType> TOWER_ORES = Set.of(OreType.EINSTEINIUM, OreType.COBALTIUM, OreType.PLATINIUM);
