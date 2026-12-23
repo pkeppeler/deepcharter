@@ -553,7 +553,10 @@ public final class Hangar {
         Vec3 middle = Vec3.atBottomCenterOf(anchor);
         Comparator<Vec3> nearest = Comparator.comparingDouble(slot -> slot.distanceToSqr(middle));
         List<Vec3> slots = new ArrayList<>();
-        if (!hasHatch(level, anchor)) {
+        // The grid only where the roof is seen to be solid: with the frame's chunk not loaded, the ring, which is clear
+        // of
+        // a hatch and is floor in a bay without one.
+        if (hatch(level, anchor).equals(Optional.of(false))) {
             int reach = tuning.bayRadius() / spacing * spacing;
             for (int dx = -reach; dx <= reach; dx += spacing) {
                 for (int dz = -reach; dz <= reach; dz += spacing) {
@@ -585,11 +588,13 @@ public final class Hangar {
 
     /**
      * Whether the roof over the anchor has the hatch's frame of luminous paint (#2279). The frame is Company property
-     * and cannot be broken; what a player puts in the hole changes nothing. False where it is not loaded.
+     * and cannot be broken; what a player puts in the hole changes nothing. Empty where the frame is not loaded.
      */
-    private static boolean hasHatch(ServerLevel level, BlockPos anchor) {
+    private static Optional<Boolean> hatch(ServerLevel level, BlockPos anchor) {
         BlockPos frame = anchor.above(ROOF_UP).east(HATCH_HALF + 1);
-        return LoadedBlocks.isLoaded(level, frame) && level.getBlockState(frame).is(ColonyKit.LUME_BAND);
+        return LoadedBlocks.isLoaded(level, frame)
+                ? Optional.of(level.getBlockState(frame).is(ColonyKit.LUME_BAND))
+                : Optional.empty();
     }
 
     /**
@@ -598,7 +603,7 @@ public final class Hangar {
      */
     public static boolean colonyHasHatch(MinecraftServer server) {
         return Colony.anchor(server, ColonyAnchor.HANGAR)
-                .filter(anchor -> hasHatch(server.overworld(), anchor))
+                .filter(anchor -> hatch(server.overworld(), anchor).orElse(false))
                 .isPresent();
     }
 

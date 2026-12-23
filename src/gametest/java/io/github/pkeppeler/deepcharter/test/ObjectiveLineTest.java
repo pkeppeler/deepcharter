@@ -589,9 +589,13 @@ public class ObjectiveLineTest {
                     .orElseThrow()
                     .offset(3, 8, 0);
             BlockState hatched = overworld.getBlockState(frame);
-            overworld.setBlockAndUpdate(frame, Blocks.STONE.defaultBlockState());
-            scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, with a solid roof at home");
-            overworld.setBlockAndUpdate(frame, hatched);
+            try {
+                overworld.setBlockAndUpdate(frame, Blocks.STONE.defaultBlockState());
+                scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, with a solid roof at home");
+            } finally {
+                // The roof is the shared colony's: put back however this ends.
+                overworld.setBlockAndUpdate(frame, hatched);
+            }
             scene.player().stopRiding();
             PodTowing.detach(scene.mole());
             tug.discard();
