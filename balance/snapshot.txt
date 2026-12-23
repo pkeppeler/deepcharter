@@ -39,6 +39,7 @@ price write-off: $2,000 of debt
 price catalyst einsteinium: $3,000
 price catalyst fermium: $4,500
 price fuse pay_office: $100
+price fuse brickworks: $100
 price fuse personnel_office: $100
 price reserve_fuel_tank: $100
 price hull_nanobots: $345
