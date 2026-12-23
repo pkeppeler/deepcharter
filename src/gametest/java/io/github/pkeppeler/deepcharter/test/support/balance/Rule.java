@@ -13,7 +13,7 @@ public sealed interface Rule {
      *
      * @param layer where it starts to matter
      * @param most  how many of it a player pays for, or is paid for, on one dive at most
-     * @param inPlaceOf dollars a player gives up to be paid it, such as what the ore of a work order would have sold for
+     * @param inPlaceOf dollars given up to be paid it, such as what the ore of a work order would have sold for
      */
     record Aside(int layer, double most, double inPlaceOf) implements Rule {
         Aside(int layer, double most) {

@@ -29,8 +29,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * <p>Every operation returns the reason it was refused, or empty when it was done. A refusal changes nothing.
  *
  * <p>A player is on at most one charter, or has at most one application, never both. Charter names are unique, ignoring case.
- * Nothing moves money between charters. The money verbs take an {@link Income} or a {@link Price}, which only an entry of the
- * economy makes, and are this package's: the rest of the mod pays through {@link Charters} (ADR 0229).
+ * Nothing moves money between charters. The money verbs take an {@link Income} or a {@link Price}, which only an entry
+ * of the economy makes, and are this package's: the rest of the mod pays through {@link Charters} (ADR 0229).
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every
  * use of it throws, so a newer world is never overwritten by an older build.
@@ -322,7 +322,10 @@ public final class CharterData extends SavedData {
         return Optional.ofNullable(removal);
     }
 
-    /** Adds {@code income}, which must be positive, to the account. A deposit that would pass {@code Long.MAX_VALUE} is refused. */
+    /**
+     * Adds {@code income}, which must be positive, to the account. A deposit that would pass {@code Long.MAX_VALUE} is
+     * refused.
+     */
     Optional<CharterRefusal> deposit(CharterId id, Income income) {
         long amount = income.dollars();
         if (amount <= 0) {
@@ -335,7 +338,10 @@ public final class CharterData extends SavedData {
         return change(id, found -> found.withAccount(found.account() + amount));
     }
 
-    /** Takes {@code price}, which must be positive, from the account. The account never goes negative: an overdraft is refused. */
+    /**
+     * Takes {@code price}, which must be positive, from the account. The account never goes negative: an overdraft is
+     * refused.
+     */
     Optional<CharterRefusal> spend(CharterId id, Price price) {
         long amount = price.dollars();
         if (amount <= 0) {
@@ -373,7 +379,7 @@ public final class CharterData extends SavedData {
     }
 
     /**
-     * Credits a sale for {@code income}, which must be positive: half of it, rounded up, pays the debt until the debt is
+     * Credits a sale for {@code income}, which must be positive: half of it, rounded up, pays the debt until that is
      * clear, and the rest goes to the account.
      */
     Optional<CharterRefusal> sell(CharterId id, Income income) {

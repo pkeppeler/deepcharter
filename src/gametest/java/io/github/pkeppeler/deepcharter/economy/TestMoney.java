@@ -6,7 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 
-/** Any amount in or out of a charter's account, for a test that needs a balance. In the game only an entry makes one. */
+/** Any amount in or out of a charter's account, for a test that needs a balance. In the game only an entry makes it. */
 public final class TestMoney {
     private TestMoney() {}
 

@@ -20,8 +20,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Operator commands under {@code /deepcharter charter}. They act as the player who runs them, through the same {@link Charters}
- * calls as everything else, so they are a way to test and to repair a world until the colony's contract terminal exists. The ones for its account
- * are the economy's ({@code AccountCommands}).
+ * calls as everything else, so they are a way to test and to repair a world until the colony's contract terminal exists.
+ * The ones for its account are the economy's ({@code AccountCommands}).
  */
 public final class CharterCommands {
     private static final String NAME = "name";
