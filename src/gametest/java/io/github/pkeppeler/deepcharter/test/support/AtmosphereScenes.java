@@ -368,9 +368,10 @@ public final class AtmosphereScenes {
     }
 
     /**
-     * Like {@link #stand} without the fixed settle, for a reading of the middle of the screen: waits for the client to be there with
-     * the chunks held, the light matching the server's and the world drawn, then for the picture to stop changing. The steady-picture check reads only
-     * the middle of the screen, so it cannot tell that sections are unmeshed.
+     * Like {@link #stand} without the fixed settle, for a reading of the middle of the screen: waits for the client to
+     * be there with the chunks held, the light matching the server's and the world drawn, then for the picture to stop
+     * changing. The steady-picture check reads only the middle of the screen, so it cannot tell that sections are
+     * unmeshed.
      */
     public static void standWithoutSettle(
             ClientGameTestContext context,
