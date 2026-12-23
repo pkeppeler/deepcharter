@@ -79,7 +79,7 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 >
 > *Bound after:* fuel_is_life/fly_mole
 
-> Keep the climb home in the tank: about %1$s L for each %2$s m straight up with an empty bay, more with ore, a sprint or the drill. A return gauge from the upgrade terminal marks it on her fuel bar, and its second tier chimes as you near it.
+> Keep the climb home in the tank: about %1$s L for each %2$s m straight up with an empty hold, more with ore, a sprint or the drill. A return gauge from the upgrade terminal marks it on her fuel bar, and its second tier chimes as you near it.
 >
 > *Bound after:* fuel_is_life/drill_down
 

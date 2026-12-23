@@ -25,7 +25,7 @@
   "item.deepcharter.pump_motor": "Pump Motor",
   "message.deepcharter.terminal.in_reach": "Terminals in reach: %s",
   "message.deepcharter.terminal.in_reach.closer": "In reach: %s. Closer: %s",
-  "message.deepcharter.terminal.in_reach.how": "From the seat, right-click with an empty hand or the handbook to open the terminal you look toward.",
+  "message.deepcharter.terminal.in_reach.how": "From the seat, press %s with an empty hand or the handbook to open the terminal you look toward.",
   "screen.deepcharter.terminal.account": "ACCOUNT $%s",
   "screen.deepcharter.terminal.close": "CLOSE",
   "screen.deepcharter.terminal.debt": "DEBT $%s. HALF OF SALES PAYS IT.",

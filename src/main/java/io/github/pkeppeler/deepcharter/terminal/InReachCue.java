@@ -179,7 +179,8 @@ public final class InReachCue {
                         : Component.translatable(
                                 "message.deepcharter.terminal.in_reach.closer", reached, names(player, pod, closer)));
         if (TOLD.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("message.deepcharter.terminal.in_reach.how"));
+            player.sendSystemMessage(
+                    Component.translatable("message.deepcharter.terminal.in_reach.how", Component.keybind("key.use")));
         }
         if (closer.isEmpty()) {
             TerminalEvents.IN_REACH.invoker().onInReach(player);
