@@ -1290,6 +1290,21 @@ public class TowJobTest {
                     expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
                     line(helper, hauler, "get_tug", "no tug yet");
                     noLine(helper, friend, "a friend by, with no tug and no cable");
+                    friend.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+                    noLine(helper, friend, "a crewmate in town with a cable");
+                    FoundingMoleHangarTest.stand(helper, friend, console);
+                    expectDone(helper, act(friend.player(), console, HangarTerminal.TAKE_MOLE), "their own Mole");
+                    PodEntity theirs = madeSince(helper, before).stream()
+                            .filter(pod -> !pod.chassis().isTug() && ownedBy(pod, idOf(helper, hauler)))
+                            .findFirst()
+                            .orElseThrow(() -> failure(helper, "their Mole is in the bay"));
+                    theirs.damageHull(theirs.maxHull());
+                    noLine(helper, friend, "the owner of a wrecked Mole in town with a cable");
+                    theirs.discard();
+                    friend.player().getInventory().clearContent();
+                    hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+                    line(helper, hauler, "get_tug", "the taker with a cable and no tug");
+                    hauler.player().getInventory().clearContent();
                     whenLaid(
                             helper,
                             steps,
@@ -1309,6 +1324,9 @@ public class TowJobTest {
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "the free tug");
         PodEntity tug = tugOf(helper, before, hauler);
         line(helper, hauler, "dive", "the tug is in the bay");
+        hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, hauler, "dive", "in the bay with the cable");
+        hauler.player().getInventory().clearContent();
         expect(helper, hauler.player().startRiding(tug, true, false), "boarding");
         line(helper, hauler, "dive", "at the controls, above ground");
 
@@ -1325,6 +1343,10 @@ public class TowJobTest {
         hauler.player().getInventory().clearContent();
         line(helper, hauler, "sneak_cable", "on foot without it");
         noLine(helper, friend, "a friend, whatever the hauler does");
+        friend.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 1)), 0, 0);
+        friend.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, friend, "hook", "a crewmate in the chamber with a cable");
+        friend.player().getInventory().clearContent();
 
         PodTowing.attach(below, wreck);
         line(helper, hauler, "board", "hooked, on foot");

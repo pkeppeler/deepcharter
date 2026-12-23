@@ -46,7 +46,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         }
         Optional<TowJobSite> site = TowJobSite.of(server, job.get().spot().orElseThrow());
         if (site.isEmpty()) {
-            return Optional.empty();
+            return fuse;
         }
         return step(server, player, charter.get(), job.get(), site.get()).or(() -> fuse);
     }
@@ -94,7 +94,8 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                     ? line(Optional.empty(), "get_out", key("key.sneak"))
                     : line(Optional.empty(), "take_cable", key("key.inventory"));
         }
-        if (carrying) {
+        // Above ground a cable in the pack changes nothing: it hooks nothing there.
+        if (carrying && TowJob.isDownShaft(site, player)) {
             return line(ownTug.flatMap(TowObjective::at), "hook", key("key.use"));
         }
         // A player whose own Mole is wrecked keeps the line for it, until they are down the job's shaft with a tug.

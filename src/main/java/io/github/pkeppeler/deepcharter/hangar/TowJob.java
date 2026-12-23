@@ -210,12 +210,12 @@ public final class TowJob {
         return TowJobSite.all(server).stream().anyMatch(site -> isDownShaft(site, pod));
     }
 
-    static boolean isDownShaft(TowJobSite site, PodEntity pod) {
-        return pod.level() == site.level()
-                && Math.abs(pod.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
-                && Math.abs(pod.getZ() - (site.floor().getZ() + 0.5)) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
-                && pod.getY() >= site.bottom()
-                && pod.getY() < site.mouth().getY() - 1;
+    static boolean isDownShaft(TowJobSite site, Entity entity) {
+        return entity.level() == site.level()
+                && Math.abs(entity.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
+                && Math.abs(entity.getZ() - (site.floor().getZ() + 0.5)) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
+                && entity.getY() >= site.bottom()
+                && entity.getY() < site.mouth().getY() - 1;
     }
 
     /** True for the wreck of an open job, which no other hangar action may take. */
