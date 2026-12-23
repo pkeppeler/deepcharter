@@ -19,7 +19,7 @@ import java.util.Set;
  * <p>It works on a copy of the patch, one byte a block, so one patch can be walked by many pilots from many columns.
  */
 final class CaveWalk {
-    /** The byte of what a block is to a pilot. A pod flies in air and in water. An ore is its index from {@link #ORE}. */
+    /** What a block is to a pilot. A pod flies in air and in water. An ore is its index from {@link #ORE}. */
     static final byte ROCK = 0;
 
     static final byte OPEN = 1;
