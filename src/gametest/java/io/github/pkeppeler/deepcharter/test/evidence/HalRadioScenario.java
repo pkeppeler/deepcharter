@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -36,6 +38,8 @@ public class HalRadioScenario extends EvidenceScenario {
 
     /** Blocks a tick: faster than the drop between two slabs, well under the hard landing speed. */
     private static final double BRAKE_ABOVE = 0.45;
+
+    private static final int ORE_DEPTH = 14;
 
     private static final int DROP_HEIGHT = 7;
 
@@ -100,6 +104,16 @@ public class HalRadioScenario extends EvidenceScenario {
             tickFrames(context, 8);
             context.getInput().releaseKey(options -> options.keyUp);
             line(context, RadioLine.DRIVE);
+
+            // Ore a short dig down from where the drive ended: the real one is minutes of drilling away. Deep enough to
+            // be a bore to climb out of.
+            singleplayer.getServer().runOnServer(server -> {
+                BlockPos under = mole(server).orElseThrow().blockPosition().below(ORE_DEPTH);
+                BlockPos.betweenClosed(under.offset(-3, -1, -3), under.offset(3, 0, 3))
+                        .forEach(pos -> server.overworld()
+                                .setBlockAndUpdate(
+                                        pos, OreRegistry.block(OreType.IRONIUM).defaultBlockState()));
+            });
 
             // Down until the hold has ore, then a little more for the climb.
             context.getInput().holdKey(options -> options.keySprint);
