@@ -56,9 +56,6 @@ public final class Radio {
     /** Each flying pod's lowest height since it last stood on the ground. Weak-keyed; the value holds no entity. */
     private static final Map<PodEntity, Double> LOWEST = new WeakHashMap<>();
 
-    /** The game time of each player's last line, not saved: after a restart he has been quiet. */
-    private static final Map<UUID, Long> SAID = new HashMap<>();
-
     /** The pod each player last drove, not saved: what they stand beside when the lights come on. */
     private static final Map<UUID, UUID> LAST_DRIVEN = new HashMap<>();
 
@@ -77,7 +74,6 @@ public final class Radio {
         ServerTickEvents.END_SERVER_TICK.register(Radio::pollLights);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             wasLit = null;
-            SAID.clear();
             LAST_DRIVEN.clear();
         });
     }
@@ -125,7 +121,7 @@ public final class Radio {
             say(player, state, RadioLine.DRIVE);
         } else if (!state.over().contains(RadioLine.FLY) && dug(state) && climbing(pod)) {
             say(player, state, RadioLine.FLY);
-        } else if (!state.over().contains(RadioLine.DARK_TOWN) && quiet(player) && seesDarkTown(pod, player)) {
+        } else if (!state.over().contains(RadioLine.DARK_TOWN) && seesDarkTown(pod, player)) {
             say(player, state, RadioLine.DARK_TOWN);
         }
     }
@@ -159,15 +155,6 @@ public final class Radio {
                 .skip(1)
                 .findFirst()
                 .orElseThrow();
-    }
-
-    /**
-     * Whether Hal has said nothing to this player for a while. The dark town is in sight from the first drive, so it
-     * waits for him to finish rather than queue behind the drive line and be dropped.
-     */
-    private static boolean quiet(ServerPlayer player) {
-        Long last = SAID.get(player.getUUID());
-        return last == null || player.level().getGameTime() - last >= RadioTuning.DEFAULT.quietTicks();
     }
 
     /**
@@ -260,7 +247,6 @@ public final class Radio {
             return;
         }
         player.setAttached(STATE, Versioned.of(state.said(line)));
-        SAID.put(player.getUUID(), player.level().getGameTime());
         if (ServerPlayNetworking.canSend(player, RadioPayload.TYPE)) {
             ServerPlayNetworking.send(player, new RadioPayload(line));
         }

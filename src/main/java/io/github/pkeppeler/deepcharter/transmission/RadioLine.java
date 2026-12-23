@@ -44,13 +44,13 @@ public enum RadioLine implements StringRepresentable {
     }
 
     /**
-     * Whether it waits for the screen however long that takes: what Hal says up to the first ore. A later line is
-     * dropped once its moment is past.
+     * Whether it waits for the screen however long that takes: what Hal can say before a first dig, and the first ore.
+     * The others are dropped once their moment is past.
      */
     public boolean waitsOut() {
         return switch (this) {
-            case BOARD, DRIVE, DRILL, FIRST_ORE -> true;
-            case FLY, DARK_TOWN, LIGHTS_ON, HARD_LANDING -> false;
+            case BOARD, DRIVE, DRILL, FIRST_ORE, DARK_TOWN, LIGHTS_ON -> true;
+            case FLY, HARD_LANDING -> false;
         };
     }
 
@@ -59,7 +59,8 @@ public enum RadioLine implements StringRepresentable {
         return switch (this) {
             case DRILL -> Set.of(DRIVE);
             case FIRST_ORE -> Set.of(DRILL);
-            case BOARD, DRIVE, FLY, DARK_TOWN, LIGHTS_ON, HARD_LANDING -> Set.of();
+            case LIGHTS_ON -> Set.of(DARK_TOWN);
+            case BOARD, DRIVE, FLY, DARK_TOWN, HARD_LANDING -> Set.of();
         };
     }
 

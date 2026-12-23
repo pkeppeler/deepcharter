@@ -23,7 +23,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 
 Hal, over the pod's radio (`▌INCOMING — POD MOLE-0117`). He carries voice, never an instruction. Nothing here says he is dead: it is only visible looking back.
 
-- H1 to H4 wait for the screen. H1 is never dropped; H2 goes if H3 arrives first, and H3 if H4 does.
+- H1 to H4, H6 and H7 wait for the screen. H1 is never dropped; H2 goes if H3 arrives first, H3 if H4 does, and H6 if H7 does.
 - H4 comes from the driver's own drilling. H5 (a climb out from well down a bore) and H8 wait for the first dig. A wreck gets no line.
 - What he can say before the first dig: H1, H2 and H3 (51 words), or H1, H2, H6 and H7 for a player who puts the fuse in first (56).
 
@@ -40,7 +40,7 @@ Hal, over the pod's radio (`▌INCOMING — POD MOLE-0117`). He carries voice, n
 > First ore! Hang on to that feeling, kid. Benny'd have you stand him a drink on it.
 
 **H5 · First flight up out of a bore · Hal**
-> Up you come. Best part of any shift. Pay Office girls always had the kettle on about now.
+> Up you come. Best part of any shift. Pay clerks always had the kettle on about now.
 
 **H6 · First sight of the town while it is dark · Hal**
 > Huh. Town's dark. Never once seen her dark.

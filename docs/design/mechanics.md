@@ -4131,5 +4131,5 @@ The problem: a new player read a book to start, and nobody in it was a person, s
 - **Moments, not places:** boarding, driving, drilling, the first ore, the way out of a bore, the dark town, the lights, a first hard landing. Only the dark town is tied to a place.
 - **Voice, never instruction.** The climb out and the hard landing wait for the first dig. What can play before it stays short: boarding, drive and drill, or boarding, drive, the dark town and the lights for a pilot who puts the fuse in first.
 - **Veterans are not new hands.** A player who had already dug has only the lights left.
-- **What waits.** Up to the first ore a line waits for the screen, and only a later moment drops it (the hello never). A later line is dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
-- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth, the quiet before the dark town) and `theme/transmission.json` (size, place, hold and wait).
+- **What waits.** What can play before a first dig, and the first ore, waits for the screen, and only a later moment drops it (the hello never). The climb and the hard landing are dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
+- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth) and `theme/transmission.json` (size, place, hold and wait).

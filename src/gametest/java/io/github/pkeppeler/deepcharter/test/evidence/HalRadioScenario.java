@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
-import io.github.pkeppeler.deepcharter.transmission.RadioTuning;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -104,6 +103,8 @@ public class HalRadioScenario extends EvidenceScenario {
             tickFrames(context, 8);
             context.getInput().releaseKey(options -> options.keyUp);
             line(context, RadioLine.DRIVE);
+            // In today's town the dark is in sight from the first drive.
+            line(context, RadioLine.DARK_TOWN);
 
             // Ore a short dig down from where the drive ended: the real one is minutes of drilling away. Deep enough to
             // be a bore to climb out of.
@@ -141,12 +142,7 @@ public class HalRadioScenario extends EvidenceScenario {
             // Straight back onto the yard from the top of the climb: left alone, the pod falls down its own bore.
             onTheYard(singleplayer, yard, 1);
             context.getInput().releaseKey(options -> options.keyJump);
-            // Then off along the ground with the dark town in sight.
-            // tick-wait: the dark town waits for Hal to have been quiet for a fixed number of ticks
-            context.waitTicks(RadioTuning.DEFAULT.quietTicks());
-            context.getInput().holdKey(options -> options.keyUp);
-            line(context, RadioLine.DARK_TOWN);
-            context.getInput().releaseKey(options -> options.keyUp);
+            context.waitTicks(20); // tick-wait: the pod settles from a one block drop
 
             // Then dropped onto it.
             onTheYard(singleplayer, yard, DROP_HEIGHT);

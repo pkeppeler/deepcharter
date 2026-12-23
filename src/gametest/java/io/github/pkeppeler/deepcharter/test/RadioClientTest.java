@@ -86,10 +86,15 @@ public class RadioClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             TransmissionOverlay.radio(RadioLine.BOARD);
             TransmissionOverlay.radio(RadioLine.FLY);
+            TransmissionOverlay.radio(RadioLine.DARK_TOWN);
+            TransmissionOverlay.radio(RadioLine.LIGHTS_ON);
         });
         context.waitTicks(wait + 5); // tick-wait: the line's time behind an open screen is a fixed number of ticks
         context.setScreen(() -> null);
         awaitLine(context, RadioLine.BOARD);
+        context.runOnClient(client -> TransmissionOverlay.dismiss());
+        // The lights overtook the dark town, and the climb's moment passed behind the screen.
+        awaitLine(context, RadioLine.LIGHTS_ON);
         context.runOnClient(client -> TransmissionOverlay.dismiss());
         context.waitTicks(5); // tick-wait: it would start on the next tick
         require(
@@ -185,7 +190,6 @@ public class RadioClientTest implements FabricClientGameTest {
                 player(server).setAttached(Radio.STATE, Versioned.of(RadioState.NONE));
                 board(server, pod);
             });
-            context.waitTicks(RadioTuning.DEFAULT.quietTicks()); // tick-wait: past the quiet the dark town waits for
             drive(context, singleplayer, "the drive line in the lit town", RadioLine.DRIVE);
             context.waitTicks(5); // tick-wait: a line for the town would follow on the next tick
             Set<RadioLine> heard = singleplayer.getServer().computeOnServer(RadioClientTest::over);
