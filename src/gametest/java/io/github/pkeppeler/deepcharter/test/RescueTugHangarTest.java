@@ -972,6 +972,65 @@ public class RescueTugHangarTest {
         });
     }
 
+    /**
+     * A tug that has just docked stays in the world to the end of its tick, used up: the hangar neither takes it back
+     * nor pays for it (#2271).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTugThatHasJustDockedIsNotTakenBack(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    issueTheDerelict(helper);
+                    MinecraftServer server = server(helper);
+                    ServerLevel level = server.overworld();
+                    BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
+                            .orElseThrow(() -> failure(helper, "no hangar anchor"));
+                    MockPlayer owner = member(helper, "Docker");
+                    BlockPos console = console(helper, owner);
+                    Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
+                    while (moleSlot.isPresent()) {
+                        PodEntity mole = TestEntities.create(PodRegistry.POD, level);
+                        mole.setPos(moleSlot.get());
+                        level.addFreshEntity(mole);
+                        moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
+                    }
+                    PodEntity blocking = madeSince(helper, before).stream()
+                            .filter(pod -> pod.getType() == PodRegistry.POD && !Hangar.holdsMole(server, pod.getUUID()))
+                            .reduce((first, last) -> last)
+                            .orElseThrow(() -> failure(helper, "no Mole in the bay"));
+                    Vec3 place = blocking.position();
+                    blocking.discard();
+                    PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+                    tug.setPos(place);
+                    level.addFreshEntity(tug);
+                    Optional<Vec3> tugSlot = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                    while (tugSlot.isPresent()) {
+                        PodEntity filler = TestEntities.create(PodRegistry.TUG, level);
+                        filler.setPos(tugSlot.get());
+                        level.addFreshEntity(filler);
+                        tugSlot = Hangar.freeSlot(level, anchor, Chassis.TUG);
+                    }
+                    MockPlayer pilot = MockPlayers.join(helper, "docking-pilot");
+                    expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards");
+                    PodTug.markLaunched(tug);
+                    tug.setOnGround(true);
+                    PodEvents.AFTER_TICK.invoker().afterTick(tug);
+                    Hangar.ageDocking(tug, HangarTuning.DEFAULT.dockSettleTicks());
+                    PodEvents.AFTER_TICK.invoker().afterTick(tug);
+                    expect(helper, PodTug.retiring(tug), "the tug has docked and waits for the end of the tick");
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.TAKE_MOLE),
+                            "a due Mole with the one place under a tug that has just docked");
+                    pilot.leave();
+                    madeSince(helper, before).forEach(Entity::discard);
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
     /** The first Mole a world issues is the derelict already standing in the bay, which needs no place: issue it. */
     private static void issueTheDerelict(GameTestHelper helper) {
         MockPlayer first = member(helper, "Derelict Owner");

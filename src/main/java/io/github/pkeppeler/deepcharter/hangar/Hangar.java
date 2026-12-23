@@ -336,7 +336,10 @@ public final class Hangar {
         });
     }
 
-    /** Whether {@code player} has tugs out and every one is loaded and dry, so none of them flies anywhere. */
+    /**
+     * Whether {@code player} has tugs out and every one is loaded and dry, so none of them flies anywhere. A tug out of
+     * the loaded world is not known to be dry: with one such, false.
+     */
     public static boolean allTugsDry(MinecraftServer server, ServerPlayer player) {
         List<HangarData.Tug> own = HangarData.readable(server)
                 .map(data -> data.tugsOf(player.getUUID()))

@@ -1315,6 +1315,31 @@ public class TowJobTest {
     }
 
     // ADR 0208: the job's steps are on the objective line, for the one doing it and not for a crewmate by.
+    @GameTest(environment = "deepcharter-test:tow_job_f", maxTicks = JOB_TICKS)
+    public void aFuelledTugOutOfTheLoadedWorldIsNotCalledDry(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    WorldData.swap(server)
+                            .with(TowJobData.TYPE, new TowJobData())
+                            .run(() -> {
+                                MockPlayer hauler = member(helper, "FarTug");
+                                BlockPos console = console(helper, hauler);
+                                reachLayerOne(helper, hauler);
+                                expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                                expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "a tug");
+                                tugOf(helper, before, hauler).setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                                noLine(helper, hauler, "the only tug, fuelled, out of the loaded world");
+                                discardOwn(helper, before, hauler);
+                                hauler.leave();
+                            });
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
     @GameTest(environment = "deepcharter-test:tow_job_e", maxTicks = JOB_TICKS)
     public void theObjectiveLineNamesEachStepToTheOneDoingIt(GameTestHelper helper) {
         inHangarAndYard(

@@ -92,6 +92,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -1047,7 +1048,16 @@ public class ObjectiveLineTest {
             PodEntity tug = buyTug(helper, scene);
             respawn(player);
             expectTold(helper, player, false, "a tug is out");
-            tug.discard();
+            tug.setStranded(true);
+            respawn(player);
+            expectTold(helper, player, true, "the only tug is dry");
+            ObjectiveMemory.change(player, memory -> memory.withToldOfTug(false));
+            tug.setStranded(false);
+            // Out of the loaded world, it is not known to be dry: nothing says so, and nothing sells another.
+            tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            respawn(player);
+            expectTold(helper, player, false, "the only tug is out of the loaded world");
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "a wreck, the only tug not loaded");
             return () -> {
                 List<String> offers = scene.pilot().chatMessages().stream()
                         .map(Component::getContents)
@@ -1058,7 +1068,8 @@ public class ObjectiveLineTest {
                 List<String> expected = List.of(
                         "deepcharter.wreck.tug_offer",
                         "deepcharter.wreck.tug_offer",
-                        "deepcharter.wreck.tug_offer_free");
+                        "deepcharter.wreck.tug_offer_free",
+                        "deepcharter.wreck.tug_offer");
                 if (!offers.equals(expected)) {
                     throw helper.assertionException("the player should receive %s, received %s", expected, offers);
                 }

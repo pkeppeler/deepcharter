@@ -726,10 +726,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /**
          * The chat line that sells a tug (#2269), when the line does too: a wreck away from a live console, with no tug
-         * out.
+         * that may fly.
          */
         private Optional<Component> tugOffer() {
-            if (charter.isEmpty() || !moleWrecked() || !townLit() || byTheConsole() || tugOut().isPresent()) {
+            boolean mayFly = tugOut().isPresent() && !Hangar.allTugsDry(server, player);
+            if (charter.isEmpty() || !moleWrecked() || !townLit() || byTheConsole() || mayFly) {
                 return Optional.empty();
             }
             return Optional.of(
@@ -769,6 +770,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private Optional<HangarData.Tug> tugOut() {
             return hangar.flatMap(data -> Hangar.usefulTug(server, player)
                     .flatMap(useful -> data.tug(useful.getUUID()))
+                    // One out of the loaded world may still fly: it comes before any that is known to be dry.
+                    .or(() -> data.tugsOf(player.getUUID()).stream()
+                            .filter(tug -> Hangar.podOf(server, tug.pod()).isEmpty())
+                            .findFirst())
                     .or(() -> data.tugOf(player.getUUID())));
         }
 

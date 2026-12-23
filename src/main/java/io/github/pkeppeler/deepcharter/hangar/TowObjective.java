@@ -136,8 +136,8 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
             return Optional.empty();
         }
         if (record.isPresent()) {
-            // None to send them to, one dry and another out of the loaded world: the HANGAR still has a way on.
-            return ownTug.isPresent() ? onFootWithTug(site, dropped, atWreck, ownTug.get()) : anotherTug(server, job);
+            // With no tug to send them to, one of theirs is out of the loaded world and may fly: no line.
+            return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
         }
         if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
             return Optional.empty();
@@ -164,10 +164,6 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (towing) {
             return line(at(tug), "bring_fuel");
         }
-        return anotherTug(server, job);
-    }
-
-    private static Optional<TowObjective> anotherTug(MinecraftServer server, TowJobData.Job job) {
         return line(hangarPlace(server), job.owesTug() ? "get_tug" : "new_tug");
     }
 
