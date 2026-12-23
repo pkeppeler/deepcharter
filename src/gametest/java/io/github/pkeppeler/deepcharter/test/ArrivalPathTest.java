@@ -263,7 +263,16 @@ public class ArrivalPathTest {
                 .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
         expect(helper, player.getMainHandItem().isEmpty(), "one press pours the hauler's can");
         expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's can", litres(pod));
-        expect(helper, player.startRiding(pod), "the player boards their Mole");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setYRot(pod.getYRot() + 180f);
+        pod.interact(player, InteractionHand.MAIN_HAND, pod.position());
+        expect(helper, player.getVehicle() == pod, "the player boards their Mole");
+        expect(
+                helper,
+                player.getYRot() == pod.getYRot(),
+                "a pilot boards looking out of the front, at %s and not %s",
+                player.getYRot(),
+                pod.getYRot());
         path.act(2);
         // Over the lip of the old shaft: the pod takes the two by two at the pit's west corner.
         BlockPos shaft = road.shaft();

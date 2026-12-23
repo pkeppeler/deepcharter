@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Optional;
@@ -71,6 +72,13 @@ public final class SpareFuel {
     private SpareFuel() {}
 
     static void register() {
+        // A pool Mole faces the road and its owner walks up facing away from it: turned to the pod's front, they look
+        // out of the cab and not at its back wall.
+        PodEvents.BOARDED.register((pod, player) -> {
+            if (onTheRoad(player)) {
+                player.forceSetRotation(pod.getYRot(), false, 0f, false);
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % CHECK_TICKS == 0) {
                 server.getPlayerList().getPlayers().forEach(player -> hand(server, player));
