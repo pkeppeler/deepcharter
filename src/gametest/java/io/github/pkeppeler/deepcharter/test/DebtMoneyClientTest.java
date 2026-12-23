@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarHud;
 import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarKeys;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.LinesButton;
@@ -230,6 +231,12 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
                 }
             }
         });
+        // At 320 wide fifteen rows reach the objective line, and the sidebar steps aside for it, so it is hidden here.
+        context.runOnClient(client -> ObjectiveHud.toggle());
+        ClientWait.until(
+                context,
+                "the objective line hidden",
+                client -> ObjectiveHud.shown(client).isEmpty());
         CharterSidebarHud.setHidden(false);
         ClientWait.until(context, "eight charters' rows", client -> rows(client) == 8);
         ClientWait.until(
@@ -240,6 +247,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         expectSidebar(context, true, "with the player's debt row cut");
         expectLine(context, List.of("-$100,000"), "with the debt row cut");
         ScreenInk.shot(context, "debt-money-line-debt-row-cut-320x240");
+        context.runOnClient(client -> ObjectiveHud.toggle());
     }
 
     private static void lineInDebt(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
