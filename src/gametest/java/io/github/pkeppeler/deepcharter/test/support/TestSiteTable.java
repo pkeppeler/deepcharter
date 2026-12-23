@@ -94,6 +94,10 @@ final class TestSiteTable {
         claim("CampaignCrossingTest", 1, 21395, 21404, 21395, 21404);
         claim("CampaignCrossingTest", 2, 21395, 21404, 21395, 21404);
 
+        for (int layer = 1; layer <= LAST; layer++) {
+            row("CaveOreSurveyTest", layer, 44800, 44863, 640, 5, 44800, 44863);
+        }
+
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
         claim("ColonyTest", 0, 8910, 9090, 8910, 9090);
 
@@ -426,7 +430,7 @@ final class TestSiteTable {
         claim("OvergrowthVeneerTest", 1, 4990, 5740, 6890, 6910);
         // Each stage is an outpost hall at the floor of layer 1.
         claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
-        row("PadTest", 1, 11990, 12010, 100, 21, 7590, 7610);
+        row("PadTest", 1, 11990, 12010, 100, 22, 7590, 7610);
 
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
@@ -545,6 +549,13 @@ final class TestSiteTable {
         claim("ProspectorChassisTest", 1, 3698, 3702, 3698, 3702);
         claim("ProspectorChassisTest", 1, 3798, 3802, 3798, 3802);
         claim("ProspectorChassisTest", 1, 3632, 3743, 3488, 3615);
+
+        claim("PlayLogTest", 1, 51990, 52030, 2990, 3010);
+        claim("PlayLogTest", 1, 52054, 52094, 2990, 3010);
+        claim("PlayLogTest", 1, 52118, 52158, 2990, 3010);
+        claim("PlayLogTest", 1, 52182, 52222, 2990, 3010);
+        claim("PlayLogTest", 1, 52246, 52286, 2990, 3010);
+        claim("PlayLogTest", 1, 52310, 52350, 2990, 3010);
 
         claim("RampUpTest", 1, 46995, 47006, 2995, 3005);
         claim("RampUpTest", 1, 47059, 47070, 2995, 3005);

@@ -1,0 +1,26 @@
+# Every place in the game that pays a charter or charges it, and whether the progression model counts it (ADR 0222).
+# tools/tests/test_balance_sites.py fails on a call to Charters.sell, deposit, spend, spendOnDebt or borrow with no line here,
+# and on a line whose class no longer makes that many.
+#
+# <class> <call> <how many calls> modelled: <how the model counts it>
+# <class> <call> <how many calls> left out: <why it need not>
+CatalystShop spend 1 left out: a catalyst lies at each wreck, so a crew buys one only after losing it; its price is in the snapshot
+CharterCommands deposit 1 left out: an operator command, for tests and repairs
+CharterCommands spend 1 left out: an operator command, for tests and repairs
+CoolantPump spend 1 left out: a rack is at most $90 and is bought by choice against lava; its price is in the snapshot
+FirstColonyVault deposit 1 left out: it needs six different relics, and few crews finish the set before they leave layer 2
+FuelPump spend 1 modelled: each dive buys back the litres it burned
+FuseSale spend 1 left out: one replacement for each building and charter, and a found fuse costs nothing; its price is in the snapshot
+HangarTerminal borrow 1 left out: a write-off is the price of losing a pod, and the model's pilots lose none
+HangarTerminal spend 2 modelled: the Prospector's and the Badger's restores; the other call is a repaint, bought by choice
+HangarTerminal spendOnDebt 1 left out: a tug, a Mole restore or a new Mole follows a lost pod, and the model's pilots lose none
+OreProcessor sell 1 modelled: each dive sells its hold, at the colony or for the outpost's share
+PadTerminals spend 1 left out: a plate is bought by choice from layer 3 on, to save a flight; its price is in the snapshot
+PadTravel spend 1 left out: a trip by pad is paid in place of a flight, by choice; its price is in the snapshot
+PadTravel spendOnDebt 1 left out: a trip on debt, for a crew that has nothing left, and the model's pilots have
+RepairStation spend 3 modelled: each dive's hull repair and blasting charges; soot comes only from solid fuel, which a pump makes needless
+SuitShop spend 1 modelled: every suit tier
+TowJob sell 1 modelled: the first tow's pay, once, for the minutes it takes
+Transmissions deposit 2 modelled: each message's bonus once, when its zone, breach or restore is reached; the second call is a late payment of the first
+UpgradeTerminal spend 1 modelled: every tier of every track, over the part it trades in
+WorkOrders sell 1 modelled: the Morale Initiative's rate for Silverium from the layer where the Personnel Office's fuse lies; the Founder's hands pay what the ore sells for

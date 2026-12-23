@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import java.util.List;
@@ -63,7 +64,8 @@ public final class BreachHud {
                     int width = PixelDigits.width(text, digits);
                     int top = CockpitHud.seated(client, guiWidth, guiHeight)
                             .map(CockpitLook.Layout::altimeterY)
-                            .orElse(HudLook.current().altimeterMargin());
+                            .orElseGet(() ->
+                                    HudTop.margin(client) + HudLook.current().altimeterMargin());
                     return new Reading(
                             text,
                             new HudKeepClear.Rect(

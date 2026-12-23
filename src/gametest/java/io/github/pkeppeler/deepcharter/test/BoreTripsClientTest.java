@@ -297,7 +297,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The positive control (#1366), by the mechanism of {@code OnFootForceSendClientTest}'s control: the server
+     * The positive control (#1366), by the mechanism of {@code OnFootForceSendCases}' control: the server
      * removes the block under a landing without telling the client, and the client drops onto the copy it still
      * holds. Exactly one line must come, over no server block. The trips logged none, so vanilla's 200 ticks between
      * lines are clear.

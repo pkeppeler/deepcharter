@@ -49,6 +49,7 @@
     "SkyRendererMixin",
     "SoundManagerStopProbeMixin",
     "SpriteAnimationStateMixin",
+    "ThreadingStartMixin",
     "WorldBeforeItemsMixin",
     "WorldBuilderMixin"
   ],

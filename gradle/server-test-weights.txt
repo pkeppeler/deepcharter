@@ -43,6 +43,7 @@ CampaignDecorationStepsTest 1
 CampaignSurfaceParityTest 4
 CampaignTerrainTest 11
 CampaignWorldHashTest 1
+CaveOreSurveyTest 35
 CharterCoreTest 8
 CharterSidebarTest 2
 ChunkTaskQueueOrderTest 1
