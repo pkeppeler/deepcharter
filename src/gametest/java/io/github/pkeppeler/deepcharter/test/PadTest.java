@@ -73,7 +73,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
@@ -1010,7 +1010,7 @@ public class PadTest {
                     }
 
                     stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
-                    Entity cart = TestEntities.create(EntityType.MINECART, stage.level());
+                    Entity cart = TestEntities.create(EntityTypes.MINECART, stage.level());
                     cart.setPos(onPlate(stage));
                     stage.level().addFreshEntity(cart);
                     if (!stage.player().startRiding(cart, true, false)) {
