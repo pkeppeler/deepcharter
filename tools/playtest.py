@@ -807,9 +807,7 @@ def classify(line: str, seen: set[str], gate: ChatGate) -> list[str]:
         player = chat.group(1)
         verdict = gate.admit(player)
         if verdict != "ok":
-            if verdict == "drop":
-                return []
-            return [f"DROPPED {player} chat past {CHAT_LIMIT} a minute"]
+            return [f"DROPPED {player} chat past {CHAT_LIMIT} a minute"] if verdict == "first-drop" else []
         return [f"CHAT {player} {'op' if player.lower() in gate.operators else '-'} {text}"]
     if level in ("WARN", "ERROR", "FATAL"):
         label = "WARN" if level == "WARN" else "ERROR"
