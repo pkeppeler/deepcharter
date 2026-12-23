@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
+import io.github.pkeppeler.deepcharter.test.support.ChatLines;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
@@ -222,6 +223,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 expectThePlateHoldsEveryLineClearOfItsBorder(context);
                 expectThePlateStopsAboveTheOffHandSlot(context);
                 expectTheRibbonIsTheDefaultSeatedHud(context);
+                ChatLines.clearTheJobOffer(context);
                 expectCockpitHidesTheVanillaHud(context, singleplayer, pod);
                 expectCockpitHidesTheVanillaHudInTheChaseViewToo(context, singleplayer, pod);
                 expectTheActionBarStaysForTheMessagesOfTheGame(context);
