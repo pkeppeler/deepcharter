@@ -2,10 +2,14 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
@@ -18,6 +22,7 @@ import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.hangar.TowObjective;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
@@ -69,8 +74,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
     private static final String KEY = "deepcharter.objective.";
 
     /** The lines that send a player drilling, which a tug cannot do. */
-    private static final Set<String> DRILL_LINES =
-            Set.of("fuel_is_life.drill_down", "first_breach.breach_workings", "drill.there", "dig_ground", "earn");
+    private static final Set<String> DRILL_LINES = Set.of(
+            "fuel_is_life.drill_down",
+            "first_breach.breach_workings",
+            "drill.there",
+            "dig_ground",
+            "earn",
+            "wake.find");
 
     /** This far under the colony's ground, in blocks, is below. */
     static final int BELOW = 8;
@@ -657,20 +667,68 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                                     .toList())
                             .toList(),
                     done);
+            Optional<ObjectiveLine> inTownLater = Optional.empty();
             for (int index = 0; index < chapters.size(); index++) {
                 if (visibility.get(index) == HandbookVisibility.CLASSIFIED) {
                     break;
                 }
+                Optional<Building> waiting = Optional.empty();
                 for (HandbookChapter.Entry entry : chapters.get(index)) {
-                    if (!done.contains(entry.id()) && applies(entry.id())) {
+                    if (done.contains(entry.id())) {
+                        continue;
+                    }
+                    waiting = waiting.or(() -> shutBuilding(entry.id()));
+                    if (applies(entry.id())) {
                         ObjectiveLine line = step(entry);
                         if (!(inTug() && drills(line))) {
                             return Optional.of(line);
                         }
                     }
                 }
+                // A step behind a shut building: after the chapter's other steps, say how to wake it.
+                Optional<Wake> wake = waiting.flatMap(this::wake);
+                if (wake.isPresent()) {
+                    ObjectiveLine line = wake.get().line();
+                    if (wake.get().inTown() && below()) {
+                        inTownLater = inTownLater.or(() -> Optional.of(line));
+                    } else if (!(inTug() && drills(line))) {
+                        return Optional.of(line);
+                    }
+                }
             }
-            return Optional.empty();
+            // Nothing else can be done down here, so what waits in town is named after all.
+            return inTownLater;
+        }
+
+        /** The building {@code step} is no use without, when it stands and is shut. */
+        private Optional<Building> shutBuilding(Identifier step) {
+            return buildingFor(step)
+                    .filter(building -> Buildings.stands(server, building) && !Buildings.isAwake(server, building));
+        }
+
+        private record Wake(ObjectiveLine line, boolean inTown) {}
+
+        /** The next thing to do for {@code building}'s fuse: the same facts its door reads ({@link Buildings}). */
+        private Optional<Wake> wake(Building building) {
+            if (player.getInventory().contains(stack -> stack.is(building.fuse()))) {
+                ObjectiveLine put =
+                        at(key("wake.put", building.title()), surface(TownLights.breaker(server, building)));
+                return Optional.of(new Wake(put, true));
+            }
+            if (FuseSale.forSale(player.level(), charter.orElseThrow(), building)) {
+                Component words = key("wake.buy", building.title(), Money.format(building.fusePrice()));
+                return Optional.of(new Wake(at(words, ObjectivePlace.UPGRADE_TERMINAL), true));
+            }
+            return FuseFinds.where(building)
+                    .filter(FuseFinds.Where.Dig.class::isInstance)
+                    .map(FuseFinds.Where.Dig.class::cast)
+                    .map(dig -> new Wake(
+                            plain(key(
+                                    "wake.find",
+                                    building.title(),
+                                    Component.translatable(
+                                            Zones.biome(dig.layer(), dig.zone()).toLanguageKey("biome")))),
+                            false));
         }
 
         private static boolean drills(ObjectiveLine line) {
@@ -682,6 +740,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private boolean applies(Identifier step) {
             // What is done at a terminal in town waits until they are up; another step may be done down here.
             if (HandbookTriggers.DONE_IN_TOWN.contains(step) && below()) {
+                return false;
+            }
+            // Spoil is no use until the Brickworks can fuse it, and its processor has no button before then.
+            if (buildingFor(step)
+                    .filter(building -> !Buildings.isAwake(server, building))
+                    .isPresent()) {
                 return false;
             }
             Optional<PodEntity> pod = riding.or(() -> mole);
@@ -701,7 +765,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                         .isPresent();
             }
             if (step.equals(HandbookTriggers.LINE_SLAB)) {
+                // The line key only answers "no brick" with an empty rack and a shut Brickworks.
                 return pod.filter(found -> ScanSlice.hasLava(new LoadedBlocks(found.level()), found))
+                        .filter(found ->
+                                Buildings.isAwake(server, Building.BRICKWORKS) || PodLining.hasBrick(found, player))
                         .isPresent();
             }
             return true;
@@ -873,6 +940,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private static Optional<GlobalPos> surface(Optional<BlockPos> pos) {
             return pos.map(found -> GlobalPos.of(Level.OVERWORLD, found));
         }
+    }
+
+    /** The building whose services {@code step} needs, if it needs one. */
+    private static Optional<Building> buildingFor(Identifier step) {
+        return step.equals(HandbookTriggers.FIT_HOPPER) || step.equals(HandbookTriggers.FUSE_BRICK)
+                ? Optional.of(Building.BRICKWORKS)
+                : Optional.empty();
     }
 
     /** The step's path under {@code handbook/}, dots for slashes: the end of its lang key. */
