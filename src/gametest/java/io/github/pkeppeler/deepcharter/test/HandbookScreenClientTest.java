@@ -343,8 +343,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 .map(HandbookScreenClientTest::describe)
                 .toList();
         List<String> expected = new ArrayList<>();
-        for (int part = 1; part <= 6; part++) {
-            expected.add("text:fuel_is_life:" + part + "/6");
+        for (int part = 1; part <= 5; part++) {
+            expected.add("text:fuel_is_life:" + part + "/5");
         }
         long sheets = full.stream().filter(page -> page.startsWith("controls:")).count();
         require(sheets >= 5, "flying, pod screen, cockpit, fuel tab and towing are bound in, got " + full);
