@@ -78,10 +78,10 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
                             .filter(registration -> registration.owner().equals(charter.id()))
                             .isPresent();
             // A pilot fetching a wreck of their own has the line for that, outside the job's shaft.
-            boolean wrecked = hangar.flatMap(data -> data.slotOf(player.getUUID()))
+            boolean fetching = hangar.flatMap(data -> data.slotOf(player.getUUID()))
                     .filter(HangarData.Slot::wrecked)
                     .isPresent();
-            if (!mine || tug.stranded() || (wrecked && !TowJob.isDownShaft(site, tug))) {
+            if (!mine || tug.stranded() || (fetching && !TowJob.isDownShaft(site, tug))) {
                 return Optional.empty();
             }
             boolean landed = TowJob.isDownShaft(site, tug)
@@ -97,13 +97,20 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (carrying) {
             return line(ownTug.flatMap(TowObjective::at), "hook", key("key.use"));
         }
+        // A player whose own Mole is wrecked keeps the line for it, until they are down the job's shaft with a tug.
+        boolean wrecked = hangar.flatMap(data -> data.slotOf(player.getUUID()))
+                .filter(HangarData.Slot::wrecked)
+                .isPresent();
         if (ownTug.isPresent()) {
             PodEntity tug = ownTug.get();
+            if (wrecked && !TowJob.isDownShaft(site, tug)) {
+                return Optional.empty();
+            }
             return TowJob.isDownShaft(site, tug)
                     ? line(at(tug), "sneak_cable", key("key.sneak"), key("key.use"))
                     : line(at(tug), "dive", key("key.jump"));
         }
-        return job.taker().filter(player.getUUID()::equals).isPresent()
+        return !wrecked && job.taker().filter(player.getUUID()::equals).isPresent()
                 ? line(hangarPlace(server), "get_tug")
                 : Optional.empty();
     }

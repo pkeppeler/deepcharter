@@ -635,6 +635,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         () -> TerminalScreens.create(voided),
                         Stream.concat(upgradeTrackVariants(true).stream(), Stream.of(fuseVariant()))
                                 .toList()));
+                TerminalView allShut =
+                        new TerminalView(POS, type.id(), Optional.of(fiveFusesView()), List.of(), PodChoice.NONE);
+                cases.add(new Case(
+                        id + " online, five fuses none for sale",
+                        () -> TerminalScreens.create(allShut),
+                        List.of(fuseVariant())));
             }
             if (type == TerminalTypes.FUEL_PUMP || type == TerminalTypes.ORE_PROCESSOR) {
                 TerminalView risky = riskyView(online);
@@ -917,6 +923,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
                 false,
                 List.of(new UpgradeView.Fuse("pay_office", false)));
+    }
+
+    /** The fuse column at its longest (#2193's five buildings), where no fuse is for sale yet. */
+    private static UpgradeView fiveFusesView() {
+        return new UpgradeView(
+                upgradeView().pod(), false, Collections.nCopies(5, new UpgradeView.Fuse("pay_office", false)));
     }
 
     /**

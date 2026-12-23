@@ -227,6 +227,8 @@ public class BuildingTest {
                     .run(() -> {
                         use(level, stray.player(), breaker);
                         expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "a dark town wakes nothing");
+                        // The click above stops at the sign-on check, so ask for the wake itself too.
+                        expect(helper, !Buildings.wake(stray.player(), Building.PAY_OFFICE), "nor by any other way");
                     });
             WorldData.swap(server)
                     .with(TownPower.TYPE, TownPowers.on())
