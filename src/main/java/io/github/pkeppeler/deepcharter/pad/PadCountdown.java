@@ -97,6 +97,7 @@ public final class PadCountdown {
         Optional<String> off = calledOff(server, pressed, count);
         if (off.isPresent()) {
             COUNTS.remove(player);
+            // action-bar: message.deepcharter.pad.*
             pressed.sendOverlayMessage(Component.translatable("message.deepcharter.pad." + off.get()));
             return;
         }
@@ -144,6 +145,7 @@ public final class PadCountdown {
         for (Entity rider :
                 new ArrayList<>(count.traveller.getSelfAndPassengers().toList())) {
             if (rider instanceof ServerPlayer person) {
+                // action-bar: message.deepcharter.pad.count
                 person.sendOverlayMessage(line);
             }
         }
