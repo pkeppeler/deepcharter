@@ -57,9 +57,9 @@ import org.slf4j.LoggerFactory;
  * light the client
  * reads with the server's ({@link ClientLight}). Nothing in the test sends light: a mismatch is a light the client
  * keeps. The cases run
- * as five classes, each in a world of its own, because the whole took about 290 s, longer than one CI shard may
- * (#1574, #2283): {@link
- * StaleClientLightClientTest} and the four {@code StaleClientLightTrials*ClientTest}.
+ * as four classes, each in a world of its own, because the whole took about 290 s, longer than one CI shard may
+ * (#1574): {@link
+ * StaleClientLightClientTest} and the three {@code StaleClientLightTrials*ClientTest}.
  */
 abstract class StaleClientLightCases implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(StaleClientLightCases.class);
@@ -89,9 +89,7 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
      */
     private static final int TRIALS = 6;
     /** The classes that split the trials (each a world of its own, so none outruns a CI shard). */
-    static final int TRIAL_PARTS = 4;
-    /** The layers each trial visits. */
-    private static final int TRIAL_LAYERS = 2;
+    static final int TRIAL_PARTS = 3;
 
     /** One row of the result: the path, and what the two sides read when they differ. */
     private record Result(String path, Optional<String> mismatch) {}
@@ -118,22 +116,21 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     }
 
     /**
-     * Part {@code part} (0 to {@link #TRIAL_PARTS} - 1) of the visits of the {@link #TRIALS} layer-structure trials,
-     * one to each layer each; the classes of the parts together make every visit once.
+     * Part {@code part} (0 to {@link #TRIAL_PARTS} - 1) of the {@link #TRIALS} layer-structure trials, a pair of
+     * layers each; the
+     * classes of the parts together run every trial once.
      */
     final void layerTrials(ClientGameTestContext context, TestServerContext server, int part) {
-        int visits = TRIALS * TRIAL_LAYERS;
-        if (visits % TRIAL_PARTS != 0) {
-            throw new IllegalStateException(visits + " visits are not a multiple of TRIAL_PARTS (" + TRIAL_PARTS
-                    + "): a visit would run in no class");
+        if (TRIALS % TRIAL_PARTS != 0) {
+            throw new IllegalStateException("TRIALS (" + TRIALS + ") is not a multiple of TRIAL_PARTS (" + TRIAL_PARTS
+                    + "): a trial would run in no class");
         }
-        int perPart = visits / TRIAL_PARTS;
-        for (int visit = part * perPart; visit < (part + 1) * perPart; visit++) {
-            int layer = 1 + visit % TRIAL_LAYERS;
-            int trial = visit / TRIAL_LAYERS;
+        int perPart = TRIALS / TRIAL_PARTS;
+        for (int trial = part * perPart; trial < (part + 1) * perPart; trial++) {
             // A layer is a band of one level, so two layers' sites in one cell share chunk columns:
             // each layer has cells of its own, or the second visit finds the chunks already sent.
-            layerStructuresOnArrival(context, server, layer, CELL + (layer - 1) * TRIALS + trial);
+            layerStructuresOnArrival(context, server, 1, CELL + trial);
+            layerStructuresOnArrival(context, server, 2, CELL + TRIALS + trial);
         }
     }
 

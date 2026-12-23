@@ -161,9 +161,10 @@ class ClientShardTest(unittest.TestCase):
     def test_the_real_shards_are_balanced_by_weight(self):
         weights = real_weights()
         for count in (2, 3, 4):
-            # A class not listed counts 10 s, an evidence scenario (named ...Scenario) 1 s.
+            # A class not listed counts ci_shards.DEFAULT_CLIENT_WEIGHT, an evidence scenario (named ...Scenario) 1 s.
             loads = [
-                sum(weights.get(simple := name.rsplit(".", 1)[1], 1 if simple.endswith("Scenario") else 10) for name in shard)
+                sum(weights.get(simple := name.rsplit(".", 1)[1], 1 if simple.endswith("Scenario") else ci_shards.DEFAULT_CLIENT_WEIGHT)
+                    for name in shard)
                 for shard in self.shards("real shard ", count)
             ]
             with self.subTest(count):
@@ -173,7 +174,7 @@ class ClientShardTest(unittest.TestCase):
         # ci_shards.py is what tools/tests/test_ci_budget.py sizes the CI shard counts with: it must pick the scan's shards.
         _server, client, _environments = ci_shards.scan()
         weights = real_weights()
-        mirror = ci_shards.shards([[name] for name in client], 3, weights, 10)
+        mirror = ci_shards.shards([[name] for name in client], 3, weights, ci_shards.DEFAULT_CLIENT_WEIGHT)
         self.assertEqual(sorted(sorted(part) for part in mirror), sorted(sorted(part) for part in self.shards("real shard ", 3)))
 
     def test_a_heavy_class_gets_a_shard_to_itself(self):
@@ -218,7 +219,9 @@ class GenerationTest(unittest.TestCase):
         self.addCleanup(self.restore_the_real_mod_json)
         with tempfile.TemporaryDirectory() as directory:
             tree = Path(directory)
-            for name, body in FILES.items():
+            # BoreTripsClientTest is a real class: its checked-in weight is over the default an unlisted class counts.
+            heavy = {"BoreTripsClientTest.java": "public class BoreTripsClientTest implements FabricClientGameTest {\n}\n"}
+            for name, body in {**FILES, **heavy}.items():
                 path = tree / gate_batch.PACKAGE / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(body)
@@ -227,11 +230,14 @@ class GenerationTest(unittest.TestCase):
             self.assertEqual(alpha["fabric-gametest"], list(names("FixtureTest")))
             beta = self.generate(tree, "-PclientTests=BetaClientTest")
             self.assertEqual(beta["fabric-client-gametest"], list(names("BetaClientTest")))
-            # PodDrillClientTest is a real class, so its checked-in weight (17 s, over the 10 s default) puts it alone in shard 1.
-            for i, expected in ((1, names("PodDrillClientTest")), (2, names("AlphaClientTest", "BetaClientTest"))):
+            # The two unlisted classes count the default each and fill shard 2; the heavy one and the lightest, PodDrill, fill shard 1.
+            for i, expected in (
+                    (1, names("BoreTripsClientTest", "PodDrillClientTest")),
+                    (2, names("AlphaClientTest", "BetaClientTest"))):
                 shard = self.generate(tree, f"-PclientShard={i}/2", "-PclientTests=*ClientTest")
                 self.assertEqual(shard["fabric-client-gametest"], list(expected))
             reverse = self.generate(tree, "-PgametestOrder=reverse")
             self.assertEqual(
                 reverse["fabric-client-gametest"],
-                list(reversed(names("AlphaClientTest", "BetaClientTest", "FixtureScenario", "PodDrillClientTest"))))
+                list(reversed(names(
+                    "AlphaClientTest", "BetaClientTest", "BoreTripsClientTest", "FixtureScenario", "PodDrillClientTest"))))
