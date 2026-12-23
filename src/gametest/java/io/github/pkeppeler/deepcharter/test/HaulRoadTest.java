@@ -236,7 +236,8 @@ public class HaulRoadTest {
     }
 
     /**
-     * Puts {@code lamps} out when the test ends. A server tick lights them, outside what {@code restoreOnFinish} follows,
+     * Puts {@code lamps} out when the test ends. A server tick lights them, outside what {@code restoreOnFinish}
+     * follows,
      * and a later build of the colony must find them as it left them.
      */
     private static void darkenOnFinish(GameTestHelper helper, ServerLevel level, List<BlockPos> lamps) {

@@ -83,7 +83,10 @@ public record HaulRoad(
         lamps = List.copyOf(lamps);
     }
 
-    /** Whether the column of {@code pos} is one of the road's own, between its head and the town: nothing may stand there. */
+    /**
+     * Whether the column of {@code pos} is one of the road's own, between its head and the town: nothing may stand
+     * there.
+     */
     public boolean onRoad(BlockPos pos) {
         return pos.getX() >= roadHead.pos().getX()
                 && pos.getX() <= lamps.getLast().getX() + LAST_LAMP_TO_TOWN
