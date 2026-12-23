@@ -25,13 +25,17 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -125,6 +129,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -1175,6 +1180,21 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /** The screens nothing registers: the handbook, opened from a key, the UI kit's demo, and the Continuity Event's, opened at a death. */
+    private static Waypoint farthestWaypoint() {
+        Component name = Component.translatable("deepcharter.hangar.wreck_marker");
+        PlaceMarker.Shape shape = (dx, dy, half) -> dx == dy;
+        return new Waypoint(
+                name,
+                -1,
+                shape,
+                Optional.of(new PlaceMarker.Target(name, -1, shape, Vec3.ZERO, 2000, -2000)),
+                false,
+                false,
+                true,
+                true,
+                () -> {});
+    }
+
     private static List<Case> standalone() {
         List<Case> cases = new ArrayList<>();
         cases.add(new Case("ui demo", CrtDemoScreen::new));
@@ -1209,6 +1229,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     return List.of();
                 }))));
         cases.add(new Case("incident report", () -> new IncidentReportScreen(longestIncidentReport(), null)));
+        // The waypoint list (#2262), empty and with the longest distances its row holds.
+        cases.add(new Case("waypoints, empty", () -> new WaypointsScreen(List::of, ScannerViewKeys.OPEN)));
+        cases.add(new Case(
+                "waypoints, the wreck",
+                () -> new WaypointsScreen(() -> List.of(farthestWaypoint()), ScannerViewKeys.OPEN)));
         // The hangar console's paint shop (#1601): the longest serials on the switch, with every line the shop can show
         // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
