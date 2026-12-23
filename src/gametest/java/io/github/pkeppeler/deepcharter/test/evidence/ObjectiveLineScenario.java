@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
@@ -12,6 +13,8 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -23,6 +26,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +44,8 @@ public class ObjectiveLineScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 40;
     private static final int FRAME_EVERY = 4;
     private static final int DRILL_TICKS = 120;
+    /** A short lift: long enough to be flying, low enough to land unhurt. */
+    private static final int HOP_TICKS = 10;
 
     @Override
     protected String name() {
@@ -63,12 +69,20 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                         .isPresent()) {
                     throw new AssertionError("founding the charter should succeed");
                 }
+                // The test pack's sample chapter stands before chapter 1 and is no step of the game's.
+                Charter charter =
+                        Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
+                HandbookChapters.all(server).stream()
+                        .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                        .flatMap(chapter -> chapter.value().directives().stream())
+                        .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
             });
             watch(context, SETTLE_TICKS * 2);
             still(context, singleplayer, Vec3.atBottomCenterOf(office.west(5)), NORTH, "02-dark-take-a-fuse");
             BlockPos terminal = anchor(singleplayer, ColonyAnchor.CONTRACT_TERMINAL);
             seat(context, singleplayer, Vec3.atBottomCenterOf(terminal.south(4)), "03-dark-seated");
             stand(singleplayer);
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 
             singleplayer
                     .getServer()
@@ -94,13 +108,14 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                 return ColonyLayout.read(server)
                         .digYard()
                         .orElseThrow()
-                        .middle(Colony.placed(server).orElseThrow().center());
+                        .middle(Colony.placed(server).orElseThrow().center())
+                        .above();
             });
             BlockPos hangar = anchor(singleplayer, ColonyAnchor.HANGAR);
             still(context, singleplayer, Vec3.atBottomCenterOf(hangar.east(12)), WEST, "06-lit-at-the-hangar");
             seat(context, singleplayer, Vec3.atBottomCenterOf(yard), "07-lit-seated");
             context.getInput().holdKey(options -> options.keyJump);
-            watch(context, SETTLE_TICKS);
+            watch(context, HOP_TICKS);
             context.getInput().releaseKey(options -> options.keyJump);
             watch(context, SETTLE_TICKS);
             screenshot(context, "08-drill-line");
@@ -167,6 +182,8 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             TransmissionOverlay.reset();
             client.gui.toastManager().clear();
         });
+        // Behind her, so the still shows she is under way and what is round her.
+        context.getInput().pressKey(options -> options.keyTogglePerspective);
         watch(context, SETTLE_TICKS);
         screenshot(context, name);
     }
