@@ -63,11 +63,14 @@ public final class ExploredMap {
     /** The cubes that differ from what was last taken for the file. */
     private final Set<At> changed = new HashSet<>();
 
-    /** The cubes the player's client lacks or holds an older form of; null until it first asks for the map. */
-    private @Nullable Set<At> unsent;
+    /** The cubes of {@link #sending} that the player's client lacks or holds an older form of. */
+    private final Set<At> unsent = new LinkedHashSet<>();
+
+    /** The level the player's client is sent; null until it first asks for the map. */
+    private @Nullable ResourceKey<Level> sending;
 
     /**
-     * How many of {@link #unsent} the map held when it was first asked for. They are the first ones in it, and what
+     * How many of {@link #unsent} the map held when {@link #startSending} was called. They are the first ones in it, and what
      * changes later comes after them, so the client's map is whole once these are sent, however much goes on changing.
      */
     private int owed;
@@ -162,7 +165,7 @@ public final class ExploredMap {
             section.set(index, number);
             At at = Objects.requireNonNull(lastAt, "section() sets it");
             changed.add(at);
-            if (unsent != null) {
+            if (at.level() == sending) {
                 unsent.add(at);
             }
         }
@@ -180,6 +183,17 @@ public final class ExploredMap {
                 section,
                 index,
                 before == ReadingTable.UNKNOWN ? seen : table.reading(before).after(seen, 1, false));
+    }
+
+    /** Remembers {@code felt} at {@code pos}, which the player is near in the dark: whether there is rock, no more. */
+    void feel(ResourceKey<Level> level, BlockPos pos, Reading felt, long gameTime) {
+        ExploredSection section = section(level, pos, gameTime);
+        int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
+        int before = section.get(index);
+        put(
+                section,
+                index,
+                before == ReadingTable.UNKNOWN ? felt : table.reading(before).afterDark(felt));
     }
 
     /** The cube at {@code pos}, unpacked, made when there is none. */
@@ -279,13 +293,10 @@ public final class ExploredMap {
     }
 
     /**
-     * Starts to keep count of what the player's client lacks, all of it at first, the nearest to {@code from} first.
-     * Later calls do nothing: the client keeps what it has until it disconnects.
+     * Starts to keep count of what the player's client lacks of {@code level}: all of it, the nearest to {@code from}
+     * first. The client holds one level at a time, so this is called again when the player changes level.
      */
     void startSending(ResourceKey<Level> level, BlockPos from) {
-        if (unsent != null) {
-            return;
-        }
         long[] keys = sectionsOf(level).keySet().toLongArray();
         // The distance in cubes over the place in the list, so one plain sort orders the places by distance.
         long[] order = new long[keys.length];
@@ -297,16 +308,11 @@ public final class ExploredMap {
             order[i] = distance << Integer.SIZE | i;
         }
         Arrays.sort(order);
-        Set<At> all = new LinkedHashSet<>();
+        unsent.clear();
         for (long next : order) {
-            all.add(new At(level, keys[(int) next]));
+            unsent.add(new At(level, keys[(int) next]));
         }
-        levels.forEach((other, sections) -> {
-            if (other != level) {
-                sections.keySet().forEach((long key) -> all.add(new At(other, key)));
-            }
-        });
-        unsent = all;
+        sending = level;
         owed = keys.length;
     }
 
@@ -316,23 +322,17 @@ public final class ExploredMap {
     /** A packed cube on its way to the client. */
     record Cube(long section, Supplier<byte[]> packed) {}
 
-    /** The next cubes of {@code level} that the client lacks, as many as one payload takes. */
-    Batch takeUnsent(ResourceKey<Level> level) {
+    /** The next cubes that the client lacks, as many as one payload takes. */
+    Batch takeUnsent() {
         List<Cube> cubes = new ArrayList<>();
-        if (unsent == null) {
-            return new Batch(cubes, false);
-        }
         int bytes = 0;
         int packed = 0;
         Iterator<At> next = unsent.iterator();
         while (next.hasNext() && bytes < SENT_BYTES && packed < SENT_PACKED) {
             At at = next.next();
-            if (at.level() != level) {
-                continue;
-            }
             next.remove();
             owed = Math.max(0, owed - 1);
-            ExploredSection section = sectionsOf(level).get(at.section());
+            ExploredSection section = sectionsOf(at.level()).get(at.section());
             if (section != null) {
                 packed += section.isOpen() ? 1 : 0;
                 byte[] now = section.packedNow();

@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -43,11 +45,14 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for the ground a player has explored (#2264, ADR 0219): the map holds what the scanner showed and
@@ -209,6 +214,52 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
+    /** In the dark a player makes out space from rock close by: an ore there is remembered as rock, until it is lit. */
+    @GameTest
+    public void anOreInTheDarkIsRememberedAsRock(GameTestHelper helper) {
+        BlockPos middle = new BlockPos(3, 3, 3);
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-2, -2, -2), middle.offset(2, 2, 2))) {
+            boolean inside = pos.distChessboard(middle) < 2;
+            helper.setBlock(pos, inside ? Blocks.AIR : Blocks.STONE);
+        }
+        BlockPos ore = middle.east(2);
+        BlockPos find = middle.west(2);
+        helper.setBlock(ore, Blocks.GOLD_ORE);
+        helper.setBlock(find, buriedFind());
+        ServerPlayer player = MockPlayers.join(helper, "DarkLooker").player();
+        player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(middle.below())));
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        helper.getLevel().getMaxLocalRawBrightness(helper.absolutePos(middle)) == 0,
+                        "the closed room should be dark"))
+                .thenExecute(() -> {
+                    map.look(player, 100);
+                    expectKind(helper, map, helper.absolutePos(ore), Kind.ROCK, "ore in the dark");
+                    expectKind(helper, map, helper.absolutePos(find), Kind.ROCK, "a find in the dark");
+                    expectKind(helper, map, helper.absolutePos(middle.north()), Kind.OPEN, "the dark room");
+                    helper.setBlock(middle.south(), Blocks.GLOWSTONE);
+                })
+                .thenWaitUntil(() -> {
+                    map.look(player, 100);
+                    expectKind(helper, map, helper.absolutePos(ore), Kind.ORE, "the ore once lit");
+                })
+                .thenExecute(() -> helper.setBlock(middle.south(), Blocks.AIR))
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        helper.getLevel().getMaxLocalRawBrightness(helper.absolutePos(middle)) == 0,
+                        "the room should be dark again"))
+                .thenExecute(() -> {
+                    map.look(player, 100);
+                    expectKind(helper, map, helper.absolutePos(ore), Kind.ORE, "an ore seen by light, in the dark");
+                    helper.setBlock(ore, Blocks.AIR);
+                    map.look(player, 100);
+                    expectKind(helper, map, helper.absolutePos(ore), Kind.OPEN, "the ore's place, felt to be dug");
+                })
+                .thenSucceed();
+    }
+
     /** The user's order for what a cut draws (2026-12-23): tunnels on top, then ore and the other marks, then rock. */
     @GameTest
     public void aCutDrawsSpaceOverOreAndOreOverRock(GameTestHelper helper) {
@@ -295,6 +346,161 @@ public class ExploredMapTest {
         expectKind(helper, back, ore, Kind.ORE, "the saved ore");
         expectKind(helper, back, stood, Kind.VISITED, "the place stood in after the first save");
         helper.succeed();
+    }
+
+    /**
+     * A save that stopped between its two renames leaves only the copy: it is read, and the next saves keep a whole file
+     * at every step. A damaged file gives way to the copy too, and is put aside.
+     */
+    @GameTest
+    public void theCopyBesideAMissingOrDamagedFileIsRead(GameTestHelper helper) throws IOException {
+        BlockPos stood = helper.absolutePos(new BlockPos(1, 2, 1));
+        Path file = Files.createTempDirectory("explored").resolve("map.dat");
+        Path copy = file.resolveSibling("map.dat_old");
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        map.stoodIn(stood, 0);
+        map.write(file);
+        Files.move(file, copy);
+        ExploredProbe back = ExploredProbe.read(helper.getLevel(), file);
+        expectKind(helper, back, stood, Kind.VISITED, "what only the copy holds");
+
+        back.stoodIn(stood.above(), 1);
+        back.write(file);
+        expect(helper, Files.exists(copy), "the first save should leave the copy");
+        Files.writeString(file, "damaged");
+        back = ExploredProbe.read(helper.getLevel(), file);
+        expectKind(helper, back, stood, Kind.VISITED, "what the copy beside a damaged file holds");
+        expect(
+                helper,
+                Files.exists(copy) && !Files.exists(file) && Files.exists(file.resolveSibling("map.dat_damaged")),
+                "the damaged file should be put aside, so the next save cannot put it in the copy's place");
+        helper.succeed();
+    }
+
+    /** All of a level goes to the client once, in payloads of a bounded size; then only what has changed. */
+    @GameTest
+    public void aMapIsSentInPartsOnceAndThenWhatChanged(GameTestHelper helper) {
+        ResourceKey<Level> level = helper.getLevel().dimension();
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        BlockPos first = helper.absolutePos(BlockPos.ZERO);
+        int cubes = 40;
+        for (int i = 0; i < cubes; i++) {
+            map.stoodIn(first.east(16 * i), 0);
+        }
+        List<ExploredCubesPayload> sent = sendAll(map, level, first);
+        expect(helper, sent.size() == cubes / 8, "%d unpacked cubes went in %d payloads", cubes, sent.size());
+        expect(
+                helper,
+                places(sent).size() == cubes
+                        && sent.getFirst().cubes().getFirst().section() == SectionPos.asLong(first),
+                "each cube should go once, the nearest first: %s",
+                places(sent));
+        expect(
+                helper,
+                sent.stream().filter(ExploredCubesPayload::more).count() == sent.size() - 1
+                        && !sent.getLast().more(),
+                "only the last payload should say that the map is whole");
+
+        map.stoodIn(first.above(), 1);
+        List<ExploredCubesPayload> again = sendAll(map, level, first);
+        expect(
+                helper,
+                places(again).equals(List.of(SectionPos.asLong(first))),
+                "a second opening should send the one cube that changed, it sent %s",
+                places(again));
+
+        // Mid-send, the player leaves: a new login starts from nothing.
+        map.relog();
+        map.send(level, first);
+        map.relog();
+        List<ExploredCubesPayload> afresh = sendAll(map, level, first);
+        expect(
+                helper,
+                places(afresh).size() == cubes && !afresh.getFirst().readings().isEmpty(),
+                "a new login should be sent all of it, with its readings: %d cubes",
+                places(afresh).size());
+        helper.succeed();
+    }
+
+    /** Large cubes: a payload stops at 32 KB and the one cube that passed it. */
+    @GameTest
+    public void aPayloadStopsAtItsSize(GameTestHelper helper) {
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        BlockPos first = helper.absolutePos(BlockPos.ZERO);
+        BlockPos corner = SectionPos.of(first).origin();
+        RandomSource random = RandomSource.create(1);
+        int cubes = 60;
+        for (int i = 0; i < cubes; i++) {
+            for (int block = 0; block < 4096; block++) {
+                BlockPos pos = corner.offset(16 * i + (block & 15), block >> 8, block >> 4 & 15);
+                if (random.nextBoolean()) {
+                    map.stoodIn(pos, 0);
+                } else {
+                    map.sawRock(pos, 0);
+                }
+            }
+        }
+        map.packAll(10_000);
+        int limit = 32 * 1024;
+        List<ExploredCubesPayload> sent = sendAll(map, helper.getLevel().dimension(), first);
+        expect(helper, places(sent).size() == cubes && sent.size() > 1, "%d payloads were sent", sent.size());
+        for (ExploredCubesPayload payload : sent) {
+            int bytes = payload.cubes().stream()
+                    .mapToInt(cube -> cube.packed().length)
+                    .sum();
+            int last = payload.cubes().getLast().packed().length;
+            expect(helper, bytes - last < limit, "a payload of %d bytes should have stopped sooner", bytes);
+        }
+        helper.succeed();
+    }
+
+    /** The client holds one level: a crossing in the middle of a send starts the new one, and going back starts again. */
+    @GameTest
+    public void aChangeOfLevelSendsTheNewLevelWhole(GameTestHelper helper) {
+        ResourceKey<Level> here = helper.getLevel().dimension();
+        ResourceKey<Level> there = here == Level.NETHER ? Level.OVERWORLD : Level.NETHER;
+        ExploredProbe map = ExploredProbe.empty(helper.getLevel());
+        BlockPos first = helper.absolutePos(BlockPos.ZERO);
+        for (int i = 0; i < 20; i++) {
+            map.stoodIn(first.east(16 * i), 0);
+        }
+        map.send(here, first);
+        List<ExploredCubesPayload> other = sendAll(map, there, first);
+        expect(
+                helper,
+                other.size() == 1
+                        && other.getFirst().level() == there
+                        && other.getFirst().cubes().isEmpty()
+                        && !other.getFirst().more(),
+                "an unexplored level should be one answer with nothing in it, it was %s",
+                other);
+        map.stoodIn(first.above(), 1);
+        expect(helper, map.send(there, first).isEmpty(), "a change in the other level should not be sent");
+        List<ExploredCubesPayload> back = sendAll(map, here, first);
+        expect(
+                helper,
+                places(back).size() == 20,
+                "going back sent %d cubes of 20",
+                places(back).size());
+        helper.succeed();
+    }
+
+    /** What goes to a client until there is nothing more to send. */
+    private static List<ExploredCubesPayload> sendAll(ExploredProbe map, ResourceKey<Level> level, BlockPos at) {
+        List<ExploredCubesPayload> sent = new ArrayList<>();
+        for (Optional<ExploredCubesPayload> next = map.send(level, at);
+                next.isPresent() && sent.size() < 1000;
+                next = map.send(level, at)) {
+            sent.add(next.get());
+        }
+        return sent;
+    }
+
+    private static List<Long> places(List<ExploredCubesPayload> sent) {
+        return sent.stream()
+                .flatMap(payload -> payload.cubes().stream())
+                .map(ExploredCubesPayload.Cube::section)
+                .toList();
     }
 
     /** A file of a later version is refused, which leaves it alone; the numbers a file holds never move. */
@@ -402,6 +608,54 @@ public class ExploredMapTest {
                 })
                 .thenWaitUntil(() -> remembers(helper, id, oreAt, Kind.ORE))
                 .thenSucceed();
+    }
+
+    /** A block dug by hand is the player's own tunnel, and a second pod's scan is remembered as the first one's was. */
+    @GameTest(maxTicks = 400)
+    public void handDiggingAndASecondPodAreRemembered(GameTestHelper helper) {
+        BlockPos dug = new BlockPos(6, 1, 6);
+        BlockPos near = new BlockPos(4, 1, 2);
+        // Behind stone on all sides but the scan's own: only a scan shows it.
+        BlockPos buried = new BlockPos(4, 1, 5);
+        helper.setBlock(dug, Blocks.DIRT);
+        helper.setBlock(near, Blocks.GOLD_ORE);
+        helper.setBlock(new BlockPos(6, 6, 6), Blocks.STONE);
+        for (Direction side : Direction.values()) {
+            helper.setBlock(buried.relative(side), Blocks.STONE);
+        }
+        helper.setBlock(buried, Blocks.GOLD_ORE);
+        UUID id = UUID.randomUUID();
+        ServerPlayer player = MockPlayers.join(helper, "HandDigger", id).player();
+        player.setGameMode(GameType.SURVIVAL);
+        PodEntity first = pod(helper, new BlockPos(2, 1, 2), player);
+        PodEntity second = pod(helper, new BlockPos(1, 1, 5), player);
+        helper.startSequence()
+                .thenWaitUntil(() -> map(helper, id))
+                .thenExecute(() -> {
+                    player.gameMode.destroyBlock(helper.absolutePos(dug));
+                    remembers(helper, id, helper.absolutePos(dug), Kind.VISITED);
+                    expect(helper, player.startRiding(first), "the player should board the first pod");
+                })
+                .thenWaitUntil(() -> remembers(helper, id, helper.absolutePos(near), Kind.ORE))
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            map(helper, id)
+                                    .at(helper.getLevel().dimension(), helper.absolutePos(buried))
+                                    .isEmpty(),
+                            "the walled-in ore should be unknown before the second pod scans it");
+                    player.stopRiding();
+                    expect(helper, player.startRiding(second), "the player should board the second pod");
+                })
+                .thenWaitUntil(() -> remembers(helper, id, helper.absolutePos(buried), Kind.ORE))
+                .thenSucceed();
+    }
+
+    private static PodEntity pod(GameTestHelper helper, BlockPos at, ServerPlayer owner) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, at);
+        pod.setYRot(Direction.EAST.toYRot());
+        ScannerPods.fit(helper.getLevel().getServer(), owner, pod, 1);
+        return pod;
     }
 
     private static ExploredMap map(GameTestHelper helper, UUID id) {

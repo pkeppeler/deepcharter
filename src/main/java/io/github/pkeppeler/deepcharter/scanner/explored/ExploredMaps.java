@@ -99,7 +99,7 @@ public final class ExploredMaps {
         }
     }
 
-    /** The player opened or closed their view, whose middle is {@code at}. */
+    /** The player opened or closed their view. */
     static void view(ServerPlayer player, ExploredViewPayload view) {
         Held map = of(player.level().getServer()).held.get(player.getUUID());
         if (map != null) {

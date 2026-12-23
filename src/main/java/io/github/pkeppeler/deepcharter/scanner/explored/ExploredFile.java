@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,7 @@ final class ExploredFile {
         this.file = file;
     }
 
-    /** A file this build cannot read: another version, or one that does not parse. It is left as it is. */
+    /** A file this build cannot read: another version, or one that does not parse. */
     static final class UnreadableException extends IOException {
         private static final long serialVersionUID = 1L;
 
@@ -57,32 +58,68 @@ final class ExploredFile {
         }
     }
 
-    /** The map in the file, or a new one when there is no file. */
-    ExploredMap read(HolderGetter<Block> blocks) throws IOException {
-        if (!Files.exists(file)) {
-            return new ExploredMap();
+    /** A file of another version: a good one, so the copy before it is no better. */
+    static final class OtherVersionException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        OtherVersionException(String message) {
+            super(message);
         }
+    }
+
+    /**
+     * The map in the file. When that is missing or damaged, the map in the copy the save before it left, with a damaged
+     * file put aside; a new map when there is neither.
+     */
+    ExploredMap read(HolderGetter<Block> blocks) throws IOException {
+        Path before = beside("_old");
+        if (!Files.exists(before)) {
+            return Files.exists(file) ? read(file, blocks) : new ExploredMap();
+        }
+        if (Files.exists(file)) {
+            try {
+                return read(file, blocks);
+            } catch (UnreadableException e) {
+                DeepCharter.LOGGER.warn("An explored map is damaged, its last copy is read", e);
+            }
+        } else {
+            DeepCharter.LOGGER.warn("The explored map {} is missing, its last copy is read", file);
+        }
+        ExploredMap map = read(before, blocks);
+        if (Files.exists(file)) {
+            // The next save would put it in the good copy's place before the new file is in its own.
+            Files.move(file, beside("_damaged"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        return map;
+    }
+
+    private Path beside(String suffix) {
+        return file.resolveSibling(file.getFileName() + suffix);
+    }
+
+    private ExploredMap read(Path from, HolderGetter<Block> blocks) throws IOException {
         CompoundTag tag;
         try {
-            tag = NbtIo.read(file);
+            tag = NbtIo.read(from);
         } catch (IOException | RuntimeException e) {
-            throw new UnreadableException(file + " does not parse", e);
+            throw new UnreadableException(from + " does not parse", e);
         }
         if (tag == null) {
-            throw new UnreadableException(file + " holds no data");
+            throw new UnreadableException(from + " holds no data");
         }
         int version = tag.getIntOr(VERSION_KEY, 0);
         if (version != VERSION) {
-            throw new UnreadableException(file + " has version " + version + ", this build reads " + VERSION);
+            throw new OtherVersionException(from + " has version " + version + ", this build reads " + VERSION);
         }
         try {
             return decode(tag, blocks);
         } catch (RuntimeException e) {
-            throw new UnreadableException(file + " does not parse", e);
+            throw new UnreadableException(from + " does not parse", e);
         }
     }
 
     private ExploredMap decode(CompoundTag tag, HolderGetter<Block> blocks) {
+        levels.clear();
         ReadingTable table = new ReadingTable();
         ListTag saved = tag.getListOrEmpty("readings");
         // Two saved readings become one only when a block of theirs is gone, so a number may move.
@@ -115,7 +152,10 @@ final class ExploredFile {
         return map;
     }
 
-    /** Takes in {@code changes}, writes the file by one beside it, so a crash leaves the old or the new one whole. */
+    /**
+     * Takes in {@code changes} and writes the file. The one before it stays beside it, so a crash at any moment leaves a
+     * whole one, under its own name or as that copy, and {@link #read(HolderGetter)} finds either.
+     */
     void write(ExploredMap.Changes changes) throws IOException {
         readings = changes.readings();
         changes.written()
@@ -130,9 +170,9 @@ final class ExploredFile {
             }
         }
         Files.createDirectories(file.resolveSibling("."));
-        Path fresh = file.resolveSibling(file.getFileName() + "_new");
+        Path fresh = beside("_new");
         NbtIo.write(encode(), fresh);
-        Util.safeReplaceFile(file, fresh, file.resolveSibling(file.getFileName() + "_old"));
+        Util.safeReplaceFile(file, fresh, beside("_old"));
     }
 
     private CompoundTag encode() {

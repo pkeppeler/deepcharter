@@ -107,7 +107,7 @@ public final class ExploredViewScreen extends Screen {
             pictures.put(plane, new ExploredPicture(plane));
         }
         moveTo(pod);
-        ClientPlayNetworking.send(new ExploredViewPayload(true, pod));
+        ClientPlayNetworking.send(new ExploredViewPayload(true));
     }
 
     /** Puts the crosshair, and the middle of the view, at {@code pos}. */
@@ -725,7 +725,7 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public void removed() {
-        ClientPlayNetworking.send(new ExploredViewPayload(false, crosshair));
+        ClientPlayNetworking.send(new ExploredViewPayload(false));
         pictures.values().forEach(ExploredPicture::release);
         super.removed();
     }

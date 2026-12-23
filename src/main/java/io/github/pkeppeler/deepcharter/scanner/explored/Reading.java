@@ -60,6 +60,36 @@ public record Reading(Kind kind, BlockState state) {
         return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : rock(state);
     }
 
+    /**
+     * What a player makes out of a block at arm's length in the dark: space or plain rock, as they could not see an ore
+     * or a find there.
+     */
+    static Reading inTheDark(BlockState state) {
+        Reading seen = byEye(state);
+        return switch (seen.kind()) {
+            case ORE, FIND ->
+                rock(
+                        state.getBlock() instanceof OreBlock
+                                ? OreBlock.hostRock(state)
+                                : Blocks.STONE.defaultBlockState());
+            case OPEN, ROCK, LAVA, LAVA_NEAR, GAS, FIND_GLINT, CAVE_GLINT, VISITED -> seen;
+        };
+    }
+
+    /** Whether a body cannot pass here. */
+    private boolean isSolid() {
+        return switch (kind) {
+            case ROCK, ORE, GAS, FIND_GLINT, CAVE_GLINT, FIND -> true;
+            case LAVA_NEAR -> !state.isAir();
+            case OPEN, VISITED, LAVA -> false;
+        };
+    }
+
+    /** What to remember of a block remembered as this, now that it was felt as {@code felt}, {@link #inTheDark}. */
+    Reading afterDark(Reading felt) {
+        return isSolid() == felt.isSolid() ? this : felt;
+    }
+
     public static final int ROCK_ORDER = 1;
     public static final int MARK_ORDER = 2;
     public static final int SPACE_ORDER = 3;

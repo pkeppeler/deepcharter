@@ -7,14 +7,17 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
 /** An explored map with no player and no running clock, for the tests in other packages. */
 public final class ExploredProbe {
     private final ServerLevel level;
     private final ExploredMap map;
+    private ExploredSender sender = new ExploredSender();
 
     private ExploredProbe(ServerLevel level, ExploredMap map) {
         this.level = level;
@@ -68,6 +71,16 @@ public final class ExploredProbe {
         for (int i = 0; i < map.sections() + 1; i++) {
             map.tick(gameTime);
         }
+    }
+
+    /** This tick's payload to the client of a player at {@code at} in {@code in}, whose view is open. */
+    public Optional<ExploredCubesPayload> send(ResourceKey<Level> in, BlockPos at) {
+        return sender.next(in, at, map);
+    }
+
+    /** A new login: the client has forgotten what it was sent. */
+    public void relog() {
+        sender = new ExploredSender();
     }
 
     public Optional<Reading> at(BlockPos pos) {
