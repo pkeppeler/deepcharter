@@ -15,6 +15,7 @@ import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
@@ -43,6 +44,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -550,12 +552,38 @@ public class ObjectiveLineTest {
             scene.mole().setHull(scene.mole().maxHull());
             scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
             scene.sink(0);
-            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper");
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    new BuildingPower(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP,
+                            "staying_safe.reach_deep_claim",
+                            "up, with money for a hopper and the Brickworks shut"));
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    Brickworks.awakeRecord(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper"));
             Charters.spend(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
             PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
-            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick");
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    new BuildingPower(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP,
+                            "staying_safe.reach_deep_claim",
+                            "up, with spoil for a brick and the Brickworks shut"));
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    Brickworks.awakeRecord(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick"));
             HandbookChapters.all(scene.server()).stream()
                     .flatMap(chapter -> chapter.value().directives().stream())
                     .map(HandbookChapter.Entry::id)

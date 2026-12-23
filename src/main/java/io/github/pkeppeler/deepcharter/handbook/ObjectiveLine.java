@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -499,6 +501,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private boolean applies(Identifier step) {
             // What is done at a terminal in town waits until they are up; another step may be done down here.
             if (HandbookTriggers.DONE_IN_TOWN.contains(step) && below()) {
+                return false;
+            }
+            // Spoil is no use until the Brickworks can fuse it, and its processor has no button before then.
+            if ((step.equals(HandbookTriggers.FIT_HOPPER) || step.equals(HandbookTriggers.FUSE_BRICK))
+                    && !Buildings.isAwake(server, Building.BRICKWORKS)) {
                 return false;
             }
             Optional<PodEntity> pod = riding.or(() -> mole);
