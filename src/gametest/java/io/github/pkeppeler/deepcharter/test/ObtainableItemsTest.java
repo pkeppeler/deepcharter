@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -876,6 +877,8 @@ public class ObtainableItemsTest {
         items.add(HandbookRegistry.HANDBOOK);
         // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
         items.add(TownFuse.ITEM);
+        // The hauler's toolbox on the Haul Road hands one to each player (HaulRoadTest).
+        items.add(FuelRegistry.FUEL_CAN);
         // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
         // plinth the sensor (FindSetsTest).
         items.add(PartUnits.unit(ComponentTrack.STRONGBOX));

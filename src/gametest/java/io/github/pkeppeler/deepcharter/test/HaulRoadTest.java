@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -21,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.List;
@@ -32,6 +35,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -191,20 +195,41 @@ public class HaulRoadTest {
                     helper.setBlock(new BlockPos(1, 1, 1), ColonyKit.HAULER_LOCKER.defaultBlockState());
                     MockPlayer first = player(helper, "first-finder", box);
                     use(helper, first.player(), box);
-                    expect(helper, count(first.player(), TownFuse.ITEM) == 1, "the first takes the gate fuse");
-                    expect(helper, count(first.player(), FuelRegistry.BIOFUEL) > 0, "and fuel");
+                    expect(helper, count(first.player(), TownFuse.ITEM) == 1, "the gate fuse for a dark town");
+                    expect(helper, count(first.player(), FuelRegistry.FUEL_CAN) == 1, "and a fuel can");
                     expect(helper, count(first.player(), Items.LANTERN) == 1, "and a lamp");
+                    use(helper, first.player(), box);
+                    expect(helper, count(first.player(), TownFuse.ITEM) == 1, "no second fuse for one who has it");
+                    // A lost fuse is replaced; the rest of the share is not.
                     first.player().getInventory().clearContent();
                     use(helper, first.player(), box);
-                    expect(helper, first.player().getInventory().isEmpty(), "nobody takes a second share");
-                    // Seven more, and one who finds it picked over.
+                    expect(helper, count(first.player(), TownFuse.ITEM) == 1, "a lost fuse is replaced");
+                    expect(helper, count(first.player(), FuelRegistry.FUEL_CAN) == 0, "nobody takes a second can");
+                    // Seven more, the last of whom comes to a box much used.
                     for (int i = 0; i < 7; i++) {
                         MockPlayer late = player(helper, "late-finder-" + i, box);
                         use(helper, late.player(), box);
-                        expect(helper, count(late.player(), TownFuse.ITEM) == 0, "there is one gate fuse");
-                        expect(helper, count(late.player(), FuelRegistry.BIOFUEL) > 0, "fuel for every player");
+                        expect(helper, count(late.player(), FuelRegistry.FUEL_CAN) == 1, "a can for every player");
+                        expect(helper, count(late.player(), TownFuse.ITEM) == 1, "and a fuse while it is dark");
                     }
                 });
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theFuelCanFillsADryPodToTheStockTankAndIsUsedUp(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, new BlockPos(3, 1, 3));
+        MockPlayer pilot = player(helper, "can-carrier", helper.absolutePos(new BlockPos(3, 1, 3)));
+        ServerPlayer player = pilot.player();
+        pod.setFuel(0f);
+        pod.setStranded(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.FUEL_CAN));
+        UseEntity.on(player, helper.getLevel(), InteractionHand.MAIN_HAND, pod);
+        expect(helper, pod.fuel() == 100f && !pod.stranded(), "the can should fill the tank, fuel %s", pod.fuel());
+        expect(helper, player.getMainHandItem().isEmpty(), "the can is used up");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.FUEL_CAN));
+        UseEntity.on(player, helper.getLevel(), InteractionHand.MAIN_HAND, pod);
+        expect(helper, player.getMainHandItem().getCount() == 1, "a full pod keeps the can");
         helper.succeed();
     }
 

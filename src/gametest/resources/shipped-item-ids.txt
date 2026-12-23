@@ -60,6 +60,7 @@ deepcharter:fossil_sensor_unit
 deepcharter:fossil_skull
 deepcharter:fossil_tail
 deepcharter:fossils_find
+deepcharter:fuel_can
 deepcharter:fuel_pump
 deepcharter:fuel_tank_unit
 deepcharter:fuel_valve

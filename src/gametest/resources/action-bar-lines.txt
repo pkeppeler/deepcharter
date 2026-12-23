@@ -305,3 +305,4 @@ message.deepcharter.haul_road.already
 message.deepcharter.haul_road.pack_full
 message.deepcharter.haul_road.supplied
 message.deepcharter.haul_road.supplied_no_fuse
+message.deepcharter.haul_road.took_fuse
