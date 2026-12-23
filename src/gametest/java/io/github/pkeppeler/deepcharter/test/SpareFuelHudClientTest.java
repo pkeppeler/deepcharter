@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -17,6 +18,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,6 +59,11 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
             expectLines(context, "a low tank with fuel in the pack", List.of(LOW));
             context.takeScreenshot("refuel-line-low");
             List<String> problems = new ArrayList<>(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
+            // The widest name a player is likely to rebind the inventory to.
+            context.runOnClient(client -> bindInventory(client, InputConstants.KEY_RSHIFT));
+            problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
+            context.takeScreenshot("refuel-line-low-right-shift");
+            context.runOnClient(client -> bindInventory(client, InputConstants.KEY_E));
             server(singleplayer, player -> player.getInventory().clearContent());
             expectLines(context, "no fuel in the pack, no line", List.of());
             server(singleplayer, player -> player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4)));
@@ -86,6 +93,11 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
                 throw new AssertionError("The refuel line: " + problems);
             }
         }
+    }
+
+    private static void bindInventory(Minecraft client, int key) {
+        client.options.keyInventory.setKey(InputConstants.Type.KEYBOARD.getOrCreate(key));
+        KeyMapping.resetMapping();
     }
 
     private static PodEntity pod(Minecraft client) {

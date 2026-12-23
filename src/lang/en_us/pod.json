@@ -56,7 +56,7 @@
   "hud.deepcharter.pod.brace_waits": "BRACE WAITS  LET GO OF THE CONTROLS",
   "hud.deepcharter.pod.brace_working": "BRACING  BURNING ORE FOR HULL",
   "hud.deepcharter.pod.burning": "HULL BURNING",
-  "hud.deepcharter.pod.low_fuel_carried": "LOW FUEL: %s, FUEL SLOT",
+  "hud.deepcharter.pod.low_fuel_carried": "LOW FUEL: LAND, %s, FUEL SLOT",
   "hud.deepcharter.pod.no_fuel_carried": "NO FUEL: %s, FUEL SLOT",
   "hud.deepcharter.pod.camera": "CAM",
   "hud.deepcharter.pod.camera_dead": "NO FEED",

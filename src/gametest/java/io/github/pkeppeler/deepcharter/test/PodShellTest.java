@@ -158,7 +158,8 @@ public class PodShellTest {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         pod.setHull(37.5f);
-        pod.setFuel(12.25f);
+        // Dry, as a stranded pod is: one saved with fuel loads without the mark (#2280).
+        pod.setFuel(0f);
         pod.setStranded(true);
         for (int i = 0; i < 7; i++) {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 5.5f);
@@ -183,7 +184,7 @@ public class PodShellTest {
             }
             if (copy.chassis() != Chassis.MOLE
                     || copy.hull() != 37.5f
-                    || copy.fuel() != 12.25f
+                    || copy.fuel() != 0f
                     || !copy.stranded()
                     || copy.cargoUsed() != 7
                     || copy.cargoMass() != 38.5f) {
