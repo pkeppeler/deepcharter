@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.records.RecordsView;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -30,7 +29,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -107,8 +108,9 @@ public class RecordsTest {
         WorldData.swap(server).with(BuildingPower.TYPE, new BuildingPower()).run(() -> {
             MockPlayer mock = WorkOrdersTest.player(helper, "Passerby", false);
             BlockPos board = helper.absolutePos(new BlockPos(2, 1, 2));
-            TerminalBlock.place(
-                    helper.getLevel(), board, RecordsTerminal.TYPE.block().defaultBlockState(), Block.UPDATE_ALL);
+            BlockState lower = RecordsTerminal.TYPE.block().defaultBlockState();
+            helper.getLevel().setBlock(board, lower, Block.UPDATE_ALL);
+            RecordsTerminal.TYPE.block().setPlacedBy(helper.getLevel(), board, lower, null, ItemStack.EMPTY);
             mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(board.south()), 180, 0);
             expect(
                     helper,
