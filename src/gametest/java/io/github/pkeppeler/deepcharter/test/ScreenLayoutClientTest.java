@@ -227,7 +227,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
-                        Optional.of(new ProcessorView.Bricks(999, 999, 9999))));
+                        Optional.of(new ProcessorView.Bricks(999, 999, 9999)),
+                        ProcessorView.Sales.NONE));
         features.put(RecordsTerminal.TYPE, recordsView());
         // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
         features.put(TerminalTypes.FUEL_PUMP, padView());
@@ -915,7 +916,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 view.pos(),
                 view.type(),
                 Optional.of(new ProcessorView(
-                        new WorkOrdersView(true, orders, true), processor.cargo(), processor.bricks())),
+                        new WorkOrdersView(true, orders, true),
+                        processor.cargo(),
+                        processor.bricks(),
+                        ProcessorView.Sales.NONE)),
                 view.notices(),
                 view.pods());
     }

@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The charters' accounts in vanilla's scoreboard sidebar (#1940, ADR 0173), on this client. Vanilla draws it; this
  * wraps vanilla's element so that, while the sidebar shows the charters' objective ({@link CharterSidebar#OBJECTIVE}),
- * it is drawn only when the player has not hidden it ({@link CharterSidebarKeys}) and its box overlaps no other part of
+ * it is drawn only when it lists two or more charters ({@link #compares}), the player has not hidden it ({@link
+ * CharterSidebarKeys}) and its box overlaps no other part of
  * the HUD that {@link HudKeepClear} lists: seated, the cockpit and the scanner's bezel take the right of the screen, so
  * it steps aside there and comes back on foot. A host's own objective in the slot is drawn as vanilla draws it.
  *
@@ -102,12 +103,25 @@ public final class CharterSidebarHud {
     }
 
     /**
+     * Whether the charters' objective lists enough charters to show (#2266). Read from the rows this client has now, so
+     * the sidebar comes and goes as charters do, with no rejoin.
+     */
+    public static boolean compares(Objective objective) {
+        return objective.getScoreboard().listPlayerScores(objective).stream()
+                        .filter(entry -> CharterSidebar.isCharterRow(entry.owner()))
+                        .count()
+                >= CharterSidebar.FEWEST_CHARTERS;
+    }
+
+    /**
      * Where vanilla draws the charters' sidebar on a GUI {@code guiWidth} x {@code guiHeight}, whether or not it is
-     * drawn now; empty when the sidebar shows another objective or none, and when no charter is founded yet, as
-     * vanilla would draw the title over no rows.
+     * drawn now; empty when the sidebar shows another objective or none, and with fewer than {@link
+     * CharterSidebar#FEWEST_CHARTERS} charters, when the sidebar is not drawn at all (#2266).
      */
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
-        return objective(client).flatMap(objective -> box(client.font, objective, guiWidth, guiHeight));
+        return objective(client)
+                .filter(CharterSidebarHud::compares)
+                .flatMap(objective -> box(client.font, objective, guiWidth, guiHeight));
     }
 
     private static Optional<HudKeepClear.Rect> box(Font font, Objective objective, int guiWidth, int guiHeight) {
@@ -118,9 +132,6 @@ public final class CharterSidebarHud {
                 .sorted(VANILLA_ORDER)
                 .limit(MAX_ROWS)
                 .toList();
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
         int widest = font.width(objective.getDisplayName());
         int colon = font.width(":");
         for (PlayerScoreEntry row : rows) {

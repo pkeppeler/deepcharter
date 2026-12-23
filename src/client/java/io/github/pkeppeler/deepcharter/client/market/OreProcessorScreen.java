@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.market;
 
+import io.github.pkeppeler.deepcharter.charter.CharterView;
+import io.github.pkeppeler.deepcharter.charter.SaleSplit;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -48,6 +51,9 @@ import net.minecraft.world.level.Level;
  * the slag brick is (the parked pods' racks and the pack) sits on the title's row, so the result of MAKE SLAG BRICK
  * stays on screen. A button
  * only asks the server; the server decides, and the account shown is the one it last synced, so it changes when a sale goes through.
+ *
+ * <p>While the charter owes, each sell button and order row says how the money would divide, and after a sale the
+ * greeting's line says how it did (#2277). Both ask {@link SaleSplit}, as the sale does.
  *
  * <p>WITHDRAW ORE swaps the sheet for a list of the ores the parked pods hold, each with buttons that move 1, 10 or all of it into the pack (#536). BACK returns to the sheet.
  *
@@ -79,10 +85,14 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private static final int ORDER_GAP = 3;
 
     private static final int ORDER_ROW_GAP = 2;
-    private static final int ORDER_ROW_PITCH = OrderRowButton.HEIGHT + ORDER_ROW_GAP;
 
     private TerminalView view;
     private final Typewriter typewriter;
+    /** True once the sheet's line has typed out, so that a sale's longer line never blanks the prices as it types. */
+    private boolean greeted;
+    /** The charter's debt at the last layout: the sell buttons and order rows are made again when it changes. */
+    private long builtDebt;
+
     private final List<String> drawnMoreOrders = new ArrayList<>();
     /** The order rows of the page on screen, remade by {@link #layout()}. */
     private final List<OrderRowButton> orderRows = new ArrayList<>();
@@ -123,7 +133,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
         this.view = view;
         this.typewriter = typewriter(
-                () -> AccountText.greeting(Component.translatable("screen.deepcharter.processor.intro")),
+                () -> saleResult()
+                        .orElseGet(() ->
+                                AccountText.greeting(Component.translatable("screen.deepcharter.processor.intro"))),
                 new TypewriterSound());
     }
 
@@ -179,6 +191,118 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return line.getString().toUpperCase(Locale.ROOT);
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        greeted |= typewriter.done();
+        // Another member's sale or purchase moves the debt with no view for this screen.
+        if (debt() != builtDebt) {
+            rebuildWidgets();
+        }
+    }
+
+    /** What the charter owes, as the server last synced it. */
+    private static long debt() {
+        return ClientCharter.view().map(CharterView::debt).orElse(0L);
+    }
+
+    private ProcessorView.Sales sales() {
+        return view.feature(ProcessorView.class).map(ProcessorView::sales).orElse(ProcessorView.Sales.NONE);
+    }
+
+    /** How the sale this view answers was divided, to stand where the greeting stands (#2277). */
+    private Optional<Component> saleResult() {
+        return sales().last()
+                .map(split -> split.stillOwed() > 0
+                        ? Component.translatable(
+                                "screen.deepcharter.processor.sold",
+                                Money.format(split.amount()),
+                                Money.format(split.toAccount()),
+                                Money.format(split.toDebt()),
+                                Money.format(split.stillOwed()))
+                        : Component.translatable(
+                                "screen.deepcharter.processor.sold_cleared",
+                                Money.format(split.amount()),
+                                Money.format(split.toAccount()),
+                                Money.format(split.toDebt())));
+    }
+
+    /**
+     * How a sale of {@code total} would divide, longest wording first; empty while the charter owes nothing or there is
+     * nothing to sell. The screen draws the first that fits its button.
+     */
+    private static List<String> splitForms(long total) {
+        long owed = debt();
+        if (owed <= 0 || total <= 0) {
+            return List.of();
+        }
+        SaleSplit split = SaleSplit.of(total, owed);
+        String you = Money.format(split.toAccount());
+        String toDebt = Money.format(split.toDebt());
+        return List.of(
+                Component.translatable("screen.deepcharter.processor.split_total", Money.format(total), you, toDebt)
+                        .getString(),
+                Component.translatable(
+                                "screen.deepcharter.processor.split_total_short", Money.format(total), you, toDebt)
+                        .getString(),
+                Component.translatable("screen.deepcharter.processor.split_short", you, toDebt)
+                        .getString());
+    }
+
+    /** How a work order's pay would divide, in the sell buttons' words; empty while the charter owes nothing. */
+    private Optional<String> orderSplit(WorkOrdersView.Entry entry) {
+        if (entry.done() || debt() <= 0) {
+            return Optional.empty();
+        }
+        SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
+        String you = Money.format(split.toAccount());
+        String toDebt = Money.format(split.toDebt());
+        String full = Component.translatable("screen.deepcharter.processor.split", you, toDebt)
+                .getString();
+        int room = (showingOrders() ? BUTTON_WIDTH : leftWidth) - 2 * LABEL_PAD;
+        return Optional.of(
+                CrtText.width(font, full) <= room
+                        ? full
+                        : Component.translatable("screen.deepcharter.processor.split_short", you, toDebt)
+                                .getString());
+    }
+
+    /** A sell button: its label, and under it, while the charter owes, how the sale divides. */
+    private void addSellButton(int y, String key, long total, Identifier action) {
+        Component label = Component.translatable(key);
+        List<String> forms = splitForms(total);
+        if (forms.isEmpty()) {
+            addRenderableWidget(
+                    new CrtButton(contentLeft(MARGIN), y, leftWidth, BUTTON_HEIGHT, label, button -> sell(action)));
+            return;
+        }
+        int room = leftWidth - 2 * LABEL_PAD;
+        String split = forms.stream()
+                .filter(form -> CrtText.width(font, form) <= room)
+                .findFirst()
+                .orElse(forms.getLast());
+        addRenderableWidget(new LinesButton(
+                contentLeft(MARGIN),
+                y,
+                leftWidth,
+                label,
+                List.of(label.getString(), split),
+                true,
+                button -> sell(action)));
+    }
+
+    /** The widest of each sell button's longest or shortest split wording; 0 when neither shows one. */
+    private int splitWidth(boolean longest) {
+        int widest = 0;
+        for (long total : new long[] {sales().cargo(), sales().carried()}) {
+            List<String> forms = splitForms(total);
+            if (!forms.isEmpty()) {
+                widest = Math.max(widest, CrtText.width(font, longest ? forms.getFirst() : forms.getLast()));
+            }
+        }
+        return widest == 0 ? 0 : widest + 2 * LABEL_PAD;
+    }
+
     /** The text of the account line, empty when the player is on no charter. */
     public static String accountLine() {
         return ClientCharter.view()
@@ -192,6 +316,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     protected void layout() {
         orderRows.clear();
         headingIsButton = false;
+        builtDebt = debt();
         if (withdrawing()) {
             layoutWithdrawal();
             return;
@@ -222,21 +347,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 Component.translatable("screen.deepcharter.processor.close"),
                 button -> onClose()));
         int inventoryY = closeY - GAP - BUTTON_HEIGHT;
-        addRenderableWidget(new CrtButton(
-                left,
+        addSellButton(
                 inventoryY,
-                leftWidth,
-                BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.processor.sell_inventory"),
-                button -> sell(OreProcessor.SELL_INVENTORY)));
+                "screen.deepcharter.processor.sell_inventory",
+                sales().carried(),
+                OreProcessor.SELL_INVENTORY);
         int cargoY = inventoryY - GAP - BUTTON_HEIGHT;
-        addRenderableWidget(new CrtButton(
-                left,
-                cargoY,
-                leftWidth,
-                BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.processor.sell_cargo"),
-                button -> sell(OreProcessor.SELL_CARGO)));
+        addSellButton(cargoY, "screen.deepcharter.processor.sell_cargo", sales().cargo(), OreProcessor.SELL_CARGO);
         if (brickworks) {
             layoutBrickworks(left, closeY, closeWidth);
         }
@@ -389,6 +506,11 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         if (!pricesInline) {
             leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, contentWidth(MARGIN) - 2 * GAP - heading));
         }
+        // The left column takes what the right can spare to say the sale's split in full (#2277).
+        int spare = contentWidth(MARGIN)
+                - 2 * GAP
+                - Math.max(pricesInline ? Math.max(widestPrice(), heading) : heading, rightNeed);
+        leftWidth = Math.max(leftWidth, Math.min(Math.min(splitWidth(true), BUTTON_WIDTH), spare));
     }
 
     /** The widest label the left column's buttons and order rows draw, with the room round it. */
@@ -404,7 +526,20 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             int text = Math.max(CrtText.width(font, titleLine(entry)), CrtText.width(font, progressLine(entry)));
             widest = Math.max(widest, text + 2 * LABEL_PAD);
         }
-        return widest;
+        if (debt() > 0) {
+            for (WorkOrdersView.Entry entry : listedOrders()) {
+                if (!entry.done()) {
+                    SaleSplit split = SaleSplit.of(entry.order().reward(), debt());
+                    String line = Component.translatable(
+                                    "screen.deepcharter.processor.split_short",
+                                    Money.format(split.toAccount()),
+                                    Money.format(split.toDebt()))
+                            .getString();
+                    widest = Math.max(widest, CrtText.width(font, line) + 2 * LABEL_PAD);
+                }
+            }
+        }
+        return Math.max(widest, splitWidth(false));
     }
 
     private int labelWidth(String key) {
@@ -681,7 +816,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             }
             return;
         }
-        layoutOrderPage(withdrawY - ORDER_GAP - perPage * ORDER_ROW_PITCH + ORDER_ROW_GAP, perPage);
+        layoutOrderPage(withdrawY - ORDER_GAP - perPage * orderRowPitch() + ORDER_ROW_GAP, perPage);
     }
 
     /** The order sheet: the heading, the rows of a page under it, and BACK with the pager beside it. */
@@ -712,8 +847,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /** How many order rows fit in {@code room} pixels, none when it is too short for one. */
-    private static int rowsIn(int room) {
-        return Math.max(0, (room + ORDER_ROW_GAP) / ORDER_ROW_PITCH);
+    private int rowsIn(int room) {
+        return Math.max(0, (room + ORDER_ROW_GAP) / orderRowPitch());
+    }
+
+    /** From one order row to the next: a row is taller while the charter owes, for the line that splits its pay. */
+    private int orderRowPitch() {
+        return (debt() > 0 ? OrderRowButton.TALL_HEIGHT : OrderRowButton.HEIGHT) + ORDER_ROW_GAP;
     }
 
     /**
@@ -730,13 +870,15 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             Component deliver = Component.translatable(
                     "screen.deepcharter.processor.deliver",
                     entry.order().oreName().getString().toUpperCase(Locale.ROOT));
+            Optional<String> split = orderSplit(entry);
             OrderRowButton row = new OrderRowButton(
                     contentLeft(MARGIN),
                     rowY,
                     showingOrders() ? BUTTON_WIDTH : leftWidth,
                     deliver,
-                    titleLine(entry),
-                    progressLine(entry),
+                    Stream.concat(Stream.of(titleLine(entry), progressLine(entry)), split.stream())
+                            .toList(),
+                    split.isPresent(),
                     !entry.done(),
                     button -> deliver(entry.order()));
             if (entry.order().repeatable()) {
@@ -744,7 +886,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             }
             orderRows.add(row);
             addRenderableWidget(row);
-            rowY += ORDER_ROW_PITCH;
+            rowY += orderRowPitch();
         }
         if (pages > 1) {
             // On the order sheet beside BACK; on the main sheet on the heading's row, after its text, so that the pager
@@ -873,7 +1015,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** Where {@link #moreOrdersLines} go: under the order sheet's rows, or under the heading in the right column. */
     private int moreOrdersTop() {
         return showingOrders()
-                ? sheetRowsTop() + orderRows.size() * ORDER_ROW_PITCH + GAP
+                ? sheetRowsTop() + orderRows.size() * orderRowPitch() + GAP
                 : headingRowBottom(headingTop()) + ORDER_GAP;
     }
 
@@ -935,8 +1077,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         List<String> lines = new ArrayList<>();
         lines.add(orderHeading());
         for (OrderRowButton row : orderRows) {
-            lines.add(row.title());
-            lines.add(row.progress());
+            lines.addAll(row.lines());
         }
         return lines;
     }
@@ -1020,7 +1161,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         drawTypewriter(graphics, typewriter, contentLeft(MARGIN), underHeader() + noticeHeight(), contentWidth(MARGIN));
         int top = accountTop();
         CrtDraw.glowText(graphics, font, accountLine(), contentLeft(MARGIN), top, tuning.phosphorColor());
-        if (typewriter.done()) {
+        if (greeted) {
             int y = top;
             int x = rightColumn();
             for (String price : pricesInline ? priceLines() : List.<String>of()) {

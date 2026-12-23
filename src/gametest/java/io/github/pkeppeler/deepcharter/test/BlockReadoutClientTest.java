@@ -235,16 +235,17 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
                     Blocks.STONE.getName(), Optional.of(Component.translatable("hint.deepcharter.too_hard_by_hand")));
             String longest = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
             List<Component[]> lines = new ArrayList<>();
-            lines.add(new Component[] {AccountHud.whole("Breach Outfitters", 810), AccountHud.money(810)});
+            lines.add(new Component[] {AccountHud.whole("Breach Outfitters", 810, 0), AccountHud.money(810)});
             for (long balance : new long[] {9_999_999, Long.MAX_VALUE}) {
-                lines.add(new Component[] {AccountHud.whole(longest, balance), AccountHud.money(balance)});
+                lines.add(new Component[] {AccountHud.whole(longest, balance, 0), AccountHud.money(balance)});
             }
             List<String> found = new ArrayList<>();
             for (int[] gui : guis) {
                 HudKeepClear.Rect hint = BlockReadoutHud.box(client.font, readout, gui[0], gui[1]);
                 List<HudKeepClear.Rect> covered = List.of(AccountHud.crosshair(gui[0], gui[1]));
                 for (Component[] line : lines) {
-                    HudKeepClear.Rect account = AccountHud.place(client.font, line[0], line[1], gui[0], gui[1], covered)
+                    HudKeepClear.Rect account = AccountHud.place(
+                                    client.font, line[0], line[1], Optional.empty(), gui[0], gui[1], covered)
                             .box();
                     if (account.overlaps(hint)) {
                         found.add(theme + ", " + gui[0] + " x " + gui[1] + ": the account line '" + line[0].getString()

@@ -419,7 +419,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS))),
+                    Optional.of(
+                            new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS), ProcessorView.Sales.NONE)),
                     List.of(),
                     PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -488,7 +489,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                                 List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0)),
                                 false),
                         List.of(),
-                        Optional.of(WIDEST_BRICKS))),
+                        Optional.of(WIDEST_BRICKS),
+                        ProcessorView.Sales.NONE)),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new OreProcessorScreen(view));
@@ -523,7 +525,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
-                        Optional.of(WIDEST_BRICKS))),
+                        Optional.of(WIDEST_BRICKS),
+                        ProcessorView.Sales.NONE)),
                 List.of(),
                 PodChoice.NONE);
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {

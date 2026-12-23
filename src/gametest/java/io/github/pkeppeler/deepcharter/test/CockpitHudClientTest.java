@@ -67,6 +67,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -368,7 +369,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
      * The whole line and the balance alone group the money the same way, so it does not change as the line shortens.
      */
     private static void expectTheAccountMoneyReadsTheSameInBothForms() {
-        String whole = AccountHud.whole("Scanner Player0", 12_345).getString();
+        String whole = AccountHud.whole("Scanner Player0", 12_345, 0).getString();
         String money = AccountHud.money(12_345).getString();
         if (!whole.equals("Scanner Player0  $12,345") || !money.equals("$12,345")) {
             throw new AssertionError("the account line reads 'Scanner Player0  $12,345' and '$12,345', got '" + whole
@@ -396,6 +397,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                             client.font,
                             AccountHud.text().orElseThrow(),
                             AccountHud.money(ClientCharter.view().orElseThrow().balance()),
+                            Optional.empty(),
                             width,
                             height,
                             List.of(AccountHud.crosshair(width, height)))
@@ -924,7 +926,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             Component money = Component.translatable(AccountHud.MONEY_KEY, "12,345");
             for (int[] gui : guis) {
                 HudKeepClear.Rect crosshair = AccountHud.crosshair(gui[0], gui[1]);
-                HudKeepClear.Rect box = AccountHud.place(client.font, line, money, gui[0], gui[1], List.of(crosshair))
+                HudKeepClear.Rect box = AccountHud.place(
+                                client.font, line, money, Optional.empty(), gui[0], gui[1], List.of(crosshair))
                         .box();
                 if (box.overlaps(crosshair)) {
                     found.add(gui[0] + " x " + gui[1] + ": the account line " + box + " crosses the crosshair");
@@ -1307,7 +1310,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<HudKeepClear.Rect> covered = new ArrayList<>(fixed);
         covered.add(plate.rect("plate"));
         covered.addAll(slots);
-        HudKeepClear.Rect line = AccountHud.place(font, LONGEST_ACCOUNT, LONGEST_MONEY, guiWidth, guiHeight, covered)
+        HudKeepClear.Rect line = AccountHud.place(
+                        font, LONGEST_ACCOUNT, LONGEST_MONEY, Optional.empty(), guiWidth, guiHeight, covered)
                 .box();
         List<String> problems = new ArrayList<>();
         if (line.x() != HudLook.current().accountMargin() || line.height() != font.lineHeight) {

@@ -128,12 +128,22 @@ public final class CharterSidebar {
         return ScoreHolder.forNameOnly(charter.id().value().toString());
     }
 
+    /** The fewest charters the sidebar is shown for (#2266): a score with one entry compares nothing. */
+    public static final int FEWEST_CHARTERS = 2;
+
+    private static final String DEBT_SUFFIX = "~debt";
+
+    /** Whether the row of holder {@code owner} is a charter's own, not the row under it that says what it owes. */
+    public static boolean isCharterRow(String owner) {
+        return !owner.endsWith(DEBT_SUFFIX);
+    }
+
     /**
      * The holder of the second row of a charter in debt. Vanilla orders rows of one score by holder, so it stands
      * right under the charter's own.
      */
     public static ScoreHolder debtHolder(Charter charter) {
-        return ScoreHolder.forNameOnly(charter.id().value() + "~debt");
+        return ScoreHolder.forNameOnly(charter.id().value() + DEBT_SUFFIX);
     }
 
     /**

@@ -366,24 +366,22 @@ public final class CharterData extends SavedData {
     }
 
     /**
-     * Credits a sale of {@code amount}, which must be positive: half of it, rounded up, pays the debt until the debt is
-     * clear, and the rest goes to the account.
+     * Credits a sale of {@code amount}, which must be positive, to the debt and the account as {@link SaleSplit} divides it.
      */
     public Optional<CharterRefusal> sell(CharterId id, long amount) {
         if (amount <= 0) {
             return Optional.of(CharterRefusal.INVALID_AMOUNT);
         }
-        long half = (amount + 1) / 2;
         Optional<Charter> charter = find(id);
-        if (charter.isPresent()) {
-            long toAccount = amount - Math.min(charter.get().debt(), half);
-            if (charter.get().account() > Long.MAX_VALUE - toAccount) {
-                return Optional.of(CharterRefusal.ACCOUNT_FULL);
-            }
+        if (charter.isPresent()
+                && charter.get().account()
+                        > Long.MAX_VALUE
+                                - SaleSplit.of(amount, charter.get().debt()).toAccount()) {
+            return Optional.of(CharterRefusal.ACCOUNT_FULL);
         }
         return change(id, found -> {
-            long toDebt = Math.min(found.debt(), half);
-            return found.withAccount(found.account() + amount - toDebt).withDebt(found.debt() - toDebt);
+            SaleSplit split = SaleSplit.of(amount, found.debt());
+            return found.withAccount(found.account() + split.toAccount()).withDebt(split.stillOwed());
         });
     }
 
