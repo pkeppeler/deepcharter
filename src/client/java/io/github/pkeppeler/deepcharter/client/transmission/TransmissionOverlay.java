@@ -252,7 +252,7 @@ public final class TransmissionOverlay {
         return shown.radio() == null ? look.holdTicks() : look.radioHoldTicks();
     }
 
-    /** True while a transmission is on screen. */
+    /** True while a transmission or a radio line is on screen. */
     public static boolean active() {
         return current != null;
     }

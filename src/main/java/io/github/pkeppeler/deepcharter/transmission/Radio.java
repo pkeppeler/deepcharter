@@ -109,9 +109,6 @@ public final class Radio {
         }
         LAST_DRIVEN.put(player.getUUID(), pod.getUUID());
         RadioState state = read.get();
-        if (state.over().size() == RadioLine.values().length) {
-            return;
-        }
         Vec3 motion = pod.getDeltaMovement();
         if (!state.over().contains(RadioLine.BOARD)) {
             say(player, state, RadioLine.BOARD);

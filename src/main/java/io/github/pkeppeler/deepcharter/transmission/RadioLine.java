@@ -8,7 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * What Hal Brennan says over the radio of a player's first pod (#2203), one line a moment, in the order the moments
+ * What Hal Brennan says over the pod radio to whoever is driving (#2203), one line a moment, in the order the moments
  * are met. The text is in the lang fragment under {@link #bodyKey()}, and canon in {@code docs/lore/transmissions.md}.
  * He carries voice, never an instruction.
  */

@@ -5,8 +5,11 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -29,6 +32,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,6 +52,8 @@ public class RadioClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
             aFastStartShowsTheHelloAndNoLateLine(context);
+            aFullQueueTakesNoLateLine(context);
+            aStepPopupSitsClearOfHal(context);
             aLateLineIsDroppedAndTheHelloIsNot(context);
             halSoundsForHisTransmissions(context);
         }
@@ -69,21 +75,34 @@ public class RadioClientTest implements FabricClientGameTest {
                 context,
                 "the transmission on screen",
                 client -> TransmissionOverlay.transmission().isPresent());
-        context.runOnClient(client -> TransmissionOverlay.dismiss());
-        awaitLine(context, RadioLine.BOARD);
-        context.runOnClient(client -> TransmissionOverlay.dismiss());
-        awaitLine(context, RadioLine.DRILL);
-        context.runOnClient(client -> TransmissionOverlay.dismiss());
-        context.waitTicks(5); // tick-wait: nothing may follow
-        require(
-                !context.computeOnClient(client -> TransmissionOverlay.active()),
-                "the drive line's moment was over once the drill line arrived");
+        dismissAndExpect(context, RadioLine.BOARD);
+        dismissAndExpect(context, RadioLine.DRILL);
+        dismissAndExpectNothing(context);
+    }
+
+    /** With two lines ahead of it, a late line is dropped as it arrives. */
+    private static void aFullQueueTakesNoLateLine(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            TransmissionOverlay.enqueue(transmission("t06"));
+            TransmissionOverlay.radio(RadioLine.BOARD);
+            TransmissionOverlay.radio(RadioLine.DRIVE);
+            TransmissionOverlay.radio(RadioLine.FLY);
+        });
+        ClientWait.until(
+                context,
+                "the transmission on screen",
+                client -> TransmissionOverlay.transmission().isPresent());
+        dismissAndExpect(context, RadioLine.BOARD);
+        dismissAndExpect(context, RadioLine.DRIVE);
+        dismissAndExpectNothing(context);
     }
 
     private static void aLateLineIsDroppedAndTheHelloIsNot(ClientGameTestContext context) {
         int wait = context.computeOnClient(client -> TransmissionLook.current().radioWaitTicks());
         context.setScreen(() -> new ChatScreen("", false));
         context.runOnClient(client -> {
+            TransmissionOverlay.reset();
             TransmissionOverlay.radio(RadioLine.BOARD);
             TransmissionOverlay.radio(RadioLine.FLY);
             TransmissionOverlay.radio(RadioLine.DARK_TOWN);
@@ -91,15 +110,62 @@ public class RadioClientTest implements FabricClientGameTest {
         });
         context.waitTicks(wait + 5); // tick-wait: the line's time behind an open screen is a fixed number of ticks
         context.setScreen(() -> null);
-        awaitLine(context, RadioLine.BOARD);
-        context.runOnClient(client -> TransmissionOverlay.dismiss());
+        expectNext(context, RadioLine.BOARD);
         // The lights overtook the dark town, and the climb's moment passed behind the screen.
-        awaitLine(context, RadioLine.LIGHTS_ON);
+        dismissAndExpect(context, RadioLine.LIGHTS_ON);
+        dismissAndExpectNothing(context);
+    }
+
+    /** The very next thing on screen must be {@code line}: a wait for it alone would sit out one that should not play. */
+    private static void expectNext(ClientGameTestContext context, RadioLine line) {
+        ClientWait.until(context, "something on screen", client -> TransmissionOverlay.active());
+        Optional<RadioLine> shown = context.computeOnClient(client -> TransmissionOverlay.radioShown());
+        require(shown.equals(Optional.of(line)), "expected Hal's " + line + " line next, got " + shown);
+    }
+
+    private static void dismissAndExpect(ClientGameTestContext context, RadioLine line) {
         context.runOnClient(client -> TransmissionOverlay.dismiss());
-        context.waitTicks(5); // tick-wait: it would start on the next tick
-        require(
-                !context.computeOnClient(client -> TransmissionOverlay.active()),
-                "a late line behind a screen for too long should not be played late");
+        expectNext(context, line);
+    }
+
+    private static void dismissAndExpectNothing(ClientGameTestContext context) {
+        context.runOnClient(client -> TransmissionOverlay.dismiss());
+        context.waitTicks(5); // tick-wait: a line still waiting would start on the next tick
+        require(!context.computeOnClient(client -> TransmissionOverlay.active()), "nothing should follow");
+    }
+
+    /** A step popup does not wait for a line of Hal's: it comes at once, placed clear of his panel. */
+    private static void aStepPopupSitsClearOfHal(ClientGameTestContext context) {
+        StepToast slip = context.computeOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+            StepToast made = StepToast.of(Component.literal("Sell your ore at the processor."));
+            TransmissionOverlay.radio(RadioLine.BOARD);
+            client.gui.toastManager().addToast(made);
+            return made;
+        });
+        ClientWait.until(
+                context,
+                "the popup placed beside Hal's panel",
+                client -> TransmissionOverlay.radioShown().isPresent()
+                        && slip.placement().isPresent());
+        boolean clear = context.computeOnClient(client -> {
+            HudKeepClear.Rect panel = TransmissionHud.panel(
+                            client,
+                            client.getWindow().getGuiScaledWidth(),
+                            client.getWindow().getGuiScaledHeight())
+                    .orElseThrow();
+            HudKeepClear.Rect at = slip.placement().orElseThrow();
+            return at.right() <= panel.x()
+                    || panel.right() <= at.x()
+                    || at.bottom() <= panel.y()
+                    || panel.bottom() <= at.y();
+        });
+        require(clear, "the step popup should not cover Hal's panel");
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
     }
 
     /** T08, T13 and T16 are Hal's: each comes with his radio's cue. */

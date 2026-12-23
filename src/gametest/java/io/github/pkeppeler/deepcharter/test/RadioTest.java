@@ -25,12 +25,14 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 /** Server GameTests of Hal on the pod radio (#2203): who hears which line, and that none comes twice or late. */
 public class RadioTest {
@@ -221,26 +223,32 @@ public class RadioTest {
         }
     }
 
-    /** What is over is saved, and a death does not give a line back. */
+    /** What is over is saved with the player, and a death does not give a line back. */
     @GameTest
     public void theStateIsSavedAndKeptOnDeath(GameTestHelper helper) {
         RadioState said = RadioState.NONE.said(RadioLine.DRILL);
-        Tag saved = RadioState.CODEC
-                .encodeStart(NbtOps.INSTANCE, Versioned.of(said))
-                .getOrThrow();
-        Versioned<RadioState> read =
-                RadioState.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        if (!read.equals(Versioned.of(said))) {
-            throw failure(helper, "%s was read back as %s", said, read);
-        }
         MockPlayer mock = survivor(helper, "RadioDead");
-        mock.player().setAttached(Radio.STATE, Versioned.of(said));
-        helper.getLevel().getServer().getPlayerList().respawn(mock.player(), false, Entity.RemovalReason.KILLED);
-        TestTicks.each(helper, () -> {
-            expect(helper, mock, said.over());
-            mock.leave();
-            helper.succeed();
-        });
+        ServerPlayer player = mock.player();
+        player.setAttached(Radio.STATE, Versioned.of(said));
+
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        player.saveWithoutId(output);
+        player.removeAttached(Radio.STATE);
+        player.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+        expect(helper, player, said.over());
+
+        player.kill(helper.getLevel());
+        player.connection.handleClientCommand(
+                new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        ServerPlayer respawned = player.connection.getPlayer();
+        if (respawned == player) {
+            throw failure(helper, "the player did not respawn");
+        }
+        expect(helper, respawned, said.over());
+        mock.leave();
+        helper.succeed();
     }
 
     /** A line no build has, off the wire, throws: it never becomes another line. */
@@ -269,7 +277,7 @@ public class RadioTest {
             UnreadableChecks.assertNoThrow(
                     helper,
                     "radio",
-                    java.util.Map.of(
+                    Map.of(
                             "drill", () -> PodEvents.BORED.invoker().onBored(pod),
                             "landing", () -> PodEvents.HARD_LANDED.invoker().onHardLanded(pod),
                             "lights", () -> Radio.lightsOn(mock.player())));
@@ -292,16 +300,16 @@ public class RadioTest {
         }
     }
 
-    private static RadioState state(GameTestHelper helper, MockPlayer mock) {
-        return Versioned.readable(mock.player(), Radio.STATE)
-                .orElseThrow(() -> failure(helper, "the radio state is unreadable"));
+    private static void expect(GameTestHelper helper, MockPlayer mock, Set<RadioLine> over) {
+        expect(helper, mock.player(), over);
     }
 
-    private static void expect(GameTestHelper helper, MockPlayer mock, Set<RadioLine> over) {
+    private static void expect(GameTestHelper helper, ServerPlayer player, Set<RadioLine> over) {
         RadioState expected = new RadioState(over);
-        RadioState state = state(helper, mock);
+        RadioState state = Versioned.readable(player, Radio.STATE)
+                .orElseThrow(() -> failure(helper, "the radio state is unreadable"));
         if (!state.equals(expected)) {
-            throw failure(helper, "%s: expected %s, got %s", mock.player().getScoreboardName(), expected, state);
+            throw failure(helper, "%s: expected %s, got %s", player.getScoreboardName(), expected, state);
         }
     }
 
