@@ -59,8 +59,17 @@ public class ExploredMapScenario extends EvidenceScenario {
     /** Half the side of the cube a cave is looked for in, round a place on the route. */
     private static final int CAVE_SEARCH = 40;
 
-    /** Moves the pod to a place, by the bore it clears. */
-    private record Leg(int x, int y, int z, int tier) {}
+    /** Moves the pod to a place, by the bore it clears, or with {@code jump} at once and without one. */
+    private record Leg(int x, int y, int z, int tier, boolean jump) {
+        Leg(int x, int y, int z, int tier) {
+            this(x, y, z, tier, false);
+        }
+
+        /** Back at a shaft's head: the way up shows nothing the way down did not. */
+        static Leg head(int x, int y, int z) {
+            return new Leg(x, y, z, 2, true);
+        }
+    }
 
     /** The pod on its way; the server's tick moves it. */
     private static final class Tour {
@@ -94,6 +103,9 @@ public class ExploredMapScenario extends EvidenceScenario {
             if (tier != leg.tier()) {
                 tier = leg.tier();
                 ScannerPods.fit(player.level().getServer(), player, pod, tier);
+            }
+            if (leg.jump()) {
+                pod.setPos(leg.x() + 0.5, leg.y(), leg.z() + 0.5);
             }
             Vec3 to = new Vec3(leg.x() + 0.5, leg.y(), leg.z() + 0.5).subtract(pod.position());
             if (to.length() < 0.01) {
@@ -187,22 +199,17 @@ public class ExploredMapScenario extends EvidenceScenario {
                             new Leg(X, -330, Z, 2),
                             new Leg(X, -330, Z + 28, 2),
                             new Leg(X, -330, Z, 2),
-                            new Leg(X, ground, Z, 2),
                             // The second, to the side and further back.
-                            new Leg(X + EAST, ground, Z, 2),
-                            new Leg(X + EAST, ground, Z - NORTH, 2),
+                            Leg.head(X + EAST, ground, Z - NORTH),
                             new Leg(X + EAST, -190, Z - NORTH, 2),
                             new Leg(X + EAST + 30, -190, Z - NORTH, 2),
                             new Leg(X + EAST, -190, Z - NORTH, 2),
-                            new Leg(X + EAST, ground, Z - NORTH, 2),
                             // The third, to the west.
-                            new Leg(X - WEST, ground, Z, 2),
+                            Leg.head(X - WEST, ground, Z),
                             new Leg(X - WEST, -140, Z, 2),
                             new Leg(X - WEST, -140, Z - 40, 2),
                             new Leg(X - WEST, -140, Z, 2),
-                            new Leg(X - WEST, ground, Z, 2),
-                            new Leg(X, ground, Z, 2),
-                            new Leg(X, -110, Z, 2)));
+                            Leg.head(X, -110, Z)));
             context.waitTicks(20);
             pictures(context, cave);
         } finally {
