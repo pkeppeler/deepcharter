@@ -55,7 +55,7 @@ public final class ExploredProbe {
     }
 
     public void stoodIn(BlockPos pos, long gameTime) {
-        map.remember(level.dimension(), pos, Reading.OPEN, gameTime);
+        map.remember(level.dimension(), pos, Reading.VISITED, gameTime);
     }
 
     public void sawRock(BlockPos pos, long gameTime) {

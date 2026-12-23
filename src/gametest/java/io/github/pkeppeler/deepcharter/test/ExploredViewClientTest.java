@@ -1,0 +1,191 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Client GameTest for the explored map (#2264): what M opens with each map part, that Map memory shows what was
+ * explored before it was fitted and nothing that was not, and that the crosshair is moved by a click and by Shift and
+ * the wheel.
+ */
+public class ExploredViewClientTest implements FabricClientGameTest {
+    private static final int[] SMALL_WINDOW = {640, 480};
+    /** Out of the reach of a tier 1 scan of the gold, along the plane it lies in. */
+    private static final int MOVED = 20;
+
+    private static final int CLICK_OFFSET = 30;
+
+    private static PodEntity pod(ServerPlayer player) {
+        return TestEntities.vehicle(player, PodEntity.class);
+    }
+
+    private static void fit(TestServerContext server, ComponentTrack track) {
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            ScannerPods.fit(minecraftServer, player, pod(player), track, 1);
+        });
+    }
+
+    private static ExploredViewScreen open(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the explored map open", client -> client.gui.screen() instanceof ExploredViewScreen);
+        return context.computeOnClient(client -> {
+            if (client.gui.screen() instanceof ExploredViewScreen screen) {
+                return screen;
+            }
+            throw new AssertionError("the explored map closed by itself");
+        });
+    }
+
+    private static void close(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the map closed", client -> client.gui.screen() == null);
+    }
+
+    /** What the map reads at {@code pos}, which is brought to the middle of the large view. */
+    private static String read(ClientGameTestContext context, ExploredViewScreen screen, BlockPos pos) {
+        context.runOnClient(client -> screen.look(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+        context.waitTicks(2);
+        return context.computeOnClient(client -> {
+            int[] middle = screen.middle();
+            return screen.hover(middle[0] + 0.5, middle[1] + 0.5)
+                    .map(Component::getString)
+                    .orElse("nothing");
+        });
+    }
+
+    private static void fits(ClientGameTestContext context, ExploredViewScreen screen, String what) {
+        for (int[] line : context.computeOnClient(client -> screen.lineWidths())) {
+            require(line[0] <= line[1], "%s: a line of %d px has %d".formatted(what, line[0], line[1]));
+        }
+    }
+
+    private static void withoutTheParts(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(
+                context,
+                "the scanner's own view, with no map part",
+                client -> client.gui.screen() instanceof ScannerViewScreen);
+        close(context);
+    }
+
+    private static void mapMemory(ClientGameTestContext context, TestServerContext server, BlockPos gold) {
+        BlockPos under = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = pod(player);
+            pod.setPos(pod.position().relative(pod.getDirection().getOpposite(), MOVED));
+            return gold.below(MOVED);
+        });
+        fit(server, ComponentTrack.MAP_MEMORY);
+        context.waitTicks(5);
+        ExploredViewScreen screen = open(context);
+        context.waitTicks(20);
+        String seen = read(context, screen, gold);
+        require(seen.contains("Gold Ore"), "Map memory should show the gold scanned before it was fitted: " + seen);
+        String unseen = read(context, screen, under);
+        require(unseen.equals("nothing"), "ground no scan has shown should read as nothing: " + unseen);
+        context.takeScreenshot("explored-map-memory");
+
+        int before = context.computeOnClient(client -> screen.large());
+        server.runOnServer(minecraftServer -> {
+            PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+            pod.setYRot(pod.getYRot() + 90f);
+        });
+        ClientWait.until(context, "the other side view, once the pod has turned", client -> screen.large() != before);
+        context.getInput().pressKey(InputConstants.KEY_3);
+        context.waitTicks(2);
+        require(
+                context.computeOnClient(client -> screen.large()) != 3,
+                "Map memory alone should have no view from above");
+        close(context);
+    }
+
+    private static void fromAbove(ClientGameTestContext context, TestServerContext server) {
+        fit(server, ComponentTrack.MAP_ABOVE);
+        context.waitTicks(5);
+        ExploredViewScreen screen = open(context);
+        context.getInput().pressKey(InputConstants.KEY_3);
+        context.waitTicks(2);
+        require(context.computeOnClient(client -> screen.large()) == 3, "3 should enlarge the view from above");
+        context.getInput().pressKey(InputConstants.KEY_1);
+        context.waitTicks(2);
+
+        int[] middle = context.computeOnClient(client -> screen.middle());
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        context.getInput()
+                .setCursorPos((middle[0] + CLICK_OFFSET + 0.5) * scale, (middle[1] + CLICK_OFFSET + 0.5) * scale);
+        context.waitTick();
+        BlockPos start = context.computeOnClient(client -> screen.crosshair());
+        BlockPos under = context.computeOnClient(
+                client -> screen.blockAt(middle[0] + CLICK_OFFSET + 0.5, middle[1] + CLICK_OFFSET + 0.5)
+                        .orElseThrow());
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        BlockPos clicked = context.computeOnClient(client -> screen.crosshair());
+        require(
+                clicked.equals(under) && !clicked.equals(start) && clicked.getZ() == start.getZ(),
+                "a click should move the crosshair from %s to %s, in the same cut; it is at %s"
+                        .formatted(start, under, clicked));
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        context.getInput().scroll(1);
+        context.waitTick();
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+        BlockPos cut = context.computeOnClient(client -> screen.crosshair());
+        require(
+                cut.equals(clicked.relative(Direction.SOUTH)),
+                "Shift and the wheel should move the cut one block, from %s; it is at %s".formatted(clicked, cut));
+        context.takeScreenshot("explored-map-from-above-part");
+        close(context);
+    }
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
+            TestServerContext server = singleplayer.getServer();
+            context.waitTicks(20);
+            ScannerHudTest.rideWithGoldAhead(context, server, 1);
+            BlockPos gold = server.computeOnServer(minecraftServer -> {
+                PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+                return pod.blockPosition()
+                        .above(ScannerHudTest.GOLD_UP)
+                        .relative(pod.getDirection(), ScannerHudTest.GOLD_AHEAD);
+            });
+            context.waitTicks(25);
+            withoutTheParts(context);
+            mapMemory(context, server, gold);
+            fromAbove(context, server);
+
+            context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
+            context.runOnClient(client -> client.options.guiScale().set(2));
+            try {
+                context.waitTicks(5);
+                ExploredViewScreen screen = open(context);
+                fits(context, screen, "at a 320-wide GUI");
+                close(context);
+            } finally {
+                context.getInput().resizeWindow(854, 480);
+            }
+            ScannerHudTest.leavePod(context, server);
+        }
+    }
+}

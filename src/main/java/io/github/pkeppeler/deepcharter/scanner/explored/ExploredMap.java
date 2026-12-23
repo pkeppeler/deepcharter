@@ -139,8 +139,8 @@ public final class ExploredMap {
         ExploredSection section = section(level, pos, gameTime);
         int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
         int before = section.get(index);
-        // Open space beside lava is open space: the scanner's warning stays.
-        if (reading.equals(Reading.OPEN)
+        // Space beside lava is open space: the scanner's warning stays.
+        if (reading.equals(Reading.VISITED)
                 && before != ReadingTable.UNKNOWN
                 && table.reading(before).kind() == Reading.Kind.LAVA_NEAR
                 && table.reading(before).state().isAir()) {
@@ -246,13 +246,14 @@ public final class ExploredMap {
     private void dropOldest() {
         record Old(At at, ExploredSection section, boolean space) {}
         int open = table.number(Reading.OPEN);
+        int visited = table.number(Reading.VISITED);
         List<Old> oldest = new ArrayList<>();
         levels.forEach((level, sections) -> sections.long2ObjectEntrySet().forEach(entry -> {
             if (!entry.getValue().isOpen()) {
                 oldest.add(new Old(
                         new At(level, entry.getLongKey()),
                         entry.getValue(),
-                        entry.getValue().packedHolds(open)));
+                        entry.getValue().packedHolds(open) || entry.getValue().packedHolds(visited)));
             }
         }));
         oldest.sort(Comparator.comparing(Old::space)

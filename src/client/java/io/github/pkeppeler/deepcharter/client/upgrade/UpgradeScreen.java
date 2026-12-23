@@ -505,6 +505,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 wordings.add(Component.translatable(
                         "screen.deepcharter.upgrade.locked.order_short", tier, Money.format(price)));
             }
+            case NEEDS_PART -> {
+                Component needed = TierRefusal.needed(offer.track());
+                Component why = Component.translatable(
+                        "screen.deepcharter.upgrade.locked.part", tier, Money.format(price), needed);
+                if (CrtText.width(font, why.getString()) > tierWidth - LABEL_ROOM) {
+                    tips.add(why);
+                }
+                wordings.add(why);
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.order_short", tier, Money.format(price)));
+            }
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
                 // (#1507); a row too narrow takes the short refusal, and at last the unpriced one.

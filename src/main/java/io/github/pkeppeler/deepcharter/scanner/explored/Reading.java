@@ -28,8 +28,11 @@ public record Reading(Kind kind, BlockState state) {
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
-    /** Open space: dug, stood in, or read as open. */
+    /** Open space a scan or the player's eyes have shown. */
     public static final Reading OPEN = new Reading(Kind.OPEN, AIR);
+
+    /** Open space the player or their pod has been in, or dug: their own tunnels, and their way through a cave. */
+    public static final Reading VISITED = new Reading(Kind.VISITED, AIR);
 
     static final Reading LAVA = new Reading(Kind.LAVA, AIR);
 
@@ -67,7 +70,13 @@ public record Reading(Kind kind, BlockState state) {
         GAS(5),
         FIND_GLINT(6),
         CAVE_GLINT(7),
-        FIND(8);
+        FIND(8),
+        VISITED(9);
+
+        /** Whether this is open space. */
+        public boolean isSpace() {
+            return this == OPEN || this == VISITED;
+        }
 
         private final int id;
 
@@ -114,6 +123,7 @@ public record Reading(Kind kind, BlockState state) {
         boolean glints = TUNING.glintsAtFinds(tier) || findPerk;
         return switch (kind) {
             case OPEN, ROCK, ORE -> this;
+            case VISITED -> OPEN;
             case LAVA -> TUNING.showsLava(tier) ? this : OPEN;
             case LAVA_NEAR -> TUNING.showsLava(tier) ? this : state.isAir() ? OPEN : rock(state);
             case GAS -> TUNING.showsGas(tier) ? this : rock(Blocks.STONE.defaultBlockState());

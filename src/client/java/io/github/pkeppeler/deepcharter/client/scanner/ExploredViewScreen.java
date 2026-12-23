@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,8 +31,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 
 /**
@@ -48,16 +49,28 @@ public final class ExploredViewScreen extends Screen {
     private static final int RULER_GAP = 24;
 
     private static final int[] RULER_STEPS = {5, 10, 20, 50, 100, 200, 500};
-    private static final int CROSSHAIR_ALPHA = 96;
+    private static final int CROSSHAIR_MARGIN = 10;
+    private static final int CROSSHAIR_BOX = 5;
 
     /** The room the ruler takes at the left of a side view. */
     private static final int RULER_WIDTH = 38;
+
+    /** The keys that choose a view or move the cut, which only the view from above has. */
+    private static final Set<Integer> FROM_ABOVE_KEYS = Set.of(
+            InputConstants.KEY_1,
+            InputConstants.KEY_2,
+            InputConstants.KEY_3,
+            InputConstants.KEY_L,
+            InputConstants.KEY_UP,
+            InputConstants.KEY_DOWN,
+            InputConstants.KEY_PAGEUP,
+            InputConstants.KEY_PAGEDOWN);
 
     private static final int OPENING_SCALE = 5;
 
     private final MapFeatures features;
     private final Map<MapPlane, ExploredPicture> pictures = new EnumMap<>(MapPlane.class);
-    private MapPlane large = MapPlane.WEST_EAST;
+    private MapPlane large;
     private boolean allDepths = true;
     private boolean oreFirst = true;
     private BlockPos crosshair;
@@ -75,10 +88,12 @@ public final class ExploredViewScreen extends Screen {
         }
     }
 
-    public ExploredViewScreen(BlockPos pod, MapFeatures features) {
+    public ExploredViewScreen(PodEntity ridden, MapFeatures features) {
         super(Component.translatable("screen.deepcharter.explored.title"));
         this.features = features;
+        BlockPos pod = ridden.blockPosition();
         this.crosshair = pod;
+        this.large = features.fromAbove() ? MapPlane.WEST_EAST : along(ridden);
         for (MapPlane plane : MapPlane.values()) {
             pictures.put(plane, new ExploredPicture(plane));
         }
@@ -115,7 +130,46 @@ public final class ExploredViewScreen extends Screen {
 
     /** The scale's place on the ladder, 0 the farthest. */
     public void zoomTo(int step) {
-        scale = Math.clamp(step, 0, Scale.LADDER.size() - 1);
+        scale = Math.clamp(step, farthest(), Scale.LADDER.size() - 1);
+    }
+
+    /** The farthest scale worth having: the nearest one at which the world's height fits in the large view. */
+    private int farthest() {
+        int room = panes().getFirst().height() * guiScale();
+        for (int step = Scale.LADDER.size() - 1; step > 0; step--) {
+            if (level().getHeight() * Scale.LADDER.get(step).pixelsABlock() <= room) {
+                return step;
+            }
+        }
+        return 0;
+    }
+
+    /** The place the views are cut through. */
+    // test-seam: the client test reads where a click or the wheel left it
+    public BlockPos crosshair() {
+        return crosshair;
+    }
+
+    /** The view shown large, as {@link #enlarge} counts them. */
+    // test-seam: the client test reads which side view the pod's facing chose
+    public int large() {
+        return large.ordinal() + 1;
+    }
+
+    /** The middle of the large view, in GUI pixels. */
+    // test-seam: the client test points and clicks from there
+    public int[] middle() {
+        Pane pane = panes().getFirst();
+        return new int[] {pane.left() + pane.width() / 2, pane.top() + pane.height() / 2};
+    }
+
+    /** The widths of the lines written round the large view, and the room each has. */
+    // test-seam: the client test holds each line to the smallest GUI
+    public List<int[]> lineWidths() {
+        int room = panes().getFirst().width();
+        return List.of(
+                new int[] {font.width(title(large)) + MARGIN + font.width(zoom()), room},
+                new int[] {font.width(hint()), width - 2 * MARGIN});
     }
 
     /** The cubes the client holds, their packed bytes, and the milliseconds the large view last took to draw. */
@@ -155,6 +209,11 @@ public final class ExploredViewScreen extends Screen {
 
     private Scale scale() {
         return Scale.LADDER.get(scale);
+    }
+
+    /** The side view along the way {@code pod} faces. */
+    private static MapPlane along(PodEntity pod) {
+        return pod.getDirection().getAxis() == Direction.Axis.X ? MapPlane.WEST_EAST : MapPlane.NORTH_SOUTH;
     }
 
     private double across(MapPlane plane) {
@@ -200,14 +259,15 @@ public final class ExploredViewScreen extends Screen {
         }
         graphics.text(
                 font,
-                hover(mouseX, mouseY).orElseGet(() -> Component.translatable("screen.deepcharter.explored.hint")),
+                hover(mouseX, mouseY).orElseGet(this::hint),
                 MARGIN,
                 height - MARGIN - LINE + 3,
                 look.rulerLabelColor());
     }
 
     /** The block under the pointer as it was last seen: its name, its depth and how far it is from the pod. */
-    private Optional<Component> hover(double mouseX, double mouseY) {
+    // test-seam: the client test reads the line without reading pixels
+    public Optional<Component> hover(double mouseX, double mouseY) {
         Optional<Pane> pane = paneAt(mouseX, mouseY);
         Optional<BlockPos> at = blockAt(mouseX, mouseY);
         if (pane.isEmpty() || at.isEmpty() || minecraft.player == null) {
@@ -226,7 +286,7 @@ public final class ExploredViewScreen extends Screen {
 
     private static Component name(Reading reading) {
         return switch (reading.kind()) {
-            case OPEN -> Component.translatable("screen.deepcharter.scanner_view.open");
+            case OPEN, VISITED -> Component.translatable("screen.deepcharter.scanner_view.open");
             case LAVA -> Component.translatable("screen.deepcharter.scanner_view.lava");
             case LAVA_NEAR -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
             case GAS -> Component.translatable("screen.deepcharter.scanner_view.gas");
@@ -234,6 +294,11 @@ public final class ExploredViewScreen extends Screen {
             case CAVE_GLINT -> Component.translatable("screen.deepcharter.scanner_view.cave_glint");
             case ROCK, ORE, FIND -> reading.state().getBlock().getName();
         };
+    }
+
+    private Component hint() {
+        return Component.translatable(
+                features.fromAbove() ? "screen.deepcharter.explored.hint" : "screen.deepcharter.explored.hint_memory");
     }
 
     private Component zoom() {
@@ -291,6 +356,9 @@ public final class ExploredViewScreen extends Screen {
                 pane.width(),
                 pane.height());
         List<ScreenRectangle> taken = plane.isUpright() ? zones(graphics, pane, look) : new ArrayList<>();
+        int boxX = screenX(pane, plane.across(crosshair) + 0.5) - CROSSHAIR_BOX;
+        int boxY = screenY(pane, plane.down(crosshair) + 0.5) - CROSSHAIR_BOX;
+        taken.add(new ScreenRectangle(boxX, boxY, 2 * CROSSHAIR_BOX + 1, 2 * CROSSHAIR_BOX + 1));
         labels(graphics, pane, picture, taken, look);
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && client.player.getVehicle() instanceof PodEntity pod) {
@@ -299,11 +367,9 @@ public final class ExploredViewScreen extends Screen {
             int half = scale().blocks() > 1 ? 1 : 2;
             graphics.fill(px - half, py - half, px + half + 1, py + half + 1, look.podColor());
         }
-        int cx = screenX(pane, plane.across(crosshair) + 0.5);
-        int cy = screenY(pane, plane.down(crosshair) + 0.5);
-        int line = ARGB.color(CROSSHAIR_ALPHA, look.finds().vaultMarkColor()); // colour-ok: a theme colour, thinned
-        graphics.fill(cx, pane.top(), cx + 1, pane.top() + pane.height(), line);
-        graphics.fill(pane.left(), cy, pane.left() + pane.width(), cy + 1, line);
+        if (features.fromAbove()) {
+            crosshair(graphics, pane, look);
+        }
         if (plane.isUpright()) {
             ruler(graphics, pane, look);
         }
@@ -330,7 +396,7 @@ public final class ExploredViewScreen extends Screen {
                 graphics.fill(pane.left(), py, pane.left() + pane.width(), py + 1, look.outOfRangeLineColor());
                 Component name = Component.translatable(zone.get().id().toLanguageKey("biome"));
                 if (py >= free && pane.width() > font.width(name) + RULER_WIDTH) {
-                    int left = pane.left() + pane.width() - font.width(name) - 2;
+                    int left = pane.left() + pane.width() - font.width(name) - CROSSHAIR_MARGIN - 2;
                     label(graphics, name, left, py + 2, look);
                     taken.add(new ScreenRectangle(left - 1, py + 1, font.width(name) + 2, LINE));
                     free = py + LINE;
@@ -339,6 +405,23 @@ public final class ExploredViewScreen extends Screen {
             before = zone;
         }
         return taken;
+    }
+
+    /**
+     * The crosshair: a mark in each margin and an open box round the place. No line crosses the map, as the place is
+     * most often the pod's own shaft, which a line down it would hide.
+     */
+    private void crosshair(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+        int cx = screenX(pane, pane.plane().across(crosshair) + 0.5);
+        int cy = screenY(pane, pane.plane().down(crosshair) + 0.5);
+        int right = pane.left() + pane.width();
+        int bottom = pane.top() + pane.height();
+        int colour = look.finds().vaultMarkColor();
+        graphics.fill(cx, pane.top(), cx + 1, pane.top() + CROSSHAIR_MARGIN, colour);
+        graphics.fill(cx, bottom - CROSSHAIR_MARGIN, cx + 1, bottom, colour);
+        graphics.fill(pane.left(), cy, pane.left() + CROSSHAIR_MARGIN, cy + 1, colour);
+        graphics.fill(right - CROSSHAIR_MARGIN, cy, right, cy + 1, colour);
+        graphics.outline(cx - CROSSHAIR_BOX, cy - CROSSHAIR_BOX, 2 * CROSSHAIR_BOX + 1, 2 * CROSSHAIR_BOX + 1, colour);
     }
 
     /** The outlines' distances, the largest outline's first; one that would lie on another line is left out. */
@@ -418,6 +501,9 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!features.fromAbove()) {
+            return true;
+        }
         Optional<MapPlane> on = paneAt(event.x(), event.y()).map(Pane::plane);
         blockAt(event.x(), event.y()).ifPresent(at -> crosshair = at);
         // A small view that is clicked becomes the large one, at the place clicked.
@@ -444,7 +530,7 @@ public final class ExploredViewScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int steps = (int) Math.signum(scrollY != 0 ? scrollY : scrollX);
-        if (minecraft.hasShiftDown()) {
+        if (minecraft.hasShiftDown() && features.fromAbove()) {
             MapPlane plane = paneAt(mouseX, mouseY).map(Pane::plane).orElse(large);
             crosshair = plane.pos(plane.across(crosshair), plane.down(crosshair), plane.depth(crosshair) + steps);
         } else {
@@ -455,6 +541,9 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (!features.fromAbove() && FROM_ABOVE_KEYS.contains(event.key())) {
+            return true;
+        }
         switch (event.key()) {
             case InputConstants.KEY_1 -> enlarge(1);
             case InputConstants.KEY_2 -> enlarge(2);
@@ -509,8 +598,14 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public void tick() {
-        if (minecraft.player == null || !(minecraft.player.getVehicle() instanceof PodEntity)) {
+        if (minecraft.player == null || !(minecraft.player.getVehicle() instanceof PodEntity pod)) {
             onClose();
+            return;
+        }
+        if (!features.fromAbove()) {
+            // Map memory alone: one side view, which turns with the pod and is cut where the pod is.
+            large = along(pod);
+            crosshair = pod.blockPosition();
         }
     }
 

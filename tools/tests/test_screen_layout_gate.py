@@ -27,8 +27,8 @@ ALLOWED = {
     "TerminalScreen": "the generic screen TerminalScreens.create builds; the offline case of every terminal type covers it",
     "ScannerViewScreen": "draws only a ridden pod's scan, which the layout test has none of; ScannerViewClientTest opens it on"
     " one and holds its lines to the 320-wide GUI",
-    "ExploredViewScreen": "closes without a ridden pod, which the layout test has none of; a plain first version (#2264)"
-    " that no player can open yet, and its own client test comes with its final controls in the same PR",
+    "ExploredViewScreen": "closes without a ridden pod, which the layout test has none of; ExploredViewClientTest opens it on"
+    " one and holds its lines to the 320-wide GUI",
 }
 
 # Vanilla's screens that a screen of ours opens with `setScreen(new X`: not ours to lay out, and not in client sources, so the allow-list

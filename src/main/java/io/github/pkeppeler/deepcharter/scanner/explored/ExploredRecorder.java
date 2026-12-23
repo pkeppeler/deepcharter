@@ -161,8 +161,9 @@ final class ExploredRecorder {
     }
 
     /**
-     * Remembers {@code pos} as open space, or the lava it is. A solid block a body overlaps (a slab) is left out, and
-     * so is the open air over the ground, unless the player remembers a block there that is now gone.
+     * Remembers {@code pos} as space the player has been in, or the lava it is. A solid block a body
+     * overlaps (a slab) is left out, and so is the open air over the ground, unless the player remembers a block there
+     * that is now gone.
      */
     private static void stoodIn(ExploredMap map, LoadedChunks blocks, BlockPos pos, long now) {
         BlockState state = blocks.getBlockState(pos);
@@ -171,7 +172,7 @@ final class ExploredRecorder {
             map.remember(level, pos, Reading.LAVA, now);
         } else if (Reading.isOpen(state)
                 && (!blocks.isSky(pos) || map.at(level, pos).isPresent())) {
-            map.remember(level, pos, Reading.OPEN, now);
+            map.remember(level, pos, Reading.VISITED, now);
         }
     }
 

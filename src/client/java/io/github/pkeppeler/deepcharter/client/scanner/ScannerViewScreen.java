@@ -438,7 +438,7 @@ public final class ScannerViewScreen extends Screen {
         if (client.player != null
                 && client.player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).memory()) {
-            client.gui.setScreen(new ExploredViewScreen(pod.blockPosition(), MapFeatures.of(pod)));
+            client.gui.setScreen(new ExploredViewScreen(pod, MapFeatures.of(pod)));
         } else if (ScannerHud.slice() != null) {
             client.gui.setScreen(new ScannerViewScreen());
         }

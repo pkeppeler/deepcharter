@@ -46,11 +46,12 @@ final class ClientExplored {
     private ClientExplored() {}
 
     /**
-     * For the 256 block columns of a chunk, how many blocks of each are open, how many are known, and how high the
+     * For the 256 block columns of a chunk, how many blocks of each are open, how many of those the player has been
+     * in, how many are known, and how high the
      * highest open one lies ({@link #NO_TOP} for none). A top that is filled in again stays until the next session.
      */
     @SuppressWarnings("ArrayRecordComponent") // never compared, and counted in place
-    record Column(int[] open, int[] known, int[] tops) {}
+    record Column(int[] open, int[] visited, int[] known, int[] tops) {}
 
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(ExploredCubesPayload.TYPE, (payload, context) -> receive(payload));
@@ -94,13 +95,16 @@ final class ClientExplored {
         Column column = COLUMNS.computeIfAbsent(ChunkPos.pack(SectionPos.x(section), SectionPos.z(section)), any -> {
             int[] tops = new int[256];
             Arrays.fill(tops, NO_TOP);
-            return new Column(new int[256], new int[256], tops);
+            return new Column(new int[256], new int[256], new int[256], tops);
         });
         int bottom = SectionPos.y(section) << 4;
         for (int i = 0; i < cells.length; i++) {
             if (cells[i] != 0) {
                 column.known()[i & 255] += by;
-                if (reading(cells[i]).kind() == Kind.OPEN) {
+                if (reading(cells[i]).kind() == Kind.VISITED) {
+                    column.visited()[i & 255] += by;
+                }
+                if (reading(cells[i]).kind().isSpace()) {
                     column.open()[i & 255] += by;
                     column.tops()[i & 255] = Math.max(column.tops()[i & 255], bottom + (i >> 8));
                 }
@@ -162,7 +166,7 @@ final class ClientExplored {
     /** The scanner's own cell for {@code reading}, which says how it is drawn. */
     static Cell cell(Reading reading) {
         return switch (reading.kind()) {
-            case OPEN -> Cell.AIR;
+            case OPEN, VISITED -> Cell.AIR;
             case ROCK -> Cell.ROCK;
             case ORE -> new Cell.Ore(reading.state().getBlock());
             case LAVA -> Cell.LAVA;

@@ -384,6 +384,35 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
+    /** Map memory (#2264) is bought in layer 1: in at most this many runs of a stock Mole there. */
+    private static final int MAP_MEMORY_RUNS = 3;
+
+    /**
+     * The view from above and the outlines are bought in layer 2: each in at most this many runs of a Mole with tier 2
+     * parts.
+     */
+    private static final int MAP_PART_RUNS = 3;
+
+    @GameTest
+    public void theMapPartsAreBoughtInTheFirstTwoLayers(GameTestHelper helper) {
+        Run first = stockRunInLayerOne();
+        Run second = upgradedRunInLayerTwo();
+        int memory = first.toAfford(UpgradeTuning.DEFAULT.price(ComponentTrack.MAP_MEMORY, 1));
+        int above = second.toAfford(UpgradeTuning.DEFAULT.price(ComponentTrack.MAP_ABOVE, 1));
+        int outlines = second.toAfford(UpgradeTuning.DEFAULT.price(ComponentTrack.MAP_OUTLINES, 1));
+        LOGGER.info(
+                "[economy] map memory: {} stock layer 1 runs of ${}; from above: {} and outlines: {} layer 2 runs of ${}",
+                memory,
+                Math.round(first.net()),
+                above,
+                outlines,
+                Math.round(second.net()));
+        if (memory > MAP_MEMORY_RUNS || above > MAP_PART_RUNS || outlines > MAP_PART_RUNS) {
+            throw failure(helper, "the map parts take %d, %d and %d runs", memory, above, outlines);
+        }
+        helper.succeed();
+    }
+
     /** The suit tracks' tiers 1 and 2 are bought in at most this many layer 2 runs of a Mole with tier 2 parts, as the runs that fund them. */
     private static final int SUIT_TIER_ONE_RUNS = 2;
 

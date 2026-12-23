@@ -42,6 +42,7 @@
   "screen.deepcharter.explored.above_level": "FROM ABOVE · level at %s M",
   "screen.deepcharter.explored.front": "%s M FRONT",
   "screen.deepcharter.explored.back": "%s M BACK",
+  "screen.deepcharter.explored.hint_memory": "Drag pans · Scroll zooms · C pod · turn her for the other side",
   "screen.deepcharter.explored.hover": "%s · %s M · %s M from the pod",
   "screen.deepcharter.explored.zoom_in": "%s PX a block",
   "screen.deepcharter.explored.zoom_out": "%s blocks a PX",

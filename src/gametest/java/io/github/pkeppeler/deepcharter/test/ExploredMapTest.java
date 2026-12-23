@@ -275,7 +275,7 @@ public class ExploredMapTest {
             expect(helper, map.at(pos).equals(back.at(pos)), "%s was %s, reads %s", pos, map.at(pos), back.at(pos));
         }
         expectKind(helper, back, ore, Kind.ORE, "the saved ore");
-        expectKind(helper, back, stood, Kind.OPEN, "the place stood in after the first save");
+        expectKind(helper, back, stood, Kind.VISITED, "the place stood in after the first save");
         helper.succeed();
     }
 
@@ -301,7 +301,8 @@ public class ExploredMapTest {
                 Kind.GAS, 5,
                 Kind.FIND_GLINT, 6,
                 Kind.CAVE_GLINT, 7,
-                Kind.FIND, 8);
+                Kind.FIND, 8,
+                Kind.VISITED, 9);
         for (Kind kind : Kind.values()) {
             expect(
                     helper,
@@ -363,8 +364,9 @@ public class ExploredMapTest {
         expect(helper, player.startRiding(pod), "the player should board");
         helper.startSequence()
                 .thenWaitUntil(() -> remembers(helper, id, oreAt, Kind.ORE))
+                // The pod settles on its treads first; each tick's place is recorded as the tick ends.
+                .thenWaitUntil(() -> remembers(helper, id, pod.blockPosition(), Kind.VISITED))
                 .thenExecute(() -> {
-                    remembers(helper, id, pod.blockPosition(), Kind.OPEN);
                     expect(
                             helper,
                             map(helper, ghost.player().getUUID()).sections() == 0,

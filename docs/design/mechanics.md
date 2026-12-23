@@ -4176,3 +4176,23 @@ A count that began late carries a mark, and the foot of the board says that earl
 **Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
 
 **Open.** Where the door line points once #2204 lands.
+
+## The explored map and its parts (#2264, A)
+
+**Problem.** The full scanner view showed only the scan round the pod now. A player 150 m down could not see their own shaft, the ore they had passed, or the way home.
+
+**The ladder** (prices are the user's first guesses, in `UpgradeTuning`).
+1. **By hand.** The full view as it was: one scan, forgotten as the pod moves.
+2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
+3. **Map from above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
+4. **Map outlines, $1,000, over the map from above.** Explored space up to 32 m off a side view's cut, with its distance.
+
+Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
+
+**What counts as explored.** What the scanner showed, where the player or their pod has been, what they dug, and lit surfaces in their line of sight. Never a guess: unexplored ground is black, and zones deeper than the player has explored are not named. The storage is in [ADR 0219](../adr/0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
+
+**Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
+
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 64 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
+
+**Open.** Whether ore or open space is drawn on top where they overlap in a cut. The view has both behind one switch.

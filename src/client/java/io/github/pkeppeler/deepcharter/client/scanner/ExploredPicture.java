@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
-import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -42,11 +41,17 @@ final class ExploredPicture {
     /** Open blocks in a column that make it as bright as it gets: a shaft through two layers. */
     private static final double BRIGHTEST = 400;
 
+    /** Over any column's count of blocks: marks one the player has been in. */
+    private static final int VISITED = 1 << 16;
+
     /** The fewest outlined cells that are drawn: less is a glimpse, not a place. */
     private static final int MIN_CELLS = 12;
 
     /** How much of the label colour lies over open space, of 255. */
     private static final int SPACE_LIFT = 56;
+
+    /** Half the height of a label, in screen pixels at the largest GUI scale played. */
+    private static final int LABEL_HALF_HEIGHT = 16;
 
     private static final int NOTHING = 0;
     private static final int ROCK = 1;
@@ -189,7 +194,8 @@ final class ExploredPicture {
     }
 
     /**
-     * From above, all depths: a column is brighter the more of it is open, and coloured by how deep its first
+     * From above, all depths: a column the player has been in is bright, a cave beside it dim, and both
+     * are coloured by how deep its first
      * open block lies: from the top of what is explored, gold, by green to blue at the bottom.
      */
     private static void columns(NativeImage image, Shot shot) {
@@ -210,7 +216,8 @@ final class ExploredPicture {
                 }
                 int px = (int) Math.floor((x0 + (i & 15) - left) * scale);
                 int py = (int) Math.floor((z0 + (i >> 4) - upper) * scale);
-                int value = 1 + entry.getValue().open()[i];
+                int been = entry.getValue().visited()[i];
+                int value = been > 0 ? VISITED + been : 1 + entry.getValue().open()[i];
                 int top = entry.getValue().tops()[i];
                 if (top != ClientExplored.NO_TOP) {
                     span[0] = Math.min(span[0], top);
@@ -235,9 +242,10 @@ final class ExploredPicture {
                 .getOrDefault(OreType.COBALTIUM, shot.look().rulerLabelColor());
         for (int i = 0; i < open.length; i++) {
             if (open[i] > 0) {
-                // 1 is ground seen with nothing open under it. A shaft must stand out from the caves it passes, and a
-                // tunnel still show: the root of the count does both.
-                int alpha = open[i] == 1 ? 20 : (int) Math.min(255, 40 + 215 * Math.sqrt(open[i] / BRIGHTEST));
+                // 1 is ground seen with nothing open under it. Where the player has been is drawn over any cave, and a
+                // shaft brighter than a tunnel; a cave stays dim however deep it is.
+                double share = Math.min(1, Math.sqrt((open[i] > VISITED ? open[i] - VISITED : open[i]) / BRIGHTEST));
+                int alpha = open[i] == 1 ? 20 : (int) (open[i] > VISITED ? 170 + 85 * share : 40 + 70 * share);
                 float deep = open[i] == 1 ? 1 : (float) (span[1] - tops[i]) / Math.max(1, span[1] - span[0]);
                 int colour =
                         deep < 0.5f ? ARGB.srgbLerp(2 * deep, gold, green) : ARGB.srgbLerp(2 * deep - 1, green, blue);
@@ -305,7 +313,7 @@ final class ExploredPicture {
     /** Which of the blocks in line is drawn. {@code oreFirst} false puts open space over ore. */
     private static int rank(Reading reading, boolean oreFirst) {
         return switch (reading.kind()) {
-            case OPEN -> oreFirst ? SPACE : ORE + 1;
+            case OPEN, VISITED -> oreFirst ? SPACE : ORE + 1;
             case ROCK, LAVA_NEAR -> ROCK;
             case ORE, LAVA, GAS, FIND_GLINT, CAVE_GLINT, FIND -> ORE;
         };
@@ -422,7 +430,7 @@ final class ExploredPicture {
             int number = reading[at];
             Reading of = ClientExplored.reading(number);
             int[] drawn;
-            if (of.kind() == Kind.OPEN) {
+            if (of.kind().isSpace()) {
                 drawn = cells.computeIfAbsent(size, any -> {
                     int[] air = new int[size * size];
                     Arrays.fill(air, space(shot.look()));
@@ -474,49 +482,85 @@ final class ExploredPicture {
                 }
                 int head = 0;
                 int tail = 0;
-                int nearest = start;
                 queue[tail++] = start;
                 seen[start] = true;
                 while (head < tail) {
                     int at = queue[head++];
-                    if (Math.abs(outline[at]) < Math.abs(outline[nearest])) {
-                        nearest = at;
-                    }
                     for (int[] side : sides) {
-                        int column = at % columns + side[0];
-                        int row = at / columns + side[1];
-                        if (column < 0 || column >= columns || row < 0 || row >= rows) {
-                            continue;
-                        }
-                        int next = row * columns + column;
-                        if (!seen[next] && outlined(next) && goesOn(at, side[0], side[1])) {
+                        int next = beside(at, side[0], side[1]);
+                        if (next >= 0
+                                && !seen[next]
+                                && outlined(next)
+                                && Integer.signum(outline[next]) == Integer.signum(outline[at])) {
                             seen[next] = true;
                             queue[tail++] = next;
                         }
                     }
                 }
-                if (tail < MIN_CELLS) {
+                int shown = 0;
+                for (int cell = 0; cell < tail; cell++) {
+                    shown += inPicture(queue[cell]) ? 1 : 0;
+                }
+                if (shown < MIN_CELLS) {
                     continue;
                 }
                 for (int cell = 0; cell < tail; cell++) {
                     outline(image, queue[cell], sides, line);
                 }
-                // Beside the middle cell of the space, not its nearest: a shaft's is often off at one end.
-                int at = queue[tail / 2];
-                found.add(new Label(
-                        xOff + at % columns * size + size,
-                        yOff + at / columns * size + size / 2,
-                        Math.abs(outline[nearest]),
-                        shot.plane().isFront(outline[nearest]),
-                        tail));
+                found.add(label(queue, tail, shown));
             }
             // The largest first: the screen drops a label that would lie on one before it.
             found.sort(Comparator.comparingInt(Label::cells).reversed());
             labels = List.copyOf(found);
         }
 
+        /** The cell ({@code dx}, {@code dy}) from {@code at}, or -1 past the grid. */
+        private int beside(int at, int dx, int dy) {
+            int column = at % columns + dx;
+            int row = at / columns + dy;
+            return column < 0 || column >= columns || row < 0 || row >= rows ? -1 : row * columns + column;
+        }
+
+        private boolean inPicture(int at) {
+            int x = xOff + at % columns * size;
+            int y = yOff + at / columns * size;
+            return x >= 0 && x < shot.width() && y >= 0 && y < shot.height();
+        }
+
+        /**
+         * One label for the space of the first {@code count} cells of {@code cells}: right of it, at the row in the
+         * middle of what shows, past every cell that a line of text there would lie on, with the distance of the
+         * part it stands beside.
+         */
+        private Label label(int[] cells, int count, int shown) {
+            int top = shot.height();
+            int bottom = 0;
+            for (int i = 0; i < count; i++) {
+                if (inPicture(cells[i])) {
+                    int y = yOff + cells[i] / columns * size;
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y);
+                }
+            }
+            int middle = (top + bottom) / 2;
+            int right = 0;
+            int beside = cells[0];
+            for (int i = 0; i < count; i++) {
+                int y = yOff + cells[i] / columns * size;
+                int x = xOff + cells[i] % columns * size + size;
+                if (inPicture(cells[i]) && Math.abs(y - middle) <= LABEL_HALF_HEIGHT && x > right) {
+                    right = x;
+                    beside = cells[i];
+                }
+            }
+            return new Label(
+                    right, middle, Math.abs(outline[beside]), shot.plane().isFront(outline[beside]), shown);
+        }
+
         private void outline(NativeImage image, int at, int[][] sides, int line) {
-            int alpha = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
+            // On rock a faint line is lost in the texture, so there it is nearly solid whatever its distance.
+            int far = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
+            int alpha = rank[at] == ROCK ? Math.max(far, 210) : far;
             int colour = shot.look().rulerLabelColor();
             fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
             for (int[] side : sides) {

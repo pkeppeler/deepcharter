@@ -174,6 +174,12 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks, double tradeInSha
         // takes a real share of the tank; tier 2, the chime, takes the standard ladder's next price. Both fit a Mole
         // (cap 2).
         tracks.put(ComponentTrack.RETURN_GAUGE, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 500L, 1250L)));
+        // Invented (#2264, the user's prices of 2026-12-23, first guesses): the map parts have no stock part, one tier
+        // each, 1 for "fitted"; what each shows is in MapFeatures. Map memory is a layer 1 buy, and the two over it are
+        // layer 2 ones (EconomyAffordabilityTest).
+        tracks.put(ComponentTrack.MAP_MEMORY, new Tiers(List.of(0f, 1f), List.of(0L, 250L)));
+        tracks.put(ComponentTrack.MAP_ABOVE, new Tiers(List.of(0f, 1f), List.of(0L, 750L)));
+        tracks.put(ComponentTrack.MAP_OUTLINES, new Tiers(List.of(0f, 1f), List.of(0L, 1000L)));
         return tracks;
     }
 }

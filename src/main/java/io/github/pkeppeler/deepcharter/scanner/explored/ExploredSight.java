@@ -9,15 +9,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * What one player sees with their own eyes: the surfaces of the open space round them. A few rays leave the eyes each
  * tick, spread over the whole sphere, and each stops at the first block it cannot see past, so nothing behind a wall is
- * ever read into the map. Within {@value #NEAR} blocks the player makes out their surroundings in the dark;
- * further off a surface counts when the open block before it has light.
+ * ever read into the map. Dark is not seen: a surface counts when the open block before it has light.
  */
 final class ExploredSight {
     /** How far a surface is made out, in blocks. */
     private static final int RANGE = 48;
-
-    /** How far off the dark hides nothing, so that a cave walked on foot is more than a trail. */
-    private static final int NEAR = 8;
 
     private static final int RAYS_A_TICK = 64;
 
@@ -62,8 +58,7 @@ final class ExploredSight {
         double y = toFace(eyes.y, way.y) * between.y;
         double z = toFace(eyes.z, way.z) * between.z;
         boolean lit = lit(blocks, pos);
-        double far;
-        while ((far = Math.min(x, Math.min(y, z))) < RANGE) {
+        while (Math.min(x, Math.min(y, z)) < RANGE) {
             if (x <= y && x <= z) {
                 pos.move((int) Math.signum(way.x), 0, 0);
                 x += between.x;
@@ -80,7 +75,7 @@ final class ExploredSight {
             BlockState state = blocks.getBlockState(pos);
             Reading seen = Reading.byEye(state);
             if (seen.kind() != Kind.OPEN) {
-                if (lit || far <= NEAR) {
+                if (lit) {
                     map.see(blocks.level().dimension(), pos, seen, gameTime);
                 }
                 if (state.canOcclude() || seen.kind() == Kind.LAVA) {
@@ -94,7 +89,7 @@ final class ExploredSight {
                 return;
             }
             lit = lit(blocks, pos);
-            if ((lit || far <= NEAR) && !sky) {
+            if (lit && !sky) {
                 map.see(blocks.level().dimension(), pos, seen, gameTime);
             }
         }

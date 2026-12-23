@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -69,6 +68,7 @@ public class ExploredMapScenario extends EvidenceScenario {
     private static final int LAVA_ROWS = 160;
     private static final int SHORT_OF_LAVA = 6;
     private static final int WALK_SEARCH = 20_000;
+    private static final int LAMP_EVERY = 6;
     private static final int WALK_REACH = 30;
     private static final int PAN_FRAMES = 90;
     /** Half the side of the cube a cave is looked for in, round a place on the route. */
@@ -164,7 +164,6 @@ public class ExploredMapScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
-        System.setProperty(MapFeatures.TRIAL_PROPERTY, "true");
         ServerTickEvents.END_SERVER_TICK.register(server -> touring.get().ifPresent(Tour::tick));
         try (TestSingleplayerContext singleplayer = context.worldBuilder()
                 .setUseConsistentSettings(false)
@@ -241,7 +240,6 @@ public class ExploredMapScenario extends EvidenceScenario {
             pictures(context, cave, lava);
         } finally {
             touring.set(Optional.empty());
-            System.clearProperty(MapFeatures.TRIAL_PROPERTY);
         }
     }
 
@@ -253,7 +251,13 @@ public class ExploredMapScenario extends EvidenceScenario {
         pod.setNoGravity(true);
         level.addFreshEntity(pod); // arrived-ok: the caller waited for the player to arrive
         ScannerPods.fit(level.getServer(), player, pod, 1);
-        ScannerPods.fit(level.getServer(), player, pod, ComponentTrack.LIGHTS, 1);
+        for (ComponentTrack track : List.of(
+                ComponentTrack.LIGHTS,
+                ComponentTrack.MAP_MEMORY,
+                ComponentTrack.MAP_ABOVE,
+                ComponentTrack.MAP_OUTLINES)) {
+            ScannerPods.fit(level.getServer(), player, pod, track, 1);
+        }
         if (!player.startRiding(pod)) {
             throw new AssertionError("the player could not mount the pod");
         }
@@ -357,12 +361,15 @@ public class ExploredMapScenario extends EvidenceScenario {
             return ridden;
         });
         for (BlockPos at : path) {
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> server.getPlayerList()
-                            .getPlayers()
-                            .getFirst()
-                            .teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
+            boolean light = path.indexOf(at) % LAMP_EVERY == 0;
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                if (light) {
+                    // The light of a lamp put down: what is dark stays off the map.
+                    player.level().setBlock(at, Blocks.LIGHT.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            });
             context.waitTicks(2);
         }
         ClientWait.arrived(context, singleplayer.getServer());
