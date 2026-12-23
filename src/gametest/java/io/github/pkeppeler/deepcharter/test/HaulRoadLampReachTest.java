@@ -12,7 +12,9 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -42,11 +44,18 @@ public class HaulRoadLampReachTest {
         BlockPos beside = head.south(HaulRoadTuning.DEFAULT.lampsAside() + 4);
         BlockPos past =
                 new BlockPos(lamps.get(1).getX() + HaulRoadTuning.DEFAULT.lampsBehind() + 2, head.getY(), head.getZ());
-        TestCleanups.onFinish(helper, () -> lamps.forEach(lamp -> show(level, lamp, false)));
         MockPlayer walker = MockPlayers.join(helper, "lamp-walker");
+        // The lamps go back as they were found, and the walker stops lighting first: the tick that ends the test still
+        // lights for a player who is not a spectator.
+        Map<BlockPos, Boolean> found = new HashMap<>();
+        TestCleanups.onFinish(helper, () -> {
+            walker.player().setGameMode(GameType.SPECTATOR);
+            found.forEach((lamp, on) -> show(level, lamp, on));
+        });
         int[] step = {-1};
         long[] since = {0};
         FarChunks.awaitAllEntityTicking(helper, level, lamps, () -> {
+            lamps.forEach(lamp -> found.put(lamp, lit(level, lamp)));
             lamps.forEach(lamp -> show(level, lamp, false));
             expect(
                     helper,
