@@ -2,12 +2,16 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
+import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -23,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -72,6 +77,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             BlockPos ground = WreckMarkerScene.platform(context, singleplayer);
             context.runOnClient(
                     client -> require(WreckMarkerHud.target(client).isEmpty(), "a Mole that works is not marked"));
+            context.runOnClient(client -> require(WreckMarkerHud.waypoints().isEmpty(), "nothing to list yet"));
+            theKeyOpensTheListWithNoScan(context, "on foot with nothing to list");
             WreckMarkerScene.wreck(singleplayer, ground, ACROSS, DOWN);
             ClientWait.until(
                     context,
@@ -129,7 +136,10 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             });
             context.takeScreenshot("wreck-marker-crosshair");
 
+            theListHidesAndShowsIt(context, singleplayer, ground);
+
             seatInAPod(context, singleplayer);
+            theKeyOpensTheListWithNoScan(context, "in a pod without a scan");
             context.runOnClient(client -> require(CockpitHud.seated(client).isPresent(), "the cockpit is up"));
             for (float yaw : new float[] {SOUTH, WEST, NORTH, EAST}) {
                 for (float pitch : new float[] {-60f, 0f, 30f, AT_WRECK, 89f}) {
@@ -252,6 +262,62 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         }
         level.setBlockAndUpdate(floor.below(), Blocks.STONE.defaultBlockState());
+    }
+
+    /** M on foot opens the list; its switch hides the line and the cross, and shows them again. */
+    private static void theListHidesAndShowsIt(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
+        look(context, singleplayer, ground, NORTH, 0f);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.waitTicks(5);
+        context.runOnClient(client -> {
+            WaypointsScreen screen = ClientSession.screen(client, WaypointsScreen.class);
+            Waypoint entry = WreckMarkerHud.waypoints().getFirst();
+            require(entry.shown() && entry.followed() && !entry.canRemove() && !entry.canRename(), "the wreck's row");
+            // The widest the row is ever asked to hold.
+            Component widest = Component.translatable("hud.deepcharter.marker.down", 2000, 2000);
+            require(
+                    WaypointsScreen.rowFit(client.font, entry.name(), widest, screen.contentWidthOn(NARROW_WIDTH))
+                                    .over()
+                            <= 0,
+                    "the row fits a " + NARROW_WIDTH + " wide GUI");
+        });
+        context.takeScreenshot("waypoints-shown");
+        context.clickScreenButton("screen.deepcharter.waypoints.hide");
+        ClientWait.until(
+                context,
+                "the row switched off",
+                client -> !WreckMarkerHud.waypoints().getFirst().shown());
+        context.waitTicks(3);
+        context.takeScreenshot("waypoints-hidden");
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "M to close the list", client -> client.gui.screen() == null);
+        context.runOnClient(client -> {
+            for (int[] size : sizes(client)) {
+                require(
+                        WreckMarkerHud.line(client, size[0], size[1]).isEmpty()
+                                && WreckMarkerHud.marker(client, size[0], size[1])
+                                        .isEmpty(),
+                        "a hidden wreck has no line and no cross");
+            }
+        });
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.clickScreenButton("screen.deepcharter.waypoints.show");
+        ClientWait.until(
+                context,
+                "the row switched on",
+                client -> WreckMarkerHud.waypoints().getFirst().shown());
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ClientWait.until(context, "Esc to close the list", client -> client.gui.screen() == null);
+    }
+
+    private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context, String when) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the list closed " + when, client -> client.gui.screen() == null);
     }
 
     private static void theLineSaysBelowOverTheWreck(

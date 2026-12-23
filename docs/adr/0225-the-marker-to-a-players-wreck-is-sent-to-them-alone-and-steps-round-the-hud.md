@@ -17,8 +17,16 @@ status: accepted
 - **In view it is a cross on the spot**, with a label. It is the wreck's own shape. It steps beside the crosshair and the HUD and turns into a pointer there. It moves with the view, so it stays out of `HudKeepClear`.
 - **The drawing and the maths are `client/ui/PlaceMarker`**, which knows nothing of wrecks: #2289's waypoints give it their own name, colour and shape. A place with no free spot for its icon is told to the caller, never dropped unseen.
 
+## The show and hide switch (user decision, 2026-12-23)
+
+- **The wreck is a waypoint the game makes, the first row of a waypoint list** (`client/ui/WaypointsScreen`). A row can be shown or hidden; this one cannot be renamed or removed. A row says so itself (`client/ui/Waypoint`), for #2289's own waypoints.
+- **M opens the list when there is no scan to show:** on foot, and in a pod without one. With a scan it opens the map, as before. No new key.
+- **The choice is the server's, kept on the wreck's sighting** (`WreckSightings`, version 2). It holds over a relog, and a restore forgets the sighting, so the next wreck shows again.
+- **It covers the line and the cross**, and is not tied to the objective line's own hidden state. The line ends with the key, so a player finds the switch.
+
 ## Considered Options
 
+- **Let the key that hides the objective line hide the wreck's line.** Rejected by the user for a switch that fits the waypoints of #2289.
 - **Sell it, as the wreck locator is sold.** Rejected by the user's decision: a player who just lost their only pod has no part to read it with.
 - **Mark every wreck of the charter.** Rejected: the decision says only the owner. The crewmate who tows is the open question in #2262.
 - **A beam from the surface.** Rejected: a wreck can be 1,000 blocks down, and a beam says where to stand, not how deep.

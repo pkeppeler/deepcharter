@@ -579,7 +579,7 @@
   "deepcharter.handbook.controls.catalogue.look": "On an item: %s recipes, %s uses, %s stars.",
   "deepcharter.handbook.controls.catalogue.more": "%s totals materials, %s back, %s spec sheet.",
   "deepcharter.handbook.controls.scanner.title": "Scanner",
-  "deepcharter.handbook.controls.scanner.view": "%s opens the full view. Land first: she takes no keys.",
+  "deepcharter.handbook.controls.scanner.view": "%s opens the map, or your waypoints with no scan.",
   "deepcharter.handbook.controls.scanner.move": "Drag and scroll move it; C centres.",
   "deepcharter.handbook.controls.tow.title": "Towing",
   "deepcharter.handbook.controls.tow.hook": "With a cable, %s the working pod, then the other.",

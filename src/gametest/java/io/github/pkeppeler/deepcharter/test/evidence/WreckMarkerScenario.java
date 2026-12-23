@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -68,6 +70,7 @@ public class WreckMarkerScenario extends EvidenceScenario {
             still(context, "wreck-marker-toward", SOUTH);
             still(context, "wreck-marker-away", NORTH);
             still(context, "wreck-marker-sideways", WEST);
+            list(context);
             for (int step = 0; step <= TURN_FRAMES; step++) {
                 look(context, WEST + 360f * step / TURN_FRAMES, 0f);
                 tickFrames(context, 1);
@@ -107,6 +110,33 @@ public class WreckMarkerScenario extends EvidenceScenario {
             quiet(context);
             still(context, "wreck-marker-in-layer", WEST);
         }
+    }
+
+    /** The waypoint list from where the player stands: shown, switched off, the view without the line, and on again. */
+    private void list(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.waitTicks(10); // tick-wait: the screen draws
+        screenshot(context, "waypoints-shown");
+        context.clickScreenButton("screen.deepcharter.waypoints.hide");
+        ClientWait.until(
+                context,
+                "the row switched off",
+                client -> !WreckMarkerHud.waypoints().getFirst().shown());
+        context.waitTicks(3); // tick-wait: the switch is laid out again
+        screenshot(context, "waypoints-hidden");
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the list closed", client -> client.gui.screen() == null);
+        still(context, "wreck-marker-switched-off", WEST);
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+        context.clickScreenButton("screen.deepcharter.waypoints.show");
+        ClientWait.until(
+                context,
+                "the row switched on",
+                client -> WreckMarkerHud.waypoints().getFirst().shown());
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the list closed", client -> client.gui.screen() == null);
     }
 
     private void still(ClientGameTestContext context, String name, float yaw) {

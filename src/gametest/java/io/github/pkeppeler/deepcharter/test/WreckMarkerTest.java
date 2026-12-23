@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +34,11 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
@@ -228,6 +233,92 @@ public class WreckMarkerTest {
                 helper.succeed();
             });
         });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHiddenWreckStaysHiddenOverARelogAndTheNextWreckShows(GameTestHelper helper) {
+        inTheHangar(helper, before -> {
+            Crew crew = Crew.of(helper);
+            List<MockPlayer> back = new ArrayList<>();
+            withFreshWorld(helper, () -> {
+                PodEntity mole = crew.takeMole(helper, before);
+                MinecraftServer server = server(helper);
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+                // The crewmate's switch does nothing to it: they have no wreck.
+                WreckMarkers.toggle(server, crew.crewmate().player());
+                WreckMarkers.toggle(server, crew.owner().player());
+
+                UUID owner = crew.owner().player().getUUID();
+                crew.owner().leave();
+                MockPlayer again = MockPlayers.join(helper, "Owner", owner);
+                stand(helper, again, crew.consoleAt());
+                again.announceChannel(WreckMarkerPayload.TYPE);
+                back.add(again);
+                WreckMarkers.check(server);
+
+                Wrecks.restore(mole, mole.maxHull());
+                WreckMarkers.check(server);
+                mole.damageHull(mole.maxHull());
+                WreckMarkers.check(server);
+            });
+            helper.runAfterDelay(READ_TICKS, () -> {
+                // The player who left read nothing sent in the tick they left, so the choice is seen on their return.
+                List<Boolean> second = shown(back.getFirst());
+                expect(
+                        helper,
+                        second.equals(List.of(false, true)),
+                        "it is still hidden after a relog and the next wreck shows, got %s",
+                        second);
+                expect(
+                        helper,
+                        told(crew.crewmate()).isEmpty() && told(crew.stranger()).isEmpty(),
+                        "nobody else is told of it");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Whether each place {@code mock} was sent is shown, oldest first. */
+    private static List<Boolean> shown(MockPlayer mock) {
+        return mock.payloadsOf(WreckMarkerPayload.class).stream()
+                .filter(payload -> payload.spot().isPresent())
+                .map(WreckMarkerPayload::shown)
+                .toList();
+    }
+
+    @GameTest
+    public void aSightingSavedBeforeTheSwitchLoadsShown(GameTestHelper helper) {
+        CompoundTag sighting = new CompoundTag();
+        sighting.put(
+                "pod",
+                UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, UUID.randomUUID()).getOrThrow());
+        sighting.putString("level", "minecraft:overworld");
+        sighting.put(
+                "pos",
+                BlockPos.CODEC.encodeStart(NbtOps.INSTANCE, BlockPos.ZERO).getOrThrow());
+        sighting.putBoolean("lore", false);
+        ListTag list = new ListTag();
+        list.add(sighting);
+        CompoundTag saved = new CompoundTag();
+        saved.putInt("version", 1);
+        saved.put("sightings", list);
+
+        CompoundTag again = (CompoundTag) WreckSightings.CODEC
+                .encodeStart(
+                        NbtOps.INSTANCE,
+                        WreckSightings.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow())
+                .getOrThrow();
+        expect(
+                helper,
+                again.getIntOr("version", 0) == WreckSightings.VERSION
+                        && again.getListOrEmpty("sightings").size() == 1
+                        && !again.getListOrEmpty("sightings")
+                                .getCompoundOrEmpty(0)
+                                .getBooleanOr("hidden", false),
+                "a version 1 sighting loads and saves as shown, got %s",
+                again);
+        helper.succeed();
     }
 
     private static WreckMarkerPayload.Spot spotOf(GameTestHelper helper, PodEntity pod) {

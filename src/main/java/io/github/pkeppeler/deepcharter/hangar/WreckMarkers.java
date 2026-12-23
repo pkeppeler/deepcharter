@@ -34,7 +34,7 @@ public final class WreckMarkers {
     /** What each online player's client holds, server thread only. A player with no entry holds nothing. */
     private static final Map<UUID, WreckMarkerPayload> SENT = new HashMap<>();
 
-    private static final WreckMarkerPayload NONE = new WreckMarkerPayload(Optional.empty());
+    private static final WreckMarkerPayload NONE = new WreckMarkerPayload(Optional.empty(), true);
 
     private static boolean changed;
 
@@ -42,6 +42,9 @@ public final class WreckMarkers {
 
     static void register() {
         PayloadTypeRegistry.clientboundPlay().register(WreckMarkerPayload.TYPE, WreckMarkerPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(WreckMarkerTogglePayload.TYPE, WreckMarkerTogglePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(
+                WreckMarkerTogglePayload.TYPE, (payload, context) -> toggle(context.server(), context.player()));
         WreckEvents.WRECKED.register(pod -> changed = true);
         WreckEvents.RESTORED.register(pod -> changed = true);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -72,17 +75,38 @@ public final class WreckMarkers {
         if (!ServerPlayNetworking.canSend(player, WreckMarkerPayload.TYPE)) {
             return;
         }
-        WreckMarkerPayload now = new WreckMarkerPayload(spotFor(server, player.getUUID()));
+        Optional<WreckMarkerPayload.Spot> spot = spotFor(server, player.getUUID());
+        WreckMarkerPayload now = spot.isPresent() ? new WreckMarkerPayload(spot, shown(server, player)) : NONE;
         if (!now.equals(SENT.getOrDefault(player.getUUID(), NONE))) {
             ServerPlayNetworking.send(player, now);
             SENT.put(player.getUUID(), now);
         }
     }
 
+    /** Hides the marker of {@code player}'s wrecked Mole, or shows it again. It holds for that wreck. */
+    // test-seam: the server test flips the switch for a mock player
+    public static void toggle(MinecraftServer server, ServerPlayer player) {
+        // Looked up first, which notes a loaded wreck that has no sighting yet to hold the choice.
+        if (spotFor(server, player.getUUID()).isPresent()) {
+            wreckOf(server, player.getUUID()).ifPresent(slot -> WreckSightings.toggleHidden(server, slot.pod()));
+            check(server);
+        }
+    }
+
+    private static boolean shown(MinecraftServer server, ServerPlayer player) {
+        return wreckOf(server, player.getUUID())
+                .flatMap(slot -> WreckSightings.find(server, slot.pod()))
+                .map(sighting -> !sighting.hidden())
+                .orElse(true);
+    }
+
+    private static Optional<HangarData.Slot> wreckOf(MinecraftServer server, UUID player) {
+        return HangarData.readable(server).flatMap(data -> data.slotOf(player)).filter(HangarData.Slot::wrecked);
+    }
+
     /** Where to mark {@code player}'s wrecked Mole; empty when they have no wreck to find. */
     private static Optional<WreckMarkerPayload.Spot> spotFor(MinecraftServer server, UUID player) {
-        Optional<HangarData.Slot> slot =
-                HangarData.readable(server).flatMap(data -> data.slotOf(player)).filter(HangarData.Slot::wrecked);
+        Optional<HangarData.Slot> slot = wreckOf(server, player);
         if (slot.isEmpty()) {
             return Optional.empty();
         }

@@ -11,8 +11,11 @@ import net.minecraft.resources.Identifier;
 /**
  * Where the receiving player's own wrecked Mole lies (#2262), sent to them alone by {@link WreckMarkers}; empty takes
  * the marker away.
+ *
+ * @param spot the wreck's place
+ * @param shown false while the player has hidden its marker; it stays in their waypoint list
  */
-public record WreckMarkerPayload(Optional<Spot> spot) implements CustomPacketPayload {
+public record WreckMarkerPayload(Optional<Spot> spot, boolean shown) implements CustomPacketPayload {
     public static final Type<WreckMarkerPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_marker"));
 
@@ -34,8 +37,12 @@ public record WreckMarkerPayload(Optional<Spot> spot) implements CustomPacketPay
                 Spot::new);
     }
 
-    public static final StreamCodec<ByteBuf, WreckMarkerPayload> CODEC =
-            ByteBufCodecs.optional(Spot.CODEC).map(WreckMarkerPayload::new, WreckMarkerPayload::spot);
+    public static final StreamCodec<ByteBuf, WreckMarkerPayload> CODEC = StreamCodec.composite(
+            ByteBufCodecs.optional(Spot.CODEC),
+            WreckMarkerPayload::spot,
+            ByteBufCodecs.BOOL,
+            WreckMarkerPayload::shown,
+            WreckMarkerPayload::new);
 
     @Override
     public Type<WreckMarkerPayload> type() {

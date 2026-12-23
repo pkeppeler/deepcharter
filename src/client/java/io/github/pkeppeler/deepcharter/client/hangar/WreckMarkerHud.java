@@ -2,11 +2,14 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
+import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
+import io.github.pkeppeler.deepcharter.hangar.WreckMarkerTogglePayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -46,13 +49,19 @@ public final class WreckMarkerHud {
     private static final HudKeepClear.Source LINE_SOURCE = WreckMarkerHud::keepClear;
 
     private static Optional<WreckMarkerPayload.Spot> spot = Optional.empty();
+    private static boolean switchedOn = true;
 
     private WreckMarkerHud() {}
 
     static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(
-                WreckMarkerPayload.TYPE, (payload, context) -> spot = payload.spot());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> spot = Optional.empty());
+        ClientPlayNetworking.registerGlobalReceiver(WreckMarkerPayload.TYPE, (payload, context) -> {
+            spot = payload.spot();
+            switchedOn = payload.shown();
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            spot = Optional.empty();
+            switchedOn = true;
+        });
         // hud-top-ok: the line sits under the objective line, which places itself from the top
         HudElementRegistry.addLast(LINE_ID, WreckMarkerHud::extractLine);
         HudKeepClear.register(LINE_SOURCE);
@@ -76,11 +85,33 @@ public final class WreckMarkerHud {
     }
 
     /**
-     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing
-     * is, and nothing has a place, while a screen is open or the HUD is hidden.
+     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing is,
+     * and nothing has a place, while the player has switched it off, a screen is open or the HUD is hidden.
      */
     private static Optional<PlaceMarker.Target> shown(Minecraft client) {
-        return client.gui.screen() == null && !client.gui.hud.isHidden() ? target(client) : Optional.empty();
+        return switchedOn && client.gui.screen() == null && !client.gui.hud.isHidden()
+                ? target(client)
+                : Optional.empty();
+    }
+
+    /** The waypoint list: the player's wreck while there is one. */
+    public static List<Waypoint> waypoints() {
+        Minecraft client = Minecraft.getInstance();
+        if (spot.isEmpty()) {
+            return List.of();
+        }
+        return List.of(new Waypoint(
+                Component.translatable("deepcharter.hangar.wreck_marker"),
+                WreckMarkerLook.current().color(),
+                CROSS,
+                target(client),
+                // const-param: the game made this entry, so it is the player's neither to rename nor to remove
+                false,
+                false,
+                switchedOn,
+                // const-param: the only entry, so it is the followed one until #2289 adds the player's own
+                true,
+                () -> ClientPlayNetworking.send(new WreckMarkerTogglePayload())));
     }
 
     /** The cross on a GUI {@code guiWidth} x {@code guiHeight} as it draws now; empty while the line shows instead. */
@@ -95,9 +126,17 @@ public final class WreckMarkerHud {
                         PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE)));
     }
 
-    /** The line's words for {@code target}: "← 30 m Your wrecked Mole, 80 m down". */
+    /** The line's words for {@code target}, ending with the key of the list: "← 30 m Your wrecked Mole, 80 m down [M]". */
     // test-seam: the client test reads the arrow, which reaches the screen only as a glyph
     public static Component words(LocalPlayer player, PlaceMarker.Target target) {
+        Component words = whereabouts(player, target);
+        return ScannerViewKeys.OPEN.isUnbound()
+                ? words
+                : Component.translatable(
+                        "hud.deepcharter.marker.line.key", words, ScannerViewKeys.OPEN.getTranslatedKeyMessage());
+    }
+
+    private static Component whereabouts(LocalPlayer player, PlaceMarker.Target target) {
         Component name = target.level()
                 ? target.name()
                 : Component.translatable(
