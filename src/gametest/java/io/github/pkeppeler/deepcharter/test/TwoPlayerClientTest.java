@@ -44,7 +44,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Client GameTest on a real dedicated server: the harness works (the real client sees itself and the mock player), and
  * the M1 integration scenario (#33), where the real client and the mock player each pilot a Mole down through layer 1 and
- * across the breach into layer 2, in place in the campaign level. The evidence scenario "m1-two-pods" replays the same flow with a recording.
+ * across the breach into layer 2, in place in the campaign level. The evidence scenario "m1-two-pods" replays the same flow with a
+ * recording. The scanner's reading in layer 1 on the way is {@link TwoPlayerScannerClientTest}'s here.
  */
 public class TwoPlayerClientTest implements FabricClientGameTest {
     // Layer 1 is crust at local y 0-2, then stone; the pods stand a row above the crust, so the stone row
@@ -100,28 +101,47 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
                             .getPlayerByUUID(two.mock().player().getUUID())
                     != null);
             require(mockVisible, "The real client does not see the mock player");
-            crossTogether(context, two, () -> {});
+            inThirdPerson(context, () -> {
+                Rig rig = board(context, two);
+                drillAcross(context, two, rig, () -> {});
+            });
         }
     }
 
     /**
-     * Seats the real client and the mock player in one Mole each in layer 1, drills both through the stone and the crust,
-     * and asserts that each ends in layer 2 still riding, with the real client having seen the mock's pod, its bore, and
+     * Seats the real client and the mock player in one Mole each in layer 1, reads the scanner there, drills both through the stone and
+     * the crust, and asserts that each ends in layer 2 still riding, with the real client having seen the mock's pod, its bore, and
      * its own breach rumble (no fade, nothing was hidden) and scanner. Calls {@code frame} at a steady pace, and faster during a fade.
+     * This test runs the layer 1 scanner check in {@link TwoPlayerScannerClientTest} (#2283); the evidence scenario runs the whole.
      */
     // seats-pod: teleports the pods and pilots across the seam
     public static void crossTogether(ClientGameTestContext context, TwoPlayerServer two, Runnable frame) {
+        inThirdPerson(context, () -> {
+            Rig rig = board(context, two);
+            scannerInLayerOne(context, two, rig, frame);
+            drillAcross(context, two, rig, frame);
+        });
+    }
+
+    /** The first part of {@link #crossTogether}: both pilots board in layer 1, and the real pod's scanner is read there. */
+    // seats-pod: seats both pilots in the room
+    static void readScannerInLayerOne(ClientGameTestContext context, TwoPlayerServer two) {
+        inThirdPerson(context, () -> scannerInLayerOne(context, two, board(context, two), () -> {}));
+    }
+
+    private static void inThirdPerson(ClientGameTestContext context, Runnable body) {
         CameraType previousCamera = context.computeOnClient(client -> client.options.getCameraType());
         try {
-            drive(context, two, frame);
+            body.run();
         } finally {
             context.getInput().releaseKey(options -> options.keySprint);
             context.runOnClient(client -> client.options.setCameraType(previousCamera));
         }
     }
 
-    private static void drive(ClientGameTestContext context, TwoPlayerServer two, Runnable frame) {
-        UUID mockId = two.mock().player().getUUID();
+    /** Seats both pilots in the room in layer 1 and lets the pods settle on its floor. */
+    // seats-pod: seats both pilots in the room
+    private static Rig board(ClientGameTestContext context, TwoPlayerServer two) {
         two.server().runOnServer(TwoPlayerClientTest::buildRoom);
         ClientWait.lightSettled(
                 context, two.server(), 1, X + (ROOM_EAST - ROOM_WEST) / 2, Z, (ROOM_EAST + ROOM_WEST) / 2);
@@ -141,6 +161,11 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
             ClientSession.player(client).setXRot(LOOK_DOWN);
         });
         awaitPodTicks(context, two, rig, POD_TICKS_TO_SETTLE);
+        return rig;
+    }
+
+    /** The real pod is lifted clear of the signal decay, its scanner checked, and put back. */
+    private static void scannerInLayerOne(ClientGameTestContext context, TwoPlayerServer two, Rig rig, Runnable frame) {
         // The pods stand on the floor of layer 1, inside the signal decay, where the stock console loses the scanner
         // first. This test is about two pods
         // crossing, not about the decay, so the scanner is read with the real pod lifted to clear air.
@@ -159,7 +184,11 @@ public class TwoPlayerClientTest implements FabricClientGameTest {
             rig.realPod().setDeltaMovement(Vec3.ZERO);
         });
         awaitScannerAt(context, rig.realPod().getId(), floorPosition, false);
+    }
 
+    /** Both pods drill through the crust into layer 2, and the end state is checked. */
+    private static void drillAcross(ClientGameTestContext context, TwoPlayerServer two, Rig rig, Runnable frame) {
+        UUID mockId = two.mock().player().getUUID();
         BlockPos mockStone = rig.mockColumns().getFirst().atY(STONE_ROW_Y);
         // A cell in a chunk the client has not loaded reads as air, so wait for the stone before expecting it gone.
         ClientWait.until(
