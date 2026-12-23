@@ -18,6 +18,7 @@ index_card      deepcharter.handbook.directive.*.*
 step_popup      deepcharter.handbook.directive.*.*
 catalogue_name  item.deepcharter.* block.deepcharter.*
 upgrade_track   deepcharter.upgrade.track.*
+objective_line  deepcharter.objective.**
 
 # A step box shows two lines and ends in dots: the user's decision on #1413 (2026-11-26), with the click cue of #1480.
 truncate-ok quest_step deepcharter.handbook.directive.*.*  the index card shows the picked step whole (index_card is measured), and the popup when it is done

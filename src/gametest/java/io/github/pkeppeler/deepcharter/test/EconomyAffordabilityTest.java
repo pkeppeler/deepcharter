@@ -81,6 +81,7 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.THROWN_DECOY, new Target(false, 0.038, 0.08)),
             Map.entry(Consumable.THROWN_CHARGE, new Target(false, 0.09, 0.14)),
             Map.entry(Consumable.TETHER, new Target(false, 0.06, 0.25)),
+            Map.entry(Consumable.TOW_CABLE, new Target(false, 0.06, 0.25)),
             // On foot (#987): the driver is about a fifth of a layer 2 dive.
             Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.14, 0.57)),
             Map.entry(Consumable.BOLT, new Target(true, 0.011, 0.14)),

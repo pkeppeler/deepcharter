@@ -38,6 +38,7 @@ price repaint: $25
 price write-off: $2,000 of debt
 price catalyst einsteinium: $3,000
 price catalyst fermium: $4,500
+price fuse pay_office: $100
 price reserve_fuel_tank: $100
 price hull_nanobots: $345
 price hull_nanobots_mk2: $690
@@ -57,6 +58,7 @@ price bolt: $24 for 8
 price air_canister: $150
 price hand_drill: $2,500
 price rock_drill: $12,500
+price tow_cable: $90
 dive topsoil_claims: 3.1 minutes, 9 ores for $680, $27 spent, home on weight
 dive stone_benches: 3.8 minutes, 10 ores for $660, $90 spent, home on weight
 dive deep_claim: 4.1 minutes, 10 ores for $660, $91 spent, home on weight

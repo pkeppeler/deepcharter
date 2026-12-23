@@ -34,6 +34,8 @@ public final class TerminalTypes {
     public static final TerminalType ORE_PROCESSOR = register(id("ore_processor"));
     public static final TerminalType UPGRADE_TERMINAL = register(id("upgrade_terminal"));
     public static final TerminalType REPAIR_STATION = register(id("repair_station"));
+    /** The Company Store in the Pay Office: it trades only while that building is awake ({@code colony/Building}). */
+    public static final TerminalType COMPANY_STORE = register(id("company_store"));
 
     private TerminalTypes() {}
 

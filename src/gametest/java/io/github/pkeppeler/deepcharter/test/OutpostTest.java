@@ -26,6 +26,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -418,6 +420,15 @@ public class OutpostTest {
                 if (Terminals.act(other.player(), pump, FuelPump.FILL, new CompoundTag())
                         .isEmpty()) {
                     throw failure(helper, "a second charter's pod should be refused fuel at the outpost");
+                }
+                // The reserve tank is sold at the pump (#2205), so the pump's guard holds for it too.
+                CompoundTag spare = new CompoundTag();
+                spare.putString(
+                        RepairStation.ITEM_KEY,
+                        Consumable.RESERVE_FUEL_TANK.itemId().toString());
+                if (Terminals.act(other.player(), pump, RepairStation.BUY, spare)
+                        .isEmpty()) {
+                    throw failure(helper, "a second charter should be refused a spare tank at the outpost");
                 }
                 if (Terminals.act(other.player(), processor, OreProcessor.SELL_INVENTORY, new CompoundTag())
                         .isEmpty()) {

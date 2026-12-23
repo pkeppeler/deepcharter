@@ -14,9 +14,10 @@
 # regenerates the roadmap in a commit after it. tools/merge-queue.sh uses it.
 #
 # --preflight and --ci are the two halves of the gate that tools/merge-batch.sh runs apart. --preflight is every
-# check except CI and mergeability (open, not a draft, review-passed at the head, closes its branch's issue, targets
-# main, demo and map rules) and prints "PREFLIGHT OK" or one "REFUSED:" line. --ci is the CI half alone (check runs,
-# required checks, stale base, client suite) for a PR whose branch is not <issue>-<slug>, and prints "CI OK".
+# check except CI and mergeability (open, not a draft, review-passed at the head, closes its branch's issue, which is not
+# labelled needs-signoff, targets main, demo and map rules) and prints "PREFLIGHT OK" or one "REFUSED:" line. --ci is
+# the CI half alone (check runs, required checks, stale base, client suite) for a PR whose
+# branch is not <issue>-<slug>, and prints "CI OK".
 #
 # --check is read-only: it runs the whole gate below (the same functions), prints each check's state as the gate
 # reads it, and stops before retargeting or merging. Exit 1 with the same "REFUSED:" line: the merge would refuse.
@@ -28,7 +29,8 @@
 # labelled `review-passed` with a `review-passed <head sha>` first-line comment from the trusted account for the
 # current head (see tools/mark-review-passed.sh; a head that is only clean merges of origin/main and comment-only
 # commits on a passed commit carries that pass, tools/lib/pass-carry.sh, #1568, #1640), closes exactly its branch's
-# issue (the body's closing keywords name {N} for branch `<N>-<slug>`),
+# issue (the body's closing keywords name {N} for branch `<N>-<slug>`), which is not labelled `needs-signoff` (another
+# player's ticket the user has not signed off, #2258),
 # adds no docs/adr/NNNN-*.md whose NNNN is already on origin/main (any slug) or twice in the PR,
 # mergeable, shows a demo if it changes in-game code (see the demo check below), changes docs/feature-map/map.json
 # or says `No map change: <reason>` if it is labelled `gameplay`, has no map node that cites its issue and is not built
@@ -163,6 +165,7 @@ else
 fi
 
 check_px_review
+check_signoff
 
 if [[ $mode == preflight ]]; then
   # The batch build finds a conflict itself, so mergeability is not read here.

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
@@ -96,6 +97,9 @@ public final class Snapshot {
                     .filter(catalyst -> catalyst.ore() == ore)
                     .forEach(catalyst -> lines.add(
                             "price catalyst %s: %s".formatted(ore.itemId().getPath(), dollars(catalyst.price()))));
+        }
+        for (Building building : Building.values()) {
+            lines.add("price fuse %s: %s".formatted(building.id(), dollars(building.fusePrice())));
         }
         for (Consumable item : Consumable.values()) {
             lines.add("price %s: %s%s"

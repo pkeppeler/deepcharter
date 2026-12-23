@@ -1,5 +1,5 @@
 # Sourced by tools/merge-pr.sh and tools/mark-review-passed.sh: the one copy of the PR body and label checks
-# (closing reference, demo, map). The caller sets $repo and $pr first.
+# (closing reference, sign-off, demo, map). The caller sets $repo and $pr first.
 # Each failed check calls refuse, which prints one "REFUSED:" line naming the fix and exits 1.
 # Compatible with bash 3.2.
 
@@ -44,6 +44,16 @@ check_closing_reference() {
   [[ -n $closes ]] || refuse "has no closing reference (put 'Closes #$issue' in the body)"
   [[ $closes == "#$issue" ]] \
     || refuse "body closes $closes but branch $branch is for issue #$issue only (the closing set must be exactly {#$issue}): mention any other issue in prose, not after a closing keyword, and close it by hand after the merge"
+}
+
+# Another player's ticket waits for the user's sign-off (#2258, .claude/CLAUDE.md "Backlog and state"), so no PR may close
+# an issue labelled needs-signoff. These are the closing ISSUE's labels, not the PR's. Fails closed. Needs $issue.
+check_signoff() {
+  local issue_labels
+  gh_list issue_labels "repos/$repo/issues/$issue/labels?per_page=100" '.[].name' \
+    || refuse "could not read the labels of issue #$issue, so its sign-off is unknown: $gh_list_err"
+  ! grep -qxF needs-signoff <<<"$issue_labels" \
+    || refuse "closes #$issue, which is labelled 'needs-signoff': another player filed it and the user has not signed off. Ask the user; once they accept it, record a **User decision (<date>)** comment on #$issue and swap the label for 'signed-off'"
 }
 
 # Sets $labels; has_label <name> tests it.
@@ -230,6 +240,7 @@ check_balance_change() {
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
   check_closing_reference
+  check_signoff
   load_labels
   load_pr_files
   check_demo

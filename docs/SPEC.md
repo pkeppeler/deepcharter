@@ -36,12 +36,12 @@ Pillars, ranked. The higher one wins a conflict.
 - **Colony:** one derelict mining colony per world, at spawn, named Prosperity. One gate fuse, put in once per world, starts its other terminals for every charter (below).
 - **The dark town** ([ADR 0204](adr/0204-one-fuse-powers-the-town.md)): every Company lamp, floodlight, lit sign and glowing panel but one is out and the terminals are dead. The chapel candle and one emergency lamp in the Continuity Office are the only lights in town, and the Continuity Office is always on. There are two contract terminals with the same job: the road head's is lit from the start, and the town's is dark with the rest and comes on with the gate. Until the road exists (#2200), the town's is the lit one. The burned-out bar is open for food. No monster spawns in the dark town. A fuse in the breaker at the west gate lights the town outward from the gate over a few seconds and starts the pump, ore processor, upgrade terminal, repair station and hangar, for every charter. Until the road exists the fuse lies in a box beside the breaker, which gives another to anyone who carries none while the power is off.
 - **The Haul Road, planned (#2200):** the west road runs on from the colony to a road head, far enough out that the town is a dark shape on the horizon. Its stops, in order: the road head with the lit contract terminal; a broken-down hauler with a lamp, a fuel can and the gate fuse; a dead dig site with the motor pool (a row of parked Moles) and an old shaft over a visible vein. Lamps light one by one ahead of a player who has signed on. The stops hint that everyone left at once: lunches laid out, lamps left behind. No bodies and no explanation.
-- **Buildings wake by fuse, planned (#2205):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power.** No fuse found in the dig locks repairs, restores, the tug, respawn or food. The gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place.
+- **Buildings wake by fuse ([ADR 0210](adr/0210-a-building-wakes-by-its-own-fuse.md)):** a building with a breaker is shut and dark until its fuse is in, and its door names what it needs and roughly where that is. The fuse is found in the dig when the dig first makes you need the building. A fuse powers its building once per world, for every charter. The upgrade terminal sells a replacement for each, so a lost one never blocks and a fuse is never a story lock. **Nothing a player needs to recover from a loss is ever locked once the gate has power.** No fuse found in the dig locks repairs, restores, the tug, respawn or food. The gate fuse, the first thing a crew does, starts the repair station and the hangar. A building's service that needs a pod appears on the terminal the pod already parks at, so only on-foot shopping moves to a new place. Built so far: the Pay Office. Until the first tow exists (#2204), its fuse is bought at the upgrade terminal for $100. A world whose town was lit before it had a door keeps it open.
 
 | Depth | Building | What it gives |
 |-------|----------|---------------|
 | The gate | Pump, ore processor, upgrade terminal, repair station, hangar | The core loop |
-| Middle of layer 1 (#2205) | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
+| Middle of layer 1 | Pay Office, as the Company Store | Explosives, hull patches and suit tiers (they move there from the repair station) and tow cables (only crafted today). The reserve tank moves to the fuel pump |
 | Bottom of layer 1, where lava starts (#2206) | The Brickworks | Slag bricks and crate pressing, on the ore processor's screen |
 | Top of layer 2 (#2207) | Personnel Office | Repeatable work orders (on the ore processor's screen), the records board |
 | Layer 3 (#2208) | Hoist House | The pads: fast travel to outposts |
@@ -161,7 +161,7 @@ Progression is money: sell ore at terminals, buy pod upgrades. The first haul bu
 
 The **Employee Handbook** is a company-issued onboarding manual.
 
-**Planned (#2202): the handbook stops teaching.** It opens nearly empty and gains a page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with a direction where it has a place, on foot and seated, and can be hidden. Each control is prompted where it is first needed, with its bound key. At most about 150 words are required reading before the first dig. The controls pages and Notes stay. Where the rest of this section differs, it describes today's handbook.
+**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides it until the key shows it again. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig.
 
 - **Getting it:** every player is given it on joining, before any charter, and gets another if it is lost. It is bound to you. Open it from the item or a keybind.
 - **Terminals:** colony and outpost terminals also show the charter's open Directives.
@@ -201,9 +201,9 @@ No Directive up to the first purchase needs a crafted item ([ADR 0206](adr/0206-
 ### Directives and progress
 
 - **Directives** are the handbook's objectives, shown as a **quest map**: a tab down the side for the intro and one for each chapter on every page, and each chapter a fixed flowchart sheet: nothing on it drags, pans or zooms (playtest 3, #962). They complete automatically from game events: item obtained, block placed or repaired, layer entered, item crafted, or a custom trigger from our code.
-- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages stay as the manual.
-- The handbook has a controls page after the contents: how to use the handbook, the parts catalogue, the pod and the scanner, with each key read live from the player's bindings, so a rebind shows.
-- A completed step shows a themed popup. Today nothing is pinned on screen; the objective line reverses this (planned, #2202). The book opens where the player left it, and L opens it as well as H.
+- A step's card shows its instruction, a link to its chapter page and, when the step asks for an item (obtained or crafted), that item with its count and progress. It never lists the item's ingredients. A click on the item opens its recipe, as in the GregTech: New Horizons questbook (BetterQuesting). The chapter text pages are a short reference, each bound into the book once its step is done or its thing is met.
+- The handbook's controls pages sit behind the chapters, each arriving with the step it covers, with each key read live from the player's bindings, so a rebind shows.
+- A completed step shows a themed popup. The one thing pinned on screen is the objective line. The book opens where the player left it, and L opens it as well as H.
 - Directives give no rewards. The employer's transmission bonuses still exist separately.
 - Progress is shared by the charter, with personal read marks for each player.
 - **The first step is a charter** ([#1585](https://github.com/pkeppeler/deepcharter/issues/1585)): chapter 1 opens with founding a charter or joining one at the contract terminal, and every other step waits on it. A player on no charter completes no Directive. Planned: a new player signs on at the road head's terminal (#2201).
@@ -216,7 +216,7 @@ One job each. They can point at each other; a transmission can unlock a handbook
 
 | Channel | Job |
 |---------|-----|
-| Handbook | How to progress (Directives). Planned (#2202): a reference; the objective line says what is next. |
+| Handbook | A reference and a record of Directives; the objective line says what is next. |
 | Work orders | Repeatable money tasks. Planned (#2207): the repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
 | Transmissions | The story. The comms log (K) keeps every one received. |
 
@@ -359,7 +359,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
 - **Suit:** upgraded separately: oxygen and toxins, heat, pressure, lamp battery.
-- **Where things are sold:** planned (#2205), suit tiers are sold at the Company Store (section 3). A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
+- **Where things are sold:** explosives, hull patches, suit tiers and tow cables are sold at the Company Store (section 3); the reserve fuel tank at the fuel pump. A hull patch is a field convenience: the repair station, never locked, is what mends a hull.
 - **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives a ration every time it is used, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
 
 ## 10. Hazards
