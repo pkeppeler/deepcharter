@@ -2,9 +2,13 @@ package io.github.pkeppeler.deepcharter.terminal;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The actions of each terminal type. They run only on an online terminal.
@@ -12,7 +16,33 @@ import net.minecraft.resources.Identifier;
 public final class TerminalActions {
     private static final Map<TerminalType, Map<Identifier, TerminalAction>> ACTIONS = new HashMap<>();
 
+    private static final Map<Identifier, BiFunction<ServerPlayer, Component, Component>> PAGE_LINES = new HashMap<>();
+
     private TerminalActions() {}
+
+    /**
+     * As {@link #register}, for an action whose screen covers the bar and stays open on a refusal: it is sent the view
+     * afresh, with a line among its notices that says why. {@code pageLine} makes that line from the refusal, for a
+     * page that has room to say more than the bar.
+     */
+    public static void registerRefreshing(
+            TerminalType type,
+            Identifier action,
+            TerminalAction handler,
+            BiFunction<ServerPlayer, Component, Component> pageLine) {
+        register(type, action, handler);
+        PAGE_LINES.put(action, pageLine);
+    }
+
+    static boolean refreshes(Identifier action) {
+        return PAGE_LINES.containsKey(action);
+    }
+
+    /** The notice a refreshing action's page shows for {@code refusal}. */
+    static Component pageLine(Identifier action, ServerPlayer player, Component refusal) {
+        return Objects.requireNonNull(PAGE_LINES.get(action), () -> action + " refreshes no page")
+                .apply(player, refusal);
+    }
 
     /** Adds {@code action} to {@code type}. An id may be registered once per type. */
     public static void register(TerminalType type, Identifier action, TerminalAction handler) {

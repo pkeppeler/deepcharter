@@ -1,0 +1,218 @@
+package io.github.pkeppeler.deepcharter.hangar;
+
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+
+/**
+ * What the objective line says to somebody on the first tow (#2204, ADR 0208 and 0214). The line is for the one doing
+ * it: the pilot of the job's tug, whoever holds the cable, the member whose tug is out and the member who took the
+ * job. A crewmate standing by is told nothing of it.
+ *
+ * @param text  the line; a key it names is a keybind, which the client words
+ * @param where where it is done, when it has one place
+ */
+public record TowObjective(Component text, Optional<GlobalPos> where) {
+    private static final String KEY = "deepcharter.objective.tow_job.";
+
+    /** Blocks from a dropped wreck within which somebody on foot is at it. */
+    private static final double AT_HAND = 24;
+
+    /** Blocks from a dropped wreck within which a landed tug has arrived. */
+    private static final double ALONGSIDE = 12;
+
+    /** The line for {@code player}, or empty when the job has none for them. Never throws: it runs on a tick. */
+    public static Optional<TowObjective> of(MinecraftServer server, ServerPlayer player) {
+        Optional<TowJobData> data = TowJobData.readable(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        if (data.isEmpty() || charter.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<TowObjective> fuse =
+                fuse(server, player, data.get().of(charter.get().id()));
+        Optional<TowJobData.Job> job =
+                data.get().of(charter.get().id()).filter(held -> held.spot().isPresent());
+        if (job.isEmpty()) {
+            return fuse;
+        }
+        Optional<TowJobSite> site = TowJobSite.of(server, job.get().spot().orElseThrow());
+        if (site.isEmpty()) {
+            return fuse;
+        }
+        return step(server, player, charter.get(), job.get(), site.get()).or(() -> fuse);
+    }
+
+    private static Optional<TowObjective> step(
+            MinecraftServer server, ServerPlayer player, Charter charter, TowJobData.Job job, TowJobSite site) {
+        Optional<PodEntity> riding =
+                player.getVehicle() instanceof PodEntity pod && pod.getControllingPassenger() == player
+                        ? Optional.of(pod)
+                        : Optional.empty();
+        Optional<HangarData> hangar = HangarData.readable(server);
+        Optional<HangarData.Tug> record = hangar.flatMap(data -> data.tugOf(player.getUUID()));
+        Optional<PodEntity> ownTug = record.flatMap(tug -> Hangar.podOf(server, tug.pod()));
+        Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
+        Optional<PodEntity> tower = wreck.flatMap(PodTowing::tower);
+        if (tower.isPresent()) {
+            if (riding.equals(tower)) {
+                return line(hangarPlace(server), "climb", key("key.jump"));
+            }
+            return riding.isEmpty() && ownTug.equals(tower)
+                    ? line(at(tower.get()), "board", key("key.use"))
+                    : Optional.empty();
+        }
+        // In the bay, off its cable: the pay comes in a moment, and there is nothing left to do.
+        if (wreck.filter(found -> TowJob.isHome(server, found)).isPresent()) {
+            return Optional.empty();
+        }
+        // The wreck lies in its shaft, unless somebody dropped it on the way.
+        Optional<PodEntity> dropped = wreck.filter(found -> !TowJob.isDownShaft(site, found));
+        boolean atWreck =
+                dropped.map(found -> near(player, found, AT_HAND)).orElseGet(() -> TowJob.isDownShaft(site, player));
+        boolean carrying = player.getInventory().contains(stack -> stack.is(PodRegistry.TOW_CABLE));
+        boolean wrecked = hangar.flatMap(data -> data.slotOf(player.getUUID()))
+                .filter(HangarData.Slot::wrecked)
+                .isPresent();
+        if (riding.isPresent()) {
+            PodEntity tug = riding.get();
+            boolean mine = tug.chassis().isTug()
+                    && PodComponents.registration(tug)
+                            .filter(registration -> registration.owner().equals(charter.id()))
+                            .isPresent();
+            // A pilot fetching a wreck of their own has the line for that, outside the job's shaft.
+            if (!mine || (wrecked && !TowJob.isDownShaft(site, tug))) {
+                return Optional.empty();
+            }
+            boolean landed = tug.onGround()
+                    && dropped.map(found -> near(tug, found, ALONGSIDE))
+                            .orElseGet(() -> TowJob.isDownShaft(site, tug)
+                                    && tug.getY() <= site.floor().getY() + 0.5);
+            if (!landed) {
+                if (dropped.isPresent()) {
+                    return line(at(dropped.get()), "fly_to_wreck");
+                }
+                // In the shaft the mouth is behind them: only the brake is left to say.
+                return TowJob.isDownShaft(site, tug)
+                        ? line(Optional.empty(), "brake", key("key.jump"))
+                        : line(Optional.of(global(site, site.mouth().above())), "dive", key("key.jump"));
+            }
+            return carrying
+                    ? line(Optional.empty(), "get_out", key("key.sneak"))
+                    : line(Optional.empty(), "take_cable", key("key.inventory"));
+        }
+        // Away from the wreck a cable in the pack changes nothing: it hooks nothing there.
+        if (carrying && atWreck) {
+            return line(ownTug.flatMap(TowObjective::at), "hook", key("key.use"));
+        }
+        // A player whose own Mole is wrecked keeps the line for it, until they are down the job's shaft.
+        if (wrecked && !TowJob.isDownShaft(site, player)) {
+            return Optional.empty();
+        }
+        if (record.isPresent()) {
+            return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
+        }
+        if (job.taker().filter(player.getUUID()::equals).isEmpty()) {
+            return Optional.empty();
+        }
+        // Somebody else has the job's tug, or flies one of their own that may be bound for the wreck.
+        boolean tugOut = job.freeTug()
+                        .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
+                        .isPresent()
+                || charter.roster().stream()
+                        .map(member -> hangar.flatMap(data -> data.tugOf(member))
+                                .flatMap(tug -> Hangar.podOf(server, tug.pod())))
+                        .anyMatch(tug ->
+                                tug.filter(found -> underWay(server, found)).isPresent());
+        return tugOut ? Optional.empty() : line(hangarPlace(server), "get_tug");
+    }
+
+    // A tug somebody may be flying to the wreck: it has left the bay, has fuel, and is not back there standing empty.
+    private static boolean underWay(MinecraftServer server, PodEntity tug) {
+        return PodTug.launched(tug)
+                && !tug.stranded()
+                && !(Hangar.inBay(server, tug) && tug.getPassengers().isEmpty());
+    }
+
+    private static Optional<TowObjective> onFootWithTug(
+            TowJobSite site, Optional<PodEntity> dropped, boolean atWreck, PodEntity tug) {
+        boolean alongside =
+                dropped.map(found -> near(tug, found, ALONGSIDE)).orElseGet(() -> TowJob.isDownShaft(site, tug));
+        if (!alongside) {
+            return line(at(tug), "board", key("key.use"));
+        }
+        if (atWreck) {
+            return line(at(tug), "sneak_cable", key("key.sneak"), key("key.use"));
+        }
+        return dropped.isPresent()
+                ? line(at(tug), "board", key("key.use"))
+                : line(Optional.of(global(site, site.mouth().above())), "tug_down");
+    }
+
+    private static boolean near(Entity from, Entity wreck, double reach) {
+        return from.level() == wreck.level() && from.distanceTo(wreck) <= reach;
+    }
+
+    // The fuse the job earned: to be had at the hangar, then to go in the breaker.
+    private static Optional<TowObjective> fuse(
+            MinecraftServer server, ServerPlayer player, Optional<TowJobData.Job> job) {
+        boolean wrecked = HangarData.readable(server)
+                .flatMap(data -> data.slotOf(player.getUUID()))
+                .filter(HangarData.Slot::wrecked)
+                .isPresent();
+        if (player.getVehicle() != null || wrecked) {
+            return Optional.empty();
+        }
+        if (job.filter(done -> done.done()
+                        && done.fuseOwed()
+                        && done.taker().filter(player.getUUID()::equals).isPresent())
+                .isPresent()) {
+            return line(hangarPlace(server), "fuse_owed");
+        }
+        if (job.filter(TowJobData.Job::done).isEmpty()
+                || !Buildings.stands(server, Building.PAY_OFFICE)
+                || Buildings.isAwake(server, Building.PAY_OFFICE)
+                || !player.getInventory().contains(stack -> stack.is(Building.PAY_OFFICE.fuse()))) {
+            return Optional.empty();
+        }
+        Optional<GlobalPos> breaker =
+                TownLights.breaker(server, Building.PAY_OFFICE).map(pos -> GlobalPos.of(Level.OVERWORLD, pos));
+        return line(breaker, "fit_fuse", key("key.use"));
+    }
+
+    private static Optional<GlobalPos> hangarPlace(MinecraftServer server) {
+        return Colony.anchor(server, ColonyAnchor.HANGAR).map(pos -> GlobalPos.of(Level.OVERWORLD, pos));
+    }
+
+    private static GlobalPos global(TowJobSite site, BlockPos pos) {
+        return GlobalPos.of(site.level().dimension(), pos);
+    }
+
+    private static Optional<GlobalPos> at(PodEntity pod) {
+        return Optional.of(GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
+    }
+
+    private static Component key(String mapping) {
+        return Component.keybind(mapping);
+    }
+
+    private static Optional<TowObjective> line(Optional<GlobalPos> where, String name, Object... args) {
+        return Optional.of(new TowObjective(Component.translatable(KEY + name, args), where));
+    }
+}

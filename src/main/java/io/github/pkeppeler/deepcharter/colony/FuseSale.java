@@ -51,9 +51,7 @@ public final class FuseSale {
 
     /** The fuses sold before anything has turned them up. */
     private static Set<Building> soldFromTheStart() {
-        Set<Building> early = EnumSet.noneOf(Building.class);
-        early.add(Building.PAY_OFFICE); // #2204 (the first tow) deletes this line
-        return early;
+        return EnumSet.noneOf(Building.class);
     }
 
     /** Whether the terminal sells {@code building}'s fuse to {@code charter}, asked in {@code level}. */
@@ -87,7 +85,7 @@ public final class FuseSale {
     private static int layerOf(Building building) {
         return FuseFinds.where(building)
                 .map(FuseFinds.Where::layer)
-                // One found another way: the Pay Office's is aboard the first tow's wreck (#2204), in layer 1.
+                // One found another way: the Pay Office's comes with the first tow (#2204), in layer 1.
                 .orElse(1);
     }
 

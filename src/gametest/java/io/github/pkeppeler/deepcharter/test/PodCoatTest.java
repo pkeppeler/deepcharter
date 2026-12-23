@@ -156,7 +156,8 @@ public class PodCoatTest {
                     () -> PodChoice.Option.STREAM_CODEC.decode(
                             Unpooled.wrappedBuffer(Arrays.copyOf(optionBytes, optionBytes.length - 1), badPaint)));
         }
-        HangarView repaint = new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.REPAINT);
+        HangarView repaint =
+                new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.REPAINT, HangarView.Job.NONE);
         ByteBuf view = Unpooled.buffer();
         HangarView.STREAM_CODEC.encode(view, repaint);
         expect(

@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
+import io.github.pkeppeler.deepcharter.test.support.ChatLines;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
@@ -182,6 +183,7 @@ public class SeatedHotbarClientTest implements FabricClientGameTest {
      */
     private void expectTheHotbarDrawsAndANumberKeyPicksASlot(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        ChatLines.clearTheJobOffer(context);
         BufferedImage before = shot(context, "seated-hotbar-slot-1");
         RealInput.key(context, InputConstants.KEY_4, 0);
         awaitSlot(context, singleplayer, DYNAMITE_SLOT);

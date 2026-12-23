@@ -48,6 +48,17 @@ import net.minecraft.resources.Identifier;
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
  * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254)
+ * @param jobSpotEast      blocks east of the pad's centre of the middle of the first tow's north west shaft (#2204),
+ *                         in the striped dig yard
+ * @param jobSpotSouth     blocks south of the pad's centre of that shaft
+ * @param jobSpotColumns   shafts west to east, {@code jobSpotStepEast} apart
+ * @param jobSpotRows      shafts north to south, {@code jobSpotStepSouth} apart
+ * @param jobSpotStepEast  blocks between the middles of two shafts west to east
+ * @param jobSpotStepSouth blocks between the middles of two shafts north to south
+ * @param jobRowsDown      rows under the top of layer 1 of a shaft's chamber floor: in the Stone Benches, its middle
+ *                         zone
+ * @param jobBounty        what bringing the wreck home pays a charter, in dollars: one to two layer 1 runs, over a
+ *                         tier 1 part and under a tier 2
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -59,7 +70,15 @@ public record HangarTuning(
         long repaintPrice,
         int dockSettleTicks,
         double deliveryRadius,
-        int spareBiofuel) {
+        int spareBiofuel,
+        int jobSpotEast,
+        int jobSpotSouth,
+        int jobSpotColumns,
+        int jobSpotRows,
+        int jobSpotStepEast,
+        int jobSpotStepSouth,
+        int jobRowsDown,
+        long jobBounty) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -79,7 +98,15 @@ public record HangarTuning(
             25,
             40,
             64,
-            4);
+            4,
+            -37,
+            -24,
+            2,
+            3,
+            8,
+            6,
+            71,
+            250);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}

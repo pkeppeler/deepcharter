@@ -4169,11 +4169,45 @@ A count that began late carries a mark, and the foot of the board says that earl
 - **The Store sells** the explosives, hull nanobots, suit tiers and a ready-made tow cable ($90, the tether's price; the cable is still craftable).
 - **The fuel pump sells** the reserve tank, because a pilot needs it to get home.
 - **The repair station keeps** repairs, engine service, the teleporters, the thrown kit, the tether, the bolt driver, the air canister, the hand drills and the catalysts.
-- **The fuse** costs $100 at the upgrade terminal until the first tow (#2204) puts one in the dig. It is a replacement after that.
+- **The fuse** costs $100 at the upgrade terminal once one has turned up, by the first tow (#2204) or otherwise, or the charter has reached layer 2.
 
 **Trade-off.** A new crew buys its first dynamite $100 later than before. Nothing that gets a player back from a loss moves behind it.
 
 **Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
+
+**The door line** says where the fuse is: the first tow, or the breaker and the terminal once it has been handed over.
+
+## The first tow (#2204, A)
+
+**Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.
+
+**The job.** From layer 1 on, the hangar offers a tow: a wrecked Mole at the foot of an old Company shaft by the west gate, 199 m down, with a free tug to fetch it. The steps and the rules are in [ADR 0214](../adr/0214-the-first-tow-is-a-job-down-an-old-shaft.md).
+
+**Trade-offs.** The trip is calm: no hazard is in the shaft, nothing hunts there, and the tug comes home with over half its tank. It takes about five minutes. The $250 is one to two layer 1 runs.
+
+**Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSpotEast`, `jobSpotSouth`, `jobSpotColumns`, `jobSpotRows`, `jobSpotStepEast`, `jobSpotStepSouth`.
+
+**Open.** A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.
+
+## Pads (#2208, A)
+
+**Problem.** By layer 3 the trip from town to an outpost is about 72 s down and 119 s up at the Mole's own speed (`PadCommuteTest`), with the surface drive besides. A crew that has already dug the way learns nothing by driving it again.
+
+**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse, which is in the first deep crate of the Hollows. Ride down empty, drive the ore home.
+
+**Trade-offs.** The plate costs $5,000, and each trip its fare: $20 on foot and $100 in a Mole from layer 1's floor, $45 and $225 from layer 3's. Nothing mined rides, so a trip home by pad means a sale at the outpost's 80%. A trip waits for a 3 second count, which damage calls off: a pad is no way out of a fight.
+
+**Modelled** (`PadEarningsTest`: a Prospector with tier 3 parts, a layer 3 run from the outpost on the layer 1 floor, with the town's own distances).
+
+| Zone | Drive both ways, a minute | Pad out, haul home | Pad both ways |
+|---|---|---|---|
+| Garden | $755 | $765 (1.01) | $638 (0.85) |
+| Spore Fields | $794 | $808 (1.02) | $679 (0.85) |
+| Quiet | $1,383 | $1,455 (1.05) | $1,298 (0.94) |
+
+**Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat, the count and how still it asks for, and how near the pump a plate lies. The replacement fuse's price (`Building.HOIST_HOUSE`).
+
+**Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
 
 **Open.** Where the door line points once #2204 lands.
 
@@ -4185,7 +4219,7 @@ A count that began late carries a mark, and the foot of the board says that earl
 - **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before. 12 slots are more than a run's kinds of rock.
 - **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
 - **Weight.** A mined block weighs 0.1 in the hopper, in the hold and in a pack, so moving it to the pack sheds nothing. This is heavier on foot than before: 25 blocks or fewer walk free, and a stack of 64 (6.4) slows a walk by 13%. Its tooltip says it is heavy and states its mass, as coal's does.
-- **Where stores go.** They stay with the pod through a teleport and a breach, a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug drops them, and a write-off destroys them with the hold.
+- **Where stores go.** They stay with the pod through a teleport and a breach (a pad refuses a pod with spoil, as before), a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug drops them, and a write-off destroys them with the hold.
 - **Seated, the rack is a slot by the hotbar** with its count and the lining key, on the side the off-hand is not.
 
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.

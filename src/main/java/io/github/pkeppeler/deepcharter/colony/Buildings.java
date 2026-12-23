@@ -85,12 +85,8 @@ public final class Buildings {
         if (town.isReadable() && !town.powered()) {
             return Component.translatable("message.deepcharter.power.town_dark");
         }
-        if (player.getInventory().contains(stack -> stack.is(building.fuse()))) {
-            return Component.translatable(building.carriedLineKey());
-        }
-        boolean sold = FuseFinds.where(building).isPresent()
-                && FuseFinds.get(player.level().getServer()).turnedUp(building);
-        return Component.translatable(sold ? building.soldLineKey() : building.doorLineKey());
+        boolean carried = player.getInventory().contains(stack -> stack.is(building.fuse()));
+        return carried ? Component.translatable(building.carriedLineKey()) : DoorLines.of(player, building);
     }
 
     /** False for a terminal that stands in a building that is still shut. */

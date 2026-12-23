@@ -12,6 +12,8 @@ public enum ObjectiveState {
     /** A rider who does not drive: no line. */
     PASSENGER,
     DRIVING_DRY,
+    /** On the first tow, whose steps {@code TowObjective} names (ADR 0214). */
+    TOW_JOB,
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
     /** Below, with the low-fuel tone sounding and fuel in the pack. */

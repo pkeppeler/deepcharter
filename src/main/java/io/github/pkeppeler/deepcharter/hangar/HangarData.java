@@ -699,6 +699,11 @@ public final class HangarData extends SavedData {
                 .findFirst();
     }
 
+    /** True while the tug {@code pod} is out, whoever bought it: its record goes when it docks or is lost. */
+    boolean isTugOut(UUID pod) {
+        return state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod));
+    }
+
     /** Records that {@code player} has the tug {@code pod} out. A player with one out already throws. */
     void holdTug(UUID player, UUID pod) {
         if (tugOf(player).isPresent()) {

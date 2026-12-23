@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.WeakHashMap;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -36,6 +37,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -49,8 +51,13 @@ import org.jspecify.annotations.Nullable;
  * <p>It is a replaced-entity renderer: {@link PodEntity} knows nothing of GeckoLib, so a server never loads it.
  */
 public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimatable, PodEntity, PodGeoRenderState> {
-    /** How far the hull shakes while the drill bites, in blocks. */
+    /** How far the hull shakes while the drill bites, in blocks on each of two axes. */
     public static final float SHAKE = 0.02f;
+
+    /** In radians a tick. Slow enough that a shake is drawn several times a swing (#2257). */
+    private static final float SHAKE_SIDEWAYS_RATE = 1.3f;
+
+    private static final float SHAKE_UP_RATE = 1.7f;
 
     /**
      * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact
@@ -222,9 +229,24 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
         state.hot = hasHotMask && pod.hullBurning();
         motions.computeIfAbsent(pod, ignored -> new PodMotion())
                 .advance(pod, state, pose.mountRestPitch(), spinScaleOf(appearance), partialTick);
+        if (cameraRides(pod)) {
+            state.shake = 0f;
+        }
         // The server steers the pod, so the model faces the entity's yaw.
         state.addGeckolibData(DataTickets.ENTITY_BODY_YAW, state.heading);
         state.beam = PodBeams.beamFor(pod, state);
+    }
+
+    /**
+     * Whether the camera looks out of {@code pod} from a rider's eyes: in first person, or in a chase view with no
+     * room behind the rider (ADR 0169). The cab is then a hand's width away and the camera does not shake with it, so
+     * a shake of {@link #SHAKE} would blur the rider's own view. The camera is placed before the frame's entities are
+     * read.
+     */
+    private static boolean cameraRides(PodEntity pod) {
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        Entity viewer = camera.entity();
+        return !camera.isDetached() && viewer != null && viewer.getVehicle() == pod;
     }
 
     /** The pod, then its headlamp beam, which stands in the pod's own space and is no part of the model (#248). */
@@ -244,10 +266,14 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     public void adjustRenderPose(RenderPassInfo<PodGeoRenderState> renderPassInfo) {
         super.adjustRenderPose(renderPassInfo);
         PodGeoRenderState state = renderPassInfo.renderState();
-        if (state.drilling) {
+        if (state.shake > 0f) {
+            float reach = SHAKE * state.shake;
             renderPassInfo
                     .poseStack()
-                    .translate(SHAKE * Mth.sin(state.ageInTicks * 7.3f), SHAKE * Mth.sin(state.ageInTicks * 9.1f), 0f);
+                    .translate(
+                            reach * Mth.sin(state.ageInTicks * SHAKE_SIDEWAYS_RATE),
+                            reach * Mth.sin(state.ageInTicks * SHAKE_UP_RATE),
+                            0f);
         }
     }
 
