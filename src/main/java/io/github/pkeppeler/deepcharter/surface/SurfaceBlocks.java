@@ -97,8 +97,7 @@ public final class SurfaceBlocks {
                 id("great_stalk_cap"),
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
-        // Planks pressed from stalk: any recipe that takes planks takes them, and the pieces vanilla makes from one
-        // named wood are made of these.
+        // Planks pressed from stalk: any recipe that takes planks takes them.
         StalkPieces.register(registerWoodBlock(
                 id("stalk_planks"),
                 key -> new Block(BlockBehaviour.Properties.of()

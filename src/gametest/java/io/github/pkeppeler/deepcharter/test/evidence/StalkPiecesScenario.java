@@ -227,9 +227,9 @@ public class StalkPiecesScenario extends EvidenceScenario {
                 level,
                 door.offset(1, 1, 1),
                 facing("stalk_button", Direction.SOUTH).setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL));
-        BlockPos plate = door.offset(-1, 1, 1);
-        set(level, plate, facing("stalk_wall_sign", Direction.SOUTH));
-        write(level, plate, "", "Night shift", "knock first", "");
+        BlockPos wallSign = door.offset(-1, 1, 1);
+        set(level, wallSign, facing("stalk_wall_sign", Direction.SOUTH));
+        write(level, wallSign, "", "Night shift", "knock first", "");
     }
 
     private static void yard(ServerLevel level, BlockPos door) {
