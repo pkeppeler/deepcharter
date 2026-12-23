@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
@@ -15,7 +16,9 @@ import net.minecraft.world.item.Item;
  */
 public enum Building {
     /** The Pay Office, which trades as the Company Store. */
-    PAY_OFFICE("pay_office", 100, true);
+    PAY_OFFICE("pay_office", 100, true),
+    /** Posts the repeatable work orders, and holds the records board (#2207). */
+    PERSONNEL_OFFICE("personnel_office", 100, true);
 
     private final String id;
     private final long fusePrice;
@@ -65,6 +68,11 @@ public enum Building {
         return "message.deepcharter.building." + id + ".carried";
     }
 
+    /** What they say once a fuse that the dig gives has turned up: where the next one is. */
+    public String soldLineKey() {
+        return "message.deepcharter.building." + id + ".sold";
+    }
+
     /** The line everyone online reads when it wakes. */
     public String wokeLineKey() {
         return "message.deepcharter.building." + id + ".woke";
@@ -74,6 +82,7 @@ public enum Building {
     public Optional<TerminalType> terminal() {
         return switch (this) {
             case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
+            case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
         };
     }
 

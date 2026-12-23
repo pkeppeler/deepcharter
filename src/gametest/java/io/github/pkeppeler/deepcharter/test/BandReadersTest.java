@@ -18,8 +18,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
-import io.github.pkeppeler.deepcharter.market.WorkOrder;
-import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
@@ -437,9 +435,9 @@ public class BandReadersTest {
         });
     }
 
-    // ---- WorkOrders.offered and CockpitReading.deepestBlocks, from the band table ----
+    // ---- CockpitReading.deepestBlocks, from the band table ----
 
-    /** The depths the work orders open at and the cockpit's depth gauge ends at are the ones the layer dimensions gave. */
+    /** The depths the layers open at and the cockpit's depth gauge ends at are the ones the layer dimensions gave. */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE)
     public void theBandTableGivesTheDepthsTheLayerDimensionsGave(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -475,45 +473,10 @@ public class BandReadersTest {
         helper.succeed();
     }
 
-    /**
-     * The Morale Initiative opens at the top of layer 3, depth 575, as the band table gives it for the level the player
-     * is in: a charter at 574 is not offered it and one at 575 is. The cockpit's depth gauge is the pod's depth out of
-     * the deepest block, 1087 (layer 4's floor).
-     */
+    /** The cockpit's depth gauge is the pod's depth out of the deepest block, 1087 (layer 4's floor). */
     @GameTest(environment = CampaignEnvironments.A, dimension = SAMPLE, maxTicks = MAX_TICKS)
-    public void workOrdersOpenAndTheGaugeEndsAtTheDepthsOfTheBandTable(GameTestHelper helper) {
+    public void theGaugeEndsAtTheDeepestDepthOfTheBandTable(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        MinecraftServer server = level.getServer();
-        MockPlayer mock = MockPlayers.join(helper, "band-orders");
-        if (Charters.found(
-                        server,
-                        mock.player().getUUID(),
-                        "Band Orders " + UUID.randomUUID().toString().substring(0, 8))
-                .isPresent()) {
-            throw failure(helper, "founding the charter should succeed");
-        }
-        CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
-                .orElseThrow()
-                .id();
-        BlockPos processor = new BlockPos(23448, ONE.minY() + 100, Z);
-        mock.teleportTo(level, Vec3.atBottomCenterOf(processor), 0f, 0f);
-        for (int depth : new int[] {574, 575}) {
-            Charters.recordDeepestPoint(server, charter, depth);
-            boolean offered = WorkOrders.view(
-                            server,
-                            mock.player(),
-                            Charters.charterOfOrThrow(server, mock.player().getUUID()),
-                            processor)
-                    .orders()
-                    .stream()
-                    .anyMatch(entry -> entry.order() == WorkOrder.MORALE_INITIATIVE);
-            expect(
-                    helper,
-                    offered == (depth == 575),
-                    "a charter at depth %d is %s the Morale Initiative",
-                    depth,
-                    offered ? "offered" : "not offered");
-        }
         PodEntity pod = pod(level, LAST.minY(), 10f);
         expect(
                 helper,

@@ -127,7 +127,7 @@
         0,
         13
       ],
-      "blocks": 307,
+      "blocks": 309,
       "displays": 0
     },
     {
@@ -2472,7 +2472,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2552,7 +2553,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2560,7 +2562,8 @@
           4,
           15
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2568,7 +2571,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2696,7 +2700,8 @@
           3,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2704,7 +2709,8 @@
           4,
           21
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2712,7 +2718,8 @@
           4,
           23
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2784,7 +2791,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2792,7 +2800,8 @@
           4,
           15
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2800,7 +2809,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2840,7 +2850,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -3035,6 +3046,32 @@
           -10,
           1,
           16
+        ],
+        "house_before": true
+      },
+      "personnel_office": {
+        "breaker": [
+          18,
+          1,
+          13
+        ],
+        "facing": "north",
+        "door": [
+          [
+            16,
+            1,
+            14
+          ],
+          [
+            16,
+            2,
+            14
+          ]
+        ],
+        "terminal": [
+          18,
+          1,
+          17
         ],
         "house_before": true
       }

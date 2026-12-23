@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
+import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -71,6 +72,7 @@ public final class WorldDataGuard implements ModInitializer {
             FindSetData.TYPE,
             SalvageLotsData.TYPE,
             RampUpData.TYPE,
+            RecordsData.TYPE,
             FuseFinds.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 

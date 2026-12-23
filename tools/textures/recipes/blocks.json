@@ -189,6 +189,8 @@
       "........", "..#..#..", "..o..o..", "........", ".#....#.", "..####.."]}},
     "block/contract_terminal_front_glow": {"template": "terminal_glow", "args": {"over": "block/contract_terminal_front", "glyph": [
       "........", "..#..#..", "..o..o..", "........", ".#....#.", "..####.."]}},
+    "block/records_board_front": {"template": "terminal_front", "args": {"seed": 17, "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
+    "block/records_board_front_glow": {"template": "terminal_glow", "args": {"over": "block/records_board_front", "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
     "block/hangar_console_front": {"template": "terminal_front", "args": {"seed": 16, "glyph": [
       ".####...", "#.oo.#..", "#.oo.###", "#....##o", ".#####..", "..#..#.."]}},
     "block/hangar_console_front_glow": {"template": "terminal_glow", "args": {"over": "block/hangar_console_front", "glyph": [

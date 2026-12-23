@@ -571,7 +571,7 @@ jitter), `BreachHud.java:46-52` (a black `fill()`).
 ### Other vanilla UI that shows
 
 The "Press Left Shift to dismount" line (also while seated), the hotbar (shown while seated again since #1457), health and hunger bars (hidden while seated since #247), the crosshair, and the chat are vanilla. Swap **(a)** vanilla GUI assets.
-There are no advancement or recipe toasts (see Advancements below), and the locator bar is off.
+There are no advancement or recipe toasts and no beginner tutorial hints (see Advancements below), and the locator bar is off.
 
 ---
 
@@ -600,6 +600,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   the drill's dig and blocked, the terminal's power-on and online chord and the UI sounds point at OGGs of ours (`assets/deepcharter/sounds/`, each made by a recipe in `tools/sounds/`), the layers' music
   slots are silent, and the rest are still a **vanilla Minecraft sound** as a placeholder, with pitch or volume tweaks. A private audio pack (built by `tools/build-audio-pack.sh` from files that stay out of the repo) replaces
   them at play time through `tools/audio-pack-map.txt`; the drone beds, the Lamp Hymn and the online chord have no original and are not in it. Vanilla: **partly**.
+- The surface wind (`ambient.surface_loop`) plays at about -37 LUFS with a gust range of 3 LU, under the pod, the terminals and speech: typing clicks peak over it, and the groan stands at most 6 LU over it (#2252, `SurfaceWindTest` in `tools/tests/test_soundgen.py`).
 - The drone beds (#249) are `ambient_sounds` in each biome: `ambient.surface_loop` with `ambient.surface_groan`, `ambient.layer_1_loop` with its creak and knock, `ambient.layer_2_loop` with its creak and knock. The Lamp Hymn
   (`hymn.colony`, `hymn.layer_1`, `hymn.layer_2`) plays from `main/sound/HymnMoments.java` on founding or joining a charter, going down a breach and coming up into the colony; its first three
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
@@ -626,7 +627,8 @@ The CRT glow is made by drawing the font in green with a 1-pixel halo (`client/u
 
 The handbook's directive advancements (`data/deepcharter/advancement/handbook/`) have no display, so nothing draws them: they drive the handbook's chapters and show no toast. Vanilla's own
 advancements are not loaded (`handbook/mixin/ServerAdvancementManagerMixin`, ADR 0067), so there are no advancement toasts and no recipe unlocks from them. The advancements key (L) and the pause menu's
-Advancements button open the handbook screen (`client/handbook/HandbookKeys`). The locator bar is off (`surface/SurfaceWorldRules`). Nothing here to restyle.
+Advancements button open the handbook screen (`client/handbook/HandbookKeys`). The locator bar is off (`surface/SurfaceWorldRules`). Vanilla's beginner tutorial ("Find a tree") is kept off
+in our worlds (`client/handbook/mixin/TutorialMixin`, ADR 0221). Nothing here to restyle.
 
 ### Not there at all
 

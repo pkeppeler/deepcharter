@@ -111,6 +111,8 @@ public final class FuseFinds extends SavedData {
         return switch (building) {
             // Aboard the wreck of the first tow (#2204).
             case PAY_OFFICE -> Optional.empty();
+            // The Upper Levels, the top of layer 2 (#2207).
+            case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
         };
     }
 

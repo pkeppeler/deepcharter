@@ -200,4 +200,6 @@ deepcharter:fuse_rack
 deepcharter:lume_band
 deepcharter:company_store
 deepcharter:pay_office_fuse
+deepcharter:personnel_office_fuse
+deepcharter:records_board
 deepcharter:shutter
