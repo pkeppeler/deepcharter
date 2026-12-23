@@ -12,9 +12,10 @@ status: accepted
 - **The server sends the place to that player's client only**, as a custom payload (`hangar/WreckMarkerPayload`), and only when it differs from what the client holds. A synced attachment on the pod would reach everyone who tracks it, and would not reach a player whose wreck is not loaded.
 - **The place is three numbers: x, depth below sea level and z.** Depth counts across layers, so a wreck in another layer reads right without the client knowing that layer.
 - **The server reads the live pod, else `WreckSightings`.** No chunk is loaded to look.
-- **It goes** when the Mole is restored, scrapped, written off or destroyed, and while it lies within the hangar console's `wreckRadius`, where it is home.
-- **The drawing is `client/ui/PlaceMarker`**, which knows nothing of wrecks: #2289's waypoints give it their own name and colour.
-- **The marker moves, the HUD does not.** Its icon steps beside the crosshair, the cockpit or any other HUD part and turns into a pointer at the place; its label takes the nearest free spot.
+- **It goes** when the Mole is restored, scrapped, written off or destroyed, and while it is home: within the hangar console's `wreckRadius` (`Hangar.isHome`, which the console and the objective line ask too).
+- **Out of view it is words, not a shape:** a line directly under the objective line, with that line's arrow (the bearing over the ground) and then the metres down or up. Within 3 m over the ground it says "Below you" or "Above you". The line registers its place, so popups keep clear of it.
+- **In view it is a cross on the spot**, with a label. It is the wreck's own shape. It steps beside the crosshair and the HUD and turns into a pointer there. It moves with the view, so it stays out of `HudKeepClear`.
+- **The drawing and the maths are `client/ui/PlaceMarker`**, which knows nothing of wrecks: #2289's waypoints give it their own name, colour and shape. A place with no free spot for its icon is told to the caller, never dropped unseen.
 
 ## Considered Options
 
@@ -22,7 +23,10 @@ status: accepted
 - **Mark every wreck of the charter.** Rejected: the decision says only the owner. The crewmate who tows is the open question in #2262.
 - **A beam from the surface.** Rejected: a wreck can be 1,000 blocks down, and a beam says where to stand, not how deep.
 
+- **A pointer at the edge of the screen for a place out of view.** Built first and rejected in review: with a wreck far below, depth ruled the projection, so the pointer sat at the bottom of the screen and looked the same facing the wreck, away from it and over it.
+
 ## Consequences
 
 - A crewmate towing the wreck does not see it. The owner reads it out, or the crew uses the locator.
 - A wreck with no sighting on record and no loaded pod has no marker until it loads.
+- Two lines with arrows stand together while a Mole is wrecked: one to the next step, one to the wreck.

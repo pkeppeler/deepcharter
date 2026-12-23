@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  * @param suit the suit gauge: the timer of a person on foot
  * @param continuity the Continuity Event: the skull that laughs at a person who has died, and its timings
  * @param marker the marker toward a place, such as the player's own wreck (#2262)
+ * @param wreckMarker what is the wreck's own in that marker
  * @param plinth the plaque of a find set's plinth (#1878)
  */
 public record UiTheme(
@@ -53,6 +54,7 @@ public record UiTheme(
         SuitLook suit,
         ContinuityLook continuity,
         MarkerLook marker,
+        WreckMarkerLook wreckMarker,
         PlinthLook plinth) {
     /** The areas, each one a file {@code theme/<name>.json}. */
     static final Set<String> AREAS = Set.of(
@@ -73,6 +75,7 @@ public record UiTheme(
             "suit",
             "continuity",
             "marker",
+            "wreck_marker",
             "plinth");
 
     private static volatile @Nullable UiTheme current;
@@ -123,6 +126,7 @@ public record UiTheme(
                 SuitLook.of(area(areas, "suit")),
                 ContinuityLook.of(area(areas, "continuity")),
                 MarkerLook.of(area(areas, "marker")),
+                WreckMarkerLook.of(area(areas, "wreck_marker")),
                 PlinthLook.of(area(areas, "plinth")));
         if (theme.transmission().maxWidth() <= 2 * theme.crt().padding()) {
             throw new IllegalArgumentException(area(areas, "transmission")

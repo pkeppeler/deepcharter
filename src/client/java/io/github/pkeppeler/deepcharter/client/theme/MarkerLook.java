@@ -3,13 +3,12 @@ package io.github.pkeppeler.deepcharter.client.theme;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 
 /**
- * How a marker toward a place looks ({@code theme/marker.json}): the free one to a player's own wreck (#2262).
+ * How a marker toward a place in view looks ({@code theme/marker.json}), whatever it marks (#2262). Its colour and
+ * shape are the marked thing's.
  * Colours are ARGB, lengths are GUI pixels.
  *
- * @param iconPixels the diamond's and the pointer's side, odd so each has a middle pixel
- * @param margin how near the screen's edge the pointer of a place out of view sits
+ * @param iconPixels the icon's side, odd so it has a middle pixel
  * @param gap space between the icon and its label
- * @param wreckColor the icon and name of the marker to the player's own wreck
  * @param textColor the line with how far and how deep
  * @param frameColor the one-pixel outline round the icon
  * @param nearBlocks up to this distance the marker is drawn in full
@@ -17,15 +16,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param farAlpha how opaque it is that far off, 0 to 255: never 0, so it never vanishes
  */
 public record MarkerLook(
-        int iconPixels,
-        int margin,
-        int gap,
-        int wreckColor,
-        int textColor,
-        int frameColor,
-        int nearBlocks,
-        int farBlocks,
-        int farAlpha) {
+        int iconPixels, int gap, int textColor, int frameColor, int nearBlocks, int farBlocks, int farAlpha) {
     public static MarkerLook current() {
         return UiTheme.current().marker();
     }
@@ -42,9 +33,7 @@ public record MarkerLook(
         }
         return new MarkerLook(
                 iconPixels,
-                d.integer("margin", 0, 100),
                 d.integer("gap", 0, 20),
-                d.color("wreckColor"),
                 d.color("textColor"),
                 d.color("frameColor"),
                 nearBlocks,

@@ -34,6 +34,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * moment its chunk is drawn); its place is noted again when its chunk unloads. It is forgotten when it is restored, or
  * when it leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). While a
  * wreck is loaded the locator reads the live pod, not this note, so a tow never leaves it pointing at an old place.
+ * The owner's marker ({@code hangar/WreckMarkers}, #2262) reads it the same way, and notes a loaded wreck's place again
+ * ({@link #refresh}) while its owner is online and when the server stops.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back
  * unchanged; it is then neither read nor changed, and callbacks never throw ({@link #readable}).

@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
+import io.github.pkeppeler.deepcharter.client.theme.WreckMarkerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -387,8 +388,9 @@ public class ThemeLooksTest {
         expect(
                 helper,
                 "marker",
-                new MarkerLook(9, 14, 2, 0xFFFF7A2A, 0xFFE8E8F0, 0xFF000000, 64, 1000, 160),
+                new MarkerLook(9, 2, 0xFFE8E8F0, 0xFF000000, 64, 1000, 160),
                 MarkerLook.of(area("marker", null)));
+        expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
         helper.succeed();
     }
 
@@ -863,6 +865,7 @@ public class ThemeLooksTest {
                 "suit",
                 "continuity",
                 "marker",
+                "wreck_marker",
                 "plinth")) {
             areas.put(name, area(name, null));
         }

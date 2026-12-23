@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
@@ -19,6 +20,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
@@ -29,8 +32,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #2262: the marker toward the player's wrecked Mole is drawn on foot and in a pod, points at a
- * wreck behind them, says UP for one above, stays off the crosshair, the cockpit and the rest of the HUD at the
+ * Client GameTest for #2262: the marker toward the player's wrecked Mole is a line under the objective line while the
+ * wreck is out of view, on foot and in a pod, and a cross on the spot while it is in view; it says up for one above, stays off the crosshair, the cockpit and the rest of the HUD at the
  * narrowest GUI, stays after a respawn, comes back after the world is reopened and goes when the Mole is restored.
  */
 public class WreckMarkerClientTest implements FabricClientGameTest {
@@ -47,6 +50,14 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     private static final float SOUTH = 0f;
     private static final float NORTH = 180f;
+    private static final float WEST = 90f;
+    private static final float EAST = -90f;
+
+    /** A heading that puts a wreck to the south beside the middle, clear of the block readout under the crosshair. */
+    private static final float BESIDE_SOUTH = 24f;
+
+    /** Degrees above the wreck to look so it lies in view, under the crosshair and above the bottom lines. */
+    private static final float IN_VIEW_ABOVE = 8f;
 
     /** Degrees down to the wreck from the eye: atan of its drop over its distance, the eye counted in. */
     private static final float AT_WRECK = 63.5f;
@@ -73,31 +84,53 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                 PlaceMarker.Target target = WreckMarkerHud.target(client).orElseThrow();
                 require(target.across() == ACROSS, "across is " + ACROSS + ", got " + target.across());
                 require(Math.abs(target.rise() + DOWN) <= 1, "the wreck is " + DOWN + " down, got " + target.rise());
-                require(marker(client).pointer(), "a wreck behind is shown by a pointer");
-                checkClear(client, "behind");
+                requireLine(client, "↓ " + ACROSS + " m", "behind");
             });
             context.takeScreenshot("wreck-marker-behind");
 
-            look(context, singleplayer, ground, SOUTH, AT_WRECK - 14f);
+            // A quarter turn either way off a deep wreck: the arrow says so, however far down it is.
+            look(context, singleplayer, ground, WEST, 0f);
+            context.runOnClient(client -> requireLine(client, "← " + ACROSS + " m", "facing west"));
+            context.takeScreenshot("wreck-marker-sideways");
+            look(context, singleplayer, ground, EAST, 0f);
+            context.runOnClient(client -> requireLine(client, "→ " + ACROSS + " m", "facing east"));
+
+            look(context, singleplayer, ground, BESIDE_SOUTH, AT_WRECK - IN_VIEW_ABOVE);
             context.runOnClient(client -> {
-                require(!marker(client).pointer(), "a wreck in view is marked where it is");
-                checkClear(client, "in view");
+                require(
+                        !cross(client).pointer(),
+                        "a wreck in view is marked where it is: "
+                                + cross(client).icon() + " avoid "
+                                + HudKeepClear.rects(
+                                        client,
+                                        client.getWindow().getGuiScaledWidth(),
+                                        client.getWindow().getGuiScaledHeight()));
+                checkCross(client, "in view");
+                require(
+                        HudKeepClear.rects(client, NARROW_WIDTH, NARROW_HEIGHT).stream()
+                                .noneMatch(rect -> rect.what().startsWith("marker")),
+                        "popups do not step round the cross, which moves with the view");
             });
             context.takeScreenshot("wreck-marker-in-view");
 
+            context.runOnClient(client -> client.gui.setScreen(new ChatScreen("", false)));
+            context.runOnClient(client -> require(
+                    WreckMarkerHud.marker(client, NARROW_WIDTH, NARROW_HEIGHT).isEmpty()
+                            && WreckMarkerHud.line(client, NARROW_WIDTH, NARROW_HEIGHT)
+                                    .isEmpty(),
+                    "a screen open takes both away"));
+            context.runOnClient(client -> client.gui.setScreen(null));
+
             look(context, singleplayer, ground, SOUTH, AT_WRECK);
             context.runOnClient(client -> {
-                require(marker(client).pointer(), "a wreck under the crosshair is pointed at from beside it");
-                checkClear(client, "under the crosshair");
+                require(cross(client).pointer(), "a wreck under the crosshair is pointed at from beside it");
+                checkCross(client, "under the crosshair");
             });
             context.takeScreenshot("wreck-marker-crosshair");
 
             seatInAPod(context, singleplayer);
-            context.runOnClient(client -> {
-                require(CockpitHud.seated(client).isPresent(), "the cockpit is up");
-                checkClear(client, "seated");
-            });
-            for (float yaw : new float[] {SOUTH, 90f, NORTH, 270f}) {
+            context.runOnClient(client -> require(CockpitHud.seated(client).isPresent(), "the cockpit is up"));
+            for (float yaw : new float[] {SOUTH, WEST, NORTH, EAST}) {
                 for (float pitch : new float[] {-60f, 0f, 30f, AT_WRECK, 89f}) {
                     singleplayer.getServer().runOnServer(server -> {
                         ServerPlayer player = player(server);
@@ -110,9 +143,14 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                         ClientSession.player(client).setXRot(pitch);
                     });
                     context.waitTicks(3);
-                    context.runOnClient(client -> checkClear(client, "seated, yaw " + yaw + " pitch " + pitch));
+                    context.runOnClient(client -> checkEither(client, "seated, yaw " + yaw + " pitch " + pitch));
                 }
             }
+            context.runOnClient(client -> {
+                ClientSession.player(client).setYRot(WEST);
+                ClientSession.player(client).setXRot(0f);
+            });
+            context.waitTicks(3);
             context.takeScreenshot("wreck-marker-seated");
 
             BlockPos below = ground.below(DOWN * 2);
@@ -128,11 +166,12 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                 PlaceMarker.Target target = WreckMarkerHud.target(client).orElseThrow();
                 require(target.rise() > 0, "the wreck is above, got " + target.rise());
                 require(
-                        target.distance().getString().contains("UP " + target.rise() + " m"),
-                        "it says UP: " + target.distance().getString());
-                checkClear(client, "below the wreck");
+                        target.distance().getString().contains(target.rise() + " m up"),
+                        "it says up: " + target.distance().getString());
+                checkEither(client, "below the wreck");
             });
             context.takeScreenshot("wreck-marker-up");
+            theLineSaysBelowOverTheWreck(context, singleplayer, ground);
             save = singleplayer.getWorldSave();
         }
 
@@ -214,43 +253,114 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         level.setBlockAndUpdate(floor.below(), Blocks.STONE.defaultBlockState());
     }
 
-    private static PlaceMarker.Placed marker(net.minecraft.client.Minecraft client) {
-        return WreckMarkerHud.placed(
+    private static void theLineSaysBelowOverTheWreck(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
+        look(context, singleplayer, ground.south(ACROSS), SOUTH, 0f);
+        context.runOnClient(client -> requireLine(client, "Below you:", "over the wreck"));
+    }
+
+    private static List<int[]> sizes(Minecraft client) {
+        return List.of(
+                new int[] {
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()
+                },
+                new int[] {NARROW_WIDTH, NARROW_HEIGHT});
+    }
+
+    private static PlaceMarker.Placed cross(Minecraft client) {
+        return WreckMarkerHud.marker(
                         client,
                         client.getWindow().getGuiScaledWidth(),
                         client.getWindow().getGuiScaledHeight())
-                .orElseThrow(() -> new AssertionError("no marker is drawn"));
+                .orElseThrow(() -> new AssertionError("no cross is drawn"));
     }
 
-    /**
-     * At the window's own GUI and at the narrowest one, the marker is drawn with its label, on the screen, and covers
-     * neither the crosshair, the cockpit nor anything else of the HUD.
-     */
-    private static void checkClear(net.minecraft.client.Minecraft client, String when) {
-        int[][] sizes = {
-            {client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()},
-            {NARROW_WIDTH, NARROW_HEIGHT}
-        };
-        for (int[] size : sizes) {
-            String at = when + " at " + size[0] + "x" + size[1];
-            PlaceMarker.Placed placed = WreckMarkerHud.placed(client, size[0], size[1])
-                    .orElseThrow(() -> new AssertionError("no marker " + at));
-            List<HudKeepClear.Rect> parts = new ArrayList<>(List.of(placed.icon()));
-            parts.add(placed.label().orElseThrow(() -> new AssertionError("no label " + at)));
-            require(
-                    gap(placed.icon(), parts.getLast()) <= LABEL_REACH,
-                    at + ": the label " + parts.getLast() + " strays from its icon " + placed.icon());
-            List<HudKeepClear.Rect> avoid = new ArrayList<>(WreckMarkerHud.avoid(client, size[0], size[1]));
-            avoid.add(AccountHud.crosshair(size[0], size[1]));
-            avoid.addAll(CockpitHud.covers(client, size[0], size[1]));
-            for (HudKeepClear.Rect part : parts) {
-                require(
-                        part.x() >= 0 && part.y() >= 0 && part.right() <= size[0] && part.bottom() <= size[1],
-                        at + ": " + part + " runs off the screen");
-                for (HudKeepClear.Rect other : avoid) {
-                    require(!part.overlaps(other), at + ": " + part + " covers " + other);
-                }
+    /** The line, not the cross, shows and begins its words with {@code start}. */
+    private static void requireLine(Minecraft client, String start, String when) {
+        for (int[] size : sizes(client)) {
+            require(WreckMarkerHud.marker(client, size[0], size[1]).isEmpty(), when + ": no cross out of view");
+        }
+        String words = WreckMarkerHud.words(
+                        ClientSession.player(client),
+                        WreckMarkerHud.target(client).orElseThrow())
+                .getString();
+        require(words.startsWith(start), when + ": the line begins " + start + ", got " + words);
+        checkLine(client, when);
+    }
+
+    /** Whichever of the two shows at this size is laid out as it must be; one of them always does. */
+    private static void checkEither(Minecraft client, String when) {
+        if (WreckMarkerHud.marker(
+                        client,
+                        client.getWindow().getGuiScaledWidth(),
+                        client.getWindow().getGuiScaledHeight())
+                .isPresent()) {
+            checkCross(client, when);
+        } else {
+            checkLine(client, when);
+        }
+    }
+
+    /** At the window's own GUI and the narrowest, the line stands under the objective line, clear of the HUD. */
+    private static void checkLine(Minecraft client, String when) {
+        for (int[] size : sizes(client)) {
+            if (WreckMarkerHud.marker(client, size[0], size[1]).isPresent()) {
+                continue;
             }
+            String at = when + " at " + size[0] + "x" + size[1];
+            HudKeepClear.Rect line = WreckMarkerHud.line(client, size[0], size[1])
+                    .orElseThrow(() -> new AssertionError("no line " + at))
+                    .box();
+            ObjectiveHud.place(client, size[0], size[1])
+                    .ifPresent(objective -> require(
+                            line.y() >= objective.box().bottom()
+                                    && line.y() <= objective.box().bottom() + 4,
+                            at + ": " + line + " is not directly under " + objective.box()));
+            requireClear(line, byName(client, size[0], size[1]), at);
+            require(
+                    HudKeepClear.rects(client, size[0], size[1]).contains(line),
+                    at + ": popups keep clear of the line");
+        }
+    }
+
+    /** At the window's own GUI and the narrowest, the cross and its label cover nothing they must not. */
+    private static void checkCross(Minecraft client, String when) {
+        for (int[] size : sizes(client)) {
+            String at = when + " at " + size[0] + "x" + size[1];
+            PlaceMarker.Placed placed = WreckMarkerHud.marker(client, size[0], size[1])
+                    .orElseThrow(() -> new AssertionError("no cross " + at));
+            require(
+                    WreckMarkerHud.line(client, size[0], size[1]).isEmpty(),
+                    at + ": the line goes while the cross shows");
+            HudKeepClear.Rect label = placed.label().orElseThrow(() -> new AssertionError("no label " + at));
+            require(
+                    gap(placed.icon(), label) <= LABEL_REACH,
+                    at + ": the label " + label + " strays from its icon " + placed.icon());
+            List<HudKeepClear.Rect> parts = byName(client, size[0], size[1]);
+            ObjectiveHud.place(client, size[0], size[1]).ifPresent(objective -> parts.add(objective.box()));
+            requireClear(placed.icon(), parts, at);
+            requireClear(label, parts, at);
+        }
+    }
+
+    /** The parts neither may cover, each found where it is drawn and not through the marker's own list. */
+    private static List<HudKeepClear.Rect> byName(Minecraft client, int width, int height) {
+        List<HudKeepClear.Rect> parts = new ArrayList<>();
+        parts.add(AccountHud.crosshair(width, height));
+        parts.addAll(CockpitHud.covers(client, width, height));
+        AccountHud.placed(client, width, height).ifPresent(line -> parts.add(line.box()));
+        // Vanilla's centred bottom lines: the held item's name (14 lower for one who cannot be hurt) and the action
+        // bar.
+        parts.add(new HudKeepClear.Rect("held item name", width / 2 - 91, height - 61, 182, 25));
+        parts.add(new HudKeepClear.Rect("action bar", width / 2 - 160, height - 74, 320, 13));
+        return parts;
+    }
+
+    private static void requireClear(HudKeepClear.Rect part, List<HudKeepClear.Rect> others, String at) {
+        int width = at.endsWith(NARROW_WIDTH + "x" + NARROW_HEIGHT) ? NARROW_WIDTH : Integer.MAX_VALUE;
+        require(part.x() >= 0 && part.y() >= 0 && part.right() <= width, at + ": " + part + " runs off the screen");
+        for (HudKeepClear.Rect other : others) {
+            require(!part.overlaps(other), at + ": " + part + " covers " + other);
         }
     }
 

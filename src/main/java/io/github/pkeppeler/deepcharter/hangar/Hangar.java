@@ -319,8 +319,13 @@ public final class Hangar {
         }
     }
 
+    /** Whether a wreck at {@code wreck} is home: within reach of the console at {@code console}, which restores or scraps it. */
+    public static boolean isHome(BlockPos console, Vec3 wreck) {
+        return wreck.distanceTo(Vec3.atCenterOf(console)) <= HangarTuning.DEFAULT.wreckRadius();
+    }
+
     /** Where the colony's console stands; empty before the colony is built. */
-    static Optional<BlockPos> consolePos(MinecraftServer server) {
+    public static Optional<BlockPos> consolePos(MinecraftServer server) {
         return Colony.anchor(server, ColonyAnchor.HANGAR).map(anchor -> anchor.offset(CONSOLE_OFFSET));
     }
 

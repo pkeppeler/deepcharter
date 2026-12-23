@@ -89,27 +89,29 @@ public final class WreckMarkers {
         Optional<PodEntity> pod = Hangar.podOf(server, slot.get().pod());
         if (pod.isPresent() && pod.get().level() instanceof ServerLevel level) {
             WreckSightings.refresh(level, pod.get());
-            return spot(server, level, pod.get().blockPosition());
+            return spot(server, level, pod.get().position());
         }
         return WreckSightings.find(server, slot.get().pod()).flatMap(sighting -> {
             ServerLevel level = server.getLevel(sighting.level());
-            return level == null ? Optional.empty() : spot(server, level, sighting.pos());
+            return level == null ? Optional.empty() : spot(server, level, Vec3.atBottomCenterOf(sighting.pos()));
         });
     }
 
-    /** The spot of a wreck at {@code pos}; empty when it is home, where the console restores or scraps it. */
-    private static Optional<WreckMarkerPayload.Spot> spot(MinecraftServer server, ServerLevel level, BlockPos pos) {
+    /** The spot of a wreck at {@code at}; empty when it is home. */
+    private static Optional<WreckMarkerPayload.Spot> spot(MinecraftServer server, ServerLevel level, Vec3 at) {
         boolean home = level == server.overworld()
                 && Hangar.consolePos(server)
-                        .filter(console -> Vec3.atCenterOf(console).distanceTo(Vec3.atCenterOf(pos))
-                                <= HangarTuning.DEFAULT.wreckRadius())
+                        .filter(console -> Hangar.isHome(console, at))
                         .isPresent();
+        BlockPos pos = BlockPos.containing(at);
         return home
                 ? Optional.empty()
                 : Optional.of(new WreckMarkerPayload.Spot(pos.getX(), Depth.of(level, pos.getY()), pos.getZ()));
     }
 
-    private static void noteLoaded(MinecraftServer server) {
+    /** Notes where every loaded wreck of a player lies now, for after the server stops. */
+    // test-seam: the server test stops nothing, so it calls what the stop does
+    public static void noteLoaded(MinecraftServer server) {
         HangarData.readable(server)
                 .ifPresent(data -> data.state().moles().stream()
                         .filter(HangarData.Slot::wrecked)

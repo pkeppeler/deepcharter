@@ -580,13 +580,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** The way back for a wreck is the tow; writing it off is never suggested. */
         private ObjectiveLine wreck() {
-            Optional<BlockPos> console = Colony.anchor(server, ColonyAnchor.HANGAR);
+            Optional<BlockPos> console = Hangar.consolePos(server);
             boolean near = console.isPresent()
                     && molePosition()
                             .filter(where -> where.dimension() == Level.OVERWORLD
-                                    && Vec3.atBottomCenterOf(where.pos())
-                                                    .distanceTo(Vec3.atBottomCenterOf(console.get()))
-                                            <= HangarTuning.DEFAULT.wreckRadius())
+                                    && Hangar.isHome(console.get(), Vec3.atBottomCenterOf(where.pos())))
                             .isPresent();
             if (near) {
                 return at(key("wreck.restore"), ObjectivePlace.HANGAR);
