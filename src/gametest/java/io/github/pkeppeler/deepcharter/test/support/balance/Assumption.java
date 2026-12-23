@@ -4,9 +4,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Every number of the progression model that is a judgment and not the game's: how a person plays. All of them are here,
- * so the audit (docs/design/balance.md) can list them and say how far the curve moves when one is off by a third. A
- * number that the game holds is never here: the model reads it.
+ * Every number of the progression model that is a judgment and not the game's: how a person plays. All of them are
+ * here, so the audit (docs/design/balance.md) can list them and say how far the curve moves when one is off by a
+ * third. A number that the game holds is never here: the model reads it.
  */
 public enum Assumption {
     /** From an ore in sight to the drill on it: notice it, fly over, line up. The flight between seams is measured. */

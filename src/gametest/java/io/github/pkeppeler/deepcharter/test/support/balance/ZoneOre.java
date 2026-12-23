@@ -25,7 +25,10 @@ record ZoneOre(
         List<Ware> inRock,
         List<Ware> onWalls,
         boolean companyRock) {
-    /** Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common it is. */
+    /**
+     * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
+     * it is.
+     */
     record Ware(long value, float mass, boolean silver, double share) {
         Ware times(double factor) {
             return new Ware(value, mass, silver, share * factor);

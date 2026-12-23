@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The committed files of {@code balance/}, at the root of the repo. A test compares what it worked out with the file, or
- * writes it when {@code tools/balance.sh} asks. A line that starts with {@code #} is a comment, and is kept.
+ * The committed files of {@code balance/}, at the root of the repo. A test compares what it worked out with the file,
+ * or writes it when {@code tools/balance.sh} asks. A line that starts with {@code #} is a comment, and is kept.
  */
 public final class BalanceFiles {
     public static final String CAVE_ORE = "cave-ore.txt";

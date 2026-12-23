@@ -23,8 +23,8 @@ import java.util.Set;
 
 /**
  * A charter's whole climb, dive by dive, from its first dive into layer 1 to the last thing that is worth money to a
- * built chassis (#2294, ADR 0222). Each pilot flies {@link Dive} after dive, sells to one account, and at each stop buys
- * the cheapest lasting thing their pod does not have yet. The clock starts as the first pod reaches layer 1.
+ * built chassis (#2294, ADR 0222). Each pilot flies {@link Dive} after dive, sells to one account, and at each stop
+ * buys the cheapest lasting thing their pod does not have yet. The clock starts as the first pod reaches layer 1.
  *
  * <p>A pilot works a layer's zones from the top down and starts a new shaft at its floor. They go a layer deeper once
  * the parts of {@link Buy#CORE} are the best their chassis takes and the chassis is the one the layer is built for.

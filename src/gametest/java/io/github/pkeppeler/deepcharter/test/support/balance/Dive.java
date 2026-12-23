@@ -68,13 +68,19 @@ public record Dive(
         return gross - costs;
     }
 
-    /** Rows from where a dive into {@code layer} starts, the colony or the nearest outpost above, to the layer's top. */
+    /**
+     * Rows from where a dive into {@code layer} starts, the colony or the nearest outpost above, to the layer's
+     * top.
+     */
     static int rowsAbove(int layer) {
         return (outpost(layer) > 0 ? CampaignBands.layer(outpost(layer)).minY() : LayerTuning.DEFAULT.seaLevel())
                 - CampaignBands.layer(layer).topExclusive();
     }
 
-    /** The deepest layer above {@code layer} whose floor takes an outpost, 0 for none: then dives start at the colony. */
+    /**
+     * The deepest layer above {@code layer} whose floor takes an outpost, 0 for none: then dives start at the
+     * colony.
+     */
     static int outpost(int layer) {
         for (int above = layer - 1; above >= 1; above--) {
             if (above == 1 || above >= OutpostTuning.DEFAULT.deepFloorsFrom()) {

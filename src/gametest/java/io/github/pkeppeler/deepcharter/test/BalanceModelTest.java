@@ -17,15 +17,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The progression model (#2294, ADR 0222): held to the one real playtest that was timed, and the balance it gives held to
- * the committed {@code balance/snapshot.txt}. No world is built.
+ * The progression model (#2294, ADR 0222): held to the one real playtest that was timed, and the balance it gives
+ * held to the committed {@code balance/snapshot.txt}. No world is built.
  */
 public class BalanceModelTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(BalanceModelTest.class);
 
     /**
-     * The playtest of 2026-12-22 (#2267), from {@code /deepcharter rampup}: the operator reached layer 1 at 20:39 of play
-     * time, sold at 23:00 and bought their first part 8 seconds later.
+     * The playtest of 2026-12-22 (#2267), from {@code /deepcharter rampup}: the operator reached layer 1 at 20:39 of
+     * play time, sold at 23:00 and bought their first part 8 seconds later.
      */
     private static final double PLAYED_TO_FIRST_SALE = (23 * 60) - (20 * 60 + 39);
 

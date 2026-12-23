@@ -12,7 +12,10 @@ import org.jspecify.annotations.Nullable;
  * <p>It works on a copy of the patch, one byte a block, so one patch can be walked by many pilots from many columns.
  */
 final class CaveWalk {
-    /** The byte of rock, and of open space (air or water: a pod flies in both). An ore is its index from {@link #ORE}. */
+    /**
+     * The byte of rock, and of open space (air or water: a pod flies in both). An ore is its index from {@link
+     * #ORE}.
+     */
     static final byte ROCK = 0;
 
     static final byte OPEN = 1;
@@ -41,7 +44,10 @@ final class CaveWalk {
 
     private int searchBase;
 
-    /** @param cells the patch by y, then z, then x: {@code side} blocks on x and z, {@code height} on y, row 0 lowest */
+    /**
+     * @param cells the patch by y, then z, then x: {@code side} blocks on x and z, {@code height} on y, row 0
+     * lowest
+     */
     CaveWalk(byte[] cells, int side, int height, int podWidth) {
         this.cells = cells;
         this.side = side;
