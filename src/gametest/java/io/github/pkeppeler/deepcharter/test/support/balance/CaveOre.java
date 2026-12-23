@@ -1,0 +1,65 @@
+package io.github.pkeppeler.deepcharter.test.support.balance;
+
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * What the pilots of {@link CaveSurvey} met in one zone, as the committed survey holds it.
+ *
+ * @param bored blocks of rock bored on the way down
+ * @param open  blocks of open cave dropped through on the way down
+ * @param caves caves the bores opened
+ * @param flown blocks flown in those caves from one seam to the next
+ * @param ores  the ores taken off their walls
+ */
+public record CaveOre(long bored, long open, long caves, long flown, Map<OreType, Long> ores) {
+    static List<String> lines(String zone, CaveWalk.Tally tally) {
+        List<String> lines = new ArrayList<>();
+        lines.add("%s bored %d".formatted(zone, tally.bored));
+        lines.add("%s open %d".formatted(zone, tally.open));
+        lines.add("%s caves %d".formatted(zone, tally.caves));
+        lines.add("%s flown %d".formatted(zone, tally.flown));
+        for (OreType type : OreType.values()) {
+            if (tally.ores[type.ordinal()] > 0) {
+                lines.add("%s ore %s %d".formatted(zone, type.itemId().getPath(), tally.ores[type.ordinal()]));
+            }
+        }
+        return lines;
+    }
+
+    /** The survey of {@code zone} from the committed file's lines. */
+    static CaveOre parse(String zone, List<String> lines) {
+        Map<String, Long> numbers = new HashMap<>();
+        for (String line : lines) {
+            if (line.startsWith(zone + " ")) {
+                int last = line.lastIndexOf(' ');
+                numbers.put(line.substring(zone.length() + 1, last), Long.parseLong(line.substring(last + 1)));
+            }
+        }
+        if (!numbers.containsKey("bored")) {
+            throw new IllegalStateException("balance/" + BalanceFiles.CAVE_ORE + " has no survey of " + zone
+                    + ": run tools/balance.sh --survey");
+        }
+        Map<OreType, Long> ores = new EnumMap<>(OreType.class);
+        for (OreType type : OreType.values()) {
+            Long count = numbers.get("ore " + type.itemId().getPath());
+            if (count != null) {
+                ores.put(type, count);
+            }
+        }
+        return new CaveOre(
+                numbers.getOrDefault("bored", 0L),
+                numbers.getOrDefault("open", 0L),
+                numbers.getOrDefault("caves", 0L),
+                numbers.getOrDefault("flown", 0L),
+                ores);
+    }
+
+    long total() {
+        return ores.values().stream().mapToLong(Long::longValue).sum();
+    }
+}

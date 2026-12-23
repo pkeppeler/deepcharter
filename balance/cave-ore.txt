@@ -1,0 +1,133 @@
+# The ore a pilot passes on cave walls, by zone, measured on real terrain (CaveOreSurveyTest). Generated: tools/balance.sh --survey
+# bored, open: blocks of rock bored, and of open cave dropped through, on the way down. caves: caves the bores opened.
+# flown: blocks flown in them from one seam to the next. ore: blocks taken off their walls.
+topsoil_claims bored 2682
+topsoil_claims open 2319
+topsoil_claims caves 92
+topsoil_claims flown 7842
+topsoil_claims ore ironium 2117
+topsoil_claims ore bronzium 2670
+topsoil_claims ore silverium 513
+topsoil_claims ore goldium 93
+stone_benches bored 4701
+stone_benches open 227
+stone_benches caves 25
+stone_benches flown 1688
+stone_benches ore ironium 548
+stone_benches ore bronzium 668
+stone_benches ore silverium 130
+stone_benches ore goldium 12
+deep_claim bored 4635
+deep_claim open 83
+deep_claim caves 13
+deep_claim flown 551
+deep_claim ore ironium 222
+deep_claim ore bronzium 368
+deep_claim ore silverium 74
+deep_claim ore goldium 11
+deep_claim ore platinium 2
+upper_levels bored 4592
+upper_levels open 2106
+upper_levels caves 98
+upper_levels flown 9078
+upper_levels ore ironium 1543
+upper_levels ore bronzium 1930
+upper_levels ore silverium 1913
+upper_levels ore goldium 465
+upper_levels ore platinium 43
+shift_change bored 6487
+shift_change open 201
+shift_change caves 26
+shift_change flown 1953
+shift_change ore ironium 410
+shift_change ore bronzium 435
+shift_change ore silverium 487
+shift_change ore goldium 93
+shift_change ore platinium 15
+shift_change ore cicatrium 7
+shift_change ore cobaltium 6
+prospectors_run bored 6613
+prospectors_run open 75
+prospectors_run caves 9
+prospectors_run flown 543
+prospectors_run ore bronzium 164
+prospectors_run ore silverium 179
+prospectors_run ore goldium 64
+prospectors_run ore platinium 14
+prospectors_run ore cicatrium 10
+prospectors_run ore cobaltium 3
+garden bored 1966
+garden open 4848
+garden caves 84
+garden flown 9137
+garden ore bronzium 1398
+garden ore silverium 1471
+garden ore goldium 1595
+garden ore platinium 263
+garden ore einsteinium 57
+garden ore cicatrium 99
+garden ore cobaltium 88
+spore_fields bored 1789
+spore_fields open 2753
+spore_fields caves 68
+spore_fields flown 10067
+spore_fields ore silverium 1738
+spore_fields ore goldium 1733
+spore_fields ore platinium 321
+spore_fields ore einsteinium 15
+spore_fields ore cicatrium 144
+spore_fields ore cobaltium 106
+spore_fields ore fermium 17
+quiet bored 2191
+quiet open 2520
+quiet caves 73
+quiet flown 14742
+quiet ore goldium 2275
+quiet ore platinium 850
+quiet ore einsteinium 184
+quiet ore cicatrium 212
+quiet ore cobaltium 445
+quiet ore fermium 116
+quiet ore mendelevium 10
+seep bored 1844
+seep open 2573
+seep caves 84
+seep flown 10195
+seep ore goldium 1714
+seep ore platinium 1668
+seep ore einsteinium 307
+seep ore cicatrium 271
+seep ore cobaltium 776
+seep ore fermium 156
+seep ore mendelevium 118
+drowned_road bored 1969
+drowned_road open 2536
+drowned_road caves 78
+drowned_road flown 15116
+drowned_road ore platinium 2476
+drowned_road ore einsteinium 401
+drowned_road ore cicatrium 418
+drowned_road ore cobaltium 949
+drowned_road ore fermium 198
+drowned_road ore mendelevium 159
+black_water bored 1254
+black_water open 3494
+black_water caves 81
+black_water flown 14513
+black_water ore platinium 2514
+black_water ore einsteinium 360
+black_water ore cicatrium 409
+black_water ore cobaltium 1180
+black_water ore fermium 241
+black_water ore mendelevium 132
+black_water ore nobelium 36
+basin bored 1459
+basin open 1790
+basin caves 72
+basin flown 16105
+basin ore einsteinium 1713
+basin ore cicatrium 587
+basin ore fermium 764
+basin ore mendelevium 441
+basin ore nobelium 210
+basin ore lawrencium 136
