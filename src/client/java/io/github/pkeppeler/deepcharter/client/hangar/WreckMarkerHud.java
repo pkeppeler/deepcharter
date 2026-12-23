@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerPayload;
 import io.github.pkeppeler.deepcharter.hangar.WreckMarkerTogglePayload;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -18,13 +17,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 
 /**
  * The marker toward the player's own wrecked Mole (#2262), on foot and in any seat. While the wreck is in view it is a
@@ -36,8 +32,7 @@ public final class WreckMarkerHud {
     private static final Identifier LINE_ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_line");
     private static final Identifier MARKER_ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_marker");
 
-    /** Eight ways, clockwise from straight ahead, as the objective line's. */
-    private static final String ARROWS = "↑↗→↘↓↙←↖";
+    private static final Component NAME = Component.translatable("deepcharter.hangar.wreck_marker");
 
     /** Nearer than this across, in blocks, there is no way to turn: the wreck is under or over the player. */
     private static final int THERE = 3;
@@ -67,7 +62,8 @@ public final class WreckMarkerHud {
         HudKeepClear.register(LINE_SOURCE);
         // Like the objective line, it places itself by the transmission panel and the sidebar, which do not ask it.
         HudKeepClear.yields(LINE_SOURCE);
-        // keep-clear-ok: the cross moves with the view, so a popup that stepped round it would jump; it steps round
+        // keep-clear-ok: the cross moves with the view, so a popup that stepped round it would jump; the cross steps
+        // round the HUD
         HudElementRegistry.addLast(MARKER_ID, WreckMarkerHud::extractMarker);
     }
 
@@ -75,13 +71,7 @@ public final class WreckMarkerHud {
     // test-seam: the client test reads the distances, which reach the screen only as glyphs
     public static Optional<PlaceMarker.Target> target(Minecraft client) {
         return spot.flatMap(wreck -> PlaceMarker.toward(
-                client,
-                Component.translatable("deepcharter.hangar.wreck_marker"),
-                WreckMarkerLook.current().color(),
-                CROSS,
-                wreck.x(),
-                wreck.depth(),
-                wreck.z()));
+                client, NAME, WreckMarkerLook.current().color(), CROSS, wreck.x(), wreck.depth(), wreck.z()));
     }
 
     /**
@@ -101,7 +91,7 @@ public final class WreckMarkerHud {
             return List.of();
         }
         return List.of(new Waypoint(
-                Component.translatable("deepcharter.hangar.wreck_marker"),
+                NAME,
                 WreckMarkerLook.current().color(),
                 CROSS,
                 target(client),
@@ -116,14 +106,18 @@ public final class WreckMarkerHud {
 
     /** The cross on a GUI {@code guiWidth} x {@code guiHeight} as it draws now; empty while the line shows instead. */
     public static Optional<PlaceMarker.Placed> marker(Minecraft client, int guiWidth, int guiHeight) {
-        return shown(client)
-                .flatMap(target -> PlaceMarker.place(
-                        client.font,
-                        client.gameRenderer.mainCamera(),
-                        target,
-                        guiWidth,
-                        guiHeight,
-                        PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE)));
+        return shown(client).flatMap(target -> cross(client, target, guiWidth, guiHeight));
+    }
+
+    private static Optional<PlaceMarker.Placed> cross(
+            Minecraft client, PlaceMarker.Target target, int guiWidth, int guiHeight) {
+        return PlaceMarker.place(
+                client.font,
+                client.gameRenderer.mainCamera(),
+                target,
+                guiWidth,
+                guiHeight,
+                PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE));
     }
 
     /** The line's words for {@code target}, ending with the list's key: "← 30 m Your wrecked Mole, 80 m down [M]". */
@@ -153,53 +147,32 @@ public final class WreckMarkerHud {
                             target.rise() > 0 ? "hud.deepcharter.marker.above" : "hud.deepcharter.marker.below"),
                     name);
         }
-        double dx = target.at().x() - player.getX();
-        double dz = target.at().z() - player.getZ();
-        float to = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        int way = Math.floorMod(Math.round(Mth.wrapDegrees(to - player.getYRot()) / 45f), ARROWS.length());
         return Component.translatable(
                 "hud.deepcharter.marker.line",
-                Component.translatable(
-                        "hud.deepcharter.objective.heading", ARROWS.substring(way, way + 1), target.across()),
+                ObjectiveHud.arrow(
+                        player, target.at().x() - player.getX(), target.at().z() - player.getZ(), target.across()),
                 name);
     }
-
-    /** Where the line goes on a GUI, and its rows. */
-    public record Line(HudKeepClear.Rect box, List<FormattedCharSequence> rows) {}
 
     /**
      * The line on a GUI {@code guiWidth} x {@code guiHeight}, directly under the objective line while there is one;
      * empty while the cross shows, or nothing has room.
      */
-    public static Optional<Line> line(Minecraft client, int guiWidth, int guiHeight) {
+    public static Optional<ObjectiveHud.Placed> line(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
-        Optional<PlaceMarker.Target> target = shown(client);
-        if (player == null
-                || target.isEmpty()
-                || marker(client, guiWidth, guiHeight).isPresent()) {
+        Optional<PlaceMarker.Target> target = shown(client)
+                .filter(found -> cross(client, found, guiWidth, guiHeight).isEmpty());
+        if (player == null || target.isEmpty()) {
             return Optional.empty();
         }
-        Font font = client.font;
-        HudLook look = HudLook.current();
-        int pad = look.objectivePad();
-        List<FormattedCharSequence> rows =
-                font.split(words(player, target.get()), guiWidth - 2 * (look.objectiveMargin() + pad));
-        int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
-        int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(LINE_SOURCE, client, guiWidth, guiHeight);
         Optional<ObjectiveHud.Placed> objective = ObjectiveHud.place(client, guiWidth, guiHeight);
         objective.ifPresent(found -> avoid.add(found.box()));
-        int under = objective.map(found -> found.box().bottom() + 1).orElse(look.objectiveMargin());
-        List<Integer> tops = new ArrayList<>(List.of(under));
-        avoid.forEach(rect -> tops.add(rect.bottom() + pad));
-        return tops.stream()
-                .sorted()
-                .filter(top -> top >= under)
-                .map(top -> new HudKeepClear.Rect("wreck line", (guiWidth - width) / 2, top, width, height))
-                .filter(box -> box.bottom() <= guiHeight / 2)
-                .filter(box -> avoid.stream().noneMatch(box::overlaps))
-                .findFirst()
-                .map(box -> new Line(box, rows));
+        int under = objective
+                .map(found -> found.box().bottom() + 1)
+                .orElse(HudLook.current().objectiveMargin());
+        Component words = words(player, target.get());
+        return ObjectiveHud.layOut(client.font, "wreck line", words, avoid, under, under, guiWidth, guiHeight);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -214,23 +187,7 @@ public final class WreckMarkerHud {
 
     private static void extractLine(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        Optional<Line> line = line(client, graphics.guiWidth(), graphics.guiHeight());
-        if (line.isEmpty()) {
-            return;
-        }
-        HudLook look = HudLook.current();
-        HudKeepClear.Rect box = line.get().box();
-        graphics.fill(box.x(), box.y(), box.right(), box.bottom(), look.objectiveBackColor());
-        int y = box.y() + look.objectivePad();
-        for (FormattedCharSequence row : line.get().rows()) {
-            graphics.text(
-                    client.font,
-                    row,
-                    box.x() + (box.width() - client.font.width(row)) / 2,
-                    y,
-                    look.objectiveColor(),
-                    true);
-            y += client.font.lineHeight + 1;
-        }
+        line(client, graphics.guiWidth(), graphics.guiHeight())
+                .ifPresent(line -> ObjectiveHud.draw(graphics, client.font, line));
     }
 }

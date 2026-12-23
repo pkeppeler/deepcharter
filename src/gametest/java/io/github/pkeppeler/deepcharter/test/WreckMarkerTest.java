@@ -183,12 +183,7 @@ public class WreckMarkerTest {
                 WreckMarkers.check(server);
                 at.add(spotOf(helper, mole));
 
-                UUID owner = crew.owner().player().getUUID();
-                crew.owner().leave();
-                MockPlayer again = MockPlayers.join(helper, "Owner", owner);
-                stand(helper, again, crew.consoleAt());
-                again.announceChannel(WreckMarkerPayload.TYPE);
-                back.add(again);
+                back.add(crew.relogOwner(helper));
                 WreckMarkers.check(server);
             });
             helper.runAfterDelay(READ_TICKS, () -> {
@@ -249,12 +244,7 @@ public class WreckMarkerTest {
                 WreckMarkers.toggle(server, crew.crewmate().player());
                 WreckMarkers.toggle(server, crew.owner().player());
 
-                UUID owner = crew.owner().player().getUUID();
-                crew.owner().leave();
-                MockPlayer again = MockPlayers.join(helper, "Owner", owner);
-                stand(helper, again, crew.consoleAt());
-                again.announceChannel(WreckMarkerPayload.TYPE);
-                back.add(again);
+                back.add(crew.relogOwner(helper));
                 WreckMarkers.check(server);
 
                 Wrecks.restore(mole, mole.maxHull());
@@ -356,6 +346,16 @@ public class WreckMarkerTest {
             stand(helper, stranger, console);
             List.of(owner, crewmate, stranger).forEach(mock -> mock.announceChannel(WreckMarkerPayload.TYPE));
             return new Crew(owner, crewmate, stranger, charter, console);
+        }
+
+        /** The owner leaves and joins again, standing at the console with the channel announced. */
+        MockPlayer relogOwner(GameTestHelper helper) {
+            UUID id = owner.player().getUUID();
+            owner.leave();
+            MockPlayer again = MockPlayers.join(helper, "Owner", id);
+            stand(helper, again, consoleAt);
+            again.announceChannel(WreckMarkerPayload.TYPE);
+            return again;
         }
 
         /** Takes the owner's Mole at the console and brings it to the test's floor, out of the console's reach. */

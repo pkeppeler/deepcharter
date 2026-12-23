@@ -1,19 +1,18 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+import static io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene.player;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.Waypoint;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
@@ -29,10 +28,8 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
@@ -78,7 +75,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
             context.runOnClient(
                     client -> require(WreckMarkerHud.target(client).isEmpty(), "a Mole that works is not marked"));
             context.runOnClient(client -> require(WreckMarkerHud.waypoints().isEmpty(), "nothing to list yet"));
-            theKeyOpensTheListWithNoScan(context, "on foot with nothing to list");
+            theKeyOpensTheListWithNoScan(context); // on foot with nothing to list
             WreckMarkerScene.wreck(singleplayer, ground, ACROSS, DOWN);
             ClientWait.until(
                     context,
@@ -138,8 +135,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
             theListHidesAndShowsIt(context, singleplayer, ground);
 
-            seatInAPod(context, singleplayer);
-            theKeyOpensTheListWithNoScan(context, "in a pod without a scan");
+            WreckMarkerScene.seat(context, singleplayer);
+            theKeyOpensTheListWithNoScan(context); // in a pod without a scan
             context.runOnClient(client -> require(CockpitHud.seated(client).isPresent(), "the cockpit is up"));
             for (float yaw : new float[] {SOUTH, WEST, NORTH, EAST}) {
                 for (float pitch : new float[] {-60f, 0f, 30f, AT_WRECK, 89f}) {
@@ -224,37 +221,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
 
     private static void look(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos at, float yaw, float pitch) {
-        singleplayer
-                .getServer()
-                .runOnServer(server -> player(server)
-                        .teleportTo(
-                                server.overworld(),
-                                at.getX() + 0.5,
-                                at.getY(),
-                                at.getZ() + 0.5,
-                                java.util.Set.of(),
-                                yaw,
-                                pitch,
-                                true));
-        ClientWait.arrived(context, singleplayer.getServer());
+        WreckMarkerScene.face(context, singleplayer, at, yaw, pitch);
         context.waitTicks(5);
-    }
-
-    private static void seatInAPod(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = player(server);
-            PodEntity pod = PodRegistry.POD.create(player.level(), EntitySpawnReason.COMMAND);
-            if (pod == null) {
-                throw new AssertionError("no pod to sit in");
-            }
-            pod.setPos(player.getX(), player.getY(), player.getZ());
-            player.level().addFreshEntity(pod);
-            player.startRiding(pod);
-        });
-        ClientWait.until(
-                context,
-                "the player to be seated",
-                client -> CockpitHud.seated(client).isPresent());
     }
 
     private static void room(ServerLevel level, BlockPos floor) {
@@ -268,8 +236,7 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
     private static void theListHidesAndShowsIt(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos ground) {
         look(context, singleplayer, ground, NORTH, 0f);
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, WaypointsScreen.class);
+        WreckMarkerScene.openList(context);
         context.waitTicks(5);
         context.runOnClient(client -> {
             WaypointsScreen screen = ClientSession.screen(client, WaypointsScreen.class);
@@ -284,15 +251,10 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                     "the row fits a " + NARROW_WIDTH + " wide GUI");
         });
         context.takeScreenshot("waypoints-shown");
-        context.clickScreenButton("screen.deepcharter.waypoints.hide");
-        ClientWait.until(
-                context,
-                "the row switched off",
-                client -> !WreckMarkerHud.waypoints().getFirst().shown());
+        WreckMarkerScene.clickSwitch(context, false);
         context.waitTicks(3);
         context.takeScreenshot("waypoints-hidden");
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "M to close the list", client -> client.gui.screen() == null);
+        WreckMarkerScene.closeList(context);
         context.runOnClient(client -> {
             for (int[] size : sizes(client)) {
                 require(
@@ -302,22 +264,15 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
                         "a hidden wreck has no line and no cross");
             }
         });
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, WaypointsScreen.class);
-        context.clickScreenButton("screen.deepcharter.waypoints.show");
-        ClientWait.until(
-                context,
-                "the row switched on",
-                client -> WreckMarkerHud.waypoints().getFirst().shown());
+        WreckMarkerScene.openList(context);
+        WreckMarkerScene.clickSwitch(context, true);
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         ClientWait.until(context, "Esc to close the list", client -> client.gui.screen() == null);
     }
 
-    private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context, String when) {
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, WaypointsScreen.class);
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the list closed " + when, client -> client.gui.screen() == null);
+    private static void theKeyOpensTheListWithNoScan(ClientGameTestContext context) {
+        WreckMarkerScene.openList(context);
+        WreckMarkerScene.closeList(context);
     }
 
     private static void theLineSaysBelowOverTheWreck(
@@ -436,9 +391,5 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         int across = Math.max(a.x() - b.right(), b.x() - a.right());
         int down = Math.max(a.y() - b.bottom(), b.y() - a.bottom());
         return Math.max(0, Math.max(across, down));
-    }
-
-    private static ServerPlayer player(MinecraftServer server) {
-        return WreckMarkerScene.player(server);
     }
 }

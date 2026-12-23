@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  * A marker toward a place in the world (#2262), seen through everything: an icon of the caller's shape where the place
  * is in view, with its name, how far across and how far down or up beside it. It never covers what it is given to keep
  * clear of: the icon steps aside and becomes a pointer back at the place, and the label moves to the nearest free spot.
- * A place out of view has no marker here: {@link #inView} says so, and the caller says where it is in words. Which
+ * A place out of view has no marker here: {@link #place} is empty, and the caller says where it is in words. Which
  * places there are is the caller's business.
  */
 public final class PlaceMarker {
@@ -142,11 +142,6 @@ public final class PlaceMarker {
     private static SonarMarkView.Spot project(Camera camera, Target target, int guiWidth, int guiHeight) {
         return SonarMarkView.project(
                 camera.position(), camera.yRot(), camera.xRot(), target.at(), camera.getFov(), guiWidth, guiHeight, 0);
-    }
-
-    /** Whether {@code camera} has the place on a GUI {@code guiWidth} x {@code guiHeight}. */
-    public static boolean inView(Camera camera, Target target, int guiWidth, int guiHeight) {
-        return project(camera, target, guiWidth, guiHeight).onScreen();
     }
 
     /**

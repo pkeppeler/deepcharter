@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -35,7 +36,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * when it leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). While a
  * wreck is loaded the locator reads the live pod, not this note, so a tow never leaves it pointing at an old place.
  * The owner's marker ({@code hangar/WreckMarkers}, #2262) reads it the same way, and notes a loaded wreck's place again
- * ({@link #refresh}) while its owner is online and when the server stops.
+ * ({@link #note}) while its owner is online and when the server stops.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable and is written back
  * unchanged; it is then neither read nor changed, and callbacks never throw ({@link #readable}).
@@ -77,6 +78,14 @@ public final class WreckSightings extends SavedData {
                     PodComponents.isFamousProspector(pod),
                     hidden);
         }
+
+        private Sighting ownedBy(CharterId charter) {
+            return new Sighting(pod, level, pos, Optional.of(charter), lore, hidden);
+        }
+
+        private Sighting withHiddenToggled() {
+            return new Sighting(pod, level, pos, owner, lore, !hidden);
+        }
     }
 
     private record Body(List<Sighting> sightings) {
@@ -114,18 +123,7 @@ public final class WreckSightings extends SavedData {
 
     /** Records the wreck {@code pod}, loaded or not, as {@code owner}'s. Does nothing for a pod with no sighting. */
     public static void reassign(MinecraftServer server, UUID pod, CharterId owner) {
-        readable(server).ifPresent(data -> {
-            Sighting seen = data.state.orThrow().get(pod);
-            if (seen != null) {
-                data.state
-                        .orThrow()
-                        .put(
-                                pod,
-                                new Sighting(
-                                        pod, seen.level(), seen.pos(), Optional.of(owner), seen.lore(), seen.hidden()));
-                data.setDirty();
-            }
-        });
+        change(server, pod, seen -> seen.ownedBy(owner));
     }
 
     /** Where {@code pod} was last seen as a wreck, if it is on record. Never throws. Server thread. */
@@ -133,21 +131,14 @@ public final class WreckSightings extends SavedData {
         return readable(server).map(data -> data.state.orThrow().get(pod));
     }
 
-    /** Notes the place of {@code pod}, a loaded wreck, as it is now. Never throws. Server thread. */
-    public static void refresh(ServerLevel level, PodEntity pod) {
-        note(level, pod);
-    }
-
     /** Hides the marker of the wreck {@code pod}, or shows it again. Does nothing with no sighting. Server thread. */
     public static void toggleHidden(MinecraftServer server, UUID pod) {
+        change(server, pod, Sighting::withHiddenToggled);
+    }
+
+    private static void change(MinecraftServer server, UUID pod, UnaryOperator<Sighting> change) {
         readable(server).ifPresent(data -> {
-            Sighting seen = data.state.orThrow().get(pod);
-            if (seen != null) {
-                data.state
-                        .orThrow()
-                        .put(
-                                pod,
-                                new Sighting(pod, seen.level(), seen.pos(), seen.owner(), seen.lore(), !seen.hidden()));
+            if (data.state.orThrow().computeIfPresent(pod, (id, seen) -> change.apply(seen)) != null) {
                 data.setDirty();
             }
         });
@@ -184,7 +175,8 @@ public final class WreckSightings extends SavedData {
         }
     }
 
-    private static void note(ServerLevel level, PodEntity pod) {
+    /** Notes the place of {@code pod}, a loaded wreck, as it is now. Never throws. Server thread. */
+    public static void note(ServerLevel level, PodEntity pod) {
         readable(level.getServer()).ifPresent(data -> {
             Sighting before = data.state.orThrow().get(pod.getUUID());
             Sighting seen = Sighting.of(pod, level, before != null && before.hidden());

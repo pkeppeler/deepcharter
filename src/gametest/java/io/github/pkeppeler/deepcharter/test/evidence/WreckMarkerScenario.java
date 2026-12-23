@@ -1,25 +1,18 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
-import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
-import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
-import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.WreckMarkerScene;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -76,7 +69,8 @@ public class WreckMarkerScenario extends EvidenceScenario {
                 tickFrames(context, 1);
             }
 
-            seat(context, singleplayer);
+            WreckMarkerScene.seat(context, singleplayer);
+            quiet(context);
             still(context, "wreck-marker-seated", WEST);
             singleplayer
                     .getServer()
@@ -114,29 +108,17 @@ public class WreckMarkerScenario extends EvidenceScenario {
 
     /** The waypoint list from where the player stands: shown, switched off, the view without the line, and on again. */
     private void list(ClientGameTestContext context) {
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, WaypointsScreen.class);
+        WreckMarkerScene.openList(context);
         context.waitTicks(10); // tick-wait: the screen draws
         screenshot(context, "waypoints-shown");
-        context.clickScreenButton("screen.deepcharter.waypoints.hide");
-        ClientWait.until(
-                context,
-                "the row switched off",
-                client -> !WreckMarkerHud.waypoints().getFirst().shown());
+        WreckMarkerScene.clickSwitch(context, false);
         context.waitTicks(3); // tick-wait: the switch is laid out again
         screenshot(context, "waypoints-hidden");
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the list closed", client -> client.gui.screen() == null);
+        WreckMarkerScene.closeList(context);
         still(context, "wreck-marker-switched-off", WEST);
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.screen(context, WaypointsScreen.class);
-        context.clickScreenButton("screen.deepcharter.waypoints.show");
-        ClientWait.until(
-                context,
-                "the row switched on",
-                client -> WreckMarkerHud.waypoints().getFirst().shown());
-        context.getInput().pressKey(ScannerViewKeys.OPEN);
-        ClientWait.until(context, "the list closed", client -> client.gui.screen() == null);
+        WreckMarkerScene.openList(context);
+        WreckMarkerScene.clickSwitch(context, true);
+        WreckMarkerScene.closeList(context);
     }
 
     private void still(ClientGameTestContext context, String name, float yaw) {
@@ -150,19 +132,7 @@ public class WreckMarkerScenario extends EvidenceScenario {
 
     private static void stand(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos at, float yaw, float pitch) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = WreckMarkerScene.player(server);
-            player.teleportTo(
-                    server.overworld(),
-                    at.getX() + 0.5,
-                    at.getY(),
-                    at.getZ() + 0.5,
-                    java.util.Set.of(),
-                    yaw,
-                    pitch,
-                    true);
-        });
-        ClientWait.arrived(context, singleplayer.getServer());
+        WreckMarkerScene.face(context, singleplayer, at, yaw, pitch);
         context.waitTicks(20); // tick-wait: the light and the blocks round the new place reach the frame
     }
 
@@ -185,21 +155,6 @@ public class WreckMarkerScenario extends EvidenceScenario {
                         new BlockPos(from.getX() + 4, from.getY() + 2, z), Blocks.GLOWSTONE.defaultBlockState());
             }
         });
-    }
-
-    private static void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = WreckMarkerScene.player(server);
-            PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
-            pod.setPos(player.getX(), player.getY(), player.getZ());
-            player.level().addFreshEntity(pod);
-            player.startRiding(pod);
-        });
-        ClientWait.until(
-                context,
-                "the player to be seated",
-                client -> CockpitHud.seated(client).isPresent());
-        quiet(context);
     }
 
     private static void look(ClientGameTestContext context, float yaw, float pitch) {

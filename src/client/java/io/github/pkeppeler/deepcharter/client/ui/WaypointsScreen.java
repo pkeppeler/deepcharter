@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -64,7 +63,7 @@ public final class WaypointsScreen extends CrtScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (opener.matches(event) || event.key() == InputConstants.KEY_ESCAPE) {
+        if (opener.matches(event)) {
             onClose();
             return true;
         }

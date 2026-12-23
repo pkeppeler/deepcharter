@@ -1179,7 +1179,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return new IncidentReportPayload(1, 99999, lines, 99, List.of(VisitCause.values()));
     }
 
-    /** The screens nothing registers: the handbook, opened from a key, the UI kit's demo, and the Continuity Event's, opened at a death. */
     private static Waypoint farthestWaypoint() {
         Component name = Component.translatable("deepcharter.hangar.wreck_marker");
         PlaceMarker.Shape shape = (dx, dy, half) -> dx == dy;
@@ -1195,6 +1194,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 () -> {});
     }
 
+    /** The screens nothing registers: the handbook, opened from a key, the UI kit's demo, and the Continuity Event's, opened at a death. */
     private static List<Case> standalone() {
         List<Case> cases = new ArrayList<>();
         cases.add(new Case("ui demo", CrtDemoScreen::new));

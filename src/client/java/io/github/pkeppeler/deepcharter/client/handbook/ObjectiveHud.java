@@ -96,10 +96,14 @@ public final class ObjectiveHud {
         if (distance < THERE) {
             return Optional.empty();
         }
+        return Optional.of(arrow(player, dx, dz, (int) Math.round(distance)));
+    }
+
+    /** The arrow along {@code dx}, {@code dz} from where {@code player} looks, and {@code blocks} to go. */
+    public static Component arrow(LocalPlayer player, double dx, double dz, int blocks) {
         float to = (float) Math.toDegrees(Math.atan2(-dx, dz));
         int way = Math.floorMod(Math.round(Mth.wrapDegrees(to - player.getYRot()) / 45f), ARROWS.length());
-        return Optional.of(Component.translatable(
-                "hud.deepcharter.objective.heading", ARROWS.substring(way, way + 1), (int) Math.round(distance)));
+        return Component.translatable("hud.deepcharter.objective.heading", ARROWS.substring(way, way + 1), blocks);
     }
 
     /** Where the line goes on a GUI, and its rows. */
@@ -112,18 +116,36 @@ public final class ObjectiveHud {
         if (text.isEmpty()) {
             return Optional.empty();
         }
-        Font font = client.font;
+        List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
+        int margin = HudLook.current().objectiveMargin();
+        return layOut(client.font, "objective line", text.get(), avoid, margin, 0, guiWidth, guiHeight);
+    }
+
+    /**
+     * {@code text} laid out in the objective line's style: centred, at the highest of {@code first} and the places just
+     * under each rect of {@code avoid} that is clear of them all and not above {@code ceiling}; empty when nothing has
+     * room.
+     */
+    public static Optional<Placed> layOut(
+            Font font,
+            String what,
+            Component text,
+            List<HudKeepClear.Rect> avoid,
+            int first,
+            int ceiling,
+            int guiWidth,
+            int guiHeight) {
         HudLook look = HudLook.current();
         int pad = look.objectivePad();
-        List<FormattedCharSequence> rows = font.split(text.get(), guiWidth - 2 * (look.objectiveMargin() + pad));
+        List<FormattedCharSequence> rows = font.split(text, guiWidth - 2 * (look.objectiveMargin() + pad));
         int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
         int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
-        List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
-        List<Integer> tops = new ArrayList<>(List.of(look.objectiveMargin()));
+        List<Integer> tops = new ArrayList<>(List.of(first));
         avoid.forEach(rect -> tops.add(rect.bottom() + pad));
         return tops.stream()
                 .sorted()
-                .map(top -> new HudKeepClear.Rect("objective line", (guiWidth - width) / 2, top, width, height))
+                .filter(top -> top >= ceiling)
+                .map(top -> new HudKeepClear.Rect(what, (guiWidth - width) / 2, top, width, height))
                 // The lower half is where the player looks and where the hotbar is.
                 .filter(box -> box.bottom() <= guiHeight / 2)
                 .filter(box -> avoid.stream().noneMatch(box::overlaps))
@@ -150,19 +172,18 @@ public final class ObjectiveHud {
         if (placed.isEmpty()) {
             return;
         }
+        draw(graphics, client.font, placed.get());
+    }
+
+    /** Draws a line laid out by {@link #layOut}. */
+    public static void draw(GuiGraphicsExtractor graphics, Font font, Placed placed) {
         HudLook look = HudLook.current();
-        HudKeepClear.Rect box = placed.get().box();
+        HudKeepClear.Rect box = placed.box();
         graphics.fill(box.x(), box.y(), box.right(), box.bottom(), look.objectiveBackColor());
         int y = box.y() + look.objectivePad();
-        for (FormattedCharSequence row : placed.get().rows()) {
-            graphics.text(
-                    client.font,
-                    row,
-                    box.x() + (box.width() - client.font.width(row)) / 2,
-                    y,
-                    look.objectiveColor(),
-                    true);
-            y += client.font.lineHeight + 1;
+        for (FormattedCharSequence row : placed.rows()) {
+            graphics.text(font, row, box.x() + (box.width() - font.width(row)) / 2, y, look.objectiveColor(), true);
+            y += font.lineHeight + 1;
         }
     }
 }

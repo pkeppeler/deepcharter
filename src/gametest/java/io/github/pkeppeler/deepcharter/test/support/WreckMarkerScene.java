@@ -1,10 +1,16 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.hangar.WreckMarkerHud;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.ui.WaypointsScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -80,6 +86,61 @@ public final class WreckMarkerScene {
         ClientWait.arrived(context, singleplayer.getServer());
         ClientWait.chunksAround(context, feet.getX(), feet.getZ(), 2);
         return feet;
+    }
+
+    /** Teleports the player to the middle of the block {@code at}, facing {@code yaw} and {@code pitch}. */
+    public static void face(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos at, float yaw, float pitch) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> player(server)
+                        .teleportTo(
+                                server.overworld(),
+                                at.getX() + 0.5,
+                                at.getY(),
+                                at.getZ() + 0.5,
+                                Set.of(),
+                                yaw,
+                                pitch,
+                                true));
+        ClientWait.arrived(context, singleplayer.getServer());
+    }
+
+    /** Seats the player in a new pod where they stand, and waits for the cockpit. */
+    // seats-pod: the client test and the recording board a pod that is nobody's Mole
+    public static void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+            pod.setPos(player.getX(), player.getY(), player.getZ());
+            player.level().addFreshEntity(pod);
+            player.startRiding(pod);
+        });
+        ClientWait.until(
+                context,
+                "the player to be seated",
+                client -> CockpitHud.seated(client).isPresent());
+    }
+
+    /** Presses the key that opens the waypoint list where there is no scan, and waits for it. */
+    public static void openList(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.screen(context, WaypointsScreen.class);
+    }
+
+    /** Presses the same key to close the list. */
+    public static void closeList(ClientGameTestContext context) {
+        context.getInput().pressKey(ScannerViewKeys.OPEN);
+        ClientWait.until(context, "the key to close the list", client -> client.gui.screen() == null);
+    }
+
+    /** Clicks the wreck's switch in the open list, and waits until its row is {@code shown} or hidden. */
+    public static void clickSwitch(ClientGameTestContext context, boolean shown) {
+        context.clickScreenButton("screen.deepcharter.waypoints." + (shown ? "show" : "hide"));
+        ClientWait.until(
+                context,
+                shown ? "the row switched on" : "the row switched off",
+                client -> WreckMarkerHud.waypoints().getFirst().shown() == shown);
     }
 
     /** Puts the Mole {@code down} blocks under {@code feet} and {@code south} of it, and wrecks it. */
