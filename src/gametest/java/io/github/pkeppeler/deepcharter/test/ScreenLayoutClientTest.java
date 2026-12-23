@@ -50,6 +50,8 @@ import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
+import io.github.pkeppeler.deepcharter.records.RecordsView;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairView;
@@ -96,6 +98,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -169,6 +172,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** How many times the paged order sheet lists each work order: more rows than one page of it holds at {@link #HEIGHT}. */
     private static final int ORDER_SHEET_ENTRIES = 5;
 
+    private static final int LONG_CREW = 12;
+    private static final int PLAYER_NAME_LENGTH = 16;
+
     /** One thing to check after a screen is open: a track chosen, a page turned. */
     private record Variant(String name, VariantStep step) {}
 
@@ -213,11 +219,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         features.put(
                 TerminalTypes.ORE_PROCESSOR,
                 new ProcessorView(
-                        new WorkOrdersView(true, orders),
+                        new WorkOrdersView(true, orders, true),
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
-                        new ProcessorView.Bricks(999, 999, 9999)));
+                        Optional.of(new ProcessorView.Bricks(999, 999, 9999))));
+        features.put(RecordsTerminal.TYPE, recordsView());
         // PADS on the pump, and the Hoist House's page with more places than one of its pages holds.
         features.put(TerminalTypes.FUEL_PUMP, padView());
         features.put(PadRegistry.HOIST_HOUSE, padView());
@@ -242,6 +249,24 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         PadView.Destination home = new PadView.Destination(true, 0, UUID.randomUUID(), "", 9999, false);
         PadView view = new PadView(true, false, List.of(home), Optional.empty(), "", 0, Optional.empty());
         return new TerminalView(POS, PadRegistry.HOIST_HOUSE.id(), Optional.of(view), List.of(), PodChoice.NONE);
+    }
+
+    /** More charters than a screen holds, with the longest names and figures, each count marked late. */
+    private static RecordsView recordsView() {
+        List<RecordsView.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            entries.add(new RecordsView.Entry(
+                    "W".repeat(CharterTuning.DEFAULT.maxNameLength()),
+                    true,
+                    4_096,
+                    Optional.of(99_999_999L),
+                    Optional.of(999),
+                    Optional.of(999),
+                    Optional.of(8),
+                    true,
+                    i == 0));
+        }
+        return new RecordsView(entries);
     }
 
     /**
@@ -644,7 +669,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             context.runOnClient(client -> ((ContractScreen) screen).show(state));
                             return List.of();
                         }))
-                        .toList();
+                        .collect(Collectors.toCollection(ArrayList::new));
+                variants.add(new Variant("crew list, more than fit", ScreenLayoutClientTest::longCrewList));
             } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
                 variants = Stream.concat(upgradeTrackVariants(false).stream(), Stream.of(fuseVariant()))
                         .toList();
@@ -802,10 +828,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             check(context, new Case(name, () -> TerminalScreens.create(online)), problems);
             problems.addAll(context.computeOnClient(
                     client -> debtLineMissing(name, Objects.requireNonNull(client.gui.screen(), name))));
-            // The processor's order pager meets its heading at 320 wide with or without a debt.
-            if (type == TerminalTypes.ORE_PROCESSOR) {
-                continue;
-            }
             context.runOnClient(
                     client -> Objects.requireNonNull(client.gui.screen(), name).resize(NARROW_WIDTH, HEIGHT));
             problems.addAll(context.computeOnClient(client ->
@@ -888,7 +910,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return new TerminalView(
                 view.pos(),
                 view.type(),
-                Optional.of(new ProcessorView(new WorkOrdersView(true, orders), processor.cargo(), processor.bricks())),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(true, orders, true), processor.cargo(), processor.bricks())),
                 view.notices(),
                 view.pods());
     }
@@ -913,7 +936,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.of("screen.deepcharter.contract.refused")),
+                        Optional.of("screen.deepcharter.contract.refused"),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.APPLICANT,
                         name,
@@ -925,7 +949,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty()),
+                        Optional.empty(),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.CREW,
                         name,
@@ -937,7 +962,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         0,
                         false,
                         false,
-                        Optional.empty()),
+                        Optional.empty(),
+                        ContractState.Crew.NONE),
                 new ContractState(
                         ContractState.Role.DIRECTOR,
                         name,
@@ -949,7 +975,45 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         total,
                         false,
                         false,
-                        Optional.empty()));
+                        Optional.empty(),
+                        longCrew()));
+    }
+
+    /** A crew of more than any window lists, with the longest names, one removal armed. */
+    private static ContractState.Crew longCrew() {
+        List<ContractState.Member> members = new ArrayList<>();
+        for (int i = 0; i < LONG_CREW; i++) {
+            members.add(new ContractState.Member(new UUID(0, i), (i == 0 ? "M" : "W").repeat(PLAYER_NAME_LENGTH)));
+        }
+        return new ContractState.Crew(
+                members, Optional.of(new ContractState.Armed(new UUID(0, 0), true)), ContractState.ARM_WINDOW_TICKS);
+    }
+
+    /** Opens the Director's crew list, open charter and all, and checks it again at {@value #NARROW_WIDTH} wide. */
+    private static List<String> longCrewList(ClientGameTestContext context, Screen screen) {
+        context.runOnClient(client -> ((ContractScreen) screen)
+                .show(new ContractState(
+                        ContractState.Role.DIRECTOR,
+                        "W".repeat(NAME_LENGTH),
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        List.of(),
+                        0,
+                        false,
+                        true,
+                        Optional.of("deepcharter.charter.refusal.not_your_crew"),
+                        longCrew())));
+        context.clickScreenButton("CREW LIST (" + LONG_CREW + ")");
+        return context.computeOnClient(client -> {
+            int width = screen.width;
+            int height = screen.height;
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            List<String> found = problemsOf("contract crew list at " + NARROW_WIDTH, screen, List.of());
+            screen.resize(width, height);
+            return found;
+        });
     }
 
     /**

@@ -788,6 +788,7 @@ public class ObtainableItemsTest {
                 "pipe_brass",
                 "pipe_brass_joint",
                 "railing",
+                "records_board",
                 "repair_station",
                 "company_store",
                 "shutter",

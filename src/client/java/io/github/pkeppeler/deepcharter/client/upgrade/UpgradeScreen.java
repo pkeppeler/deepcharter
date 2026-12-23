@@ -284,7 +284,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         long balance = account.orElse(0L);
         for (TrackOffer.Row shown : offer.rows()) {
             int tier = shown.tier();
-            long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
+            long price = offer.price(shown);
             // What the account lacks for a tier the terminal would otherwise sell this pod.
             boolean buyable =
                     account.isPresent() && shown.forSale() && !pod.serial().isEmpty();
@@ -751,7 +751,19 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * with no note (#712: the heat shield's pack-first order), and none for a pod that cannot take the track, since it
      * speaks of a part this pod cannot have (#1028).
      */
-    private static List<String> note(TrackOffer offer) {
+    private List<String> note(TrackOffer offer) {
+        List<String> lines = new ArrayList<>();
+        upgrade()
+                .flatMap(shown -> shown.shutBuildingFor(offer.track()))
+                .ifPresent(building -> lines.add(Component.translatable(
+                                "screen.deepcharter.upgrade.needs_power",
+                                building.title().getString().toUpperCase(Locale.ROOT))
+                        .getString()));
+        lines.addAll(partNote(offer));
+        return lines;
+    }
+
+    private static List<String> partNote(TrackOffer offer) {
         String key = "screen.deepcharter.upgrade.note." + offer.track().id();
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();

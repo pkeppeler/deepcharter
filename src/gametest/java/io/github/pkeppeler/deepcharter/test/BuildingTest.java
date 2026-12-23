@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -57,6 +58,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -506,6 +508,79 @@ public class BuildingTest {
             expect(helper, TownLights.breaker(server, Building.PAY_OFFICE).isPresent(), "the real colony keeps it");
             helper.succeed();
         });
+    }
+
+    /**
+     * #2206: a town built before the Brickworks has no kiln house and no breaker for it. No fuse of its is due or sold,
+     * and brick and crates, which it made before, stay at the ore processor while the town has power.
+     */
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void aTownBuiltBeforeTheBrickworksKeepsItsBrick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = level.getServer();
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        ListTag held = new ListTag();
+        held.add(StringTag.valueOf(Building.PAY_OFFICE.id()));
+        ColonySite without = saved(helper, server, ColonySite.VERSION, held);
+        ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
+            MockPlayer buyer = player(helper, level, "Old hand", colony.center());
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, without)
+                    .with(TownPower.TYPE, TownPowers.on())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(FuseFinds.TYPE, new FuseFinds())
+                    .with(CharterData.TYPE, new CharterData())
+                    .run(() -> {
+                        Charter charter = charterOf(server, charter(helper, buyer.player()));
+                        TownLights.replan();
+                        expect(
+                                helper,
+                                TownLights.breaker(server, Building.BRICKWORKS).isEmpty(),
+                                "no breaker stands for it");
+                        expect(helper, Buildings.isAwake(server, Building.BRICKWORKS), "brick stays open");
+                        expect(helper, !FuseFinds.isDue(server, Building.BRICKWORKS), "no fuse is due");
+                        expect(helper, !FuseSale.forSale(level, charter, Building.BRICKWORKS), "none is sold");
+                        expect(
+                                helper,
+                                OreProcessor.view(server, buyer.player(), Optional.of(charter), colony.center())
+                                        .bricks()
+                                        .isPresent(),
+                                "the processor still makes brick");
+                    });
+            TownLights.replan();
+            helper.succeed();
+        });
+    }
+
+    /** #2206: once the dig has given its one fuse, the Brickworks' door names the terminal that sells one. */
+    @GameTest
+    public void theBrickworksDoorNamesTheTerminalOnceItsFuseHasTurnedUp(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer caller = player(helper, helper.getLevel(), "Knocker", helper.absolutePos(TERMINAL));
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, new BuildingPower())
+                .with(FuseFinds.TYPE, new FuseFinds())
+                .run(() -> {
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.doorLineKey());
+                    FuseFinds.collect(caller.player(), Building.BRICKWORKS);
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.carriedLineKey());
+                    caller.player().getInventory().clearContent();
+                    expectDoor(helper, caller.player(), Building.BRICKWORKS.soldLineKey());
+                });
+        helper.succeed();
+    }
+
+    private static void expectDoor(GameTestHelper helper, ServerPlayer player, String key) {
+        Component line = Buildings.doorLine(player, Building.BRICKWORKS);
+        expect(
+                helper,
+                line.getContents() instanceof TranslatableContents said
+                        && said.getKey().equals(key),
+                "the door should say %s, says %s",
+                key,
+                line);
     }
 
     /**

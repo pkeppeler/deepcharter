@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
@@ -71,6 +72,7 @@ public class PodRackOffhandScenario extends EvidenceScenario {
                 server.overworld()
                         .setBlock(at, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
                 TownPowers.switchOn(server);
+                Brickworks.wake(server);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
                 pod.setPos(player.position().add(0, 0, 4));
                 player.level().addFreshEntity(pod);

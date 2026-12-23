@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.ore.OreClientInit;
 import io.github.pkeppeler.deepcharter.client.outpost.OutpostClientInit;
 import io.github.pkeppeler.deepcharter.client.pad.PadClientInit;
 import io.github.pkeppeler.deepcharter.client.pod.PodClientInit;
+import io.github.pkeppeler.deepcharter.client.records.RecordsClientInit;
 import io.github.pkeppeler.deepcharter.client.repair.RepairClientInit;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerClientInit;
 import io.github.pkeppeler.deepcharter.client.sound.SoundClientInit;
@@ -46,6 +47,7 @@ public class DeepCharterClient implements ClientModInitializer {
         OutpostClientInit.init();
         PadClientInit.init();
         PodClientInit.init();
+        RecordsClientInit.init();
         RepairClientInit.init();
         ScannerClientInit.init();
         SoundClientInit.init();

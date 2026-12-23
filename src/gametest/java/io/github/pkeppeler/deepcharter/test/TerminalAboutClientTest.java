@@ -115,8 +115,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must not
-     * cover it.
+     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must cover no
+     * readout.
      */
     private static void checkPaintShopInDebt(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> {
@@ -146,24 +146,27 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             context.waitTicks(2);
             ClientChecks.requireNone(
                     "the paint shop in debt at " + size[0] + " by " + size[1],
-                    context.computeOnClient(client -> debtCovered(paint)));
+                    context.computeOnClient(client -> readoutCovered(paint)));
         }
     }
 
-    /**
-     * A paint row whose tip covers the debt line. The status and account lines above it are not asked about: at this
-     * size a tip falls back over them, in debt or not.
-     */
-    private static Optional<String> debtCovered(HangarPaintScreen screen) {
+    /** A paint row whose tip covers a readout: the status lines, the account line or the debt line. */
+    private static Optional<String> readoutCovered(HangarPaintScreen screen) {
         List<AboutTip.Rect> readouts = screen.tipReadouts();
-        AboutTip.Rect debt = readouts.getLast();
         for (var child : screen.children()) {
             if (child instanceof CrtButton button && button.about().isPresent()) {
-                AboutTip.Box box =
-                        AboutTip.boxFor(Minecraft.getInstance().font, screen.tipBounds(), screen, button, readouts);
-                if (box.covers(debt)) {
-                    return Optional.of("the tip for '" + button.getMessage().getString() + "' covers the debt line "
-                            + debt + ": " + box);
+                AboutTip.Box box = AboutTip.boxFor(
+                        Minecraft.getInstance().font,
+                        screen.tipBounds(),
+                        screen,
+                        button,
+                        readouts,
+                        Optional.of(screen.tipSpare()));
+                Optional<AboutTip.Rect> covered =
+                        readouts.stream().filter(box::covers).findFirst();
+                if (covered.isPresent()) {
+                    return Optional.of("the tip for '" + button.getMessage().getString() + "' covers the readout "
+                            + covered.get() + ": " + box);
                 }
             }
         }
@@ -236,7 +239,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             if (!AboutTip.pointed(screen, button.getX() + 1, button.getY() + 1).equals(Optional.of(button))) {
                 return Optional.of("the tip does not show the pointed-at '" + label + "'");
             }
-            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts);
+            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts, Optional.empty());
             if (box.lines().size() > AboutTip.MAX_LINES) {
                 return Optional.of(
                         "the line for '" + label + "' wraps to " + box.lines().size() + " rows, over the "

@@ -18,6 +18,10 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param headerGap space between the header and the text
  * @param holdTicks ticks the finished transmission stays up before the next one starts
  * @param clearGap space kept between the panel and the parts of the HUD it moves clear of, in GUI pixels
+ * @param radioMaxWidth the widest the panel of a radio line of Hal's gets (#2203)
+ * @param radioCenterY that panel's vertical centre, as a fraction of the screen height: above the view ahead
+ * @param radioHoldTicks ticks a finished radio line stays up
+ * @param radioWaitTicks ticks a radio line may wait for the screen before its moment has passed and it is dropped
  */
 public record TransmissionLook(
         int panelFillColor,
@@ -31,7 +35,11 @@ public record TransmissionLook(
         double centerY,
         int headerGap,
         int holdTicks,
-        int clearGap) {
+        int clearGap,
+        int radioMaxWidth,
+        double radioCenterY,
+        int radioHoldTicks,
+        int radioWaitTicks) {
     public static TransmissionLook current() {
         return UiTheme.current().transmission();
     }
@@ -52,6 +60,10 @@ public record TransmissionLook(
                 d.decimal("centerY", 0, 1),
                 d.integer("headerGap", 0),
                 d.integer("holdTicks", 1, MAX_HOLD_TICKS),
-                d.integer("clearGap", 0));
+                d.integer("clearGap", 0),
+                d.integer("radioMaxWidth", 1),
+                d.decimal("radioCenterY", 0, 1),
+                d.integer("radioHoldTicks", 1, MAX_HOLD_TICKS),
+                d.integer("radioWaitTicks", 1, MAX_HOLD_TICKS));
     }
 }

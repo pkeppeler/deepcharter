@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/terminal",
+  "textures": {
+    "front": "deepcharter:block/records_board_front",
+    "front_glow": "deepcharter:block/terminal_standby_glow"
+  }
+}

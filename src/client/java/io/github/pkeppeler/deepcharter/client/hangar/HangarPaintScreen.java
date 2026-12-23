@@ -220,7 +220,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                 .ifPresent(debt -> CrtDraw.glowText(
                         graphics, font, debt.getString(), left, accountY + lineHeight, tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+        AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), Optional.of(tipSpare()), mouseX, mouseY);
     }
 
     /** The content area, which a paint's tip stays inside. */
@@ -233,6 +233,15 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                 contentBottom(MARGIN),
                 introY,
                 introY + lines.size() * (font.lineHeight + CrtTuning.current().lineSpacing()));
+    }
+
+    /** The empty strip beside BACK, where a tip may go, and BACK itself, which it stays off where it can. */
+    public AboutTip.Spare tipSpare() {
+        int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
+        int left = contentLeft(MARGIN) + BACK_WIDTH + GAP;
+        return new AboutTip.Spare(
+                new AboutTip.Rect(left, closeY, contentRight(MARGIN) - left, BUTTON_HEIGHT),
+                new AboutTip.Rect(contentLeft(MARGIN), closeY, BACK_WIDTH, BUTTON_HEIGHT));
     }
 
     /** The readouts a tip must not cover: the status lines and the account. */

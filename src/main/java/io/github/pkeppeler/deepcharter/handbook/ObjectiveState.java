@@ -1,0 +1,38 @@
+package io.github.pkeppeler.deepcharter.handbook;
+
+/**
+ * The states that decide the objective line (ADR 0208), checked in this order: the first that holds for a player has
+ * the line, or has no line. {@link ObjectiveLine#decide} is each one's case.
+ */
+public enum ObjectiveState {
+    /** A spectator: no line. */
+    SPECTATOR,
+    /** On no charter: the steps that come before one, then sign on. */
+    NO_CHARTER,
+    /** A rider who does not drive: no line. */
+    PASSENGER,
+    DRIVING_DRY,
+    /** Driving a tug with a wrecked Mole to bring home. */
+    TUG,
+    /** Below, with the low-fuel tone sounding and fuel in the pack. */
+    DRIVING_LOW_CARRYING,
+    /** Below, with the low-fuel tone sounding. */
+    DRIVING_LOW,
+    /** Below, with a full hold. */
+    DRIVING_HOLD_FULL,
+    /** Driving a tug while their Mole, no wreck, is below or away. */
+    TUG_TO_MOLE,
+    DRIVING_NEVER_FLOWN,
+    DRIVING_NEVER_DRILLED,
+    /** In town with a damaged hull: sell what is aboard, then repair, before anything else is bought. */
+    REPAIR_IN_TOWN,
+    /** In town, below half a tank. */
+    LOW_IN_TOWN,
+    FOOT_WRECK,
+    FOOT_DRY,
+    /** Their Mole is gone. */
+    FOOT_NO_MOLE,
+    FOOT_MOLE_AWAY,
+    OPEN_STEP,
+    NOTHING
+}

@@ -24,6 +24,7 @@
     }
   },
   "recipes": {
+    "block/fuse_box": {"kind": "opaque", "layers": [{"op": "source", "file": "block/fuse_box.png"}]},
     "block/regolith_0": {"template": "surface_ground", "args": {"ground": ["regolith.3", "regolith.4", "regolith.4", "regolith.4", "regolith.5"], "grains": ["dust.2", "regolith.3", "regolith.5"], "pebbles": ["regolith.2", "regolith.3", "regolith.4", "regolith.5", "dust.3"], "seed": 601, "count": 3, "margin": 2}},
     "block/regolith_1": {"template": "surface_ground", "args": {"ground": ["regolith.3", "regolith.4", "regolith.4", "regolith.4", "regolith.5"], "grains": ["dust.2", "regolith.3", "regolith.5"], "pebbles": ["regolith.2", "regolith.3", "regolith.4", "regolith.5", "dust.3"], "seed": 602, "count": 2, "margin": 2}},
     "block/regolith_2": {"template": "surface_ground", "args": {"ground": ["regolith.3", "regolith.4", "regolith.4", "regolith.4", "regolith.5"], "grains": ["dust.2", "regolith.3", "regolith.5"], "pebbles": ["regolith.2", "regolith.3", "regolith.4", "regolith.5", "dust.3"], "seed": 603, "count": 4, "margin": 2}},
@@ -191,6 +192,8 @@
       "........", "..#..#..", "..o..o..", "........", ".#....#.", "..####.."]}},
     "block/hoist_house_front": {"template": "terminal_front", "args": {"seed": 17, "glyph": ["..####..", ".#.##.#.", ".##oo##.", ".##oo##.", ".#.##.#.", "..####.."]}},
     "block/hoist_house_front_glow": {"template": "terminal_glow", "args": {"over": "block/hoist_house_front", "glyph": ["..####..", ".#.##.#.", ".##oo##.", ".##oo##.", ".#.##.#.", "..####.."]}},
+    "block/records_board_front": {"template": "terminal_front", "args": {"seed": 17, "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
+    "block/records_board_front_glow": {"template": "terminal_glow", "args": {"over": "block/records_board_front", "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
     "block/hangar_console_front": {"template": "terminal_front", "args": {"seed": 16, "glyph": [
       ".####...", "#.oo.#..", "#.oo.###", "#....##o", ".#####..", "..#..#.."]}},
     "block/hangar_console_front_glow": {"template": "terminal_glow", "args": {"over": "block/hangar_console_front", "glyph": [

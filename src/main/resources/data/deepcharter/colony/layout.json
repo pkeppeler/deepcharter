@@ -111,6 +111,16 @@
       "displays": 0
     },
     {
+      "structure": "deepcharter:colony/brickworks",
+      "offset": [
+        -23,
+        0,
+        -21
+      ],
+      "blocks": 180,
+      "displays": 0
+    },
+    {
       "structure": "deepcharter:colony/pay_office",
       "offset": [
         -15,
@@ -127,7 +137,7 @@
         0,
         13
       ],
-      "blocks": 307,
+      "blocks": 309,
       "displays": 0
     },
     {
@@ -338,6 +348,17 @@
         13
       ],
       "facing": "north",
+      "width": 1,
+      "height": 2
+    },
+    {
+      "building": "brickworks",
+      "outside": [
+        -15,
+        1,
+        -18
+      ],
+      "facing": "east",
       "width": 1,
       "height": 2
     },
@@ -830,6 +851,15 @@
       },
       {
         "at": [
+          -23,
+          4,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -22,
           3,
           -29
@@ -934,6 +964,24 @@
       },
       {
         "at": [
+          -22,
+          10,
+          -19
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -21,
+          1,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -21,
           3,
           0
@@ -947,6 +995,33 @@
           14
         ],
         "block": "deepcharter:furnace_hatch"
+      },
+      {
+        "at": [
+          -21,
+          4,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -21,
+          10,
+          -20
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -21,
+          10,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
       },
       {
         "at": [
@@ -982,6 +1057,15 @@
       },
       {
         "at": [
+          -20,
+          10,
+          -19
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
           -19,
           3,
           -29
@@ -1063,6 +1147,24 @@
       {
         "at": [
           -19,
+          4,
+          -21
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -19,
+          4,
+          -19
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -19,
           6,
           2
         ],
@@ -1219,6 +1321,24 @@
           13
         ],
         "block": "minecraft:light"
+      },
+      {
+        "at": [
+          -16,
+          1,
+          -19
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
+      },
+      {
+        "at": [
+          -16,
+          1,
+          -17
+        ],
+        "block": "deepcharter:furnace_hatch",
+        "building": "brickworks"
       },
       {
         "at": [
@@ -1299,6 +1419,15 @@
           -26
         ],
         "block": "deepcharter:wall_lamp"
+      },
+      {
+        "at": [
+          -15,
+          3,
+          -18
+        ],
+        "block": "deepcharter:wall_lamp",
+        "building": "brickworks"
       },
       {
         "at": [
@@ -2523,7 +2652,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2603,7 +2733,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2611,7 +2742,8 @@
           4,
           15
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2619,7 +2751,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2747,7 +2880,8 @@
           3,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2755,7 +2889,8 @@
           4,
           21
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2763,7 +2898,8 @@
           4,
           23
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2835,7 +2971,8 @@
           4,
           13
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2843,7 +2980,8 @@
           4,
           15
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2851,7 +2989,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -2891,7 +3030,8 @@
           4,
           18
         ],
-        "block": "deepcharter:wall_lamp"
+        "block": "deepcharter:wall_lamp",
+        "building": "personnel_office"
       },
       {
         "at": [
@@ -3063,6 +3203,26 @@
       }
     ],
     "buildings": {
+      "brickworks": {
+        "breaker": [
+          -15,
+          1,
+          -16
+        ],
+        "facing": "east",
+        "door": [
+          [
+            -16,
+            1,
+            -18
+          ],
+          [
+            -16,
+            2,
+            -18
+          ]
+        ]
+      },
       "hoist_house": {
         "breaker": [
           -11,
@@ -3112,6 +3272,32 @@
           -10,
           1,
           16
+        ],
+        "house_before": true
+      },
+      "personnel_office": {
+        "breaker": [
+          18,
+          1,
+          13
+        ],
+        "facing": "north",
+        "door": [
+          [
+            16,
+            1,
+            14
+          ],
+          [
+            16,
+            2,
+            14
+          ]
+        ],
+        "terminal": [
+          18,
+          1,
+          17
         ],
         "house_before": true
       }
@@ -3215,6 +3401,20 @@
         20
       ],
       "dark": true
+    },
+    {
+      "piece": "brickworks",
+      "from": [
+        -21,
+        1,
+        -19
+      ],
+      "to": [
+        -17,
+        5,
+        -17
+      ],
+      "dark": false
     },
     {
       "piece": "pay_office",

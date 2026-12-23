@@ -16,6 +16,7 @@
     "deepcharter:concrete_footing",
     "deepcharter:conduit",
     "deepcharter:contract_terminal",
+    "deepcharter:records_board",
     "deepcharter:einsteinium_ore",
     "deepcharter:cobaltium_ore",
     "deepcharter:fermium_ore",
@@ -98,6 +99,7 @@
     "deepcharter:breaker",
     "deepcharter:shutter",
     "deepcharter:fuse_rack",
+    "deepcharter:fuse_box",
     "deepcharter:lume_band"
   ]
 }

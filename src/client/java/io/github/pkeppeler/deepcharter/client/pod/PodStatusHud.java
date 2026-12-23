@@ -12,6 +12,8 @@ import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -131,6 +133,20 @@ public final class PodStatusHud {
         return pod.hullBurning() && !soaked
                 ? Optional.of(Component.translatable("hud.deepcharter.pod.burning"))
                 : Optional.empty();
+    }
+
+    /**
+     * The warning line shown, in the burning colour, while the tank is low or the pod is stranded and {@code player}
+     * carries pod fuel (#2254): the key that opens the pod screen, and the slot to put it in.
+     */
+    public static Optional<Component> refuelLine(LocalPlayer player, PodEntity pod) {
+        if (!(PodFuel.isLow(pod.fuel()) || pod.stranded())
+                || !player.getInventory().contains(PodFuelItems.TAG)) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable(
+                pod.stranded() ? "hud.deepcharter.pod.no_fuel_carried" : "hud.deepcharter.pod.low_fuel_carried",
+                Component.keybind("key.inventory")));
     }
 
     /** The warning line shown, in the burning colour, while lava touches a pod with a heat shield (#482): the bricks it has left to burn, or that they are spent. */
@@ -446,6 +462,8 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.water_drag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
             Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.low_fuel_carried", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.no_fuel_carried", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),
@@ -503,6 +521,7 @@ public final class PodStatusHud {
         List<Line> readout = new ArrayList<>(statusLines(pod));
         sprintLine(pod).ifPresent(line -> readout.add(new Line(line, look.podSprintColor())));
         burningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
+        refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));

@@ -8,13 +8,25 @@
       "id": "deepcharter:handbook/staying_safe/repair_hull",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.repair_hull"
-      }
+      },
+      "places": [
+        "repair_station"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/fit_hopper",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.fit_hopper"
-      }
+      },
+      "places": [
+        "upgrade_terminal"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/fuse_brick",
@@ -26,13 +38,20 @@
           "item": "deepcharter:slag_brick",
           "count": 1
         }
+      ],
+      "places": [
+        "ore_processor"
       ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/line_slab",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.line_slab"
-      }
+      },
+      "aboard": true,
+      "keys": [
+        "deepcharter.line_slab"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/reach_deep_claim",
@@ -40,5 +59,16 @@
         "translate": "deepcharter.handbook.directive.staying_safe.reach_deep_claim"
       }
     }
+  ],
+  "pages": [
+    "deepcharter:handbook/met/hazard",
+    "deepcharter:handbook/seeing_below/install_scanner",
+    "deepcharter:handbook/staying_safe/fit_hopper",
+    "deepcharter:handbook/met/heat",
+    "deepcharter:handbook/met/static",
+    "deepcharter:handbook/met/hard_rock",
+    "deepcharter:handbook/met/outpost",
+    "deepcharter:handbook/met/listening",
+    "deepcharter:handbook/met/light_tower"
   ]
 }

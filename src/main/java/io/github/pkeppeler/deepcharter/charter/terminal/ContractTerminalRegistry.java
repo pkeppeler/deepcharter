@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.charter.terminal;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,9 +23,11 @@ public final class ContractTerminalRegistry {
         ContractStatePayload.register();
         TerminalEvents.OPENED.register((server, type, player, pos) -> {
             if (type == ContractTerminal.TYPE) {
+                ContractTerminal.disarm(player.getUUID());
                 ContractTerminal.refresh(server, player.getUUID());
             }
         });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ContractTerminal.disarmAll());
         CharterEvents.FOUNDED.register((server, charter) -> {
             charter.director().ifPresent(director -> ContractTerminal.refresh(server, director));
             ContractTerminal.refreshUnaffiliated(server);
@@ -54,7 +58,7 @@ public final class ContractTerminalRegistry {
                 .map(director -> server.getPlayerList().getPlayer(director))
                 .ifPresent(director -> director.sendSystemMessage(Component.translatable(
                         "message.deepcharter.charter.signed_on",
-                        ContractTerminal.displayName(server, player),
+                        Charters.displayName(server, player),
                         charter.name())));
     }
 
