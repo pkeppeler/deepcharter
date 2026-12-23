@@ -208,6 +208,7 @@ message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.
 # The town's power: the breaker and the fuse box
 message.deepcharter.power.*
 message.deepcharter.building.*.shut
+message.deepcharter.building.pay_office.shut.*
 message.deepcharter.building.pay_office.shut.deeper
 message.deepcharter.building.pay_office.shut.fit
 message.deepcharter.building.pay_office.shut.owed
