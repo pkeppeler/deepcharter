@@ -73,7 +73,7 @@ public final class HudTop {
         });
     }
 
-    /** While the slider is hovered or focused in fullscreen, a band as high as the margin lies over the screen's top. */
+    /** While the slider is hovered or focused in fullscreen, a band as high as the margin lies over the screen top. */
     private static void showWhereTheMarginEnds(VideoSettingsScreen screen) {
         @Nullable OptionsList list = ((OptionsSubScreenAccess) screen).deepcharter$list();
         @Nullable AbstractWidget slider = list == null ? null : list.findOption(option());
