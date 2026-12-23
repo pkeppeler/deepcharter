@@ -4,12 +4,25 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Every number of the progression model that is a judgment and not the game's: how a person plays. All of them are
- * here, so the audit (docs/design/balance.md) can list them and say how far the curve moves when one is off by a
- * third. A number that the game holds is never here: the model reads it.
+ * The numbers of the progression model that are judgments and not the game's: how a person plays. A number that the game
+ * holds is never here: the model reads it. docs/design/balance.md lists them all and says how far each moves the curve.
+ *
+ * <p>These are the ones a pilot can differ in. The judgments that are the same for every pilot stand beside what they
+ * decide, and this is the whole list:
+ * <ul>
+ * <li>what a pilot sees in a cave, in the survey: {@link CaveWalk#GIVE_UP}, {@link CaveWalk#REACH},
+ * {@link CaveWalk#CAVE_PLACES}, {@link CaveWalk#ENOUGH};
+ * <li>which parts they want and when: {@link Buy#PART_FROM_LAYER}, {@link Buy#FIRST} (also {@link Buy#CORE}) and each
+ * {@link Buy#fromLayer};
+ * <li>which chassis works which layer: {@link CaveSurvey#podOf};
+ * <li>how they weigh ores against each other: {@link Luck#LOOK}.
+ * </ul>
  */
 public enum Assumption {
-    /** From an ore in sight to the drill on it: notice it, fly over, line up. The flight between seams is measured. */
+    /**
+     * From an ore in sight to the drill on it: notice it, fly over, line up. The flight between seams is measured. It was
+     * chosen so that the first sale falls near the one timed playtest's, so that mark is no test of the model.
+     */
     AIM_SECONDS(8, "seconds to notice an ore on a wall, reach it and line up the drill"),
     /** The pilot leaves the cheap half: a full hold is short of lift, not of ore. */
     SEEN_PER_TAKEN(2, "ores in sight for each one taken (the pilot takes the dearest)"),
@@ -19,6 +32,10 @@ public enum Assumption {
     TOWN_SECONDS(60, "seconds in town between two dives"),
     /** A dive ends with this much of the tank left over the climb home. */
     SPARE_TANK(0.2, "share of the tank kept over what the climb home burns"),
+    /** The rotor of a pilot who takes no ore that nearly grounds them. The hard limit is half the engine's power. */
+    LEAST_CLIMB(0.5, "share of the pod's best climb that it keeps under a full load"),
+    /** Finding the tow job's wreck in the middle of layer 1, hitching it and flying it home. */
+    TOW_SECONDS(300, "seconds the first tow takes, for the tow job's pay"),
     /** Bumps, gas and lava, mended at the station after each dive. */
     HULL_LOST(20, "hull points lost on a dive and mended after it"),
     /** Blasting charges, bought as they are used, in a zone that has Company rock. */

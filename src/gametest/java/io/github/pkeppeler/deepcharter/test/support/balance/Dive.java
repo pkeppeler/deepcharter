@@ -4,20 +4,24 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ZoneOre.Ware;
+import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,9 +50,6 @@ public record Dive(
         double rows,
         double wallsLeft) {
     private static final double TICKS_PER_SECOND = 20;
-    /** The share of its best climb that a loaded pod must keep: a pilot takes no ore that nearly grounds them. */
-    private static final double LEAST_CLIMB = 0.5;
-
     /** What sends a pilot home. */
     public enum End {
         HOLD_FULL("full hold"),
@@ -91,6 +92,11 @@ public record Dive(
             }
         }
         return 0;
+    }
+
+    /** Layer 4, the Drowned Deep: its caverns are under water, which drags a pod's drive. */
+    private static boolean flooded(int layer) {
+        return layer == 4;
     }
 
     static double downSeconds(double rows) {
@@ -145,7 +151,7 @@ public record Dive(
         double keep = pilot.get(Assumption.SPARE_TANK) * stats.tankLitres();
         double moving = stats.movingLitresPerSecond() + stats.idleLitresPerSecond();
         double drilling = stats.drillingLitresPerSecond() + stats.idleLitresPerSecond();
-        double leastClimb = LEAST_CLIMB * EarlyRunModel.climbSpeed(stats, 0f);
+        double leastClimb = pilot.get(Assumption.LEAST_CLIMB) * EarlyRunModel.climbSpeed(stats, 0f);
         End end;
         while (true) {
             int depth = (int) Math.round(
@@ -160,7 +166,9 @@ public record Dive(
                 fly = pilot.get(Assumption.AIM_SECONDS)
                         + pilot.get(Assumption.SEEN_PER_TAKEN)
                                 * zone.flownPerOre()
-                                / (stats.horizontalSpeed() * TICKS_PER_SECOND);
+                                / (stats.horizontalSpeed()
+                                        * (flooded(layer) ? PodWaterTuning.DEFAULT.driveShare() : 1)
+                                        * TICKS_PER_SECOND);
                 drill = PodDrill.drillTicks(stats, oreHardness(), depth) / TICKS_PER_SECOND;
                 moreOres = 1;
                 if (luck == null) {
@@ -176,9 +184,7 @@ public record Dive(
                 break;
             } else {
                 fly = (1 - zone.rockShare()) / (EarlyRunModel.DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-                drill = zone.rockShare()
-                        * PodDrill.drillTicks(stats, Blocks.STONE.defaultDestroyTime(), depth)
-                        / TICKS_PER_SECOND;
+                drill = zone.rockShare() * PodDrill.drillTicks(stats, rockHardness(), depth) / TICKS_PER_SECOND;
                 moreOres = boredPerRow;
                 moreValue = boredValue;
                 moreMass = boredMass;
@@ -231,23 +237,37 @@ public record Dive(
     }
 
     private static float oreHardness() {
-        return OreBlocks.of(WorkOrder.MORALE_INITIATIVE.ore()).defaultDestroyTime();
+        return OreBlocks.of(OreType.IRONIUM).defaultDestroyTime();
+    }
+
+    /** The hardness of the layers' own rock, which is one for all of them: a rock that differs has to be told by layer. */
+    private static float rockHardness() {
+        List<Float> hardness = new ArrayList<>();
+        BuiltInRegistries.BLOCK
+                .getTagOrEmpty(LayerBlocks.GROUND)
+                .forEach(rock -> hardness.add(rock.value().defaultDestroyTime()));
+        if (hardness.stream().distinct().count() != 1) {
+            throw new IllegalStateException("the layers' rocks no longer share one hardness " + hardness
+                    + ": the progression model's bore has to ask for its layer's");
+        }
+        return hardness.getFirst();
     }
 
     /**
-     * What one ware brings: the terminal's price where the dive ends, or for Silverium its share of the Morale
-     * Initiative's reward once the Personnel Office posts the order, which repeats without end and pays in full at an
-     * outpost too. (A) The office is awake from a crew's first dive into the layer where its fuse turns up.
+     * What one ware brings: the terminal's price where the dive ends, or for an ore of a repeatable work order its share
+     * of the reward, when that is more. Such an order repeats without end and pays in full at an outpost too. (A) The
+     * Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns up.
      */
     private static double price(Ware ware, int layer, double sale) {
-        WorkOrder order = WorkOrder.MORALE_INITIATIVE;
-        return ware.silver()
-                        && order.repeatable()
-                        && layer
-                                >= FuseFinds.where(Building.PERSONNEL_OFFICE)
-                                        .map(FuseFinds.Where::layer)
-                                        .orElse(1)
-                ? order.reward() / (double) order.quantity()
-                : ware.value() * sale;
+        double best = ware.value() * sale;
+        int posted = FuseFinds.where(Building.PERSONNEL_OFFICE)
+                .map(FuseFinds.Where::layer)
+                .orElse(1);
+        for (WorkOrder order : WorkOrder.values()) {
+            if (order.repeatable() && order.ore() == ware.ore() && layer >= posted) {
+                best = Math.max(best, order.reward() / (double) order.quantity());
+            }
+        }
+        return best;
     }
 }

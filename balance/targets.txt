@@ -14,16 +14,16 @@ cargo_bay 4: 232 to 348 min, until #2267
 drill 1: 7 to 11 min, until #2267
 drill 2: 30 to 46 min, until #2267
 drill 3: 160 to 240 min, until #2267
-drill 4: 240 to 360 min
+drill 4: 240 to 360 min, until #2267
 fuel_tank 1: 10 to 14 min, until #2267
 fuel_tank 2: 32 to 48 min, until #2267
 fuel_tank 3: 168 to 252 min, until #2267
-fuel_tank 4: 248 to 372 min
+fuel_tank 4: 248 to 372 min, until #2267
 hull 1: 10 to 14 min, until #2267
 hull 2: 37 to 55 min, until #2267
 hull 3: 168 to 252 min, until #2267
-hull 4: 256 to 384 min
-engine 1: 13 to 19 min, until #2267
+hull 4: 256 to 384 min, until #2267
+engine 1: 13 to 19 min
 engine 2: 42 to 62 min, until #2267
 engine 3: 176 to 264 min, until #2267
 engine 4: 256 to 384 min

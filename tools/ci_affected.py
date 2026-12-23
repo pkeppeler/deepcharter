@@ -37,6 +37,7 @@ the change and the test), and:
 The shard count is the fewest shards whose heaviest holds the budget of gradle/ci-budget.txt, never more than a full run's. Docs, tools,
 the shard weights and the budget file affect no GameTest. A class with no @GameTest method, and an evidence scenario, is never listed."""
 import argparse
+import fnmatch
 import functools
 import json
 import re
@@ -99,6 +100,16 @@ def scanned(root: Path) -> tuple[list[str], list[str], dict[str, set[str]]]:
 def test_paths(server: list[str], client: list[str]) -> frozenset[str]:
     """The paths of the listed classes, which a change reaches but passes on to nothing: a test class is a leaf."""
     return frozenset(f"src/gametest/java/{name.replace('.', '/')}.java" for name in server + client)
+
+
+def _places_rock_or_ore(path: str, root: Path) -> bool:
+    """True for game Java that shapes the layers or puts ore in them (the worldgen paths of tools/cost-paths.txt): it can move the ore on
+    cave walls that the survey measured, with no test in reach that says so. Worldgen data runs both suites whole."""
+    if not path.startswith(("src/main/java/io/github/pkeppeler/deepcharter/layer/", "src/main/java/io/github/pkeppeler/deepcharter/ore/")):
+        return False
+    listed = root / "tools/cost-paths.txt"
+    globs = [line.strip() for line in listed.read_text().splitlines()] if listed.is_file() else []
+    return any(fnmatch.fnmatchcase(path, glob) for glob in globs if glob and not glob.startswith(("#", "!")))
 
 
 def needs_gradle(changed: list[str]) -> bool:
@@ -299,7 +310,7 @@ def plan(
     if not everything and any(_BALANCE.match(p) and not _PACKAGE_INFO.search(p) for p in changed):
         reached_names.add(_BALANCE_TEST)
         log(f"{_BALANCE_TEST} (the game or a balance file changed)")
-    if _SURVEY in changed:
+    if _SURVEY in changed or any(_places_rock_or_ore(p, root) for p in changed):
         reached_names.add(_SURVEY_TEST)
 
     def mentions_assets(class_name: str) -> bool:

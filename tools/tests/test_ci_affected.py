@@ -599,6 +599,15 @@ class RealTreeTest(unittest.TestCase):
         self.assertEqual("BalanceModelTest", self.real(["balance/snapshot.txt"])["server-classes"])
         self.assertEqual("BalanceModelTest,CaveOreSurveyTest", self.real(["balance/cave-ore.txt"])["server-classes"])
 
+    def test_java_that_shapes_a_layer_or_places_its_ore_runs_the_cave_survey(self):
+        game = "src/main/java/io/github/pkeppeler/deepcharter"
+        for path in ("layer/gen/CaveOreFeature.java", "layer/gen/LayerRowsPlacement.java", "ore/ZoneFillFeature.java", "layer/Zones.java"):
+            with self.subTest(path):
+                self.assertTrue((REPO / game / path).is_file(), path)
+                result = self.real([f"{game}/{path}"])
+                self.assertTrue(result["server-full"] == "true" or "CaveOreSurveyTest" in names(result, "server"))
+        self.assertNotIn("CaveOreSurveyTest", names(self.real([f"{game}/ore/FindKind.java"]), "server"))
+
     def test_a_batch_runs_every_shard(self):
         result = self.real(["docs/design/mechanics.md"], head_ref="batch/20261127T101500Z")
         self.assertEqual(("16", "34"), (result["server-count"], result["client-count"]))

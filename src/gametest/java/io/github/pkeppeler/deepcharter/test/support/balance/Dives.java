@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -27,7 +26,7 @@ public final class Dives {
         return Dive.run(
                 Pilot.TYPICAL,
                 Chassis.MOLE,
-                PodStats.base(),
+                RealPods.stats(Chassis.MOLE, Map.of()),
                 1,
                 ZoneOre.load(zone, BalanceFiles.read(BalanceFiles.CAVE_ORE)),
                 0,
@@ -58,7 +57,7 @@ public final class Dives {
                         Dive.run(
                                 Pilot.TYPICAL,
                                 chassis,
-                                ProgressionModel.stats(best),
+                                RealPods.stats(chassis, best),
                                 layer,
                                 ZoneOre.load(zones.get(index), survey),
                                 index * rows,

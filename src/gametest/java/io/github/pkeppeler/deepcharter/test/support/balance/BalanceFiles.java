@@ -48,7 +48,9 @@ public final class BalanceFiles {
         String shown = String.join("\n  ", changes.subList(0, Math.min(MOST_SHOWN, changes.size())));
         String more = changes.size() > MOST_SHOWN ? "\n  and " + (changes.size() - MOST_SHOWN) + " more" : "";
         return Optional.of("the balance moved: this code does not give what balance/" + name
-                + " says (- committed, + now). If you meant it, run tools/balance.sh, commit the file and say why on a"
+                + " says (- committed, + now). If you meant it, run tools/balance.sh"
+                + (name.equals(CAVE_ORE) ? " --survey" : "")
+                + ", commit the file and say why on a"
                 + " 'Balance change:' line of the PR.\n  " + shown + more);
     }
 

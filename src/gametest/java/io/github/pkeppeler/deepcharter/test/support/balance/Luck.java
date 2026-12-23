@@ -18,7 +18,7 @@ import java.util.Random;
  */
 public final class Luck {
     /** (A) Ores a pilot takes from one look round: about a hold, so they weigh a whole haul against each other. */
-    private static final int LOOK = 8;
+    static final int LOOK = 8;
 
     private final Map<String, List<CaveWalk.Cave>> caves;
     private final int seenPerTaken;

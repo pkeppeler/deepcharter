@@ -5,19 +5,23 @@ import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
+import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,12 +53,40 @@ public final class Snapshot {
         for (FindKind find : FindKind.values()) {
             lines.add("find %s: sells for %s, weighs %.0f".formatted(find.id(), dollars(find.value()), find.mass()));
         }
+        chances(lines);
         income(lines);
         prices(lines);
         dives(lines);
         upgrades(lines);
         pace(lines);
         return lines;
+    }
+
+    /** The chance of each sale ore and find for one block of a zone's rock, in percent, as its fill has it. */
+    private static void chances(List<String> lines) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            for (String zone : EarlyRunModel.zoneNames(layer)) {
+                List<String> chances = new ArrayList<>();
+                for (OreType ore : OreType.values()) {
+                    chance(chances, zone, ore.blockId().toString(), ore.itemId().getPath());
+                }
+                for (FindKind find : FindKind.values()) {
+                    chance(chances, zone, find.blockId().toString(), find.id());
+                }
+                lines.add("rock %s: %s".formatted(zone, String.join(", ", chances)));
+            }
+        }
+    }
+
+    private static void chance(List<String> chances, String zone, String block, String name) {
+        double chance = EarlyRunModel.placedChance(zone, block);
+        if (chance > 0) {
+            String percent = BigDecimal.valueOf(chance)
+                    .movePointRight(2)
+                    .stripTrailingZeros()
+                    .toPlainString();
+            chances.add(name + " " + percent + "%");
+        }
     }
 
     private static void income(List<String> lines) {
@@ -74,6 +106,7 @@ public final class Snapshot {
                             order.ore().itemId().getPath(),
                             order.repeatable() ? "again and again" : "once"));
         }
+        lines.add("income tow job: %s once".formatted(dollars(HangarTuning.DEFAULT.jobBounty())));
         lines.add("income vault payroll: %s once".formatted(dollars(FindSetTuning.DEFAULT.vaultPayroll())));
     }
 
@@ -99,6 +132,9 @@ public final class Snapshot {
                     .forEach(catalyst -> lines.add(
                             "price catalyst %s: %s".formatted(ore.itemId().getPath(), dollars(catalyst.price()))));
         }
+        lines.add("price pad plate: " + dollars(PadTuning.DEFAULT.platePrice()));
+        lines.add("price pad trip: %s for each unit of mass and each %d blocks of depth"
+                .formatted(dollars(PadTuning.DEFAULT.pricePerUnit()), PadTuning.DEFAULT.depthStep()));
         for (Building building : Building.values()) {
             lines.add("price fuse %s: %s".formatted(building.id(), dollars(building.fusePrice())));
         }

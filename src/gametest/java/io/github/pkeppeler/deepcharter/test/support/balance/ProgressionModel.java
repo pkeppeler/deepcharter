@@ -3,9 +3,6 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.PartAxis;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -136,9 +133,8 @@ public final class ProgressionModel {
         }
     }
 
-    /** One dive of the log: when it ended, whose it was, where, and what was bought after it. */
-    public record Logged(
-            double endSeconds, int pilot, int layer, String zone, Dive dive, double account, List<String> bought) {}
+    /** One dive of the log: when it ended, whose it was, in which layer, and what was bought after it. */
+    public record Logged(double endSeconds, int pilot, int layer, Dive dive, List<String> bought) {}
 
     /** One pilot and their pod. */
     private static final class Pod {
@@ -215,6 +211,12 @@ public final class ProgressionModel {
                 pod.rowsInZone = 0;
                 pod.walls = 0;
             }
+            // (A) The tow job (#2204) is the first pilot's trip after their second dive, and takes a trip of its own.
+            if (pod == lead
+                    && log.stream().filter(dive -> dive.pilot() == lead.number).count() == 2) {
+                pod.clock += pilot.get(Assumption.TOW_SECONDS);
+                account += HangarTuning.DEFAULT.jobBounty();
+            }
             int layer = pod.layer;
             ZoneOre zone = layers.get(layer - 1).get(pod.zone);
             account += bonuses(layer, pod.zone, heard);
@@ -238,7 +240,7 @@ public final class ProgressionModel {
                 bought.computeIfAbsent(buy.id(), id -> new ArrayList<>()).add(pod.clock);
                 basket.add(buy.id());
             }
-            log.add(new Logged(pod.clock, pod.number, layer, zone.name(), dive, account, List.copyOf(basket)));
+            log.add(new Logged(pod.clock, pod.number, layer, dive, List.copyOf(basket)));
         }
     }
 
@@ -248,7 +250,7 @@ public final class ProgressionModel {
         Dive dive = Dive.run(
                 pilot,
                 pod.chassis,
-                stats(pod.tiers),
+                RealPods.stats(pod.chassis, pod.tiers),
                 pod.layer,
                 zone,
                 pod.zone * zoneRows + pod.rowsInZone,
@@ -271,25 +273,9 @@ public final class ProgressionModel {
         for (int above = 1; above <= Dive.outpost(pod.layer); above++) {
             rows += CampaignBands.layer(above).height();
         }
-        return Dive.upSeconds(stats(pod.tiers), rows, 0) + pilot.get(Assumption.TOWN_SECONDS) + Dive.downSeconds(rows);
-    }
-
-    /** The numbers of a pod with these parts, scaled as the game scales them. */
-    static PodStats stats(Map<ComponentTrack, Integer> tiers) {
-        int engine = tiers.getOrDefault(ComponentTrack.ENGINE, 0);
-        return PodStats.base()
-                .withTicksPerHardness(PodComponents.axisAt(
-                        ComponentTrack.DRILL, PartAxis.DRILL_TIME, tiers.getOrDefault(ComponentTrack.DRILL, 0)))
-                .withEnginePower(PodComponents.axisAt(ComponentTrack.ENGINE, PartAxis.ENGINE_POWER, engine))
-                .withHorizontalSpeed(PodComponents.axisAt(ComponentTrack.ENGINE, PartAxis.HORIZONTAL_SPEED, engine))
-                .withTankLitres(PodComponents.axisAt(
-                        ComponentTrack.FUEL_TANK,
-                        PartAxis.TANK_LITRES,
-                        tiers.getOrDefault(ComponentTrack.FUEL_TANK, 0)))
-                .withCargoSlots(Math.round(PodComponents.axisAt(
-                        ComponentTrack.CARGO_BAY,
-                        PartAxis.CARGO_SLOTS,
-                        tiers.getOrDefault(ComponentTrack.CARGO_BAY, 0))));
+        return Dive.upSeconds(RealPods.stats(pod.chassis, pod.tiers), rows, 0)
+                + pilot.get(Assumption.TOWN_SECONDS)
+                + Dive.downSeconds(rows);
     }
 
     /** True when the pilot goes down a layer before the next dive. */

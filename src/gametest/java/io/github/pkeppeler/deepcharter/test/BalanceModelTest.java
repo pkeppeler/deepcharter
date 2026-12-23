@@ -4,6 +4,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
@@ -11,8 +16,10 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.WhatIf;
+import io.github.pkeppeler.deepcharter.test.support.balance.RealPods;
 import io.github.pkeppeler.deepcharter.test.support.balance.Snapshot;
 import io.github.pkeppeler.deepcharter.test.support.balance.Targets;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -143,6 +150,51 @@ public class BalanceModelTest {
         expect(helper, same, "%s at %s minutes gives %s, not %s", targets, minutes, problems, List.of(starts));
     }
 
+    /**
+     * The model's pod is the game's: the three things besides the main parts that change how fast it drills. Each is held
+     * to its own tuning, so the model that forgets one fails by its name.
+     */
+    @GameTest
+    public void theModelsPodDrillsAsSlowlyAsItsLinerAndSounderMakeItAndABadgerFaster(GameTestHelper helper) {
+        float bare = RealPods.stats(Chassis.MOLE, Map.of()).ticksPerHardness();
+        expect(helper, bare == PodStats.base().ticksPerHardness(), "a bare Mole drills at %s", bare);
+        for (int tier = 1; tier <= ComponentTrack.LINER.maxTier(); tier++) {
+            expectDrill(
+                    helper,
+                    "a liner of tier " + tier,
+                    RealPods.stats(Chassis.MOLE, Map.of(ComponentTrack.LINER, tier)),
+                    PodLinerTuning.DEFAULT.tier(tier).slowedDrill(bare));
+        }
+        for (int tier = 1; tier <= ComponentTrack.SOUNDER.maxTier(); tier++) {
+            expectDrill(
+                    helper,
+                    "a sounder of tier " + tier,
+                    RealPods.stats(Chassis.MOLE, Map.of(ComponentTrack.SOUNDER, tier)),
+                    PodSounderTuning.DEFAULT.tier(tier).slowedDrill(bare));
+        }
+        expectDrill(
+                helper,
+                "a Badger",
+                RealPods.stats(Chassis.BADGER, Map.of()),
+                bare * BadgerTuning.DEFAULT.drillTimeShare());
+        helper.succeed();
+    }
+
+    private static void expectDrill(GameTestHelper helper, String what, PodStats stats, float ticks) {
+        expect(
+                helper,
+                Math.abs(stats.ticksPerHardness() - ticks) < 1e-4f
+                        && ticks != PodStats.base().ticksPerHardness(),
+                "with %s the model's pod takes %s ticks for a point of hardness, the game's %s",
+                what,
+                stats.ticksPerHardness(),
+                ticks);
+    }
+
+    /**
+     * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and it is
+     * here so that the model does not drift away from it. The second was not fitted.
+     */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {
         Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.STRAIGHT_DOWN);

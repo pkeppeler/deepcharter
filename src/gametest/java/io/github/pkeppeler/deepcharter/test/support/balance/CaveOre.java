@@ -40,10 +40,6 @@ public record CaveOre(long rows, long bored, long caves, long flown, Map<OreType
                 numbers.put(line.substring(zone.length() + 1, last), Long.parseLong(line.substring(last + 1)));
             }
         }
-        if (!numbers.containsKey("rows")) {
-            throw new IllegalStateException("balance/" + BalanceFiles.CAVE_ORE + " has no survey of " + zone
-                    + ": run tools/balance.sh --survey");
-        }
         Map<OreType, Long> ores = new EnumMap<>(OreType.class);
         for (OreType type : OreType.values()) {
             Long count = numbers.get("ore " + type.itemId().getPath());
@@ -52,11 +48,20 @@ public record CaveOre(long rows, long bored, long caves, long flown, Map<OreType
             }
         }
         return new CaveOre(
-                numbers.getOrDefault("rows", 0L),
-                numbers.getOrDefault("bored", 0L),
-                numbers.getOrDefault("caves", 0L),
-                numbers.getOrDefault("flown", 0L),
+                need(numbers, zone, "rows"),
+                need(numbers, zone, "bored"),
+                need(numbers, zone, "caves"),
+                need(numbers, zone, "flown"),
                 ores);
+    }
+
+    private static long need(Map<String, Long> numbers, String zone, String what) {
+        Long number = numbers.get(what);
+        if (number == null) {
+            throw new IllegalStateException("balance/" + BalanceFiles.CAVE_ORE + " has no '" + zone + " " + what
+                    + "' line: run tools/balance.sh --survey");
+        }
+        return number;
     }
 
     long total() {
