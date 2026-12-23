@@ -68,6 +68,7 @@
 	"terminal.online": { "sounds": [{ "name": "deepcharter:terminal/online" }] },
 	"town.breaker": { "sounds": [{ "name": "deepcharter:town/breaker" }] },
 	"town.lamps": { "sounds": [{ "name": "deepcharter:town/lamps" }] },
+	"town.shutter": { "sounds": [{ "name": "deepcharter:town/lamps" }], "subtitle": "subtitles.deepcharter.town.shutter" },
 	"terminal.teleport": { "sounds": [{ "name": "minecraft:entity.enderman.teleport", "type": "event" }] },
 
 	"transmission.incoming": { "sounds": [{ "name": "minecraft:block.note_block.bit", "type": "event" }] },
