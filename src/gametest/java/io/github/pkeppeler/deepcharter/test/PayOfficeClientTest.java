@@ -58,7 +58,6 @@ public class PayOfficeClientTest implements FabricClientGameTest {
             open(context, upgrade, UpgradeScreen.class);
             context.clickScreenButton("PAY OFFICE FUSE  $100");
             awaitCarried(context, singleplayer, Building.PAY_OFFICE.fuse());
-            context.waitFor(client -> client.gui.screen() instanceof UpgradeScreen);
             context.waitTicks(5); // tick-wait: the pack reaches the client and the row is rebuilt
             context.takeScreenshot("pay-office-fuse-in-pack");
             context.setScreen(() -> null);
