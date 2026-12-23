@@ -131,7 +131,12 @@ public final class HandbookControls {
             new Sheet(
                     "scanner",
                     step("seeing_below/install_scanner"),
-                    List.of(new Row("view", List.of(options -> ScannerViewKeys.OPEN)), new Row("move"))),
+                    List.of(
+                            new Row("view", List.of(options -> ScannerViewKeys.OPEN)),
+                            new Row("move"),
+                            new Row("map"),
+                            new Row("views"),
+                            new Row("levels"))),
             new Sheet(
                     "tow",
                     step("met/recovery"),

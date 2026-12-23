@@ -239,7 +239,8 @@ public class ThemeLooksTest {
                                 0xFFFFC857,
                                 0xFF66F0D0,
                                 0xFF66F0D0),
-                        new ScannerLook.Cavity(0x60FFB020, 0xFFFFB020, 0xFFFFB020, 0x40C0C8D4, 0xC0C0C8D4)),
+                        new ScannerLook.Cavity(0x60FFB020, 0xFFFFB020, 0xFFFFB020, 0x40C0C8D4, 0xC0C0C8D4),
+                        new ScannerLook.Explored(0xFFFFC857, 10, 5, 0xFFFFC857, 0xFF66F0D0, 0xFF4A7CFF)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

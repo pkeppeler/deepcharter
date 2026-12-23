@@ -2111,6 +2111,8 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
+**The look (A).** A terminal's glass (`theme/crt.json`: backdrop, scanlines, frames, type), with the scanlines stopped at the views, as they would dim every other row of single-block ore. The large view has the bright frame. The crosshair and the depth colours of the view from above are `map…` keys in `theme/scanner.json`. A label is written only where it is whole and clear of the crosshair, the pod and other labels, so a small view with no room beside its shaft shows the zones' lines and not their names. A quest popup waits until the map closes, as it does for the scanner's full view.
+
 ## Crafted first-tier parts (#536, A)
 
 **Problem.** The user decided on 2026-10-12 that every first-tier pod part is crafted, not bought, as the scanner's is ([above](#the-crafted-scanner-483-a)). A Mole's drill, hull, engine, tank, radiator and bay are tier 0 stock parts, and the lights, hopper, liner, sounder, brace and heat shield have none; tier 1 of each was a purchase ($100 to $750). Crafting must not make the opening noticeably cheaper or slower by accident.

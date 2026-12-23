@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
@@ -24,7 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Client GameTest for the explored map (#2264): what M opens with each map part, that Map memory shows what was
  * explored before it was fitted and nothing that was not, and that the crosshair is moved by a click and by Shift and
- * the wheel.
+ * the wheel. A quest popup waits until the map closes.
  */
 public class ExploredViewClientTest implements FabricClientGameTest {
     private static final int[] SMALL_WINDOW = {640, 480};
@@ -153,8 +154,28 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         require(
                 cut.equals(clicked.relative(Direction.SOUTH)),
                 "Shift and the wheel should move the cut one block, from %s; it is at %s".formatted(clicked, cut));
+        fits(context, screen, "with three views at the default window");
         context.takeScreenshot("explored-map-from-above-part");
         close(context);
+    }
+
+    private static void aPopupWaitsForTheMapToClose(ClientGameTestContext context) {
+        open(context);
+        StepToast popup = context.computeOnClient(client -> {
+            client.gui.toastManager().clear();
+            StepToast added = StepToast.of(Component.literal("A step done while the map is open."));
+            client.gui.toastManager().addToast(added);
+            return added;
+        });
+        context.waitTicks(20);
+        require(
+                context.computeOnClient(client -> popup.placement().isEmpty()),
+                "a quest popup should not be drawn over the explored map");
+        close(context);
+        ClientWait.until(
+                context,
+                "the popup, once the map has closed",
+                client -> popup.placement().isPresent());
     }
 
     @Override
@@ -175,6 +196,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             withoutTheParts(context);
             mapMemory(context, server, gold);
             fromAbove(context, server);
+            aPopupWaitsForTheMapToClose(context);
 
             context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
             context.runOnClient(client -> client.options.guiScale().set(2));

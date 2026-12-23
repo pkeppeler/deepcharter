@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -232,11 +231,7 @@ final class ExploredPicture {
             }
         });
         int rock = shot.look().airColor();
-        int gold = shot.look().finds().vaultMarkColor();
-        int green = shot.look().finds().heardMarkColor();
-        int blue = shot.look()
-                .oreMarkColors()
-                .getOrDefault(OreType.COBALTIUM, shot.look().rulerLabelColor());
+        ScannerLook.Explored depths = shot.look().explored();
         for (int i = 0; i < open.length; i++) {
             if (open[i] > 0) {
                 // 1 is ground seen with nothing open under it. Where the player has been is drawn over any cave, and a
@@ -244,8 +239,9 @@ final class ExploredPicture {
                 double share = Math.min(1, Math.sqrt((open[i] > VISITED ? open[i] - VISITED : open[i]) / BRIGHTEST));
                 int alpha = open[i] == 1 ? 20 : (int) (open[i] > VISITED ? 170 + 85 * share : 40 + 70 * share);
                 float deep = open[i] == 1 ? 1 : (float) (span[1] - tops[i]) / Math.max(1, span[1] - span[0]);
-                int colour =
-                        deep < 0.5f ? ARGB.srgbLerp(2 * deep, gold, green) : ARGB.srgbLerp(2 * deep - 1, green, blue);
+                int colour = deep < 0.5f
+                        ? ARGB.srgbLerp(2 * deep, depths.shallowColor(), depths.middleColor())
+                        : ARGB.srgbLerp(2 * deep - 1, depths.middleColor(), depths.deepColor());
                 image.setPixel(
                         i % shot.width(),
                         i / shot.width(),

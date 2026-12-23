@@ -5,6 +5,9 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Label;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Scale;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Shot;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -16,12 +19,15 @@ import io.github.pkeppeler.deepcharter.scanner.explored.ExploredViewPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,12 +42,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 /**
- * The explored map (#2264), a plain first version: everything the player has explored in three linked views, one large
- * and two small. One crosshair is shared: a click in a view moves it there, and the other two are cut through it.
+ * The explored map (#2264): everything the player has explored in three linked views, one large and two small, on a
+ * terminal's glass. The scanlines stop at the views, where they would hide single blocks. One crosshair is
+ * shared: a click in a view moves it there, and the other two are cut through it.
  */
 public final class ExploredViewScreen extends Screen {
-    private static final int MARGIN = 4;
+    private static final int MARGIN = 6;
     private static final int LINE = 11;
+    /** The height of the terminals' letters. */
+    private static final int LETTERS = 7;
     /** Under this width one view is shown at a time. */
     private static final int WIDE = 420;
 
@@ -49,8 +58,9 @@ public final class ExploredViewScreen extends Screen {
     private static final int RULER_GAP = 24;
 
     private static final int[] RULER_STEPS = {5, 10, 20, 50, 100, 200, 500};
-    private static final int CROSSHAIR_MARGIN = 10;
-    private static final int CROSSHAIR_BOX = 5;
+
+    /** Clear pixels between a label and the crosshair's marks, the pod's or another label. */
+    private static final int CLEAR = 2;
 
     /** The room the ruler takes at the left of a side view. */
     private static final int RULER_WIDTH = 38;
@@ -163,13 +173,16 @@ public final class ExploredViewScreen extends Screen {
         return new int[] {pane.left() + pane.width() / 2, pane.top() + pane.height() / 2};
     }
 
-    /** The widths of the lines written round the large view, and the room each has. */
+    /** The widths of the lines written round the views, and the room each has. */
     // test-seam: the client test holds each line to the smallest GUI
     public List<int[]> lineWidths() {
-        int room = panes().getFirst().width();
-        return List.of(
-                new int[] {font.width(title(large)) + MARGIN + font.width(zoom()), room},
-                new int[] {font.width(hint()), width - 2 * MARGIN});
+        List<int[]> lines = new ArrayList<>();
+        for (Pane pane : panes()) {
+            int beside = pane.plane() == large ? 2 * MARGIN + font.width(type(zoom())) : 0;
+            lines.add(new int[] {font.width(type(title(pane.plane()))) + beside, pane.width()});
+        }
+        lines.add(new int[] {font.width(type(hint())), width - 2 * MARGIN});
+        return lines;
     }
 
     /** The cubes the client holds, their packed bytes, and the milliseconds the large view last took to draw. */
@@ -232,37 +245,51 @@ public final class ExploredViewScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, ScannerLook.current().airColor());
+        CrtDraw.backdrop(graphics, 0, 0, width, height);
+        CrtDraw.scanlines(graphics, width, height);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScannerLook look = ScannerLook.current();
+        CrtTuning crt = CrtTuning.current();
         for (Pane pane : panes()) {
-            graphics.text(font, title(pane.plane()), pane.left(), pane.top() - LINE + 1, look.titleColor());
-            if (pane.plane() == large) {
-                Component zoom = zoom();
-                graphics.text(
-                        font,
-                        zoom,
-                        pane.left() + pane.width() - font.width(zoom),
-                        pane.top() - LINE + 1,
-                        look.rulerLabelColor());
+            boolean isLarge = pane.plane() == large;
+            int right = pane.left() + pane.width();
+            int bottom = pane.top() + pane.height();
+            int line = pane.top() - LINE + 1;
+            CrtDraw.glowText(graphics, font, type(title(pane.plane())), pane.left(), line, crt.phosphorColor());
+            if (isLarge) {
+                Component zoom = type(zoom());
+                CrtDraw.glowText(graphics, font, zoom, right - font.width(zoom) - MARGIN, line, crt.phosphorColor());
             }
-            graphics.enableScissor(pane.left(), pane.top(), pane.left() + pane.width(), pane.top() + pane.height());
+            CrtDraw.border(
+                    graphics,
+                    pane.left() - 1,
+                    pane.top() - 1,
+                    right + 1,
+                    bottom + 1,
+                    isLarge ? crt.phosphorColor() : crt.dimColor());
+            graphics.enableScissor(pane.left(), pane.top(), right, bottom);
             try {
                 draw(graphics, pane, look);
             } finally {
                 graphics.disableScissor();
             }
         }
-        graphics.text(
+        CrtDraw.glowText(
+                graphics,
                 font,
-                hover(mouseX, mouseY).orElseGet(this::hint),
+                type(hover(mouseX, mouseY).orElseGet(this::hint)),
                 MARGIN,
-                height - MARGIN - LINE + 3,
-                look.rulerLabelColor());
+                height - MARGIN - LINE + 4,
+                crt.phosphorColor());
+    }
+
+    /** {@code text} in the terminals' font. */
+    private static Component type(Component text) {
+        return CrtText.terminal(text.getString());
     }
 
     /** The block under the pointer as it was last seen: its name, its depth and how far it is from the pod. */
@@ -296,9 +323,19 @@ public final class ExploredViewScreen extends Screen {
         };
     }
 
+    /** The controls: all of them where the line has room, else those a player would not try unasked. */
     private Component hint() {
-        return Component.translatable(
-                features.fromAbove() ? "screen.deepcharter.explored.hint" : "screen.deepcharter.explored.hint_memory");
+        if (!features.fromAbove()) {
+            return Component.translatable("screen.deepcharter.explored.hint_memory");
+        }
+        Component whole = Component.translatable(
+                large == MapPlane.ABOVE
+                        ? "screen.deepcharter.explored.hint_above"
+                        : "screen.deepcharter.explored.hint_side",
+                ScannerViewKeys.OPEN.getTranslatedKeyMessage());
+        return font.width(type(whole)) <= width - 2 * MARGIN
+                ? whole
+                : Component.translatable("screen.deepcharter.explored.hint_short");
     }
 
     private Component zoom() {
@@ -353,45 +390,97 @@ public final class ExploredViewScreen extends Screen {
                 pane.height(),
                 pane.width(),
                 pane.height());
-        List<ScreenRectangle> taken = plane.isUpright() ? zones(graphics, pane, look) : new ArrayList<>();
-        int boxX = screenX(pane, plane.across(crosshair) + 0.5) - CROSSHAIR_BOX;
-        int boxY = screenY(pane, plane.down(crosshair) + 0.5) - CROSSHAIR_BOX;
-        taken.add(new ScreenRectangle(boxX, boxY, 2 * CROSSHAIR_BOX + 1, 2 * CROSSHAIR_BOX + 1));
+        List<ScreenRectangle> taken = marks(pane, look);
         if (loading()) {
             // Black means not explored, so while cubes are still on their way the view says it is not all there.
-            Component loading = Component.translatable("screen.deepcharter.explored.loading");
+            Component loading = type(Component.translatable("screen.deepcharter.explored.loading"));
             int left = pane.left() + (pane.width() - font.width(loading)) / 2;
-            int top = pane.top() + CROSSHAIR_MARGIN + 2;
-            taken.add(new ScreenRectangle(left - 1, top - 1, font.width(loading) + 2, LINE));
-            label(graphics, loading, left, top, look);
+            int top = pane.top() + look.explored().crosshairPixels() + CLEAR;
+            place(graphics, loading, left, top, pane, taken, look, true);
+        }
+        if (plane.isUpright()) {
+            ruler(graphics, pane, taken, look);
+            zones(graphics, pane, taken, look);
         }
         labels(graphics, pane, picture, taken, look);
-        Minecraft client = Minecraft.getInstance();
-        if (client.player != null && client.player.getVehicle() instanceof PodEntity pod) {
-            int px = screenX(pane, plane.across(pod.blockPosition()) + 0.5);
-            int py = screenY(pane, plane.down(pod.blockPosition()) + 0.5);
-            int half = scale().blocks() > 1 ? 1 : 2;
-            graphics.fill(px - half, py - half, px + half + 1, py + half + 1, look.podColor());
-        }
+        pod(pane).ifPresent(pod -> graphics.fill(pod.left(), pod.top(), pod.right(), pod.bottom(), look.podColor()));
         if (features.fromAbove()) {
             crosshair(graphics, pane, look);
         }
-        if (plane.isUpright()) {
-            ruler(graphics, pane, look);
+    }
+
+    /** The pod's mark in {@code pane}, while the player rides one. */
+    private Optional<ScreenRectangle> pod(Pane pane) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
+            return Optional.empty();
         }
+        int half = scale().blocks() > 1 ? 1 : 2;
+        return Optional.of(new ScreenRectangle(
+                screenX(pane, pane.plane().across(pod.blockPosition()) + 0.5) - half,
+                screenY(pane, pane.plane().down(pod.blockPosition()) + 0.5) - half,
+                2 * half + 1,
+                2 * half + 1));
+    }
+
+    /** Where no label may be written: on the crosshair's box, on its marks at the edges, and on the pod. */
+    private List<ScreenRectangle> marks(Pane pane, ScannerLook look) {
+        List<ScreenRectangle> marks = new ArrayList<>();
+        pod(pane).ifPresent(marks::add);
+        if (features.fromAbove()) {
+            int cx = screenX(pane, pane.plane().across(crosshair) + 0.5);
+            int cy = screenY(pane, pane.plane().down(crosshair) + 0.5);
+            int box = look.explored().crosshairBoxPixels();
+            int reach = look.explored().crosshairPixels();
+            marks.add(new ScreenRectangle(cx - box, cy - box, 2 * box + 1, 2 * box + 1));
+            marks.add(new ScreenRectangle(cx, pane.top(), 1, reach));
+            marks.add(new ScreenRectangle(cx, pane.top() + pane.height() - reach, 1, reach));
+            marks.add(new ScreenRectangle(pane.left(), cy, reach, 1));
+            marks.add(new ScreenRectangle(pane.left() + pane.width() - reach, cy, reach, 1));
+        }
+        return marks;
     }
 
     /**
-     * The names of the zones the player has been in at the right edge, each under a line at the zone's top, and where
-     * they are written. A deeper zone is not named: the map says nothing of what is unexplored.
+     * Writes {@code text} at ({@code left}, {@code top}) if it is whole there and clear of all that is {@code taken},
+     * or in any case when it {@code must} be read. Whether it was written.
      */
-    private List<ScreenRectangle> zones(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+    private boolean place(
+            GuiGraphicsExtractor graphics,
+            Component text,
+            int left,
+            int top,
+            Pane pane,
+            List<ScreenRectangle> taken,
+            ScannerLook look,
+            boolean must) {
+        int right = left + font.width(text) + 1;
+        boolean whole = left > pane.left()
+                && right <= pane.left() + pane.width()
+                && top > pane.top()
+                && top + LETTERS < pane.top() + pane.height();
+        ScreenRectangle room = new ScreenRectangle(
+                left - 1 - CLEAR, top - 1 - CLEAR, right - left + 1 + 2 * CLEAR, LETTERS + 2 + 2 * CLEAR);
+        if (!must && (!whole || taken.stream().anyMatch(other -> other.overlaps(room)))) {
+            return false;
+        }
+        taken.add(new ScreenRectangle(left - 1, top - 1, right - left + 1, LETTERS + 2));
+        graphics.fill(left - 1, top - 1, right, top + LETTERS + 1, look.rulerLabelBackColor());
+        graphics.text(font, text, left, top, look.rulerLabelColor(), false);
+        return true;
+    }
+
+    /**
+     * A line at the top of each zone the player has been in, and its name under it: at the right edge, or beside the
+     * ruler when the right is taken. A small view has no room beside its shaft and shows the line alone. A deeper zone
+     * has neither: the map says nothing of what is unexplored.
+     */
+    private void zones(GuiGraphicsExtractor graphics, Pane pane, List<ScreenRectangle> taken, ScannerLook look) {
         double perBlock = scale().pixelsABlock() / guiScale();
         int first = (int) Math.floor(down(pane.plane()) - pane.height() / 2.0 / perBlock);
         int last = (int) Math.ceil(down(pane.plane()) + pane.height() / 2.0 / perBlock);
-        List<ScreenRectangle> taken = new ArrayList<>();
+        Map<Integer, Zone> tops = new TreeMap<>();
         Optional<Zone> before = Optional.empty();
-        int free = pane.top();
         for (int row = first; row <= last; row++) {
             int at = -1 - row;
             Optional<Zone> zone = level().isOutsideBuildHeight(at) || at < ClientExplored.lowest()
@@ -400,17 +489,34 @@ public final class ExploredViewScreen extends Screen {
             if (zone.isPresent() && !zone.equals(before)) {
                 int py = Math.max(pane.top(), screenY(pane, row));
                 graphics.fill(pane.left(), py, pane.left() + pane.width(), py + 1, look.outOfRangeLineColor());
-                Component name = Component.translatable(zone.get().id().toLanguageKey("biome"));
-                if (py >= free && pane.width() > font.width(name) + RULER_WIDTH) {
-                    int left = pane.left() + pane.width() - font.width(name) - CROSSHAIR_MARGIN - 2;
-                    label(graphics, name, left, py + 2, look);
-                    taken.add(new ScreenRectangle(left - 1, py + 1, font.width(name) + 2, LINE));
-                    free = py + LINE;
-                }
+                tops.put(py, zone.get());
             }
             before = zone;
         }
-        return taken;
+        int next = Integer.MAX_VALUE;
+        for (int py : tops.keySet().stream().sorted(Comparator.reverseOrder()).toList()) {
+            // Zoomed far out a zone is lower than its name, which would lie on the next one.
+            if (py + CLEAR + LETTERS < next) {
+                name(graphics, pane, Objects.requireNonNull(tops.get(py), "a key of the map"), py, taken, look);
+            }
+            next = py;
+        }
+    }
+
+    private void name(
+            GuiGraphicsExtractor graphics,
+            Pane pane,
+            Zone zone,
+            int top,
+            List<ScreenRectangle> taken,
+            ScannerLook look) {
+        Component name = type(Component.translatable(zone.id().toLanguageKey("biome")));
+        int right =
+                pane.left() + pane.width() - font.width(name) - look.explored().crosshairPixels() - 2 * CLEAR;
+        boolean fits = pane.plane() == large || right > pane.left() + pane.width() / 2;
+        if (fits && !place(graphics, name, right, top + CLEAR, pane, taken, look, false)) {
+            place(graphics, name, pane.left() + RULER_WIDTH, top + CLEAR, pane, taken, look, false);
+        }
     }
 
     /**
@@ -422,44 +528,46 @@ public final class ExploredViewScreen extends Screen {
         int cy = screenY(pane, pane.plane().down(crosshair) + 0.5);
         int right = pane.left() + pane.width();
         int bottom = pane.top() + pane.height();
-        int colour = look.finds().vaultMarkColor();
-        graphics.fill(cx, pane.top(), cx + 1, pane.top() + CROSSHAIR_MARGIN, colour);
-        graphics.fill(cx, bottom - CROSSHAIR_MARGIN, cx + 1, bottom, colour);
-        graphics.fill(pane.left(), cy, pane.left() + CROSSHAIR_MARGIN, cy + 1, colour);
-        graphics.fill(right - CROSSHAIR_MARGIN, cy, right, cy + 1, colour);
-        graphics.outline(cx - CROSSHAIR_BOX, cy - CROSSHAIR_BOX, 2 * CROSSHAIR_BOX + 1, 2 * CROSSHAIR_BOX + 1, colour);
+        int colour = look.explored().crosshairColor();
+        int reach = look.explored().crosshairPixels();
+        int box = look.explored().crosshairBoxPixels();
+        graphics.fill(cx, pane.top(), cx + 1, pane.top() + reach, colour);
+        graphics.fill(cx, bottom - reach, cx + 1, bottom, colour);
+        graphics.fill(pane.left(), cy, pane.left() + reach, cy + 1, colour);
+        graphics.fill(right - reach, cy, right, cy + 1, colour);
+        graphics.outline(cx - box, cy - box, 2 * box + 1, 2 * box + 1, colour);
     }
 
-    /** The outlines' distances, the largest outline's first; one that would lie on another line is left out. */
+    /**
+     * The outlines' distances, the largest outline's first: beside the outline, else a line lower or higher. One with
+     * no clear place is left out, and so is one that is written already.
+     */
     private void labels(
             GuiGraphicsExtractor graphics,
             Pane pane,
             ExploredPicture picture,
             List<ScreenRectangle> taken,
             ScannerLook look) {
+        Set<String> written = new HashSet<>();
         for (Label label : picture.labels()) {
-            Component text = Component.translatable(
+            Component text = type(Component.translatable(
                     label.front() ? "screen.deepcharter.explored.front" : "screen.deepcharter.explored.back",
-                    label.distance());
-            int left = pane.left() + label.x() / guiScale() + 2;
-            int top = pane.top() + label.y() / guiScale() - 4;
-            ScreenRectangle box = new ScreenRectangle(left - 1, top - 1, font.width(text) + 2, LINE);
-            if (box.left() > pane.left() + RULER_WIDTH
-                    && box.right() < pane.left() + pane.width()
-                    && taken.stream().noneMatch(other -> other.overlaps(box))) {
-                taken.add(box);
-                label(graphics, text, left, top, look);
+                    label.distance()));
+            int left = pane.left() + label.x() / guiScale() + CLEAR;
+            int top = pane.top() + label.y() / guiScale() - LETTERS / 2;
+            if (left > pane.left() + RULER_WIDTH && !written.contains(text.getString())) {
+                for (int shift : new int[] {0, LINE, -LINE}) {
+                    if (place(graphics, text, left, top + shift, pane, taken, look, false)) {
+                        written.add(text.getString());
+                        break;
+                    }
+                }
             }
         }
     }
 
-    private void label(GuiGraphicsExtractor graphics, Component text, int left, int top, ScannerLook look) {
-        graphics.fill(left - 1, top - 1, left + font.width(text) + 1, top + 8, look.rulerLabelBackColor());
-        graphics.text(font, text, left, top, look.rulerLabelColor(), false);
-    }
-
     /** Depths down the left edge, as the altimeter counts them. */
-    private void ruler(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+    private void ruler(GuiGraphicsExtractor graphics, Pane pane, List<ScreenRectangle> taken, ScannerLook look) {
         double perBlock = scale().pixelsABlock() / guiScale();
         int step = RULER_STEPS[RULER_STEPS.length - 1];
         for (int i = RULER_STEPS.length - 1; i >= 0 && RULER_STEPS[i] * perBlock >= RULER_GAP; i--) {
@@ -472,7 +580,8 @@ public final class ExploredViewScreen extends Screen {
             if (!level().isOutsideBuildHeight(at) && Math.floorMod(Depth.of(level(), at), step) == 0) {
                 int py = screenY(pane, row + 0.5);
                 graphics.fill(pane.left(), py, pane.left() + 4, py + 1, look.rulerTickColor());
-                label(graphics, Component.literal(Altimeter.readingNumber(level(), at)), pane.left() + 6, py - 3, look);
+                Component depth = CrtText.terminal(Altimeter.readingNumber(level(), at));
+                place(graphics, depth, pane.left() + 6, py - LETTERS / 2, pane, taken, look, false);
             }
         }
     }
