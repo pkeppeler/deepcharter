@@ -11,9 +11,9 @@ public enum ObjectiveState {
     NO_CHARTER,
     /** A rider who does not drive: no line. */
     PASSENGER,
+    DRIVING_DRY,
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
-    DRIVING_DRY,
     /** Below, with the low-fuel tone sounding and fuel in the pack. */
     DRIVING_LOW_CARRYING,
     /** Below, with the low-fuel tone sounding. */

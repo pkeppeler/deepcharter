@@ -62,7 +62,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
     /** The lines that send a player drilling, which a tug cannot do. */
     private static final Set<String> DRILL_LINES =
-            Set.of("fuel_is_life.drill_down", "drill.there", "dig_ground", "earn");
+            Set.of("fuel_is_life.drill_down", "first_breach.breach_workings", "drill.there", "dig_ground", "earn");
 
     /** This far under the colony's ground, in blocks, is below. */
     private static final int BELOW = 8;
@@ -176,7 +176,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     when(state, below() && driven.filter(Facts::holdFull).isPresent(), line("hold_full"));
                 case TUG_TO_MOLE ->
                     inTug() && driven.isPresent() && slot.isPresent() && (moleBelow() || !moleHere())
-                            ? verdict(state, Optional.of(away()))
+                            ? verdict(state, Optional.of(toTheMole()))
                             : Optional.empty();
                 case DRIVING_NEVER_FLOWN ->
                     when(
@@ -404,10 +404,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine hook(HangarData.Tug tug) {
             Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
             Optional<GlobalPos> wreck = molePosition();
+            // At hand: the tug can hook the wreck, and they are within a cable's reach of one of the two.
             boolean atHand = mole.isPresent()
-                    && player.level() == mole.get().level()
-                    && player.distanceTo(mole.get()) <= PodTowing.reach()
                     && rig.filter(pod -> PodTowing.refusal(pod, mole.get()).isEmpty())
+                            .filter(pod -> player.level() == pod.level()
+                                    && (player.distanceTo(pod) <= PodTowing.reach()
+                                            || player.distanceTo(mole.get()) <= PodTowing.reach()))
                             .isPresent();
             Optional<GlobalPos> tugAt = rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
             if (!atHand) {
@@ -424,6 +426,18 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private Optional<HangarData.Tug> tugOut() {
             return hangar.flatMap(data -> data.tugOf(player.getUUID()));
+        }
+
+        /** Their Mole from the tug's seat: get out where a cable would reach it, else fly to it. */
+        private ObjectiveLine toTheMole() {
+            return moleInReach() ? plain(key("wreck.get_out", bound("key.sneak"))) : away();
+        }
+
+        /** Whether their Mole is within a cable's reach of the pod they ride. */
+        private boolean moleInReach() {
+            return mole.filter(found -> found.level() == player.level()
+                            && riding.orElseThrow().distanceTo(found) <= PodTowing.reach())
+                    .isPresent();
         }
 
         private boolean inTug() {
@@ -443,10 +457,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (mole.filter(PodTowing::isTowed).isPresent()) {
                 return at(key("wreck.towing"), ObjectivePlace.HANGAR);
             }
-            boolean atHand = mole.filter(wreck -> wreck.level() == player.level()
-                            && riding.orElseThrow().distanceTo(wreck) <= PodTowing.reach())
-                    .isPresent();
-            if (!atHand) {
+            if (!moleInReach()) {
                 return at(key("wreck.fly"), molePosition());
             }
             return plain(

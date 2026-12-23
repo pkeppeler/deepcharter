@@ -492,8 +492,16 @@ public class ObjectiveLineTest {
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
             scene.expect(ObjectiveState.TUG, "wreck.get_out", "in the seat by the wreck with the cable");
+            tug.setStranded(true);
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "a dry tug with a wreck to fetch");
+            tug.setStranded(false);
             scene.player().stopRiding();
             scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            // Out of the tug's far side: by the tug, though out of reach of the wreck.
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(9)));
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.east(12)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "on the far side of the tug");
             // Near, and past what a cable takes: the reach the hook itself is refused by.
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(11)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
@@ -579,6 +587,29 @@ public class ObjectiveLineTest {
                     memory -> memory.withMoleAt(
                             GlobalPos.of(Level.OVERWORLD, hangarAnchor(helper).atY(groundY - 30))));
             scene.expect(ObjectiveState.TUG_TO_MOLE, "mole.down_tug", "the Mole left below");
+            int deep = groundY - 30;
+            scene.mole().setPos(tug.getX() + 3, deep, tug.getZ());
+            tug.setPos(tug.getX(), deep, tug.getZ());
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG_TO_MOLE, "wreck.get_out", "beside the Mole below");
+            scene.player().stopRiding();
+            tug.discard();
+        });
+    }
+
+    /** The breach is drilled, so a tug's pilot is sent past it to the next step. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugsPilotIsNotToldToBreach(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            HandbookChapters.all(scene.server()).stream()
+                    .filter(chapter -> chapter.value().order() < 6)
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .forEach(entry -> HandbookProgressData.get(scene.server())
+                            .complete(scene.charter().id(), entry.id()));
+            PodEntity tug = buyTug(helper, scene);
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.find_prospector", "past the breach");
             scene.player().stopRiding();
             tug.discard();
         });
