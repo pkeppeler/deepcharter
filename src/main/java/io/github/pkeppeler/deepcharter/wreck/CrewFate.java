@@ -141,10 +141,13 @@ final class CrewFate {
 
     /**
      * Turns a crew member to the office door on a spot of their own. One with no bed was put on a spot by the respawn
-     * and keeps it; any other is given one, so that no two of a crew stand in one block.
+     * and keeps it; any other is given one, so that no two of a crew stand in one block: two who share a bed in the
+     * office wake inside each other, and the first is moved off (#2217).
      */
     private static void moveToOffice(ServerLevel overworld, ServerPlayer player, BlockPos office) {
-        boolean placed = player.level() == overworld && ColonySpawns.atSpot(office, player.position());
+        boolean placed = player.level() == overworld
+                && ColonySpawns.atSpot(office, player.position())
+                && !ColonySpawns.sharesSpot(overworld, player);
         Vec3 at = placed
                 ? player.position()
                 : ColonySpawns.comeBack(overworld, office, () -> Vec3.atBottomCenterOf(office));

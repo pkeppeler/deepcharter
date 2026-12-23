@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -66,6 +67,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -307,15 +310,63 @@ public class MoleDebtTest {
                     mole.damageHull(mole.maxHull());
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "the second click");
+                    expectDone(
+                            helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the second click");
                     expect(
                             helper,
                             !mole.isRemoved() && debt(helper, pilot) == 0,
                             "a double click writes nothing off and owes nothing");
 
                     HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "confirming");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "confirming");
                     expect(helper, mole.isRemoved(), "a press after the delay writes it off");
+                    clearFloor(helper);
+                    helper.runAfterDelay(3, () -> {
+                        long sold = pilot.soundsHeard().stream()
+                                .filter(DeepSound.UI_PURCHASE.event().location()::equals)
+                                .count();
+                        expect(
+                                helper,
+                                sold == 1,
+                                "arming and a too early press are silent, giving up sounds once: %s",
+                                sold);
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * A screen's clock can lapse before a lagging server's window, and its button then reads Write Off again. That
+     * press arms anew and gives nothing up (#2217).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlainPressOnAStillArmedWriteOffGivesNothingUp(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Lagged Pilot");
+                    PodEntity mole = issue(helper, before, pilot);
+                    BlockPos console = console(helper, pilot);
+                    mole.damageHull(mole.maxHull());
+
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    // Past the delay and inside the server's window.
+                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.ARM_WINDOW_TICKS - 1);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "a plain press");
+                    HangarView view = HangarTerminal.view(
+                            server(helper),
+                            pilot.player(),
+                            Charters.readableCharterOf(
+                                    server(helper), pilot.player().getUUID()),
+                            console);
+                    expect(
+                            helper,
+                            !mole.isRemoved()
+                                    && debt(helper, pilot) == 0
+                                    && view.armedTicksLeft() == HangarView.ARM_WINDOW_TICKS,
+                            "a plain press arms anew: %s",
+                            view);
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -557,7 +608,7 @@ public class MoleDebtTest {
                             view);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming anew");
                     HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "writing off");
                     expect(helper, mole.isRemoved(), "the wreck that moved is written off");
                     clearFloor(helper);
                     helper.succeed();
@@ -779,15 +830,57 @@ public class MoleDebtTest {
                     // for rejoining the charter the Mole is already with.
                     helper.runAfterDelay(2, () -> {
                         for (MockPlayer pilot : pilots) {
-                            long told = pilot.chatMessages().stream()
-                                    .filter(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.mole_came"))
-                                    .count();
+                            long told = movedLines(pilot);
                             expect(helper, told == 2, "told of each move and of no rejoin, got %s", told);
                         }
                         helper.succeed();
                     });
                 }));
+    }
+
+    /** A player signed on while offline is told their Mole moved at their next login, once (#2217). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlayerSignedOnWhileOfflineIsToldAtTheirNextLogin(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer director = member(helper, "Night Director");
+                    MockPlayer pilot = member(helper, "Night Hire");
+                    UUID id = pilot.player().getUUID();
+                    PodEntity mole = issue(helper, before, pilot);
+                    CharterId target = charterOf(helper, director).id();
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving");
+                    expect(helper, Charters.apply(server, id, target).isEmpty(), "applying");
+                    pilot.leave();
+                    expect(
+                            helper,
+                            Charters.approve(server, director.player().getUUID(), id)
+                                    .isEmpty(),
+                            "approving an offline applicant");
+                    MockPlayer back = MockPlayers.join(helper, "Night Hire", id);
+                    // The same login handlers run again, in the body: a delayed step would run with the world's own
+                    // records back in place.
+                    ServerPlayConnectionEvents.JOIN
+                            .invoker()
+                            .onPlayReady(
+                                    back.player().connection, ServerPlayNetworking.getSender(back.player()), server);
+                    helper.runAfterDelay(3, () -> {
+                        expect(helper, movedLines(back) == 1, "told once over two logins, got %s", movedLines(back));
+                        mole.discard();
+                        back.leave();
+                        clearFloor(helper);
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    private static long movedLines(MockPlayer pilot) {
+        return pilot.chatMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.hangar.mole_came"))
+                .count();
     }
 
     private static CharterId owner(PodEntity pod) {
