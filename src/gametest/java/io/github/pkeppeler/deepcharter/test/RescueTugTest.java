@@ -62,10 +62,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1627, the rescue tug (ADR 0129): one seat, no drill, a fuel tank its one kind of part, a cable
- * for any pod a Mole can tow (#2276) at one load whatever it holds, lost and not wrecked when its hull runs out, what it carries
- * dropped, and fuel burned as any pod burns it, to a dry, stranded tank. {@link RescueTugHangarTest} has the purchase,
- * the bay and the dock.
+ * Server GameTests for #1627, the rescue tug (ADR 0129): one seat, no drill, a fuel tank its one kind of part, a
+ * cable for any pod a Mole can tow (#2276) at one load whatever it holds, lost and not wrecked when its hull runs
+ * out, what it carries dropped, and fuel burned as any pod burns it, to a dry, stranded tank. {@link
+ * RescueTugHangarTest} has the purchase, the bay and the dock.
  *
  * <p>The range test drives the real tug up a room of layer 1 with a wreck in tow and measures the litres a metre; from
  * that, the tank tiers are held to the depths they are tuned for (a model, with its assumptions named there).

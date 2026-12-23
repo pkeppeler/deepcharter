@@ -70,8 +70,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #1627, the rescue tug at the hangar (ADR 0129): it is bought at the console for its price,
- * holds no Mole place and has no cap (#2271), with places kept free of it for Moles; it docks only once it has left the bay, drops
- * what it carries and lets its wreck go in the console's reach. {@link RescueTugTest} has the tug's own rules.
+ * holds no Mole place and has no cap (#2271), with places kept free of it for Moles; it docks only once it has left
+ * the bay, drops what it carries and lets its wreck go in the console's reach. {@link RescueTugTest} has the tug's
+ * own rules.
  */
 public class RescueTugHangarTest {
     /** Ticks a tug that has not left the bay is watched, to show it does not dock. */
