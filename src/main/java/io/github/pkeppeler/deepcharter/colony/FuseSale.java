@@ -58,7 +58,7 @@ public final class FuseSale {
 
     /** Whether the terminal sells {@code building}'s fuse to {@code charter}, asked in {@code level}. */
     public static boolean forSale(ServerLevel level, Charter charter, Building building) {
-        return forSale(level, charter, building, soldFromTheStart());
+        return Buildings.stands(level.getServer(), building) && forSale(level, charter, building, soldFromTheStart());
     }
 
     private static boolean forSale(ServerLevel level, Charter charter, Building building, Set<Building> early) {
@@ -102,7 +102,7 @@ public final class FuseSale {
     // test-seam: BuildingTest asks as the terminal will once #2204 has taken the Pay Office out of soldFromTheStart
     public static Optional<Component> buy(TerminalAction.Context context, Set<Building> early) {
         Optional<Building> named = context.args().getString(BUILDING_KEY).flatMap(Building::byId);
-        if (named.isEmpty()) {
+        if (named.isEmpty() || !Buildings.stands(context.server(), named.get())) {
             return refusal("unknown");
         }
         Building building = named.get();
