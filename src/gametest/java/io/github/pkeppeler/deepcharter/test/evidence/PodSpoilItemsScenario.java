@@ -12,6 +12,11 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -114,13 +119,24 @@ public class PodSpoilItemsScenario extends EvidenceScenario {
             }
 
             screenshot(context, "pod-spoil-items-scale-2");
+            // Scale 4 needs twice the window, which is not an evidence frame's size: take the still past the frames'
+            // check and put it with the others.
             context.getInput().resizeWindow(1708, 960);
             context.runOnClient(client -> client.options.guiScale().set(4));
             context.waitTicks(20);
-            screenshot(context, "pod-spoil-items-scale-4");
+            keep(context.takeScreenshot("pod-spoil-items-scale-4"), "pod-spoil-items-scale-4.png");
             context.getInput().resizeWindow(854, 480);
             context.runOnClient(client -> client.options.guiScale().set(2));
             context.setScreen(() -> null);
+        }
+    }
+
+    private void keep(Path taken, String name) {
+        try {
+            Path stills = Path.of(System.getenv("DEEPCHARTER_EVIDENCE_DIR"), name(), "screenshots");
+            Files.copy(taken, stills.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
