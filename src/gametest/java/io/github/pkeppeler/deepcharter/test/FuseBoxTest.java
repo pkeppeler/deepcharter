@@ -189,6 +189,8 @@ public class FuseBoxTest {
         RoomCarver.carve(level, x - 4, x + 4, floor - 4, floor - 1, Z - 4, Z + 4, Blocks.STONE);
         RoomCarver.carve(level, x - 4, x + 4, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
         RoomCarver.carve(level, x + 1, x + 3, floor, floor + 5, Z - 3, Z + 2, Blocks.STONE);
+        // Rock beside the pod too: a box could stand there, so only the sideways direction keeps one out.
+        RoomCarver.carve(level, x - 1, x, floor, floor + 3, Z + 1, Z + 1, Blocks.STONE);
         MockPlayer pilot = MockPlayers.join(helper, "fuse-sideways");
         pilot.player().setGameMode(GameType.SURVIVAL);
         pilot.teleportTo(level, new Vec3(x, floor, Z), -90f, 0f);
@@ -237,7 +239,7 @@ public class FuseBoxTest {
         helper.succeed();
     }
 
-    /** A transmission of the zone waits while the fuse is still in the rock near its top, and comes once it is not. */
+    /** A transmission of the zone waits near its top while the building is shut, the fuse taken or not. */
     @GameTest
     public void theZonesTransmissionWaitsForTheFuse(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -273,11 +275,20 @@ public class FuseBoxTest {
                     TransmissionTriggers.pollZones(server);
                     expect(
                             helper,
+                            !TransmissionData.get(server)
+                                    .progress(charter)
+                                    .fired()
+                                    .contains(t10),
+                            "still held where the fuse was taken");
+                    mock.teleportTo(level, new Vec3(10040, top - 8, Z), 0, 0);
+                    TransmissionTriggers.pollZones(server);
+                    expect(
+                            helper,
                             TransmissionData.get(server)
                                     .progress(charter)
                                     .fired()
                                     .contains(t10),
-                            "sent once the fuse is in a pack");
+                            "sent a few rows further down");
                 });
         helper.succeed();
     }

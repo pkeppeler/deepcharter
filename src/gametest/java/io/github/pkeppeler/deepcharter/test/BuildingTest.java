@@ -414,6 +414,10 @@ public class BuildingTest {
                     missing.add(id + ": no lang key " + key);
                 }
             }
+            // A fuse the dig gives once has a second door line, for after it has turned up.
+            if (FuseFinds.where(building).isPresent() && !Language.getInstance().has(building.soldLineKey())) {
+                missing.add(id + ": no lang key " + building.soldLineKey());
+            }
             for (String file : List.of("items/" + id + "_fuse.json")) {
                 if (BuildingTest.class.getResource("/assets/deepcharter/" + file) == null) {
                     missing.add(id + ": no " + file);

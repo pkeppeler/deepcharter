@@ -236,7 +236,8 @@ public class BrickworksScenario extends EvidenceScenario {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.stopRiding();
             TestEntities.require(one, pod[0], PodEntity.class).discard();
-            one.setBlockAndUpdate(box[0], FuseBox.BLOCK.defaultBlockState());
+            one.setBlockAndUpdate(
+                    box[0], FuseBox.BLOCK.defaultBlockState().setValue(FuseBox.BUILDING, Building.BRICKWORKS));
             player.setGameMode(GameType.SPECTATOR);
             Vec3 eye = new Vec3(box[0].getX() + 0.6, box[0].getY() + 2.2, box[0].getZ() + 2.4);
             Aim aim = Aim.from(eye, Vec3.atCenterOf(box[0]));
