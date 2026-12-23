@@ -475,8 +475,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /**
-     * The lines under the status: who answers a pending application, or how many of a Director's are listed. On the crew
-     * list, what goes with an armed member, and how a removed player could come back.
+     * The lines under the status: who answers a pending application, or how many of a Director's are listed. On the
+     * crew list, what goes with an armed member, and how a removed player could come back.
      */
     private List<Component> details(ContractState shown) {
         if (crewShown) {

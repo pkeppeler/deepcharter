@@ -233,7 +233,9 @@ public final class Charters {
         CharterEvents.REMOVAL_TOLD.invoker().onRemovalTold(server, player, charter);
     }
 
-    /** Says {@code line} to everyone online on the roster of {@code id} but {@code except}. Nobody away is told later. */
+    /**
+     * Says {@code line} to everyone online on the roster of {@code id} but {@code except}. Nobody away is told later.
+     */
     private static void tellRoster(MinecraftServer server, CharterId id, Optional<UUID> except, Component line) {
         for (UUID member : findOrThrow(server, id).orElseThrow().roster()) {
             ServerPlayer online = server.getPlayerList().getPlayer(member);

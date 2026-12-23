@@ -10,8 +10,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
- * What the contract screen needs to know about one player, as the server sees it now. It names players and, but for a Director's
- * crew, carries no UUIDs: a client learns who applied, never who is online (see {@code CharterView}).
+ * What the contract screen needs to know about one player, as the server sees it now. It names players and, but for a
+ * Director's crew, carries no UUIDs: a client learns who applied, never who is online (see {@code CharterView}).
  *
  * @param role       where the player stands with the charters
  * @param charter    the charter the player is on or applied to, empty for {@link Role#NONE}
