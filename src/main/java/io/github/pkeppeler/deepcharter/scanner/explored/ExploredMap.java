@@ -47,7 +47,7 @@ public final class ExploredMap {
     private static final int SENT_BYTES = 32 * 1024;
 
     /** The most unpacked cubes in one: those round the player, and packing one is the work of sending it. */
-    private static final int SENT_PACKED = 3;
+    private static final int SENT_PACKED = 8;
 
     private final ReadingTable table;
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<ExploredSection>> levels = new HashMap<>();
@@ -65,6 +65,12 @@ public final class ExploredMap {
 
     /** The cubes the player's client lacks or holds an older form of; null until it first asks for the map. */
     private @Nullable Set<At> unsent;
+
+    /**
+     * How many of {@link #unsent} the map held when it was first asked for. They are the first ones in it, and what
+     * changes later comes after them, so the client's map is whole once these are sent, however much goes on changing.
+     */
+    private int owed;
 
     /** The cube last written, as a scan writes a run of blocks to each. */
     private @Nullable At lastAt;
@@ -301,9 +307,10 @@ public final class ExploredMap {
             }
         });
         unsent = all;
+        owed = keys.length;
     }
 
-    /** What one payload carries, and whether the client lacks more than that. */
+    /** What one payload carries, and whether the client still lacks some of what was there when it first asked. */
     record Batch(List<Cube> cubes, boolean more) {}
 
     /** A packed cube on its way to the client. */
@@ -324,6 +331,7 @@ public final class ExploredMap {
                 continue;
             }
             next.remove();
+            owed = Math.max(0, owed - 1);
             ExploredSection section = sectionsOf(level).get(at.section());
             if (section != null) {
                 packed += section.isOpen() ? 1 : 0;
@@ -332,8 +340,7 @@ public final class ExploredMap {
                 cubes.add(new Cube(at.section(), () -> now));
             }
         }
-        // A loop that stopped at a limit left some, and one that ran out left none of this level.
-        return new Batch(cubes, next.hasNext());
+        return new Batch(cubes, owed > 0);
     }
 
     /** The readings from number {@code from} on, which a client needs before the cubes that use them. */
