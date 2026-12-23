@@ -47,7 +47,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
 **T06 · Event: a charter's first Mole issued, in a world with no Haul Road · Personnel**
-> Your first Mole is at the HANGAR, first street from the gate.
+> Your first Mole is waiting at the HANGAR.
 
 **T07 · Layer 1 entered · Personnel · B1**
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!
