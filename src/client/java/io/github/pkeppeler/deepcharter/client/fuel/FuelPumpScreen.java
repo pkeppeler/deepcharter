@@ -57,6 +57,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private static final int BUTTON_WIDTH = 70;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
+    /** A button label's room inside its button. */
+    private static final int LABEL_ROOM = 8;
 
     private TerminalView view;
     private final Typewriter typewriter;
@@ -154,9 +156,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         closeY,
                         buttonWidth,
                         BUTTON_HEIGHT,
-                        Component.translatable(
-                                "screen.deepcharter.fuel_pump.spare",
-                                Money.format(Consumable.RESERVE_FUEL_TANK.price())),
+                        spareLabel(buttonWidth),
                         button -> ClientPlayNetworking.send(
                                 new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
@@ -182,6 +182,15 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.fuel_pump.fill"),
                         button -> fill())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL))));
+    }
+
+    /** SPARE TANK and its price, or TANK where the button is too narrow for both words. */
+    private Component spareLabel(int buttonWidth) {
+        String price = Money.format(Consumable.RESERVE_FUEL_TANK.price());
+        Component whole = Component.translatable("screen.deepcharter.fuel_pump.spare", price);
+        return CrtText.width(font, whole.getString()) <= buttonWidth - LABEL_ROOM
+                ? whole
+                : Component.translatable("screen.deepcharter.fuel_pump.spare_narrow", price);
     }
 
     private void buy(int litres) {
@@ -227,7 +236,14 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         coolant.active = greyed.isEmpty();
         // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
         CrtButton spare = Objects.requireNonNull(spareButton, "SPARE TANK button is built by layout() in init()");
-        spare.active = balance() >= Consumable.RESERVE_FUEL_TANK.price();
+        long shortfall = Consumable.RESERVE_FUEL_TANK.price() - balance();
+        spare.active = shortfall <= 0;
+        Component spareLine =
+                TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK));
+        spare.about(
+                shortfall <= 0
+                        ? spareLine
+                        : Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
         coolant.about(greyed.<Component>map(Component::translatable)
                 .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
     }

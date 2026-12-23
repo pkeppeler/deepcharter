@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.repair.FlueScrape;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairView;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitShop;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
@@ -277,7 +278,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      * the station its own consumables, the catalysts and a row that says where the rest is sold.
      */
     private List<Row> supplyRows() {
-        List<Row> rows = new ArrayList<>(store() ? suitRows() : List.of());
+        List<Row> rows = new ArrayList<>(store() ? suitRows() : List.of(storeRow()));
         for (Consumable consumable : Consumable.values()) {
             if (!consumable.counter().equals(type)) {
                 continue;
@@ -313,13 +314,23 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     TerminalWares.about(TerminalTypes.REPAIR_STATION, CatalystShop.ware(catalyst)),
                     stack.getItem()));
         }
-        // Where the explosives, the patches and the suit kit went (#2205).
-        rows.add(Row.inactive(
+        return rows;
+    }
+
+    /**
+     * Where the explosives, the patches and the suit kit went (#2205): the first row, since for a player of an older
+     * world it is the only notice.
+     */
+    private Row storeRow() {
+        boolean shut = view.feature(RepairView.class).map(RepairView::storeShut).orElse(false);
+        return Row.inactive(
                 Component.translatable("screen.deepcharter.repair.store_hint"),
                 RepairStation.BUY,
                 new CompoundTag(),
-                Component.translatable("screen.deepcharter.repair.about.store_hint")));
-        return rows;
+                Component.translatable(
+                        shut
+                                ? "screen.deepcharter.repair.about.store_hint_shut"
+                                : "screen.deepcharter.repair.about.store_hint"));
     }
 
     /**

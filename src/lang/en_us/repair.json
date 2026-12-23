@@ -74,7 +74,8 @@
   "screen.deepcharter.repair.about.repair": "Mends your pod's hull, point for point. Park beside the station first.",
   "screen.deepcharter.repair.about.repair_total": "Mends the whole hull in one go, at the price of every point.",
   "screen.deepcharter.repair.about.service_engine": "Cleans the soot out of the engine, so it runs fast and lean again.",
-  "screen.deepcharter.repair.about.store_hint": "Explosives, hull patches, suit kit and tow cables are sold in the Pay Office, once its fuse is in.",
+  "screen.deepcharter.repair.about.store_hint": "Hull nanobots, dynamite, charges, suit kit, tow cables. Reserve fuel tank: the fuel pump.",
+  "screen.deepcharter.repair.about.store_hint_shut": "Hull nanobots, charges, suit kit, cables, once its fuse is in. Reserve tank: fuel pump.",
   "screen.deepcharter.repair.about.scrape_flue": "Frees a clogged flue for nothing, slowly. Enough to limp home.",
   "screen.deepcharter.repair.about.suit.heat": "Raises your suit's heat rating, so it holds out longer in hot rock.",
   "screen.deepcharter.repair.about.suit.pressure": "Raises your suit's pressure rating, so it holds out longer in the deep.",
@@ -96,7 +97,7 @@
   "message.deepcharter.repair.scrape_done": "Flue scraped, %s L soot left: slow launches until serviced",
   "screen.deepcharter.repair.service_part": "SERVICE %s/%s L ($%s)",
   "screen.deepcharter.repair.service_unpaid": "SERVICE: $%s A LITRE",
-  "screen.deepcharter.repair.store_hint": "MORE AT THE COMPANY STORE",
+  "screen.deepcharter.repair.store_hint": "MORE AT THE PAY OFFICE",
   "screen.deepcharter.repair.scrape": "SCRAPE FLUE (FREE, SLOW)",
   "screen.deepcharter.repair.scraping": "SCRAPING FLUE: %s S",
   "screen.deepcharter.repair.repair_no_pod": "REPAIR %s HP: PARK POD",
@@ -106,5 +107,5 @@
   "screen.deepcharter.repair.tab.supplies": "SUPPLIES",
   "screen.deepcharter.repair.tab_narration": "%s. %s tab",
   "screen.deepcharter.repair.about.tab.repairs": "Work on the pod parked beside the station: hull, engine soot, the flue.",
-  "screen.deepcharter.repair.about.tab.supplies": "Suit tiers, kit and catalysts, delivered to your pack. No pod needed."
+  "screen.deepcharter.repair.about.tab.supplies": "Kit and catalysts, delivered to your pack. No pod needed."
 }

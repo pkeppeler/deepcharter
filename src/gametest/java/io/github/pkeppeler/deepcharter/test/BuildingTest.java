@@ -272,6 +272,7 @@ public class BuildingTest {
             for (String key : List.of(
                     "building.deepcharter." + id,
                     building.doorLineKey(),
+                    building.carriedLineKey(),
                     building.wokeLineKey(),
                     "message.deepcharter.building." + id + ".found",
                     "message.deepcharter.fuse.not_yet." + id,

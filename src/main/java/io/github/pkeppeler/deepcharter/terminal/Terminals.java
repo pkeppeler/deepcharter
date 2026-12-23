@@ -42,6 +42,9 @@ public final class Terminals {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type());
+                if (down.equals(Optional.of(TerminalRefusal.BUILDING_SHUT))) {
+                    yield refuseShut(player, granted.type());
+                }
                 if (down.isPresent()) {
                     yield refuse(player, down.get());
                 }
@@ -63,6 +66,9 @@ public final class Terminals {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> refusal = run(player, granted, pos, action, args);
+                if (refusal.equals(Optional.of(TerminalRefusal.BUILDING_SHUT))) {
+                    yield refuseShut(player, granted.type());
+                }
                 if (refusal.isPresent()) {
                     yield refuse(player, refusal.get());
                 }
@@ -111,7 +117,8 @@ public final class Terminals {
      */
     private static boolean dataReadable(MinecraftServer server, TerminalType type) {
         return Charters.isReadable(server)
-                && (!type.needsPower() || TownPower.get(server).isReadable());
+                && (!type.needsPower() || TownPower.get(server).isReadable())
+                && Buildings.readableFor(server, type);
     }
 
     /**
@@ -237,6 +244,16 @@ public final class Terminals {
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }
         return Optional.empty();
+    }
+
+    /** {@link TerminalRefusal#BUILDING_SHUT}, told with the building's name. */
+    private static Optional<TerminalRefusal> refuseShut(ServerPlayer player, TerminalType type) {
+        // action-bar: deepcharter.terminal.refusal.building_shut
+        Buildings.of(type)
+                .ifPresent(building -> player.sendOverlayMessage(
+                        Component.translatable(TerminalRefusal.BUILDING_SHUT.translationKey(), building.title())));
+        TerminalEvents.REFUSED.invoker().onRefused(player, TerminalRefusal.BUILDING_SHUT);
+        return Optional.of(TerminalRefusal.BUILDING_SHUT);
     }
 
     static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalRefusal refusal) {

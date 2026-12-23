@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Arrays;
+import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -20,11 +23,15 @@ public final class Buildings {
         ServerLifecycleEvents.SERVER_STARTED.register(Buildings::meet);
     }
 
-    private static void meet(MinecraftServer server) {
+    /** What a server start does: see {@link BuildingPower#meet}. */
+    // test-seam: BuildingTest meets a lit and a dark town on data it has swapped in
+    public static void meet(MinecraftServer server) {
         BuildingPower buildings = BuildingPower.get(server);
         TownPower town = TownPower.get(server);
         if (buildings.isReadable() && town.isReadable()) {
             buildings.meet(town.powered());
+            // A terminal whose chunk loaded before this was drawn as shut.
+            TerminalActivity.syncLoaded();
         }
     }
 
@@ -38,11 +45,34 @@ public final class Buildings {
         return buildings.isReadable() && buildings.awake(building);
     }
 
-    /** False for a terminal that stands in a building that is still shut. */
-    public static boolean serves(MinecraftServer server, TerminalType type) {
+    /** False for a terminal that stands in a building, when the buildings' data cannot be read. */
+    public static boolean readableFor(MinecraftServer server, TerminalType type) {
+        return of(type).isEmpty() || isReadable(server);
+    }
+
+    /** The building {@code type} stands in, if it stands in one. */
+    public static Optional<Building> of(TerminalType type) {
         return Arrays.stream(Building.values())
                 .filter(building -> building.terminal().filter(type::equals).isPresent())
-                .allMatch(building -> isAwake(server, building));
+                .findFirst();
+    }
+
+    /**
+     * What a shut building's door and breaker say to {@code player}: that the town has no power yet, that their fuse
+     * goes in here, or what it needs and where that is.
+     */
+    static Component doorLine(ServerPlayer player, Building building) {
+        TownPower town = TownPower.get(player.level().getServer());
+        if (town.isReadable() && !town.powered()) {
+            return Component.translatable("message.deepcharter.power.town_dark");
+        }
+        boolean carried = player.getInventory().contains(stack -> stack.is(building.fuse()));
+        return Component.translatable(carried ? building.carriedLineKey() : building.doorLineKey());
+    }
+
+    /** False for a terminal that stands in a building that is still shut. */
+    public static boolean serves(MinecraftServer server, TerminalType type) {
+        return of(type).map(building -> isAwake(server, building)).orElse(true);
     }
 
     /**

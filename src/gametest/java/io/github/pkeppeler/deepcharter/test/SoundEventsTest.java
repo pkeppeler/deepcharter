@@ -76,6 +76,7 @@ public class SoundEventsTest {
             "terminal.online",
             "town.breaker",
             "town.lamps",
+            "town.shutter",
             "ui.typewriter",
             "ui.hover",
             "ui.select",

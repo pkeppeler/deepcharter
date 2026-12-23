@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -33,8 +32,9 @@ final class ShutterBlock extends KitFacingBlock {
                     TownLights.buildingWithDoor(serverPlayer.level().getServer(), pos);
             building.ifPresent(found -> {
                 letOut(serverPlayer, pos, state.getValue(HorizontalDirectionalBlock.FACING));
-                // action-bar: message.deepcharter.building.*.shut
-                serverPlayer.sendOverlayMessage(Component.translatable(found.doorLineKey()));
+                // action-bar: message.deepcharter.building.*.shut message.deepcharter.building.*.carried
+                // action-bar: message.deepcharter.power.town_dark
+                serverPlayer.sendOverlayMessage(Buildings.doorLine(serverPlayer, found));
                 SoundPackets.playTo(serverPlayer, DeepSound.UI_ERROR);
             });
         }
