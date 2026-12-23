@@ -79,10 +79,11 @@ public final class TransmissionHud {
      * What a placement on one GUI was worked out from but the rest of the HUD: the text, the key names, and the theme,
      * which a resource reload replaces whole (fonts included), so it is held by identity.
      */
-    private record Asked(String body, int filed, String keys, UiTheme theme) {
+    private record Asked(boolean radio, String body, int filed, String keys, UiTheme theme) {
         @Override
         public boolean equals(@Nullable Object other) {
             return other instanceof Asked asked
+                    && radio == asked.radio
                     && body.equals(asked.body)
                     && filed == asked.filed
                     && keys.equals(asked.keys)
@@ -91,7 +92,7 @@ public final class TransmissionHud {
 
         @Override
         public int hashCode() {
-            return Objects.hash(body, filed, keys, System.identityHashCode(theme));
+            return Objects.hash(radio, body, filed, keys, System.identityHashCode(theme));
         }
     }
 
@@ -116,6 +117,7 @@ public final class TransmissionHud {
     private static Panel placed(Minecraft client, int guiWidth, int guiHeight) {
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
         Asked asked = new Asked(
+                TransmissionOverlay.radioShown().isPresent(),
                 TransmissionOverlay.bodyFull(),
                 TransmissionOverlay.filed(),
                 TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage().getString() + "\n"
@@ -159,7 +161,10 @@ public final class TransmissionHud {
             Font font, int guiWidth, int guiHeight, List<HudKeepClear.Rect> avoid, Set<HudKeepClear.Rect> cockpit) {
         TransmissionLook look = TransmissionLook.current();
         int gap = look.clearGap();
-        int full = Math.min(look.maxWidth(), guiWidth - 2 * look.screenMargin());
+        // A radio line is smaller and out of the way: a pilot goes on flying under it.
+        boolean radio = TransmissionOverlay.radioShown().isPresent();
+        int full = Math.min(radio ? look.radioMaxWidth() : look.maxWidth(), guiWidth - 2 * look.screenMargin());
+        double centerY = radio ? look.radioCenterY() : look.centerY();
         Set<Integer> widths = new TreeSet<>(Comparator.reverseOrder());
         widths.add(full);
         for (HudKeepClear.Rect rect : avoid) {
@@ -184,7 +189,7 @@ public final class TransmissionHud {
                 continue;
             }
             int centred = (guiWidth - width) / 2;
-            int wanted = Math.max(look.screenMargin(), Math.round(guiHeight * (float) look.centerY() - height / 2f));
+            int wanted = Math.max(look.screenMargin(), Math.round(guiHeight * (float) centerY - height / 2f));
             for (int left : edges(centred, guiWidth - width, avoid, gap, width, true)) {
                 for (int top : edges(wanted, guiHeight - height, avoid, gap, height, false)) {
                     HudKeepClear.Rect panel = new HudKeepClear.Rect("transmission", left, top, width, height);
@@ -254,6 +259,10 @@ public final class TransmissionHud {
                             .getString(),
                     textWidth));
         }
+        if (TransmissionOverlay.radioShown().isPresent()) {
+            // No key hint and no log: it is gone in a moment.
+            return new Wrapped(width, lines, List.of(), 2 * padding + step + look.headerGap() + lines.size() * step);
+        }
         // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
         footer.addAll(wrap(
                 font,
@@ -317,8 +326,7 @@ public final class TransmissionHud {
 
         int x = left + padding;
         int y = top + padding;
-        int headerColor = TransmissionOverlay.headerColor(
-                TransmissionOverlay.transmission().orElseThrow().framing());
+        int headerColor = TransmissionOverlay.headerColor(TransmissionOverlay.framing());
         CrtDraw.glowText(graphics, font, TransmissionOverlay.headerShown(), x, y, headerColor);
         y += step + look.headerGap();
 
