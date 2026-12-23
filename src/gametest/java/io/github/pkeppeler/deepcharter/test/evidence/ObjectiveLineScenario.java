@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -149,10 +150,8 @@ public class ObjectiveLineScenario extends EvidenceScenario {
     private void laterStates(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         Vec3 shaft = singleplayer
                 .getServer()
-                .computeOnServer(server -> server.getPlayerList()
-                        .getPlayers()
-                        .getFirst()
-                        .getVehicle()
+                .computeOnServer(server -> Objects.requireNonNull(
+                                server.getPlayerList().getPlayers().getFirst().getVehicle(), "she drilled seated")
                         .position());
         stand(singleplayer);
         done(singleplayer, "fuel_is_life/fly_mole", "fuel_is_life/drill_down");
