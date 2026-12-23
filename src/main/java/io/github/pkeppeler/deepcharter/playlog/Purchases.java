@@ -64,22 +64,26 @@ final class Purchases {
         if (NOT_PURCHASES.contains(action) || !player.gameMode.isSurvival()) {
             return;
         }
-        // A new Mole and a tug may go on the debt, which the account does not show.
-        long price = spend.price();
-        if (action.equals(HangarTerminal.TAKE_MOLE)) {
-            price = HangarTuning.DEFAULT.newMolePrice();
-        } else if (action.equals(HangarTerminal.BUY_TUG)) {
-            price = HangarTuning.DEFAULT.tugPrice();
-        }
+        long price = price(action, spend.price());
         if (price <= 0 && spend.part() == null) {
             return;
         }
-        long paid = price;
         PlayLog.state(server).ifPresent(state -> {
             JsonObject line =
                     PlayLog.line("purchase", PlayLog.number(server, state, player.getUUID()), PlayLog.playTime(player));
-            write(line, spend.part(), type.id().getPath() + "/" + action.getPath(), paid, spend.account());
+            write(line, spend.part(), type.id().getPath() + "/" + action.getPath(), price, spend.account());
         });
+    }
+
+    /** A new Mole and a tug may go on the debt, which the account does not show. */
+    private static long price(Identifier action, long charged) {
+        if (action.equals(HangarTerminal.TAKE_MOLE)) {
+            return HangarTuning.DEFAULT.newMolePrice();
+        }
+        if (action.equals(HangarTerminal.BUY_TUG)) {
+            return HangarTuning.DEFAULT.tugPrice();
+        }
+        return charged;
     }
 
     /** Writes, at the end of a tick, money taken that no terminal action claimed. */

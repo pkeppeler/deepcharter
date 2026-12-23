@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -97,15 +98,11 @@ public final class PlayLog {
     private static void losses() {
         PodEvents.HULL_DEPLETED.register(pod -> guard("tug", () -> {
             // A tug leaves no wreck: it is lost here.
-            if (pod.chassis().isTug() && pod.level() instanceof ServerLevel level) {
-                Losses.lost(level.getServer(), pod);
+            if (pod.chassis().isTug()) {
+                Losses.lost(pod);
             }
         }));
-        WreckEvents.WRECKED.register(pod -> guard("wreck", () -> {
-            if (pod.level() instanceof ServerLevel level) {
-                Losses.lost(level.getServer(), pod);
-            }
-        }));
+        WreckEvents.WRECKED.register(pod -> guard("wreck", () -> Losses.lost(pod)));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> guard("unload", () -> {
             if (entity instanceof PodEntity pod && pod.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
                 Losses.scrapped(level.getServer(), pod.getUUID());
@@ -212,6 +209,13 @@ public final class PlayLog {
                 && outposts.all().stream()
                         .anyMatch(outpost -> outpost.dimension() == pod.level().dimension()
                                 && outpost.contains(pod.blockPosition()));
+    }
+
+    /** The zone the pod is in, empty outside every zone. */
+    static String zone(PodEntity pod) {
+        return Zones.of(pod.level(), pod.getBlockY())
+                .map(found -> found.id().getPath())
+                .orElse("");
     }
 
     static long playTime(ServerPlayer player) {

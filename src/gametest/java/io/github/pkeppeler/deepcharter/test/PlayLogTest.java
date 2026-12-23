@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -50,7 +51,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -100,6 +101,9 @@ public class PlayLogTest {
     }
 
     private static List<JsonObject> linesAfter(Stage stage, long from) {
+        if (size(stage) == from) {
+            return List.of();
+        }
         try {
             byte[] all = Files.readAllBytes(PlayLog.path(stage.server()));
             String added = new String(all, (int) from, (int) (all.length - from), StandardCharsets.UTF_8);
@@ -122,7 +126,7 @@ public class PlayLogTest {
 
     /** The one line of {@code type} added since {@code from}. */
     private static JsonObject one(Stage stage, long from, String type) {
-        List<JsonObject> lines = size(stage) == from ? List.of() : linesAfter(stage, from);
+        List<JsonObject> lines = linesAfter(stage, from);
         List<JsonObject> found = lines.stream()
                 .filter(line -> line.get("type").getAsString().equals(type))
                 .toList();
@@ -139,10 +143,6 @@ public class PlayLogTest {
                 throw failure(stage.helper(), "%s should be %s in %s", key, wanted.get(key), line);
             }
         }
-    }
-
-    private static void at(PodEntity pod, Vec3 where) {
-        pod.setPos(where);
     }
 
     private static PodEntity pod(Stage stage, EntityType<PodEntity> type, Vec3 where) {
@@ -183,6 +183,35 @@ public class PlayLogTest {
         }
     }
 
+    /** A new pod on the open ground with {@code mock} at its controls. */
+    private static PodEntity boarded(Stage stage, MockPlayer mock) {
+        PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
+        board(stage, mock, pod);
+        return pod;
+    }
+
+    private static void load(PodEntity pod, OreType ore, int count) {
+        for (int i = 0; i < count; i++) {
+            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+        }
+    }
+
+    private static void sell(Stage stage, MockPlayer mock, BlockPos processor) {
+        expectDone(stage, mock, Terminals.act(mock.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
+    }
+
+    /** Out to the open ground and a look there. */
+    private static void out(Stage stage, PodEntity pod) {
+        pod.setPos(stage.away());
+        PlayLog.poll(stage.server());
+    }
+
+    /** Back to the hall and a look there. */
+    private static void back(Stage stage, PodEntity pod) {
+        pod.setPos(stage.home());
+        PlayLog.poll(stage.server());
+    }
+
     /** Loads the room, carves it, and runs {@code scenario} with an outpost and a play log of its own. */
     private static void staged(GameTestHelper helper, int x, Scenario scenario) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -198,7 +227,7 @@ public class PlayLogTest {
         });
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(stage.home()), () -> ticking[0] = true);
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(stage.away()), () -> ticking[1] = true);
-        io.github.pkeppeler.deepcharter.test.support.TestTicks.each(helper, () -> {
+        TestTicks.each(helper, () -> {
             if (!carved[0] || !ticking[0] || !ticking[1] || done[0]) {
                 return;
             }
@@ -232,8 +261,7 @@ public class PlayLogTest {
             board(stage, mate, pod);
             long from = size(stage);
             PlayLog.poll(server);
-            at(pod, stage.away());
-            PlayLog.poll(server);
+            out(stage, pod);
             HullLosses.take(pod, HullCause.LAVA, 7f);
             HullLosses.take(pod, HullCause.LAVA, 5f);
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
@@ -252,8 +280,7 @@ public class PlayLogTest {
                     PlayLogData.TYPE,
                     PlayLogData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
 
-            at(pod, stage.home());
-            PlayLog.poll(server);
+            back(stage, pod);
             if (size(stage) != from) {
                 throw failure(helper, "a haul waits for its sale, the log added %s", linesAfter(stage, from));
             }
@@ -316,13 +343,11 @@ public class PlayLogTest {
             PodEntity first = pod(stage, PodRegistry.POD, stage.home());
             board(stage, miner, first);
             long from = size(stage);
-            at(first, stage.away());
-            PlayLog.poll(server);
-            at(first, stage.home());
-            PlayLog.poll(server);
+            out(stage, first);
+            back(stage, first);
             has(stage, one(stage, from, "dive"), "{\"result\":\"nothing\",\"ended\":\"turned_back\",\"dollars\":0}");
 
-            at(first, stage.away());
+            first.setPos(stage.away());
             playedFor(miner.player(), START + 60 * SECOND);
             PlayLog.poll(server);
             first.cargo().tryAdd(first, OreRegistry.stack(OreType.IRONIUM));
@@ -343,7 +368,7 @@ public class PlayLogTest {
                     "{\"v\":1,\"player\":1,\"chassis\":\"mole\",\"layer\":1," + "\"dollars_lost\":"
                             + OreType.IRONIUM.value() + ",\"minutes\":6.7}");
 
-            at(first, stage.home());
+            first.setPos(stage.home());
             PodEntity second = pod(stage, PodRegistry.POD, stage.away());
             miner.teleportTo(stage.level(), stage.away(), 0f, 0f);
             board(stage, miner, second);
@@ -359,8 +384,7 @@ public class PlayLogTest {
             miner.player().stopRiding();
             HullLosses.take(second, HullCause.HARD_LANDING, 10_000f);
             HangarEvents.RESTORED.invoker().onRestored(server, miner.player(), second);
-            PodEntity restored = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, restored);
+            PodEntity restored = boarded(stage, miner);
             from = size(stage);
             PlayLog.poll(server);
             has(
@@ -372,8 +396,7 @@ public class PlayLogTest {
             miner.player().stopRiding();
             HullLosses.take(restored, HullCause.LAVA, 10_000f);
             restored.discard();
-            PodEntity third = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, third);
+            PodEntity third = boarded(stage, miner);
             from = size(stage);
             PlayLog.poll(server);
             has(stage, one(stage, from, "back"), "{\"outcome\":\"given_up\"}");
@@ -382,28 +405,6 @@ public class PlayLogTest {
             third.discard();
             miner.leave();
         });
-    }
-
-    private static void load(PodEntity pod, OreType ore, int count) {
-        for (int i = 0; i < count; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
-        }
-    }
-
-    private static void sell(Stage stage, MockPlayer mock, BlockPos processor) {
-        expectDone(stage, mock, Terminals.act(mock.player(), processor, OreProcessor.SELL_CARGO, new CompoundTag()));
-    }
-
-    /** Out to the open ground and a look there. */
-    private static void out(Stage stage, PodEntity pod) {
-        at(pod, stage.away());
-        PlayLog.poll(stage.server());
-    }
-
-    /** Back to the hall and a look there. */
-    private static void back(Stage stage, PodEntity pod) {
-        at(pod, stage.home());
-        PlayLog.poll(stage.server());
     }
 
     /** A haul kept for another trip is counted once, and only the pod that was sold is sold. */
@@ -415,8 +416,7 @@ public class PlayLogTest {
             TestCharters.join(helper, server, charter, founder, miner.player());
             MockPlayer stranger = pilot(stage, "LogStranger");
             TestCharters.found(helper, server, stranger.player());
-            PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, pod);
+            PodEntity pod = boarded(stage, miner);
             out(stage, pod);
             load(pod, OreType.IRONIUM, 2);
             back(stage, pod);
@@ -429,8 +429,7 @@ public class PlayLogTest {
 
             load(pod, OreType.BRONZIUM, 1);
             back(stage, pod);
-            PodEntity theirs = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, stranger, theirs);
+            PodEntity theirs = boarded(stage, stranger);
             out(stage, theirs);
             load(theirs, OreType.IRONIUM, 1);
             back(stage, theirs);
@@ -463,8 +462,7 @@ public class PlayLogTest {
             MinecraftServer server = stage.server();
             MockPlayer first = pilot(stage, "LogFirst");
             MockPlayer second = pilot(stage, "LogSecond");
-            PodEntity pod = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, first, pod);
+            PodEntity pod = boarded(stage, first);
             out(stage, pod);
             playedFor(first.player(), START + 30 * SECOND);
             PlayLog.poll(server);
@@ -494,12 +492,10 @@ public class PlayLogTest {
         staged(helper, X + 256, (stage, charter, founder) -> {
             MinecraftServer server = stage.server();
             MockPlayer miner = pilot(stage, "LogLeaver");
-            PodEntity one = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, one);
+            PodEntity one = boarded(stage, miner);
             out(stage, one);
             miner.player().stopRiding();
-            PodEntity two = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, two);
+            PodEntity two = boarded(stage, miner);
             long from = size(stage);
             out(stage, two);
             JsonObject left = one(stage, from, "dive");
@@ -515,8 +511,7 @@ public class PlayLogTest {
             HullLosses.take(two, HullCause.CHARGE, 10_000f);
             has(stage, one(stage, from, "loss"), "{\"at_home\":true}");
             PlayLog.poll(server);
-            PodEntity three = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, three);
+            PodEntity three = boarded(stage, miner);
             from = size(stage);
             PlayLog.poll(server);
             has(stage, one(stage, from, "back"), "{\"outcome\":\"left\",\"at_home\":true}");
@@ -524,8 +519,7 @@ public class PlayLogTest {
             miner.player().stopRiding();
             HullLosses.take(three, HullCause.CHARGE, 10_000f);
             PlayLog.poll(server);
-            PodEntity four = pod(stage, PodRegistry.POD, stage.away());
-            board(stage, miner, four);
+            PodEntity four = boarded(stage, miner);
             from = size(stage);
             PlayLog.poll(server);
             has(stage, one(stage, from, "back"), "{\"outcome\":\"left\",\"at_home\":false}");
@@ -662,12 +656,10 @@ public class PlayLogTest {
             PlayLogFile cannot = new PlayLogFile(blocked, 1000);
             cannot.append("{}");
             cannot.append("{}");
-            List<Path> left = new ArrayList<>();
             try (var walk = Files.walk(folder)) {
-                walk.sorted(java.util.Comparator.reverseOrder()).forEach(left::add);
-            }
-            for (Path one : left) {
-                Files.delete(one);
+                for (Path one : walk.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(one);
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

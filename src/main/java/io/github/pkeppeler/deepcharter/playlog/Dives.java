@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -32,6 +31,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The dives. One starts when a survival player pilots a pod, other than a tug, outside the colony and every outpost. It
@@ -46,8 +46,6 @@ import net.minecraft.world.item.ItemStack;
  * aboard told apart.
  */
 final class Dives {
-    private static final PlayLogData.Hold NOTHING_ABOARD = new PlayLogData.Hold(Map.of(), 0, 0, false, false);
-
     private Dives() {}
 
     static void start(MinecraftServer server, PlayLogData.State state, ServerPlayer player) {
@@ -59,19 +57,16 @@ final class Dives {
                 || PlayLog.home(server, pod)) {
             return;
         }
+        if (of(state, pod).isPresent()) {
+            return;
+        }
         PlayLogData.Dive held = state.dives.get(player.getUUID());
-        if (held != null && held.pod().equals(pod.getUUID())) {
-            return;
-        }
-        if (state.dives.values().stream().anyMatch(other -> other.pod().equals(pod.getUUID()))) {
-            return;
-        }
         if (held != null) {
             PlayLogData.Result result = held.arrived() ? PlayLogData.Result.KEPT : PlayLogData.Result.LEFT_POD;
             end(server, state, held, result, 0, 0);
         }
         long now = PlayLog.playTime(player);
-        PlayLogData.Hold aboard = hold(pod, NOTHING_ABOARD);
+        PlayLogData.Hold aboard = hold(pod, PlayLogData.Hold.NOTHING);
         PlayLogData.Dive dive = new PlayLogData.Dive(
                 player.getUUID(),
                 pod.getUUID(),
@@ -88,7 +83,7 @@ final class Dives {
                 aboard,
                 new PlayLogData.Burn(0, FuelPump.litres(pod), pod.stranded()),
                 Map.of());
-        state.dives.put(player.getUUID(), dive);
+        keep(server, state, dive);
         look(server, state, dive);
     }
 
@@ -107,12 +102,8 @@ final class Dives {
             }
             return;
         }
-        ServerPlayer pilot = server.getPlayerList().getPlayer(dive.pilot());
-        PlayLogData.Dive now = pilot == null
-                ? dive
-                : dive.at(PlayLog.playTime(pilot), found.isPresent() && pilot.getVehicle() == found.get());
-        state.dives.put(now.pilot(), now);
-        PlayLogData.get(server).changed();
+        PlayLogData.Dive now = timed(server, dive, found.orElse(null));
+        keep(server, state, now);
         if (found.isEmpty() || Wrecks.isWreck(found.get())) {
             return;
         }
@@ -132,16 +123,40 @@ final class Dives {
                 now.burn().stranded() || pod.stranded());
         PlayLogData.Reach reach = deeper(now.reach(), pod);
         PlayLogData.Dive seen = now.looked(crew, build(pod), reach, hold(pod, now.hold()), burn);
-        state.dives.put(seen.pilot(), seen);
-        if (now.reach().layer() == 0 && reach.layer() > 0) {
-            Losses.wayBack(server, state, seen);
-        }
+        keep(server, state, seen);
+        reachedALayer(server, state, now, seen);
         if (PlayLog.home(server, pod)) {
             arrive(server, state, seen, pod.fuel());
         }
     }
 
+    /** {@code dive} with its pilot's clock moved on, when they are online. */
+    private static PlayLogData.Dive timed(MinecraftServer server, PlayLogData.Dive dive, @Nullable PodEntity pod) {
+        ServerPlayer pilot = server.getPlayerList().getPlayer(dive.pilot());
+        if (pilot == null) {
+            return dive;
+        }
+        return dive.at(PlayLog.playTime(pilot), !dive.arrived() && pod != null && pilot.getVehicle() == pod);
+    }
+
+    /** A pilot's first look at a layer is when they are down again. */
+    private static void reachedALayer(
+            MinecraftServer server, PlayLogData.State state, PlayLogData.Dive was, PlayLogData.Dive now) {
+        if (was.reach().layer() == 0 && now.reach().layer() > 0) {
+            Losses.wayBack(server, state, now);
+        }
+    }
+
+    private static void keep(MinecraftServer server, PlayLogData.State state, PlayLogData.Dive dive) {
+        state.dives.put(dive.pilot(), dive);
+        PlayLogData.get(server).changed();
+    }
+
+    /** {@code dive} as it is once home: one that has arrived already keeps why it came. */
     private static PlayLogData.Dive cameHome(PlayLogData.Dive dive, float fuel) {
+        if (dive.arrived()) {
+            return dive;
+        }
         PlayLogData.Ended why;
         if (dive.teleported()) {
             why = PlayLogData.Ended.TELEPORTED;
@@ -159,8 +174,7 @@ final class Dives {
 
     private static void arrive(MinecraftServer server, PlayLogData.State state, PlayLogData.Dive dive, float fuel) {
         PlayLogData.Dive home = cameHome(dive, fuel);
-        state.dives.put(home.pilot(), home);
-        PlayLogData.get(server).changed();
+        keep(server, state, home);
         if (home.hold().count() == 0) {
             end(server, state, home, PlayLogData.Result.NOTHING, 0, 0);
         }
@@ -172,15 +186,13 @@ final class Dives {
             for (PodEntity pod : pods) {
                 of(state, pod).filter(dive -> !dive.arrived()).ifPresent(dive -> look(server, state, dive));
                 of(state, pod).ifPresent(dive -> {
-                    PlayLogData.Dive home = dive.arrived() ? dive : cameHome(dive, pod.fuel());
+                    PlayLogData.Dive home = cameHome(dive, pod.fuel());
                     PlayLogData.Hold sold = hold(pod, home.hold());
                     boolean atDepth = OutpostRates.atDepth(pod.level(), pod.getBlockY());
-                    long dollars = atDepth ? sold.outpostDollars() : sold.colonyDollars();
-                    long before = atDepth
-                            ? home.before().outpostDollars()
-                            : home.before().colonyDollars();
+                    long dollars = sold.dollars(atDepth);
                     if (dollars > 0) {
-                        end(server, state, home, PlayLogData.Result.SALE, dollars, Math.min(before, dollars));
+                        long carried = Math.min(home.before().dollars(atDepth), dollars);
+                        end(server, state, home, PlayLogData.Result.SALE, dollars, carried);
                     }
                 });
             }
@@ -200,8 +212,7 @@ final class Dives {
                 if (dive.isEmpty() || !empty(pod) || !PlayLog.home(server, pod)) {
                     continue;
                 }
-                PlayLogData.Dive home = dive.get().arrived() ? dive.get() : cameHome(dive.get(), pod.fuel());
-                end(server, state, home, result, left, 0);
+                end(server, state, cameHome(dive.get(), pod.fuel()), result, left, 0);
                 left = 0;
             }
         });
@@ -211,10 +222,7 @@ final class Dives {
         PlayLog.state(server)
                 .ifPresent(state -> of(state, pod)
                         .filter(dive -> !dive.arrived())
-                        .ifPresent(dive -> {
-                            state.dives.put(dive.pilot(), dive.tookTheTeleporter());
-                            PlayLogData.get(server).changed();
-                        }));
+                        .ifPresent(dive -> keep(server, state, dive.tookTheTeleporter())));
     }
 
     static void hullLost(PodEntity pod, HullCause cause, float amount) {
@@ -227,24 +235,18 @@ final class Dives {
                         .ifPresent(dive -> {
                             Map<HullCause, Float> hull = new HashMap<>(dive.hull());
                             hull.merge(cause, amount, Float::sum);
-                            state.dives.put(dive.pilot(), dive.losing(hull));
-                            PlayLogData.get(level.getServer()).changed();
+                            keep(level.getServer(), state, dive.losing(hull));
                         }));
     }
 
     /** {@code pod} is lost: ends its dive, on its own pilot's clock whoever had the controls. */
     static void wrecked(MinecraftServer server, PlayLogData.State state, PodEntity pod) {
         of(state, pod).ifPresent(open -> {
-            ServerPlayer pilot = server.getPlayerList().getPlayer(open.pilot());
-            PlayLogData.Dive timed = pilot == null
-                    ? open
-                    : open.at(PlayLog.playTime(pilot), !open.arrived() && pilot.getVehicle() == pod);
+            PlayLogData.Dive timed = timed(server, open, pod);
             PlayLogData.Reach reach = deeper(timed.reach(), pod);
             PlayLogData.Dive last =
                     timed.looked(timed.crew(), timed.build(), reach, hold(pod, timed.hold()), timed.burn());
-            if (open.reach().layer() == 0 && reach.layer() > 0) {
-                Losses.wayBack(server, state, last);
-            }
+            reachedALayer(server, state, open, last);
             end(server, state, last.cameHome(PlayLogData.Ended.WRECK), PlayLogData.Result.WRECK, 0, 0);
         });
     }
@@ -321,10 +323,7 @@ final class Dives {
         if (band.isEmpty() || (reach.layer() > 0 && depth <= reach.depth())) {
             return reach;
         }
-        String zone = Zones.of(pod.level(), pod.getBlockY())
-                .map(found -> found.id().getPath())
-                .orElse("");
-        return new PlayLogData.Reach(band.get().layer(), zone, depth);
+        return new PlayLogData.Reach(band.get().layer(), PlayLog.zone(pod), depth);
     }
 
     private static boolean empty(PodEntity pod) {

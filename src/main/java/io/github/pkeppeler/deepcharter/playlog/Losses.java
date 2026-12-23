@@ -5,14 +5,14 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -24,7 +24,11 @@ final class Losses {
     private Losses() {}
 
     /** A pod is a wreck, or a tug is lost: ends its dive and writes the loss. */
-    static void lost(MinecraftServer server, PodEntity pod) {
+    static void lost(PodEntity pod) {
+        if (!(pod.level() instanceof ServerLevel level)) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
         PlayLog.state(server).ifPresent(state -> {
             Optional<UUID> owner = HangarData.readable(server)
                     .flatMap(data -> data.slotHolding(pod.getUUID()))
@@ -35,8 +39,8 @@ final class Losses {
                     : Optional.empty();
             Optional<UUID> whose =
                     rider.or(() -> dive.map(PlayLogData.Dive::pilot)).or(() -> owner);
-            PlayLogData.Hold hold = Dives.hold(
-                    pod, dive.map(PlayLogData.Dive::hold).orElse(new PlayLogData.Hold(Map.of(), 0, 0, false, false)));
+            PlayLogData.Hold hold =
+                    Dives.hold(pod, dive.map(PlayLogData.Dive::hold).orElse(PlayLogData.Hold.NOTHING));
             Dives.wrecked(server, state, pod);
             if (whose.isEmpty()) {
                 return;
@@ -58,9 +62,7 @@ final class Losses {
             int layer = LayerChain.layerAt(pod.level(), pod.getBlockY())
                     .map(LayerChain.Band::layer)
                     .orElse(0);
-            String zone = Zones.of(pod.level(), pod.getBlockY())
-                    .map(found -> found.id().getPath())
-                    .orElse("");
+            String zone = PlayLog.zone(pod);
             JsonObject line = PlayLog.line("loss", PlayLog.number(server, state, pilot), now);
             Dives.build(line, Dives.build(pod));
             line.addProperty("layer", layer);
@@ -69,8 +71,9 @@ final class Losses {
             line.addProperty("at_home", atHome);
             line.addProperty("dollars_lost", hold.colonyDollars());
             PlayLog.write(line);
-            state.losses.put(
-                    pod.getUUID(),
+            keep(
+                    server,
+                    state,
                     new PlayLogData.Loss(
                             pod.getUUID(),
                             pilot,
@@ -82,8 +85,12 @@ final class Losses {
                             atHome,
                             Optional.empty(),
                             0));
-            PlayLogData.get(server).changed();
         });
+    }
+
+    private static void keep(MinecraftServer server, PlayLogData.State state, PlayLogData.Loss loss) {
+        state.losses.put(loss.pod(), loss);
+        PlayLogData.get(server).changed();
     }
 
     /** Records that a wreck has been brought home, which is seen now or not at all: its chunk may unload again. */
@@ -93,8 +100,7 @@ final class Losses {
                 && PlayLog.find(server, loss.pod())
                         .filter(pod -> Wrecks.isWreck(pod) && PlayLog.home(server, pod))
                         .isPresent()) {
-            state.losses.put(loss.pod(), loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
-            PlayLogData.get(server).changed();
+            keep(server, state, loss.became(PlayLogData.Outcome.TOWED_HOME, 0));
         }
     }
 
@@ -122,8 +128,7 @@ final class Losses {
         PlayLog.state(server).ifPresent(state -> {
             PlayLogData.Loss loss = state.losses.get(pod);
             if (loss != null) {
-                state.losses.put(pod, loss.became(outcome, dollars));
-                PlayLogData.get(server).changed();
+                keep(server, state, loss.became(outcome, dollars));
             }
         });
     }
@@ -133,7 +138,7 @@ final class Losses {
         PlayLog.state(server).ifPresent(state -> {
             PlayLogData.Loss loss = state.losses.get(pod);
             // A tug's loss takes it out of the world at once, which gives nothing up.
-            if (loss != null && unpaid(loss) && !loss.chassis().equals("tug")) {
+            if (loss != null && unpaid(loss) && !loss.chassis().equals(Chassis.TUG.id())) {
                 recovered(server, pod, PlayLogData.Outcome.GIVEN_UP, 0);
             }
         });
@@ -145,7 +150,7 @@ final class Losses {
             for (PlayLogData.Loss loss : List.copyOf(state.losses.values())) {
                 if (unpaid(loss)
                         && loss.owner().filter(player::equals).isPresent()
-                        && loss.chassis().equals("mole")) {
+                        && loss.chassis().equals(Chassis.MOLE.id())) {
                     recovered(server, loss.pod(), PlayLogData.Outcome.GIVEN_UP, HangarTuning.DEFAULT.writeOffCost());
                 }
             }

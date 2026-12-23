@@ -258,7 +258,7 @@ public final class PlayLogData extends SavedData {
     }
 
     /**
-     * The hold at the last look before it came home.
+     * A hold as the log saw it.
      *
      * @param colonyDollars  what it sells for at the colony
      * @param outpostDollars what it sells for at an outpost
@@ -274,8 +274,15 @@ public final class PlayLogData extends SavedData {
                         Codec.BOOL.fieldOf("heavy").forGetter(Hold::heavy))
                 .apply(instance, Hold::new));
 
+        static final Hold NOTHING = new Hold(Map.of(), 0, 0, false, false);
+
         Hold {
             ores = Map.copyOf(ores);
+        }
+
+        /** What it sells for at an outpost, or else at the colony. */
+        long dollars(boolean atOutpost) {
+            return atOutpost ? outpostDollars : colonyDollars;
         }
 
         int count() {

@@ -89,6 +89,11 @@ def by_player(lines: list[dict]) -> list[tuple[str, list[dict]]]:
         ("crew", lines)]
 
 
+def by_zone(dives: list[dict]) -> list[tuple[str, list[dict]]]:
+    zones = sorted({d["zone"] for d in dives})
+    return [(zone, [d for d in dives if d["zone"] == zone]) for zone in zones]
+
+
 def upgrade_lines(lines: list[dict], figures: dict[str, str]) -> list[str]:
     started: dict[int, float] = {}
     for line in lines:
@@ -129,8 +134,7 @@ def dive_lines(dives: list[dict], figures: dict[str, str]) -> list[str]:
         results = Counter(d["result"] for d in found)
         ended = Counter(d["ended"] for d in found if "ended" in d)
         out.append(f"{name}: {count(len(found), 'dive')}; ended: {tally(ended)}; result: {tally(results)}")
-    for zone in sorted({d["zone"] for d in dives}):
-        found = [d for d in dives if d["zone"] == zone]
+    for zone, found in by_zone(dives):
         minutes = sum(d["seconds"] for d in found) / 60 / len(found)
         sales = [d["dollars"] - d["carried"] for d in found if d["result"] == "sale"]
         earned = f", ${sum(sales) / len(sales):,.0f} a sale" if sales else ""
@@ -152,8 +156,7 @@ def causes(dives: list[dict]) -> str:
 def hull_lines(dives: list[dict]) -> list[str]:
     out = ["## Hull lost, by cause"]
     out += [f"{name}: {causes(found)}" for name, found in by_player(dives)]
-    for zone in sorted({d["zone"] for d in dives}):
-        out.append(f"{zone}: {causes([d for d in dives if d['zone'] == zone])}")
+    out += [f"{zone}: {causes(found)}" for zone, found in by_zone(dives)]
     return out
 
 
