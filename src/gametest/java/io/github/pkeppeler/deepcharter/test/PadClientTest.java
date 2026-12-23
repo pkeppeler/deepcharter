@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.PadScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -89,6 +90,13 @@ public class PadClientTest implements FabricClientGameTest {
             untilPageSays(context, "Park on the pad plate");
             context.clickScreenButton("CLOSE");
             ClientWait.screen(context, FuelPumpScreen.class);
+            // The refusal was the pads' page's: it may be untrue by now, so neither the pump nor a fresh page says it.
+            expectNotSaid(context, "Park on the pad plate");
+            context.clickScreenButton("PADS");
+            ClientWait.screen(context, PadScreen.class);
+            expectNotSaid(context, "Park on the pad plate");
+            context.clickScreenButton("CLOSE");
+            ClientWait.screen(context, FuelPumpScreen.class);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.stopRiding();
@@ -116,5 +124,15 @@ public class PadClientTest implements FabricClientGameTest {
                 client -> client.gui.screen() instanceof PadScreen open
                         && DrawnText.of(open).stream()
                                 .anyMatch(line -> line.text().contains(words)));
+    }
+
+    private static void expectNotSaid(ClientGameTestContext context, String words) {
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            if (DrawnText.of(Objects.requireNonNull(client.gui.screen(), words)).stream()
+                    .anyMatch(line -> line.text().contains(words))) {
+                throw new AssertionError("the page should no longer say " + words);
+            }
+        });
     }
 }

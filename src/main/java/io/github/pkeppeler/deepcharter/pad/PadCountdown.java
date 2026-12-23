@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -61,14 +60,6 @@ public final class PadCountdown {
                 step(server, player);
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            UUID presser = handler.getPlayer().getUUID();
-            Count count = COUNTS.remove(presser);
-            if (count != null) {
-                Component line = Component.translatable("message.deepcharter.pad.off_riders");
-                tellEveryone(server, count, presser, line, line);
-            }
-        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> COUNTS.clear());
     }
 
@@ -93,8 +84,12 @@ public final class PadCountdown {
         if (count == null) {
             return;
         }
+        // A presser who logged out: told here, on the server thread, not from the disconnect event, which the netty
+        // thread fires too.
         if (pressed == null) {
             COUNTS.remove(player);
+            Component line = Component.translatable("message.deepcharter.pad.off_riders");
+            tellEveryone(server, count, player, line, line);
             return;
         }
         Optional<String> off = calledOff(server, pressed, count);

@@ -1153,6 +1153,8 @@ public class PadTest {
     public void theRidersOfAPresserWhoLogsOutAreTold(GameTestHelper helper) {
         Stage stage = stage(helper, 14000);
         List<MockPlayer> guests = new ArrayList<>();
+        List<ServerPlayer> pressers = new ArrayList<>();
+        List<PodEntity> pods = new ArrayList<>();
         whenReadyThen(
                 helper,
                 stage,
@@ -1182,13 +1184,16 @@ public class PadTest {
                     if (said.isPresent()) {
                         throw failure(helper, "the two should go, it said %s", key(said));
                     }
-                    ServerPlayer presser = stage.player();
+                    pressers.add(stage.player());
+                    pods.add(pod);
                     stage.mock().leave();
-                    if (PadCountdown.isCounting(presser)) {
+                },
+                () -> {
+                    if (PadCountdown.isCounting(pressers.getFirst())) {
                         throw failure(helper, "a logout should end the count");
                     }
-                    pod.discard();
-                },
-                () -> expectSaid(helper, guests.getFirst(), "off_riders"));
+                    pods.getFirst().discard();
+                    expectSaid(helper, guests.getFirst(), "off_riders");
+                });
     }
 }

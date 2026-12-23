@@ -46,6 +46,9 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int HEAD_LINES = 5;
 
     private TerminalView view;
+    /** The notices the page was opened with: a press's refusal is this page's alone, and may soon be untrue. */
+    private final List<Component> openedWith;
+
     private final Typewriter typewriter;
     private final List<CrtButton> buttons = new ArrayList<>();
     private int page;
@@ -53,6 +56,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     public PadScreen(TerminalView view) {
         super(Component.translatable("screen.deepcharter.pad.title"));
         this.view = view;
+        this.openedWith = view.notices();
         this.typewriter = typewriter(Component.translatable("screen.deepcharter.pad.fare"), new TypewriterSound());
     }
 
@@ -217,7 +221,8 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
             onClose();
         } else {
             // Back to the pump, built from the newest view.
-            minecraft.gui.setScreen(new FuelPumpScreen(view));
+            minecraft.gui.setScreen(new FuelPumpScreen(
+                    new TerminalView(view.pos(), view.type(), view.feature(), openedWith, view.pods())));
         }
     }
 
