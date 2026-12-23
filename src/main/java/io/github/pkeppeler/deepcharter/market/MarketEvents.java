@@ -8,7 +8,9 @@ import net.minecraft.server.MinecraftServer;
 
 /** Server-side events of the market feature. A listener must not throw, and must not move or change a pod. */
 public final class MarketEvents {
-    /** A sale of the hold of each of {@code pods} has been paid: it is about to be dumped, and still holds what sold. */
+    /**
+     * A sale of the hold of each of {@code pods} has been paid: it is about to be dumped, and still holds what sold.
+     */
     public static final Event<Selling> SELLING =
             EventFactory.createArrayBacked(Selling.class, listeners -> (server, pods) -> {
                 for (Selling listener : listeners) {
