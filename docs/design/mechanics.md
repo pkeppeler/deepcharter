@@ -4127,10 +4127,10 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.
 
-**The job.** The hangar offers it once to each charter, in one line with one press. A wrecked Mole lies in a lamplit chamber 199 m under the dig yard, in the Stone Benches. The player drills down in their own Mole, flies up for the free tug, brings it down the same bore, gets out, hooks tug then wreck, and climbs home. Each step is told at the moment it is reached: on taking the job, on reaching the wreck, on hooking it. Docking is the tug's own line.
+**The job.** Once a charter has drilled down to layer 1, the hangar offers it, in one line with one press. A wrecked Mole lies at the foot of an old Company shaft, already cut, under the railed mouth in the striped yard west of town, 199 m down in the Stone Benches. The player takes the free tug, flies down, gets out with the cable from the tug's hold, hooks tug then wreck, boards, climbs out and docks. Each step is told as it is reached.
 
-**Trade-offs.** The trip is calm: no hazard is in the column, nothing hunts there, and the tug comes home with over half its tank. It costs the drilling: a bore a player already sank from the dig yard into layer 1 saves most of it, and a fresh one is about 200 blocks at the drill's usual speed, with a stop at the pump. The $250 is one to two layer 1 runs.
+**Trade-offs.** The trip is calm: no hazard is in the shaft, nothing hunts there, and the tug comes home with over half its tank. It takes about five minutes. The $250 is one to two layer 1 runs.
 
-**Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSiteEast`, `jobSiteSouth`.
+**Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSpotEast`, `jobSpotSouth`, `jobSpotColumns`, `jobSpotRows`, `jobSpotStepEast`, `jobSpotStepSouth`.
 
 **Open.** The handbook and the objective line do not speak of the job yet (#2202 owns both). A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.

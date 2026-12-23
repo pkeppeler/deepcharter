@@ -1,0 +1,30 @@
+---
+status: accepted
+---
+
+# The first tow is a job down an old shaft
+
+Issue [#2204](https://github.com/pkeppeler/deepcharter/issues/2204), part of [#2193](https://github.com/pkeppeler/deepcharter/issues/2193). The user wants towing to be met before it is needed. It sits beside [ADR 0129](0129-the-rescue-tug-is-a-one-use-pod-for-one-that-tows-only-a-wreck.md), whose tug the job hands out, and leaves [ADR 0104](0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md) alone.
+
+## Decision
+
+- **The shaft is already dug.** The job is the tow alone: take the free tug, go down, hook, climb, dock. A 3 x 3 shaft in the striped yard west of town, railed and lamped at its mouth with a sign, ends 199 m down in a lamplit chamber in the Stone Benches, where the wreck lies.
+- **Offered once a charter has drilled down to layer 1**, so nobody skips their first dig. Before that the console shows nothing.
+- **Cut when first needed, once.** A shaft is cut when a charter takes the job, a few rows a tick, and recorded in `TowJobData`; a later charter reuses it and it is never cut again. Before the first cut a place is refused if its mouth, shaft or chamber holds anything but ground (rock, ore, soil, fluid, gas) or air, if the pad's top rows have a hole in them, or if anything alive or parked is in the way. The shell is solid, so nothing runs in.
+- **Only where layer 1 is in the town's own world.** Elsewhere there is no offer, and the Pay Office's fuse comes by the sale rule.
+- **One job a charter, first tug free.** Each open job holds one shaft. With all held, one whose charter is offline, with the wreck on no cable and nobody near, is let go.
+- **Nothing else takes the wreck.** No hangar action restores or scraps it. A wreck that leaves the world some other way opens the job again.
+- **Home is the bay.** The job pays when the wreck is off its cable by the bay, or is on a working pod that has landed in it; a tug's wreck counts once the tug docks. It pays $250 as a sale, so half goes to a debt. The Pay Office fuse goes to a member there, or stays owed until one comes to the hangar.
+- **A click with the cable boards a towing tug**, so hooking is followed by getting in. The cable comes off by a click on the towed pod.
+
+## Considered options
+
+- **The player drills their own way to the wreck.** Built first and dropped after review: from a fresh start it was 12 to 15 minutes, and the lesson is the tow.
+- **A worldgen structure**, as the Prospector's scar is. Rejected: it misses chunks already generated and adds to every layer 1 chunk's cost.
+- **The fuse as an item in the wreck's hold.** Rejected: a pilot could take it and walk off without towing.
+
+## Consequences
+
+- A yard dug full of holes may leave no clear place for a shaft; the console then says so. There are six places.
+- A charter whose wreck is lost with its chunk's entities (a crash between two saves) cannot take the job again. The same is accepted for a Prospector's wreck.
+- The bounty is one to two layer 1 runs: more than a tier 1 part ($200), less than a tier 2 one ($500).

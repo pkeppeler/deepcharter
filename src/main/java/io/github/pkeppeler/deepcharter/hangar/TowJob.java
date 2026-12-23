@@ -101,6 +101,8 @@ public final class TowJob {
     private static final List<Later> LATER = new ArrayList<>();
     /** The next row to cut of each shaft being cut, by its spot. */
     private static final Map<Integer, Integer> CUTTING = new HashMap<>();
+    /** The slowest tick of each shaft being cut, in milliseconds, for the log. */
+    private static final Map<Integer, Float> SLOWEST_CUT = new HashMap<>();
 
     private static final Identifier BEFORE_WRECKS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_job_before_wrecks");
@@ -121,6 +123,7 @@ public final class TowJob {
             TOLD.clear();
             LATER.clear();
             CUTTING.clear();
+            SLOWEST_CUT.clear();
         });
     }
 
@@ -301,6 +304,7 @@ public final class TowJob {
         }
         TowJobSite site = found.get();
         if (!data.isCut(spot)) {
+            long began = System.nanoTime();
             Integer next = CUTTING.get(spot);
             if (next == null) {
                 site.cutMouth();
@@ -310,10 +314,14 @@ public final class TowJob {
             for (int row = 0; row < ROWS_PER_TICK && y >= site.bottom(); row++, y--) {
                 site.cutRow(y);
             }
+            float millis = (System.nanoTime() - began) / 1e6f;
+            SLOWEST_CUT.merge(spot, millis, Math::max);
             if (y >= site.bottom()) {
                 CUTTING.put(spot, y);
                 return;
             }
+            DeepCharter.LOGGER.info(
+                    "Cut the old shaft {}: the slowest tick took {} ms", spot, SLOWEST_CUT.remove(spot));
             CUTTING.remove(spot);
             site.sign();
             data.markCut(spot);

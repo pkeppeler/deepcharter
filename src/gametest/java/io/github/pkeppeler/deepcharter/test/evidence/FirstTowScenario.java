@@ -126,18 +126,17 @@ public class FirstTowScenario extends EvidenceScenario {
             context.runOnClient(client -> TransmissionOverlay.reset());
             context.waitTicks(20);
             still(context, "the-railed-shaft-in-the-yard");
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                pod(server, tugId).setPos(mouth.add(0, OVER_THE_BORE, 0));
-                player.teleportTo(
-                        server.overworld(), mouth.x + 2.5, mouth.y + OVER_THE_BORE, mouth.z, Set.of(), 90f, 30f, true);
-            });
+            // Boarded in the bay by a right-click, then carried over the shaft.
+            Vec3 bayTug = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> pod(server, tugId).position());
+            Vec3 beside = bayTug.add(2.0, 0, 0);
+            teleportLooking(singleplayer, beside, beside.add(0, 1.62, 0), bayTug.add(0, 0.8, 0));
             ClientWait.arrived(context, singleplayer.getServer());
             useAt(context, singleplayer, tugId);
-            await(
-                    context,
-                    singleplayer,
-                    server -> server.getPlayerList().getPlayers().getFirst().getVehicle() != null);
+            await(context, singleplayer, server -> player(server).getVehicle() == pod(server, tugId));
+            singleplayer.getServer().runOnServer(server -> pod(server, tugId).setPos(mouth.add(0, OVER_THE_BORE, 0)));
+            ClientWait.arrived(context, singleplayer.getServer());
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             still(context, "over-the-shaft");
             long down = gameTime(singleplayer);
