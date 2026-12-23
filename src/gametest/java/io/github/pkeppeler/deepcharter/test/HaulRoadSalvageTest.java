@@ -33,7 +33,7 @@ public class HaulRoadSalvageTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
     /** A pad's centre in the sample world's yard. The road this test saves runs through its middle, east to west. */
     private static final BlockPos PAD = new BlockPos(92, 0, -92);
-    /** Enough that some would fall on the road's five rows: each lands there about half the time. */
+    /** Enough that some would fall on the road's five rows: a crate lands there about three times in four. */
     private static final int CRATES = 24;
 
     private static final int SPREAD = SurfaceTuning.DEFAULT.lotSpread();
@@ -59,38 +59,47 @@ public class HaulRoadSalvageTest {
                     }
                 }
             }
-            WorldData.with(server, HaulRoadData.TYPE, roadThroughThePad(server, top), () -> {
-                HaulRoad road = HaulRoad.of(server).orElseThrow();
-                SalvageLotsData.readable(server)
-                        .orElseThrow()
-                        .grant(
-                                UUID.randomUUID(),
-                                List.of(new Patch(
+            WorldData.swap(server)
+                    .with(HaulRoadData.TYPE, roadThroughThePad(server, top))
+                    .with(
+                            SalvageLotsData.TYPE,
+                            SalvageLotsData.TYPE.constructor().get())
+                    .run(() -> {
+                        HaulRoad road = HaulRoad.of(server).orElseThrow();
+                        SalvageLotsData.readable(server)
+                                .orElseThrow()
+                                .grant(
                                         UUID.randomUUID(),
-                                        Identifier.parse(SAMPLE),
-                                        PAD.getX(),
-                                        PAD.getZ(),
-                                        CRATES,
-                                        SurfaceTuning.DEFAULT.lotRerolls())));
-                SalvageLots.tick(server);
-                List<BlockPos> crates = new ArrayList<>();
-                BlockPos.betweenClosed(
-                                PAD.getX() - SPREAD,
-                                top,
-                                PAD.getZ() - SPREAD,
-                                PAD.getX() + SPREAD,
-                                top,
-                                PAD.getZ() + SPREAD)
-                        .forEach(pos -> {
-                            if (level.getBlockState(pos).is(SurfaceBlocks.SALVAGE_CRATE)) {
-                                crates.add(pos.immutable());
-                            }
-                        });
-                expect(helper, crates.size() > CRATES / 2, "the lot set down only %s crates", crates.size());
-                List<BlockPos> blocking = crates.stream().filter(road::onRoad).toList();
-                expect(helper, blocking.isEmpty(), "crates on the road at %s", blocking);
-                helper.succeed();
-            });
+                                        List.of(new Patch(
+                                                UUID.randomUUID(),
+                                                Identifier.parse(SAMPLE),
+                                                PAD.getX(),
+                                                PAD.getZ(),
+                                                CRATES,
+                                                SurfaceTuning.DEFAULT.lotRerolls())));
+                        SalvageLots.tick(server);
+                        List<BlockPos> crates = new ArrayList<>();
+                        BlockPos.betweenClosed(
+                                        PAD.getX() - SPREAD,
+                                        top,
+                                        PAD.getZ() - SPREAD,
+                                        PAD.getX() + SPREAD,
+                                        top,
+                                        PAD.getZ() + SPREAD)
+                                .forEach(pos -> {
+                                    if (level.getBlockState(pos).is(SurfaceBlocks.SALVAGE_CRATE)) {
+                                        crates.add(pos.immutable());
+                                    }
+                                });
+                        // Only the 36 of the 81 columns a crate can land in that are off the road take one, so about 1
+                        // run in 850
+                        // sets down half of them or fewer (a million simulated, lowest 9).
+                        expect(helper, crates.size() >= CRATES / 4, "the lot set down only %s crates", crates.size());
+                        List<BlockPos> blocking =
+                                crates.stream().filter(road::onRoad).toList();
+                        expect(helper, blocking.isEmpty(), "crates on the road at %s", blocking);
+                        helper.succeed();
+                    });
         });
     }
 
