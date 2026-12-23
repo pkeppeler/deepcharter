@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -20,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -172,6 +174,7 @@ public class RoadArrivalTest {
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
         BlockPos town = anchor(helper, ColonyAnchor.CONTRACT_TERMINAL);
+        MockPlayer[] signed = new MockPlayer[1];
         FarChunks.awaitEntityTicking(helper, level, List.of(road.terminal().pos(), town), index -> {
             if (index != 1) {
                 return;
@@ -190,12 +193,13 @@ public class RoadArrivalTest {
                                 .equals(Optional.of(TerminalRefusal.NO_POWER)),
                         "the town's contract terminal is dark until the gate has power");
                 before(helper, mock, road.terminal().pos(), road.terminal().facing());
+                mock.announceChannel(TerminalViewPayload.TYPE);
                 expect(
                         helper,
                         Terminals.act(mock.player(), road.terminal().pos(), ContractActions.FOUND, args)
                                 .isEmpty(),
                         "the road head's terminal is lit from the start");
-                mock.leave();
+                signed[0] = mock;
             });
             WorldData.with(
                     server(helper),
@@ -205,7 +209,20 @@ public class RoadArrivalTest {
                             helper,
                             Terminals.canServe(server(helper), ContractTerminal.TYPE, town),
                             "with power the town's terminal serves"));
-            helper.succeed();
+            helper.runAfterDelay(2, () -> {
+                expect(
+                        helper,
+                        signed[0]
+                                .payloadsOf(TerminalViewPayload.class)
+                                .getLast()
+                                .view()
+                                .feature(ContractView.class)
+                                .map(ContractView::road)
+                                .orElse(false),
+                        "the screen that signed them on offers the way to town at once");
+                signed[0].leave();
+                helper.succeed();
+            });
         });
     }
 

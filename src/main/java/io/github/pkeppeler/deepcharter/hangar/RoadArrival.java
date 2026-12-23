@@ -50,9 +50,13 @@ final class RoadArrival {
         WreckEvents.WRECKED.register(RoadArrival::wreckedInTheDark);
     }
 
+    /**
+     * The charter is read now, not taken from the request: the view after the press that signs a player on must already
+     * offer the way.
+     */
     private static ContractView view(
-            MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
-        return new ContractView(offers(server, player, charter, pos));
+            MinecraftServer server, ServerPlayer player, Optional<Charter> before, BlockPos pos) {
+        return new ContractView(offers(server, player, Charters.readableCharterOf(server, player.getUUID()), pos));
     }
 
     /** Whether the terminal at {@code pos} offers {@code player} the way to town. Never throws. */
