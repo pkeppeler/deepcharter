@@ -435,9 +435,8 @@ public class TowJobTest {
         RoomCarver.carve(level, x1, x2, ground + 1, ground + 8, z1, z2, Blocks.AIR);
     }
 
-    // Keeps the yard, with the shell the carve seals round it, as it is now; when the test ends, puts it back, the
-    // job's rails and shafts and whatever stands in it gone. The game cuts those on a server tick, which no write guard
-    // sees.
+    // Keeps the yard and the shell the carve seals round it, and puts them back when the test ends, rails, shafts and
+    // whatever stands there gone. The game cuts those on a server tick, which no write guard sees.
     private static void putBackWhenDone(
             GameTestHelper helper, ServerLevel level, int x1, int x2, int y1, int y2, int z1, int z2) {
         Map<BlockPos, BlockState> before = new LinkedHashMap<>();
