@@ -388,8 +388,7 @@ public class ObtainableItemsTest {
             sites.forEach(site -> siteContents(site, bands.get(site.band().layer())));
             worldgen(helper, server, campaign, bands, placers);
             placedBy(placers, "the colony", colonyBlocks(server));
-            // Read off the ground, veins of the rock around it too, so only what no feature places is the structure's
-            // own.
+            // Read off the ground, veins around it too: only what no feature places is the structure's.
             sites.forEach(site -> bands.get(site.band().layer()).blocks().stream()
                     .filter(block -> !placers.containsKey(
                             BuiltInRegistries.BLOCK.getKey(block).toString()))
