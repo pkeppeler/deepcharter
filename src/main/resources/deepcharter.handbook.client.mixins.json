@@ -5,7 +5,8 @@
   "client": [
     "EffectsInInventoryMixin",
     "ToastInstanceAccess",
-    "ToastManagerAccess"
+    "ToastManagerAccess",
+    "TutorialMixin"
   ],
   "injectors": {
     "defaultRequire": 1
