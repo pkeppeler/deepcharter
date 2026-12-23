@@ -60,6 +60,10 @@ public record Reading(Kind kind, BlockState state) {
         return state.is(ScanSlice.GLINTS) ? new Reading(Kind.FIND, state) : rock(state);
     }
 
+    public static final int ROCK_ORDER = 1;
+    public static final int MARK_ORDER = 2;
+    public static final int SPACE_ORDER = 3;
+
     /** What a block read as. The ids are saved: never change or reuse one. */
     public enum Kind {
         OPEN(0),
@@ -72,6 +76,18 @@ public record Reading(Kind kind, BlockState state) {
         CAVE_GLINT(7),
         FIND(8),
         VISITED(9);
+
+        /**
+         * Which of the blocks in line with each other a cut draws: the highest. Open space comes over ore and
+         * everything else the scanner marks, and those over rock (the user's "tunnels on top", 2026-12-23).
+         */
+        public int drawOrder() {
+            return switch (this) {
+                case OPEN, VISITED -> SPACE_ORDER;
+                case ORE, LAVA, GAS, FIND_GLINT, CAVE_GLINT, FIND -> MARK_ORDER;
+                case ROCK, LAVA_NEAR -> ROCK_ORDER;
+            };
+        }
 
         /** Whether this is open space. */
         public boolean isSpace() {

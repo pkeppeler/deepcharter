@@ -26,8 +26,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * One view of the explored map (#2264) as one texture, in screen pixels, drawn again only when what it shows changes.
  *
- * <p>A cut is {@link #THICKNESS} blocks thick: of the blocks in line, ore is drawn over open space and open space over
- * rock. Explored space outside the cut, up to {@link #OUTLINE_REACH} blocks off, is an outline. Under a pixel a block
+ * <p>A cut is {@link #THICKNESS} blocks thick: of the blocks in line, open space is drawn over ore and ore over rock
+ * ({@link Reading.Kind#drawOrder}). Explored space outside the cut, up to {@link #OUTLINE_REACH} blocks off, is an outline. Under a pixel a block
  * a pixel is open space when any block in it is, so a tunnel never drops out, and ore is drawn as rock.
  */
 final class ExploredPicture {
@@ -54,16 +54,15 @@ final class ExploredPicture {
     private static final int LABEL_HALF_HEIGHT = 16;
 
     private static final int NOTHING = 0;
-    private static final int ROCK = 1;
-    private static final int SPACE = 2;
-    private static final int ORE = 3;
+    private static final int ROCK = Reading.ROCK_ORDER;
+    private static final int ORE = Reading.MARK_ORDER;
+    private static final int SPACE = Reading.SPACE_ORDER;
 
     /** What a picture shows. The middle is in blocks and need not be whole. */
     record Shot(
             MapPlane plane,
             boolean allDepths,
             boolean outlines,
-            boolean oreFirst,
             int cut,
             double across,
             double down,
@@ -164,10 +163,7 @@ final class ExploredPicture {
             return;
         }
         long start = System.nanoTime();
-        if (before == null
-                || before.revision() != shot.revision()
-                || before.cut() != shot.cut()
-                || before.oreFirst() != shot.oreFirst()) {
+        if (before == null || before.revision() != shot.revision() || before.cut() != shot.cut()) {
             tiles.clear();
         }
         if (before == null || !before.look().equals(shot.look())) {
@@ -264,7 +260,7 @@ final class ExploredPicture {
     }
 
     /** Works out the piece ({@code across}, {@code down}), in 16s, of the cut. */
-    private static Tile tile(MapPlane plane, int cut, boolean outlines, boolean oreFirst, int across, int down) {
+    private static Tile tile(MapPlane plane, int cut, boolean outlines, int across, int down) {
         Tile tile = new Tile(new short[256], new short[256], new byte[256]);
         int[] rank = new int[256];
         int[] off = new int[256];
@@ -291,7 +287,7 @@ final class ExploredPicture {
                     if (number == 0) {
                         continue;
                     }
-                    int kind = rank(ClientExplored.reading(number), oreFirst);
+                    int kind = ClientExplored.reading(number).kind().drawOrder();
                     if (from > HALF_CUT) {
                         if (kind != ROCK
                                 && kind != ORE
@@ -308,15 +304,6 @@ final class ExploredPicture {
             }
         }
         return tile;
-    }
-
-    /** Which of the blocks in line is drawn. {@code oreFirst} false puts open space over ore. */
-    private static int rank(Reading reading, boolean oreFirst) {
-        return switch (reading.kind()) {
-            case OPEN, VISITED -> oreFirst ? SPACE : ORE + 1;
-            case ROCK, LAVA_NEAR -> ROCK;
-            case ORE, LAVA, GAS, FIND_GLINT, CAVE_GLINT, FIND -> ORE;
-        };
     }
 
     /** The cut as cells on screen: a block each, or under a pixel a block a pixel each. */
@@ -392,8 +379,7 @@ final class ExploredPicture {
 
         private void splat(int across, int down) {
             Tile tile = tiles.computeIfAbsent(
-                    ChunkPos.pack(across, down),
-                    any -> tile(shot.plane(), shot.cut(), shot.outlines(), shot.oreFirst(), across, down));
+                    ChunkPos.pack(across, down), any -> tile(shot.plane(), shot.cut(), shot.outlines(), across, down));
             for (int i = 0; i < 256; i++) {
                 int column = Math.floorDiv((across << 4) + (i & 15) - left, blocks);
                 int row = Math.floorDiv((down << 4) + (i >> 4) - top, blocks);
@@ -409,7 +395,7 @@ final class ExploredPicture {
                 if (number == 0) {
                     continue;
                 }
-                int kind = rank(ClientExplored.reading(number), true);
+                int kind = ClientExplored.reading(number).kind().drawOrder();
                 if (blocks > 1 && kind == ORE) {
                     kind = ROCK;
                 }
@@ -437,7 +423,7 @@ final class ExploredPicture {
                     return air;
                 });
             } else {
-                boolean plain = blocks > 1 && rank(of, true) == ORE;
+                boolean plain = blocks > 1 && of.kind().drawOrder() == ORE;
                 long key = (plain ? 1L << 62 : 0) | (long) number << 32 | (long) (y & 0xFFFF) << 8 | size;
                 drawn = cells.computeIfAbsent(
                         key,

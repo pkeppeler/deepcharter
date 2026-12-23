@@ -44,10 +44,10 @@ public final class ExploredMap {
     private static final int PACKED_A_TICK = 4;
 
     /** The most packed bytes in one payload to the client. */
-    private static final int SENT_BYTES = 128 * 1024;
+    private static final int SENT_BYTES = 32 * 1024;
 
     /** The most unpacked cubes in one: those round the player, and packing one is the work of sending it. */
-    private static final int SENT_PACKED = 12;
+    private static final int SENT_PACKED = 3;
 
     private final ReadingTable table;
     private final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<ExploredSection>> levels = new HashMap<>();
@@ -303,14 +303,17 @@ public final class ExploredMap {
         unsent = all;
     }
 
+    /** What one payload carries, and whether the client lacks more than that. */
+    record Batch(List<Cube> cubes, boolean more) {}
+
     /** A packed cube on its way to the client. */
     record Cube(long section, Supplier<byte[]> packed) {}
 
     /** The next cubes of {@code level} that the client lacks, as many as one payload takes. */
-    List<Cube> takeUnsent(ResourceKey<Level> level) {
+    Batch takeUnsent(ResourceKey<Level> level) {
         List<Cube> cubes = new ArrayList<>();
         if (unsent == null) {
-            return cubes;
+            return new Batch(cubes, false);
         }
         int bytes = 0;
         int packed = 0;
@@ -329,7 +332,8 @@ public final class ExploredMap {
                 cubes.add(new Cube(at.section(), () -> now));
             }
         }
-        return cubes;
+        // A loop that stopped at a limit left some, and one that ran out left none of this level.
+        return new Batch(cubes, next.hasNext());
     }
 
     /** The readings from number {@code from} on, which a client needs before the cubes that use them. */

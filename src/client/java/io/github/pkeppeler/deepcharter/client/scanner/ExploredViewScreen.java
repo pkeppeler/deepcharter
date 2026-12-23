@@ -72,7 +72,6 @@ public final class ExploredViewScreen extends Screen {
     private final Map<MapPlane, ExploredPicture> pictures = new EnumMap<>(MapPlane.class);
     private MapPlane large;
     private boolean allDepths = true;
-    private boolean oreFirst = true;
     private BlockPos crosshair;
     /** The place in the middle of the large view, in world blocks. */
     private double x;
@@ -123,11 +122,6 @@ public final class ExploredViewScreen extends Screen {
         allDepths = all;
     }
 
-    /** Whether ore is drawn over open space in line with it, as designed, or under it, to compare the two. */
-    public void showOreFirst(boolean first) {
-        oreFirst = first;
-    }
-
     /** The scale's place on the ladder, 0 the farthest. */
     public void zoomTo(int step) {
         scale = Math.clamp(step, farthest(), Scale.LADDER.size() - 1);
@@ -154,6 +148,12 @@ public final class ExploredViewScreen extends Screen {
     // test-seam: the client test reads which side view the pod's facing chose
     public int large() {
         return large.ordinal() + 1;
+    }
+
+    /** Whether the view says that the map is still on its way. */
+    // test-seam: the client test reads that the line goes once the map is whole
+    public boolean loading() {
+        return !ClientExplored.filled();
     }
 
     /** The middle of the large view, in GUI pixels. */
@@ -334,8 +334,6 @@ public final class ExploredViewScreen extends Screen {
                 plane,
                 plane == MapPlane.ABOVE && allDepths,
                 plane.isUpright() && features.outlines(),
-                // Under a pixel a block ore is not drawn, so it may not hide a tunnel either.
-                oreFirst && scale().blocks() == 1,
                 plane.depth(crosshair),
                 across(plane),
                 down(plane),
@@ -359,6 +357,14 @@ public final class ExploredViewScreen extends Screen {
         int boxX = screenX(pane, plane.across(crosshair) + 0.5) - CROSSHAIR_BOX;
         int boxY = screenY(pane, plane.down(crosshair) + 0.5) - CROSSHAIR_BOX;
         taken.add(new ScreenRectangle(boxX, boxY, 2 * CROSSHAIR_BOX + 1, 2 * CROSSHAIR_BOX + 1));
+        if (loading()) {
+            // Black means not explored, so while cubes are still on their way the view says it is not all there.
+            Component loading = Component.translatable("screen.deepcharter.explored.loading");
+            int left = pane.left() + (pane.width() - font.width(loading)) / 2;
+            int top = pane.top() + CROSSHAIR_MARGIN + 2;
+            taken.add(new ScreenRectangle(left - 1, top - 1, font.width(loading) + 2, LINE));
+            label(graphics, loading, left, top, look);
+        }
         labels(graphics, pane, picture, taken, look);
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && client.player.getVehicle() instanceof PodEntity pod) {
@@ -549,7 +555,6 @@ public final class ExploredViewScreen extends Screen {
             case InputConstants.KEY_2 -> enlarge(2);
             case InputConstants.KEY_3 -> enlarge(3);
             case InputConstants.KEY_L -> showAllDepths(!allDepths);
-            case InputConstants.KEY_O -> showOreFirst(!oreFirst);
             case InputConstants.KEY_UP -> level(crosshair.getY() + ExploredPicture.THICKNESS);
             case InputConstants.KEY_DOWN -> level(crosshair.getY() - ExploredPicture.THICKNESS);
             case InputConstants.KEY_PAGEUP -> zone(1);

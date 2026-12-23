@@ -15,8 +15,9 @@ import net.minecraft.world.level.Level;
 /**
  * Clientbound: some cubes of the receiving player's explored map in {@code level}, each whole and in its saved form
  * ({@link ExploredSection#unpack}), and first the readings that their numbers name and the client has not had yet.
+ * {@code more} says that others wait, so the client can say that its map is not whole.
  */
-public record ExploredCubesPayload(ResourceKey<Level> level, List<Reading> readings, List<Cube> cubes)
+public record ExploredCubesPayload(ResourceKey<Level> level, List<Reading> readings, List<Cube> cubes, boolean more)
         implements CustomPacketPayload {
     public static final Type<ExploredCubesPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "explored_cubes"));
@@ -36,6 +37,8 @@ public record ExploredCubesPayload(ResourceKey<Level> level, List<Reading> readi
                             Cube::new)
                     .apply(ByteBufCodecs.list()),
             ExploredCubesPayload::cubes,
+            ByteBufCodecs.BOOL,
+            ExploredCubesPayload::more,
             ExploredCubesPayload::new);
 
     /** One cube, by {@link net.minecraft.core.SectionPos#asLong}. */

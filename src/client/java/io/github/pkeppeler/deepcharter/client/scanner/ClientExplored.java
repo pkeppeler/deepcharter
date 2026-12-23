@@ -40,6 +40,9 @@ final class ClientExplored {
 
     private static int lowest = Integer.MAX_VALUE;
 
+    /** Whether the server has sent all it had when the map was opened, once in this session. */
+    private static boolean filled;
+
     /** Counts what arrives, so a picture knows when it is out of date. */
     private static int revision;
 
@@ -65,6 +68,7 @@ final class ClientExplored {
         COLUMNS.clear();
         lowest = Integer.MAX_VALUE;
         level = null;
+        filled = false;
         revision++;
     }
 
@@ -76,6 +80,7 @@ final class ClientExplored {
             lowest = Integer.MAX_VALUE;
             level = payload.level();
         }
+        filled |= !payload.more();
         payload.readings().forEach(reading -> READINGS.add(Optional.of(reading)));
         for (ExploredCubesPayload.Cube cube : payload.cubes()) {
             lowest = Math.min(lowest, SectionPos.y(cube.section()) << 4);
@@ -117,6 +122,10 @@ final class ClientExplored {
         if (OPEN.size() > MAX_OPEN) {
             OPEN.removeFirst();
         }
+    }
+
+    static boolean filled() {
+        return filled;
     }
 
     static int revision() {

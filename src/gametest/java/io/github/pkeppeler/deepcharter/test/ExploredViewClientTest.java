@@ -98,6 +98,9 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTicks(5);
         ExploredViewScreen screen = open(context);
         context.waitTicks(20);
+        require(
+                !context.computeOnClient(client -> screen.loading()),
+                "a small map should be whole within a second, and the loading line gone");
         String seen = read(context, screen, gold);
         require(seen.contains("Gold Ore"), "Map memory should show the gold scanned before it was fitted: " + seen);
         String unseen = read(context, screen, under);

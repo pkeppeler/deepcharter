@@ -8,14 +8,13 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Sends one client its player's map while the view is open: every cube once in a session, the nearest first, and again
- * when it changes. Made anew at each login, as the client forgets the map when it disconnects.
+ * when it changes. At most 32 KB go in a tick ({@link ExploredMap#takeUnsent}), 640 KB a second,
+ * so the map never holds up the game's own packets for long. Made anew at each login, as the client forgets the map when it disconnects.
  */
 final class ExploredSender {
-    /** With {@link ExploredMap#takeUnsent}'s limit, 640 KB a second: a full campaign's map takes about 15 s, once. */
-    private static final int EVERY_TICKS = 4;
-
     private Optional<ExploredViewPayload> view = Optional.empty();
     private int readingsSent;
+    private boolean toldFilled;
 
     void view(ExploredViewPayload now) {
         view = now.open() ? Optional.of(now) : Optional.empty();
@@ -23,17 +22,19 @@ final class ExploredSender {
 
     void tick(ServerPlayer player, ExploredMap map) {
         if (view.isEmpty()
-                || player.tickCount % EVERY_TICKS != 0
                 || !(player.getVehicle() instanceof PodEntity pod)
                 || !MapFeatures.of(pod).memory()
                 || !ServerPlayNetworking.canSend(player, ExploredCubesPayload.TYPE)) {
             return;
         }
         map.startSending(player.level().dimension(), view.get().at());
-        List<ExploredMap.Cube> cubes = map.takeUnsent(player.level().dimension());
-        if (cubes.isEmpty()) {
+        ExploredMap.Batch batch = map.takeUnsent(player.level().dimension());
+        // The first answer goes out even when it is empty: the client shows its map as loading until it hears that
+        // there is no more.
+        if (batch.cubes().isEmpty() && toldFilled) {
             return;
         }
+        toldFilled = !batch.more();
         List<Reading> readings = map.readingsFrom(readingsSent + 1);
         readingsSent += readings.size();
         ServerPlayNetworking.send(
@@ -41,9 +42,10 @@ final class ExploredSender {
                 new ExploredCubesPayload(
                         player.level().dimension(),
                         readings,
-                        cubes.stream()
+                        batch.cubes().stream()
                                 .map(cube -> new ExploredCubesPayload.Cube(
                                         cube.section(), cube.packed().get()))
-                                .toList()));
+                                .toList(),
+                        batch.more()));
     }
 }

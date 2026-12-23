@@ -60,7 +60,13 @@ public class ExploredMapScenario extends EvidenceScenario {
     private static final double BLOCKS_A_TICK = 1.5;
     private static final int MAX_TICKS = 6000;
     /** The stop at each place: the pod moves eight times as fast as a real one, so it stops for the pilot to look. */
-    private static final int LOOK_ROUND_TICKS = 45;
+    private static final int LOOK_ROUND_TICKS = 15;
+
+    /** The stop in a cave, whose walls lie far off. */
+    private static final int CAVE_TICKS = 140;
+
+    /** The rows a shaft passes the two great hollows on, at the top of layers 1 and 2. */
+    private static final List<Integer> CAVE_ROWS = List.of(-83, -278);
 
     /** The lowest row lava is looked for on, in layer 2 under the crossing, and how many rows over it. */
     private static final int LAVA_LOWEST = -330;
@@ -125,7 +131,7 @@ public class ExploredMapScenario extends EvidenceScenario {
             Vec3 to = new Vec3(leg.x() + 0.5, leg.y(), leg.z() + 0.5).subtract(pod.position());
             if (to.length() < 0.01) {
                 next++;
-                waiting = LOOK_ROUND_TICKS;
+                waiting = CAVE_ROWS.contains(leg.y()) ? CAVE_TICKS : LOOK_ROUND_TICKS;
                 return;
             }
             if (Math.abs(to.x) + Math.abs(to.z) > 0.5) {
@@ -190,6 +196,7 @@ public class ExploredMapScenario extends EvidenceScenario {
                             new Leg(X, -30, Z, 1),
                             new Leg(X + 30, -30, Z, 1),
                             new Leg(X, -30, Z, 1),
+                            new Leg(X, -83, Z, 1),
                             new Leg(X, -110, Z, 1),
                             new Leg(X - 35, -110, Z, 1),
                             new Leg(X, -110, Z, 1),
@@ -211,6 +218,7 @@ public class ExploredMapScenario extends EvidenceScenario {
                     List.of(
                             new Leg(cave.getX(), cave.getY(), Z, 2),
                             new Leg(X, cave.getY(), Z, 2),
+                            new Leg(X, -278, Z, 2),
                             new Leg(X, -330, Z, 2),
                             new Leg(X, -330, Z + 28, 2),
                             Leg.head(X, -330, Z)));
@@ -229,11 +237,13 @@ public class ExploredMapScenario extends EvidenceScenario {
                             new Leg(beside, lava.getY(), lava.getZ(), 2),
                             // The second, to the side and further back.
                             Leg.head(X + EAST, ground, Z - NORTH),
+                            new Leg(X + EAST, -83, Z - NORTH, 2),
                             new Leg(X + EAST, -190, Z - NORTH, 2),
                             new Leg(X + EAST + 30, -190, Z - NORTH, 2),
                             new Leg(X + EAST, -190, Z - NORTH, 2),
                             // The third, to the west.
                             Leg.head(X - WEST, ground, Z),
+                            new Leg(X - WEST, -83, Z, 2),
                             new Leg(X - WEST, -140, Z, 2),
                             Leg.head(X, -110, Z)));
             context.waitTicks(20);
@@ -395,9 +405,9 @@ public class ExploredMapScenario extends EvidenceScenario {
             screen.moveTo(middle);
             screen.zoomTo(4);
         });
-        shot(context, "03-west-east-open-space-over-ore", 5, screen -> screen.showOreFirst(false));
+        shot(context, "03-west-east-close", 5, screen -> screen.zoomTo(8));
         shot(context, "04-crosshair-on-the-second-shaft", 5, screen -> {
-            screen.showOreFirst(true);
+            screen.zoomTo(4);
             screen.moveTo(new BlockPos(X + EAST, -110, Z - NORTH));
         });
         shot(context, "05-north-south", 5, screen -> {

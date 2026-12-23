@@ -2107,9 +2107,9 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **Trade-offs.** The parts cost money that a drill, a hull or a better scanner would also take. They change no scan range, tier or dig speed.
 
-**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 64 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
+**Knobs.** `UpgradeTuning` (the prices), `ExploredSight` (48 blocks, 8 in the dark, 192 rays a tick), `ExploredPicture` (the 9-block cut, the 32-block outlines). Guards: `ExploredMapTest`, `ExploredViewClientTest`, `UpgradeTerminalTest.theMapPartsAreSoldOneOverTheOtherToAMole`, `EconomyAffordabilityTest`.
 
-**Open.** Whether ore or open space is drawn on top where they overlap in a cut. The view has both behind one switch.
+**Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
 ## Crafted first-tier parts (#536, A)
 

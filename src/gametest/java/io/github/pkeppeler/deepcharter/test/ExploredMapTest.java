@@ -196,7 +196,7 @@ public class ExploredMapTest {
         helper.setBlock(hidden, Blocks.DIAMOND_ORE);
         MockPlayer mock = MockPlayers.join(helper, "Looker");
         ExploredProbe map = ExploredProbe.empty(helper.getLevel());
-        map.look(mock.player(), 64);
+        map.look(mock.player(), 500);
         expectKind(helper, map, helper.absolutePos(seen), Kind.ORE, "ore in the open");
         expectKind(helper, map, helper.absolutePos(hidden.north()), Kind.ROCK, "the near side of the wall");
         expect(
@@ -209,13 +209,29 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
+    /** The user's order for what a cut draws (2026-12-23): tunnels on top, then ore and the other marks, then rock. */
+    @GameTest
+    public void aCutDrawsSpaceOverOreAndOreOverRock(GameTestHelper helper) {
+        for (Kind kind : Kind.values()) {
+            int order = kind.drawOrder();
+            boolean right = kind.isSpace()
+                    ? order > Kind.ORE.drawOrder()
+                    : (kind == Kind.ROCK || kind == Kind.LAVA_NEAR)
+                            ? order < Kind.ORE.drawOrder()
+                            : order == Kind.ORE.drawOrder();
+            expect(helper, right, "%s is drawn at %d, ore at %d", kind, order, Kind.ORE.drawOrder());
+        }
+        helper.succeed();
+    }
+
     /** The cubes a client is sent arrive as they left, and a kind of reading no server sends is refused. */
     @GameTest
     public void theWireCarriesCubesAndRefusesAnUnknownKind(GameTestHelper helper) {
         ExploredCubesPayload sent = new ExploredCubesPayload(
                 helper.getLevel().dimension(),
                 List.of(Reading.OPEN, new Reading(Kind.ORE, Blocks.GOLD_ORE.defaultBlockState())),
-                List.of(new ExploredCubesPayload.Cube(42, new byte[] {1, 2, 3})));
+                List.of(new ExploredCubesPayload.Cube(42, new byte[] {1, 2, 3})),
+                true);
         RegistryFriendlyByteBuf wire =
                 new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         ExploredCubesPayload.CODEC.encode(wire, sent);
@@ -224,6 +240,7 @@ public class ExploredMapTest {
                 helper,
                 back.level() == sent.level()
                         && back.readings().equals(sent.readings())
+                        && back.more()
                         && back.cubes().getFirst().section() == 42
                         && Arrays.equals(back.cubes().getFirst().packed(), new byte[] {1, 2, 3}),
                 "the cubes arrived as %s",
@@ -237,6 +254,7 @@ public class ExploredMapTest {
         bad.writeVarInt(99);
         bad.writeVarInt(0);
         bad.writeVarInt(0);
+        bad.writeBoolean(false);
         try {
             ExploredCubesPayload.CODEC.decode(bad);
         } catch (RuntimeException refused) {
