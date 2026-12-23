@@ -343,7 +343,8 @@ public record MaterialsTree(Node root, List<Material> materials) {
 
         /**
          * The item a cell of {@code need} takes: of those not being made on this branch, the one most of is at hand, or with none at hand
-         * the first that a known recipe can make, or the first. A cell that takes only items being made gets its first: the loop ends there.
+         * the first of the nearest ({@link RecipeUnlocks#nearest}) that a known recipe can make, or the first of the nearest. A cell that
+         * takes only items being made gets its first: the loop ends there.
          */
         private Item choose(KnownRecipe.Need need) {
             List<Item> open = new ArrayList<>();
@@ -364,10 +365,15 @@ public record MaterialsTree(Node root, List<Material> materials) {
             if (atHand(most) > 0) {
                 return most;
             }
-            return open.stream()
+            List<Item> near = RecipeUnlocks.nearest(
+                            open.stream().map(ItemStack::new).toList())
+                    .stream()
+                    .map(ItemStack::getItem)
+                    .toList();
+            return near.stream()
                     .filter(item -> recipeFor(item) != null)
                     .findFirst()
-                    .orElse(open.getFirst());
+                    .orElse(near.getFirst());
         }
 
         private int atHand(Item item) {

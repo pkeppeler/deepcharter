@@ -34,8 +34,8 @@ public final class ObtainableItems {
 
     /**
      * Items from below layer 1, which the catalogue does not bring up unasked (#2261, ADR 0066): a search shows none
-     * of them greyed, and one is named as the thing to carry only when nothing else teaches the recipe. The tag is
-     * synced, so the client reads it.
+     * of them greyed, and one is named as the thing to carry only when the charter knows its own recipe or nothing
+     * nearer teaches the recipe. The tag is synced, so the client reads it.
      */
     public static final TagKey<Item> CATALOGUE_UNNAMED =
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "catalogue_unnamed"));
