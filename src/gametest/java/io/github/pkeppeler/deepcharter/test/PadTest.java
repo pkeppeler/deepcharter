@@ -24,7 +24,6 @@ import io.github.pkeppeler.deepcharter.pad.PadTravel;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -62,7 +61,9 @@ import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -333,14 +334,13 @@ public class PadTest {
             for (BlockPos cell : BlockPos.betweenClosed(pump.offset(-4, -1, -4), pump.offset(4, -1, 4))) {
                 town.setBlockAndUpdate(cell, Blocks.STONE.defaultBlockState());
             }
-            TerminalBlock.place(
-                    town,
-                    pump,
-                    TerminalTypes.FUEL_PUMP
-                            .block()
-                            .defaultBlockState()
-                            .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH),
-                    3);
+            BlockState cabinet = TerminalTypes.FUEL_PUMP
+                    .block()
+                    .defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+            town.setBlock(pump, cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER), 2);
+            town.setBlock(
+                    pump.above(), cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 2);
             seat(helper, stage, town, Vec3.atBottomCenterOf(pump.offset(0, 0, 2)));
             Optional<Component> said = out(stage, pump);
             if (said.isPresent()) {
