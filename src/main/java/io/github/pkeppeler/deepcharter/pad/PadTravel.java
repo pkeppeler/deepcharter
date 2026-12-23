@@ -278,7 +278,7 @@ public final class PadTravel {
         Optional<Refusal> wrong = travellerRefusal(player, pos);
         if (wrong.isPresent()) {
             if (!wrong.get().holders().isEmpty()) {
-                tellHolders(player, wrong.get().holders());
+                tellHolders(player, traveller, wrong.get().holders());
             }
             return refused(wrong.get().key());
         }
@@ -331,8 +331,8 @@ public final class PadTravel {
         return new Plan.Trip(traveller, to, spot.get(), fare, viewer, onDebt, home ? plate : Optional.empty());
     }
 
-    /** The line for everyone aboard who carries something mined, and for the one who pressed. */
-    private static void tellHolders(ServerPlayer presser, List<ServerPlayer> holders) {
+    /** Who carries what, to the one who pressed and everyone aboard, whose bar says to look in the chat. */
+    private static void tellHolders(ServerPlayer presser, Entity traveller, List<ServerPlayer> holders) {
         MutableComponent names = Component.empty();
         for (int i = 0; i < holders.size(); i++) {
             ServerPlayer holder = holders.get(i);
@@ -344,7 +344,7 @@ public final class PadTravel {
                     .append(")");
         }
         Component line = Component.translatable("message.deepcharter.pad_carries_detail", names);
-        Stream.concat(Stream.of(presser), holders.stream())
+        Stream.concat(Stream.of(presser), riders(traveller))
                 .distinct()
                 .forEach(person -> person.sendSystemMessage(line));
     }

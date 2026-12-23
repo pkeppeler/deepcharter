@@ -2,20 +2,32 @@
 
 Fabric skips a saved entry whose type it does not know, and the next save drops it. A type is registered when its class
 loads, so each class that calls `AttachmentRegistry.create` must be reached from the entrypoint through `X.init()` and
-`X.register*()` calls or method references. A GameTest cannot see this: the class has long been loaded by the time it runs.
+`X.register*()` calls or method references made inside `init*` and `register*` methods. A GameTest cannot see this: the class has long been loaded by the time it runs.
 """
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from java_scan import strip_comments
+from java_scan import balanced, strip_comments
 
 ROOT = Path(__file__).resolve().parents[2]
 ENTRYPOINT = "io/github/pkeppeler/deepcharter/DeepCharter.java"
-CREATES = re.compile(r"\bAttachmentRegistry\s*\.\s*(?:create\w*\s*\(|<)")
+CREATES = re.compile(r"\bAttachmentRegistry\s*\.\s*(?:(?:create\w*|builder)\s*\(|<)")
+# A method declaration named `init*` or `register*`: its return type, its name and the parenthesis of its parameters.
+DECLARES = re.compile(r"\b(?:void|[A-Z]\w*(?:<[^<>]*>)?)\s+(?:init|register)\w*\s*(\()")
 STEP = re.compile(r"\b([A-Z]\w*)\s*(?:\.\s*(?:init|register\w*)\s*\(|::\s*(?:init|register\w*)\b)")
 IMPORT = re.compile(r"^import\s+([\w.]+)\.([A-Z]\w*)\s*;", re.MULTILINE)
+
+
+def init_code(text: str) -> str:
+    """The bodies of the `init*` and `register*` methods that `text` declares."""
+    bodies = []
+    for declared in DECLARES.finditer(text):
+        brace = text.find("{", balanced(text, declared.start(1)))
+        if brace >= 0:
+            bodies.append(text[brace : balanced(text, brace)])
+    return "\n".join(bodies)
 
 
 def unregistered(sources: Path, entrypoint: str = ENTRYPOINT) -> list[str]:
@@ -30,7 +42,7 @@ def unregistered(sources: Path, entrypoint: str = ENTRYPOINT) -> list[str]:
         current = queue.pop()
         text = texts[current]
         imported = {name: f"{package.replace('.', '/')}/{name}.java" for package, name in IMPORT.findall(text)}
-        for name in STEP.findall(text):
+        for name in STEP.findall(text if current == entrypoint else init_code(text)):
             target = imported.get(name, f"{current.rsplit('/', 1)[0]}/{name}.java")
             if target in texts and target not in reached:
                 reached.add(target)
@@ -47,13 +59,15 @@ class AttachmentsRegisterAtInitTest(unittest.TestCase):
             sources = Path(made)
             files = {
                 "a/Main.java": "import a.b.Reached;\nclass Main { void on() { Reached.register(); Late.poll(); } }",
-                "a/b/Reached.java": "class Reached { Object T = AttachmentRegistry.create(id); }",
+                "a/b/Reached.java": "class Reached { Object T = AttachmentRegistry.create(id);"
+                " static void register() {} void onUse() { Later.register(); } }",
+                "a/b/Later.java": "class Later { Object T = AttachmentRegistry.builder(); static void register() {} }",
                 "a/Late.java": "class Late { Object T = AttachmentRegistry.<Integer>builder(); }",
             }
             for name, text in files.items():
                 (sources / name).parent.mkdir(parents=True, exist_ok=True)
                 (sources / name).write_text(text, encoding="utf-8")
-            self.assertEqual(["a/Late.java"], unregistered(sources, "a/Main.java"))
+            self.assertEqual(["a/Late.java", "a/b/Later.java"], unregistered(sources, "a/Main.java"))
 
 
 if __name__ == "__main__":

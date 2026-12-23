@@ -753,6 +753,17 @@ public class PadTest {
                         throw failure(helper, "the passenger should board again");
                     }
 
+                    // Ore picked up during the count: nobody goes, and everyone aboard hears who carries it.
+                    if (home(stage).isPresent()) {
+                        throw failure(helper, "the press should start a count");
+                    }
+                    stage.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+                    count(stage, stage.player());
+                    if (!pod.level().equals(stage.level())) {
+                        throw failure(helper, "a trip refused at the end of its count moves nobody");
+                    }
+                    stage.player().getInventory().clearContent();
+
                     long before = stage.account();
                     Optional<Component> said = home(stage);
                     if (said.isPresent()) {
@@ -793,6 +804,13 @@ public class PadTest {
                     expectSaid(helper, stage.mock(), "off_left");
                     expectSaid(helper, stage.mock(), "off_riders");
                     expectSaid(helper, guest, "off_riders");
+                    expectSaid(helper, guest, "carries");
+                    String held = stage.player().getDisplayName().getString() + " ("
+                            + OreRegistry.stack(OreType.IRONIUM).getHoverName().getString() + ")";
+                    if (guest.chatMessages().stream()
+                            .noneMatch(line -> line.getString().contains(held))) {
+                        throw failure(helper, "the passenger should read %s, got %s", held, guest.chatMessages());
+                    }
                 });
     }
 
@@ -1103,5 +1121,68 @@ public class PadTest {
         if (!said) {
             throw failure(helper, "the bar should say %s, got %s", line, mock.actionBarMessages());
         }
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPadArrivalStillCountsForNothingAfterADeath(GameTestHelper helper) {
+        Stage stage = stage(helper, 13900);
+        whenReady(helper, stage, () -> {
+            MinecraftServer server = stage.server();
+            int depth = Depth.of(stage.level(), stage.floor().getY() + 1);
+            DeepestPoint.arrivedByPad(stage.player(), depth);
+            ServerPlayer again = server.getPlayerList().respawn(stage.player(), false, Entity.RemovalReason.KILLED);
+            Vec3 spot = Vec3.atBottomCenterOf(stage.floor().above());
+            // Back down to where the pad left them.
+            again.snapTo(spot);
+            DeepestPoint.poll(server);
+            long reached =
+                    Charters.findOrThrow(server, stage.charter()).orElseThrow().deepestPoint();
+            if (reached >= depth) {
+                throw failure(helper, "a death must not turn a pad arrival into the charter's depth, got %d", reached);
+            }
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theRidersOfAPresserWhoLogsOutAreTold(GameTestHelper helper) {
+        Stage stage = stage(helper, 14000);
+        List<MockPlayer> guests = new ArrayList<>();
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    setPlate(helper, stage);
+                    // Out from the town, so the press needs room on this test's own plate and not on the shared apron.
+                    ServerLevel town = helper.getLevel();
+                    BlockPos pump = townPump(helper, town);
+                    Vec3 parked = Vec3.atBottomCenterOf(pump.offset(0, 0, 2));
+                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, town);
+                    pod.setPos(parked);
+                    town.addFreshEntity(pod);
+                    stage.mock().teleportTo(town, parked, 0f, 0f);
+                    PodComponents.register(pod, stage.charter());
+                    MockPlayer guest = MockPlayers.join(helper, "pad-left-behind");
+                    guests.add(guest);
+                    Charters.signOn(stage.server(), guest.player().getUUID(), stage.charter())
+                            .ifPresent(refusal -> {
+                                throw failure(helper, "the passenger should sign on: %s", refusal);
+                            });
+                    guest.teleportTo(town, parked, 0f, 0f);
+                    if (!stage.player().startRiding(pod, true, false)
+                            || !guest.player().startRiding(pod, true, false)) {
+                        throw failure(helper, "both should board the Prospector");
+                    }
+                    Optional<Component> said = out(stage, pump);
+                    if (said.isPresent()) {
+                        throw failure(helper, "the two should go, it said %s", key(said));
+                    }
+                    ServerPlayer presser = stage.player();
+                    stage.mock().leave();
+                    if (PadCountdown.isCounting(presser)) {
+                        throw failure(helper, "a logout should end the count");
+                    }
+                    pod.discard();
+                },
+                () -> expectSaid(helper, guests.getFirst(), "off_riders"));
     }
 }

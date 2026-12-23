@@ -46,7 +46,7 @@
   "message.deepcharter.pad.plate.not_your_hall": "Set it down inside your own outpost's hall",
   "message.deepcharter.pad.plate.not_yours": "That plate is another charter's",
   "message.deepcharter.pad.plate.unreadable": "The pad records cannot be read",
-  "screen.deepcharter.hoist_house.about.plate": "$%s. For your outpost hall. Each trip bills by depth and weight. Ride down empty. Drive the ore home.",
+  "screen.deepcharter.hoist_house.about.plate": "$%s. For your hall. Fare by depth and weight. Ride down empty, drive the ore home.",
   "screen.deepcharter.pad.buy": "BUY PLATE $%s",
   "screen.deepcharter.pad.empty": "No plate yet. The Hoist House desk sells one for an outpost hall.",
   "screen.deepcharter.pad.fare": "Fare grows with depth and weight. Nothing mined rides.",
@@ -58,7 +58,7 @@
   "screen.deepcharter.pad.pod": "Going: you, in %s",
   "screen.deepcharter.pad.pod_one": "Going: you and 1 other, in %s",
   "screen.deepcharter.pad.pod_crew": "Going: you and %s others, in %s",
-  "screen.deepcharter.pad.on_debt": "The account is short: the fare home goes on the debt.",
+  "screen.deepcharter.pad.on_debt": "Account short: the fare home goes on the debt.",
   "screen.deepcharter.pad.open": "PADS",
   "screen.deepcharter.pad.open.about": "Ride a pad between Prosperity and an outpost. Ride down empty. Drive the ore home.",
   "screen.deepcharter.pad.title": "PADS"

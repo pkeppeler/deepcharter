@@ -61,8 +61,14 @@ public final class PadCountdown {
                 step(server, player);
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> COUNTS.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            UUID presser = handler.getPlayer().getUUID();
+            Count count = COUNTS.remove(presser);
+            if (count != null) {
+                Component line = Component.translatable("message.deepcharter.pad.off_riders");
+                tellEveryone(server, count, presser, line, line);
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> COUNTS.clear());
     }
 

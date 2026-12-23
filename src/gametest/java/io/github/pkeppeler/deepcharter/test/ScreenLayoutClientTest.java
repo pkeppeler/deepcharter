@@ -237,6 +237,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 true, false, destinations, Optional.empty(), "PROSPECTOR-9999", 2, Optional.of("all_plated"));
     }
 
+    /** The Hoist House page for a person on foot at an outpost whose fare home is more than they have. */
+    private static TerminalView onDebtView() {
+        PadView.Destination home = new PadView.Destination(true, 0, UUID.randomUUID(), "", 9999, false);
+        PadView view = new PadView(true, false, List.of(home), Optional.empty(), "", 0, Optional.empty());
+        return new TerminalView(POS, PadRegistry.HOIST_HOUSE.id(), Optional.of(view), List.of(), PodChoice.NONE);
+    }
+
     /**
      * A pod with nothing fitted and a cap below the best tiers: each track offers its tier 1, shows the tiers over it
      * locked, and the tiers above the cap carry the longest labels.
@@ -271,6 +278,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         checkNarrow(context, screenCase, problems);
                     }
                 }
+                // With no charter the balance is 0, so the pads page says the way home would be borrowed.
+                checkNarrow(
+                        context, new Case("way home on debt", () -> TerminalScreens.create(onDebtView())), problems);
             } finally {
                 // The recipe console's case taught the client's book the nanobots' recipe: it goes again.
                 context.runOnClient(client -> {
@@ -505,7 +515,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         problems.addAll(context.computeOnClient(client -> {
             screen.resize(NARROW_WIDTH, HEIGHT);
             List<String> found = new ArrayList<>(problemsOf(name, screen, screenCase.scrollRegions()));
-            found.addAll(swatchProblems(name, screen));
+            if (SWITCHED.matcher(screenCase.name()).matches()) {
+                found.addAll(swatchProblems(name, screen));
+            }
             return found;
         }));
         System.out.println("[screen-layout] " + name + ": the pod switch checked");
