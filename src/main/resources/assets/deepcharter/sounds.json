@@ -26,6 +26,7 @@
 	"creature.tally_break": { "sounds": [{ "name": "deepcharter:creature/tally_break" }], "subtitle": "subtitles.deepcharter.creature.tally_break" },
 	"creature.tally_take": { "sounds": [{ "name": "deepcharter:creature/tally_take" }], "subtitle": "subtitles.deepcharter.creature.tally_take" },
 	"find_set.place": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.find_set.place" },
+	"fuse.find": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.fuse.find" },
 	"find_set.complete": { "sounds": [{ "name": "deepcharter:find_set/complete", "attenuation_distance": 48 }], "subtitle": "subtitles.deepcharter.find_set.complete" },
 	"light.out": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.out" },
 	"light.fizzle": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.fizzle" },
