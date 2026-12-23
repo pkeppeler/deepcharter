@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -155,8 +156,11 @@ final class ExploredPicture {
         }
     }
 
-    /** The distance written beside an outline, at a screen pixel of the picture, and how many cells it is of. */
-    record Label(int x, int y, int fromCut, int cells) {}
+    /**
+     * The distance to write beside an outline: at the screen pixel ({@code x}, {@code y}), or near the outline's
+     * {@code box}.
+     */
+    record Label(int x, int y, int distance, ScreenRectangle box) {}
 
     /** A shaft seen from above, at a screen pixel of the picture, and whether it goes on over and under the cut. */
     record Shaft(int x, int y, boolean up, boolean down) {}
@@ -562,6 +566,12 @@ final class ExploredPicture {
         /** Whether {@link #outline} is of open space within the cut that the scan's own plane does not show. */
         private final boolean[] beside;
 
+        /** Whether the scan shows more than plain rock or open space in a cell, which a line must not cover. */
+        private final boolean[] marked;
+
+        /** The depth that outlines are measured from: the scan's own where there is one, else the cut. */
+        private final int from;
+
         private int lastNumber;
         private int lastY;
         private int[] lastDrawn = new int[0];
@@ -585,6 +595,8 @@ final class ExploredPicture {
             this.outline = new byte[rank.length];
             this.scanned = new int[live.isPresent() ? rank.length : 0];
             this.beside = new boolean[scanned.length];
+            this.marked = new boolean[scanned.length];
+            this.from = live.map(scan -> plane.depth(scan.origin())).orElse(shot.cut());
         }
 
         void draw(int[] image) {
@@ -669,11 +681,13 @@ final class ExploredPicture {
                         case Cell.Ore _, Cell.Lava _, Cell.Gas _, Cell.FindGlint _, Cell.Find _ ->
                             blocks > 1 ? ROCK : ORE;
                     };
-                    int off = depth[at] - plane.depth(scan.origin());
+                    int off = depth[at] - from;
                     if (scanned[at] == 0 && rank[at] == SPACE && off != 0) {
                         outline[at] = (byte) off;
                         beside[at] = true;
                     }
+                    marked[at] |=
+                            !(scan.cell(ahead, up) instanceof Cell.Rock || scan.cell(ahead, up) instanceof Cell.Air);
                     if (scanned[at] == 0 || order > rank[at]) {
                         rank[at] = (byte) order;
                         scanned[at] = 1 + (area.up() - up) * area.columns() + ahead + area.halfWidth();
@@ -724,9 +738,10 @@ final class ExploredPicture {
                 if (at < 0) {
                     continue;
                 }
-                byte off = tile.outlines()[i];
+                // The scan lies in the cut and an outline does not, so the distance from either has the same sign.
+                int off = tile.outlines()[i] == 0 ? 0 : tile.outlines()[i] + shot.cut() - from;
                 if (off != 0 && (outline[at] == 0 || Math.abs(off) < Math.abs(outline[at]))) {
-                    outline[at] = off;
+                    outline[at] = (byte) off;
                 }
                 short number = tile.readings()[i];
                 if (number == 0) {
@@ -825,7 +840,8 @@ final class ExploredPicture {
                         if (next >= 0
                                 && !seen[next]
                                 && outlined(next)
-                                && Integer.signum(outline[next]) == Integer.signum(outline[at])) {
+                                && Integer.signum(outline[next]) == Integer.signum(outline[at])
+                                && Math.abs(outline[next] - outline[at]) <= OUTLINE_STEP) {
                             seen[next] = true;
                             queue[tail++] = next;
                         }
@@ -841,10 +857,10 @@ final class ExploredPicture {
                 for (int cell = 0; cell < tail; cell++) {
                     outline(image, queue[cell]);
                 }
-                found.add(label(queue, tail, shown));
+                found.add(label(queue, tail));
             }
-            // The largest first: the screen drops a label that would lie on one before it.
-            found.sort(Comparator.comparingInt(Label::cells).reversed());
+            // The nearest first: the screen gives each the best place that those before it left.
+            found.sort(Comparator.comparingInt(label -> Math.abs(label.distance())));
             labels = List.copyOf(found);
         }
 
@@ -879,14 +895,18 @@ final class ExploredPicture {
          * middle of what shows, past every cell that a line of text there would lie on, with the distance of the
          * part it stands beside.
          */
-        private Label label(int[] cells, int count, int shown) {
+        private Label label(int[] cells, int count) {
             int top = shot.height();
             int bottom = 0;
+            int leftmost = shot.width();
+            int rightmost = 0;
             for (int i = 0; i < count; i++) {
                 if (inPicture(cells[i])) {
                     int y = pixelY(cells[i]);
                     top = Math.min(top, y);
                     bottom = Math.max(bottom, y);
+                    leftmost = Math.min(leftmost, pixelX(cells[i]));
+                    rightmost = Math.max(rightmost, pixelX(cells[i]));
                 }
             }
             int middle = (top + bottom) / 2;
@@ -900,7 +920,8 @@ final class ExploredPicture {
                     beside = cells[i];
                 }
             }
-            return new Label(right, middle, outline[beside], shown);
+            ScreenRectangle box = new ScreenRectangle(leftmost, top, rightmost + size - leftmost, bottom + size - top);
+            return new Label(right, middle, outline[beside], box);
         }
 
         private void outline(int[] image, int at) {
@@ -911,8 +932,8 @@ final class ExploredPicture {
             int colour = shot.look().rulerLabelColor();
             if (!isScanned(at)) {
                 fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
-            } else if (rank[at] == ORE && size <= 2 * line) {
-                // A line would cover the ore the scan shows.
+            } else if (marked[at] && size <= 2 * line) {
+                // The line would cover the whole cell, and with it the ore or the lava the scan shows.
                 return;
             }
             for (int[] side : SIDES) {

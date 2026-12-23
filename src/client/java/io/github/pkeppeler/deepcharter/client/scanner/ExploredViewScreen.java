@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Scale;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPicture.Shot;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.Depth;
@@ -13,12 +14,15 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.Zones.Zone;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredViewPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -32,6 +36,7 @@ import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -39,8 +44,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -59,6 +66,12 @@ public final class ExploredViewScreen extends Screen {
     private static final int LETTERS = MapLabels.LETTERS;
     private static final int CLEAR = MapLabels.CLEAR;
 
+    /** The rows a distance is tried on beside its outline, in lines from the middle one. */
+    private static final int[] ROW_SHIFTS = {0, 1, -1, 2, -2, 3, -3};
+
+    /** An outline this near the scan's frame may have its distance on the frame's other side. */
+    private static final int NEAR_FRAME = 3 * LINE;
+
     /** The pixels a pressed pointer moves before it is a drag and not a click. */
     private static final int CLICK_SLACK = 2;
 
@@ -67,6 +80,9 @@ public final class ExploredViewScreen extends Screen {
 
     /** How far a shaft's arrowheads point past its middle: clear of the crosshair's box and the pod. */
     private static final int ARROW = 9;
+
+    /** As far from the pod as a line under the map is held to fit. */
+    private static final int FAR = 9999;
 
     private static final int KEY_WIDTH = 5;
     private static final int KEY_HEIGHT = 48;
@@ -112,6 +128,9 @@ public final class ExploredViewScreen extends Screen {
 
     /** Whether the present press began on the large view, which alone a drag moves. */
     private boolean dragsLarge;
+
+    /** The labels of the large view in the last frame, by where they are. */
+    private Map<ScreenRectangle, String> written = Map.of();
 
     /** A view's place on the screen, in GUI pixels, under its title. */
     private record Pane(MapPlane plane, int left, int top, int width, int height) {
@@ -223,7 +242,7 @@ public final class ExploredViewScreen extends Screen {
         return new int[] {pane.left() + pane.width() / 2, pane.top() + pane.height() / 2};
     }
 
-    /** The widths of the lines written round the views, and the room each has. */
+    /** What each line round the views takes and has: its width in pixels, or for a block's own line its rows. */
     // test-seam: the client test holds each line to the smallest GUI
     public List<int[]> lineWidths() {
         List<int[]> lines = new ArrayList<>();
@@ -239,6 +258,16 @@ public final class ExploredViewScreen extends Screen {
             lines.add(new int[] {
                 font.width(type(notice)) + 2 * CLEAR, panes().getFirst().width()
             });
+        }
+        int room = width - 2 * MARGIN;
+        int deepest = level().getMinY();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            lines.add(new int[] {wrapped(line(block.getName(), deepest, FAR)).size(), 2});
+        }
+        for (FindKind kind : FindKind.values()) {
+            Component name = Component.translatable(kind.nameKey());
+            lines.add(new int[] {font.width(type(line(name, deepest, FAR))), room});
+            lines.add(new int[] {font.width(type(ScannerViewScreen.worth(kind))), room});
         }
         return lines;
     }
@@ -341,9 +370,14 @@ public final class ExploredViewScreen extends Screen {
     /** The two lines under the map: what is under the pointer and what it is worth, or else the controls. */
     private List<Component> footer(double mouseX, double mouseY) {
         List<Component> lines = new ArrayList<>();
-        hover(mouseX, mouseY).ifPresent(lines::add);
+        // A long name takes both lines; a find's is short, and leaves one for what it is worth.
+        hover(mouseX, mouseY).ifPresent(line -> wrapped(line).forEach(part -> lines.add(Component.literal(part))));
         worth(mouseX, mouseY).ifPresent(lines::add);
         return lines.isEmpty() ? hints() : lines;
+    }
+
+    private List<String> wrapped(Component line) {
+        return CrtText.wrap(font, line.getString(), width - 2 * MARGIN);
     }
 
     private static Component type(Component text) {
@@ -371,11 +405,12 @@ public final class ExploredViewScreen extends Screen {
 
     private Component line(Component name, BlockPos pos) {
         BlockPos from = pod().map(PodEntity::blockPosition).orElse(crosshair);
+        return line(name, pos.getY(), Math.round(Math.sqrt(pos.distSqr(from))));
+    }
+
+    private static Component line(Component name, int y, long distance) {
         return Component.translatable(
-                "screen.deepcharter.explored.hover",
-                name,
-                Altimeter.readingNumber(level(), pos.getY()),
-                Math.round(Math.sqrt(pos.distSqr(from))));
+                "screen.deepcharter.explored.hover", name, Altimeter.readingNumber(level(), y), distance);
     }
 
     /** What the find under the pointer pays and weighs, as the plain view says it (#1659). */
@@ -461,7 +496,14 @@ public final class ExploredViewScreen extends Screen {
                 pane.width(),
                 pane.height());
         MapLabels labels = new MapLabels(
-                graphics, font, look, new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height()));
+                graphics,
+                font,
+                look,
+                new ScreenRectangle(pane.left(), pane.top(), pane.width(), pane.height()),
+                box -> hidden(pane, box));
+        if (plane == large) {
+            written = labels.written();
+        }
         keepMarksClear(pane, labels, look);
         notice(pane, labels, look);
         Map<Integer, Zone> zones = plane.isUpright() ? zoneLines(graphics, pane, look) : Map.of();
@@ -523,13 +565,13 @@ public final class ExploredViewScreen extends Screen {
         int top = screenY(pane, -1 - (origin.getY() + area.up()));
         int bottom = screenY(pane, -origin.getY() + area.down());
         if (plane == own) {
-            if (ExploredPicture.inCut(own.depth(origin), own.depth(crosshair))) {
-                int left = screenX(pane, middle - area.halfWidth());
-                int right = screenX(pane, middle + area.halfWidth() + 1);
-                CrtDraw.border(graphics, left - 1, top - 1, right + 1, bottom + 1, colour);
+            frame(pane).ifPresent(frame -> {
+                CrtDraw.border(graphics, frame.left(), frame.top(), frame.right(), frame.bottom(), colour);
                 labels.place(
-                        Component.translatable("screen.deepcharter.explored.scan"), left, top - LETTERS - 2 * CLEAR);
-            }
+                        Component.translatable("screen.deepcharter.explored.scan"),
+                        frame.left() + 1,
+                        frame.top() + 1 - LETTERS - 2 * CLEAR);
+            });
         } else if (plane.isUpright()) {
             if (Math.abs(plane.depth(crosshair) - middle) <= area.halfWidth()) {
                 int at = screenX(pane, own.depth(origin) + 0.5);
@@ -543,6 +585,75 @@ public final class ExploredViewScreen extends Screen {
             int length = (int) Math.round(area.columns() * scale().pixelsABlock() / guiScale());
             graphics.fill(x, y, westEast ? x + length : x + 1, westEast ? y + 1 : y + length, colour);
         }
+    }
+
+    /** The frame round the scan of now in {@code pane}, where the scan lies in its cut. */
+    private Optional<ScreenRectangle> frame(Pane pane) {
+        MapPlane plane = pane.plane();
+        return scan().filter(slice -> plane == MapPlane.along(slice.facing())
+                        && ExploredPicture.inCut(plane.depth(slice.origin()), plane.depth(crosshair)))
+                .map(slice -> {
+                    ScanArea area = slice.area();
+                    int middle = plane.across(slice.origin());
+                    int left = screenX(pane, middle - area.halfWidth()) - 1;
+                    int right = screenX(pane, middle + area.halfWidth() + 1) + 1;
+                    int top = screenY(pane, plane.down(slice.origin()) - area.up()) - 1;
+                    int bottom = screenY(pane, plane.down(slice.origin()) + area.down() + 1) + 1;
+                    return new ScreenRectangle(left, top, right - left, bottom - top);
+                });
+    }
+
+    /** What of the scan of now lies under {@code box}. */
+    private MapLabels.Hidden hidden(Pane pane, ScreenRectangle box) {
+        ScreenRectangle under = frame(pane).map(box::intersection).orElse(null);
+        if (under == null || scale().blocks() > 1) {
+            return MapLabels.Hidden.NOTHING;
+        }
+        ScanSlice slice = scan().orElseThrow();
+        MapPlane plane = pane.plane();
+        int step = slice.facing().getAxisDirection().getStep();
+        MapLabels.Hidden most = MapLabels.Hidden.NOTHING;
+        int first = (int) Math.floor(across(plane) + (under.left() - pane.middleX()) / perBlock());
+        int last = (int) Math.floor(across(plane) + (under.right() - pane.middleX()) / perBlock());
+        int top = (int) Math.floor(down(plane) + (under.top() - pane.middleY()) / perBlock());
+        int bottom = (int) Math.floor(down(plane) + (under.bottom() - pane.middleY()) / perBlock());
+        for (int across = first; across <= last; across++) {
+            for (int down = top; down <= bottom; down++) {
+                int ahead = step * (across - plane.across(slice.origin()));
+                int up = plane.down(slice.origin()) - down;
+                if (!slice.area().contains(ahead, up)) {
+                    continue;
+                }
+                switch (slice.cell(ahead, up)) {
+                    case Cell.Lava _, Cell.LavaNear _, Cell.Gas _, Cell.FindGlint _, Cell.Find _ -> {
+                        return MapLabels.Hidden.WARNING;
+                    }
+                    case Cell.Ore _ -> most = MapLabels.Hidden.ORE;
+                    case Cell.Air _, Cell.Rock _ -> {}
+                }
+            }
+        }
+        return most;
+    }
+
+    /** The labels the large view wrote last. */
+    // test-seam: the client test reads which distances are named at the zoom the map opens on
+    public Collection<String> labels() {
+        return written.values();
+    }
+
+    /** Whether a label of the large view lies on the block at ({@code pos}). */
+    // test-seam: the client test holds the labels off a find
+    public boolean isLabelled(BlockPos pos) {
+        Pane pane = panes().getFirst();
+        int left = screenX(pane, large.across(pos));
+        int top = screenY(pane, large.down(pos));
+        ScreenRectangle block = new ScreenRectangle(
+                left,
+                top,
+                Math.max(1, screenX(pane, large.across(pos) + 1) - left),
+                Math.max(1, screenY(pane, large.down(pos) + 1) - top));
+        return written.keySet().stream().anyMatch(block::overlaps);
     }
 
     /** How far the pod lies off what {@code plane} shows, or 0 when it is in it. */
@@ -746,28 +857,60 @@ public final class ExploredViewScreen extends Screen {
     }
 
     /**
-     * The outlines' distances, the largest outline's first: beside the outline, else a line lower or higher. One with
-     * no clear place is left out, and so is one that is written already.
+     * The outlines' distances, the nearest outline's first: beside the outline or at its ends, off the scan's frame
+     * where that is near. An outline that finds no place, or whose distance is written already, keeps the others off
+     * its side, where they would be read as its own.
      */
     private void distances(Pane pane, ExploredPicture picture, MapLabels labels) {
         if (scale().blocks() > 1) {
             // A tunnel is under a pixel wide: a label would name nothing that can be made out.
             return;
         }
-        Set<Integer> written = new HashSet<>();
+        Optional<ScreenRectangle> frame = frame(pane);
+        Set<Integer> named = new HashSet<>();
         for (Label label : picture.labels()) {
-            Component text = pane.plane().offset(label.fromCut());
-            int left = pane.left() + label.x() / guiScale() + 2 * CLEAR;
-            int top = pane.top() + label.y() / guiScale() - LETTERS / 2;
-            if (left > pane.left() + RULER_WIDTH && !written.contains(label.fromCut())) {
-                for (int shift : new int[] {0, LINE, -LINE}) {
-                    if (labels.place(text, left, top + shift)) {
-                        written.add(label.fromCut());
-                        break;
-                    }
-                }
+            Component text = pane.plane().offset(label.distance());
+            List<ScreenPosition> spots = spots(pane, label, labels.width(text), frame);
+            if (named.contains(label.distance()) || !labels.place(text, spots, frame)) {
+                labels.reserve(text, spots.getFirst());
+            } else {
+                named.add(label.distance());
             }
         }
+    }
+
+    /** Where a distance {@code width} wide may be written, the best first. */
+    private static List<ScreenPosition> spots(Pane pane, Label label, int width, Optional<ScreenRectangle> frame) {
+        int gui = guiScale();
+        int left = pane.left() + label.box().left() / gui;
+        int right = pane.left() + label.box().right() / gui;
+        int top = pane.top() + label.box().top() / gui;
+        int bottom = pane.top() + label.box().bottom() / gui;
+        int middle = (left + right - width) / 2;
+        int gap = 2 * CLEAR;
+        int row = pane.top() + label.y() / gui - LETTERS / 2;
+        List<ScreenPosition> spots = new ArrayList<>();
+        spots.add(new ScreenPosition(pane.left() + label.x() / gui + gap, row));
+        for (int shift : ROW_SHIFTS) {
+            int at = row + shift * LINE;
+            if (at >= top - LINE && at <= bottom) {
+                spots.add(new ScreenPosition(right + gap, at));
+                spots.add(new ScreenPosition(left - gap - width, at));
+                frame.filter(box -> box.right() - right <= NEAR_FRAME && box.right() > right)
+                        .ifPresent(box -> spots.add(new ScreenPosition(box.right() + gap, at)));
+                frame.filter(box -> left - box.left() <= NEAR_FRAME && box.left() < left)
+                        .ifPresent(box -> spots.add(new ScreenPosition(box.left() - gap - width, at)));
+            }
+        }
+        spots.add(new ScreenPosition(middle, bottom + gap));
+        spots.add(new ScreenPosition(middle, top - gap - LETTERS));
+        frame.filter(box -> box.bottom() - bottom <= NEAR_FRAME && box.bottom() > bottom)
+                .ifPresent(box -> spots.add(new ScreenPosition(middle, box.bottom() + gap)));
+        frame.filter(box -> top - box.top() <= NEAR_FRAME && box.top() < top)
+                .ifPresent(box -> spots.add(new ScreenPosition(middle, box.top() - gap - LETTERS)));
+        ScreenPosition first = spots.getFirst();
+        spots.removeIf(spot -> spot.x() <= pane.left() + RULER_WIDTH);
+        return spots.isEmpty() ? List.of(first) : spots;
     }
 
     /** Depths down the left edge, as the altimeter counts them. */

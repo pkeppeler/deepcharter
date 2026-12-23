@@ -10,7 +10,9 @@ import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
@@ -38,19 +40,15 @@ public final class ExploredPictureProbe {
 
     private static final int VARIANTS = 16;
 
-    /** Where the gold and the near shaft lie, ahead of the scan's middle. */
-    public static final int GOLD_AHEAD = 4;
-
-    public static final int NEAR_OFF = 3;
-    public static final int FAR_OFF = 5;
-
     private final ResourceKey<Level> level;
+    private final MapPlane plane;
     private final ExploredPicture picture;
     private int firstNumber;
 
     public ExploredPictureProbe(ResourceKey<Level> level, int view) {
         this.level = level;
-        this.picture = new ExploredPicture(MapPlane.values()[view - 1]);
+        this.plane = MapPlane.values()[view - 1];
+        this.picture = new ExploredPicture(plane);
     }
 
     /**
@@ -157,70 +155,89 @@ public final class ExploredPictureProbe {
         };
     }
 
-    /** What a view with the scan's frame in it shows. */
-    public record Framed(List<Integer> outlined, int orePixel, boolean scanUnchanged) {}
+    /** Open space, one block thick: columns and rows from the scan's middle, and blocks beside the scan's plane. */
+    public record Space(int ahead0, int ahead1, int up0, int up1, int off) {}
 
     /**
-     * Draws a tier 1 scan, with gold at {@link #GOLD_AHEAD}, over the memory of its own shaft and, with {@code shafts},
-     * of two more: one {@value #NEAR_OFF} blocks north of the scan's plane and over the gold, one {@value #FAR_OFF}.
+     * What a view with the scan's frame in it shows: the distances of its outlines, and for each scanned cell the pixel
+     * in its middle and whether it is plain rock.
      */
-    public Framed framed(BlockGetter ground, BlockPos origin, boolean shafts, boolean outlines, int step) {
-        int first = ClientExplored.readings();
-        short[] cells = new short[4096];
-        for (int y = 0; y < 16; y++) {
-            for (int across = -1; across <= 1; across++) {
-                cells[ExploredSection.index(origin.getX(), y, origin.getZ() + across)] = (short) first;
-                if (shafts) {
-                    cells[ExploredSection.index(origin.getX() + GOLD_AHEAD + across, y, origin.getZ() - NEAR_OFF)] =
-                            (short) first;
-                    cells[ExploredSection.index(origin.getX() - GOLD_AHEAD + across, y, origin.getZ() - FAR_OFF)] =
-                            (short) first;
-                }
+    public record Framed(List<Integer> outlined, List<Integer> middles, List<Boolean> rock) {}
+
+    /** The block {@code ahead}, {@code up} and {@code off} from {@code origin}, along this view and beside it. */
+    public BlockPos at(BlockPos origin, int ahead, int up, int off) {
+        return plane == MapPlane.WEST_EAST ? origin.offset(ahead, up, off) : origin.offset(off, up, ahead);
+    }
+
+    /**
+     * Draws a tier 2 scan of {@code ground} round {@code origin} over a map that remembers {@code spaces} alone, with
+     * the cut {@code cut} blocks off the scan's plane.
+     */
+    public Framed framed(BlockGetter ground, BlockPos origin, List<Space> spaces, int cut, boolean outlines, int step) {
+        // Another level in between empties the map.
+        ClientExplored.show(Level.NETHER);
+        short number = (short) ClientExplored.readings();
+        Map<Long, short[]> cubes = new HashMap<>();
+        for (Space space : spaces) {
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    at(origin, space.ahead0(), space.up0(), space.off()),
+                    at(origin, space.ahead1(), space.up1(), space.off()))) {
+                cubes.computeIfAbsent(SectionPos.asLong(pos), any -> new short[ExploredSection.BLOCKS])[
+                        ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())] = number;
             }
         }
         ClientExplored.receive(new ExploredCubesPayload(
                 level,
                 List.of(Reading.VISITED),
-                List.of(new ExploredCubesPayload.Cube(SectionPos.asLong(origin), ExploredProbe.packed(cells))),
+                cubes.entrySet().stream()
+                        .map(cube ->
+                                new ExploredCubesPayload.Cube(cube.getKey(), ExploredProbe.packed(cube.getValue())))
+                        .toList(),
                 false));
-        ScanSlice scan =
-                ScanSlice.scan(ground, origin, Direction.EAST, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
-        ExploredPicture.Scale scale = ExploredPicture.Scale.LADDER.get(step);
-        ExploredPicture fresh = new ExploredPicture(MapPlane.WEST_EAST);
+        Direction facing = plane == MapPlane.WEST_EAST ? Direction.EAST : Direction.SOUTH;
+        ScanSlice scan = ScanSlice.scan(ground, origin, facing, 2, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
+        ExploredPicture.Shot shot = new ExploredPicture.Shot(
+                false,
+                outlines,
+                plane.depth(origin) + cut,
+                plane.across(origin) + 0.5,
+                plane.down(origin) + 0.5,
+                ExploredPicture.Scale.LADDER.get(step),
+                WIDTH,
+                HEIGHT,
+                ScannerLook.current());
+        ExploredPicture fresh = new ExploredPicture(plane);
         try {
-            BlockPos gold = origin.east(GOLD_AHEAD);
-            fresh.show(
-                    new ExploredPicture.Shot(
-                            false,
-                            outlines,
-                            origin.getZ(),
-                            gold.getX() + 0.5,
-                            MapPlane.WEST_EAST.down(gold) + 0.5,
-                            scale,
-                            WIDTH,
-                            HEIGHT,
-                            ScannerLook.current()),
-                    Optional.of(scan));
-            boolean unchanged = true;
+            fresh.show(shot, Optional.of(scan));
+            List<Integer> middles = new ArrayList<>();
+            List<Boolean> rock = new ArrayList<>();
             for (int ahead = -scan.area().halfWidth(); ahead <= scan.area().halfWidth(); ahead++) {
                 for (int up = -scan.area().down(); up <= scan.area().up(); up++) {
-                    ScanSlice.Cell cell = scan.cell(ahead, up);
-                    BlockPos at = origin.offset(ahead, up, 0);
-                    unchanged &= fresh.at(at.getX(), MapPlane.WEST_EAST.down(at))
-                            .filter(seen -> seen.live() && seen.cell().equals(cell))
-                            .isPresent();
+                    BlockPos at = at(origin, ahead, up, 0);
+                    middles.add(fresh.pixel(
+                            middle(plane.across(at), shot.left(), shot.scale()),
+                            middle(plane.down(at), shot.top(), shot.scale())));
+                    rock.add(scan.cell(ahead, up) instanceof ScanSlice.Cell.Rock);
                 }
             }
             return new Framed(
                     fresh.labels().stream()
-                            .map(ExploredPicture.Label::fromCut)
+                            .map(ExploredPicture.Label::distance)
                             .sorted()
                             .toList(),
-                    fresh.pixel(WIDTH / 2, HEIGHT / 2),
-                    unchanged);
+                    middles,
+                    rock);
         } finally {
             fresh.release();
         }
+    }
+
+    /** The pixel in the middle of the block {@code block}, as the picture lays its grid from {@code edge}. */
+    private static int middle(int block, double edge, ExploredPicture.Scale scale) {
+        int first = Math.floorDiv((int) Math.floor(edge), scale.blocks()) * scale.blocks();
+        return (int) Math.round((first - edge) * scale.pixelsABlock())
+                + Math.floorDiv(block - first, scale.blocks()) * scale.pixels()
+                + scale.pixels() / 2;
     }
 
     public void close() {

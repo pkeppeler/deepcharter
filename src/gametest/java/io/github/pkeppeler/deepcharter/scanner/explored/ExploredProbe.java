@@ -32,6 +32,19 @@ public final class ExploredProbe {
         return holding(level, ExploredMap.MAX_BYTES);
     }
 
+    /** Puts {@code dug} in the map of {@code player}, who is in play, as space they have been in. */
+    public static void dug(ServerPlayer player, Iterable<BlockPos> dug) {
+        ExploredMap map = ExploredMaps.readable(player.level().getServer(), player.getUUID())
+                .orElseThrow();
+        for (BlockPos pos : dug) {
+            map.remember(
+                    player.level().dimension(),
+                    pos,
+                    Reading.VISITED,
+                    player.level().getGameTime());
+        }
+    }
+
     /** Reads the map saved at {@code file}. */
     public static ExploredProbe read(ServerLevel level, Path file) throws IOException {
         return new ExploredProbe(

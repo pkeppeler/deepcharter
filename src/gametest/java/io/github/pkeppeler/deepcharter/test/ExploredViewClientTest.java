@@ -11,12 +11,15 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Arrays;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -26,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 
 /**
  * Client GameTest for the explored map (#2264): what M opens with each map part, that Map memory shows what was
@@ -43,6 +47,8 @@ public class ExploredViewClientTest implements FabricClientGameTest {
 
     /** More blocks than half a cut is thick. */
     private static final int OFF_THE_CUT = 7;
+
+    private static final int[] FINDS_BESIDE = {1, 7};
 
     private static PodEntity pod(ServerPlayer player) {
         return TestEntities.vehicle(player, PodEntity.class);
@@ -249,6 +255,44 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTick();
     }
 
+    /**
+     * Puts a shaft 3 blocks beside the scan's plane in the player's map, under the ground {@code ahead} of the pod.
+     */
+    private static void digBeside(TestServerContext server, int ahead) {
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = pod(player);
+            Direction facing = pod.getDirection();
+            BlockPos middle = pod.blockPosition().relative(facing, ahead).relative(facing.getClockWise(), 3);
+            ExploredProbe.dug(
+                    player,
+                    BlockPos.betweenClosed(
+                            middle.relative(facing).below(8),
+                            middle.relative(facing, -1).below(1)));
+        });
+    }
+
+    private static void requireNamed(ClientGameTestContext context, ExploredViewScreen screen, String where) {
+        List<String> labels = context.computeOnClient(client -> List.copyOf(screen.labels()));
+        require(
+                labels.stream().anyMatch(label -> label.startsWith("3 M ")),
+                where + ", the shaft 3 blocks beside the scan should say how far it is: " + labels);
+    }
+
+    /** At the zoom the map opens on, and the next one out, the shaft beside the scan has its distance. */
+    private static void theShaftBesideTheScanIsNamed(ClientGameTestContext context, String where) {
+        ExploredViewScreen screen = open(context);
+        context.waitTicks(20);
+        context.runOnClient(client -> screen.enlarge(alongPod(client)));
+        context.waitTicks(2);
+        requireNamed(context, screen, where);
+        context.getInput().scroll(-1);
+        context.waitTicks(2);
+        requireNamed(context, screen, where + ", one step out");
+        context.takeScreenshot("explored-map-beside-" + where.replace(' ', '-'));
+        close(context);
+    }
+
     /** A tier 3 scanner names a find, and the map says what it is worth, as the plain view does. */
     private static void aFindSaysItsWorth(ClientGameTestContext context, TestServerContext server) {
         server.runOnServer(minecraftServer -> {
@@ -278,9 +322,32 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                 client -> client.player != null
                         && client.player.getVehicle() instanceof PodEntity pod
                         && pod.getType() == PodRegistry.PROSPECTOR);
+        // A shaft beside the scan, with a find on each side of it where its distance would be written.
+        for (int ahead : FINDS_BESIDE) {
+            ScannerHudTest.placeBesidePod(
+                    server, ahead, -4, FindBlocks.of(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
+        }
+        digBeside(server, 4);
+        List<BlockPos> finds = server.computeOnServer(minecraftServer -> {
+            PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+            return Arrays.stream(FINDS_BESIDE)
+                    .mapToObj(ahead -> pod.blockPosition().below(4).relative(pod.getDirection(), ahead))
+                    .toList();
+        });
         context.waitTicks(30);
         ExploredViewScreen screen = open(context);
         context.runOnClient(client -> screen.enlarge(alongPod(client)));
+        for (int step = 5; step <= 10; step++) {
+            int zoom = step;
+            context.runOnClient(client -> screen.zoomTo(zoom));
+            context.waitTicks(5);
+            requireNamed(context, screen, "at scale " + zoom);
+            require(
+                    context.computeOnClient(
+                            client -> finds.stream().noneMatch(screen::isLabelled) && !screen.isLabelled(find)),
+                    "a label lies on a find the scanner shows, at scale " + zoom);
+        }
+        context.takeScreenshot("explored-map-label-off-a-find");
         String name = read(context, screen, find);
         int[] middle = context.computeOnClient(client -> screen.middle());
         String worth = context.computeOnClient(client -> screen.worth(middle[0] + 0.5, middle[1] + 0.5)
@@ -337,9 +404,20 @@ public class ExploredViewClientTest implements FabricClientGameTest {
                         .relative(pod.getDirection(), ScannerHudTest.GOLD_AHEAD);
             });
             context.waitTicks(25);
+            // The pod stands in a hill for most of this: a survivor would be buried before the end.
+            server.runOnServer(minecraftServer ->
+                    minecraftServer.getPlayerList().getPlayers().getFirst().setGameMode(GameType.CREATIVE));
             withoutTheParts(context);
             mapMemory(context, server, gold);
             fromAbove(context, server);
+            digBeside(server, 4);
+            theShaftBesideTheScanIsNamed(context, "in the default window");
+            context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
+            context.runOnClient(client -> client.options.guiScale().set(2));
+            context.waitTicks(5);
+            theShaftBesideTheScanIsNamed(context, "at 320 wide");
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(5);
             aFindSaysItsWorth(context, server);
             aPopupWaitsForTheMapToClose(context);
 

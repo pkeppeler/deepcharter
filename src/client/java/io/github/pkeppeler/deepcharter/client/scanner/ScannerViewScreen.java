@@ -334,7 +334,7 @@ public final class ScannerViewScreen extends Screen {
     }
 
     /** A find kind's colony and outpost prices and its mass, as its item's tooltip writes them. */
-    private static Component worth(FindKind kind) {
+    static Component worth(FindKind kind) {
         return Component.translatable(
                 "screen.deepcharter.scanner_view.find_worth",
                 Money.format(OutpostRates.colonyFindPrice(kind)),

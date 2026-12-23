@@ -440,7 +440,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         List<String> lines = new ArrayList<>();
         lines.addAll(wrap(
                 Component.translatable(
-                        "screen.deepcharter.upgrade.about." + offer.track().id()),
+                        "screen.deepcharter.upgrade.about." + offer.track().id(),
+                        // Only the map's line names a key.
+                        Component.keybind(ScannerViewKeys.OPEN.getName())),
                 tierWidth));
         lines.addAll(wrap(offer.fittedLine(), tierWidth));
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));

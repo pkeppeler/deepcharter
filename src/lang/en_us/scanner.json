@@ -58,8 +58,8 @@
   "screen.deepcharter.explored.zoom_out": "ZOOM 1/%sX",
   "screen.deepcharter.explored.hint.side.1": "Drag pans · Scroll zooms · Click marks · %1$s pod",
   "screen.deepcharter.explored.hint.side.2": "Shift+scroll next slice · 1 2 3 views · %s/Esc close",
-  "screen.deepcharter.explored.hint.above.1": "Drag pans · Scroll zooms · Click marks · %1$s pod",
-  "screen.deepcharter.explored.hint.above.2": "L level/all · Up/Down level · 1 2 3 · %s/Esc close",
+  "screen.deepcharter.explored.hint.above.1": "Drag · Scroll · Click marks · %1$s pod · %2$s/Esc close",
+  "screen.deepcharter.explored.hint.above.2": "L level/all · Up/Down level · PgUp/Dn zone · 1 2 3",
   "screen.deepcharter.explored.hint.memory.1": "Drag pans · Scroll zooms · %1$s pod · %2$s/Esc close",
   "screen.deepcharter.explored.hint.memory.2": "Shows the way the pod faces. Close to turn her.",
   "screen.deepcharter.explored.hint.with_scan": "%s · Framed: scan now"

@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Framed;
+import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Space;
 import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import java.util.Arrays;
 import java.util.List;
@@ -30,9 +32,14 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
 
     private static final int NEAR = 5;
 
-    /** The scales, by their place on the ladder, of one pixel a block and of eight. */
-    private static final int ONE_PIXEL = 3;
+    /** The middle of the shaft beside the scan's plane, ahead of the pod. */
+    private static final int NEAR_SHAFT = 4;
 
+    /** Scales, by their place on the ladder: half a pixel a block, one, two and eight. */
+    private static final int HALF_PIXEL = 2;
+
+    private static final int ONE_PIXEL = 3;
+    private static final int TWO_PIXELS = 4;
     private static final int TEXTURED = 8;
 
     /** The most pieces one frame works out. */
@@ -77,44 +84,94 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
     }
 
     /**
-     * In the scan's frame every scanned cell stays, and a remembered shaft a few blocks beside the scan's plane
-     * shows as an outline: with Map memory one within the cut, with Map outlines one past it too. The pod's own
-     * shaft has none.
+     * In the scan's frame the memory never covers what the scan shows, and a remembered shaft beside the scan's
+     * plane is an outline: with Map memory one within the cut, with Map outlines one past it too. The pod's own
+     * shaft has none. Gold, and rock beside lava, lie behind a side of the near shaft, where the line would run over
+     * them.
      */
-    private static void aShaftBesideTheScanShows(ClientGameTestContext context) {
-        // In the middle of a chunk, with all the rows of the scan in one cube.
+    private static void aShaftBesideTheScanShows(ClientGameTestContext context, int view) {
         BlockPos origin = new BlockPos(8, -38, 8);
-        GridBlocks ground =
-                new GridBlocks().set(origin.east(ExploredPictureProbe.GOLD_AHEAD), Blocks.GOLD_ORE.defaultBlockState());
-        for (int down = -10; down <= 10; down++) {
-            ground.set(origin.above(down), Blocks.AIR.defaultBlockState());
+        ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, view));
+        GridBlocks ground = new GridBlocks()
+                .set(probe.at(origin, NEAR_SHAFT + 1, 0, 0), Blocks.GOLD_ORE.defaultBlockState())
+                .set(probe.at(origin, NEAR_SHAFT - 1, 1, 0), Blocks.GOLD_ORE.defaultBlockState())
+                .set(probe.at(origin, NEAR_SHAFT + 1, -6, 1), Blocks.LAVA.defaultBlockState());
+        for (int up = -10; up <= 5; up++) {
+            ground.set(probe.at(origin, 0, up, 0), Blocks.AIR.defaultBlockState());
         }
-        ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, 1));
+        Space own = new Space(0, 0, -10, 5, 0);
+        Space ownSide = new Space(0, 0, -10, 5, 1);
+        List<Space> alone = List.of(own, ownSide);
+        List<Space> three = List.of(
+                own,
+                ownSide,
+                new Space(NEAR_SHAFT - 1, NEAR_SHAFT + 1, -10, 5, -3),
+                new Space(-NEAR_SHAFT - 1, -NEAR_SHAFT + 1, -10, 5, -5));
         try {
-            for (int step : new int[] {ONE_PIXEL, NEAR, TEXTURED}) {
-                ExploredPictureProbe.Framed alone =
-                        context.computeOnClient(client -> probe.framed(ground, origin, false, true, step));
-                ExploredPictureProbe.Framed memory =
-                        context.computeOnClient(client -> probe.framed(ground, origin, true, false, step));
-                ExploredPictureProbe.Framed outlines =
-                        context.computeOnClient(client -> probe.framed(ground, origin, true, true, step));
-                require(alone.outlined().isEmpty(), "the pod's own shaft should have no outline: " + alone);
-                require(
-                        memory.outlined().equals(List.of(-ExploredPictureProbe.NEAR_OFF)),
-                        "Map memory should outline the shaft 3 blocks off alone: " + memory);
-                require(
-                        outlines.outlined()
-                                .equals(List.of(-ExploredPictureProbe.FAR_OFF, -ExploredPictureProbe.NEAR_OFF)),
-                        "Map outlines should outline the shaft 5 blocks off too: " + outlines);
-                require(
-                        memory.orePixel() == alone.orePixel() && outlines.orePixel() == alone.orePixel(),
-                        "a line covers the middle of the gold at scale " + step);
-                require(
-                        alone.scanUnchanged() && memory.scanUnchanged() && outlines.scanUnchanged(),
-                        "the map should read as the scan does in its frame");
+            for (int step : new int[] {HALF_PIXEL, ONE_PIXEL, TWO_PIXELS, NEAR, TEXTURED}) {
+                Framed without = framed(context, probe, ground, origin, alone, 0, true, step);
+                require(without.outlined().isEmpty(), "the pod's own shaft should have no outline: " + without);
+                expectOutlines(context, probe, ground, origin, three, 0, false, step, without, List.of(-3));
+                expectOutlines(context, probe, ground, origin, three, 0, true, step, without, List.of(-5, -3));
             }
         } finally {
             context.runOnClient(client -> probe.close());
+        }
+    }
+
+    /**
+     * With the cut moved off the scan's plane and the frame still in it, every distance is from the scan's plane: a
+     * tunnel within the cut and one past it, each going out of the frame.
+     */
+    private static void distancesAreFromTheScansPlane(ClientGameTestContext context) {
+        BlockPos origin = new BlockPos(8, -38, 8);
+        ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, 1));
+        GridBlocks ground = new GridBlocks();
+        List<Space> tunnels = List.of(new Space(5, 40, -4, -2, 8), new Space(5, 40, 0, 2, 10));
+        try {
+            Framed without = framed(context, probe, ground, origin, List.of(), 4, true, NEAR);
+            expectOutlines(context, probe, ground, origin, tunnels, 4, true, NEAR, without, List.of(8, 10));
+            expectOutlines(context, probe, ground, origin, tunnels, 4, false, NEAR, without, List.of(8));
+        } finally {
+            context.runOnClient(client -> probe.close());
+        }
+    }
+
+    private static Framed framed(
+            ClientGameTestContext context,
+            ExploredPictureProbe probe,
+            GridBlocks ground,
+            BlockPos origin,
+            List<Space> spaces,
+            int cut,
+            boolean outlines,
+            int step) {
+        return context.computeOnClient(client -> probe.framed(ground, origin, spaces, cut, outlines, step));
+    }
+
+    /** Holds the outlines to {@code expected}, and what the scan shows to the drawing {@code without} the memory. */
+    private static void expectOutlines(
+            ClientGameTestContext context,
+            ExploredPictureProbe probe,
+            GridBlocks ground,
+            BlockPos origin,
+            List<Space> spaces,
+            int cut,
+            boolean outlines,
+            int step,
+            Framed without,
+            List<Integer> expected) {
+        Framed with = framed(context, probe, ground, origin, spaces, cut, outlines, step);
+        require(
+                with.outlined().equals(expected),
+                "at scale %d, Map outlines %s, the outlines should be %s, they are %s"
+                        .formatted(step, outlines, expected, with.outlined()));
+        for (int i = 0; i < with.middles().size(); i++) {
+            // Up to 2 pixels a block a line covers the cell it is on, so there it may lie on plain rock alone.
+            boolean mayCover = step <= TWO_PIXELS && with.rock().get(i);
+            require(
+                    mayCover || with.middles().get(i).equals(without.middles().get(i)),
+                    "at scale %d the memory covers the middle of the scan's cell %d".formatted(step, i));
         }
     }
 
@@ -123,7 +180,9 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(20);
-            aShaftBesideTheScanShows(context);
+            aShaftBesideTheScanShows(context, 1);
+            aShaftBesideTheScanShows(context, 2);
+            distancesAreFromTheScansPlane(context);
             ExploredPictureProbe side = context.computeOnClient(client -> new ExploredPictureProbe(Level.OVERWORLD, 1));
             try {
                 timed(context, "taking in the whole map", () -> {
