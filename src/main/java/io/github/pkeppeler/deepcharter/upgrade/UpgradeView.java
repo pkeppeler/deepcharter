@@ -14,20 +14,31 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param pod        the player's charter's pod parked at the terminal, or empty
  * @param foreignPod true when no pod of the charter is parked but one of another charter (or of nobody) is
- * @param fuses      the ids of the buildings still shut, whose fuses the terminal sells ({@code colony/FuseSale})
+ * @param fuses      one row for each building still shut ({@code colony/FuseSale})
  */
-public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<String> fuses) implements TerminalFeature {
+public record UpgradeView(Optional<Pod> pod, boolean foreignPod, List<Fuse> fuses) implements TerminalFeature {
     public static final StreamCodec<ByteBuf, UpgradeView> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.optional(Pod.STREAM_CODEC),
             UpgradeView::pod,
             ByteBufCodecs.BOOL,
             UpgradeView::foreignPod,
-            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()),
+            Fuse.STREAM_CODEC.apply(ByteBufCodecs.list()),
             UpgradeView::fuses,
             UpgradeView::new);
 
     public UpgradeView {
         fuses = List.copyOf(fuses);
+    }
+
+    /**
+     * A shut building's fuse.
+     *
+     * @param building the building's id
+     * @param forSale  whether the terminal sells it to the player's charter yet
+     */
+    public record Fuse(String building, boolean forSale) {
+        public static final StreamCodec<ByteBuf, Fuse> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Fuse::building, ByteBufCodecs.BOOL, Fuse::forSale, Fuse::new);
     }
 
     /**
