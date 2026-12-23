@@ -318,7 +318,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         role != Role.DIRECTOR
                                 || widgets.stream()
                                         .anyMatch(widget ->
-                                                widget.getMessage().getString().startsWith("SHARE OUTPOSTS")),
+                                                widget.getMessage().getString().startsWith("OUTPOSTS:")),
                         "a Director at the road head keeps the outposts toggle");
                 for (AbstractWidget widget : widgets) {
                     require(
@@ -354,7 +354,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         role != Role.DIRECTOR
                                 || screen.detailLine()
                                         .map(Component::getString)
-                                        .filter("APPROVAL OFF SIGNS %d ON.".formatted(applicants.size())::equals)
+                                        .filter("APPROVAL OFF ADMITS %d.".formatted(applicants.size())::equals)
                                         .isPresent(),
                         "a Director at the road head is told what turning approval off does, got "
                                 + screen.detailLine());
