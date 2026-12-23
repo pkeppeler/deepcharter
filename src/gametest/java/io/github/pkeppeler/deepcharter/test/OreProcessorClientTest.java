@@ -335,6 +335,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             && String.join(" ", shut.drawnMoreOrders()).equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
                     client -> "more orders " + shut.drawnMoreOrders());
             context.takeScreenshot("processor-office-shut");
+            theShutOfficeLineStaysOnAFullHdScreen(context, shut);
             context.setScreen(() -> null);
 
             // #188 and #2207: with the Personnel Office awake, the repeatable Morale Initiative is offered beside the
@@ -667,6 +668,34 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return server.overworld()
                 .getEntitiesOfClass(PodEntity.class, player.getBoundingBox().inflate(8))
                 .getFirst();
+    }
+
+    /**
+     * #2207: at 1920 x 1080 and GUI scale 4 (480 x 270) the prices would sit over the line about the shut office, so
+     * they fold behind their button and the line stays.
+     */
+    private static void theShutOfficeLineStaysOnAFullHdScreen(
+            ClientGameTestContext context, OreProcessorScreen screen) {
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            context.getInput().resizeWindow(1920, 1080);
+            context.runOnClient(client -> client.options.guiScale().set(4));
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            // Frames at the new size, so that what is read was not drawn at the old one.
+            context.waitTicks(10);
+            require(context.computeOnClient(client -> screen.width) == 480, "the window should be 480 wide");
+            require(
+                    context.computeOnClient(client -> String.join(" ", screen.drawnMoreOrders()))
+                            .equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
+                    "the line about the shut office is drawn at 480 x 270, got "
+                            + context.computeOnClient(client -> screen.drawnMoreOrders()));
+            require(context.computeOnClient(client -> screen.layoutFits()), "the sheet does not fit at 480 x 270");
+            context.takeScreenshot("processor-office-shut-480x270");
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(5);
+        }
     }
 
     private static String hud(ClientGameTestContext context) {

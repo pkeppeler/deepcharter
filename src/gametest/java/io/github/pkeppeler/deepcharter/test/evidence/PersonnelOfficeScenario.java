@@ -41,6 +41,7 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 40;
     private static final int CHARTERS = 12;
     private static final int WAKE_FRAMES = 20;
+    private static final int LINE_TICKS = 5;
     private static final int TYPING_TICKS = 120;
     /** Offsets from the colony's centre: the doorway and the board, as tools/colony/town.py places them. */
     private static final Vec3 DOOR = new Vec3(16.5, 1, 14.5);
@@ -87,7 +88,7 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             tell(
                     singleplayer,
                     player -> player.sendOverlayMessage(Buildings.doorLine(player, Building.PERSONNEL_OFFICE)));
-            context.waitTicks(SETTLE_TICKS); // tick-wait: the line is on the action bar
+            context.waitTicks(LINE_TICKS); // tick-wait: the line is on the action bar, which it leaves after 60
             still(context, "shut-line");
 
             tell(singleplayer, player -> {
@@ -119,6 +120,11 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             openTerminal(context, processor, OreProcessorScreen.class);
             still(context, "processor-before-wake");
             context.setScreen(() -> null);
+            atSize(context, 1920, 1080, 4, () -> {
+                openTerminal(context, processor, OreProcessorScreen.class);
+                context.takeScreenshot("processor-before-wake-1920x1080");
+                context.setScreen(() -> null);
+            });
             atSmallest(context, () -> {
                 openTerminal(context, processor, OreProcessorScreen.class);
                 context.takeScreenshot("processor-before-wake-320-wide");
@@ -187,12 +193,17 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
         }
     }
 
-    /** Runs {@code shots} in the smallest window the game supports, 320 x 240 at GUI scale 2, and restores it. */
+    /** Runs {@code shots} in the smallest window the game supports, 320 x 240 at GUI scale 2. */
     private static void atSmallest(ClientGameTestContext context, Runnable shots) {
+        atSize(context, 640, 480, 2, shots);
+    }
+
+    /** Runs {@code shots} in a window of the given size and GUI scale, and restores the default one. */
+    private static void atSize(ClientGameTestContext context, int width, int height, int guiScale, Runnable shots) {
         int scale = context.computeOnClient(client -> client.options.guiScale().get());
         try {
-            context.getInput().resizeWindow(640, 480);
-            context.runOnClient(client -> client.options.guiScale().set(2));
+            context.getInput().resizeWindow(width, height);
+            context.runOnClient(client -> client.options.guiScale().set(guiScale));
             shots.run();
         } finally {
             context.getInput().resizeWindow(854, 480);

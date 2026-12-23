@@ -52,7 +52,7 @@
   "screen.deepcharter.processor.more_orders": "MORE ORDERS: PERSONNEL OFFICE SHUT",
   "screen.deepcharter.processor.order": "%s/%s %s  PAYS $%s",
   "screen.deepcharter.processor.order_done": "DONE",
-  "screen.deepcharter.processor.order_repeat_tip": "Pays a quarter more than selling the ore. It can be filled again and again.",
+  "screen.deepcharter.processor.order_repeat_tip": "Pays more than selling the ore. It can be filled again and again.",
   "screen.deepcharter.processor.order_rounds": "%s  x%s",
   "screen.deepcharter.processor.orders": "WORK ORDERS",
   "screen.deepcharter.processor.orders_page": "ORDERS  %s/%s",

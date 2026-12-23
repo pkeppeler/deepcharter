@@ -358,7 +358,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         int leftNeed = leftLabelsWidth();
         int inlineLeft = contentWidth(MARGIN) - 2 * GAP - Math.max(widestPrice(), heading);
         leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, inlineLeft));
-        pricesInline = inlineLeft >= leftNeed && headingRowBottom(pricesBottom() + GAP) <= priceRoomBottom();
+        // The line about the shut office goes under the heading, so the prices keep its room too or fold away.
+        pricesInline = inlineLeft >= leftNeed
+                && headingRowBottom(pricesBottom() + GAP) + moreOrdersHeight() <= priceRoomBottom();
         if (!pricesInline) {
             leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, contentWidth(MARGIN) - 2 * GAP - heading));
         }
@@ -825,20 +827,22 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 .getString();
     }
 
-    /**
-     * The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said, or
-     * does not fit above the bottom row.
-     */
+    /** The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said. */
     private List<String> moreOrdersLines() {
         if (orders().filter(WorkOrdersView::officeShut).isEmpty()) {
             return List.of();
         }
-        List<String> lines = CrtText.wrap(
+        return CrtText.wrap(
                 font,
                 Component.translatable("screen.deepcharter.processor.more_orders")
                         .getString(),
                 showingOrders() ? contentWidth(MARGIN) : contentRight(MARGIN) - rightColumn());
-        return moreOrdersTop() + lines.size() * font.lineHeight <= priceRoomBottom() ? lines : List.of();
+    }
+
+    /** What the line about the shut office takes under the main sheet's heading, with the gap over it. */
+    private int moreOrdersHeight() {
+        int lines = moreOrdersLines().size();
+        return lines == 0 ? 0 : ORDER_GAP + lines * font.lineHeight;
     }
 
     /** Where {@link #moreOrdersLines} go: under the order sheet's rows, or under the heading in the right column. */
@@ -852,7 +856,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         int x = showingOrders() ? contentLeft(MARGIN) : rightColumn();
         int y = moreOrdersTop();
         for (String line : moreOrdersLines()) {
-            CrtDraw.glowText(graphics, font, line, x, y, PanelLook.dimText(tuning.dimColor()));
+            CrtDraw.glowText(graphics, font, line, x, y, tuning.phosphorColor());
             drawnMoreOrders.add(line);
             y += font.lineHeight;
         }
