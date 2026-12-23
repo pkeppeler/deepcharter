@@ -66,8 +66,8 @@ public final class ItemSources {
 
     /**
      * Every obtainable item each place yields, each with its places, the salvage crate first and then in table order.
-     * Call on the server thread: it reads the server's resources, the block and creature registries' loot tables and the
-     * item tags {@link ObtainableItems} checks, which {@code /reload} rebinds there.
+     * Call on the server thread: it reads the server's resources, the block and creature registries' loot tables and
+     * the item tags {@link ObtainableItems} checks, which {@code /reload} rebinds there.
      */
     public static Map<Item, List<Place>> of(MinecraftServer server) {
         return of(read(server.getResourceManager()));
