@@ -36,8 +36,8 @@ import org.jspecify.annotations.Nullable;
  * (a damageable item), like iron nuggets smelted from iron tools and armour. Otherwise nuggets would not count as made solely from
  * ingots, and an anvil would come to hundreds of pickaxes.
  * <li>It is made as many times as the need takes, rounding up; what that makes beyond the need feeds later needs.
- * <li>A cell that takes several items (a tag) takes the one the player has most of, or with none held, the first that a known recipe
- * can make, or else the first.
+ * <li>A cell that takes several items (a tag) takes the one the player has most of, or with none held, the first of the nearest
+ * ({@link RecipeUnlocks#nearest}) that a known recipe can make, or else the first of the nearest.
  * <li>Once the tree has {@link #NODE_BUDGET} nodes, nothing more is broken down: an item a known recipe would make
  * still takes from the leftovers and the stock, and the rest is cut, listed as it is and marked. A dense tangle of
  * recipes would otherwise unfold into a node for every path down, exponential in the items, and the tree is built on
