@@ -137,7 +137,7 @@ public final class FuseFinds extends SavedData {
         });
     }
 
-    /** {@code finder} has dug rock at height {@code y} of {@code level}, by drill or by hand. */
+    /** {@code finder} has dug rock at height {@code y} of {@code level} by hand. */
     // test-seam: FuseFindsTest gives a building a place of its own
     public static void dug(ServerPlayer finder, Level level, int y, Function<Building, Optional<Where>> places) {
         Zones.of(level, y).ifPresent(zone -> turnUp(finder, new Where.Dig(zone.layer(), zone.index()), places));

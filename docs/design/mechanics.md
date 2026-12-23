@@ -1874,7 +1874,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 ## Renewable salvage (#470, A)
 
-Since #2206 the press and the fuse are the Brickworks' services, off until its fuse is in ([ADR 0215](../adr/0215-the-brickworks-fuse-is-uncovered-by-the-drill-in-the-deep-claim.md)).
+Since #2206 pressing crates and fusing spoil into brick are the Brickworks' services, off until it has power ([ADR 0215](../adr/0215-the-brickworks-fuse-is-uncovered-by-the-drill-in-the-deep-claim.md)).
 
 **Problem.** Neither crates nor stalks regrow ([ADR 0047](../adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)). The yard holds about 6 times what the colony's repairs take, but a long multiplayer world breaks every crate in the end, and then it has no scrap iron, scrap copper, redstone or cloth, and wood only from the few stalks of the craters and of layer 1. Iron is not only the repairs: a tow cable takes 6, a reserve tank 10 with its bucket, and the vanilla tools take it too.
 

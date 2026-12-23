@@ -39,19 +39,13 @@ public final class LavaHazard {
     /** How far past the pod's box a lava block still counts as touching it. */
     public static final double TOUCH_REACH = 0.01;
 
-    /**
-     * The read mark of the one-time line that points a rider at the handbook's lava pages the first time their hull
-     * burns (#1667).
-     */
+    /** The read mark of the one-time warning on the first burn (#1667). */
     public static final Identifier FIRST_BURN_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_lava_burn");
 
     /* A rider who has had the warning and not yet the line about brick. */
     private static final Identifier BRICK_OWED_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lava_brick_owed");
-
-    private static final Identifier BRICK_TOLD_MARK =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lava_brick_told");
 
     private LavaHazard() {}
 
@@ -122,12 +116,10 @@ public final class LavaHazard {
 
     /** The second message, by how far the crew is with the Brickworks (#2206). */
     private static void explainBrick(ServerPlayer player, PodEntity pod) {
-        if (!ReadMarks.isReadable(player)
-                || !ReadMarks.isRead(player, BRICK_OWED_MARK)
-                || ReadMarks.isRead(player, BRICK_TOLD_MARK)) {
+        if (!ReadMarks.isReadable(player) || !ReadMarks.isRead(player, BRICK_OWED_MARK)) {
             return;
         }
-        ReadMarks.mark(player, BRICK_TOLD_MARK);
+        ReadMarks.unmark(player, BRICK_OWED_MARK);
         if (PodCoolant.tier(pod) > 0) {
             player.sendSystemMessage(Component.translatable("deepcharter.layer.lava_brick.coolant"));
         }

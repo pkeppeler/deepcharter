@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -141,7 +140,8 @@ public final class FuseBox {
         Direction side = facing;
         do {
             // The row over the one just cut: at the pilot's eye once the pod has settled.
-            for (BlockPos pos : wall(foot, row + 1, side)) {
+            BlockPos[] face = foot.faceAhead(side);
+            for (BlockPos pos : BlockPos.betweenClosed(face[0].atY(row + 1), face[1].atY(row + 1))) {
                 if (blocks.canChange(pos) && blocks.getBlockState(pos).is(SlagBrick.WASTE_ROCK)) {
                     level.setBlockAndUpdate(pos, BLOCK.defaultBlockState().setValue(BUILDING, building));
                     level.playSound(null, pos, DeepSound.FUSE_FIND.event(), SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -155,20 +155,6 @@ public final class FuseBox {
             }
             side = side.getClockWise();
         } while (side != facing);
-    }
-
-    /** The cells just outside the footprint on {@code side}, in the row {@code row}. */
-    private static List<BlockPos> wall(PodFootprint foot, int row, Direction side) {
-        boolean alongX = side.getAxis() == Direction.Axis.X;
-        boolean positive = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
-        int along = alongX ? foot.lowX() : foot.lowZ();
-        int front = positive ? along + foot.width() : along - 1;
-        int lateral = alongX ? foot.lowZ() : foot.lowX();
-        List<BlockPos> cells = new ArrayList<>();
-        for (int across = lateral; across < lateral + foot.width(); across++) {
-            cells.add(alongX ? new BlockPos(front, row, across) : new BlockPos(across, row, front));
-        }
-        return cells;
     }
 
     /*
@@ -200,9 +186,7 @@ public final class FuseBox {
             return;
         }
         Building building = level.getBlockState(pos).getValue(BUILDING);
-        if (!FuseFinds.isDue(level.getServer(), building)) {
-            player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
-        } else if (!FuseFinds.collect(player, building)) {
+        if (!handOver(player, building)) {
             tellNoSlot(player, building);
         }
     }
@@ -215,14 +199,23 @@ public final class FuseBox {
         if (!mayFind(player)) {
             return;
         }
-        Building building = level.getBlockState(pos).getValue(BUILDING);
-        if (!FuseFinds.isDue(level.getServer(), building)) {
-            player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
-        } else if (!FuseFinds.collect(player, building)) {
+        if (!handOver(player, level.getBlockState(pos).getValue(BUILDING))) {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.no_room"));
             return;
         }
         level.setBlockAndUpdate(pos, rockBy(level, pos));
+    }
+
+    /*
+     * Gives the box's fuse to the player, or says that the box is empty. False when a fuse is there and the pack has
+     * no room for it.
+     */
+    private static boolean handOver(ServerPlayer player, Building building) {
+        if (!FuseFinds.isDue(player.level().getServer(), building)) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.fuse_box.empty"));
+            return true;
+        }
+        return FuseFinds.collect(player, building);
     }
 
     /** The rock under or over {@code pos}, the layer's own, or stone where neither is rock. */
