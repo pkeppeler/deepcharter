@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.records.RecordsScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
@@ -40,6 +42,7 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
+            EvidencePins.handsHidden = true;
             ColonySite.Placed colony = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setPermanentlyInvulnerable(true);
@@ -60,8 +63,9 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             Vec3 door = centre.add(DOOR);
             BlockPos board = colony.center().offset(BOARD);
 
-            look(context, singleplayer, door.add(-2, 0, -7), door.add(0, 1, 0));
+            look(context, singleplayer, door.add(-1, 0, -5), door.add(0, 1.2, 0));
             context.waitTicks(LIGHTING_TICKS); // tick-wait: the town lights lamp by lamp
+            clearOverlays(context);
             still(context, "office-shut");
 
             singleplayer.getServer().runOnServer(server -> {
@@ -70,9 +74,11 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
                 }
             });
             context.waitTicks(LIGHTING_TICKS); // tick-wait: its lamps come on
+            clearOverlays(context);
             still(context, "office-awake");
 
             look(context, singleplayer, door.add(0, 0, 0.8), Vec3.atCenterOf(board.above()));
+            clearOverlays(context);
             still(context, "board-in-the-office");
 
             open(context, board);
@@ -96,7 +102,18 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             open(context, board);
             still(context, "board-twelve-charters");
             context.setScreen(() -> null);
+        } finally {
+            EvidencePins.reset();
         }
+    }
+
+    /** The radio and the popups off the view. */
+    private static void clearOverlays(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            client.gui.toastManager().clear();
+            TransmissionOverlay.reset();
+        });
+        context.waitTicks(2); // tick-wait: the next frames are drawn without them
     }
 
     private void open(ClientGameTestContext context, BlockPos board) {
