@@ -3,19 +3,24 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe;
+import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for the explored map with a full campaign's worth of ground (#2264): what a drawing works out follows
  * what has changed, not the size of the map. The milliseconds are logged, for the PR; the test holds the work alone.
+ * Also what shows in the scan's frame beside its plane.
  */
 public class ExploredPictureClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("ExploredPictureClientTest");
@@ -24,6 +29,11 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
     private static final int OUT_OF_REACH = 4;
 
     private static final int NEAR = 5;
+
+    /** The scales, by their place on the ladder, of one pixel a block and of eight. */
+    private static final int ONE_PIXEL = 3;
+
+    private static final int TEXTURED = 8;
 
     /** The most pieces one frame works out. */
     private static final int MOST_PIECES = 192;
@@ -66,11 +76,54 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
                         .formatted(what, drawings, pieces, Arrays.toString(cost)));
     }
 
+    /**
+     * In the scan's frame every scanned cell stays, and a remembered shaft a few blocks beside the scan's plane
+     * shows as an outline: with Map memory one within the cut, with Map outlines one past it too. The pod's own
+     * shaft has none.
+     */
+    private static void aShaftBesideTheScanShows(ClientGameTestContext context) {
+        // In the middle of a chunk, with all the rows of the scan in one cube.
+        BlockPos origin = new BlockPos(8, -38, 8);
+        GridBlocks ground =
+                new GridBlocks().set(origin.east(ExploredPictureProbe.GOLD_AHEAD), Blocks.GOLD_ORE.defaultBlockState());
+        for (int down = -10; down <= 10; down++) {
+            ground.set(origin.above(down), Blocks.AIR.defaultBlockState());
+        }
+        ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, 1));
+        try {
+            for (int step : new int[] {ONE_PIXEL, NEAR, TEXTURED}) {
+                ExploredPictureProbe.Framed alone =
+                        context.computeOnClient(client -> probe.framed(ground, origin, false, true, step));
+                ExploredPictureProbe.Framed memory =
+                        context.computeOnClient(client -> probe.framed(ground, origin, true, false, step));
+                ExploredPictureProbe.Framed outlines =
+                        context.computeOnClient(client -> probe.framed(ground, origin, true, true, step));
+                require(alone.outlined().isEmpty(), "the pod's own shaft should have no outline: " + alone);
+                require(
+                        memory.outlined().equals(List.of(-ExploredPictureProbe.NEAR_OFF)),
+                        "Map memory should outline the shaft 3 blocks off alone: " + memory);
+                require(
+                        outlines.outlined()
+                                .equals(List.of(-ExploredPictureProbe.FAR_OFF, -ExploredPictureProbe.NEAR_OFF)),
+                        "Map outlines should outline the shaft 5 blocks off too: " + outlines);
+                require(
+                        memory.orePixel() == alone.orePixel() && outlines.orePixel() == alone.orePixel(),
+                        "a line covers the middle of the gold at scale " + step);
+                require(
+                        alone.scanUnchanged() && memory.scanUnchanged() && outlines.scanUnchanged(),
+                        "the map should read as the scan does in its frame");
+            }
+        } finally {
+            context.runOnClient(client -> probe.close());
+        }
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(20);
+            aShaftBesideTheScanShows(context);
             ExploredPictureProbe side = context.computeOnClient(client -> new ExploredPictureProbe(Level.OVERWORLD, 1));
             try {
                 timed(context, "taking in the whole map", () -> {

@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -245,6 +246,14 @@ final class ExploredPicture {
     void forget() {
         tiles.clear();
         stale = true;
+    }
+
+    /** The colour drawn at a pixel. */
+    // test-seam: the test of the scan's frame reads that no ore is covered
+    int pixel(int x, int y) {
+        return Objects.requireNonNull(texture, "a picture that was shown")
+                .getPixels()
+                .getPixel(x, y);
     }
 
     double lastMillis() {
@@ -550,6 +559,9 @@ final class ExploredPicture {
         /** The place in the scan of the cell drawn, from 1, or 0 where only the memory is. */
         private final int[] scanned;
 
+        /** Whether {@link #outline} is of open space within the cut that the scan's own plane does not show. */
+        private final boolean[] beside;
+
         private int lastNumber;
         private int lastY;
         private int[] lastDrawn = new int[0];
@@ -572,6 +584,7 @@ final class ExploredPicture {
             this.depth = new short[rank.length];
             this.outline = new byte[rank.length];
             this.scanned = new int[live.isPresent() ? rank.length : 0];
+            this.beside = new boolean[scanned.length];
         }
 
         void draw(int[] image) {
@@ -634,7 +647,10 @@ final class ExploredPicture {
             return pieces;
         }
 
-        /** Lays the scan over what is remembered: under a pixel a block, the cell that comes first in a cut. */
+        /**
+         * Lays the scan over what is remembered: under a pixel a block, the cell that comes first in a cut. Remembered
+         * open space beside the scan's plane becomes an outline, with its distance from that plane.
+         */
         private void scan(ScanSlice scan) {
             ScanArea area = scan.area();
             for (int up = area.up(); up >= -area.down(); up--) {
@@ -653,6 +669,11 @@ final class ExploredPicture {
                         case Cell.Ore _, Cell.Lava _, Cell.Gas _, Cell.FindGlint _, Cell.Find _ ->
                             blocks > 1 ? ROCK : ORE;
                     };
+                    int off = depth[at] - plane.depth(scan.origin());
+                    if (scanned[at] == 0 && rank[at] == SPACE && off != 0) {
+                        outline[at] = (byte) off;
+                        beside[at] = true;
+                    }
                     if (scanned[at] == 0 || order > rank[at]) {
                         rank[at] = (byte) order;
                         scanned[at] = 1 + (area.up() - up) * area.columns() + ahead + area.halfWidth();
@@ -756,7 +777,7 @@ final class ExploredPicture {
         }
 
         private void stamp(int[] image, int at) {
-            int[] drawn = live.isPresent() && scanned[at] != 0 ? drawnNow(live.get(), scanned[at] - 1) : remembered(at);
+            int[] drawn = isScanned(at) ? drawnNow(live.get(), scanned[at] - 1) : remembered(at);
             int x0 = pixelX(at);
             int y0 = pixelY(at);
             int from = Math.max(0, -x0);
@@ -766,14 +787,22 @@ final class ExploredPicture {
             }
         }
 
-        /** Whether the outline of {@code at} shows: not under the cut's own open space or ore. */
+        private boolean isScanned(int at) {
+            return live.isPresent() && scanned[at] != 0;
+        }
+
+        /** Whether the outline of {@code at} shows: not under the cut's own open space, nor under the scan's. */
         private boolean outlined(int at) {
-            return outline[at] != 0 && rank[at] < SPACE && (live.isEmpty() || scanned[at] == 0);
+            return outline[at] != 0 && rank[at] < SPACE;
         }
 
         /** Whether the space outlined at {@code at} goes on at its neighbour ({@code dx}, {@code dy}). */
         private boolean goesOn(int at, int dx, int dy) {
             int other = beside(at, dx, dy);
+            // Out of the frame, or into what the scan shows open, the space itself is drawn.
+            if (other >= 0 && isScanned(at) && beside[at] && rank[other] == SPACE) {
+                return true;
+            }
             return other < 0 || (outline[other] != 0 && Math.abs(outline[other] - outline[at]) <= OUTLINE_STEP);
         }
 
@@ -880,7 +909,12 @@ final class ExploredPicture {
             int far = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
             int alpha = rank[at] == ROCK ? Math.max(far, 210) : far;
             int colour = shot.look().rulerLabelColor();
-            fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
+            if (!isScanned(at)) {
+                fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
+            } else if (rank[at] == ORE && size <= 2 * line) {
+                // A line would cover the ore the scan shows.
+                return;
+            }
             for (int[] side : SIDES) {
                 if (!goesOn(at, side[0], side[1])) {
                     fill(

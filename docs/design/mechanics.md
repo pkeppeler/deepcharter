@@ -2111,7 +2111,7 @@ Exploring is recorded from the start, whatever is fitted, so each part shows wha
 
 **Tunnels on top (user decision, 2026-12-23).** In a cut, open space is drawn over ore, and ore over rock. A few specks of ore go where a tunnel runs in front of them, and moving the cut brings them back.
 
-**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `SCAN NOW`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. A view the scan does not lie in shows the line where it crosses. Inside the frame only the scan's own plane shows, one block thick, so a tunnel beside that plane is hidden there until the pod moves on.
+**Now against remembered (A).** The scan of now is drawn over the map at full brightness, in a thin frame named `SCAN NOW`, just as the cockpit shows it, a Tally's echo included. What is only remembered is darker. A view the scan does not lie in shows the line where it crosses. Inside the frame every scanned cell stays as it is. Open space the player remembers beside the scan's plane, within the cut, is an edge line over the scan's rock with its distance (`3 M NORTH`). It comes with Map memory and never covers an ore. Space past the cut shows there with Map outlines.
 
 **A pod that is elsewhere (A).** When the pod is not in the level or cut shown, its mark is hollow and dim and says how far off it is: `POD 48 M UP`, `POD 24 M SOUTH`. Outlines are named the same way, by compass.
 

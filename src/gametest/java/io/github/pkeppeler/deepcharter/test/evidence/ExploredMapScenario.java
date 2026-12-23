@@ -249,6 +249,9 @@ public class ExploredMapScenario extends EvidenceScenario {
                             Leg.head(X - WEST, ground, Z),
                             new Leg(X - WEST, -83, Z, 2),
                             new Leg(X - WEST, -140, Z, 2),
+                            // One beside the first, its near wall 3 blocks north of the first one's middle.
+                            Leg.head(X + 7, -100, Z - 4),
+                            new Leg(X + 7, -128, Z - 4, 2),
                             Leg.head(X, -110, Z)));
             context.waitTicks(20);
             pictures(context, cave, lava);
@@ -441,6 +444,7 @@ public class ExploredMapScenario extends EvidenceScenario {
             screen.moveTo(middle);
             screen.zoomTo(0);
         });
+        shot(context, "15-a-shaft-beside-the-scan", 5, screen -> screen.zoomTo(8));
         context.getInput().resizeWindow(640, 480);
         shot(context, "12-small-window", 5, screen -> screen.zoomTo(4));
         context.getInput().resizeWindow(854, 480);

@@ -1,18 +1,25 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
+import io.github.pkeppeler.deepcharter.scanner.explored.ExploredSection;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading.Kind;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.IntFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
@@ -30,6 +37,12 @@ public final class ExploredPictureProbe {
     public static final int DEEP = 15;
 
     private static final int VARIANTS = 16;
+
+    /** Where the gold and the near shaft lie, ahead of the scan's middle. */
+    public static final int GOLD_AHEAD = 4;
+
+    public static final int NEAR_OFF = 3;
+    public static final int FAR_OFF = 5;
 
     private final ResourceKey<Level> level;
     private final ExploredPicture picture;
@@ -142,6 +155,72 @@ public final class ExploredPictureProbe {
         return new double[] {
             after[0] == before[0] ? 0 : picture.lastMillis(), after[0] - before[0], after[1] - before[1]
         };
+    }
+
+    /** What a view with the scan's frame in it shows. */
+    public record Framed(List<Integer> outlined, int orePixel, boolean scanUnchanged) {}
+
+    /**
+     * Draws a tier 1 scan, with gold at {@link #GOLD_AHEAD}, over the memory of its own shaft and, with {@code shafts},
+     * of two more: one {@value #NEAR_OFF} blocks north of the scan's plane and over the gold, one {@value #FAR_OFF}.
+     */
+    public Framed framed(BlockGetter ground, BlockPos origin, boolean shafts, boolean outlines, int step) {
+        int first = ClientExplored.readings();
+        short[] cells = new short[4096];
+        for (int y = 0; y < 16; y++) {
+            for (int across = -1; across <= 1; across++) {
+                cells[ExploredSection.index(origin.getX(), y, origin.getZ() + across)] = (short) first;
+                if (shafts) {
+                    cells[ExploredSection.index(origin.getX() + GOLD_AHEAD + across, y, origin.getZ() - NEAR_OFF)] =
+                            (short) first;
+                    cells[ExploredSection.index(origin.getX() - GOLD_AHEAD + across, y, origin.getZ() - FAR_OFF)] =
+                            (short) first;
+                }
+            }
+        }
+        ClientExplored.receive(new ExploredCubesPayload(
+                level,
+                List.of(Reading.VISITED),
+                List.of(new ExploredCubesPayload.Cube(SectionPos.asLong(origin), ExploredProbe.packed(cells))),
+                false));
+        ScanSlice scan =
+                ScanSlice.scan(ground, origin, Direction.EAST, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
+        ExploredPicture.Scale scale = ExploredPicture.Scale.LADDER.get(step);
+        ExploredPicture fresh = new ExploredPicture(MapPlane.WEST_EAST);
+        try {
+            BlockPos gold = origin.east(GOLD_AHEAD);
+            fresh.show(
+                    new ExploredPicture.Shot(
+                            false,
+                            outlines,
+                            origin.getZ(),
+                            gold.getX() + 0.5,
+                            MapPlane.WEST_EAST.down(gold) + 0.5,
+                            scale,
+                            WIDTH,
+                            HEIGHT,
+                            ScannerLook.current()),
+                    Optional.of(scan));
+            boolean unchanged = true;
+            for (int ahead = -scan.area().halfWidth(); ahead <= scan.area().halfWidth(); ahead++) {
+                for (int up = -scan.area().down(); up <= scan.area().up(); up++) {
+                    ScanSlice.Cell cell = scan.cell(ahead, up);
+                    BlockPos at = origin.offset(ahead, up, 0);
+                    unchanged &= fresh.at(at.getX(), MapPlane.WEST_EAST.down(at))
+                            .filter(seen -> seen.live() && seen.cell().equals(cell))
+                            .isPresent();
+                }
+            }
+            return new Framed(
+                    fresh.labels().stream()
+                            .map(ExploredPicture.Label::fromCut)
+                            .sorted()
+                            .toList(),
+                    fresh.pixel(WIDTH / 2, HEIGHT / 2),
+                    unchanged);
+        } finally {
+            fresh.release();
+        }
     }
 
     public void close() {
