@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -14,6 +16,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -44,6 +47,12 @@ final class Consumables {
         if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
             return refusal(
                     !player.isPassenger() && LooseCharges.isLoose(consumable) ? "charge_hand_aim" : "not_piloting");
+        }
+        // A rider who left or was removed keeps the seat, not the use of the charter's Mole (#2213).
+        MinecraftServer server = player.level().getServer();
+        if (Charters.isReadable(server)
+                && !PodComponents.mayAccess(pod, Charters.readableCharterOf(server, player.getUUID()))) {
+            return refusal("not_your_pod");
         }
         if (pod.hull() <= 0f || Wrecks.isWreck(pod)) {
             return refusal("wreck");

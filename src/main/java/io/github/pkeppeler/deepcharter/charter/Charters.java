@@ -173,6 +173,14 @@ public final class Charters {
         Optional<CharterRefusal> refusal = data.leave(player);
         if (refusal.isEmpty() && before.isPresent()) {
             departed(server, before.get(), player);
+            tellRoster(
+                    server,
+                    before.get().id(),
+                    Optional.empty(),
+                    Component.translatable(
+                            "message.deepcharter.charter.crew_left",
+                            displayName(server, player),
+                            before.get().name()));
         }
         return refusal;
     }
@@ -192,11 +200,20 @@ public final class Charters {
                 new CharterData.Removal(target, before.orElseThrow().id(), director);
         ServerPlayer online = server.getPlayerList().getPlayer(target);
         if (online != null) {
-            online.sendSystemMessage(removedLine(server, removal));
+            tell(server, online, removal);
         } else {
             data.noteRemoval(removal);
         }
         departed(server, before.get(), target);
+        tellRoster(
+                server,
+                removal.charter(),
+                Optional.of(director),
+                Component.translatable(
+                        "message.deepcharter.charter.crew_removed",
+                        displayName(server, director),
+                        displayName(server, target),
+                        before.get().name()));
         return refusal;
     }
 
@@ -205,17 +222,25 @@ public final class Charters {
      */
     static void tellRemoval(MinecraftServer server, ServerPlayer player) {
         if (isReadable(server)) {
-            CharterData.get(server)
-                    .takeRemoval(player.getUUID())
-                    .ifPresent(removal -> player.sendSystemMessage(removedLine(server, removal)));
+            CharterData.get(server).takeRemoval(player.getUUID()).ifPresent(removal -> tell(server, player, removal));
         }
     }
 
-    private static Component removedLine(MinecraftServer server, CharterData.Removal removal) {
-        return Component.translatable(
-                "message.deepcharter.charter.removed",
-                displayName(server, removal.director()),
-                findOrThrow(server, removal.charter()).orElseThrow().name());
+    private static void tell(MinecraftServer server, ServerPlayer player, CharterData.Removal removal) {
+        Charter charter = findOrThrow(server, removal.charter()).orElseThrow();
+        player.sendSystemMessage(Component.translatable(
+                "message.deepcharter.charter.removed", displayName(server, removal.director()), charter.name()));
+        CharterEvents.REMOVAL_TOLD.invoker().onRemovalTold(server, player, charter);
+    }
+
+    /** Says {@code line} to everyone online on the roster of {@code id} but {@code except}. Nobody away is told later. */
+    private static void tellRoster(MinecraftServer server, CharterId id, Optional<UUID> except, Component line) {
+        for (UUID member : findOrThrow(server, id).orElseThrow().roster()) {
+            ServerPlayer online = server.getPlayerList().getPlayer(member);
+            if (online != null && !except.equals(Optional.of(member))) {
+                online.sendSystemMessage(line);
+            }
+        }
     }
 
     /**

@@ -314,6 +314,45 @@ public class MoleDebtTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
+    public void aRemovedPlayersMoleFollowsThemAndWorksInTheirNextCharter(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer boss = member(helper, "Remover");
+                    CharterId first = charterOf(helper, boss).id();
+                    MockPlayer pilot = member(helper, "Removed");
+                    UUID id = pilot.player().getUUID();
+                    expect(helper, Charters.leave(server, id).isEmpty(), "leaving their own charter");
+                    expect(helper, Charters.signOn(server, id, first).isEmpty(), "joining the first");
+                    PodEntity mole = issue(helper, before, pilot);
+
+                    expect(
+                            helper,
+                            Charters.remove(server, boss.player().getUUID(), id).isEmpty(),
+                            "removing");
+                    expect(helper, owner(mole).equals(first), "removal alone moves nothing, as leaving");
+                    expect(helper, Charters.found(server, id, "After Removal").isEmpty(), "founding");
+                    expect(
+                            helper,
+                            owner(mole).equals(charterOf(helper, pilot).id())
+                                    && pilot.player().startRiding(mole),
+                            "the Mole follows them and is theirs to board");
+                    pilot.player().stopRiding();
+                    helper.runAfterDelay(2, () -> {
+                        expect(
+                                helper,
+                                pilot.chatMessages().stream()
+                                        .anyMatch(line -> line.getString().startsWith("Your Mole follows you; parts ")),
+                                "a Mole's owner reads that it follows them, got %s",
+                                pilot.chatMessages());
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
     public void aPlayersMoleGoesWithThemToAnotherCharter(GameTestHelper helper) {
         inTheHangar(
                 helper,

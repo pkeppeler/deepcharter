@@ -145,7 +145,7 @@ public class ContractTerminalScenario extends EvidenceScenario {
      * removal, and the list and the Director's screen at the narrowest GUI.
      */
     private void crewList(ClientGameTestContext context, TwoPlayerServer two) {
-        context.clickScreenButton("CREW: 1");
+        context.clickScreenButton("CREW LIST (1)");
         settled(context, "contract-crew-one");
         two.server().runOnServer(server -> {
             UUID director = director(server, CHARTER);

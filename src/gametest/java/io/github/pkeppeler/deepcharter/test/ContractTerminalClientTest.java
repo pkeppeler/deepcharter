@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -248,13 +249,13 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static void aDirectorTogglesTheOutpostSharingFromTheScreen(
             ClientGameTestContext context, TwoPlayerServer two, Charter charter) {
         require(
-                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "SHARE OUTPOSTS: OFF")),
+                context.computeOnClient(client -> ContractShown.hasButton(screen(context), "OUTPOSTS: PRIVATE")),
                 "a new charter's Director sees the sharing button off");
-        context.clickScreenButton("SHARE OUTPOSTS: OFF");
-        awaitState(context, open -> ContractShown.hasButton(open, "SHARE OUTPOSTS: ON"));
+        context.clickScreenButton("OUTPOSTS: PRIVATE");
+        awaitState(context, open -> ContractShown.hasButton(open, "OUTPOSTS: SHARED"));
         require(outpostsShared(two, charter), "the press opens the outposts on the server");
-        context.clickScreenButton("SHARE OUTPOSTS: ON");
-        awaitState(context, open -> ContractShown.hasButton(open, "SHARE OUTPOSTS: OFF"));
+        context.clickScreenButton("OUTPOSTS: SHARED");
+        awaitState(context, open -> ContractShown.hasButton(open, "OUTPOSTS: PRIVATE"));
         require(!outpostsShared(two, charter), "the second press closes them again");
     }
 
@@ -315,19 +316,31 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static void aDirectorRemovesACrewMemberFromTheScreen(
             ClientGameTestContext context, TwoPlayerServer two, UUID mock, Charter charter) {
         String upper = MOCK_NAME.toUpperCase(Locale.ROOT);
-        context.clickScreenButton("CREW: 1");
+        context.clickScreenButton("CREW LIST (1)");
         require(
                 context.computeOnClient(client -> ContractShown.hasButton(screen(context), "REMOVE " + upper)
                         && !ContractShown.hasButton(screen(context), "TURN APPROVAL ON")),
                 "the crew list names the member, and with approval on offers nothing about it");
 
-        context.clickScreenButton("REMOVE " + upper);
+        // By the keys alone: Enter arms, the focus stays on the row through the rebuilds, and Enter confirms.
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "REMOVE " + upper));
+        });
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
         require(
                 context.computeOnClient(client -> !ContractShown.isActive(screen(context), "CONFIRM REMOVE " + upper)),
                 "the second press is not taken at once");
         require(onRoster(two, mock), "one press removes nobody");
+        // Back and in again while still locked: the screen keeps what it has, and the armed row takes the keys.
+        context.clickScreenButton("BACK");
+        context.clickScreenButton("CREW LIST (1)");
         awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        require(
+                context.computeOnClient(client ->
+                        ContractShown.focused(screen(context)).equals(Optional.of("CONFIRM REMOVE " + upper))),
+                "the armed row holds the focus");
         // The server counts ticks and the screen milliseconds, so a slow test client must not be relied on for both.
         two.server()
                 .runOnServer(server -> ContractTerminal.ageArming(
@@ -336,9 +349,9 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                                 .director()
                                 .orElseThrow(),
                         ContractState.CONFIRM_DELAY_TICKS));
-        context.clickScreenButton("CONFIRM REMOVE " + upper);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         awaitState(context, open -> !ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
-        require(!onRoster(two, mock), "the second press removes the member");
+        require(!onRoster(two, mock), "the second Enter removes the member");
 
         two.server()
                 .runOnServer(server -> require(

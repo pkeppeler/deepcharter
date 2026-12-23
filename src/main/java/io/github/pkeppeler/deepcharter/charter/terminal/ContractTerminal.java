@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -97,7 +98,8 @@ public final class ContractTerminal {
             }
             return refusal;
         });
-        TerminalActions.register(TYPE, ContractActions.REMOVE, ContractTerminal::remove);
+        TerminalActions.register(TYPE, ContractActions.REMOVE, context -> remove(context, false));
+        TerminalActions.register(TYPE, ContractActions.CONFIRM_REMOVE, context -> remove(context, true));
         TerminalActions.register(TYPE, ContractActions.SHARE_OUTPOSTS, context -> setOutpostsShared(context, true));
         TerminalActions.register(TYPE, ContractActions.KEEP_OUTPOSTS, context -> setOutpostsShared(context, false));
         TerminalActions.register(TYPE, ContractActions.REQUIRE_APPROVAL, context -> setOpen(context, false));
@@ -143,21 +145,30 @@ public final class ContractTerminal {
         ARMED.computeIfPresent(director, (id, armed) -> new Armed(armed.target(), armed.charter(), armed.at() - ticks));
     }
 
-    private static Optional<Component> remove(TerminalAction.Context context) {
+    /**
+     * The two presses of a removal. Only a confirming press removes, and only the one the server armed: anything else
+     * arms afresh, so a screen whose clock or list is behind removes nobody.
+     */
+    private static Optional<Component> remove(TerminalAction.Context context, boolean confirm) {
         MinecraftServer server = context.server();
         UUID director = context.player().getUUID();
         Optional<Charter> charter = Charters.charterOfOrThrow(server, director).filter(own -> own.isDirector(director));
         if (charter.isEmpty()) {
             return report(context, Optional.of(CharterRefusal.NOT_THE_DIRECTOR));
         }
-        Optional<UUID> target =
-                nameArg(context).flatMap(name -> onlyNamed(server, charter.get().crew(), name));
+        // The id is untrusted: it names a target only when it is one of this crew.
+        Optional<UUID> target = context.args()
+                .getString(ContractActions.ID_KEY)
+                .flatMap(id -> charter.get().crew().stream()
+                        .filter(member -> member.toString().equals(id))
+                        .findFirst());
         if (target.isEmpty()) {
             return report(context, Optional.of(CharterRefusal.NOT_YOUR_CREW));
         }
         long now = server.overworld().getGameTime();
         Armed armed = ARMED.get(director);
-        if (armed == null
+        if (!confirm
+                || armed == null
                 || !armed.target().equals(target.get())
                 || !armed.charter().equals(charter.get().id())
                 || now - armed.at() > ContractState.ARM_WINDOW_TICKS) {
@@ -177,7 +188,9 @@ public final class ContractTerminal {
         if (refusal.isEmpty()) {
             context.player()
                     .sendSystemMessage(Component.translatable(
-                            "message.deepcharter.charter.removed_by_you",
+                            charter.get().open()
+                                    ? "message.deepcharter.charter.removed_by_you"
+                                    : "message.deepcharter.charter.removed_by_you_approval",
                             removed,
                             charter.get().name()));
         }
@@ -186,8 +199,8 @@ public final class ContractTerminal {
 
     /** The crew of {@code charter} as its Director is shown it, with the removal they have armed if it still stands. */
     private static ContractState.Crew crewOf(MinecraftServer server, Charter charter, UUID director) {
-        List<String> names = charter.crew().stream()
-                .map(member -> Charters.displayName(server, member))
+        List<ContractState.Member> members = charter.crew().stream()
+                .map(member -> new ContractState.Member(member, Charters.displayName(server, member)))
                 .toList();
         Armed armed = ARMED.get(director);
         if (armed != null
@@ -195,11 +208,12 @@ public final class ContractTerminal {
                 && charter.crew().contains(armed.target())) {
             long left = ContractState.ARM_WINDOW_TICKS - (server.overworld().getGameTime() - armed.at());
             if (left > 0) {
-                return new ContractState.Crew(
-                        names, Optional.of(Charters.displayName(server, armed.target())), (int) left);
+                ContractState.Armed shown =
+                        new ContractState.Armed(armed.target(), Hangar.holdsMole(server, armed.target()));
+                return new ContractState.Crew(members, Optional.of(shown), (int) left);
             }
         }
-        return new ContractState.Crew(names, Optional.empty(), 0);
+        return new ContractState.Crew(members, Optional.empty(), 0);
     }
 
     private static Optional<String> nameArg(TerminalAction.Context context) {

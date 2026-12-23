@@ -17,9 +17,13 @@ import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -80,6 +84,9 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
 
     /** Whether the armed removal still takes no second press, as last laid out. */
     private boolean confirmLocked;
+
+    /** The crew list's buttons, as last laid out, so a rebuild can give the keys their row back. */
+    private final Map<CrtButton, UUID> crewButtons = new HashMap<>();
 
     public ContractScreen(TerminalView view) {
         super(Component.translatable("block.deepcharter.contract_terminal"));
@@ -149,8 +156,27 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return armed() && System.currentTimeMillis() < unlockAt;
     }
 
+    /**
+     * Keeps the keys on the row they were on, and on the armed one while a removal waits, so the confirming press is
+     * one more Enter. Vanilla drops the focus on a rebuild.
+     */
+    @Override
+    protected void rebuildWidgets() {
+        Optional<UUID> focused = Optional.ofNullable(crewButtons.get(getFocused()));
+        super.rebuildWidgets();
+        Optional<UUID> wanted = state.flatMap(shown -> shown.crew().armed())
+                .map(ContractState.Armed::id)
+                .filter(id -> armed())
+                .or(() -> focused);
+        crewButtons.forEach((button, id) -> {
+            if (wanted.equals(Optional.of(id))) {
+                setFocused(button);
+            }
+        });
+    }
+
     private int crewCount() {
-        return state.map(shown -> shown.crew().names().size()).orElse(0);
+        return state.map(shown -> shown.crew().members().size()).orElse(0);
     }
 
     /** How many crew rows fit between the top of the rows and the Close row. */
@@ -185,6 +211,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     protected void layout() {
         String typed = nameField == null ? "" : nameField.getValue();
         nameField = null;
+        crewButtons.clear();
+        confirmLocked = locked();
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - ROW_HEIGHT;
         addRenderableWidget(new CrtButton(
@@ -270,11 +298,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                         : "screen.deepcharter.contract.approval.toggle_on"),
                         button -> send(
                                 shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
-                if (!shown.crew().names().isEmpty()) {
+                if (!shown.crew().members().isEmpty()) {
                     headerButton(
                             Component.translatable(
                                     "screen.deepcharter.contract.crew",
-                                    shown.crew().names().size()),
+                                    shown.crew().members().size()),
                             () -> showCrew(true));
                 }
                 Component share = Component.translatable(
@@ -320,11 +348,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         int barWidth = CrtTuning.current().scrollBarWidth();
         int width = contentWidth(MARGIN) - barWidth - BAR_GAP;
         int rows = crewRows();
-        List<String> names = shown.crew().names();
-        confirmLocked = locked();
-        for (int i = 0; i < rows && crewList.first() + i < names.size(); i++) {
-            String name = names.get(crewList.first() + i);
-            boolean confirm = armed() && shown.crew().armed().equals(Optional.of(name));
+        List<ContractState.Member> members = shown.crew().members();
+        for (int i = 0; i < rows && crewList.first() + i < members.size(); i++) {
+            ContractState.Member member = members.get(crewList.first() + i);
+            boolean confirm =
+                    armed() && shown.crew().armed().map(ContractState.Armed::id).equals(Optional.of(member.id()));
             CrtButton button = new CrtButton(
                     left,
                     rowsTop() + i * ROW_PITCH,
@@ -334,9 +362,12 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                             confirm
                                     ? "screen.deepcharter.contract.crew.confirm"
                                     : "screen.deepcharter.contract.crew.remove",
-                            name.toUpperCase(Locale.ROOT)),
-                    pressed -> send(ContractActions.REMOVE, name));
+                            member.name().toUpperCase(Locale.ROOT)),
+                    // The confirming press says it is one: a plain press only ever arms.
+                    pressed -> sendRemoval(
+                            confirm ? ContractActions.CONFIRM_REMOVE : ContractActions.REMOVE, member.id()));
             button.active = !(confirm && confirmLocked);
+            crewButtons.put(button, member.id());
             addRenderableWidget(crewList.shown(button));
         }
         crewList.placeBar(left + width + BAR_GAP, rowsTop(), rowsTop() + rows * ROW_PITCH - (ROW_PITCH - ROW_HEIGHT));
@@ -393,14 +424,22 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
     }
 
+    private void sendRemoval(Identifier action, UUID member) {
+        CompoundTag args = new CompoundTag();
+        args.putString(ContractActions.ID_KEY, member.toString());
+        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), action, args));
+    }
+
     private Component status(ContractState shown) {
         if (crewShown) {
-            return fitted(
-                    shown.charter(),
-                    name -> Component.translatable(
-                            "screen.deepcharter.contract.status.crew_list",
-                            name,
-                            shown.crew().names().size()));
+            return shown.crew().members().isEmpty()
+                    ? Component.translatable("screen.deepcharter.contract.crew.none")
+                    : fitted(
+                            shown.charter(),
+                            name -> Component.translatable(
+                                    "screen.deepcharter.contract.status.crew_list",
+                                    name,
+                                    shown.crew().members().size()));
         }
         return switch (shown.role()) {
             case NONE ->
@@ -436,26 +475,32 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /**
-     * The second line under the status: who answers a pending application, how many of a Director's are listed, or, on
-     * the crew list, that a removed player can join again at once.
+     * The lines under the status: who answers a pending application, or how many of a Director's are listed. On the crew
+     * list, what goes with an armed member, and how a removed player could come back.
      */
-    private Optional<Component> detail(ContractState shown) {
+    private List<Component> details(ContractState shown) {
         if (crewShown) {
-            if (shown.open()) {
-                return Optional.of(Component.translatable("screen.deepcharter.contract.crew.open"));
+            List<Component> lines = new ArrayList<>();
+            boolean moleGoes = armed()
+                    && shown.crew().armed().map(ContractState.Armed::hasMole).orElse(false);
+            if (moleGoes) {
+                lines.add(Component.translatable("screen.deepcharter.contract.crew.mole"));
             }
-            return shown.crew().names().isEmpty()
-                    ? Optional.of(Component.translatable("screen.deepcharter.contract.crew.none"))
-                    : Optional.empty();
+            if (shown.open()) {
+                lines.add(Component.translatable("screen.deepcharter.contract.crew.open"));
+            } else if (!armed() && !shown.crew().members().isEmpty()) {
+                lines.add(Component.translatable("screen.deepcharter.contract.crew.apply"));
+            }
+            return lines;
         }
         if (shown.role() == ContractState.Role.APPLICANT) {
-            return Optional.of(Component.translatable("screen.deepcharter.contract.status.applicant_waits"));
+            return List.of(Component.translatable("screen.deepcharter.contract.status.applicant_waits"));
         }
         if (shown.applicantCount() > shown.applicants().size()) {
-            return Optional.of(Component.translatable(
+            return List.of(Component.translatable(
                     "screen.deepcharter.contract.shown", shown.applicants().size(), shown.applicantCount()));
         }
-        return Optional.empty();
+        return List.of();
     }
 
     /** A space and whether the charter's outposts are open to other charters. */
@@ -502,19 +547,27 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
-        CrtDraw.glowText(
-                graphics, font, statusLine().getString(), contentLeft(MARGIN), statusY(), tuning.phosphorColor());
-        Optional<Component> detail = state.flatMap(this::detail);
-        detail.ifPresent(line -> CrtDraw.glowText(
-                graphics,
-                font,
-                line.getString(),
-                contentLeft(MARGIN),
-                statusY() + font.lineHeight + 1,
-                tuning.phosphorColor()));
-        // Under two status lines the refusal loses a pixel of gap, so it ends above the first row.
-        int refusalY = statusY() + (detail.isPresent() ? 2 * font.lineHeight + 1 : font.lineHeight + 4);
+        // The crew list gives the greeting's room to what a removal does.
+        if (!crewShown) {
+            drawTypewriter(graphics, typewriter, contentLeft(MARGIN), greetingY(), contentWidth(MARGIN));
+        }
+        int textY = crewShown ? greetingY() : statusY();
+        CrtDraw.glowText(graphics, font, statusLine().getString(), contentLeft(MARGIN), textY, tuning.phosphorColor());
+        List<Component> details = state.map(this::details).orElse(List.of());
+        for (int i = 0; i < details.size(); i++) {
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    details.get(i).getString(),
+                    contentLeft(MARGIN),
+                    textY + (i + 1) * (font.lineHeight + 1),
+                    tuning.phosphorColor());
+        }
+        // Under more than one line the refusal loses a pixel of gap, so it ends above the first row.
+        int refusalY = textY
+                + (details.isEmpty()
+                        ? font.lineHeight + 4
+                        : (details.size() + 1) * font.lineHeight + details.size() - 1);
         refusal()
                 .ifPresent(message -> CrtDraw.glowText(
                         graphics,

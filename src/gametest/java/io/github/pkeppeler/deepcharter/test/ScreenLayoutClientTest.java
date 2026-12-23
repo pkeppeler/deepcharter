@@ -907,10 +907,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
 
     /** A crew of more than any window lists, with the longest names, one removal armed. */
     private static ContractState.Crew longCrew() {
-        List<String> names = new ArrayList<>(Collections.nCopies(LONG_CREW - 1, "W".repeat(PLAYER_NAME_LENGTH)));
-        names.addFirst("M".repeat(PLAYER_NAME_LENGTH));
+        List<ContractState.Member> members = new ArrayList<>();
+        for (int i = 0; i < LONG_CREW; i++) {
+            members.add(new ContractState.Member(new UUID(0, i), (i == 0 ? "M" : "W").repeat(PLAYER_NAME_LENGTH)));
+        }
         return new ContractState.Crew(
-                names, Optional.of("M".repeat(PLAYER_NAME_LENGTH)), ContractState.ARM_WINDOW_TICKS);
+                members, Optional.of(new ContractState.Armed(new UUID(0, 0), true)), ContractState.ARM_WINDOW_TICKS);
     }
 
     /** Opens the Director's crew list, open charter and all, and checks it again at {@value #NARROW_WIDTH} wide. */
@@ -929,7 +931,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         true,
                         Optional.of("deepcharter.charter.refusal.not_your_crew"),
                         longCrew())));
-        context.clickScreenButton("CREW: " + LONG_CREW);
+        context.clickScreenButton("CREW LIST (" + LONG_CREW + ")");
         return context.computeOnClient(client -> {
             int width = screen.width;
             int height = screen.height;

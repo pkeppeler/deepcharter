@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTextField;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
@@ -68,6 +69,21 @@ public final class ContractShown {
     /** True when the screen has a button labelled exactly {@code label}. */
     public static boolean hasButton(ContractScreen screen, String label) {
         return labels(screen).contains(label);
+    }
+
+    /** The button labelled {@code label}. */
+    public static Button button(ContractScreen screen, String label) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().equals(label))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no button " + label + " in " + labels(screen)));
+    }
+
+    /** The label of the button the keys are on. */
+    public static Optional<String> focused(ContractScreen screen) {
+        return screen.getFocused() instanceof Button button
+                ? Optional.of(button.getMessage().getString())
+                : Optional.empty();
     }
 
     /** Whether the button labelled {@code label} takes a press now. */

@@ -151,6 +151,7 @@ message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
 message.deepcharter.repair.not_piloting
+message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
 message.deepcharter.repair.scrape_left
 message.deepcharter.repair.scrape_pod_left
