@@ -37,6 +37,10 @@ Merge only through the merge tools, which refuse and give the reason; review-pas
 - With no class selected the shard jobs are skipped (their template run shows as skipped) and the aggregate passes with the PR-tier notice; the gate accepts that only for a PR-tier head.
 - The jobs of one run can merge different mains when `max-parallel` queues the later shards: the aggregate then fails ("merged different mains") and the queue re-runs the whole run.
 
+## Balance lines
+
+A conflict in `balance/snapshot.txt` ([ADR 0222](../../../docs/adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) means that both sides moved the balance: take either side, then run `tools/balance.sh`, which rewrites it. Two PRs that each keep the balance can move it together: the batch's full server suite then fails in `BalanceModelTest`, which prints the lines that moved. Drop one PR from the batch, land the other, merge main into the dropped one and run `tools/balance.sh` there.
+
 ## Gate sweep
 
 A new or tightened gate can fail open review-passed PRs that never touched it (the keybind allow-list, #1580, and the comment-length gate, #1224, each broke open PRs after landing). A PR that changes gate code therefore sweeps the open PRs before cycle 2, and fixes or notes the ones it would break (#1639).

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
@@ -571,7 +572,7 @@ public final class PodStatusHud {
                 new HudKeepClear.Rect(
                         "pod readout",
                         look.podStatusMargin(),
-                        look.podStatusMargin(),
+                        HudTop.margin(client) + look.podStatusMargin(),
                         widest,
                         lines.size() * pitch - look.podStatusLineGap())));
     }

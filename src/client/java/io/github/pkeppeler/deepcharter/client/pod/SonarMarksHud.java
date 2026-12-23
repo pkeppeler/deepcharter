@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.SonarMark;
@@ -50,8 +51,11 @@ public final class SonarMarksHud {
                     graphics.guiWidth(),
                     graphics.guiHeight(),
                     look.markMargin());
+            // A mark held at the top edge stays under the HUD's top margin.
+            int top = HudTop.margin(client);
+            int y = top == 0 ? spot.y() : Math.max(spot.y(), top + look.markMargin());
             int colour = look.colour(mark.kind());
-            diamond(graphics, look, spot.x(), spot.y(), colour);
+            diamond(graphics, look, spot.x(), y, colour);
             Component label = Component.translatable(
                     "deepcharter.pod.sonar.mark",
                     Component.translatable(
@@ -63,9 +67,7 @@ public final class SonarMarksHud {
                     client.font,
                     label,
                     labelX,
-                    Math.min(
-                            spot.y() + look.markPixels() / 2 + LABEL_GAP,
-                            graphics.guiHeight() - client.font.lineHeight),
+                    Math.min(y + look.markPixels() / 2 + LABEL_GAP, graphics.guiHeight() - client.font.lineHeight),
                     colour);
         }
     }
