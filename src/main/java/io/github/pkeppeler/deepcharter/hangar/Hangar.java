@@ -308,6 +308,13 @@ public final class Hangar {
         }
     }
 
+    /** The pod in {@code player}'s slot, when it is loaded and the hangar's records can be read. */
+    public static Optional<PodEntity> moleOf(MinecraftServer server, UUID player) {
+        return HangarData.readable(server)
+                .flatMap(data -> data.slotOf(player))
+                .flatMap(slot -> podOf(server, slot.pod()));
+    }
+
     public static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
         for (ServerLevel level : server.getAllLevels()) {
             // entity-query: a miss in every level means the pod is not loaded, which every caller handles: it waits for

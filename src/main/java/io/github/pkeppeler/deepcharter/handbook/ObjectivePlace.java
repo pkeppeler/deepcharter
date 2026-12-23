@@ -12,7 +12,7 @@ public enum ObjectivePlace implements StringRepresentable {
     CONTRACT_TERMINAL,
     FUSE_RACK,
     BREAKER,
-    /** The player's own Mole, or the hangar while it is not loaded. */
+    /** The player's own Mole: the pod, or where it was last seen while it is not loaded. */
     MOLE,
     DIG_YARD,
     TOWN,

@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -28,14 +29,12 @@ import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -115,10 +114,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             ObjectiveMemory memory) {
 
         static Facts of(MinecraftServer server, ServerPlayer player) {
-            List<List<HandbookChapter.Entry>> chapters = new ArrayList<>();
-            for (Holder.Reference<HandbookChapter> chapter : HandbookChapters.all(server)) {
-                chapters.add(chapter.value().directives());
-            }
+            List<List<HandbookChapter.Entry>> chapters = HandbookChapters.all(server).stream()
+                    .map(chapter -> chapter.value().directives())
+                    .toList();
             Optional<HangarData> hangar = HangarData.readable(server);
             Optional<HangarData.Slot> slot = hangar.flatMap(data -> data.slotOf(player.getUUID()));
             return new Facts(
@@ -151,6 +149,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 }
                 case DRIVING_DRY ->
                     when(state, driven.filter(PodEntity::stranded).isPresent(), line("out_of_fuel"));
+                case DRIVING_LOW_CARRYING ->
+                    when(
+                            state,
+                            below()
+                                    && driven.filter(pod -> PodFuel.isLow(pod.fuel()))
+                                            .isPresent()
+                                    && player.getInventory().contains(stack -> stack.is(PodFuelItems.TAG)),
+                            line("low_fuel_carried", bound("key.inventory")));
                 case DRIVING_LOW ->
                     when(
                             state,
@@ -170,7 +176,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             ? verdict(state, Optional.of(drill()))
                             : Optional.empty();
                 case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
-                case LOW_IN_TOWN -> lowInTown(driven).flatMap(found -> verdict(state, Optional.of(found)));
+                case LOW_IN_TOWN -> lowInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case FOOT_WRECK ->
                     riding.isEmpty() && slot.filter(HangarData.Slot::wrecked).isPresent()
                             ? verdict(state, Optional.of(wreck()))
@@ -209,7 +215,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private static Optional<ObjectiveLine> line(String name, Object... args) {
-            return Optional.of(new ObjectiveLine(key(name, args), Optional.empty()));
+            return Optional.of(plain(key(name, args)));
+        }
+
+        /** A line with no place. */
+        private static ObjectiveLine plain(Component words) {
+            return new ObjectiveLine(words, Optional.empty());
         }
 
         /** The steps a player takes before they sign on, then signing on. */
@@ -247,43 +258,48 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return slots > 0 && pod.cargoUsed() >= slots;
         }
 
+        /**
+         * The pod they ride, or their Mole within {@code within} blocks of them, when it is in the colony and no wreck.
+         */
+        private Optional<PodEntity> inTown(int within) {
+            return riding.or(() ->
+                            mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= within))
+                    .filter(found -> !wrecked(found))
+                    .filter(this::inColony);
+        }
+
+        private static boolean underHalfTank(PodEntity pod) {
+            return pod.fuel() < HALF_TANK * PodTuning.DEFAULT.shell().fullFuel();
+        }
+
         /** Below half a tank in town: fill up, or sell first when the account cannot pay for a litre. */
-        private Optional<ObjectiveLine> lowInTown(Optional<PodEntity> driven) {
-            Optional<PodEntity> pod = riding.isPresent()
-                    ? driven
-                    : mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= BESIDE);
-            boolean low = pod.filter(found ->
-                            found.fuel() < HALF_TANK * PodTuning.DEFAULT.shell().fullFuel())
-                    .filter(found -> !found.stranded() && !wrecked(found))
-                    .filter(this::inColony)
-                    .isPresent();
-            if (!low || charter.isEmpty()) {
+        private Optional<ObjectiveLine> lowInTown() {
+            if (inTown(BESIDE)
+                    .filter(pod -> underHalfTank(pod) && !pod.stranded())
+                    .isEmpty()) {
                 return Optional.empty();
             }
-            if (charter.get().account() >= FuelTuning.DEFAULT.pricePerLitre()) {
+            if (charter.orElseThrow().account() >= FuelTuning.DEFAULT.pricePerLitre()) {
                 return Optional.of(at(key("fuel_is_life.refuel_mole", use()), ObjectivePlace.FUEL_PUMP));
             }
-            return hasOre()
-                    ? Optional.of(at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR))
-                    : Optional.empty();
+            return carried() > 0 ? Optional.of(sell()) : Optional.empty();
         }
 
         /** A damaged hull in town: sell what is carried, then repair what the account can pay a point of. */
         private Optional<ObjectiveLine> damagedInTown() {
-            boolean damaged = riding.or(() ->
-                            mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= HERE))
-                    .filter(found -> found.hull() < found.maxHull() && !wrecked(found))
-                    .filter(this::inColony)
-                    .isPresent();
-            if (!damaged || charter.isEmpty()) {
+            if (inTown(HERE).filter(pod -> pod.hull() < pod.maxHull()).isEmpty()) {
                 return Optional.empty();
             }
-            if (hasOre()) {
-                return Optional.of(at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR));
+            if (carried() > 0) {
+                return Optional.of(sell());
             }
-            return charter.get().account() >= RepairTuning.DEFAULT.repairCostPerHp()
+            return charter.orElseThrow().account() >= RepairTuning.DEFAULT.repairCostPerHp()
                     ? Optional.of(at(key("staying_safe.repair_hull", use()), ObjectivePlace.REPAIR_STATION))
                     : Optional.empty();
+        }
+
+        private ObjectiveLine sell() {
+            return at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR);
         }
 
         private boolean wrecked(PodEntity pod) {
@@ -331,12 +347,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private ObjectiveLine away() {
             Optional<GlobalPos> where = molePosition();
             if (where.isEmpty()) {
-                return new ObjectiveLine(key("mole.field"), Optional.empty());
+                return plain(key("mole.field"));
             }
             Level level = server.getLevel(where.get().dimension());
             BlockPos pos = where.get().pos();
             if (level != null && below(level, pos.getY())) {
-                return new ObjectiveLine(key("mole.down", Math.max(1, depthUnderGround(level, pos))), Optional.empty());
+                return plain(key("mole.down", Math.max(1, depthUnderGround(level, pos))));
             }
             return at(key("mole.field"), where.get());
         }
@@ -369,10 +385,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (mole.filter(PodTowing::isTowed).isPresent()) {
                 return at(key("wreck.towing"), ObjectivePlace.HANGAR);
             }
-            Component words = key("wreck.hook");
-            return molePosition()
-                    .map(where -> at(words, where))
-                    .orElseGet(() -> new ObjectiveLine(words, Optional.empty()));
+            return at(key("wreck.hook"), molePosition());
         }
 
         private Optional<ObjectiveLine> openStep() {
@@ -400,9 +413,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private boolean applies(Identifier step) {
             Optional<PodEntity> pod = riding.or(() -> mole);
             if (step.equals(HandbookTriggers.REFUEL_MOLE)) {
-                return pod.filter(found -> found.fuel()
-                                < HALF_TANK * PodTuning.DEFAULT.shell().fullFuel())
-                        .isPresent();
+                return pod.filter(Facts::underHalfTank).isPresent();
             }
             if (step.equals(HandbookTriggers.REPAIR_HULL)) {
                 return pod.filter(found -> found.hull() < found.maxHull()).isPresent();
@@ -441,22 +452,19 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     entry.keys().stream()
                             .map(mapping -> (Object) bound("key." + mapping))
                             .toArray());
-            return entry.places().stream()
-                    .map(this::position)
-                    .flatMap(Optional::stream)
-                    .findFirst()
-                    .map(where -> at(words, where))
-                    .orElseGet(() -> new ObjectiveLine(words, Optional.empty()));
+            return at(
+                    words,
+                    entry.places().stream()
+                            .map(this::position)
+                            .flatMap(Optional::stream)
+                            .findFirst());
         }
 
         private ObjectiveLine toMole() {
             if (hangar.isPresent() && slot.isEmpty()) {
                 return noMole();
             }
-            Component words = key("meet_the_mole.board_mole", use());
-            return position(ObjectivePlace.MOLE)
-                    .map(where -> at(words, where))
-                    .orElseGet(() -> new ObjectiveLine(words, Optional.empty()));
+            return at(key("meet_the_mole.board_mole", use()), ObjectivePlace.MOLE);
         }
 
         /** What a player with nothing to sell does: get to a Mole, and drill. */
@@ -475,11 +483,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 }
             }
             int toGo = LayerChain.topDepth(player.level(), 1) - Depth.of(player.level(), player.getBlockY());
-            return new ObjectiveLine(
+            return plain(
                     toGo > 0
                             ? key("fuel_is_life.drill_down", bound("key.sprint"), toGo)
-                            : key("drill.there", bound("key.sprint")),
-                    Optional.empty());
+                            : key("drill.there", bound("key.sprint")));
         }
 
         private double horizontal(BlockPos pos) {
@@ -497,22 +504,18 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             boolean selling = entry.id().equals(HandbookTriggers.SELL_ORE);
             if (riding.isPresent() && below()) {
                 if (carried > 0 && (!done.contains(HandbookTriggers.SELL_ORE) || account + carried >= price)) {
-                    return new ObjectiveLine(key("way_up", bound("key.jump")), Optional.empty());
+                    return plain(key("way_up", bound("key.jump")));
                 }
-                return selling ? drill() : new ObjectiveLine(earn(price - account - carried), Optional.empty());
+                return selling ? drill() : plain(earn(price - account - carried));
             }
             if (!selling && account >= price) {
                 return worded(entry);
             }
-            return carried > 0 ? at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR) : dig();
+            return carried > 0 ? sell() : dig();
         }
 
         private static Component earn(long more) {
             return Component.translatable("deepcharter.objective.earn", Money.format(more));
-        }
-
-        private boolean hasOre() {
-            return carried() > 0;
         }
 
         /** What the ore in the pack and in the hold they drive or own would sell for at the colony. */
@@ -535,9 +538,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private ObjectiveLine at(Component words, ObjectivePlace place) {
-            return position(place)
-                    .map(where -> at(words, where))
-                    .orElseGet(() -> new ObjectiveLine(words, Optional.empty()));
+            return at(words, position(place));
+        }
+
+        private ObjectiveLine at(Component words, Optional<GlobalPos> where) {
+            return where.map(found -> at(words, found)).orElseGet(() -> plain(words));
         }
 
         /** A line with its arrow, unless the arrow would point through rock: from below, at much the same height. */

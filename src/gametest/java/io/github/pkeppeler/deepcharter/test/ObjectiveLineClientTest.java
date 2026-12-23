@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.KeyWords;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -70,7 +71,7 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                         "chapter 1 follows the contents, got " + pages.get(4));
             });
             context.runOnClient(client -> {
-                String said = ObjectiveHud.worded(
+                String said = KeyWords.worded(
                                 client.options,
                                 Component.translatable(
                                         "message.deepcharter.terminal.in_reach.how", Component.keybind("key.use")))
@@ -86,7 +87,7 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                                 Component.keybind("key.use").setStyle(linked))
                         .setStyle(linked)
                         .append(Component.literal(" more").setStyle(linked));
-                Component reworded = ObjectiveHud.worded(client.options, line);
+                Component reworded = KeyWords.worded(client.options, line);
                 TranslatableContents words = (TranslatableContents) reworded.getContents();
                 require(reworded.getStyle().equals(linked), "the line keeps its hover and click");
                 require(reworded.getSiblings().getFirst().getStyle().equals(linked), "so does what follows it");

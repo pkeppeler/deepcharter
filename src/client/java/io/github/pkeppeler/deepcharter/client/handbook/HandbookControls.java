@@ -172,7 +172,8 @@ public final class HandbookControls {
 
     /** The lines of sheet {@code sheet}, counted from 1, with each key named as {@code options} binds it now. */
     static List<Component> lines(int sheet, Options options) {
-        return lines(sheet(sheet), options);
+        Sheet found = sheet(sheet);
+        return found.rows().stream().map(row -> line(found, row, options)).toList();
     }
 
     /** Every binding a line of any sheet names, as {@code options} binds them now. */
@@ -185,10 +186,6 @@ public final class HandbookControls {
             }
         }
         return mappings;
-    }
-
-    private static List<Component> lines(Sheet sheet, Options options) {
-        return sheet.rows().stream().map(row -> line(sheet, row, options)).toList();
     }
 
     private static Component line(Sheet sheet, Row row, Options options) {

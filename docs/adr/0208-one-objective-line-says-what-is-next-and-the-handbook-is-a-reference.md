@@ -8,7 +8,7 @@ Issue [#2202](https://github.com/pkeppeler/deepcharter/issues/2202), epic [#2193
 
 ## Decision
 
-- **One line on screen names the next thing to do.** The server decides it from an ordered table of states (`handbook/ObjectiveState`, each a case of `ObjectiveLine`), the first that holds winning: spectator, no charter, passenger (no line), driving a tug to a wreck, driving dry, low below, full below, never flown, never drilled, a damaged hull in town (sell, then repair, before anything is bought), low on fuel in town, wreck, dry Mole, no Mole, Mole elsewhere, the open step, nothing. It cannot name a step already done.
+- **One line on screen names the next thing to do.** The server decides it from an ordered table of states (`handbook/ObjectiveState`, each a case of `ObjectiveLine`), the first that holds winning. It cannot name a step already done.
 - **Facts about a player's Mole come from their place in the hangar records,** from the pod when it is loaded, and from where it was last seen (`ObjectiveMemory`, on the player) when it is not. "Below" is more than 8 blocks under the town's ground or in a layer: the campaign world is one dimension.
 - **Below, a player is sent up only** for the first sale ever, or when what they carry pays for the scanner.
 - **An arrow only when it can be followed:** none from below at much the same height, and "up" or "down" with metres when the place is mostly that.

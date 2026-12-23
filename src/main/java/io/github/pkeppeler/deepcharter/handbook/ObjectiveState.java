@@ -14,6 +14,8 @@ public enum ObjectiveState {
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
     DRIVING_DRY,
+    /** Below, with the low-fuel tone sounding and fuel in the pack. */
+    DRIVING_LOW_CARRYING,
     /** Below, with the low-fuel tone sounding. */
     DRIVING_LOW,
     /** Below, with a full hold. */

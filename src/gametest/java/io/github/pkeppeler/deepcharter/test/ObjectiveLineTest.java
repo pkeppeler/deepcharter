@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -57,6 +58,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -107,11 +109,18 @@ public class ObjectiveLineTest {
             }
         }
 
+        /** Every step of every chapter. */
+        void doneAll() {
+            HandbookChapters.all(server).stream()
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
+        }
+
         void expect(ObjectiveState state, @Nullable String key, String when) {
             ObjectiveLineTest.expect(helper, server, player(), state, key, when);
         }
 
-        /** Seats the player in the Mole, {@code y} high; as high as the pad when null. */
+        /** Seats the player in the Mole. */
         void seat() {
             player().startRiding(mole);
         }
@@ -155,6 +164,12 @@ public class ObjectiveLineTest {
 
     private static Identifier step(String path) {
         return HandbookFirstStepsTest.step(path);
+    }
+
+    /** The lang key of the line of {@code step}. */
+    private static String lineKey(Identifier step) {
+        return "deepcharter.objective."
+                + step.getPath().replaceFirst("^handbook/", "").replace('/', '.');
     }
 
     /** Marks the test pack's sample chapter done: it stands before chapter 1 and is no step of the game's. */
@@ -242,50 +257,35 @@ public class ObjectiveLineTest {
     @GameTest
     public void aNewPlayersLineFollowsTheStateOfTheWorldFromSignOnToTheMole(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        MockPlayer founder = MockPlayers.join(helper, "Founder");
-        // Everything runs inside this one tick, so no other test sees the swapped state.
-        WorldData.swap(server)
-                .with(TownPower.TYPE, new TownPower())
-                .with(TransmissionData.TYPE, new TransmissionData())
-                .run(() -> {
-                    try {
-                        HandbookChaptersOneToFiveTest.foundCharter(helper, server, founder);
-                        Charter charter = Charters.charterOfOrThrow(
-                                        server, founder.player().getUUID())
-                                .orElseThrow();
-                        sampleDone(server, charter);
-                        expect(helper, server, founder.player(), ObjectiveState.OPEN_STEP, "fuse.take", "dark town");
-                        founder.player().getInventory().add(new ItemStack(TownFuse.ITEM));
-                        expect(
-                                helper,
-                                server,
-                                founder.player(),
-                                ObjectiveState.OPEN_STEP,
-                                "back_online.power_town",
-                                "a fuse in hand");
-                        founder.player().getInventory().clearContent();
-                        HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
-                        expect(
-                                helper,
-                                server,
-                                founder.player(),
-                                ObjectiveState.OPEN_STEP,
-                                "mole.get",
-                                "on foot with no Mole yet");
-                    } finally {
-                        founder.leave();
-                    }
-                });
-        helper.succeed();
+        founded(helper, new TownPower(), (founder, charter) -> {
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "fuse.take", "dark town");
+            founder.getInventory().add(new ItemStack(TownFuse.ITEM));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "back_online.power_town", "a fuse in hand");
+            founder.getInventory().clearContent();
+            HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "mole.get", "on foot with no Mole yet");
+        });
     }
 
     /** In a town already lit, a founder is never asked for a fuse. */
     @GameTest
     public void aFounderInALitTownIsSentToTheirMole(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
+        founded(helper, TownPowers.on(), (founder, charter) -> {
+            HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "mole.get", "lit town");
+        });
+    }
+
+    /**
+     * Runs {@code body} on the founder of a charter in a town with {@code power} and no transmissions yet. All of it
+     * runs inside this one tick, so no other test sees the swapped state.
+     */
+    private static void founded(GameTestHelper helper, TownPower power, BiConsumer<ServerPlayer, Charter> body) {
+        MinecraftServer server = helper.getLevel().getServer();
         MockPlayer founder = MockPlayers.join(helper, "Founder");
         WorldData.swap(server)
-                .with(TownPower.TYPE, TownPowers.on())
+                .with(TownPower.TYPE, power)
                 .with(TransmissionData.TYPE, new TransmissionData())
                 .run(() -> {
                     try {
@@ -294,8 +294,7 @@ public class ObjectiveLineTest {
                                         server, founder.player().getUUID())
                                 .orElseThrow();
                         sampleDone(server, charter);
-                        HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
-                        expect(helper, server, founder.player(), ObjectiveState.OPEN_STEP, "mole.get", "lit town");
+                        body.accept(founder.player(), charter);
                     } finally {
                         founder.leave();
                     }
@@ -335,6 +334,24 @@ public class ObjectiveLineTest {
             scene.mole().setCargoUsed(PodStats.of(scene.mole()).cargoSlots());
             scene.expect(ObjectiveState.DRIVING_HOLD_FULL, "hold_full", "below, a full hold");
             scene.mole().setCargoUsed(0);
+        });
+    }
+
+    /** The screen opening drops the controls, so with fuel to put in the line says to land first (#2254). */
+    @GameTest(maxTicks = TICKS)
+    public void lowFuelBelowWithFuelInThePackSaysToLandAndUseIt(GameTestHelper helper) {
+        scene(helper, scene -> {
+            scene.seat();
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.sink(40);
+            scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.expect(ObjectiveState.DRIVING_LOW_CARRYING, "low_fuel_carried", "the tone, with coal in the pack");
+            scene.player().getInventory().clearContent();
+            scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "the tone, with an empty pack");
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent() + 1);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.fly_mole", "over the low mark");
         });
     }
 
@@ -399,10 +416,7 @@ public class ObjectiveLineTest {
                             GlobalPos.of(Level.OVERWORLD, hangarAnchor(helper).offset(300, 0, 0))));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tow", "a wreck far off");
             // It comes before the step even when nothing else is open.
-            HandbookChapters.all(scene.server()).stream()
-                    .flatMap(chapter -> chapter.value().directives().stream())
-                    .forEach(entry -> HandbookProgressData.get(scene.server())
-                            .complete(scene.charter().id(), entry.id()));
+            scene.doneAll();
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tow", "a wreck with every step done");
             PodEntity tug = helper.spawn(PodRegistry.TUG, 2, 1, 2);
             scene.player().startRiding(tug);
@@ -514,10 +528,7 @@ public class ObjectiveLineTest {
             scene.player().stopRiding();
             // Every step of the open chapters done: a later chapter's is not named while it is closed.
             scene.done("fuel_is_life/drill_down", "every_sale_counts/sell_ore", "every_sale_counts/buy_component");
-            HandbookChapters.all(scene.server()).stream()
-                    .flatMap(chapter -> chapter.value().directives().stream())
-                    .forEach(entry -> HandbookProgressData.get(scene.server())
-                            .complete(scene.charter().id(), entry.id()));
+            scene.doneAll();
             scene.expect(ObjectiveState.NOTHING, null, "nothing open");
         });
     }
@@ -599,8 +610,7 @@ public class ObjectiveLineTest {
                         helper.getLevel().getServer())
                 .values()) {
             for (HandbookChapter.Entry entry : chapter.directives()) {
-                String key = "deepcharter.objective."
-                        + entry.id().getPath().replaceFirst("^handbook/", "").replace('/', '.');
+                String key = lineKey(entry.id());
                 if (!lang.has(key)) {
                     throw helper.assertionException("%s has no objective line %s", entry.id(), key);
                 }
@@ -621,8 +631,7 @@ public class ObjectiveLineTest {
                 .flatMap(chapter -> chapter.directives().stream())
                 .map(HandbookChapter.Entry::id)
                 .takeWhile(id -> !id.equals(step("fuel_is_life/return_to_colony")))
-                .forEach(id -> before.add("deepcharter.objective."
-                        + id.getPath().replaceFirst("^handbook/", "").replace('/', '.')));
+                .forEach(id -> before.add(lineKey(id)));
         if (!before.contains("deepcharter.objective.fuel_is_life.drill_down")) {
             throw helper.assertionException("the steps up to the dig should reach it, got %s", before);
         }

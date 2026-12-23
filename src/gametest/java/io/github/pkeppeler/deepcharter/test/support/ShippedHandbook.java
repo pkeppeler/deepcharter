@@ -41,7 +41,8 @@ public final class ShippedHandbook {
         return HandbookPages.of(chapters, done);
     }
 
-    private static Map<Identifier, HandbookChapter> chapters(Minecraft client) {
+    /** The chapters the game ships, by id, in handbook order, as the client has them synced. */
+    public static Map<Identifier, HandbookChapter> chapters(Minecraft client) {
         Map<Identifier, HandbookChapter> shipped = new LinkedHashMap<>();
         HandbookChapters.all(Objects.requireNonNull(client.getConnection(), "the client is not connected")
                         .registryAccess())

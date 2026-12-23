@@ -1,10 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.KeyWords;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
 import java.util.List;
@@ -48,10 +48,9 @@ public final class BlockReadoutHud {
      */
     public static HudKeepClear.Rect box(Font font, Readout readout, int guiWidth, int guiHeight) {
         ReadoutLook look = ReadoutLook.current();
-        int widest = widest(font, readout);
+        int widest = widest(font, readout.name(), hint(readout));
         int height = font.lineHeight;
-        Optional<Component> hint = hint(readout);
-        if (hint.isPresent()) {
+        if (readout.hint().isPresent()) {
             height += font.lineHeight + look.lineGap();
         }
         int width = (int) Math.ceil(widest * look.scale());
@@ -60,14 +59,14 @@ public final class BlockReadoutHud {
                 "block readout", (guiWidth - width) / 2, look.blockTop(guiHeight, font.lineHeight), width, boxHeight);
     }
 
-    private static int widest(Font font, Readout readout) {
-        int widest = font.width(readout.name());
-        return hint(readout).map(hint -> Math.max(widest, font.width(hint))).orElse(widest);
+    private static int widest(Font font, Component name, Optional<Component> hint) {
+        int widest = font.width(name);
+        return hint.map(found -> Math.max(widest, font.width(found))).orElse(widest);
     }
 
     /** The hint as it is drawn: a key it names reads as it does in the objective line. */
     private static Optional<Component> hint(Readout readout) {
-        return readout.hint().map(hint -> ObjectiveHud.worded(Minecraft.getInstance().options, hint));
+        return readout.hint().map(hint -> KeyWords.worded(Minecraft.getInstance().options, hint));
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -118,16 +117,16 @@ public final class BlockReadoutHud {
         HudKeepClear.Rect box = box(font, shown.get(), graphics.guiWidth(), graphics.guiHeight());
         graphics.pose().translate(box.x(), box.y());
         graphics.pose().scale((float) look.scale(), (float) look.scale());
-        int widest = widest(font, shown.get());
+        Optional<Component> hint = hint(shown.get());
+        int widest = widest(font, shown.get().name(), hint);
         centred(graphics, font, widest, shown.get().name(), 0, Colors.withAlpha(look.nameColor(), alpha));
-        hint(shown.get())
-                .ifPresent(hint -> centred(
-                        graphics,
-                        font,
-                        widest,
-                        hint,
-                        font.lineHeight + look.lineGap(),
-                        Colors.withAlpha(look.hintColor(), alpha)));
+        hint.ifPresent(found -> centred(
+                graphics,
+                font,
+                widest,
+                found,
+                font.lineHeight + look.lineGap(),
+                Colors.withAlpha(look.hintColor(), alpha)));
         graphics.pose().popMatrix();
     }
 

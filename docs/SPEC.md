@@ -161,7 +161,7 @@ Progression is money: sell ore at terminals, buy pod upgrades. The first haul bu
 
 The **Employee Handbook** is a company-issued onboarding manual.
 
-**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides it until the key shows it again. Trouble (a wreck, a dry pod, no Mole) comes before the next step. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig. The controls pages (behind the chapters, each arriving with its step) and Notes stay.
+**The handbook does not teach** ([ADR 0208](adr/0208-one-objective-line-says-what-is-next-and-the-handbook-is-a-reference.md)). It opens nearly empty and gains a short page after the player does the thing it covers. One **objective line** on screen names the next thing to do, with an arrow and a distance where it has a place, on foot and seated; the dismiss key (Z) hides it until the key shows it again. Each control is named on the line where it is first needed, with its bound key. At most 150 words are required reading before the first dig.
 
 - **Getting it:** every player is given it on joining, before any charter, and gets another if it is lost. It is bound to you. Open it from the item or a keybind.
 - **Terminals:** colony and outpost terminals also show the charter's open Directives.
