@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
@@ -201,6 +202,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(
                 HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
+        // The way to town on offer (#2201), so each role is laid out with its button.
+        features.put(ContractTerminal.TYPE, new ContractView(true));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
