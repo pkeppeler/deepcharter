@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keeps vanilla's beginner tutorial off in a Deep Charter world (#2255, ADR 0221): it sends a new player to find a
- * tree, and the surface has none. Target: the head of {@code Tutorial.tick()}, the only place that starts a step. With
- * no step running nothing moves the tutorial on, so the player's saved {@code tutorialStep} stays as it was for their
- * other worlds.
+ * Keeps vanilla's beginner tutorial off in a Deep Charter world (#2255). Target: the head of {@code Tutorial.tick()}.
+ * The reasons are in ADR 0221.
  */
 @Mixin(Tutorial.class)
 public abstract class TutorialMixin {
@@ -29,7 +27,6 @@ public abstract class TutorialMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void deepcharter$keepOff(CallbackInfo ci) {
         ClientLevel level = minecraft.level;
-        // The server sends its dimension types, so a server without the mod has no layers here.
         if (level != null && LayerChain.count(level.registryAccess()) > 0) {
             stop();
             ci.cancel();
