@@ -177,7 +177,7 @@ public final class FuseFinds extends SavedData {
 
     /**
      * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack with the sound of a find, and
-     * records that it has turned up. The caller says what was found. False, changing nothing, when the pack has no room.
+     * records that it has turned up. The caller says what was found. False, changing nothing, when there is no room.
      */
     // const-param: each later building whose fuse is handed to a player has its own caller
     public static boolean handOver(ServerPlayer finder, Building building) {
