@@ -86,10 +86,7 @@ public final class FuseSale {
     /** The layer {@code building}'s fuse turns up in. */
     private static int layerOf(Building building) {
         return FuseFinds.where(building)
-                .map(where -> switch (where) {
-                    case FuseFinds.Where.Dig dig -> dig.layer();
-                    case FuseFinds.Where.Crate crate -> crate.layer();
-                })
+                .map(FuseFinds.Where::layer)
                 // One found another way: the Pay Office's is aboard the first tow's wreck (#2204), in layer 1.
                 .orElse(1);
     }
