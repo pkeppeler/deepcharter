@@ -58,6 +58,7 @@ public final class ExploredMap {
     /** The place of a cube. */
     record At(ResourceKey<Level> level, long section) {}
 
+    // const-param: the test of a full map gives a small limit, as 32 MB of cubes takes minutes to fill
     ExploredMap(ReadingTable table, int maxBytes) {
         this.table = table;
         this.maxBytes = maxBytes;
@@ -68,6 +69,7 @@ public final class ExploredMap {
     }
 
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */
+    // test-seam: the part of #2264 that sends the map to the screen reads it, and drops this marker
     public Optional<Reading> at(ResourceKey<Level> level, BlockPos pos) {
         Long2ObjectOpenHashMap<ExploredSection> sections = levels.get(level);
         ExploredSection section = sections == null ? null : sections.get(SectionPos.asLong(pos));
@@ -215,11 +217,13 @@ public final class ExploredMap {
     }
 
     /** How many cubes the map holds. */
+    // test-seam: the tests of what is left out and dropped count the cubes
     public int sections() {
         return levels.values().stream().mapToInt(Map::size).sum();
     }
 
     /** The bytes of the map's packed cubes, their overhead included. */
+    // test-seam: the test of a full map holds it to its limit
     public long packedBytes() {
         return packedBytes;
     }

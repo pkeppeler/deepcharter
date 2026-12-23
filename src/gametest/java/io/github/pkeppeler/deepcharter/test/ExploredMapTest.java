@@ -132,7 +132,7 @@ public class ExploredMapTest {
     @GameTest
     public void groundThatIsNotLoadedOrEchoesIsLeftOut(GameTestHelper helper) {
         ExploredProbe map = ExploredProbe.empty(helper.getLevel());
-        BlockPos far = new BlockPos(20_000_000, 0, 20_000_000);
+        BlockPos far = helper.absolutePos(BlockPos.ZERO).offset(5_000_000, 0, 0);
         map.remember(scan(new GridBlocks(), far, 1), Set.of(), 0);
         expect(helper, map.sections() == 0, "a scan of an unloaded chunk left %d cubes", map.sections());
 
