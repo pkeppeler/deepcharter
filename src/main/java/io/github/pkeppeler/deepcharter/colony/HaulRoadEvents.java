@@ -43,22 +43,24 @@ final class HaulRoadEvents {
         ServerTickEvents.END_SERVER_TICK.register(HaulRoadEvents::tick);
         PayloadTypeRegistry.clientboundPlay().register(TownSightPayload.TYPE, TownSightPayload.CODEC);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> showTown(server, handler.getPlayer()));
-        TerminalEvents.POWERED.register((server, by) -> {
-            server.getPlayerList().getPlayers().forEach(player -> showTown(server, player));
-            emptyToolbox(server);
-        });
+        TerminalEvents.POWERED.register(
+                (server, by) -> server.getPlayerList().getPlayers().forEach(player -> showTown(server, player)));
     }
 
-    /** With the town powered the toolbox shows no fuse, from that moment and not from its next opening. */
-    private static void emptyToolbox(MinecraftServer server) {
-        HaulRoad.of(server).ifPresent(road -> {
-            ServerLevel level = server.overworld();
-            BlockPos at = road.hauler().pos();
-            BlockState state = level.getBlockState(at);
-            if (state.is(ColonyKit.HAULER_LOCKER)) {
-                level.setBlock(at, state.setValue(TextureProperties.ACTIVE, false), Block.UPDATE_CLIENTS);
-            }
-        });
+    /**
+     * Shows the fuse in the toolbox only while the town has no power. Drawn from the saved power on a tick, as
+     * {@link TownLights} draws the town, so a swap of the power that lasts no tick leaves the box as it was.
+     */
+    private static void drawToolbox(ServerLevel level, HaulRoad road) {
+        TownPower power = TownPower.get(level.getServer());
+        BlockPos at = road.hauler().pos();
+        if (!power.isReadable() || !level.isLoaded(at)) {
+            return;
+        }
+        BlockState state = level.getBlockState(at);
+        if (state.is(ColonyKit.HAULER_LOCKER) && state.getValue(TextureProperties.ACTIVE) == power.powered()) {
+            level.setBlock(at, state.setValue(TextureProperties.ACTIVE, !power.powered()), Block.UPDATE_CLIENTS);
+        }
     }
 
     /** Tells the client where the town is, in a world with a Haul Road. */
@@ -82,6 +84,7 @@ final class HaulRoadEvents {
             return;
         }
         ServerLevel level = server.overworld();
+        drawToolbox(level, road.get());
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()
                     || !player.isAlive()
