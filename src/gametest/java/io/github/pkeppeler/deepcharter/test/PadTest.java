@@ -72,6 +72,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
@@ -192,7 +194,10 @@ public class PadTest {
     }
 
     static void use(Stage stage, ItemStack stack, BlockPos onTopOf) {
-        ServerPlayer player = stage.player();
+        useAs(stage.player(), stack, onTopOf);
+    }
+
+    static void useAs(ServerPlayer player, ItemStack stack, BlockPos onTopOf) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(onTopOf), Direction.UP, onTopOf, false);
         stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
@@ -630,6 +635,11 @@ public class PadTest {
                     () -> pod.removeAttached(PodStrongbox.STATE)));
             cases.add(carried(player, "a find", FindRegistry.stack(Find.values()[0])));
             cases.add(carried(player, "our own mined tag", new ItemStack(Items.COBBLESTONE)));
+            cases.add(new Case(
+                    "ore in the 2x2 grid",
+                    "carries",
+                    () -> player.inventoryMenu.getCraftSlots().setItem(0, OreRegistry.stack(OreType.IRONIUM)),
+                    () -> player.inventoryMenu.getCraftSlots().clearContent()));
             ItemStack box = new ItemStack(Items.SHULKER_BOX);
             box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(oreBundle())));
             cases.add(carried(player, "a bundle in a box", box));
@@ -961,5 +971,86 @@ public class PadTest {
                         stage.player().getVehicle().discard();
                     }
                 });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theGuardsOnThePlateTheSeatAndTheCharterHold(GameTestHelper helper) {
+        Stage stage = stage(helper, 13800);
+        List<MockPlayer> others = new ArrayList<>();
+        whenReadyThen(
+                helper,
+                stage,
+                () -> {
+                    MinecraftServer server = stage.server();
+                    BlockPos farCell = stage.floor().offset(4, 0, 4);
+                    ItemStack far = new ItemStack(PadRegistry.PLATE_ITEM);
+                    use(stage, far, farCell);
+                    MockPlayer loner = MockPlayers.join(helper, "pad-loner");
+                    others.add(loner);
+                    loner.player().setGameMode(GameType.SURVIVAL);
+                    loner.teleportTo(
+                            stage.level(), Vec3.atBottomCenterOf(stage.floor().above()), 0f, 0f);
+                    ItemStack unsigned = new ItemStack(PadRegistry.PLATE_ITEM);
+                    useAs(loner.player(), unsigned, stage.floor().offset(PLATE).below());
+                    if (far.isEmpty() || unsigned.isEmpty()) {
+                        throw failure(helper, "neither plate should go down");
+                    }
+
+                    setPlate(helper, stage);
+                    BlockPos plate = stage.floor().offset(PLATE);
+                    MockPlayer rival = MockPlayers.join(helper, "pad-rival");
+                    others.add(rival);
+                    rival.player().setGameMode(GameType.SURVIVAL);
+                    TestCharters.found(helper, server, rival.player());
+                    rival.teleportTo(stage.level(), Vec3.atBottomCenterOf(plate.offset(1, 0, 0)), 0f, 0f);
+                    rival.player().gameMode.destroyBlock(plate);
+                    if (!stage.level().getBlockState(plate).is(PadRegistry.PLATE)
+                            || PadData.get(server).of(stage.charter(), 1).isEmpty()) {
+                        throw failure(helper, "another charter must not lift the plate");
+                    }
+
+                    stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
+                    Entity cart = TestEntities.create(EntityType.MINECART, stage.level());
+                    cart.setPos(onPlate(stage));
+                    stage.level().addFreshEntity(cart);
+                    if (!stage.player().startRiding(cart, true, false)) {
+                        throw failure(helper, "the player should sit in the cart");
+                    }
+                    expectRefusal(helper, home(stage), "dismount", "a rider of something else");
+                    stage.player().stopRiding();
+                    cart.discard();
+
+                    MockPlayer leaver = MockPlayers.join(helper, "pad-leaver");
+                    others.add(leaver);
+                    leaver.player().setGameMode(GameType.SURVIVAL);
+                    Charters.signOn(server, leaver.player().getUUID(), stage.charter())
+                            .ifPresent(refusal -> {
+                                throw failure(helper, "the leaver should sign on: %s", refusal);
+                            });
+                    leaver.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
+                    Optional<Component> said = sendAs(stage, leaver.player(), stage.pump());
+                    if (said.isPresent()) {
+                        throw failure(helper, "a member should go, it said %s", key(said));
+                    }
+                    long account = stage.account();
+                    Charters.leave(server, leaver.player().getUUID());
+                    count(stage, leaver.player());
+                    if (stage.account() != account || !leaver.player().level().equals(stage.level())) {
+                        throw failure(helper, "one who left the charter does not travel on its money");
+                    }
+                },
+                () -> {
+                    expectSaid(helper, stage.mock(), "plate.too_far");
+                    expectSaid(helper, others.get(0), "plate.no_charter");
+                    expectSaid(helper, others.get(1), "plate.not_yours");
+                });
+    }
+
+    private static void expectSaid(GameTestHelper helper, MockPlayer mock, String line) {
+        boolean said = mock.actionBarMessages().stream()
+                .anyMatch(message -> key(Optional.of(message)).equals("message.deepcharter.pad." + line));
+        if (!said) {
+            throw failure(helper, "the bar should say %s, got %s", line, mock.actionBarMessages());
+        }
     }
 }

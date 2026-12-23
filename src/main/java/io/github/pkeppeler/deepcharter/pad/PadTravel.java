@@ -230,7 +230,12 @@ public final class PadTravel {
         return switch (plan(player, charter, pos, layer, owner, shown)) {
             case Plan.Refused refused -> Optional.of(refused.line());
             case Plan.Trip trip -> {
-                PadCountdown.start(player, trip, () -> plan(player, charter, pos, layer, owner, shown));
+                // The charter is read again at the end: one who left it in between no longer travels on its money.
+                PadCountdown.start(player, trip, () -> {
+                    MinecraftServer server = player.level().getServer();
+                    Optional<Charter> now = Charters.readableCharterOf(server, player.getUUID());
+                    return plan(player, now, pos, layer, owner, shown);
+                });
                 yield Optional.empty();
             }
         };

@@ -32,6 +32,7 @@ Things made from what was dug are supplies, and go: slag brick, ingots and parts
 
 ## Consequences
 
+- A world whose town was built before this has no Hoist House, so no pads: they need a new world.
 - A stranded person with no pod at an outpost whose plate is gone rides up in a crewmate's pod, or comes back by the Continuity Office. A new plate is bought in town.
 - A container mod's own item would hide ore unless it used vanilla's container or bundle components.
 - `PadData` is new saved data, versioned as the rest.

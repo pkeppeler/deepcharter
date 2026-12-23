@@ -31,9 +31,16 @@ public final class DeepestPoint {
     private static final AttachmentType<Versioned<Borne>> BY_PAD = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "deepest_by_pad"),
             builder -> builder.persistent(Versioned.codec(VERSION, Borne.BODY))
-                    .initializer(() -> Versioned.of(new Borne(0))));
+                    .initializer(() -> Versioned.of(new Borne(0)))
+                    .copyOnDeath());
 
     private DeepestPoint() {}
+
+    /**
+     * Loads this class at init, so the attachment is registered before any player's data is read. Fabric drops an entry
+     * whose type it does not know, and the next save loses it.
+     */
+    static void init() {}
 
     /**
      * A pad has brought {@code player} to {@code depth}. While that is below their charter's record, nothing they stand
