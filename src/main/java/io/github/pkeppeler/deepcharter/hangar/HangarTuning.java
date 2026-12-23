@@ -53,8 +53,8 @@ import net.minecraft.resources.Identifier;
  *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
  * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a
  *                         bay and not to get home, until the hauler's can fills it
- * @param motorPoolHull    the hull of a Mole issued at the motor pool (#2256), of 100: dented, above the cockpit's alarm,
- *                         and mended in town with the first ore
+ * @param motorPoolHull    the hull of a Mole issued at the motor pool (#2256), of 100: dented, above the cockpit's
+ *                         alarm, and mended in town with the first ore
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,

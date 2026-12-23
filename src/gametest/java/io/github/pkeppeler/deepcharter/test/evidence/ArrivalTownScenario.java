@@ -20,8 +20,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The arrival (#2201), part three: at the gate, the town's contract terminal dark, the fuse into the breaker, the
- * lights, the Mole driven onto the pad, the spare handed into the pack, and the terminal lit. It starts from a signed-on player at the
- * gate with their pool Mole and the fuse. The walks between the gate's places are cut, each a teleport.
+ * lights, the Mole driven onto the pad, the spare handed into the pack, and the terminal lit. It starts from a
+ * signed-on player at the gate with their pool Mole and the fuse. The walks between the gate's places are cut, each a
+ * teleport.
  */
 public class ArrivalTownScenario extends EvidenceScenario {
     @Override
