@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
@@ -389,6 +390,7 @@ public final class OreProcessor {
         if (refusal.isPresent()) {
             return refusal;
         }
+        Records.hauled(context.server(), charter.id(), total);
         ServerPlayer player = context.player();
         DebtNotices.tellRepaid(context.server(), player, charter);
         Component sold;

@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -34,6 +35,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -81,6 +83,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private TerminalView view;
     private final Typewriter typewriter;
+    private final List<String> drawnMoreOrders = new ArrayList<>();
     /** The order rows of the page on screen, remade by {@link #layout()}. */
     private final List<OrderRowButton> orderRows = new ArrayList<>();
 
@@ -112,6 +115,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             () -> cargo().size(),
             this::holdsPerPage,
             this::rebuildWidgets);
+
+    /** True when the last layout of the main sheet dropped PAYS from the order rows' progress line to fit. */
+    private boolean shortOrders;
 
     public OreProcessorScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.ORE_PROCESSOR.block().getDescriptionId()));
@@ -353,10 +359,16 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
      */
     private void chooseColumns() {
         int heading = CrtText.width(font, widestHeading()) + PAGER_ROOM;
+        shortOrders = false;
+        // A narrow screen drops the word PAYS before the orders squeeze the heading or the button under the prices.
+        int rightNeed = Math.max(heading, labelWidth("screen.deepcharter.processor.fuse") + 2 * LABEL_PAD);
+        shortOrders = contentWidth(MARGIN) - 2 * GAP - leftLabelsWidth() < rightNeed;
         int leftNeed = leftLabelsWidth();
         int inlineLeft = contentWidth(MARGIN) - 2 * GAP - Math.max(widestPrice(), heading);
         leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, inlineLeft));
-        pricesInline = inlineLeft >= leftNeed && headingRowBottom(pricesBottom() + GAP) <= priceRoomBottom();
+        // The line about the shut office goes under the heading, so the prices keep its room too or fold away.
+        pricesInline = inlineLeft >= leftNeed
+                && headingRowBottom(pricesBottom() + GAP) + moreOrdersHeight() <= priceRoomBottom();
         if (!pricesInline) {
             leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, contentWidth(MARGIN) - 2 * GAP - heading));
         }
@@ -372,9 +384,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             widest = Math.max(widest, labelWidth(key) + 2 * LABEL_PAD);
         }
         for (WorkOrdersView.Entry entry : listedOrders()) {
-            String title =
-                    Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT);
-            int text = Math.max(CrtText.width(font, title), CrtText.width(font, progressLine(entry)));
+            int text = Math.max(CrtText.width(font, titleLine(entry)), CrtText.width(font, progressLine(entry)));
             widest = Math.max(widest, text + 2 * LABEL_PAD);
         }
         return widest;
@@ -608,7 +618,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     @Override
     public Component getNarrationMessage() {
-        return withdrawing() ? holds.narrate(super.getNarrationMessage()) : super.getNarrationMessage();
+        if (withdrawing()) {
+            return holds.narrate(super.getNarrationMessage());
+        }
+        String more = showingPrices() ? "" : String.join(" ", moreOrdersLines());
+        return more.isEmpty()
+                ? super.getNarrationMessage()
+                : Component.literal(super.getNarrationMessage().getString() + ". " + more);
     }
 
     @Override
@@ -702,10 +718,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     rowY,
                     showingOrders() ? BUTTON_WIDTH : leftWidth,
                     deliver,
-                    Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT),
+                    titleLine(entry),
                     progressLine(entry),
                     !entry.done(),
                     button -> deliver(entry.order()));
+            if (entry.order().repeatable()) {
+                row.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.processor.order_repeat_tip")));
+            }
             orderRows.add(row);
             addRenderableWidget(row);
             rowY += ORDER_ROW_PITCH;
@@ -785,30 +804,76 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     /** Every order the charter is offered, done or not: a done order keeps its (inactive) row. */
     private List<WorkOrdersView.Entry> listedOrders() {
-        return orders().map(WorkOrdersView::orders).orElse(List.of());
+        // Open ones first, so that on a sheet of one row a new order is not behind a finished one.
+        return orders().map(WorkOrdersView::orders).orElse(List.of()).stream()
+                .sorted(Comparator.comparing(WorkOrdersView.Entry::done))
+                .toList();
     }
 
-    /** The second line of an order's row. */
-    private static String progressLine(WorkOrdersView.Entry entry) {
+    /** The first line of an order's row: its title, with the rounds filled of a repeatable one. */
+    private static String titleLine(WorkOrdersView.Entry entry) {
+        String title =
+                Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT);
+        return entry.rounds() == 0
+                ? title
+                : Component.translatable("screen.deepcharter.processor.order_rounds", title, entry.rounds())
+                        .getString();
+    }
+
+    /** The second line of an order's row: what is in, what it takes and what it pays. */
+    private String progressLine(WorkOrdersView.Entry entry) {
         if (entry.done()) {
             return Component.translatable("screen.deepcharter.processor.order_done")
                     .getString();
         }
-        String ore = entry.order().oreName().getString().toUpperCase(Locale.ROOT);
-        return entry.rounds() == 0
-                ? Component.translatable(
-                                "screen.deepcharter.processor.order",
-                                entry.delivered(),
-                                entry.order().quantity(),
-                                ore)
-                        .getString()
-                : Component.translatable(
-                                "screen.deepcharter.processor.order_repeat",
-                                entry.delivered(),
-                                entry.order().quantity(),
-                                ore,
-                                entry.rounds())
-                        .getString();
+        return Component.translatable(
+                        shortOrders ? "screen.deepcharter.processor.order_short" : "screen.deepcharter.processor.order",
+                        entry.delivered(),
+                        entry.order().quantity(),
+                        entry.order().oreName().getString().toUpperCase(Locale.ROOT),
+                        Money.format(entry.order().reward()))
+                .getString();
+    }
+
+    /** The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said. */
+    private List<String> moreOrdersLines() {
+        if (orders().filter(WorkOrdersView::officeShut).isEmpty()) {
+            return List.of();
+        }
+        return CrtText.wrap(
+                font,
+                Component.translatable("screen.deepcharter.processor.more_orders")
+                        .getString(),
+                showingOrders() ? contentWidth(MARGIN) : contentRight(MARGIN) - rightColumn());
+    }
+
+    /** What the line about the shut office takes under the main sheet's heading, with the gap over it. */
+    private int moreOrdersHeight() {
+        int lines = moreOrdersLines().size();
+        return lines == 0 ? 0 : ORDER_GAP + lines * font.lineHeight;
+    }
+
+    /** Where {@link #moreOrdersLines} go: under the order sheet's rows, or under the heading in the right column. */
+    private int moreOrdersTop() {
+        return showingOrders()
+                ? sheetRowsTop() + orderRows.size() * ORDER_ROW_PITCH + GAP
+                : headingRowBottom(headingTop()) + ORDER_GAP;
+    }
+
+    private void extractMoreOrders(GuiGraphicsExtractor graphics, CrtTuning tuning) {
+        int x = showingOrders() ? contentLeft(MARGIN) : rightColumn();
+        int y = moreOrdersTop();
+        for (String line : moreOrdersLines()) {
+            CrtDraw.glowText(graphics, font, line, x, y, tuning.phosphorColor());
+            drawnMoreOrders.add(line);
+            y += font.lineHeight;
+        }
+    }
+
+    /** What the last frame drew about the shut office. */
+    // test-seam: OreProcessorClientTest reads what reached the screen
+    public List<String> drawnMoreOrders() {
+        return List.copyOf(drawnMoreOrders);
     }
 
     /** The heading of the work order block, with the page when the orders take more than one. */
@@ -898,6 +963,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         CrtTuning tuning = CrtTuning.current();
+        drawnMoreOrders.clear();
         CrtDraw.header(
                 graphics,
                 font,
@@ -921,6 +987,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }
+            extractMoreOrders(graphics, tuning);
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
             return;
         }
@@ -948,6 +1015,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             if (!lines.isEmpty() && !headingIsButton) {
                 CrtDraw.glowText(graphics, font, lines.getFirst(), x, headingTop(), tuning.phosphorColor());
             }
+            extractMoreOrders(graphics, tuning);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

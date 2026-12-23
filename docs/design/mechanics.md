@@ -985,7 +985,7 @@ The modelled rows assume the stock Mole's speeds (`PodTuning.Movement`): drive 0
 
 - **No crust death is a fair one.** Every pod that died in the crust brought under 13 hull, and every one had lost about 90 hull to gas on the way. The crust took what was left, and its first row killed or nearly killed all of them. A pod that brought 24 or more was never killed by the crust.
 - **The crust is the finishing blow, not the cause.** Halving what the crust takes would save only the pods that brought 12 or more, which is almost none of them (a first try that did halve it, measured 19 crust deaths against 21). The gap to close is the missing hull: 12 to 23 points.
-- **Hull is the only thing that is missing, and there was no way to buy it mid-dive.** Hull Nanobots (+30) are priced for layer 2 ($345, $11.50 a hull), and the repair station is on the surface.
+- **Hull is the only thing that is missing, and there was no way to buy it mid-dive.** Hull Nanobots (+30) are priced for layer 2 ($345, $11.50 a hull), and the shop that sells them is on the surface (the Company Store since #2205).
 
 ### The rung: a crust warning for every pod, and the breach brace part
 
@@ -2060,7 +2060,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 - **Tier 3 is the one tier the window crops by more than a cell across.** No whole step fits 73 columns in 98 pixels: at 1 px it leaves a 25 px band, at 2 px it overhangs 24 px a side. The user's rules (no band, an even crop allowed, tier 3 takes the old tier 2) pick 2 px. So in the cockpit a tier 3 map is as wide as tier 2's and 5 rows deeper, plus gas; its full reach shows in the full view, and the terminal's SCAN WIDTH and SCAN DEPTH rows name it. The other fit, tier 3 at the old tier 3's range, breaks the ladder the user set. Reopen if playtests read tier 3 as no wider.
 - **Prices.** Tier 5 is $25,000, the standard ladder above tier 4's $5,000. The Badger takes tier 4 and no chassis takes tier 5 (the Mole caps at 2, the Prospector at 3, the Badger at 4). The terminal's row now gives the price before the refusal for any tier past the pod's cap (`TIER 4  $5000  NO CHASSIS TAKES IT YET`, `TIER 3  $1250  NEEDS A PROSPECTOR`) and the handbook's Seeing Below says tiers 4 and 5 wait for a pod not yet found.
 - **The terminal names the reach.** The scanner's rows show SCAN DEPTH and SCAN WIDTH (blocks each way) for the next tier, so a gain the cockpit window crops still reads, and the note says the full view shows all of it.
-- **Saved parts lose a rung of range (orchestrator decision, review of #1844).** A part saves its tier number, which this does not change, so a saved scanner keeps its tier and takes that tier's new range: a saved tier 2 drops from 36 to 24 each way, a saved tier 1 to 6. No version bump (ADR 0107 is about a changed saved shape) and no migration up a tier: that would hand out lava and gas detection the pod never bought, and no chassis fits tier 4 or 5. No one-time notice either: the terminal's SCAN WIDTH and SCAN DEPTH rows show the reach of the tier fitted and the next.
+- **Saved parts lose a rung of range (orchestrator decision, review of #1844).** A part saves its tier number, which this does not change, so a saved scanner keeps its tier and takes that tier's new range: a saved tier 2 drops from 36 to 24 each way, a saved tier 1 to 6. No version bump (ADR 0107 is about a changed saved shape) and no migration up a tier: that would hand out lava and gas detection the pod never bought, and the terminal's locked rows say which pod takes what (tier 4 `NEEDS A BADGER`, tier 5 `NO CHASSIS TAKES IT YET`). No one-time notice either: the terminal's SCAN WIDTH and SCAN DEPTH rows show the reach of the tier fitted and the next.
 
 **Pacing, measured.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, a stock Mole with the tier 1 scanner, the bot that never reacts (100 bores of layer 1, 14,273 slabs read on the way down). At each slab the harness also reads main's tier 1 area (24, 8, 32, the new tier 2's) from the same spot, so both columns are the same bores. New lines: `[lava-bore] ore in view` and `ore blocks seen per bore`.
 
@@ -2179,7 +2179,7 @@ The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of 
 
 ## The deepest point (#476)
 
-A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD. "Reach layer 3", which opens the Morale Initiative, means reaching the top of layer 3 (`LayerChain.topDepth(3)`, depth 575, the bottom row of layer 2's crust): a charter has drilled through the crust, or come down the Kells' shaft.
+A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD.
 
 ## Densestone and the straight shaft (#509, A)
 
@@ -2193,7 +2193,7 @@ Densestone was called Company Rock until #1607; ADRs keep the old name, and the 
 3. **A drill that bites** (built, #526, ADR 0052): the drill at tier 3 or more, as the chassis' cap leaves it (a Prospector's best; a Mole never), bores Densestone slowly. It takes ten times as long as stone, burns three times the fuel and heats the hull. It needs no consumables, so a pilot who digs a lot stops buying charges; a pilot who needs one slab, or flies a Mole, buys a charge. See [The drill that bites](#the-drill-that-bites-526-a).
 
 **The mechanic (rung 1).**
-- **Where it is sold.** The repair station, with dynamite and plastic explosives. Dynamite and plastic still skip Densestone (they are the answer to stone and gas); the charge is the one thing that does not.
+- **Where it is sold.** The Company Store, with dynamite and plastic explosives (#2205; the repair station before). Dynamite and plastic still skip Densestone (they are the answer to stone and gas); the charge is the one thing that does not.
 - **Setting it.** A right click with the charge in hand, while piloting a pod that rests on the ground (`PodCharge.set`). In the air it drops instead and goes off where it lands ([#1644](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)). It is refused, and kept, when a charge is already burning, when the hull is no more than the blast's damage plus the hard landing of the drop to the bottom of the hole it opens (a charge is never a suicide button; before [#1458](#explosive-tiers-1458-a) it counted the blast alone), or when no Densestone is in the blast: dynamite is the tool for plain rock. The guard is for a pod left sitting on its charge, which takes the whole blast and then falls into the hole with no rotor; a pilot who holds the rotor hovers clear of both. It reads the drop as `HardLanding` would land it, with the pod's own landing stats (`PodCharge.wreckingHull`): a blasting charge drops the pod its full depth, 4 rows, which lands at 0.717 blocks a tick, just over the hard-landing speed, and costs 1.20 (hard landings cost 70 a block a tick over the threshold), so the guard is 21.20. A shaped charge drops it its deepest column run, up to 12 rows, which lands at 1.195 and costs 34.65, so the guard over a full column is 54.65; a run of 3 rows or less lands under the hard-landing speed and costs nothing. Before #1593 the ground cushion of #1432 braked these drops, and the guards were 20 and 30.19. Loose ore in the riders' packs rattles a hard landing (1 hull an ore), so the guard counts it whenever the drop itself does damage ([#1686](https://github.com/pkeppeler/deepcharter/issues/1686)): with 3 loose ore the blasting charge's guard is 24.20, and the refusal says the pack ore is part of the cost and to rack it (`charge_hull_low_loose`).
 - **The blast volume** is the bore square (2 x 2 for a Mole) under the pod's feet, `chargeDepth` rows deep (2 here, 4 since [#1458](#explosive-tiers-1458-a)). A margin of 1 was built first and measured worse: the 4 x 4 chamber it opens is more air for the liner to ring (rack ran dry in 61 bores of 100 against 6 with no margin, below).
 - **What goes.** Blocks of `deepcharter:undiggable` (Densestone) and `deepcharter:natural_rock` (stone, deepslate, tuff, ores and gas pockets), and only in loaded chunks and under the ceiling row. Spared: slag bricks, lining, liner rings, any structure or build, the breach crust, bedrock, every fluid. A gas pocket in the volume goes with the blast and vents no more (the same rule as a pocket in a gas blast, so a charge is also a safe way to clear a pocket the pilot knows of). Lava is not touched, and the hole lets it flow in as a bore does. Ore in the volume is destroyed, not collected: the cost of the rule that a blast does not gather (dynamite does the same).
@@ -3503,7 +3503,7 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **Trade-offs.** Money, and the order of purchases: a pilot chooses whether the next $1,100 buys 4 s of heat or 11 s of air. A bigger suit takes longer to fill, because the refill is a flat 15 a second (A): 24 s from empty at air tier 3.
 
-**Where it pays.** Layers 1 and 2 and the surface ask nothing of a suit, so a track buys nothing there. The repair station says so in its intro, and the fitting message says it again: the tracks pay off from layer 3 down.
+**Where it pays.** Layers 1 and 2 and the surface ask nothing of a suit, so a track buys nothing there. The Company Store says so in its intro, and the fitting message says it again: the tracks pay off from layer 3 down.
 
 **Prices (A).** Banded against the layer 2 runs that fund them (`EconomyAffordabilityTest`): tier 1 within two runs of a Mole with tier 2 parts from the outpost (net $455 a run), tier 2 within four, tier 3 within two runs of a Prospector with tier 3 parts (net $1,728 a run; three for air).
 
@@ -4135,3 +4135,42 @@ The problem: a new player read a book to start, and nobody in it was a person, s
 - **Veterans are not new hands.** A player who had already dug has only the lights left.
 - **What waits.** What can play before a first dig, and the first ore, waits for the screen, and only a later moment drops it (the hello never). The climb and the hard landing are dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
 - **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth) and `theme/transmission.json` (size, place, hold and wait).
+
+## The Personnel Office wakes (#2207, A)
+
+**What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were. A town built without the office keeps the old rule (a powered town, a charter that has reached layer 3), has no records board and is never due or sold the fuse.
+
+**The fuse.** The first rock bored in the Upper Levels while the office is shut, by a pod's drill or by hand, turns it up, once in a world (`FuseFinds`, shared with the other buildings). A lost one is bought at the upgrade terminal.
+
+**The board.** One entry per charter, in founding order, with no score.
+
+| Count | From | In a world older than the board |
+|---|---|---|
+| Deepest point | the charter | whole |
+| Orders filled | the work orders: every repeat round and each finished one-shot | whole |
+| Outposts | the outposts standing | whole |
+| Ore sold | dollars the ore processor paid for ore, finds and order rewards | from the day the board began counting |
+| Wrecks salvaged | wrecks the hangar restored or scrapped | from the day the board began counting |
+
+A count that began late carries a mark, and the foot of the board says that earlier work is not on file. The reader's own charter is marked and on screen.
+
+**Trade-offs.** A crew can raise "wrecks salvaged" by wrecking its own Mole and restoring it for $100. It is a bragging number that pays nothing.
+
+**Knobs.** `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).
+
+## Buildings wake by fuse, and the Company Store (#2205, A)
+
+**The problem.** Everything on foot was sold at one screen from the first minute, so no dive ever made the town grow.
+
+**The rule.** A building stays shut and dark until its own fuse is in the breaker by its door ([ADR 0210](../adr/0210-a-building-wakes-by-its-own-fuse.md)). Waking it is a moment: the breaker slams, the shutter goes up, its lamps come on and everyone online reads who did it. The Pay Office is the first, and trades as the Company Store.
+
+- **The Store sells** the explosives, hull nanobots, suit tiers and a ready-made tow cable ($90, the tether's price; the cable is still craftable).
+- **The fuel pump sells** the reserve tank, because a pilot needs it to get home.
+- **The repair station keeps** repairs, engine service, the teleporters, the thrown kit, the tether, the bolt driver, the air canister, the hand drills and the catalysts.
+- **The fuse** costs $100 at the upgrade terminal until the first tow (#2204) puts one in the dig. It is a replacement after that.
+
+**Trade-off.** A new crew buys its first dynamite $100 later than before. Nothing that gets a player back from a loss moves behind it.
+
+**Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
+
+**Open.** Where the door line points once #2204 lands.

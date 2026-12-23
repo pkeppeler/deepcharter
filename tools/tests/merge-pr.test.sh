@@ -99,6 +99,10 @@ case "$method $path" in
   "GET "*/check-runs*)
     fails_first RUNS
     echo "${STUB_RUNS-$DEFAULT_RUNS}" ;;
+  "GET "*/issues/*/labels*)
+    # The closing issue's labels (#2258), as the gate's --jq prints them: one name a line.
+    [[ ${STUB_ISSUE_LABELS_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    printf '%s' "${STUB_ISSUE_LABELS-}" ;;
   "GET "*/issues/*/comments*)
     fails_first COMMENTS
     if [[ -n ${STUB_FIXTURE_COMMENTS-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMMENTS" "$jq"; exit; fi
@@ -1448,6 +1452,27 @@ for who in mark merge preflight; do
 done
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"
+# The user's sign-off (#2258): a PR whose closing issue carries needs-signoff is refused. The labels are the ISSUE's
+# (#12, from the branch), not the PR's. gs_run serves: it runs mark, the merge or the preflight.
+so_refused() { # <name> <message part>
+  if [[ $rc -eq 1 && $out == *"$2"* ]] && ! grep -qE '^gh api -X (PUT|POST)' "$LOG"; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi
+}
+for who in mark merge preflight; do
+  gs_run "$who" 7 "" "STUB_ISSUE_LABELS=playtest-feedback
+needs-signoff"
+  so_refused "$who: a PR that closes a needs-signoff issue is refused" "closes #12, which is labelled 'needs-signoff'"
+  printed "$who: says what to do about a needs-signoff issue" "swap the label for 'signed-off'"
+  gs_run "$who" 7 "" "STUB_ISSUE_LABELS=playtest-feedback
+signed-off"
+  exited "$who: a PR that closes a signed-off issue passes" 0
+  count "$who: reads the labels of the closing issue" "^gh api repos/pkeppeler/deepcharter/issues/12/labels?per_page=100 " 1
+  gs_run "$who" 7 "" STUB_ISSUE_LABELS_FAIL=1
+  so_refused "$who: issue labels that cannot be read are refused" "could not read the labels of issue #12"
+done
+gs_run mark 7 "" "STUB_LABELS=signed-off" "STUB_ISSUE_LABELS=needs-signoff"
+so_refused "mark: a signed-off label on the PR does not stand for the issue's" "labelled 'needs-signoff'"
+run_check STUB_ISSUE_LABELS=needs-signoff
+exited "check refuses a needs-signoff issue" 1
 # merge-pr.sh calls the lib's steps one at a time, interleaved with its other checks, and mark calls them through
 # check_pr_body_and_labels: the two lists must hold the same steps.
 lib=$tools/lib/pr-body-checks.sh

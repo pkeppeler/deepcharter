@@ -717,6 +717,7 @@ final class TestSiteTable {
         exempt("CampaignAtmosphereTest", spawn);
         exempt("CampaignContentTest", spawn);
         // Bores campaign_sample's dig yard in a batch of its own and puts the blocks back (#2230).
+        exempt("FuseFindsTest", "waits on its own test box's chunk and changes no block");
         exempt("FirstDiveTest", "a batch of its own, which restores the pad's columns it bores");
         exempt("ColonyInteriorLightTest", spawn);
         exempt("ColonyPhonographTest", spawn);

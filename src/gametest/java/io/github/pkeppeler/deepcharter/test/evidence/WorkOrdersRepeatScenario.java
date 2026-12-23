@@ -3,10 +3,11 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -32,18 +33,19 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-work-orders-repeat" for #188: the Founder's hands are done, the charter has reached the top of layer 3, and a
- * pod of the charter parked at the colony's ore processor holds 10 Silverium. The processor lists two orders (the finished one greyed
- * out, the Morale Initiative active). One click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row
- * reads "0 / 10 SILVERIUM  DONE x1", ready for the next round. The pager is left out: two orders never need it.
+ * Evidence scenario "m2-work-orders-repeat" for #188 and #2207: with the Founder's hands done and the Personnel Office
+ * shut, the ore processor lists that one order. Then the office is awake and a pod of the charter parked at the
+ * processor holds 10 Silverium: the processor lists two orders (the finished one greyed out, the Morale Initiative
+ * active). One click on "DELIVER SILVERIUM" takes the ore from the pod's hold, pays the round, and the row's title
+ * reads "MORALE INITIATIVE  x1", ready for the next round. The pager is left out: two orders never need it.
  */
 public class WorkOrdersRepeatScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
     private static final int ORDER_LINES = 5;
     private static final int HOLD_SILVERIUM = 7;
     private static final int PODS = 2;
-    /** Where the pod parks, 6 blocks west and 4 north of the colony's centre: inside the processor's parking radius (8). */
-    private static final Vec3 PARK_OFFSET = new Vec3(-6, 1, -4);
+    /** Where the pod parks, on the service apron (tools/colony/town.py): inside the processor's parking radius (8). */
+    private static final Vec3 PARK_OFFSET = new Vec3(-22, 1, -11);
 
     @Override
     protected String name() {
@@ -69,12 +71,12 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                         .orElseThrow(() -> new AssertionError("the colony was not built when the world started"));
             });
             BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
-            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
+            Vec3 terminalViewpoint = Vec3.atBottomCenterOf(processor).add(0, 0, 2);
             stand(singleplayer, terminalViewpoint, Vec3.atCenterOf(processor));
             ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(SETTLE_TICKS);
 
-            // The Founder's hands first, so the Morale Initiative is the only order left to do.
+            // The Founder's hands first, so the Morale Initiative will be the only order left to do.
             OreProcessorScreen screen = open(context, processor);
             give(singleplayer, OreType.BRONZIUM, 10);
             context.clickScreenButton("DELIVER BRONZIUM");
@@ -83,16 +85,17 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
                     "the last order line ending DONE",
                     client -> screen.orderLines().getLast().endsWith("DONE"),
                     client -> "the order lines " + screen.orderLines());
+            still(context, "office-shut-one-order");
             context.setScreen(() -> null);
 
-            // The charter reaches the top of layer 3, and a pod of its own parks at the processor with 10 Silverium in
+            // The Personnel Office wakes, and a pod of the charter parks at the processor with 10 Silverium in
             // its holds.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                         .orElseThrow()
                         .id();
-                Charters.recordDeepestPoint(server, charter, LayerChain.topDepth(server.registryAccess(), 3));
+                BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0);
                 park(server, colony, charter, HOLD_SILVERIUM);
                 park(server, colony, charter, 10 - HOLD_SILVERIUM);
                 if (Terminals.parkedPods(
@@ -107,6 +110,9 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             });
 
             OreProcessorScreen second = open(context, processor);
+            // Two parked pods add a notice line, which leaves no room for a row: the heading is a button to the orders.
+            still(context, "office-awake-orders-button");
+            context.clickScreenButton("WORK ORDERS");
             ClientWait.until(
                     context,
                     ORDER_LINES + " order lines on the second screen",
@@ -117,8 +123,8 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             context.clickScreenButton("DELIVER SILVERIUM");
             ClientWait.until(
                     context,
-                    "the last order line 0 / 10 SILVERIUM  DONE x1",
-                    client -> second.orderLines().getLast().equals("0 / 10 SILVERIUM  DONE x1"),
+                    "the round counted in the order's title",
+                    client -> second.orderLines().contains("MORALE INITIATIVE  x1"),
                     client -> "the order lines " + second.orderLines());
             singleplayer.getServer().runOnServer(server -> {
                 if (Terminals.parkedPods(server.overworld(), processor).stream()

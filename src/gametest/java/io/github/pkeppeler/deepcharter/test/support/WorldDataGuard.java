@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.CharterData;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.ColonyDisplays;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
@@ -18,6 +20,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.rampup.RampUpData;
+import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -58,6 +61,7 @@ public final class WorldDataGuard implements ModInitializer {
             PodLightLedger.TYPE,
             Serials.TYPE,
             TownPower.TYPE,
+            BuildingPower.TYPE,
             TransmissionData.TYPE,
             ColonyDisplays.TYPE,
             OutpostData.TYPE,
@@ -67,7 +71,9 @@ public final class WorldDataGuard implements ModInitializer {
             WreckSightings.TYPE,
             FindSetData.TYPE,
             SalvageLotsData.TYPE,
-            RampUpData.TYPE);
+            RampUpData.TYPE,
+            RecordsData.TYPE,
+            FuseFinds.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 
     @Override

@@ -92,7 +92,7 @@ The drill part shows on the pod. Each drill tier changes the cutter on the front
 
 ![The repair station screen](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/repair-station.png?raw=true)
 
-The repair station fixes the hull. It also sells dynamite to blast a blocked shaft, and a matter transmitter that takes you home, but you drop your cargo.
+The repair station fixes the hull, and sells a matter transmitter that takes you home, but you drop your cargo. The Company Store, in the Pay Office once its fuse is in, sells dynamite to blast a blocked shaft.
 
 ### 8. Lights in the dark
 
@@ -180,7 +180,7 @@ The surface and the layers are bands of one tall world, each with its own light 
 
 ![The suit readout at the top left: SUIT 0:13 on an amber bar, HEAT -5 PRESSURE -5](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/suit-timer.png?raw=true)
 
-From layer 3 down, heat, pressure and water drain your suit's 3 minute reserve. It warns amber, then red, and at zero it breaches and hurts. A powered pod seat or a sound outpost hall refills it, an air canister adds a minute, and the repair station sells suit tiers. Layers 1 and 2 ask nothing.
+From layer 3 down, heat, pressure and water drain your suit's 3 minute reserve. It warns amber, then red, and at zero it breaches and hurts. A powered pod seat or a sound outpost hall refills it, an air canister adds a minute, and the Company Store sells suit tiers. Layers 1 and 2 ask nothing.
 
 The repair station also sells a kit for use on foot: flares and decoys to throw, charges with a fuse, a tether that clips to your pod and winches you home, and the bolt driver. A flare keeps the Retained off you and the Tallies off a pod. See [the thrown kit](docs/design/mechanics.md#the-thrown-kit-985-a), [the tether](docs/design/mechanics.md#the-tether-986-a) and [the bolt driver](docs/design/mechanics.md#the-bolt-driver-and-the-cave-in-987-a).
 

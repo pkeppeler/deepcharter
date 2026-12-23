@@ -54,7 +54,8 @@ public final class LooseCharges {
                     BOLT,
                     AIR_CANISTER,
                     HAND_DRILL,
-                    ROCK_DRILL -> false;
+                    ROCK_DRILL,
+                    TOW_CABLE -> false;
         };
     }
 

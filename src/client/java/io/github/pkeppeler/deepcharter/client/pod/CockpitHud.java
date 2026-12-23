@@ -209,11 +209,8 @@ public final class CockpitHud {
 
     private static final String PUMP_TITLE = "deepcharter.fuel.short.pump";
 
-    /**
-     * The lang key of every short name the FUEL tab can show besides FUEL, in the order the handbook's fuel tab sheet
-     * lists them; the sheet and the tab's size both read it.
-     */
-    public static final List<String> SHORT_KEYS = List.of(
+    /** The lang key of every short name the FUEL tab can show besides FUEL, which the tab's size reads. */
+    private static final List<String> SHORT_KEYS = List.of(
             PUMP_TITLE,
             "deepcharter.fuel.short.minecraft.coal",
             "deepcharter.fuel.short.minecraft.charcoal",

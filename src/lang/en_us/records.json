@@ -1,0 +1,13 @@
+{
+  "block.deepcharter.records_board": "Records Board",
+  "screen.deepcharter.records.company": "THE COMPANY READS THESE FIGURES.",
+  "screen.deepcharter.records.counts": "WRECKS SALVAGED %s  FILLED %s  OUTPOSTS %s",
+  "screen.deepcharter.records.depth_and_haul": "DEEPEST %s M  %s",
+  "screen.deepcharter.records.dormant": "%s (DORMANT)",
+  "screen.deepcharter.records.empty": "NO CHARTERS ON FILE",
+  "screen.deepcharter.records.hauled": "SOLD $%s",
+  "screen.deepcharter.records.own": "> %s",
+  "screen.deepcharter.records.scroll": "%s-%s OF %s",
+  "screen.deepcharter.records.since": "* SOLD AND WRECKS: EARLIER WORK IS NOT ON FILE.",
+  "screen.deepcharter.records.unknown": "--"
+}

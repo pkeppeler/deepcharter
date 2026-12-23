@@ -181,10 +181,16 @@
       "...##...", "...o#...", ".######.", ".######.", "...##...", "...##..."]}},
     "block/repair_station_front_glow": {"template": "terminal_glow", "args": {"over": "block/repair_station_front", "glyph": [
       "...##...", "...o#...", ".######.", ".######.", "...##...", "...##..."]}},
+    "block/company_store_front": {"template": "terminal_front", "args": {"seed": 17, "glyph": [
+      "...##...", "..#..#..", ".######.", ".#o##o#.", ".######.", ".######."]}},
+    "block/company_store_front_glow": {"template": "terminal_glow", "args": {"over": "block/company_store_front", "glyph": [
+      "...##...", "..#..#..", ".######.", ".#o##o#.", ".######.", ".######."]}},
     "block/contract_terminal_front": {"template": "terminal_front", "args": {"seed": 15, "glyph": [
       "........", "..#..#..", "..o..o..", "........", ".#....#.", "..####.."]}},
     "block/contract_terminal_front_glow": {"template": "terminal_glow", "args": {"over": "block/contract_terminal_front", "glyph": [
       "........", "..#..#..", "..o..o..", "........", ".#....#.", "..####.."]}},
+    "block/records_board_front": {"template": "terminal_front", "args": {"seed": 17, "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
+    "block/records_board_front_glow": {"template": "terminal_glow", "args": {"over": "block/records_board_front", "glyph": ["########", "........", "#.oooo..", "........", "#.ooo...", "#.ooooo."]}},
     "block/hangar_console_front": {"template": "terminal_front", "args": {"seed": 16, "glyph": [
       ".####...", "#.oo.#..", "#.oo.###", "#....##o", ".#####..", "..#..#.."]}},
     "block/hangar_console_front_glow": {"template": "terminal_glow", "args": {"over": "block/hangar_console_front", "glyph": [

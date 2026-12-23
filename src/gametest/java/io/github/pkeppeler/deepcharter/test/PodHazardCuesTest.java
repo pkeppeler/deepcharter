@@ -461,7 +461,13 @@ public class PodHazardCuesTest {
             try {
                 float before = rig.pod.hull();
                 PodCues.hurtHull(
-                        rig.pod, HullCause.GAS_BLAST, 0.3f, GAS_KEY, DeepSound.POD_EXPLOSION, ParticleTypes.SNEEZE, 1);
+                        rig.pod,
+                        HullCause.GAS_BLAST,
+                        0.3f,
+                        shown -> Component.translatable(GAS_KEY, shown),
+                        DeepSound.POD_EXPLOSION,
+                        ParticleTypes.SNEEZE,
+                        1);
                 if (Math.abs(before - rig.pod.hull() - 0.3f) > 1e-4f) {
                     throw failure(helper, "the hit should cost 0.3 hull, hull went %s to %s", before, rig.pod.hull());
                 }

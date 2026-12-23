@@ -1,0 +1,94 @@
+package io.github.pkeppeler.deepcharter.colony;
+
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import java.util.Arrays;
+import java.util.Optional;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+
+/**
+ * The town's buildings that stay shut and dark until their own fuse is in (#2205): the closed list. A building here
+ * gets its fuse item, its door line, its breaker, its shutter and its saved state from this entry; where its breaker
+ * and door stand is data, the colony layout's ({@link ColonyLayout.Site}, written by tools/colony/town.py). Ask {@link
+ * Buildings} whether one is awake, and listen to {@link BuildingEvents#WOKE} for what waking it does.
+ */
+public enum Building {
+    /** The Pay Office, which trades as the Company Store. */
+    PAY_OFFICE("pay_office", 100, true),
+    /** Posts the repeatable work orders, and holds the records board (#2207). */
+    PERSONNEL_OFFICE("personnel_office", 100, true);
+
+    private final String id;
+    private final long fusePrice;
+    private final boolean openBefore;
+
+    /**
+     * @param id         the saved id, also the layout's and the lang keys'
+     * @param fusePrice  what the upgrade terminal asks for a replacement fuse, in dollars
+     * @param openBefore whether a town lit before this building had a door could use what is now behind it; such a
+     *                   world loads with it awake, so that nobody loses what they could do yesterday
+     */
+    // const-param: each entry of the list has its own values; the later buildings vary all three
+    Building(String id, long fusePrice, boolean openBefore) {
+        this.id = id;
+        this.fusePrice = fusePrice;
+        this.openBefore = openBefore;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public long fusePrice() {
+        return fusePrice;
+    }
+
+    boolean openBefore() {
+        return openBefore;
+    }
+
+    /** The item its breaker takes. */
+    public Item fuse() {
+        return TownFuse.of(this);
+    }
+
+    public Component title() {
+        return Component.translatable("building.deepcharter." + id);
+    }
+
+    /** The one line its shut door and breaker say: what it needs and where that is. */
+    public String doorLineKey() {
+        return "message.deepcharter.building." + id + ".shut";
+    }
+
+    /** What the door and breaker say to a player who carries its fuse. */
+    public String carriedLineKey() {
+        return "message.deepcharter.building." + id + ".carried";
+    }
+
+    /** What they say once a fuse that the dig gives has turned up: where the next one is. */
+    public String soldLineKey() {
+        return "message.deepcharter.building." + id + ".sold";
+    }
+
+    /** The line everyone online reads when it wakes. */
+    public String wokeLineKey() {
+        return "message.deepcharter.building." + id + ".woke";
+    }
+
+    /** The terminal inside that trades only while the building is awake, if it has one of its own. */
+    public Optional<TerminalType> terminal() {
+        return switch (this) {
+            case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
+            case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
+        };
+    }
+
+    public static Optional<Building> byId(String id) {
+        return Arrays.stream(values())
+                .filter(building -> building.id.equals(id))
+                .findFirst();
+    }
+}

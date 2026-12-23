@@ -26,6 +26,7 @@
 	"creature.tally_break": { "sounds": [{ "name": "deepcharter:creature/tally_break" }], "subtitle": "subtitles.deepcharter.creature.tally_break" },
 	"creature.tally_take": { "sounds": [{ "name": "deepcharter:creature/tally_take" }], "subtitle": "subtitles.deepcharter.creature.tally_take" },
 	"find_set.place": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.find_set.place" },
+	"fuse.find": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.fuse.find" },
 	"find_set.complete": { "sounds": [{ "name": "deepcharter:find_set/complete", "attenuation_distance": 48 }], "subtitle": "subtitles.deepcharter.find_set.complete" },
 	"light.out": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.out" },
 	"light.fizzle": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.fizzle" },
@@ -67,6 +68,7 @@
 	"terminal.online": { "sounds": [{ "name": "deepcharter:terminal/online" }] },
 	"town.breaker": { "sounds": [{ "name": "deepcharter:town/breaker" }] },
 	"town.lamps": { "sounds": [{ "name": "deepcharter:town/lamps" }] },
+	"town.shutter": { "sounds": [{ "name": "deepcharter:town/lamps" }], "subtitle": "subtitles.deepcharter.town.shutter" },
 	"terminal.teleport": { "sounds": [{ "name": "minecraft:entity.enderman.teleport", "type": "event" }] },
 
 	"radio.hal": { "sounds": [{ "name": "deepcharter:radio/hal" }] },
@@ -84,8 +86,8 @@
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.terminal": { "sounds": [{ "name": "deepcharter:terminal/hum_loop", "volume": 0.3, "stream": true }] },
 
-	"ambient.surface_loop": { "sounds": [{ "name": "deepcharter:ambient/surface_loop", "volume": 0.6, "stream": true }] },
-	"ambient.surface_groan": { "sounds": [{ "name": "deepcharter:ambient/surface_groan", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.ambient.surface_groan" },
+	"ambient.surface_loop": { "sounds": [{ "name": "deepcharter:ambient/surface_loop", "volume": 0.1, "stream": true }] },
+	"ambient.surface_groan": { "sounds": [{ "name": "deepcharter:ambient/surface_groan", "volume": 0.25 }], "subtitle": "subtitles.deepcharter.ambient.surface_groan" },
 	"ambient.layer_1_loop": { "sounds": [{ "name": "deepcharter:ambient/layer_1_loop", "volume": 0.6, "stream": true }] },
 	"ambient.layer_1_creak": { "sounds": [{ "name": "deepcharter:ambient/layer_1_creak", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.ambient.creak" },
 	"ambient.layer_1_knock": { "sounds": [{ "name": "deepcharter:ambient/layer_1_knock", "volume": 0.8 }], "subtitle": "subtitles.deepcharter.ambient.knock" },

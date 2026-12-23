@@ -262,7 +262,11 @@ public class ThemeLooksTest {
                         2,
                         // #1642: lowered from 0.5; only for a GUI too narrow for the line under chat since #1919.
                         0.645,
-                        0xFF7CFC9A),
+                        0xFF7CFC9A,
+                        4,
+                        3,
+                        0xFFFFE9A8,
+                        0xA0000000),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,

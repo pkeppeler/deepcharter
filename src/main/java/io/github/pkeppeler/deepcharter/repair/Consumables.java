@@ -68,6 +68,7 @@ final class Consumables {
                     THROWN_DECOY,
                     THROWN_CHARGE,
                     TETHER,
+                    TOW_CABLE,
                     BOLT_DRIVER,
                     BOLT,
                     AIR_CANISTER,

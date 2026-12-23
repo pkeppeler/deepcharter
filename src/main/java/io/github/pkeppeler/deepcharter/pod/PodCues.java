@@ -40,25 +40,10 @@ public final class PodCues {
     }
 
     /**
-     * Damages the hull and, when the damage rounds to 1 or more, tells every seated player ({@code messageKey} with
-     * the rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them.
+     * Damages the hull and, when the damage rounds to 1 or more, tells every seated player ({@code message} of the
+     * rounded damage) and sounds and shows it at the pod. Riders are read first: a lethal hit ejects them.
      *
      * @param burst the particles at the pod's middle, with their count
-     */
-    public static void hurtHull(
-            PodEntity pod,
-            HullCause cause,
-            float damage,
-            String messageKey,
-            DeepSound sound,
-            ParticleOptions burst,
-            int burstCount) {
-        hurtHull(pod, cause, damage, shown -> Component.translatable(messageKey, shown), sound, burst, burstCount);
-    }
-
-    /**
-     * As {@link #hurtHull(PodEntity, HullCause, float, String, DeepSound, ParticleOptions, int)}, with the line built
-     * from the rounded damage.
      */
     public static void hurtHull(
             PodEntity pod,
