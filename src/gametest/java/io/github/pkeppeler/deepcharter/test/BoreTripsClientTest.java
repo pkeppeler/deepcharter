@@ -54,7 +54,7 @@ import org.slf4j.LoggerFactory;
  * seated or floating with no gravity ({@link #trip}), so it sends none. The zero is a guard against a change that puts
  * the rider back on its feet or a seated path that logs the line. It no longer shows that the client and the server
  * agree on layer 1's floor after a crossing, as the rider standing there between trips once did by the way: no test
- * checks that after a crossing, and {@code OnFootForceSendClientTest} checks it for a client on foot over our blocks.
+ * checks that after a crossing, and {@code OnFootForceSendClientTest} checks it for a client on foot on our blocks.
  * A control after the trips makes the line come once in this run (#1366).
  */
 public class BoreTripsClientTest implements FabricClientGameTest {
@@ -297,7 +297,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The positive control (#1366), by the mechanism of {@code OnFootForceSendClientTest}'s control: the server
+     * The positive control (#1366), by the mechanism of {@code OnFootForceSendCases}' control: the server
      * removes the block under a landing without telling the client, and the client drops onto the copy it still
      * holds. Exactly one line must come, over no server block. The trips logged none, so vanilla's 200 ticks between
      * lines are clear.

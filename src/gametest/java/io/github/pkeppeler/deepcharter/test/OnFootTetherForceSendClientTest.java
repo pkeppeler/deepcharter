@@ -20,10 +20,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client on foot, dropped down a carved bore on the
- * tether, hauled up by its winch and held by the taut line over a pit, makes vanilla's server log no force-send line.
+ * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client on foot, walking laps of our blocks, dropped
+ * down a carved bore on the tether, hauled up by its winch and held by the taut line over a pit, makes vanilla's server
+ * log no force-send line.
  */
 public class OnFootTetherForceSendClientTest extends OnFootForceSendCases implements FabricClientGameTest {
+    private static final int LAPS = 4;
+    private static final int LAP_TICKS = 15;
     private static final int TETHER_TRIPS = 3;
 
     /** How far the pod stands from the bore's centre. */
@@ -46,6 +49,13 @@ public class OnFootTetherForceSendClientTest extends OnFootForceSendCases implem
 
     @Override
     void measure(ClientGameTestContext context, TestServerContext server, int floor, Steps steps) {
+        for (int lap = 0; lap < LAPS; lap++) {
+            context.getInput().holdKeyFor(options -> options.keyUp, LAP_TICKS);
+            context.getInput().holdKeyFor(options -> options.keyLeft, LAP_TICKS);
+            context.getInput().holdKeyFor(options -> options.keyDown, LAP_TICKS);
+            context.getInput().holdKeyFor(options -> options.keyRight, LAP_TICKS);
+        }
+        steps.end("laps");
         server.runOnServer(s -> carveTheLedge(s.overworld(), floor));
         ClientWait.lightSettled(context, server, 1, X, X, ROOM_RADIUS);
         UUID podId = server.computeOnServer(s -> addPodOnTheLedge(s.overworld(), floor));

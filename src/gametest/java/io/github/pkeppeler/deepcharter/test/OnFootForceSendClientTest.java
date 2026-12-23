@@ -6,8 +6,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
- * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client dropped onto each of our blocks, standing and
- * walking on them, makes vanilla's server log no force-send line.
+ * Client GameTest for #1317 ({@link OnFootForceSendCases}): a real client dropped onto each of our blocks and standing
+ * on them makes vanilla's server log no force-send line.
  *
  * <p>Jumping is left out: vanilla's check is a false alarm on a jump's take-off and landing, with none of our blocks
  * near. So is a lagging server, which makes the line on plain stone too (#1343): the render distance is small, so the
@@ -18,9 +18,6 @@ public class OnFootForceSendClientTest extends OnFootForceSendCases implements F
     private static final int STAND_TICKS = 60;
     /** Past one of vanilla's 200-tick windows between lines. */
     private static final int LONG_STAND_TICKS = 220;
-
-    private static final int LAPS = 4;
-    private static final int LAP_TICKS = 15;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -38,12 +35,5 @@ public class OnFootForceSendClientTest extends OnFootForceSendCases implements F
         dropOnto(context, server, floor, PATCHES.getLast());
         context.waitTicks(LONG_STAND_TICKS); // tick-wait: a cooldown window of standing
         steps.end("long stand");
-        for (int lap = 0; lap < LAPS; lap++) {
-            context.getInput().holdKeyFor(options -> options.keyUp, LAP_TICKS);
-            context.getInput().holdKeyFor(options -> options.keyLeft, LAP_TICKS);
-            context.getInput().holdKeyFor(options -> options.keyDown, LAP_TICKS);
-            context.getInput().holdKeyFor(options -> options.keyRight, LAP_TICKS);
-        }
-        steps.end("laps");
     }
 }
