@@ -17,6 +17,26 @@ ore lawrencium: sells for $12,500, weighs 30
 find claim_tools: sells for $125, weighs 15
 find colony_relics: sells for $560, weighs 20
 find fossils: sells for $2,300, weighs 25
+part drill: 2, 2.8, 4, 5, 7, 9.5, 12 from stock to tier 6
+part hull: 10, 17, 30, 50, 80, 120, 180 from stock to tier 6
+part engine: 150, 160, 170, 180, 190, 200, 210 from stock to tier 6
+part fuel_tank: 10, 13, 17, 22, 30, 45, 65 from stock to tier 6
+part radiator: 1, 0.9, 0.75, 0.6, 0.4, 0.2 from stock to tier 5
+part cargo_bay: 7, 15, 25, 40, 70, 120 from stock to tier 5
+part scanner: 0, 1, 2, 3, 4, 5 from stock to tier 5
+part lights: 0, 6, 9, 12, 15 from stock to tier 4
+part spoil_hopper: 0, 1 from stock to tier 1
+part liner: 0, 1, 2 from stock to tier 2
+part sounder: 0, 1, 2 from stock to tier 2
+part brace: 0, 1 from stock to tier 1
+part heat_shield: 0, 1, 2, 3 from stock to tier 3
+part coolant: 0, 1, 2, 3 from stock to tier 3
+part console: 1, 0.6, 0.3, 0 from stock to tier 3
+part locator: 0, 1, 2 from stock to tier 2
+part listener: 0, 1 from stock to tier 1
+part strongbox: 0, 1 from stock to tier 1
+part fossil_sensor: 0, 1 from stock to tier 1
+part return_gauge: 0, 1, 2 from stock to tier 2
 rock topsoil_claims: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.07%
 rock stone_benches: ironium 2%, bronzium 2.4%, silverium 0.5%, goldium 0.1%, claim_tools 0.036%
 rock deep_claim: ironium 1.9667%, bronzium 2.36%, silverium 0.5583%, goldium 0.1117%, platinium 0.0033%, claim_tools 0.039%
@@ -167,3 +187,12 @@ upgrade prospector restore: $2,500, solo 125 min (100 to 155), straight down 28,
 upgrade badger restore: $8,000, solo 200 min (165 to 240), straight down 65, crew of 4 first 190, all 230, straight down 54
 pace solo: the Mole is finished after 7 dives with 16 upgrades, at most 0 in a row with nothing bought
 pace crew of 4: their Moles are finished at 20, 22, 22, 26 min
+assumption aim_seconds: 8, a third off moves the climb by up to about 10%
+assumption seen_per_taken: 2, a third off moves the climb by up to about 15%
+assumption bore_yield: 0.7, a third off moves the climb by next to nothing
+assumption town_seconds: 60, a third off moves the climb by up to about 10%
+assumption spare_tank: 0.2, a third off moves the climb by next to nothing
+assumption least_climb: 0.5, a third off moves the climb by next to nothing
+assumption tow_seconds: 300, a third off moves the climb by up to about 5%
+assumption hull_lost: 20, a third off moves the climb by next to nothing
+assumption charges: 1, a third off moves the climb by next to nothing

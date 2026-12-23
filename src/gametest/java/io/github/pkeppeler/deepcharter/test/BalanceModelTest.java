@@ -85,17 +85,15 @@ public class BalanceModelTest {
     public void aBalanceThatMovedIsNamedLineByLine(GameTestHelper helper) {
         List<String> lines = new Snapshot().lines();
         List<String> moved = new ArrayList<>(lines);
-        int gold = moved.indexOf("ore goldium: sells for $250, weighs 10");
-        expect(helper, gold >= 0, "the snapshot has no line for goldium as it is");
-        moved.set(gold, "ore goldium: sells for $400, weighs 10");
+        String gold = lines.stream()
+                .filter(line -> line.startsWith("ore goldium: "))
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "the snapshot has no line for goldium"));
+        String dearer = "ore goldium: sells for more than it does";
+        moved.set(lines.indexOf(gold), dearer);
         expect(helper, BalanceFiles.diff(lines, lines).isEmpty(), "a balance that did not move is a change");
         List<String> changes = BalanceFiles.diff(lines, moved);
-        expect(
-                helper,
-                changes.equals(List.of(
-                        "- ore goldium: sells for $250, weighs 10", "+ ore goldium: sells for $400, weighs 10")),
-                "one changed line reads as %s",
-                changes);
+        expect(helper, changes.equals(List.of("- " + gold, "+ " + dearer)), "one changed line reads as %s", changes);
         expect(
                 helper,
                 !BalanceFiles.diff(lines, lines.subList(1, lines.size())).isEmpty(),
@@ -281,10 +279,12 @@ public class BalanceModelTest {
         double seen = Assumption.SEEN_PER_TAKEN.value();
         for (int picky : new int[] {1, 2, 3, 4, 6, 8, 10, 15}) {
             Pilot pilot = Pilot.TYPICAL.with(Assumption.SEEN_PER_TAKEN, picky / seen);
-            Climb gold =
-                    ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, new WhatIf(1, true, true, 1, null, Map.of()));
-            Climb none =
-                    ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, new WhatIf(1, false, true, 1, null, Map.of()));
+            Climb gold = ProgressionModel.climb(1, pilot, Shopper.EVERYTHING, WhatIf.AS_IT_IS);
+            Climb none = ProgressionModel.climb(
+                    1,
+                    pilot,
+                    Shopper.EVERYTHING,
+                    new WhatIf(1, false, true, CampaignBands.lastLayer(), null, Map.of()));
             double with = gold.moleFinished(0);
             double without = none.moleFinished(0);
             LOGGER.info(
