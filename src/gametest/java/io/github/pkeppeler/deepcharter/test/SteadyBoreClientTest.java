@@ -43,14 +43,14 @@ import org.slf4j.LoggerFactory;
 public class SteadyBoreClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("SteadyBoreClientTest");
     private static final int FLOOR_Y = TestLayers.worldY(1, 40);
-    /** Rock left under the pod: more than the three views bore. */
-    private static final int ROCK_BELOW = 12;
+    /** Rock left under the pod: more than the watches bore. */
+    private static final int ROCK_BELOW = 14;
     /** Rows of the shaft already open over the pod, so the chase view has its whole distance looking down it. */
     private static final int SHAFT_ROWS = 9;
 
     private static final int ROCK_ROUND = 6;
-    /** Ticks each view is watched for: a slab of stone takes about 47, so each sees a drop as well. */
-    private static final int WATCH_TICKS = 70;
+    /** Ticks a view is watched for at each rate: a slab of stone takes about 52 with its drop, so each sees both. */
+    private static final int WATCH_TICKS = 60;
 
     /** The most the hull may move from a camera at the eyes in one frame, in blocks: rounding, no more. */
     private static final double AT_EYES_STEP = 1e-3;
@@ -97,7 +97,8 @@ public class SteadyBoreClientTest implements FabricClientGameTest {
                             .drilling());
             List<String> failures = new ArrayList<>();
             for (View view : View.values()) {
-                watch(context, view, failures);
+                watch(context, view, 60, view.back ? CHASE_STEP_60 : AT_EYES_STEP, failures);
+                watch(context, view, 120, view.back ? CHASE_STEP_120 : AT_EYES_STEP, failures);
             }
             require(failures.isEmpty(), String.join("; ", failures));
         } finally {
@@ -145,25 +146,24 @@ public class SteadyBoreClientTest implements FabricClientGameTest {
                         && TestLayers.clientIsIn(client, 1));
     }
 
-    /** Bores on in {@code view} for {@link #WATCH_TICKS} and notes in {@code failures} what its frames broke. */
-    private static void watch(ClientGameTestContext context, View view, List<String> failures) {
+    /**
+     * Bores on in {@code view} for {@link #WATCH_TICKS}, walking its frames at {@code rate} a second, and notes in
+     * {@code failures} a frame that moves the hull more than {@code most}. One rate at a time: the pod's animation runs
+     * on from frame to frame, so a second walk over the same tick would find it already at the tick's end.
+     */
+    private static void watch(ClientGameTestContext context, View view, int rate, double most, List<String> failures) {
         context.runOnClient(client -> {
             client.options.setCameraType(view.type);
             ClientSession.player(client).setXRot(view.pitch);
             ClientSession.player(client).xRotO = view.pitch;
         });
         context.waitTick(); // tick-wait: the new view's first tick
-        List<Frame> at60 = new ArrayList<>();
-        List<Frame> at120 = new ArrayList<>();
+        List<Frame> frames = new ArrayList<>();
         for (int tick = 0; tick < WATCH_TICKS; tick++) {
             context.waitTick(); // tick-wait: the frames of each tick are walked
-            context.runOnClient(client -> {
-                at60.addAll(BoreFrames.ofTick(client, 60));
-                at120.addAll(BoreFrames.ofTick(client, 120));
-            });
+            context.runOnClient(client -> frames.addAll(BoreFrames.ofTick(client, rate)));
         }
-        judge(view, 60, at60, view.back ? CHASE_STEP_60 : AT_EYES_STEP, failures);
-        judge(view, 120, at120, view.back ? CHASE_STEP_120 : AT_EYES_STEP, failures);
+        judge(view, rate, frames, most, failures);
     }
 
     private static void judge(View view, int rate, List<Frame> frames, double most, List<String> failures) {
