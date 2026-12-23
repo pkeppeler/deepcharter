@@ -51,9 +51,8 @@ public class FindsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(FindsTest.class);
 
     /**
-     * What a find sells for, in dives of its layer, at least and at most (#1659). (A) They were "about one run" each
-     * when a run was a fraction of a dive (ADR 0222): the prices are unchanged, and are over a quarter of a dive in
-     * layer 1, under half in layer 2 and five sixths of one in layer 3.
+     * What a find sells for, in dives of its layer, at least and at most (#1659). (A) Carried over from the bands in
+     * runs (ADR 0222).
      */
     private static final Map<Integer, List<Double>> DIVE_SHARES =
             Map.of(1, List.of(0.22, 0.35), 2, List.of(0.34, 0.53), 3, List.of(0.66, 1.04));
@@ -67,8 +66,7 @@ public class FindsTest {
         return switch (layer) {
             case 1 -> EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
             case 2 -> EarlyRunModel.layerTwoRun(Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2));
-            case 3 ->
-                EarlyRunModel.layerThreeRun(Chassis.PROSPECTOR, Zone.load("garden"), EarlyRunModel.mole(3, 3, 3), 0f);
+            case 3 -> EarlyRunModel.layerThreeRun(Zone.load("garden"), EarlyRunModel.mole(3, 3, 3));
             default -> throw new IllegalArgumentException("no find kind in layer " + layer);
         };
     }

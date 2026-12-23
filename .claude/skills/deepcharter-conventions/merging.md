@@ -39,7 +39,7 @@ Merge only through the merge tools, which refuse and give the reason; review-pas
 
 ## Balance lines
 
-A PR that changes `balance/snapshot.txt` carries `Balance change: <what and why>` ([ADR 0222](../../../docs/adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)). `mark-review-passed.sh`, the batch preflight and the gate refuse a PR without its line. A conflict in the file means that both sides moved the balance: take either side, then run `tools/balance.sh`, which rewrites it. Two PRs that each keep the balance can move it together: the batch's full server suite then fails in `BalanceModelTest`, which prints the lines that moved. Drop one PR from the batch, land the other, merge main into the dropped one and run `tools/balance.sh` there.
+A conflict in `balance/snapshot.txt` ([ADR 0222](../../../docs/adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) means that both sides moved the balance: take either side, then run `tools/balance.sh`, which rewrites it. Two PRs that each keep the balance can move it together: the batch's full server suite then fails in `BalanceModelTest`, which prints the lines that moved. Drop one PR from the batch, land the other, merge main into the dropped one and run `tools/balance.sh` there.
 
 ## Gate sweep
 

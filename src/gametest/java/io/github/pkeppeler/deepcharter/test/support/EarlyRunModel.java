@@ -40,7 +40,7 @@ import net.minecraft.world.level.block.Blocks;
  * (#201). It counts the expected ore of a bore, not a sampled one, so it never flakes. Tests of a creature, a hazard or
  * the scanner use it as their unit of digging.
  *
- * <p>It says nothing of money. What a dive earns, and when a player can afford anything, is the progression model's
+ * <p>It works out no income. What a dive earns, and when a player can afford anything, is the progression model's
  * ({@code support.balance}, ADR 0222), which also reads the zones and the pod's fuel and climb from here.
  *
  * <p>A run is a vertical bore of {@code n} slabs from the bottom of an old shaft, and the climb back up. {@code n} is
@@ -56,21 +56,15 @@ public final class EarlyRunModel {
     public static final double DRIVE_DOWN_SINK = 0.6;
 
     /**
-     * (A) The share of a tank that one pricing run burns. The prices are counted in runs, and a run was a whole tank at
-     * the original's burn rates. Issue 963 slowed the burn to a seventh so that a first tank lasts minutes of play, and
-     * left the drill and the ore alone, so what a run earns for the minute it takes is as it was: a run stays the trip
-     * a seventh of the tank paid for, and "runs to afford" keeps its meaning. A pilot who burns the whole tank makes
-     * seven runs of ore, but the bay is full long before, so the model keeps the old run. Issue 1596 made a tank last
-     * 70% as long (the burn is 1 / 0.7 times higher), so the same run now takes 1 / 0.7 times the share of the tank.
+     * (A) The share of a tank that one run burns: a seventh from when issue 963 slowed the burn to a seventh, over 0.7
+     * from when issue 1596 raised it by 1 / 0.7, so a run stays the same short bore.
      */
     public static final double PRICING_RUN_TANK_SHARE = 1.0 / 7.0 / 0.7;
 
     /**
-     * (A) The tank litres the economy was priced on, by tank tier: the ladder before #1596 flattened it (see
-     * {@link UpgradeTuning}). A run is a share of the tank, so the smaller tanks would shorten every tier's pricing run
-     * and make every part dearer in runs; #1596 asked for less fuel, not dearer parts, so a tier's run is still priced
-     * on its old tank. {@link #pricingTankLitres} reads the tier off the live ladder, so a retuned ladder still prices
-     * each tier here.
+     * (A) The tank litres a run is counted on, by tank tier: the ladder before #1596 flattened it (see
+     * {@link UpgradeTuning}), so that the smaller tanks do not shorten a tier's run. {@link #pricingTankLitres} reads
+     * the tier off the live ladder.
      */
     private static final float[] PRICING_TANK_LITRES_BY_TIER = {10f, 15f, 25f, 40f, 60f, 100f, 150f};
 
@@ -268,21 +262,16 @@ public final class EarlyRunModel {
 
     /** As {@link #layerTwoRun(Zone, PodStats)} for a pod that carries {@code extraMass} (a spoil hopper's bay and a brick rack, see {@link #hopperMass}). */
     public static Run layerTwoRun(Zone zone, PodStats stats, float extraMass) {
-        return layerTwoRun(Chassis.MOLE, zone, stats, extraMass);
-    }
-
-    /** As {@link #layerTwoRun(Zone, PodStats, float)} for a pod of {@code chassis}. */
-    public static Run layerTwoRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
-        return run(chassis, zone, stats, layerOneBlocks(), 0, extraMass);
+        return run(Chassis.MOLE, zone, stats, layerOneBlocks(), 0, extraMass);
     }
 
     /**
-     * A run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun} starts. (A) The
-     * pod drives down layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into layer 3 from its
-     * bottom, climbs back the shaft and the slabs it bored.
+     * A Prospector's run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun}
+     * starts. (A) The pod drives down layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into
+     * layer 3 from its bottom, climbs back the shaft and the slabs it bored.
      */
-    public static Run layerThreeRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
-        return run(chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), extraMass);
+    public static Run layerThreeRun(Zone zone, PodStats stats) {
+        return run(Chassis.PROSPECTOR, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), 0f);
     }
 
     /**
@@ -336,27 +325,8 @@ public final class EarlyRunModel {
      * the bore of each slab, and the climb. (A) It leaves out the walk to the pump and the processor, which a run of any pod pays alike.
      */
     public static double runSeconds(Zone zone, PodStats stats, int shaftBlocks, Run run) {
-        return seconds(Chassis.MOLE, zone, stats, shaftBlocks, shaftBlocks, run);
-    }
-
-    /** The seconds {@code run} takes, from {@link #layerTwoRun(Zone, PodStats)} with the same stats (#320): the bore of each slab and the climb of those slabs, no drive down the shaft. */
-    public static double layerTwoRunSeconds(Zone zone, PodStats stats, Run run) {
-        return seconds(Chassis.MOLE, zone, stats, layerOneBlocks(), 0, run);
-    }
-
-    /**
-     * The seconds {@code run} takes, from {@link #layerThreeRun} with the same arguments (#2208): the braked drive down
-     * layer 2's shaft, the bore of each slab, and the climb back up both.
-     */
-    public static double layerThreeRunSeconds(Chassis chassis, Zone zone, PodStats stats, Run run) {
-        return seconds(chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), run);
-    }
-
-    /** A run's time, with the depth and the open shaft of {@link #run} above. */
-    private static double seconds(
-            Chassis chassis, Zone zone, PodStats stats, int depthBlocks, int shaftBlocks, Run run) {
         double drive = shaftBlocks / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
-        double bore = slabSeconds(chassis, zone, stats, depthBlocks + run.slabs() / 2.0) * run.slabs();
+        double bore = slabSeconds(Chassis.MOLE, zone, stats, shaftBlocks + run.slabs() / 2.0) * run.slabs();
         double climb = (shaftBlocks + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
         return drive + bore + climb;
     }

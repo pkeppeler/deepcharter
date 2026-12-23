@@ -20,19 +20,7 @@ public final class Dives {
 
     /** The typical pilot's first dive: a stock Mole into the top zone of layer 1, from the colony. */
     public static Dive first() {
-        String zone = EarlyRunModel.zoneNames(1).getFirst();
-        double rows = CampaignBands.layer(1).height()
-                / (double) EarlyRunModel.zoneNames(1).size();
-        return Dive.run(
-                Pilot.TYPICAL,
-                Chassis.MOLE,
-                RealPods.stats(Chassis.MOLE, Map.of()),
-                1,
-                ZoneOre.load(zone, BalanceFiles.read(BalanceFiles.CAVE_ORE)),
-                0,
-                rows,
-                0,
-                null);
+        return typical(Chassis.MOLE, Map.of(), 1, 0, BalanceFiles.read(BalanceFiles.CAVE_ORE));
     }
 
     /** The typical pilot's dive into the top zone of {@code layer}, in the layer's pod with the best parts it takes. */
@@ -50,22 +38,27 @@ public final class Dives {
             Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
             Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
             List<String> zones = EarlyRunModel.zoneNames(layer);
-            double rows = CampaignBands.layer(layer).height() / (double) zones.size();
             for (int index = 0; index < zones.size(); index++) {
-                dives.put(
-                        zones.get(index),
-                        Dive.run(
-                                Pilot.TYPICAL,
-                                chassis,
-                                RealPods.stats(chassis, best),
-                                layer,
-                                ZoneOre.load(zones.get(index), survey),
-                                index * rows,
-                                rows,
-                                0,
-                                null));
+                dives.put(zones.get(index), typical(chassis, best, layer, index, survey));
             }
         }
         return dives;
+    }
+
+    /** The typical pilot's dive from the top of the zone {@code index} of {@code layer}, the zones above it dug. */
+    private static Dive typical(
+            Chassis chassis, Map<ComponentTrack, Integer> parts, int layer, int index, List<String> survey) {
+        List<String> zones = EarlyRunModel.zoneNames(layer);
+        double rows = CampaignBands.layer(layer).height() / (double) zones.size();
+        return Dive.run(
+                Pilot.TYPICAL,
+                chassis,
+                RealPods.stats(chassis, parts),
+                layer,
+                ZoneOre.load(zones.get(index), survey),
+                index * rows,
+                rows,
+                0,
+                null);
     }
 }

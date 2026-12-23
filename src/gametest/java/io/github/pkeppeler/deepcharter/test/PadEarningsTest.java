@@ -23,10 +23,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What a layer 3 trip earns a minute by drive and by pad (#2208), modelled on {@link EarlyRunModel}'s layer 3 run of a
- * Prospector with tier 3 parts from the outpost on the layer 1 floor. By drive: from the apron to the dig yard, down,
- * the dive, up, to the processor, sold at the colony's price. Pad out and haul home: the same home leg, out by pad. Pad
- * both ways: sold at the outpost's share. The distances are the town's (tools/colony/town.py), at the Mole's speed.
+ * What a layer 3 trip earns a minute by drive and by pad (#2208): the progression model's dive into each zone ({@link
+ * Dives}), with the legs out and home worked from {@link EarlyRunModel} for tier 3 parts. By drive: from the apron to
+ * the dig yard, down, the dive, up, to the processor, sold at the colony's price. Pad out and haul home: the same home
+ * leg, out by pad. Pad both ways: sold at the outpost's share. The distances are the town's (tools/colony/town.py), at
+ * the Mole's speed.
  */
 public class PadEarningsTest {
     /** The town's parking spot, the middle of its dig yard and its ore processor, from the pad's middle. */

@@ -62,8 +62,7 @@ public class EconomyAffordabilityTest {
     private static final double MK3_SHARE_MAX = 0.83;
     /**
      * What each repair station item costs, in dives of the layer where it starts to matter: a stock Mole's first dive
-     * for layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) The bands are the ones that held the items to
-     * "runs", times what a run earned over what a dive does (ADR 0222): no price moved, and no band is looser.
+     * for layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) Carried over from the bands in runs (ADR 0222).
      */
     private record Target(boolean layerTwo, double minDives, double maxDives) {}
 

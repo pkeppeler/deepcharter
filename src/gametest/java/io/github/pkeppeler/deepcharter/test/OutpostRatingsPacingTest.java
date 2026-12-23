@@ -45,7 +45,7 @@ public class OutpostRatingsPacingTest {
         int bricks = bricksPerRun(upper, hopper);
         int runs = (int) Math.ceil(SHELL_BLOCKS / (double) bricks);
         LOGGER.info(
-                "[ratings] modelled, an example for a future layer asking level 2 (no layer does): a {}x{}x{} room's shell is {} blocks of slag brick = {} spoil; a layer 2 hopper run of a Mole (tier 2 parts) brings {} bricks and bores {} slabs against ${} without the hopper, so the shell takes {} runs",
+                "[ratings] modelled, an example for a future layer asking level 2 (no layer does): a {}x{}x{} room's shell is {} blocks of slag brick = {} spoil; a layer 2 hopper run of a Mole (tier 2 parts) brings {} bricks and bores {} slabs against {} without the hopper, so the shell takes {} runs",
                 INSIDE_WIDTH,
                 INSIDE_WIDTH,
                 INSIDE_HEIGHT,

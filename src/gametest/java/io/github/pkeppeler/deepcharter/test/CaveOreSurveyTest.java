@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.balance.BalanceFiles;
 import io.github.pkeppeler.deepcharter.test.support.balance.CaveSurvey;
-import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,7 +29,7 @@ public class CaveOreSurveyTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void theOreOnCaveWallsIsWhatTheCommittedSurveySays(GameTestHelper helper) {
         CaveSurvey survey = new CaveSurvey(helper.getLevel());
-        List<FarChunks.At> chunks = new ArrayList<>(survey.chunks());
+        List<FarChunks.At> chunks = survey.chunks();
         int[] next = {0};
         long started = System.nanoTime();
         long[] loaded = {0};

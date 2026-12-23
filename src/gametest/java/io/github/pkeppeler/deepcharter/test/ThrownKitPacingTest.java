@@ -88,16 +88,6 @@ public class ThrownKitPacingTest {
         }
     }
 
-    /** What a stock Mole's first dive nets in layer 1. */
-    private static double layerOneDiveNet() {
-        return Dives.first().net();
-    }
-
-    /** What a dive of a Mole with tier 2 parts nets in layer 2. */
-    private static double layerTwoDiveNet() {
-        return Dives.of(2).net();
-    }
-
     /** Throws one flare at {@code pitch} from the room's throwing spot and reports how far it landed, in blocks along the room. */
     private static void measure(GameTestHelper helper, int x, float pitch, double min, double max, String what) {
         double[] range = {0};
@@ -247,7 +237,7 @@ public class ThrownKitPacingTest {
     }
 
     private static void holdFights(GameTestHelper helper, Measured measured) {
-        double layerTwo = layerTwoDiveNet();
+        double layerTwo = Dives.of(2).net();
         Encounter hold =
                 new Encounter("holding a dark stretch for five minutes", 5 * 60 * TICKS_PER_SECOND, true, 0, 0);
         Encounter hush = new Encounter(
@@ -277,7 +267,7 @@ public class ThrownKitPacingTest {
 
     @GameTest
     public void eachItemCostsAFractionOfALayerOneDive(GameTestHelper helper) {
-        double layerOne = layerOneDiveNet();
+        double layerOne = Dives.first().net();
         LOGGER.info("[thrown-kit] a first dive nets ${}", Math.round(layerOne));
         expectShareOfLayerOne(helper, Consumable.THROWN_FLARE, layerOne, 0.014, 0.042);
         expectShareOfLayerOne(helper, Consumable.THROWN_DECOY, layerOne, 0.042, 0.084);

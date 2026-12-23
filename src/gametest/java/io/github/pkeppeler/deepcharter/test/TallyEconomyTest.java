@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for #917: what a Tally costs a dive ({@link Dives}). A Tally is a tax, not a run-ender: it takes
  * one ore, once, and only from a pilot who lets it. The timings it rests on are measured in {@link TallyTest} (the
- * ticks to clamp, to the sample and to break); here they meet the spawn rate and the run's net. No world is built;
+ * ticks to clamp, to the sample and to break); here they meet the spawn rate and the dive's net. No world is built;
  * the numbers go in {@code docs/design/mechanics.md}.
  */
 public class TallyEconomyTest {
@@ -101,9 +101,8 @@ public class TallyEconomyTest {
     }
 
     /**
-     * (A) Layer 1: the expected loss to Tallies, one ore at the mean ore of the zone, stays under 1.3 per cent of a
-     * stock Mole's net. Layer 2: a dive meets at least a tenth of a skim and at most one, and loses at most 6.6 per
-     * cent of a tier 2 Mole's net. Layer 2 sends more.
+     * (A) Layer 1: the expected loss to Tallies is one ore at the mean ore of the zone for each skim, against a stock
+     * Mole's net. Layer 2 is held against a tier 2 Mole's, and sends more.
      */
     @GameTest
     public void aTallyIsATaxInLayerOneAndTwoNotARunEnder(GameTestHelper helper) {

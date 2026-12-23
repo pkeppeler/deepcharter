@@ -80,10 +80,6 @@ public class RetainedEconomyTest {
         return run.litres() / EarlyRunModel.PRICING_RUN_TANK_SHARE;
     }
 
-    private static Run runWithLoss(Zone zone, PodStats stats, int shaft, double litresLost) {
-        return EarlyRunModel.run(zone, stats.withTankLitres((float) (stats.tankLitres() - litresLost)), shaft);
-    }
-
     /** The pick (docs/design/mechanics.md), measured the way the candidates of #449 were; the bands pin it. */
     @GameTest
     public void aGripCostsAStockMoleInLayerOneAShareOfARunAndALitPodCostsNothing(GameTestHelper helper) {
@@ -103,20 +99,18 @@ public class RetainedEconomyTest {
         double cuedShare = cuedLitres / runLitres(whole);
         double uncuedShare = uncuedLitres / runLitres(whole);
         double unansweredLitres = unansweredLitres(stock, tuning);
-        Run unanswered = runWithLoss(zone, stock, 0, unansweredLitres);
         double unansweredShare = unansweredLitres / runLitres(whole);
         long lights = UpgradeTuning.DEFAULT.price(ComponentTrack.LIGHTS, 1);
         // The dollars are a dive's: the share of the tank a grab takes is the share of the dive it costs.
         double unansweredLoss = Math.min(1, unansweredShare) * Dives.first().net();
         LOGGER.info(
-                "[retained-economy] the pick: cued {} L ({} of a run), uncued {} L ({}), unanswered {} L ({}): {} slabs, ${} of a dive; lights ${} = {} unanswered grabs",
+                "[retained-economy] the pick: cued {} L ({} of a run), uncued {} L ({}), unanswered {} L ({}): ${} of a dive; lights ${} = {} unanswered grabs",
                 cuedLitres,
                 cuedShare,
                 uncuedLitres,
                 uncuedShare,
                 unansweredLitres,
                 unansweredShare,
-                unanswered.slabs(),
                 unansweredLoss,
                 lights,
                 lights / unansweredLoss);

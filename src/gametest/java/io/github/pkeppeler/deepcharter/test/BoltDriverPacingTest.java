@@ -94,10 +94,6 @@ public class BoltDriverPacingTest {
         return (double) Consumable.BOLT.price() / Consumable.BOLT.perPurchase();
     }
 
-    private static Dive layerTwoDive() {
-        return Dives.of(2);
-    }
-
     /** Fires every {@code DRIVER.fireCooldownTicks()} ticks, the driver's own rest, until {@code target} is dead: the bolts that took. */
     private static final class Fight {
         private final MockPlayer shooter;
@@ -160,7 +156,7 @@ public class BoltDriverPacingTest {
             int retainedShots = fights[0].shots;
             int tallyShots = fights[1].shots;
             double fight = retainedShots * boltPrice();
-            Dive layerTwo = layerTwoDive();
+            Dive layerTwo = Dives.of(2);
             double perDive = RETAINED_PER_DIVE * fight / layerTwo.net();
             LOGGER.info(
                     "[bolt-pacing] measured: {} bolts a Retained, {} a Tally; modelled: a Retained fight ${}, {} of them a layer 2 dive"
@@ -261,7 +257,7 @@ public class BoltDriverPacingTest {
             looseWithBoltsEvery(helper, corridor, reach, spacing, placed);
             double per100 = 100.0 / spacing;
             double cost = per100 * boltPrice();
-            Dive layerTwo = layerTwoDive();
+            Dive layerTwo = Dives.of(2);
             double share = cost / layerTwo.net();
             LOGGER.info(
                     "[bolt-pacing] measured: one roof bolt every {} blocks ({} in a {} block tunnel); modelled: 100 blocks cost {} bolts,"
@@ -395,7 +391,7 @@ public class BoltDriverPacingTest {
     @GameTest
     public void theDriverAndItsPackAreWithinReachOfTheFirstDives(GameTestHelper helper) {
         Dive layerOne = Dives.first();
-        Dive layerTwo = layerTwoDive();
+        Dive layerTwo = Dives.of(2);
         double driver = Consumable.BOLT_DRIVER.price() / layerTwo.net();
         double pack = Consumable.BOLT.price() / layerTwo.net();
         LOGGER.info(
