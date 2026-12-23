@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -61,6 +62,10 @@ public class HangarHatchTest {
     private static final double SINK = 0.2;
     /** Ticks a descent may take before the test fails. */
     private static final int DESCENT_TICKS = 700;
+    /** The first column, along X and along Z, of the chunk the unloaded frame's case loads (TestSiteTable). */
+    private static final int FAR = 170_000;
+
+    private static final int HIGH_Y = 200; // fixed-pos: open sky over land no test builds on
 
     /** The bay door's span along Z from the anchor's middle, on the east side. */
     private static final double DOOR_FROM = -2.5;
@@ -97,10 +102,15 @@ public class HangarHatchTest {
             List<String> problems = new ArrayList<>();
             // A block a player leaves in the middle of the hole does not turn the bay back into the old grid.
             level.setBlockAndUpdate(anchor.above(ROOF_UP), Blocks.STONE.defaultBlockState());
-            Vec3 plugged = Hangar.freeSlot(level, anchor, Chassis.MOLE)
-                    .orElseThrow(() -> failure(helper, "the bay has no free place for a Mole"))
-                    .subtract(Vec3.atBottomCenterOf(anchor));
-            level.setBlockAndUpdate(anchor.above(ROOF_UP), Blocks.AIR.defaultBlockState());
+            Vec3 plugged;
+            try {
+                plugged = Hangar.freeSlot(level, anchor, Chassis.MOLE)
+                        .orElseThrow(() -> failure(helper, "the bay has no free place for a Mole"))
+                        .subtract(Vec3.atBottomCenterOf(anchor));
+            } finally {
+                // The roof is the shared colony's: put back however this ends.
+                level.setBlockAndUpdate(anchor.above(ROOF_UP), Blocks.AIR.defaultBlockState());
+            }
             expect(
                     helper,
                     Math.max(Math.abs(plugged.x), Math.abs(plugged.z)) > HATCH_EDGE,
@@ -149,6 +159,31 @@ public class HangarHatchTest {
         Vec3 slot = Hangar.freeSlot(helper.getLevel(), anchor, Chassis.MOLE)
                 .orElseThrow(() -> failure(helper, "a bay with no hatch has no free place"));
         expect(helper, slot.equals(Vec3.atBottomCenterOf(anchor)), "the first place is %s, not %s", slot, anchor);
+        helper.succeed();
+    }
+
+    /**
+     * With the frame's chunk not loaded the bay cannot tell whether its roof has a hatch, and keeps the ring: the grid's
+     * first place, the anchor, would be under one. One chunk is loaded by itself, so its eastern neighbour, which holds
+     * the frame, is not.
+     */
+    @GameTest
+    public void anUnloadedFrameKeepsTheRing(GameTestHelper helper) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos anchor = new BlockPos(FAR + 14, HIGH_Y, FAR + 8);
+        BlockPos frame = anchor.offset(HATCH_HALF + 1, ROOF_UP, 0);
+        // sync-load: one chunk that nothing else holds, loaded alone so that the one east of it stays out
+        level.getChunk(anchor);
+        expect(helper, !LoadedBlocks.isLoaded(level, frame), "the frame's chunk at %s is loaded already", frame);
+        Vec3 off = Hangar.freeSlot(level, anchor, Chassis.MOLE)
+                .orElseThrow(() -> failure(helper, "no free place in the loaded half of the bay"))
+                .subtract(Vec3.atBottomCenterOf(anchor));
+        expect(helper, !LoadedBlocks.isLoaded(level, frame), "asking for a place loaded the frame's chunk");
+        expect(
+                helper,
+                Math.max(Math.abs(off.x), Math.abs(off.z)) > HATCH_EDGE,
+                "with the frame not loaded a Mole parks at %s from the anchor",
+                off);
         helper.succeed();
     }
 

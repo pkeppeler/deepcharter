@@ -521,7 +521,7 @@
   "deepcharter.objective.tow_job.hook": "Hold the cable: %s your tug, then the wreck",
   "deepcharter.objective.tow_job.board": "Board your tug: %s it",
   "deepcharter.objective.tow_job.climb": "Hooked: hold %s to climb, land in the hangar bay",
-  "deepcharter.objective.tow_job.climb_hatch": "Hooked: hold %s to climb, drop in the hangar roof",
+  "deepcharter.objective.tow_job.climb_hatch": "Hooked: hold %s to climb, lower in by the hangar roof",
   "deepcharter.objective.tow_job.fuse_owed": "Your fuse waits at the HANGAR",
   "deepcharter.objective.tow_job.fit_fuse": "Fit the fuse: %s the Pay Office breaker",
   "deepcharter.objective.tow_job.tug_down": "Your tug is down the shaft: fly your Mole to it, braking",

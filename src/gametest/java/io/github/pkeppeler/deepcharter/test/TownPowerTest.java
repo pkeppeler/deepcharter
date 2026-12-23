@@ -240,7 +240,7 @@ public class TownPowerTest {
                 "the box keeps clear of the breaker and of the place to stand at it, got %s",
                 rack.toShortString());
         // A colony built before #2253 stood its breaker one row north of the layout's, east of the gate.
-        BlockPos before = wanted.east(3).north(1);
+        BlockPos before = wanted.east(4).north(1);
         expect(
                 helper,
                 TownLights.standingPlace(wanted, null, before::equals, pos -> true)
