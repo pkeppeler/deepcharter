@@ -129,6 +129,11 @@ public record PanelLook(
             return width > 0 && height > 0;
         }
 
+        /** This decal {@code rows} lower when it is measured from the top edge; as it is when it is not. */
+        public Decal below(int rows) {
+            return anchorY == 0 ? new Decal(width, height, anchorX, anchorY, x, y + rows) : this;
+        }
+
         /** The left edge on a screen {@code screenWidth} wide. */
         public int left(int screenWidth) {
             return switch (anchorX) {

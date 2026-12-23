@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
@@ -140,7 +141,12 @@ public final class SuitGaugeHud {
                 + look.lineGap()
                 + look.barHeight()
                 + (gauge.axes().getString().isEmpty() ? 0 : look.lineGap() + font.lineHeight);
-        return new HudKeepClear.Rect("suit gauge", look.leftMargin(), look.topMargin(), width, height);
+        return new HudKeepClear.Rect(
+                "suit gauge",
+                look.leftMargin(),
+                HudTop.margin(Minecraft.getInstance()) + look.topMargin(),
+                width,
+                height);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
