@@ -367,6 +367,24 @@ public class ObjectiveLineTest {
     }
 
     @GameTest(maxTicks = TICKS)
+    public void aDamagedMoleInTownIsSoldThenRepairedBeforeAnythingIsBought(GameTestHelper helper) {
+        scene(helper, scene -> {
+            stand(helper, scene.pilot(), scene.mole().blockPosition());
+            scene.mole().setHull(scene.mole().maxHull() * 0.6f);
+            scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "damaged, ore aboard");
+            scene.mole().cargo().takeAll(scene.mole());
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
+            scene.mole().setFuel(10f);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
+            scene.mole().setHull(scene.mole().maxHull());
+            scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "whole again");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
     public void aWreckADryMoleAndNoMoleComeBeforeTheStep(GameTestHelper helper) {
         scene(helper, scene -> {
             scene.mole().setStranded(true);

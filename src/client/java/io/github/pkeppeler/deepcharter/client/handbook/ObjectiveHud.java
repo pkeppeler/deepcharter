@@ -101,23 +101,26 @@ public final class ObjectiveHud {
      */
     // test-seam: the client test words a line with a rebound key without changing the client's options
     public static Component worded(Options options, Component text) {
-        if (text.getContents() instanceof KeybindContents keybind) {
-            return Arrays.stream(options.keyMappings)
-                    .filter(mapping -> mapping.getName().equals(keybind.getName()))
-                    .findFirst()
-                    .<Component>map(ObjectiveHud::keyName)
-                    .orElse(text);
-        }
-        if (text.getContents() instanceof TranslatableContents words) {
-            Object[] args = Arrays.stream(words.getArgs())
-                    .map(arg -> arg instanceof Component part ? worded(options, part) : arg)
-                    .toArray();
-            MutableComponent said = Component.translatableWithFallback(words.getKey(), words.getFallback(), args)
-                    .setStyle(text.getStyle());
-            text.getSiblings().forEach(sibling -> said.append(worded(options, sibling)));
-            return said;
-        }
-        return text;
+        // Rebuilt around the same style and siblings, so a line keeps its colors, its hover and its click.
+        MutableComponent said = switch (text.getContents()) {
+            case KeybindContents keybind ->
+                Arrays.stream(options.keyMappings)
+                        .filter(mapping -> mapping.getName().equals(keybind.getName()))
+                        .findFirst()
+                        .map(mapping -> keyName(mapping).copy())
+                        .orElseGet(() -> MutableComponent.create(keybind));
+            case TranslatableContents words ->
+                Component.translatableWithFallback(
+                        words.getKey(),
+                        words.getFallback(),
+                        Arrays.stream(words.getArgs())
+                                .map(arg -> arg instanceof Component part ? worded(options, part) : arg)
+                                .toArray());
+            default -> MutableComponent.create(text.getContents());
+        };
+        said.setStyle(text.getStyle());
+        text.getSiblings().forEach(sibling -> said.append(worded(options, sibling)));
+        return said;
     }
 
     private static Component keyName(KeyMapping mapping) {

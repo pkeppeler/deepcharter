@@ -73,7 +73,7 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Fly her. · Drill down to ore. · Fly back to town.
 
-> Fuel burns while anyone is aboard, most while drilling. Turn for home at the low-fuel tone. Run dry and she is Stranded.
+> Fuel burns while anyone is aboard, most while drilling. At the low-fuel tone, press %s and put a biofuel in the fuel slot, or turn for home. Run dry and she is Stranded.
 >
 > *Bound after:* fuel_is_life/fly_mole
 
@@ -81,7 +81,7 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 >
 > *Bound after:* fuel_is_life/fly_mole
 
-> Keep the climb home: about %1$s L per %2$s m up. A return gauge marks it on your fuel bar.
+> Keep the climb home: about %1$s L per %2$s m up. A return gauge marks it on your FUEL gauge.
 >
 > *Bound after:* fuel_is_life/drill_down
 

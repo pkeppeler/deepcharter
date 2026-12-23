@@ -20,6 +20,8 @@ public enum ObjectiveState {
     DRIVING_HOLD_FULL,
     DRIVING_NEVER_FLOWN,
     DRIVING_NEVER_DRILLED,
+    /** In town with a damaged hull: sell what is aboard, then repair, before anything else is bought. */
+    REPAIR_IN_TOWN,
     /** In town, below half a tank. */
     LOW_IN_TOWN,
     FOOT_WRECK,

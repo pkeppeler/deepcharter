@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -168,6 +169,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     drivenDigger.isPresent() && !memory.drilled() && done.contains(HandbookTriggers.DRILL_DOWN)
                             ? verdict(state, Optional.of(drill()))
                             : Optional.empty();
+                case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case LOW_IN_TOWN -> lowInTown(driven).flatMap(found -> verdict(state, Optional.of(found)));
                 case FOOT_WRECK ->
                     riding.isEmpty() && slot.filter(HangarData.Slot::wrecked).isPresent()
@@ -263,6 +265,24 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             return hasOre()
                     ? Optional.of(at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR))
+                    : Optional.empty();
+        }
+
+        /** A damaged hull in town: sell what is carried, then repair what the account can pay a point of. */
+        private Optional<ObjectiveLine> damagedInTown() {
+            boolean damaged = riding.or(() ->
+                            mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= HERE))
+                    .filter(found -> found.hull() < found.maxHull() && !wrecked(found))
+                    .filter(this::inColony)
+                    .isPresent();
+            if (!damaged || charter.isEmpty()) {
+                return Optional.empty();
+            }
+            if (hasOre()) {
+                return Optional.of(at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR));
+            }
+            return charter.get().account() >= RepairTuning.DEFAULT.repairCostPerHp()
+                    ? Optional.of(at(key("staying_safe.repair_hull", use()), ObjectivePlace.REPAIR_STATION))
                     : Optional.empty();
         }
 

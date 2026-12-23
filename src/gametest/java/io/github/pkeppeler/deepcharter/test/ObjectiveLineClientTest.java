@@ -24,7 +24,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -72,6 +76,23 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                                         "message.deepcharter.terminal.in_reach.how", Component.keybind("key.use")))
                         .getString();
                 require(said.contains("right-click opens"), "the seat's tip words the key as the line does: " + said);
+            });
+            context.runOnClient(client -> {
+                Style linked = Style.EMPTY
+                        .withClickEvent(new ClickEvent.RunCommand("/help"))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("tip")));
+                Component line = Component.translatable(
+                                "message.deepcharter.terminal.in_reach.how",
+                                Component.keybind("key.use").setStyle(linked))
+                        .setStyle(linked)
+                        .append(Component.literal(" more").setStyle(linked));
+                Component reworded = ObjectiveHud.worded(client.options, line);
+                TranslatableContents words = (TranslatableContents) reworded.getContents();
+                require(reworded.getStyle().equals(linked), "the line keeps its hover and click");
+                require(reworded.getSiblings().getFirst().getStyle().equals(linked), "so does what follows it");
+                require(
+                        ((Component) words.getArgs()[0]).getStyle().equals(linked),
+                        "so does the key named in it: " + words.getArgs()[0]);
             });
 
             BlockPos terminal = singleplayer
