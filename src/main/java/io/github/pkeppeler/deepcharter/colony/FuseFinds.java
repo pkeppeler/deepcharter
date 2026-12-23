@@ -157,6 +157,7 @@ public final class FuseFinds extends SavedData {
     private static void give(ServerPlayer finder, Building building) {
         MinecraftServer server = finder.level().getServer();
         if (!Buildings.isReadable(server)
+                || !Buildings.stands(server, building)
                 || Buildings.isAwake(server, building)
                 || !get(server).turnUp(building)) {
             return;
