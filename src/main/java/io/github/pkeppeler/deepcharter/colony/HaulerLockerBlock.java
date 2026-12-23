@@ -64,8 +64,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
         }
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
-        // The way back from a lost can (#2201): a nearly dry Mole and no money would otherwise end the road at the
-        // pool.
+        // The way back from a lost can (#2201): without it a nearly dry Mole and no money end the road there.
         boolean replacement = !supplies
                 && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
                 && SpareFuel.mayReplaceCan(player.level().getServer(), player);
