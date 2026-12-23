@@ -547,6 +547,12 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
             "built only in HandBreakTuning.DEFAULT, read as LayerTuning.DEFAULT.handBreak(): through LayerTuning, a hub"
         ),
         "src/main/java/io/github/pkeppeler/deepcharter/upgrade/PartLabel.java": "CODEC is read by PodComponents and ComponentItems, both hubs",
+        **{
+            f"src/main/java/io/github/pkeppeler/deepcharter/{name}.java": (
+                "the literal is the id of its economy entry, which EconomyBalanceTest reads from the registry, and every game change runs that"
+            )
+            for name in ("market/WorkOrder", "suit/SuitTrack")
+        },
     }
 
     @staticmethod

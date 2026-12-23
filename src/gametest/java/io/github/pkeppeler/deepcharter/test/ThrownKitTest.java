@@ -125,9 +125,26 @@ public class ThrownKitTest {
         expect(helper, refused.isEmpty(), "the throw of %s was refused: %s", item, refused);
     }
 
-    private static void expectDark(GameTestHelper helper, ServerLevel level, BlockPos pos, String what) {
-        int light = level.getBrightness(LightLayer.BLOCK, pos);
-        expect(helper, light == 0, "%s: %s should be dark, block light is %d", what, pos, light);
+    /**
+     * Throws a flare with {@code tuning} on the first tick on which the room's middle is dark, and says whether it did.
+     * The terrain a room is cut from holds lava, whose block light outlives the carve until the light engine, on its
+     * own thread, has cleared it (#2338), so this is called each tick until it throws.
+     */
+    private static boolean threwIntoTheDark(
+            GameTestHelper helper, ThrowRoom room, FarChunks.Deadline deadline, ThrownKitTuning tuning) {
+        ServerLevel level = room.level();
+        BlockPos middle = room.cell(0, 0, 0);
+        boolean dark = level.getBrightness(LightLayer.BLOCK, middle) == 0;
+        deadline.await(
+                helper,
+                level,
+                dark,
+                () -> "before the throw: " + middle + " should be dark, block light is "
+                        + level.getBrightness(LightLayer.BLOCK, middle));
+        if (dark) {
+            throwIt(helper, room, Consumable.THROWN_FLARE, tuning);
+        }
+        return dark;
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -236,77 +253,77 @@ public class ThrownKitTest {
      * reach but burns past the wait, so a slow engine cannot fail this test by the flare going out. How long the shipped flare burns is
      * {@code ThrownKitTuning}'s and {@link #aFlareBurnsOutAndItsLightGoesWithIt}'s.
      */
-    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aFlareLightsTheDarkAroundIt(GameTestHelper helper) {
         ThrownKitTuning tuning = withFlare(OUTLASTING_BURN_TICKS);
         int litBlockLight = CreatureTuning.DEFAULT.litBlockLight();
         @Nullable BlockPos[] landed = {null};
         FarChunks.Deadline deadline = FarChunks.deadline();
-        ThrowRoom.start(
-                helper,
-                LIGHT_X,
-                room -> {
-                    expectDark(helper, room.level(), room.cell(0, 0, 0), "before the throw");
-                    throwIt(helper, room, Consumable.THROWN_FLARE, tuning);
-                },
-                room -> {
-                    ServerLevel level = room.level();
-                    if (landed[0] == null) {
-                        landed[0] = room.flare();
-                        expect(
-                                helper,
-                                landed[0] != null || room.ticks() <= LAND_BUDGET_TICKS,
-                                "the flare never landed");
-                        return;
-                    }
-                    BlockPos flare = landed[0];
-                    Vec3 centre = Vec3.atCenterOf(flare);
-                    BlockPos nearby = flare.offset(4, 0, 0);
-                    expect(
-                            helper,
-                            level.getBlockState(flare).is(RepairRegistry.FLARE_LIGHT),
-                            "the flare went out early");
-                    expect(helper, DrawSources.litByFlare(level, centre), "a burning flare lights its own place");
-                    double reach = DEFAULT.flare().keepOffBlocks();
-                    expect(
-                            helper,
-                            DrawSources.litByFlare(level, centre.add(reach - 1, 0, 0)),
-                            "a place within the flare's reach is lit");
-                    expect(
-                            helper,
-                            !DrawSources.litByFlare(level, centre.add(reach + 2, 0, 0)),
-                            "a place beyond the flare's reach is not lit");
-                    boolean lit = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight
-                            && level.getBrightness(LightLayer.BLOCK, nearby) >= litBlockLight;
-                    deadline.await(
-                            helper,
-                            level,
-                            lit,
-                            () -> "the flare never lit the dark round it, light at the flare is "
-                                    + level.getBrightness(LightLayer.BLOCK, flare));
-                    if (!lit) {
-                        return;
-                    }
-                    BoundingBox box = new BoundingBox(
-                            flare.getX() - 6,
-                            flare.getY(),
-                            flare.getZ() - 6,
-                            flare.getX() + 6,
-                            flare.getY() + 2,
-                            flare.getZ() + 6);
-                    int expected = BlockLightOracle.expected(level, box).at(flare);
-                    expect(
-                            helper,
-                            expected == DEFAULT.flare().lightLevel()
-                                    && level.getBrightness(LightLayer.BLOCK, flare) == expected,
-                            "the blocks give the flare's light %d at the flare, stored is %d",
-                            expected,
-                            level.getBrightness(LightLayer.BLOCK, flare));
-                    helper.succeed();
-                });
+        FarChunks.Deadline dark = FarChunks.deadline();
+        int[] thrownAt = {0};
+        ThrowRoom.start(helper, LIGHT_X, room -> {}, room -> {
+            ServerLevel level = room.level();
+            if (thrownAt[0] == 0) {
+                thrownAt[0] = threwIntoTheDark(helper, room, dark, tuning) ? room.ticks() : 0;
+                return;
+            }
+            if (landed[0] == null) {
+                landed[0] = room.flare();
+                expect(
+                        helper,
+                        landed[0] != null || room.ticks() - thrownAt[0] <= LAND_BUDGET_TICKS,
+                        "the flare never landed");
+                return;
+            }
+            BlockPos flare = landed[0];
+            Vec3 centre = Vec3.atCenterOf(flare);
+            BlockPos nearby = flare.offset(4, 0, 0);
+            expect(helper, level.getBlockState(flare).is(RepairRegistry.FLARE_LIGHT), "the flare went out early");
+            expect(helper, DrawSources.litByFlare(level, centre), "a burning flare lights its own place");
+            double reach = DEFAULT.flare().keepOffBlocks();
+            expect(
+                    helper,
+                    DrawSources.litByFlare(level, centre.add(reach - 1, 0, 0)),
+                    "a place within the flare's reach is lit");
+            expect(
+                    helper,
+                    !DrawSources.litByFlare(level, centre.add(reach + 2, 0, 0)),
+                    "a place beyond the flare's reach is not lit");
+            boolean lit = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight
+                    && level.getBrightness(LightLayer.BLOCK, nearby) >= litBlockLight;
+            deadline.await(
+                    helper,
+                    level,
+                    lit,
+                    () -> "the flare never lit the dark round it, light at the flare is "
+                            + level.getBrightness(LightLayer.BLOCK, flare));
+            if (!lit) {
+                return;
+            }
+            BoundingBox box = new BoundingBox(
+                    flare.getX() - 6,
+                    flare.getY(),
+                    flare.getZ() - 6,
+                    flare.getX() + 6,
+                    flare.getY() + 2,
+                    flare.getZ() + 6);
+            int expected = BlockLightOracle.expected(level, box).at(flare);
+            expect(
+                    helper,
+                    expected == DEFAULT.flare().lightLevel()
+                            && level.getBrightness(LightLayer.BLOCK, flare) == expected,
+                    "the blocks give the flare's light %d at the flare, stored is %d",
+                    expected,
+                    level.getBrightness(LightLayer.BLOCK, flare));
+            helper.succeed();
+        });
     }
 
-    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(
+            maxTicks = MAX_TICKS
+                    + FarChunks.AWAIT_BUDGET_TICKS
+                    + FarChunks.AWAIT_BUDGET_TICKS
+                    + FarChunks.AWAIT_BUDGET_TICKS)
     public void aFlareBurnsOutAndItsLightGoesWithIt(GameTestHelper helper) {
         ThrownKitTuning tuning = withFlare(SHORT_BURN_TICKS);
         int litBlockLight = CreatureTuning.DEFAULT.litBlockLight();
@@ -315,65 +332,60 @@ public class ThrownKitTest {
         boolean[] lightSeen = {false};
         FarChunks.Deadline lit = FarChunks.deadline();
         FarChunks.Deadline[] dark = {null};
-        ThrowRoom.start(
-                helper,
-                BURNS_OUT_X,
-                room -> {
-                    expectDark(helper, room.level(), room.cell(0, 0, 0), "before the throw");
-                    throwIt(helper, room, Consumable.THROWN_FLARE, tuning);
-                },
-                room -> {
-                    ServerLevel level = room.level();
-                    if (landed[0] == null) {
-                        landed[0] = room.flare();
-                        expect(
-                                helper,
-                                landed[0] != null || room.ticks() <= LAND_BUDGET_TICKS,
-                                "the flare never landed");
-                        landedAt[0] = room.ticks();
-                        return;
-                    }
-                    BlockPos flare = landed[0];
-                    int since = room.ticks() - landedAt[0];
-                    boolean burning = level.getBlockState(flare).is(RepairRegistry.FLARE_LIGHT);
-                    if (since < SHORT_BURN_TICKS - SLACK_TICKS) {
-                        expect(
-                                helper,
-                                burning,
-                                "the flare went out %d ticks after landing, before its burn of %d",
-                                since,
-                                SHORT_BURN_TICKS);
-                    }
-                    if (!lightSeen[0]) {
-                        boolean lightIsOn = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight;
-                        lit.await(
-                                helper,
-                                level,
-                                lightIsOn || !burning,
-                                () -> "the flare never lit its place while it burned");
-                        if (!lightIsOn) {
-                            expect(helper, burning, "the flare burnt out before its light was ever seen");
-                            return;
-                        }
-                        lightSeen[0] = true;
-                    }
-                    if (since <= SHORT_BURN_TICKS + SLACK_TICKS) {
-                        return;
-                    }
-                    expect(helper, !burning, "the flare still burns %d ticks after landing", since);
-                    expect(
-                            helper,
-                            !DrawSources.litByFlare(level, Vec3.atCenterOf(flare)),
-                            "a burnt out flare still lights its place");
-                    if (dark[0] == null) {
-                        dark[0] = FarChunks.deadline();
-                    }
-                    boolean gone = level.getBrightness(LightLayer.BLOCK, flare) == 0;
-                    dark[0].await(helper, level, gone, () -> "the light stayed after the flare went out");
-                    if (gone) {
-                        helper.succeed();
-                    }
-                });
+        FarChunks.Deadline darkFirst = FarChunks.deadline();
+        int[] thrownAt = {0};
+        ThrowRoom.start(helper, BURNS_OUT_X, room -> {}, room -> {
+            ServerLevel level = room.level();
+            if (thrownAt[0] == 0) {
+                thrownAt[0] = threwIntoTheDark(helper, room, darkFirst, tuning) ? room.ticks() : 0;
+                return;
+            }
+            if (landed[0] == null) {
+                landed[0] = room.flare();
+                expect(
+                        helper,
+                        landed[0] != null || room.ticks() - thrownAt[0] <= LAND_BUDGET_TICKS,
+                        "the flare never landed");
+                landedAt[0] = room.ticks();
+                return;
+            }
+            BlockPos flare = landed[0];
+            int since = room.ticks() - landedAt[0];
+            boolean burning = level.getBlockState(flare).is(RepairRegistry.FLARE_LIGHT);
+            if (since < SHORT_BURN_TICKS - SLACK_TICKS) {
+                expect(
+                        helper,
+                        burning,
+                        "the flare went out %d ticks after landing, before its burn of %d",
+                        since,
+                        SHORT_BURN_TICKS);
+            }
+            if (!lightSeen[0]) {
+                boolean lightIsOn = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight;
+                lit.await(helper, level, lightIsOn || !burning, () -> "the flare never lit its place while it burned");
+                if (!lightIsOn) {
+                    expect(helper, burning, "the flare burnt out before its light was ever seen");
+                    return;
+                }
+                lightSeen[0] = true;
+            }
+            if (since <= SHORT_BURN_TICKS + SLACK_TICKS) {
+                return;
+            }
+            expect(helper, !burning, "the flare still burns %d ticks after landing", since);
+            expect(
+                    helper,
+                    !DrawSources.litByFlare(level, Vec3.atCenterOf(flare)),
+                    "a burnt out flare still lights its place");
+            if (dark[0] == null) {
+                dark[0] = FarChunks.deadline();
+            }
+            boolean gone = level.getBrightness(LightLayer.BLOCK, flare) == 0;
+            dark[0].await(helper, level, gone, () -> "the light stayed after the flare went out");
+            if (gone) {
+                helper.succeed();
+            }
+        });
     }
 
     /** A pod with a pilot (no lights: dark) in the room and a figure that walks to it, as {@code RetainedTest} builds it, smaller. */

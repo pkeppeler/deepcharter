@@ -7,23 +7,17 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
-import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DedicatedServerRelease;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.Set;
@@ -37,12 +31,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerCon
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,53 +41,33 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.presets.WorldPreset;
-import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for the cutover of #803 (slice 8 of #214): in a default-preset world the overworld is the campaign world. It checks the
- * level (from -2032, 2352 tall, the {@code deepcharter:bands} biome source), the colony (at the origin, its pad at y 63, players
- * respawn in the Continuity Office), the Conduit (from the deepest layer's floor up to its stack), the world-format stamp ({@link WorldFormat#CURRENT}), the sites of the chunks the
- * build loaded, that the presets give the same world (ADR 0036), that a saved world reopens with no experimental-settings screen, and
- * that a dedicated server runs it. The one-argument {@code TestLayers.dimension} has no server and is gone; its server form returns the
- * overworld here, the branch no server GameTest reaches (their overworld is flat).
+ * Client GameTest for the cutover of #803 (slice 8 of #214): in a default-preset world the overworld is the
+ * campaign world. It checks the level (from -2032, 2352 tall, the {@code deepcharter:bands} biome source),
+ * the colony (at the origin, its pad at y 63, players respawn in the Continuity Office), the Conduit (from
+ * the deepest layer's floor up to its stack), the world-format stamp ({@link WorldFormat#CURRENT}), the
+ * sites of the chunks the build loaded, that a saved world reopens with no experimental-settings screen,
+ * and that a dedicated server runs it. That the presets give the same world is {@link
+ * CampaignPresetsClientTest}'s. The one-argument {@code TestLayers.dimension} has no server and is gone;
+ * its server form returns the overworld here, the branch no server GameTest reaches (their overworld is
+ * flat).
  */
-public class CampaignWorldClientTest implements FabricClientGameTest {
-    /** The whole class: five worlds, a reopened one and a dedicated server are a long test by design. */
-    private static final Duration LIMIT = Duration.ofMinutes(15);
-
-    private static final int OVERWORLD_MIN_Y = -2032; // fixed-pos: the shipped overworld's floor, which this test pins
-    private static final int OVERWORLD_HEIGHT = 2352;
-    private static final int PAD_GROUND_Y = 63; // fixed-pos: ADR 0036's pad ground, which this test pins
+public class CampaignWorldClientTest extends CampaignWorldCases implements FabricClientGameTest {
     /** The Conduit runs through every layer (ADR 0016): its floor is the deepest layer's. */
     private static final int DEEPEST_CONDUIT_Y =
             CampaignBands.layer(CampaignBands.lastLayer()).minY();
-    /** The columns read for the presets' fingerprint: on the pad, on its slope and far out. */
-    private static final int[][] COLUMNS = {{0, 0}, {40, -25}, {-90, 60}, {300, 300}, {-700, 450}, {1200, -900}};
     /** Spacing cells either side of the origin whose sites touch the pad's chunks. */
     private static final int SITE_CELLS = 2;
     /** The pad is 64 blocks across, centred on the origin: its chunks. */
     private static final int PAD_CHUNK_RADIUS = 2;
-
-    /** The presets of the new-world screen, whose overworld the pack's dimension replaces (ADR 0036). */
-    private static final Map<String, ResourceKey<WorldPreset>> PRESETS = new LinkedHashMap<>();
-
-    static {
-        PRESETS.put("normal", WorldPresets.NORMAL);
-        PRESETS.put("amplified", WorldPresets.AMPLIFIED);
-        PRESETS.put("large_biomes", WorldPresets.LARGE_BIOMES);
-        PRESETS.put("single_biome_surface", WorldPresets.SINGLE_BIOME_SURFACE);
-    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         ClientTestWatchdog.shared().arm(getClass().getSimpleName(), LIMIT);
         TestWorldSave save;
-        String reference;
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
@@ -123,7 +94,6 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
                 throw new AssertionError("the client's level should run from " + OVERWORLD_MIN_Y + ", "
                         + OVERWORLD_HEIGHT + " tall, with no screen open");
             }
-            reference = server.computeOnServer(CampaignWorldClientTest::fingerprint);
             thePlayerRespawnsInTheContinuityOffice(context, server);
             save = singleplayer.getWorldSave();
         }
@@ -140,52 +110,10 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
                     "the reopened overworld",
                     reopened.getServer().computeOnServer(CampaignWorldClientTest::theOverworld));
         }
-
-        for (Map.Entry<String, ResourceKey<WorldPreset>> preset : PRESETS.entrySet()) {
-            thePresetGivesTheSameWorld(context, preset.getKey(), preset.getValue(), reference);
-        }
         aDedicatedServerRunsTheCampaignWorld(context);
     }
 
     // ---------------------------------------------------------------------------------------------- server reads
-
-    private static void require(String what, String problems) {
-        if (!problems.isEmpty()) {
-            throw new AssertionError(what + ": " + problems);
-        }
-    }
-
-    /** From -2032, 2352 tall, on {@code deepcharter:bands}; and a layer's level is this one, which only a default-preset world can show. */
-    private static String theOverworld(MinecraftServer server) {
-        StringBuilder out = new StringBuilder();
-        ServerLevel overworld = server.overworld();
-        int minY = overworld.getMinY(); // level-height: the whole level against the issue's numbers, not one layer
-        int height = overworld.getHeight(); // level-height: the whole level against the issue's numbers, not one layer
-        if (minY != OVERWORLD_MIN_Y || height != OVERWORLD_HEIGHT) {
-            out.append("the overworld runs from ")
-                    .append(minY)
-                    .append(" and is ")
-                    .append(height)
-                    .append(" tall; ");
-        }
-        if (!(overworld.getChunkSource().getGenerator().getBiomeSource() instanceof BandBiomeSource)) {
-            out.append("its biome source is ")
-                    .append(overworld.getChunkSource().getGenerator().getBiomeSource())
-                    .append(", not deepcharter:bands; ");
-        }
-        if (!LayerChain.isCampaign(overworld)) {
-            out.append("it is not a campaign level; ");
-        }
-        for (int layer = LayerChain.SURFACE; layer <= CampaignBands.lastLayer(); layer++) {
-            if (!TestLayers.dimension(server, layer).equals(Level.OVERWORLD)
-                    || TestLayers.level(server, layer) != overworld) {
-                out.append("TestLayers does not return the overworld for layer ")
-                        .append(layer)
-                        .append("; ");
-            }
-        }
-        return out.toString();
-    }
 
     /** At the origin, its pad at y 63, and the Continuity Office its respawn point. */
     private static String theColony(MinecraftServer server) {
@@ -276,7 +204,10 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
                         IntStream.range(-PAD_CHUNK_RADIUS, PAD_CHUNK_RADIUS).mapToObj(z -> new ChunkPos(x, z)));
     }
 
-    /** Every site of both layers in the cells round the origin that touches the pad's chunks or lies whole in chunks the world holds. */
+    /**
+     * Every site of both layers in the cells round the origin that touches the pad's chunks or lies whole
+     * in chunks the world holds.
+     */
     private static List<StructureSite> sitesToCheck(MinecraftServer server) {
         ServerLevel level = server.overworld();
         BlockPos conduit = Colony.anchor(server, ColonyAnchor.CONDUIT).orElse(null);
@@ -306,9 +237,10 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The sites of the chunks the build loaded are whole: each has its blocks, its Note and its candle. Those are every site of both
-     * layers in the cells round the origin that touches the pad's chunks, and every such site whose chunks the world holds already (the
-     * build and the player's view loaded them, so they were drawn as the chunks came in, not asked for here).
+     * The sites of the chunks the build loaded are whole: each has its blocks, its Note and its candle. Those are every
+     * site of both layers in the cells round the origin that touches the pad's chunks, and every such site whose chunks
+     * the world holds already (the build and the player's view loaded them, so they were drawn as the chunks came in,
+     * not asked for here).
      */
     private static String theSitesOfThePad(MinecraftServer server) {
         ServerLevel level = server.overworld();
@@ -333,44 +265,12 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
         return unmet.isEmpty() ? "" : unmet.size() + " of " + checked + " sites are not whole: " + unmet;
     }
 
-    /** What two worlds must share: the level's shape, its generator, and the ground at columns from the pad to far out. */
-    private static String fingerprint(MinecraftServer server) {
-        ServerLevel level = server.overworld();
-        RandomState random = level.getChunkSource().randomState();
-        int minY = level.getMinY(); // level-height: a fingerprint of the whole level, not one layer
-        int levelHeight = level.getHeight(); // level-height: a fingerprint of the whole level, not one layer
-        StringBuilder out = new StringBuilder()
-                .append(minY)
-                .append('/')
-                .append(levelHeight)
-                .append(' ')
-                .append(level.getChunkSource()
-                        .getGenerator()
-                        .getBiomeSource()
-                        .getClass()
-                        .getSimpleName());
-        for (int[] column : COLUMNS) {
-            int height = level.getChunkSource()
-                    .getGenerator()
-                    .getBaseHeight(column[0], column[1], Heightmap.Types.WORLD_SURFACE_WG, level, random);
-            String biome = level.getChunkSource()
-                    .getGenerator()
-                    .getBiomeSource()
-                    .createCachingResolver(random)
-                    .getNoiseBiome(column[0] >> 2, PAD_GROUND_Y >> 2, column[1] >> 2)
-                    .unwrapKey()
-                    .map(key -> key.identifier().toString())
-                    .orElse("?");
-            out.append(' ').append(height).append('@').append(biome);
-        }
-        return out.toString();
-    }
-
     // ---------------------------------------------------------------------------------------------- client-driven
 
     /**
-     * A wreck kills the crew, and the crew respawn in the Continuity Office wherever they died. The player is put far from the office
-     * first, so the move is seen, and a bed is not set, so this is the colony's respawn and not the world's.
+     * A wreck kills the crew, and the crew respawn in the Continuity Office wherever they died. The player
+     * is put far from the office first, so the move is seen, and a bed is not set, so this is the colony's
+     * respawn and not the world's.
      */
     private void thePlayerRespawnsInTheContinuityOffice(ClientGameTestContext context, TestServerContext server) {
         BlockPos office = server.computeOnServer(s ->
@@ -415,28 +315,6 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
         if (at.distanceToSqr(Vec3.atBottomCenterOf(office)) >= 4) {
             throw new AssertionError("the crew should respawn in the Continuity Office at " + office.toShortString()
                     + ", respawned at " + at);
-        }
-    }
-
-    private void thePresetGivesTheSameWorld(
-            ClientGameTestContext context, String name, ResourceKey<WorldPreset> preset, String reference) {
-        try (TestSingleplayerContext singleplayer = context.worldBuilder()
-                .adjustSettings(state -> state.setWorldType(new WorldTypeEntry(state.getSettings()
-                        .worldgenLoadContext()
-                        .lookupOrThrow(Registries.WORLD_PRESET)
-                        .getOrThrow(preset))))
-                .create()) {
-            ClientWait.until(
-                    context, "the player in the world", client -> client.player != null && client.level != null);
-            TestServerContext server = singleplayer.getServer();
-            require(
-                    "the " + name + " preset's overworld",
-                    server.computeOnServer(CampaignWorldClientTest::theOverworld));
-            String print = server.computeOnServer(CampaignWorldClientTest::fingerprint);
-            if (!print.equals(reference)) {
-                throw new AssertionError(
-                        "the " + name + " preset gives another world:\n  " + print + "\n  not\n  " + reference);
-            }
         }
     }
 

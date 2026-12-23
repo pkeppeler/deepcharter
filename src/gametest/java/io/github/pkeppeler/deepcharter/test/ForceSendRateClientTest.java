@@ -180,7 +180,7 @@ public class ForceSendRateClientTest implements FabricClientGameTest {
         require(
                 flight.unsupported() == 0,
                 "a flight landing disagreed over a block the server lacks, which is not benign: " + flight);
-        // The positive control of the readers that fail on a flight (OnFootForceSendClientTest, BoreTripsClientTest).
+        // The positive control of the readers that fail on a flight (OnFootForceSendCases, BoreTripsClientTest).
         require(flew > 0, "ForceSends saw no flight in the flight window: " + flight);
         require(
                 farthest[0] < SAME_PLACE,
