@@ -25,25 +25,25 @@ Issue [#2264](https://github.com/pkeppeler/deepcharter/issues/2264). The large s
 
 ## The numbers
 
-Measured in the campaign sample with a temporary test, on a cloud container: a straight descent from the surface to 980 below it, and a level run of 170 blocks in each of the four layers, at each tier.
+Measured in the campaign sample with a temporary test, on a cloud container: a straight descent of 1,050 blocks from the surface, and a level run of 170 blocks in each of the four layers, at each tier.
 
 | | Tier 1 | Tier 3 | Tier 5 |
 |---|---|---|---|
 | Packed size of a cube, mean (range of the runs) | 64 to 98 B | 79 to 163 B | 84 to 170 B |
 | Cubes from the whole descent | 67 | 355 | 740 |
 | Packed size of the whole descent | 6 KB | 38 KB | 77 KB |
-| One scan, read and remembered | 0.02 ms | 1.1 to 1.3 ms | 3.9 to 4.8 ms |
+| One scan, read and remembered | 0.02 ms | 1.0 to 1.3 ms | 3.9 to 4.8 ms |
 
 A full campaign, modelled and set high: 56 hours (8 layers of 7 hours), half of it in a pod over new ground at 1.5 blocks a second, with the widest scanner from the first minute. That is 151,000 blocks of travel, 18 million blocks seen and about 71,000 cubes.
 
 | A map of 71,040 cubes | |
 |---|---|
 | File | 8.8 MB |
-| Memory on the server, while the player is online | 16.5 MB, half the limit |
+| Memory on the server, while the player is online | 16.5 MB, half the limit (the bytes are measured, 128 B of objects for each cube is an estimate) |
 | Write, off the server thread | 0.14 s |
 | Read at login, off the server thread | 0.3 s |
 
-- **The server thread.** A tier 1 pod on the move is scanned every 5 ticks, and a wider scan when the pod has crossed an eighth of its width, turned, or a second has passed. At tier 5 that is about 0.2 ms a tick on a straight run, in single steps of 4 to 5 ms. Those steps are the largest cost here. No pod sold today takes a tier 4 or 5 scanner.
+- **The server thread.** A tier 1 pod on the move is scanned every 5 ticks, and a wider scan when the pod has crossed an eighth of its width, turned, or a second has passed. At tier 5 that is about 0.2 ms a tick on a straight run, in single steps of 4 to 5 ms. A pod driven at a slant leaves its plane every few blocks and is scanned up to every 5 ticks, about 1 ms a tick at tier 5. The single steps are the largest cost here. Tiers 4 and 5 wait for a pod that is not in the game yet.
 - **The save.** Copying all 71,040 cubes on the server thread took 12 to 26 ms, which is why it hands over only the changed ones: the 740 of a tier 5 descent took under 2 ms.
 - **The wire.** The plane of that descent is 77 KB, three ticks at the limit. At the limit a megabyte takes under two seconds.
 
