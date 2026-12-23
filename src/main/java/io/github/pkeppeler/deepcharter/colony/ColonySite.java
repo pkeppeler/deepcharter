@@ -22,10 +22,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * Where the colony is: set when its build begins at world spawn, marked finished when the build ends, and never moved. Holds the {@link ColonyAnchor}s.
  * Gameplay code reads it through {@link Colony}, which never throws.
  *
- * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every
- * use of it throws, as for {@code CharterData} (ADR 0007). Version 1 had no {@code edgeGraded}: it loads with the edge counted as
- * graded, so a colony of an older world is never graded again. Versions 1 and 2 had no {@code buildings}: they load as
- * holding {@link #BEFORE_BUILDINGS}. Both are saved as version 3.
+ * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and
+ * every use of it throws, as for {@code CharterData} (ADR 0007). Version 1 had no {@code edgeGraded}: it loads with the
+ * edge counted as graded, so a colony of an older world is never graded again. Versions 1 and 2 had no
+ * {@code buildings}: they load as holding {@link #BEFORE_BUILDINGS}. Both are saved as version 3.
  */
 public final class ColonySite extends SavedData {
     public static final int VERSION = 3;
