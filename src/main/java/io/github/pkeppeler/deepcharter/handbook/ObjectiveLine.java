@@ -167,7 +167,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     when(
                             state,
                             driven.filter(PodEntity::stranded).isPresent(),
-                            line(road().isPresent() ? "road.dry_aboard" : "out_of_fuel"));
+                            line(road().isPresent() && ownMole(driven) ? "road.dry_aboard" : "out_of_fuel"));
                 case DRIVING_LOW_CARRYING ->
                     when(
                             state,
@@ -232,7 +232,27 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /** The road's step for a player on the way from the motor pool to the lit town, if they are one. */
+        private boolean ownMole(Optional<PodEntity> pod) {
+            return slot.flatMap(found -> pod.filter(ridden -> ridden.getUUID().equals(found.pod())))
+                    .isPresent();
+        }
+
+        /** False while the saved power cannot be read: this runs on a tick, where nothing may throw. */
+        private boolean townDark() {
+            TownPower power = TownPower.get(server);
+            return power.isReadable() && !power.powered();
+        }
+
+        private boolean townLit() {
+            TownPower power = TownPower.get(server);
+            return power.isReadable() && power.powered();
+        }
+
         private Optional<Verdict> road() {
+            // In a layer the hold and the tank matter first; the old shaft's pit is no layer.
+            if (LayerChain.layerAt(player.level(), player.getBlockY()).isPresent()) {
+                return Optional.empty();
+            }
             // A Mole due to a player by the hangar is issued there, so only one from the pool keeps them on the road.
             if (!SpareFuel.headsForThePool(server, player) || (!SpareFuel.onTheRoad(player) && byTheHangar())) {
                 return Optional.empty();
@@ -249,7 +269,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private Optional<Verdict> roadStep(HaulRoad road, Optional<PodEntity> pod) {
-            boolean dark = !TownPower.get(server).powered();
+            boolean dark = townDark();
             boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
             // Once the town is lit the hangar brings a wreck back.
             if (wrecked && !dark) {
@@ -307,7 +327,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** The drive home, and at a dark town's gate the fuse. */
         private ObjectiveLine toTown(PodEntity pod) {
-            if (TownPower.get(server).powered()) {
+            if (townLit()) {
                 return at(key("road.drive"), ObjectivePlace.ORE_PROCESSOR);
             }
             if (!inColony(pod)) {
@@ -347,11 +367,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         /** Whether no ore is left under the old shaft; false while the vein is not loaded. */
         private boolean veinEmpty(HaulRoad road) {
             ServerLevel level = server.overworld();
-            return level.isLoaded(road.vein())
-                    && BlockPos.betweenClosedStream(road.veinBox())
-                            .noneMatch(pos -> OreRegistry.typeOf(
-                                            level.getBlockState(pos).getBlock())
-                                    .isPresent());
+            // Every block's chunk, since the box may lie over more than one.
+            return BlockPos.betweenClosedStream(road.veinBox())
+                    .allMatch(pos -> level.isLoaded(pos)
+                            && OreRegistry.typeOf(level.getBlockState(pos).getBlock())
+                                    .isEmpty());
         }
 
         private static Optional<Verdict> verdict(ObjectiveState state, Optional<ObjectiveLine> line) {
@@ -813,7 +833,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private List<BlockPos> contractTerminals() {
             Optional<BlockPos> road =
                     HaulRoad.of(server).map(found -> found.terminal().pos());
-            Optional<BlockPos> town = road.isPresent() && !TownPower.get(server).powered()
+            Optional<BlockPos> town = road.isPresent() && townDark()
                     ? Optional.empty()
                     : Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL);
             return Stream.concat(town.stream(), road.stream()).toList();

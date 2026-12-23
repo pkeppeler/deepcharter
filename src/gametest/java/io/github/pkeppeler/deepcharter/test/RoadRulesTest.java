@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
@@ -42,32 +43,40 @@ import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Server GameTests for the rules of #2201 round the edges of the arrival: what goes wrong on the road, and after. */
 public class RoadRulesTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+    private static final ResourceKey<Level> SAMPLE =
+            ResourceKey.create(Registries.DIMENSION, Identifier.parse("deepcharter:campaign_sample"));
     private static final String BATCH = "deepcharter-test:road_pool";
 
     /** The players of the tests of this class, in the order joined. */
@@ -92,6 +101,14 @@ public class RoadRulesTest {
      * in a dark town, then what {@code body} returns two ticks later, when its players have their messages.
      */
     private static void atThePool(GameTestHelper helper, java.util.function.Supplier<Runnable> body) {
+        atThePool(helper, () -> true, body);
+    }
+
+    /** As the other, once {@code also} holds too. */
+    private static void atThePool(
+            GameTestHelper helper,
+            java.util.function.BooleanSupplier also,
+            java.util.function.Supplier<Runnable> body) {
         RoadLamps.darkenOnFinish(helper);
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
@@ -104,6 +121,7 @@ public class RoadRulesTest {
         FarChunks.awaitEntityTicking(helper, level, wanted, index -> ticking[0]++);
         TestTicks.each(helper, () -> {
             if (ran[0]
+                    || !also.getAsBoolean()
                     || ticking[0] < wanted.size()
                     || !wanted.stream().allMatch(pos -> level.areEntitiesLoaded(ChunkPos.pack(pos)))) {
                 return;
@@ -294,6 +312,48 @@ public class RoadRulesTest {
                         "a lit town ends the road, got %s",
                         line);
             });
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
+    /** Power this build cannot read must not take the server down on the line's tick. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theLineSurvivesUnreadablePower(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer unsigned = player(helper, "power-unsigned", besideTheBays(road(helper)));
+            MockPlayer pooled = member(helper, "power-pooled");
+            PodEntity pod = issue(helper, pooled);
+            UnreadableChecks.assertSavedDataNoThrow(
+                    helper,
+                    "the objective line",
+                    server(helper),
+                    TownPower.TYPE,
+                    Map.of(
+                            "unsigned", () -> ObjectiveLine.of(server(helper), unsigned.player()),
+                            "on the road", () -> ObjectiveLine.of(server(helper), pooled.player())));
+            pod.discard();
+            return () -> List.of(unsigned, pooled).forEach(MockPlayer::leave);
+        });
+    }
+
+    /** With the town still dark, a road Mole low on fuel in a layer is told of its fuel and not of Prosperity. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void inALayerTheLowFuelLineOutranksTheRoad(GameTestHelper helper) {
+        ServerLevel sample = Objects.requireNonNull(server(helper).getLevel(SAMPLE), "the campaign sample level");
+        Vec3 deep = new Vec3(8, CampaignBands.LAYER_1.maxY() - 5, 8); // fixed-pos: any place in the layer's band
+        boolean[] deepTicks = {false};
+        FarChunks.awaitEntityTicking(helper, sample, BlockPos.containing(deep), () -> deepTicks[0] = true);
+        atThePool(helper, () -> deepTicks[0], () -> {
+            MockPlayer mock = member(helper, "low-in-a-layer");
+            PodEntity issued = issue(helper, mock);
+            mock.teleportTo(sample, deep, 0f, 0f);
+            PodEntity pod = (PodEntity) Objects.requireNonNull(issued.teleport(new TeleportTransition(
+                    sample, deep, Vec3.ZERO, 0f, 0f, Relative.union(), TeleportTransition.DO_NOTHING)));
+            mock.player().getInventory().add(new ItemStack(FuelRegistry.BIOFUEL));
+            expect(helper, mock.player().startRiding(pod), "boards the Mole in the layer");
+            expectLine(helper, mock.player(), "low_fuel_carried");
+            mock.player().stopRiding();
             pod.discard();
             return mock::leave;
         });

@@ -191,6 +191,8 @@
   "deepcharter.handbook.spec_slip.head": "New spec sheet",
   "deepcharter.handbook.spec_slip.line": "%s [%s]",
   "deepcharter.handbook.unread.success": "Marked %s unread",
+  "deepcharter.spec.item.fuel_can": "A hauler's can. Use it on a pod to fill a stock tank.",
+  "deepcharter.spec.item.hauler_locker": "A hauler's toolbox. Each hand takes a share from it, once.",
   "deepcharter.spec.item.air_canister": "Sixty suit-seconds, bottled. For layer 3 and below.",
   "deepcharter.spec.item.basalt_core": "Basalt, a layer 3 rock. Dark, dense and very patient.",
   "deepcharter.spec.item.siltstone": "Siltstone, a layer 4 rock, still damp. Holds its own layer's pressure.",
