@@ -48,6 +48,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -86,6 +87,8 @@ public final class TowJob {
     /** Ticks after a tug docks before the job pays, so its lines do not print over the tug's. */
     private static final int AFTER_DOCK_TICKS = 60;
 
+    /** Those told that their pack had no room for the fuse. */
+    private static final Set<UUID> NO_ROOM = new HashSet<>();
     /** The game time a tug last docked. */
     private static long dockedAt = -AFTER_DOCK_TICKS;
 
@@ -113,6 +116,7 @@ public final class TowJob {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             dockedAt = -AFTER_DOCK_TICKS;
             forgetCutting();
+            NO_ROOM.clear();
         });
     }
 
@@ -188,21 +192,57 @@ public final class TowJob {
     }
 
     /**
-     * {@code tug} is docking with nothing in tow. When it is a job's free one with a tow cable in its hold, the cable
-     * goes with it and the next tug is free again: true. Without the cable it is used up as any tug, so that a docked
-     * free tug never leaves a cable to keep.
+     * {@code tug} is docking with nothing in tow. When it is a job's free one and its tow cable is in its hold, or in
+     * the pack of one of its {@code riders}, that cable goes with it and the next tug is free again: true. Without a
+     * cable it is used up as any tug, so that a docked free tug never leaves a cable to keep.
      */
-    static boolean returnTug(MinecraftServer server, PodEntity tug) {
+    static boolean returnTug(MinecraftServer server, PodEntity tug, List<Entity> riders) {
         Optional<TowJobData> data = TowJobData.readable(server);
         Optional<TowJobData.Job> job = data.flatMap(found -> found.all().stream()
                 .filter(held -> !held.done()
                         && held.freeTug().filter(tug.getUUID()::equals).isPresent())
                 .findFirst());
-        if (job.isEmpty() || !tug.cargo().isReadable() || !tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE)) {
+        if (job.isEmpty() || !(takeCableFromHold(tug) || takeCableFromRider(riders))) {
             return false;
         }
         data.orElseThrow().put(job.get().withTugBack());
         return true;
+    }
+
+    private static boolean takeCableFromHold(PodEntity tug) {
+        return tug.cargo().isReadable() && tug.cargo().takeOne(tug, PodRegistry.TOW_CABLE);
+    }
+
+    private static boolean takeCableFromRider(List<Entity> riders) {
+        for (Entity rider : riders) {
+            if (rider instanceof ServerPlayer player) {
+                Inventory pack = player.getInventory();
+                for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+                    if (pack.getItem(slot).is(PodRegistry.TOW_CABLE)) {
+                        pack.removeItem(slot, 1);
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // A free tug that tows anything but the job's wreck has been used: docking it empty then gives none back.
+    private static void spendTugOnOtherWrecks(PodEntity tug) {
+        if (!(tug.level() instanceof ServerLevel level)) {
+            return;
+        }
+        TowJobData.readable(level.getServer())
+                .ifPresent(data -> data.all().stream()
+                        .filter(job ->
+                                job.freeTug().filter(tug.getUUID()::equals).isPresent())
+                        .filter(job -> PodTowing.towed(tug).stream()
+                                .anyMatch(towed -> job.wreck()
+                                        .filter(towed.getUUID()::equals)
+                                        .isEmpty()))
+                        .findFirst()
+                        .ifPresent(job -> data.put(job.withFreeTugSpent())));
     }
 
     /** True when {@code pod} is in one of the old shafts, below the yard. */
@@ -449,6 +489,9 @@ public final class TowJob {
         if (pod.tickCount % LOOK_TICKS != 0 || pod.isRemoved()) {
             return;
         }
+        if (pod.chassis().isTug()) {
+            spendTugOnOtherWrecks(pod);
+        }
         Optional<TowJobData.Job> job = jobOf(pod);
         if (job.isEmpty()) {
             return;
@@ -469,7 +512,7 @@ public final class TowJob {
      * the cable of a working pod that has landed in it. A tug's wreck waits for the tug to dock. A cable whose tower is
      * gone is no cable.
      */
-    private static boolean isHome(MinecraftServer server, PodEntity wreck) {
+    static boolean isHome(MinecraftServer server, PodEntity wreck) {
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
         if (anchor.isEmpty() || wreck.level() != server.overworld()) {
             return false;
@@ -570,8 +613,13 @@ public final class TowJob {
             return;
         }
         if (!FuseFinds.collect(player, Building.PAY_OFFICE)) {
+            // Said once, not at every look while they stand in the hangar with a full pack.
+            if (NO_ROOM.add(player.getUUID())) {
+                player.sendOverlayMessage(Component.translatable("message.deepcharter.fuse.no_room"));
+            }
             return;
         }
+        NO_ROOM.remove(player.getUUID());
         data.put(job.withFuseHanded());
         tellCharter(
                 server,

@@ -124,6 +124,11 @@ public final class TowJobData extends SavedData {
             return new Job(charter, wreck, done, true, spot, fuseOwed, Optional.of(tug), announced, taker);
         }
 
+        /** The free tug has been used for something else: it can no longer be given back. */
+        Job withFreeTugSpent() {
+            return new Job(charter, wreck, done, tugUsed, spot, fuseOwed, Optional.empty(), announced, taker);
+        }
+
         /** The free tug is back unused: the next one is free again. */
         Job withTugBack() {
             return new Job(charter, wreck, done, false, spot, fuseOwed, Optional.empty(), announced, taker);

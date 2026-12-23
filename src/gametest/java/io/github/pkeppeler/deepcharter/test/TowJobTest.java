@@ -1228,26 +1228,62 @@ public class TowJobTest {
                 foundTheHangar(helper);
                 expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a third");
             });
-            PodEntity bare = tugOf(helper, before, presser);
-            expect(helper, bare.cargo().takeOne(bare, PodRegistry.TOW_CABLE), "its cable is taken out");
-            dockEmpty(helper, steps, presser, bare, () -> {
-                long funded = balance(helper, presser);
-                FoundingMoleHangarTest.stand(helper, presser, console);
-                withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    expect(helper, !job(helper, presser, console).freeTug(), "a tug without its cable is used up");
-                    expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a tug for money");
-                });
-                expect(
-                        helper,
-                        funded - balance(helper, presser) == HangarTuning.DEFAULT.tugPrice(),
-                        "the next one costs its price, got %s",
-                        funded - balance(helper, presser));
-                discardOwn(helper, before, presser);
-                presser.leave();
-                clearFloor(helper);
-                helper.succeed();
+            // The cable in the pilot's pack, as the line tells them to take it, goes with the tug as well.
+            PodEntity packed = tugOf(helper, before, presser);
+            expect(helper, packed.cargo().takeOne(packed, PodRegistry.TOW_CABLE), "its cable is taken out");
+            presser.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+            dockEmpty(helper, steps, presser, packed, () -> {
+                freeAgain(helper, presser, console);
+                towOtherThenDock(helper, steps, presser, console, before);
             });
+        });
+    }
+
+    // A free tug that has towed any other wreck is used up, cable and all.
+    private static void towOtherThenDock(
+            GameTestHelper helper, Steps steps, MockPlayer presser, BlockPos console, Set<UUID> before) {
+        withFreshWorld(helper, () -> {
+            foundTheHangar(helper);
+            expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug once more");
+        });
+        PodEntity busy = tugOf(helper, before, presser);
+        PodEntity other = spawn(
+                server(helper).overworld(), PodRegistry.POD, busy.position().add(3, 0, 0));
+        other.setHull(0f);
+        PodTowing.attach(busy, other);
+        busy.tickCount = 0;
+        PodEvents.AFTER_TICK.invoker().afterTick(busy);
+        PodTowing.detach(other);
+        other.discard();
+        dockEmpty(helper, steps, presser, busy, () -> {
+            FoundingMoleHangarTest.stand(helper, presser, console);
+            withFreshWorld(helper, () -> {
+                foundTheHangar(helper);
+                expect(helper, !job(helper, presser, console).freeTug(), "a tug used on another wreck is used up");
+                expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a paid one");
+            });
+            {
+                PodEntity bare = tugOf(helper, before, presser);
+                expect(helper, bare.cargo().takeOne(bare, PodRegistry.TOW_CABLE), "its cable is taken out");
+                dockEmpty(helper, steps, presser, bare, () -> {
+                    long funded = balance(helper, presser);
+                    FoundingMoleHangarTest.stand(helper, presser, console);
+                    withFreshWorld(helper, () -> {
+                        foundTheHangar(helper);
+                        expect(helper, !job(helper, presser, console).freeTug(), "a tug without its cable is used up");
+                        expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "a tug for money");
+                    });
+                    expect(
+                            helper,
+                            funded - balance(helper, presser) == HangarTuning.DEFAULT.tugPrice(),
+                            "the next one costs its price, got %s",
+                            funded - balance(helper, presser));
+                    discardOwn(helper, before, presser);
+                    presser.leave();
+                    clearFloor(helper);
+                    helper.succeed();
+                });
+            }
         });
     }
 
@@ -1323,9 +1359,9 @@ public class TowJobTest {
         PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
         expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "the free tug");
         PodEntity tug = tugOf(helper, before, hauler);
-        line(helper, hauler, "dive", "the tug is in the bay");
+        line(helper, hauler, "board", "the tug is in the bay");
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
-        line(helper, hauler, "dive", "in the bay with the cable");
+        line(helper, hauler, "board", "in the bay with the cable");
         hauler.player().getInventory().clearContent();
         expect(helper, hauler.player().startRiding(tug, true, false), "boarding");
         line(helper, hauler, "dive", "at the controls, above ground");
@@ -1336,6 +1372,9 @@ public class TowJobTest {
         expect(helper, hauler.player().startRiding(below, true, false), "boarding below");
         below.setOnGround(true);
         line(helper, hauler, "take_cable", "landed, seated, no cable");
+        below.setStranded(true);
+        noLine(helper, hauler, "a dry tug says so itself");
+        below.setStranded(false);
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
         line(helper, hauler, "get_out", "landed with the cable");
         hauler.player().stopRiding();
@@ -1343,20 +1382,42 @@ public class TowJobTest {
         hauler.player().getInventory().clearContent();
         line(helper, hauler, "sneak_cable", "on foot without it");
         noLine(helper, friend, "a friend, whatever the hauler does");
+        hauler.player().setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+        hauler.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
+        line(helper, hauler, "tug_down", "the tug down the shaft, its owner in the yard");
+        hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
+        droppedWreck(helper, hauler, friend, site, below, wreck);
         friend.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 1)), 0, 0);
         friend.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
         line(helper, friend, "hook", "a crewmate in the chamber with a cable");
         friend.player().getInventory().clearContent();
 
-        PodTowing.attach(below, wreck);
+        FoundingMoleHangarTest.stand(helper, hauler, console);
+        expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "another tug");
+        PodEntity next =
+                moved(helper, tugOf(helper, before, hauler), site.level(), Vec3.atBottomCenterOf(site.floor()));
+        hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
+        PodEntity back = wrecksOf(helper, idOf(helper, hauler)).getFirst();
+        data(helper)
+                .put(new TowJobData.Job(
+                        idOf(helper, hauler),
+                        Optional.of(back.getUUID()),
+                        false,
+                        true,
+                        Optional.of(site.spot()),
+                        false,
+                        Optional.empty(),
+                        true,
+                        Optional.of(hauler.player().getUUID())));
+        PodTowing.attach(next, back);
         line(helper, hauler, "board", "hooked, on foot");
-        expect(helper, hauler.player().startRiding(below, true, false), "boarding to climb");
+        expect(helper, hauler.player().startRiding(next, true, false), "boarding to climb");
         line(helper, hauler, "climb", "hooked, at the controls");
         hauler.player().stopRiding();
-        PodTowing.detach(wreck);
+        PodTowing.detach(back);
 
         // Delivered with the fuse owed, then carried.
-        TowJobData data = server.getDataStorage().computeIfAbsent(TowJobData.TYPE);
+        TowJobData data = data(helper);
         UUID taker = hauler.player().getUUID();
         data.put(new TowJobData.Job(
                 idOf(helper, hauler),
@@ -1369,6 +1430,9 @@ public class TowJobTest {
                 true,
                 Optional.of(taker)));
         line(helper, hauler, "fuse_owed", "owed");
+        expect(helper, hauler.player().startRiding(next, true, false), "boarding with the fuse owed");
+        noLine(helper, hauler, "the fuse is for somebody on foot");
+        hauler.player().stopRiding();
         data.put(new TowJobData.Job(
                 idOf(helper, hauler),
                 Optional.empty(),
@@ -1383,13 +1447,64 @@ public class TowJobTest {
         hauler.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
         withPayOffice(helper, false, () -> line(helper, hauler, "fit_fuse", "carrying the fuse"));
         hauler.player().getInventory().clearContent();
-        below.discard();
-        wreck.discard();
+        next.discard();
+        back.discard();
         discardOwn(helper, before, hauler);
         hauler.leave();
         friend.leave();
         clearFloor(helper);
         helper.succeed();
+    }
+
+    // The wreck unhooked in the yard: the line points at it, not down the shaft. Then the job's tug as somebody else's.
+    private static void droppedWreck(
+            GameTestHelper helper,
+            MockPlayer hauler,
+            MockPlayer friend,
+            TowJobSite site,
+            PodEntity tug,
+            PodEntity wreck) {
+        MinecraftServer server = server(helper);
+        Vec3 yard = Vec3.atBottomCenterOf(hangarAnchor(helper)).add(30, 0, 0);
+        PodEntity lying = moved(helper, wreck, server.overworld(), yard);
+        PodEntity up = moved(helper, tug, server.overworld(), yard.add(40, 0, 0));
+        hauler.teleportTo(server.overworld(), yard.add(40, 0, 2), 0, 0);
+        expect(helper, hauler.player().startRiding(up, true, false), "boarding away from it");
+        line(helper, hauler, "fly_to_wreck", "the wreck dropped in the yard");
+        hauler.player().stopRiding();
+        up.setPos(yard.add(4, 0, 0));
+        hauler.teleportTo(server.overworld(), yard.add(2, 0, 2), 0, 0);
+        line(helper, hauler, "sneak_cable", "at the dropped wreck with the tug");
+        hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, hauler, "hook", "and with the cable");
+        hauler.player().getInventory().clearContent();
+
+        // The wreck in the bay, off its cable: nothing to say while the pay is coming.
+        lying.setPos(Vec3.atBottomCenterOf(hangarAnchor(helper)));
+        noLine(helper, hauler, "the wreck is home");
+        lying.setPos(yard);
+
+        TowJobData data = server.getDataStorage().computeIfAbsent(TowJobData.TYPE);
+        data.put(new TowJobData.Job(
+                idOf(helper, hauler),
+                Optional.of(lying.getUUID()),
+                false,
+                true,
+                Optional.of(site.spot()),
+                false,
+                Optional.of(up.getUUID()),
+                true,
+                Optional.of(friend.player().getUUID())));
+        friend.player().getInventory().clearContent();
+        friend.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
+        noLine(helper, friend, "the taker while a crewmate has the job's tug");
+        up.discard();
+        line(helper, friend, "get_tug", "the job's tug destroyed");
+        moved(helper, lying, site.level(), site.wreckPos());
+    }
+
+    private static TowJobData data(GameTestHelper helper) {
+        return server(helper).getDataStorage().computeIfAbsent(TowJobData.TYPE);
     }
 
     private static void line(GameTestHelper helper, MockPlayer member, String key, String when) {

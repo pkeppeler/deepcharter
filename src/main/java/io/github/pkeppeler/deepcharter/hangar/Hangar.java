@@ -388,9 +388,9 @@ public final class Hangar {
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
         boolean towing = !PodTowing.towed(pod).isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
-        pod.ejectPassengers();
         // Before it retires: retiring drops the hold in the bay.
-        boolean givenBack = !towing && TowJob.returnTug(server, pod);
+        boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
+        pod.ejectPassengers();
         PodTug.retire(pod);
         TowJob.tugDocked(server);
         for (Entity member : crew) {

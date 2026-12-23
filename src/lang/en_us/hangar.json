@@ -124,5 +124,5 @@
   "screen.deepcharter.hangar.welcome": "HANGAR ONLINE. POINT AT A ROW FOR DETAILS.",
   "screen.deepcharter.hangar.write_off": "WRITE OFF: $%s DEBT",
   "screen.deepcharter.hangar.write_off_confirm": "CONFIRM: $%s DEBT",
-  "sign.deepcharter.old_shaft": "OLD SHAFT. %s M DROP. TUGS ONLY."
+  "sign.deepcharter.old_shaft": "OLD SHAFT. %s M DROP."
 }
