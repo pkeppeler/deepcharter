@@ -317,11 +317,11 @@
       {
         "structure": "deepcharter:colony/road_lamps",
         "offset": [
-          -808,
+          -816,
           0,
           -10
         ],
-        "blocks": 176,
+        "blocks": 180,
         "displays": 0
       },
       {
@@ -547,6 +547,11 @@
         2
       ],
       "lamps": [
+        [
+          -816,
+          3,
+          -10
+        ],
         [
           -808,
           3,

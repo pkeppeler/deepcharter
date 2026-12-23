@@ -4,9 +4,14 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +31,22 @@ final class HaulRoadEvents {
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(HaulRoadEvents::tick);
+        PayloadTypeRegistry.clientboundPlay().register(TownSightPayload.TYPE, TownSightPayload.CODEC);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> showTown(server, handler.getPlayer()));
+        TerminalEvents.POWERED.register(
+                (server, by) -> server.getPlayerList().getPlayers().forEach(player -> showTown(server, player)));
+    }
+
+    /** Tells the client where the town is, in a world with a Haul Road. */
+    private static void showTown(MinecraftServer server, ServerPlayer player) {
+        Optional<ColonySite.Placed> colony = Colony.placed(server);
+        TownPower power = TownPower.get(server);
+        if (colony.isPresent()
+                && HaulRoad.of(server).isPresent()
+                && ServerPlayNetworking.canSend(player, TownSightPayload.TYPE)) {
+            boolean powered = power.isReadable() && power.powered();
+            ServerPlayNetworking.send(player, new TownSightPayload(colony.get().center(), powered));
+        }
     }
 
     private static void tick(MinecraftServer server) {

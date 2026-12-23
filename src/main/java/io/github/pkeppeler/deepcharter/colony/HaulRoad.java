@@ -59,6 +59,11 @@ public record HaulRoad(
         }
     }
 
+    /** The road's columns either side of its middle. */
+    private static final int HALF_WIDTH = 2;
+    /** The blocks of road past the lamp nearest town that still lie outside the pad. */
+    private static final int LAST_LAMP_TO_TOWN = 40;
+
     static final Codec<HaulRoad> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                     Spot.CODEC.fieldOf("road_head").forGetter(HaulRoad::roadHead),
                     Spot.CODEC.listOf().fieldOf("spawn_spots").forGetter(HaulRoad::spawnSpots),
@@ -76,6 +81,13 @@ public record HaulRoad(
         spawnSpots = List.copyOf(spawnSpots);
         stalls = List.copyOf(stalls);
         lamps = List.copyOf(lamps);
+    }
+
+    /** Whether the column of {@code pos} is one of the road's own, between its head and the town: nothing may stand there. */
+    public boolean onRoad(BlockPos pos) {
+        return pos.getX() >= roadHead.pos().getX()
+                && pos.getX() <= lamps.getLast().getX() + LAST_LAMP_TO_TOWN
+                && Math.abs(pos.getZ() - roadHead.pos().getZ()) <= HALF_WIDTH;
     }
 
     /** The world's Haul Road, or empty where there is none to answer for. Call on the server thread. */

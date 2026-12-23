@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
@@ -41,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #2200 on the Haul Road the world's own colony was built with: its stops stand where
- * {@link HaulRoad} says, a pod can drive it from the head to the gate, its lamps light ahead of a signed-on player only,
- * the hauler gives each player their share once, and the vein is whole again for a new one.
+ * {@link HaulRoad} says, a pod can drive it from the head to the gate, its lamps light ahead of a signed-on player
+ * only, the hauler gives each player their share once, and the vein is whole again for a new one.
  */
 public class HaulRoadTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
@@ -149,6 +150,7 @@ public class HaulRoadTest {
                 .filter(lamp -> lamp.getX() - head.getX() <= 48)
                 .toList();
         BlockPos far = road.lamps().getLast();
+        darkenOnFinish(helper, level, near);
         MockPlayer walker = MockPlayers.join(helper, "road-walker");
         walker.player().setGameMode(GameType.SURVIVAL);
         boolean[] arrived = {false};
@@ -211,6 +213,7 @@ public class HaulRoadTest {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
         AbsoluteWrites.restoreOnFinish(helper);
+        darkenOnFinish(helper, level, road.lamps());
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
         MockPlayer late = MockPlayers.join(helper, "road-late-joiner");
         late.player().setGameMode(GameType.SURVIVAL);
@@ -229,6 +232,21 @@ public class HaulRoadTest {
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * Puts {@code lamps} out when the test ends. A server tick lights them, outside what {@code restoreOnFinish} follows,
+     * and a later build of the colony must find them as it left them.
+     */
+    private static void darkenOnFinish(GameTestHelper helper, ServerLevel level, List<BlockPos> lamps) {
+        TestCleanups.onFinish(
+                helper,
+                () -> lamps.forEach(lamp -> {
+                    BlockState state = level.getBlockState(lamp);
+                    if (state.is(ColonyBlocks.COMPANY_LAMP)) {
+                        level.setBlockAndUpdate(lamp, state.setValue(TextureProperties.ACTIVE, false));
+                    }
+                }));
     }
 
     private static HaulRoad road(GameTestHelper helper) {

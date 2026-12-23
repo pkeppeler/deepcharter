@@ -89,7 +89,7 @@ def _road_posts() -> list[tuple[int, int]]:
 
 
 # The stops' own posts, which light as the road's do.
-HEAD_POSTS = [(HEAD_X + 12, SOUTH_VERGE)]
+HEAD_POSTS = [(HEAD_X + 4, NORTH_VERGE), (HEAD_X + 12, SOUTH_VERGE)]
 HAULER_POSTS = [(HAULER_X - 11, NORTH_VERGE), (HAULER_X + 11, SOUTH_VERGE)]
 DIG_POSTS = [(DIG_X - 20, SOUTH_VERGE), (DIG_X - 16, Z0 - 2), (DIG_X + 18, Z0 - 2), (DIG_X + 9, Z1 + 3), (DIG_X + 22, SOUTH_VERGE)]
 POSTS = sorted(_road_posts() + HEAD_POSTS + HAULER_POSTS + DIG_POSTS)

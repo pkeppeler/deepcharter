@@ -197,4 +197,5 @@ deepcharter:window_glass
 deepcharter:breaker
 deepcharter:fuse
 deepcharter:fuse_rack
+deepcharter:hauler_locker
 deepcharter:lume_band
