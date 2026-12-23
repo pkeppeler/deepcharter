@@ -24,8 +24,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-spoil-items" (#2274): a pilot with a spoil hopper drills down through bands of stone, andesite,
- * dirt and diorite. Seated, the rack's slag brick is a slot by the hotbar with its count and key; the pod
+ * Evidence scenario "pod-spoil-items" (#2274): a pilot with a spoil hopper drills down through bands of stone,
+ * andesite, dirt and diorite. Seated, the rack's slag brick is a slot by the hotbar with its count and key; the pod
  * screen, opened between drilling legs, shows the mined blocks filling the hopper's slots. Stills of the screen at GUI
  * scales 2 and 4.
  */

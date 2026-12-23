@@ -139,7 +139,8 @@ public final class Wrecks {
 
     /**
      * True when the wreck holds a hold, hopper and rack, strongbox or pack of a version this build cannot read.
-     * Whatever ends a wreck with what it holds (a scrap, a write-off) waits, so another version's data is never destroyed. Never throws.
+     * Whatever ends a wreck with what it holds (a scrap, a write-off) waits, so another version's data is never
+     * destroyed. Never throws.
      */
     public static boolean holdsUnreadable(PodEntity pod) {
         return !pod.cargo().isReadable()
