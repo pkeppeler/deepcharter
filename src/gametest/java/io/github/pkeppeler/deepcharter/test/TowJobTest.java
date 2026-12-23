@@ -49,6 +49,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -155,6 +156,10 @@ public class TowJobTest {
         MockPlayer[] pilot = {null};
         Leg[] leg = {Leg.DOWN};
         float[] tank = {0f, 0f};
+        // The first fall is free until this far under the pad's ground; then the rotor is held until the tug stops.
+        int holdFrom = GROUND - 150;
+        double[] stoppedAt = {Double.NaN};
+        double[] fastest = {0};
         Runnable end = () -> {
             if (pilot[0] != null) {
                 pilot[0].leave();
@@ -205,8 +210,25 @@ public class TowJobTest {
                 boolean landed = tug.onGround() && tug.getY() <= floorY + 0.5;
                 switch (leg[0]) {
                     case DOWN, DROPPED -> {
-                        pilot[0].setInput(tug.getDeltaMovement().y < BRAKE_SPEED ? Inputs.JUMP : Input.EMPTY);
+                        double sink = tug.getDeltaMovement().y;
+                        fastest[0] = Math.min(fastest[0], sink);
+                        boolean held = leg[0] == Leg.DOWN && Double.isNaN(stoppedAt[0]) && tug.getY() <= holdFrom;
+                        if (held && sink >= 0) {
+                            stoppedAt[0] = tug.getY();
+                            LOGGER.info(
+                                    "[tow-job] a fall at {} m/s, held 150 m down, stops {} m over the floor",
+                                    -20 * fastest[0],
+                                    stoppedAt[0] - floorY);
+                        }
+                        boolean falling = leg[0] == Leg.DOWN && Double.isNaN(stoppedAt[0]) && tug.getY() > holdFrom;
+                        boolean brake = !falling && (held || sink < BRAKE_SPEED);
+                        pilot[0].setInput(brake ? Inputs.JUMP : Input.EMPTY);
                         if (landed && wreck.getY() <= floorY + 3.5) {
+                            expect(
+                                    helper,
+                                    leg[0] != Leg.DOWN || stoppedAt[0] > floorY + 1,
+                                    "the held rotor stops the fall before the floor, stopped at y %s",
+                                    stoppedAt[0]);
                             pilot[0].setInput(Input.EMPTY);
                             pilot[0].player().stopRiding();
                             pilot[0].teleportTo(level, tug.position().add(2, 0, 0), 90f, 0f);
@@ -1375,7 +1397,12 @@ public class TowJobTest {
         below.setOnGround(true);
         line(helper, hauler, "take_cable", "landed, seated, no cable");
         below.setStranded(true);
-        noLine(helper, hauler, "a dry tug says so itself");
+        expect(
+                helper,
+                ObjectiveLine.decide(server, hauler.player())
+                        .filter(verdict -> verdict.state() == ObjectiveState.DRIVING_DRY)
+                        .isPresent(),
+                "a dry tug says so, before the job");
         below.setStranded(false);
         hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
         line(helper, hauler, "get_out", "landed with the cable");
@@ -1500,6 +1527,19 @@ public class TowJobTest {
         friend.player().getInventory().clearContent();
         friend.teleportTo(server.overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
         noLine(helper, friend, "the taker while a crewmate has the job's tug");
+        // A tug the crewmate bought once the free one was gone counts too, when it has left the bay.
+        data.put(new TowJobData.Job(
+                idOf(helper, hauler),
+                Optional.of(lying.getUUID()),
+                false,
+                true,
+                Optional.of(site.spot()),
+                false,
+                Optional.empty(),
+                true,
+                Optional.of(friend.player().getUUID())));
+        PodTug.markLaunched(up);
+        noLine(helper, friend, "the taker while a crewmate flies a tug of their own");
         up.discard();
         line(helper, friend, "get_tug", "the job's tug destroyed");
         moved(helper, lying, site.level(), site.wreckPos());

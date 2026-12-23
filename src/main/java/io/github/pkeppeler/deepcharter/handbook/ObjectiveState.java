@@ -11,17 +11,19 @@ public enum ObjectiveState {
     NO_CHARTER,
     /** A rider who does not drive: no line. */
     PASSENGER,
+    DRIVING_DRY,
     /** On the first tow, whose steps {@code TowObjective} names (ADR 0214). */
     TOW_JOB,
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
-    DRIVING_DRY,
     /** Below, with the low-fuel tone sounding and fuel in the pack. */
     DRIVING_LOW_CARRYING,
     /** Below, with the low-fuel tone sounding. */
     DRIVING_LOW,
     /** Below, with a full hold. */
     DRIVING_HOLD_FULL,
+    /** Driving a tug while their Mole, no wreck, is below or away. */
+    TUG_TO_MOLE,
     DRIVING_NEVER_FLOWN,
     DRIVING_NEVER_DRILLED,
     /** In town with a damaged hull: sell what is aboard, then repair, before anything else is bought. */

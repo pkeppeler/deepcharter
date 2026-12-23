@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -41,9 +42,7 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
     public static Optional<TowObjective> of(MinecraftServer server, ServerPlayer player) {
         Optional<TowJobData> data = TowJobData.readable(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        // A dry pod says so, before anything of the job.
-        boolean dry = player.getVehicle() instanceof PodEntity pod && pod.stranded();
-        if (data.isEmpty() || charter.isEmpty() || dry) {
+        if (data.isEmpty() || charter.isEmpty()) {
             return Optional.empty();
         }
         Optional<TowObjective> fuse =
@@ -129,10 +128,14 @@ public record TowObjective(Component text, Optional<GlobalPos> where) {
         if (record.isPresent()) {
             return ownTug.flatMap(tug -> onFootWithTug(site, dropped, atWreck, tug));
         }
-        // Somebody else flies the job's tug.
+        // Somebody else has the job's tug, or flies one of their own that may be bound for the wreck.
         boolean tugOut = job.freeTug()
-                .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
-                .isPresent();
+                        .filter(tug -> hangar.filter(data -> data.isTugOut(tug)).isPresent())
+                        .isPresent()
+                || charter.roster().stream()
+                        .map(member -> hangar.flatMap(data -> data.tugOf(member))
+                                .flatMap(tug -> Hangar.podOf(server, tug.pod())))
+                        .anyMatch(tug -> tug.filter(PodTug::launched).isPresent());
         return !tugOut && job.taker().filter(player.getUUID()::equals).isPresent()
                 ? line(hangarPlace(server), "get_tug")
                 : Optional.empty();

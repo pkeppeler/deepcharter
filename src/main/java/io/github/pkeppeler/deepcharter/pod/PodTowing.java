@@ -488,6 +488,11 @@ public final class PodTowing {
         return tuning.reachFor(Widest.CHASSIS);
     }
 
+    /** Blocks between two pods within which {@link #refusal} lets them be hooked. */
+    public static double reach() {
+        return reach(TowTuning.DEFAULT);
+    }
+
     /** Whole blocks within which two pods can be hooked, as the refusal says it and the handbook teaches it. */
     public static int reachBlocks() {
         return (int) Math.floor(reach(TowTuning.DEFAULT));

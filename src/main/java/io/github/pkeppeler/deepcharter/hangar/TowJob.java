@@ -612,7 +612,7 @@ public final class TowJob {
             data.put(job.withFuseHanded());
             return;
         }
-        if (!FuseFinds.collect(player, Building.PAY_OFFICE)) {
+        if (!FuseFinds.handOver(player, Building.PAY_OFFICE)) {
             // Said once, not at every look while they stand in the hangar with a full pack.
             if (NO_ROOM.add(player.getUUID())) {
                 player.sendOverlayMessage(Component.translatable("message.deepcharter.fuse.no_room"));

@@ -176,16 +176,16 @@ public final class FuseFinds extends SavedData {
     }
 
     /**
-     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack and records that it has turned up.
-     * False, changing nothing, when the pack has no room.
+     * Puts {@code building}'s fuse, which {@link #isDue}, into {@code finder}'s pack with the sound of a find, and
+     * records that it has turned up. The caller says what was found. False, changing nothing, when the pack has no room.
      */
-    // const-param: #2206's fuse box calls it for the Brickworks, and each later building's fuse has its own finder
-    public static boolean collect(ServerPlayer finder, Building building) {
+    // const-param: each later building whose fuse is handed to a player has its own caller
+    public static boolean handOver(ServerPlayer finder, Building building) {
         if (!finder.getInventory().add(new ItemStack(building.fuse()))) {
             return false;
         }
         get(finder.level().getServer()).turnUp(building);
-        announce(finder, building);
+        chime(finder);
         return true;
     }
 
@@ -202,7 +202,7 @@ public final class FuseFinds extends SavedData {
         announce(finder, building);
     }
 
-    private static void announce(ServerPlayer finder, Building building) {
+    private static void chime(ServerPlayer finder) {
         finder.level()
                 .playSound(
                         null,
@@ -213,6 +213,10 @@ public final class FuseFinds extends SavedData {
                         SoundSource.PLAYERS,
                         1.0F,
                         1.0F);
+    }
+
+    private static void announce(ServerPlayer finder, Building building) {
+        chime(finder);
         finder.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
     }
 }
