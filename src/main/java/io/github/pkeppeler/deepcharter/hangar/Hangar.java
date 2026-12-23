@@ -105,6 +105,18 @@ public final class Hangar {
                 (server, charter) -> charter.director().ifPresent(director -> followOwner(server, director)));
         CharterEvents.JOINED.register((server, charter, player) -> followOwner(server, player));
         CharterEvents.REVIVED.register((server, charter, director) -> followOwner(server, director));
+        PodEvents.HELD_BY.register((pod, player) -> pod.level() instanceof ServerLevel level
+                && HangarData.readable(level.getServer())
+                        .flatMap(data -> data.slotOf(player))
+                        .map(slot -> slot.pod().equals(pod.getUUID()))
+                        .orElse(false));
+        CharterEvents.REMOVAL_TOLD.register((server, player, charter) -> HangarData.readable(server)
+                .flatMap(data -> data.slotOf(player.getUUID()))
+                // A wreck cannot be driven, so it gets its own line.
+                .ifPresent(slot -> player.sendSystemMessage(
+                        slot.wrecked()
+                                ? Component.translatable("deepcharter.hangar.mole_follows_wrecked")
+                                : Component.translatable("deepcharter.hangar.mole_follows", charter.name()))));
         PodEvents.WRITTEN_OFF.register(pod -> pod.level() instanceof ServerLevel level
                 && HangarData.readable(level.getServer())
                         .map(data -> data.isCondemned(pod.getUUID()))
@@ -172,6 +184,13 @@ public final class Hangar {
                 .get(player)
                 .map(NameAndId::name)
                 .orElse("?");
+    }
+
+    /** Whether {@code player} holds a Mole, wreck or not; false while the records cannot be read. */
+    public static boolean holdsMole(MinecraftServer server, UUID player) {
+        return HangarData.readable(server)
+                .map(data -> data.slotOf(player).isPresent())
+                .orElse(false);
     }
 
     /**

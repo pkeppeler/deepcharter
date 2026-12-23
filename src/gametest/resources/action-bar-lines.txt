@@ -107,7 +107,6 @@ message.deepcharter.tether.not_clipped
 message.deepcharter.tether.reeled_in
 message.deepcharter.tether.snagged
 message.deepcharter.tether.refused.*
-message.deepcharter.tether.unclipped.not_allowed
 message.deepcharter.tether.unclipped.pod_gone
 message.deepcharter.tether.unclipped.pod_lost
 message.deepcharter.tether.unclipped.snagged
@@ -151,6 +150,7 @@ message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
 message.deepcharter.repair.not_piloting
+message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
 message.deepcharter.repair.scrape_left
 message.deepcharter.repair.scrape_pod_left
