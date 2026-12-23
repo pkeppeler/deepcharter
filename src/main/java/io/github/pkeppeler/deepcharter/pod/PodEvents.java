@@ -26,7 +26,7 @@ import net.minecraft.world.entity.Entity;
  *   <li>{@link #AFTER_TICK}: lights (#75), towing (#76); reads of the pod's state, such as the handbook's, use {@link #OBSERVE}</li>
  *   <li>{@link #REGISTERED}: the hangar's list of a charter's pods (#380)</li>
  *   <li>{@link #BORED}: the ramp-up's first dig (#2199), Hal's line at it (#2203)</li>
- *   <li>{@link #HARD_LANDED}: Hal's line at it (#2203)</li>
+ *   <li>{@link #ORE_KEPT}, {@link #HARD_LANDED}: Hal's lines at them (#2203)</li>
  * </ul>
  *
  * <p>Pod stats (#60) and components (#65) are not events of this class: {@code PodStats.of(pod)} is the seam for
@@ -140,6 +140,13 @@ public final class PodEvents {
                 }
             });
 
+    /** The pod's own drilling has just put ore in its hold. Server only, after {@link #BORED} of the same slab. */
+    public static final Event<OreKept> ORE_KEPT = EventFactory.createArrayBacked(OreKept.class, listeners -> pod -> {
+        for (OreKept listener : listeners) {
+            listener.onOreKept(pod);
+        }
+    });
+
     private PodEvents() {}
 
     /** True when no listener forbids {@code passenger} from boarding. */
@@ -192,6 +199,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface IgnoresBlockCollision {
         boolean ignoresBlockCollision(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface OreKept {
+        void onOreKept(PodEntity pod);
     }
 
     @FunctionalInterface

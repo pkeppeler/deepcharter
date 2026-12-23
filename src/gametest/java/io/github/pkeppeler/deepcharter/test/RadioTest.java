@@ -3,9 +3,14 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.handbook.Directives;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.rampup.RampUpData;
+import io.github.pkeppeler.deepcharter.rampup.RampUpMark;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -13,35 +18,75 @@ import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.transmission.Radio;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.RadioState;
-import java.util.Optional;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 
 /** Server GameTests of Hal on the pod radio (#2203): who hears which line, and that none comes twice or late. */
 public class RadioTest {
+    /** Whatever pod they drive, and each line once; a passenger hears nothing. */
     @GameTest
-    public void halIsOnTheFirstPodAndNoOther(GameTestHelper helper) {
-        MockPlayer mock = survivor(helper, "RadioFirst");
-        PodEntity first = helper.spawn(PodRegistry.POD, 2, 1, 2);
-        PodEntity second = helper.spawn(PodRegistry.POD, 5, 1, 2);
-        board(helper, mock, first);
+    public void halTalksToTheDriverInAnyPod(GameTestHelper helper) {
+        MockPlayer pilot = survivor(helper, "RadioPilot");
+        MockPlayer passenger = survivor(helper, "RadioRider");
+        PodEntity first = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+        PodEntity second = helper.spawn(PodRegistry.POD, 6, 1, 2);
+        board(helper, pilot, first);
+        board(helper, passenger, first);
         TestTicks.each(helper, () -> {
             if (first.tickCount == 3) {
-                expect(helper, mock, first, Set.of(RadioLine.BOARD));
-                mock.player().stopRiding();
-                board(helper, mock, second);
+                expect(helper, pilot, Set.of(RadioLine.BOARD));
+                expect(helper, passenger, Set.of());
+                PodEvents.BORED.invoker().onBored(first);
+                expect(helper, passenger, Set.of());
+                passenger.leave();
+                pilot.player().stopRiding();
+                board(helper, pilot, second);
             } else if (first.tickCount == 6) {
-                PodEvents.BORED.invoker().onBored(second);
-                PodEvents.HARD_LANDED.invoker().onHardLanded(second);
-                expect(helper, mock, first, Set.of(RadioLine.BOARD));
-                done(helper, mock, first, second);
+                expect(helper, pilot, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
+                PodEvents.ORE_KEPT.invoker().onOreKept(second);
+                expect(helper, pilot, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL, RadioLine.FIRST_ORE));
+                done(helper, pilot, first, second);
             }
         });
     }
 
-    /** A moment met passes over the earlier ones, so their lines are never said after it. */
+    /** A real landing, through the pod's own fall: it counts after the first dig, and not when it wrecks the pod. */
+    @GameTest
+    public void aRealHardLandingEarnsItsLineOnce(GameTestHelper helper) {
+        MockPlayer mock = survivor(helper, "RadioLander");
+        MockPlayer wrecker = survivor(helper, "RadioWrecker");
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        PodEntity doomed = helper.spawn(PodRegistry.POD, 6, 1, 2);
+        board(helper, mock, pod);
+        board(helper, wrecker, doomed);
+        TestTicks.each(helper, () -> {
+            if (pod.tickCount != 3) {
+                return;
+            }
+            PodEvents.BORED.invoker().onBored(pod);
+            PodEvents.BORED.invoker().onBored(doomed);
+            land(pod);
+            doomed.damageHull(doomed.hull() - 1f);
+            land(doomed);
+            expect(helper, mock, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL, RadioLine.HARD_LANDING));
+            expect(helper, wrecker, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
+            wrecker.leave();
+            done(helper, mock, pod, doomed);
+        });
+    }
+
+    /** A moment met passes over the earlier ones; before the first dig a hard landing is not one of Hal's. */
     @GameTest
     public void aLaterMomentPassesTheEarlierOnes(GameTestHelper helper) {
         MockPlayer mock = survivor(helper, "RadioDriller");
@@ -51,19 +96,52 @@ public class RadioTest {
             if (pod.tickCount != 3) {
                 return;
             }
-            // Before the first dig a hard landing is not Hal's moment: it would add to what a new player reads.
             PodEvents.HARD_LANDED.invoker().onHardLanded(pod);
-            expect(helper, mock, pod, Set.of(RadioLine.BOARD));
+            expect(helper, mock, Set.of(RadioLine.BOARD));
             PodEvents.BORED.invoker().onBored(pod);
-            expect(helper, mock, pod, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
-            PodEvents.HARD_LANDED.invoker().onHardLanded(pod);
-            expect(
-                    helper,
-                    mock,
-                    pod,
-                    Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL, RadioLine.HARD_LANDING));
+            expect(helper, mock, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
             done(helper, mock, pod);
         });
+    }
+
+    /** A player who dug before Hal had a voice is no new hand: only the lights are left for them. */
+    @GameTest
+    public void aVeteranHasOnlyTheLightsLeft(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer timed = survivor(helper, "RadioTimed");
+        MockPlayer older = survivor(helper, "RadioOlder");
+        ramp(server, timed, true, Map.of(RampUpMark.DIG, 0L));
+        // From before the ramp-up timed anything: the charter's handbook says they have dug.
+        if (Charters.found(server, older.player().getUUID(), "Radio Veterans").isPresent()) {
+            throw failure(helper, "founding the charter should succeed");
+        }
+        Directives.fire(older.player(), HandbookTriggers.DRILL_DOWN);
+        ramp(server, older, false, Map.of());
+        PodEntity first = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        PodEntity second = helper.spawn(PodRegistry.POD, 6, 1, 2);
+        board(helper, timed, first);
+        board(helper, older, second);
+        TestTicks.each(helper, () -> {
+            if (first.tickCount != 3) {
+                return;
+            }
+            Set<RadioLine> spent = EnumSet.complementOf(EnumSet.of(RadioLine.LIGHTS_ON));
+            expect(helper, timed, spent);
+            expect(helper, older, spent);
+            older.leave();
+            done(helper, timed, first, second);
+        });
+    }
+
+    private static void ramp(MinecraftServer server, MockPlayer mock, boolean measured, Map<RampUpMark, Long> marks) {
+        RampUpData.get(server)
+                .put(new RampUpData.Entry(
+                        mock.player().getUUID(), mock.player().getScoreboardName(), measured, 0L, marks));
+    }
+
+    private static void land(PodEntity pod) {
+        pod.setDeltaMovement(0, -1.5, 0);
+        pod.causeFallDamage(10, 1f, pod.damageSources().fall());
     }
 
     /** A crew in one place: each has a Hal of their own, at their own moment. */
@@ -79,17 +157,17 @@ public class RadioTest {
                 PodEvents.BORED.invoker().onBored(first);
                 board(helper, late, second);
             } else if (first.tickCount == 6) {
-                expect(helper, early, first, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
-                expect(helper, late, second, Set.of(RadioLine.BOARD));
+                expect(helper, early, Set.of(RadioLine.BOARD, RadioLine.DRIVE, RadioLine.DRILL));
+                expect(helper, late, Set.of(RadioLine.BOARD));
                 late.leave();
                 done(helper, early, first, second);
             }
         });
     }
 
-    /** The lights are the one moment heard on foot, and only beside the first pod. */
+    /** The lights are heard on foot too, beside the pod last driven and nowhere else. */
     @GameTest
-    public void theLightsAreHeardBesideTheFirstPodOnly(GameTestHelper helper) {
+    public void theLightsAreHeardBesideTheLastDrivenPodOnly(GameTestHelper helper) {
         MockPlayer beside = survivor(helper, "RadioBeside");
         MockPlayer away = survivor(helper, "RadioAway");
         PodEntity first = helper.spawn(PodRegistry.POD, 2, 1, 2);
@@ -105,32 +183,79 @@ public class RadioTest {
             away.teleportTo(helper.getLevel(), away.player().position().add(0, 100, 0), 0f, 0f);
             Radio.lightsOn(beside.player());
             Radio.lightsOn(away.player());
-            expect(helper, beside, first, Set.of(RadioLine.BOARD, RadioLine.LIGHTS_ON));
-            expect(helper, away, second, Set.of(RadioLine.BOARD));
+            expect(helper, beside, Set.of(RadioLine.BOARD, RadioLine.LIGHTS_ON));
+            expect(helper, away, Set.of(RadioLine.BOARD));
             away.leave();
             done(helper, beside, first, second);
         });
     }
 
+    /** Creative and spectator play neither hears nor spends a line. */
     @GameTest
-    public void aSpectatorMeetsNobody(GameTestHelper helper) {
+    public void creativeAndSpectatorPlaySpendsNothing(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "RadioGhost");
-        mock.player().setGameMode(GameType.SPECTATOR);
+        mock.player().setGameMode(GameType.CREATIVE);
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
         board(helper, mock, pod);
         TestTicks.each(helper, () -> {
-            if (pod.tickCount != 3) {
-                return;
+            if (pod.tickCount == 3) {
+                expectNothing(helper, mock);
+                mock.player().setGameMode(GameType.SPECTATOR);
+                mock.player().startRiding(pod);
+                PodEvents.BORED.invoker().onBored(pod);
+            } else if (pod.tickCount == 6) {
+                expectNothing(helper, mock);
+                mock.player().setGameMode(GameType.SURVIVAL);
+                mock.player().startRiding(pod);
+            } else if (pod.tickCount == 9) {
+                expect(helper, mock, Set.of(RadioLine.BOARD));
+                done(helper, mock, pod);
             }
-            RadioState state = state(helper, mock);
-            if (!state.equals(RadioState.NONE)) {
-                throw failure(helper, "a spectator should have nothing from Hal, got %s", state);
-            }
-            done(helper, mock, pod);
         });
     }
 
-    /** A state of a newer build: the player hears nothing, nothing throws, and it is kept. */
+    private static void expectNothing(GameTestHelper helper, MockPlayer mock) {
+        if (mock.player().hasAttached(Radio.STATE)) {
+            throw failure(
+                    helper, "nothing should be spent, got %s", mock.player().getAttached(Radio.STATE));
+        }
+    }
+
+    /** What is over is saved, and a death does not give a line back. */
+    @GameTest
+    public void theStateIsSavedAndKeptOnDeath(GameTestHelper helper) {
+        RadioState said = RadioState.NONE.said(RadioLine.DRILL);
+        Tag saved = RadioState.CODEC
+                .encodeStart(NbtOps.INSTANCE, Versioned.of(said))
+                .getOrThrow();
+        Versioned<RadioState> read =
+                RadioState.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        if (!read.equals(Versioned.of(said))) {
+            throw failure(helper, "%s was read back as %s", said, read);
+        }
+        MockPlayer mock = survivor(helper, "RadioDead");
+        mock.player().setAttached(Radio.STATE, Versioned.of(said));
+        helper.getLevel().getServer().getPlayerList().respawn(mock.player(), false, Entity.RemovalReason.KILLED);
+        TestTicks.each(helper, () -> {
+            expect(helper, mock, said.over());
+            mock.leave();
+            helper.succeed();
+        });
+    }
+
+    /** A line no build has, off the wire, throws: it never becomes another line. */
+    @GameTest
+    public void anUnknownLineOnTheWireThrows(GameTestHelper helper) {
+        ByteBuf buffer = Unpooled.buffer();
+        ByteBufCodecs.VAR_INT.encode(buffer, RadioLine.values().length);
+        try {
+            RadioLine read = RadioLine.STREAM_CODEC.decode(buffer);
+            throw failure(helper, "an unknown line was read as %s", read);
+        } catch (ArrayIndexOutOfBoundsException expected) {
+            helper.succeed();
+        }
+    }
+
     @GameTest
     public void anUnreadableStateIsLeftAlone(GameTestHelper helper) {
         MockPlayer mock = survivor(helper, "RadioNewer");
@@ -172,8 +297,8 @@ public class RadioTest {
                 .orElseThrow(() -> failure(helper, "the radio state is unreadable"));
     }
 
-    private static void expect(GameTestHelper helper, MockPlayer mock, PodEntity first, Set<RadioLine> over) {
-        RadioState expected = new RadioState(Optional.of(first.getUUID()), over);
+    private static void expect(GameTestHelper helper, MockPlayer mock, Set<RadioLine> over) {
+        RadioState expected = new RadioState(over);
         RadioState state = state(helper, mock);
         if (!state.equals(expected)) {
             throw failure(helper, "%s: expected %s, got %s", mock.player().getScoreboardName(), expected, state);

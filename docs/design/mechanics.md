@@ -4127,9 +4127,9 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 The problem: a new player read a book to start, and nobody in it was a person, so finding Hal's pod in layer 4 meant nothing.
 
-- **One voice, one player.** Hal is on the radio of the first pod a player boards. Each player has their own: a crew of five in one place hears five copies, each at its own moment, and hears only its own.
+- **One voice, one player.** Hal talks to the player who is driving, in whatever pod, each line once. No passengers: a two-seater, a new Mole after a wreck or a Prospector needs no rule of its own. A crew of five in one place hears five copies, each at its own moment, and hears only its own.
 - **Moments, not places:** boarding, driving, drilling, the first ore, the way out of a bore, the dark town, the lights, a first hard landing. Only the dark town is tied to a place.
-- **Voice, never instruction.** The climb out and the hard landing wait for the first dig. What can play before it stays under 60 words: boarding and drive, then the drill, or the dark town and the lights for a pilot who puts the fuse in first.
-- **Never late.** At most two lines wait for the screen, behind any transmission, and each is dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
-- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, climb, the quiet before the dark town) and `theme/transmission.json` (size, place, hold and wait).
-- **Open:** whether a late joiner who only rides along should hear him before they pilot or ride a Mole of their own.
+- **Voice, never instruction.** The climb out and the hard landing wait for the first dig. What can play before it stays short: boarding, drive and drill, or boarding, drive, the dark town and the lights for a pilot who puts the fuse in first.
+- **Veterans are not new hands.** A player who had already dug has only the lights left.
+- **What waits.** Up to the first ore a line waits for the screen, and only a later moment drops it (the hello never). A later line is dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
+- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth, the quiet before the dark town) and `theme/transmission.json` (size, place, hold and wait).

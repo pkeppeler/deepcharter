@@ -88,12 +88,12 @@ class LangTextTest(unittest.TestCase):
     def test_the_slice_transmissions_are_the_canon_text(self) -> None:
         self.assertEqual(canon_mismatches(ROOT), [])
 
-    def test_hal_says_at_most_60_words_before_the_first_dig(self) -> None:
+    def test_hal_says_few_words_before_the_first_dig(self) -> None:
         lang = json.loads((ROOT / TRANSMISSION_LANG).read_text(encoding="utf-8"))
         # Dig first: hello, drive, drill. Fuse first: hello, drive, the dark town, the lights.
-        for path in (["board", "drive", "drill"], ["board", "drive", "dark_town", "lights_on"]):
+        for limit, path in ((51, ["board", "drive", "drill"]), (56, ["board", "drive", "dark_town", "lights_on"])):
             words = sum(len(lang[f"deepcharter.transmission.radio.{line}"].split()) for line in path)
-            self.assertLessEqual(words, 60, path)
+            self.assertLessEqual(words, limit, path)
 
     def test_a_placeholder_in_any_fragment_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

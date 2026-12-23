@@ -9,9 +9,12 @@ import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.transmission.Radio;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
@@ -30,10 +33,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest of Hal's radio lines in the overlay (#2203): a transmission goes first, at most two lines wait and in
- * their order, and a line that could not be shown in time is dropped rather than played late.
+ * Client GameTest of Hal's radio lines (#2203): what waits for the screen and what is dropped, his cue, and the lines a
+ * real pod sets off.
  */
 public class RadioClientTest implements FabricClientGameTest {
     @Override
@@ -43,20 +47,22 @@ public class RadioClientTest implements FabricClientGameTest {
                 TestSingleplayerContext _ = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
-            aTransmissionGoesFirstAndTwoLinesWaitBehindIt(context);
-            aLineThatWaitsTooLongIsDropped(context);
+            aFastStartShowsTheHelloAndNoLateLine(context);
+            aLateLineIsDroppedAndTheHelloIsNot(context);
+            halSoundsForHisTransmissions(context);
         }
-        theDarkTownAndTheLightsAreForAPodBoardedBeforeTheFuse(context);
+        try (var _ = QuietTransmissions.shown()) {
+            aRealPodSetsOffEachLine(context);
+        }
     }
 
-    private static void aTransmissionGoesFirstAndTwoLinesWaitBehindIt(ClientGameTestContext context) {
+    /** Board, drive and drill at once under a transmission: the hello shows, and the drive line, overtaken, never. */
+    private static void aFastStartShowsTheHelloAndNoLateLine(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
+            TransmissionOverlay.enqueue(transmission("t06"));
             TransmissionOverlay.radio(RadioLine.BOARD);
-            TransmissionOverlay.enqueue(new TransmissionPayload(
-                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t06"), "Radio Crew", "Radio Director"));
             TransmissionOverlay.radio(RadioLine.DRIVE);
-            // One too many: it is dropped, and the hello is not pushed out.
             TransmissionOverlay.radio(RadioLine.DRILL);
         });
         ClientWait.until(
@@ -66,31 +72,57 @@ public class RadioClientTest implements FabricClientGameTest {
         context.runOnClient(client -> TransmissionOverlay.dismiss());
         awaitLine(context, RadioLine.BOARD);
         context.runOnClient(client -> TransmissionOverlay.dismiss());
-        awaitLine(context, RadioLine.DRIVE);
+        awaitLine(context, RadioLine.DRILL);
         context.runOnClient(client -> TransmissionOverlay.dismiss());
         context.waitTicks(5); // tick-wait: nothing may follow
         require(
                 !context.computeOnClient(client -> TransmissionOverlay.active()),
-                "a third line should have been dropped");
+                "the drive line's moment was over once the drill line arrived");
     }
 
-    private static void aLineThatWaitsTooLongIsDropped(ClientGameTestContext context) {
+    private static void aLateLineIsDroppedAndTheHelloIsNot(ClientGameTestContext context) {
         int wait = context.computeOnClient(client -> TransmissionLook.current().radioWaitTicks());
         context.setScreen(() -> new ChatScreen("", false));
-        context.runOnClient(client -> TransmissionOverlay.radio(RadioLine.FLY));
+        context.runOnClient(client -> {
+            TransmissionOverlay.radio(RadioLine.BOARD);
+            TransmissionOverlay.radio(RadioLine.FLY);
+        });
         context.waitTicks(wait + 5); // tick-wait: the line's time behind an open screen is a fixed number of ticks
         context.setScreen(() -> null);
+        awaitLine(context, RadioLine.BOARD);
+        context.runOnClient(client -> TransmissionOverlay.dismiss());
         context.waitTicks(5); // tick-wait: it would start on the next tick
         require(
                 !context.computeOnClient(client -> TransmissionOverlay.active()),
-                "a line behind a screen for too long should not be played late");
+                "a late line behind a screen for too long should not be played late");
+    }
+
+    /** T08, T13 and T16 are Hal's: each comes with his radio's cue. */
+    private static void halSoundsForHisTransmissions(ClientGameTestContext context) {
+        for (String name : new String[] {"t08", "t13", "t16"}) {
+            try (HeardSounds heard = HeardSounds.listen(context, HeardSounds.ofMod("radio."))) {
+                context.runOnClient(client -> TransmissionOverlay.enqueue(transmission(name)));
+                ClientWait.until(
+                        context,
+                        name + " on screen",
+                        client -> TransmissionOverlay.transmission().isPresent());
+                require(heard.started().size() == 1, name + " should play Hal's cue, heard " + heard.started());
+                context.runOnClient(client -> TransmissionOverlay.dismiss());
+            }
+        }
+    }
+
+    private static TransmissionPayload transmission(String name) {
+        return new TransmissionPayload(
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Radio Crew", "Radio Director");
     }
 
     /**
-     * In one world: a player who boards the Mole in the dark town hears it remarked on and hears the lights come on,
-     * before any dig. One whose first pod comes after the lights hears neither, however far they drive.
+     * In one world, with the Mole: boarding it in the dark town sends the hello to the screen, driving earns the drive
+     * line and the town, the fuse the lights with no dig. Drilling ore earns its lines, and only a climb out of a deep
+     * bore the climb's. A player new to Hal in the lit town hears nothing of the town.
      */
-    private static void theDarkTownAndTheLightsAreForAPodBoardedBeforeTheFuse(ClientGameTestContext context) {
+    private static void aRealPodSetsOffEachLine(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
@@ -120,9 +152,11 @@ public class RadioClientTest implements FabricClientGameTest {
             ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity pod = mole(server).orElseThrow();
+                // arrived-ok: the pod moves within chunks the player at the dig yard already holds
                 pod.teleportTo(yard.getX(), yard.getY(), yard.getZ());
                 board(server, pod);
             });
+            awaitLine(context, RadioLine.BOARD);
 
             drive(context, singleplayer, "the dark town remarked on", RadioLine.DARK_TOWN);
             singleplayer.getServer().runOnServer(server -> {
@@ -141,11 +175,15 @@ public class RadioClientTest implements FabricClientGameTest {
                             .computeOnServer(server -> over(server).contains(RadioLine.DRILL)),
                     "both lines should come with no dig made");
 
+            digsOreAndClimbsOut(context, singleplayer, yard);
+
             // The same player as one who has not met Hal yet, in the town that is now lit.
             singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = mole(server).orElseThrow();
                 player(server).stopRiding();
+                pod.teleportTo(yard.getX() + 8, yard.getY(), yard.getZ() + 8);
                 player(server).setAttached(Radio.STATE, Versioned.of(RadioState.NONE));
-                board(server, mole(server).orElseThrow());
+                board(server, pod);
             });
             context.waitTicks(RadioTuning.DEFAULT.quietTicks()); // tick-wait: past the quiet the dark town waits for
             drive(context, singleplayer, "the drive line in the lit town", RadioLine.DRIVE);
@@ -155,6 +193,61 @@ public class RadioClientTest implements FabricClientGameTest {
                     heard.equals(Set.of(RadioLine.BOARD, RadioLine.DRIVE)),
                     "a first pod after the lights should hear neither town line, got " + heard);
         }
+    }
+
+    private static void digsOreAndClimbsOut(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos yard) {
+        BlockPos bore = yard.offset(12, 0, -6);
+        singleplayer.getServer().runOnServer(server -> {
+            BlockPos.betweenClosed(bore.offset(-2, -2, -2), bore.offset(2, -1, 2))
+                    .forEach(pos -> server.overworld()
+                            .setBlockAndUpdate(
+                                    pos, OreRegistry.block(OreType.IRONIUM).defaultBlockState()));
+            // arrived-ok: the pod moves within chunks the player at the dig yard already holds
+            mole(server).orElseThrow().teleportTo(bore.getX(), bore.getY(), bore.getZ());
+        });
+        context.getInput().holdKey(options -> options.keySprint);
+        await(context, singleplayer, "ore in the hold", server -> over(server).contains(RadioLine.FIRST_ORE));
+        context.getInput().releaseKey(options -> options.keySprint);
+
+        // arrived-ok: the pod moves within chunks the player at the dig yard already holds
+        // A hop on flat ground rises well past the climb, from no depth: it is no way out.
+        singleplayer
+                .getServer()
+                .runOnServer(server -> mole(server).orElseThrow().teleportTo(yard.getX(), yard.getY(), yard.getZ()));
+        context.waitTicks(20); // tick-wait: the pod settles
+        climb(context, singleplayer, yard.getY() + RadioTuning.DEFAULT.climbBlocks() + 2);
+        require(
+                !singleplayer.getServer().computeOnServer(server -> over(server).contains(RadioLine.FLY)),
+                "a hop on flat ground should not count as the way out");
+
+        BlockPos floor = bore.below(20);
+        singleplayer.getServer().runOnServer(server -> {
+            BlockPos.betweenClosed(floor.offset(-1, 0, -1), bore.offset(1, -1, 1))
+                    .forEach(pos -> server.overworld().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+            // arrived-ok: the pod moves within chunks the player at the dig yard already holds
+            mole(server).orElseThrow().teleportTo(floor.getX(), floor.getY(), floor.getZ());
+        });
+        context.waitTicks(20); // tick-wait: the pod settles
+        context.getInput().holdKey(options -> options.keyJump);
+        await(context, singleplayer, "the climb out", server -> over(server).contains(RadioLine.FLY));
+        context.getInput().releaseKey(options -> options.keyJump);
+        require(
+                singleplayer
+                        .getServer()
+                        .computeOnServer(server ->
+                                mole(server).orElseThrow().getY() >= floor.getY() + RadioTuning.DEFAULT.climbBlocks()),
+                "the climb line should wait for a climb");
+    }
+
+    private static void climb(ClientGameTestContext context, TestSingleplayerContext singleplayer, double to) {
+        context.getInput().holdKey(options -> options.keyJump);
+        await(
+                context,
+                singleplayer,
+                "the pod up in the air",
+                server -> mole(server).orElseThrow().getY() >= to);
+        context.getInput().releaseKey(options -> options.keyJump);
     }
 
     /** Holds forward until Hal has {@code line} over. */

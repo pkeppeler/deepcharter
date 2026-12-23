@@ -5,32 +5,40 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.rampup.RampUpData;
+import io.github.pkeppeler.deepcharter.rampup.RampUpMark;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Hal on the pod radio (#2203). Each player has their own Hal: he is on the radio of the first pod they board, and he
- * speaks while they ride it, one line at each new thing. A line is sent at the moment or never; the client drops one it
- * cannot show in time. Nothing here is per charter, nothing is logged in the comms log, and no line pays anything.
+ * Hal on the pod radio (#2203). He talks to the player who is driving, in whatever pod, one line at each new thing,
+ * each once for each player. A passenger hears nothing. A line is sent at the moment or never. Nothing here is per
+ * charter, nothing is logged in the comms log, and no line pays anything.
  *
  * <p>Every callback is on a gameplay path, so none of them throws: a player whose state is of another version hears
  * nothing (logged once).
@@ -51,38 +59,42 @@ public final class Radio {
     /** The game time of each player's last line, not saved: after a restart he has been quiet. */
     private static final Map<UUID, Long> SAID = new HashMap<>();
 
+    /** The pod each player last drove, not saved: what they stand beside when the lights come on. */
+    private static final Map<UUID, UUID> LAST_DRIVEN = new HashMap<>();
+
     private Radio() {}
 
     static void register() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, Radio::onPodTick);
-        PodEvents.BORED.register(pod -> riding(pod, RadioLine.DRILL));
+        PodEvents.BORED.register(pod -> toDriver(pod, RadioLine.DRILL));
+        PodEvents.ORE_KEPT.register(pod -> toDriver(pod, RadioLine.FIRST_ORE));
         PodEvents.HARD_LANDED.register(pod -> {
             // A wreck has nothing to laugh off.
             if (pod.hull() > 0f) {
-                riding(pod, RadioLine.HARD_LANDING);
+                toDriver(pod, RadioLine.HARD_LANDING);
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(Radio::pollLights);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             wasLit = null;
             SAID.clear();
+            LAST_DRIVEN.clear();
         });
     }
 
-    /** Says {@code line} to everyone riding {@code pod} whose first pod it is. */
-    private static void riding(PodEntity pod, RadioLine line) {
-        for (Entity passenger : pod.getPassengers()) {
-            if (passenger instanceof ServerPlayer player) {
-                state(player)
-                        .filter(found -> found.pod().equals(Optional.of(pod.getUUID())))
-                        .filter(found -> line == RadioLine.DRILL || dug(found))
-                        .ifPresent(found -> say(player, found, line));
-            }
+    /** Says {@code line} to the player driving {@code pod}. The climb out and the hard landing wait for a first dig. */
+    private static void toDriver(PodEntity pod, RadioLine line) {
+        if (pod.getControllingPassenger() instanceof ServerPlayer player) {
+            state(player)
+                    .filter(found -> line != RadioLine.HARD_LANDING || dug(found))
+                    .ifPresent(found -> say(player, found, line));
         }
     }
 
     private static void onPodTick(PodEntity pod) {
-        if (pod.getPassengers().isEmpty() || Wrecks.isWreck(pod)) {
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer player) || Wrecks.isWreck(pod)) {
+            // The next driver's climb is their own.
+            LOWEST.remove(pod);
             return;
         }
         if (pod.onGround()) {
@@ -90,58 +102,63 @@ public final class Radio {
         } else {
             LOWEST.merge(pod, pod.getY(), Math::min);
         }
-        for (Entity passenger : pod.getPassengers()) {
-            if (passenger instanceof ServerPlayer player) {
-                aboard(pod, player);
-            }
-        }
+        drive(pod, player);
     }
 
     /** At most one line a tick, the earliest moment first. */
-    private static void aboard(PodEntity pod, ServerPlayer player) {
+    private static void drive(PodEntity pod, ServerPlayer player) {
         Optional<RadioState> read = state(player);
         if (read.isEmpty()) {
             return;
         }
+        LAST_DRIVEN.put(player.getUUID(), pod.getUUID());
         RadioState state = read.get();
-        if (state.pod().isEmpty()) {
-            say(player, state.on(pod.getUUID()), RadioLine.BOARD);
-            return;
-        }
-        if (!state.pod().get().equals(pod.getUUID())) {
+        if (state.over().size() == RadioLine.values().length) {
             return;
         }
         Vec3 motion = pod.getDeltaMovement();
-        if (!state.over().contains(RadioLine.DRIVE)
+        if (!state.over().contains(RadioLine.BOARD)) {
+            say(player, state, RadioLine.BOARD);
+        } else if (!state.over().contains(RadioLine.DRIVE)
                 && !pod.flying()
                 && motion.horizontalDistance() > RadioTuning.DEFAULT.drivingSpeed()) {
             say(player, state, RadioLine.DRIVE);
-        } else if (!state.over().contains(RadioLine.FIRST_ORE)
-                && !pod.cargo().entries().isEmpty()) {
-            say(player, state, RadioLine.FIRST_ORE);
-        } else if (dug(state) && climbing(pod) && !state.over().contains(RadioLine.FLY)) {
-            // The way out of a bore, not a hop before the first dig.
+        } else if (!state.over().contains(RadioLine.FLY) && dug(state) && climbing(pod)) {
             say(player, state, RadioLine.FLY);
         } else if (!state.over().contains(RadioLine.DARK_TOWN) && quiet(player) && seesDarkTown(pod, player)) {
             say(player, state, RadioLine.DARK_TOWN);
         }
     }
 
-    /**
-     * Whether this player has made their first dig. The climb out and the first hard landing wait for it, so that
-     * what Hal says before the dig stays short (#2193's words before the first dive).
-     */
+    /** Whether this player has made their first dig. */
     private static boolean dug(RadioState state) {
         return state.over().contains(RadioLine.DRILL);
     }
 
-    /** Flying up and already well above where the flight got to: a rotor braking a fall is not the way out. */
+    /** Flying up and well above where a flight from well down a bore got to: not a hop, nor a braked fall. */
     private static boolean climbing(PodEntity pod) {
         Double lowest = LOWEST.get(pod);
-        return pod.flying()
+        return lowest != null
+                && pod.flying()
                 && pod.getDeltaMovement().y() > 0
-                && lowest != null
-                && pod.getY() - lowest >= RadioTuning.DEFAULT.climbBlocks();
+                && pod.getY() - lowest >= RadioTuning.DEFAULT.climbBlocks()
+                && lowest <= groundAround(pod) - RadioTuning.DEFAULT.boreBlocks();
+    }
+
+    /**
+     * The ground's height by {@code pod}: the second lowest of the four columns round it, so that neither a bore beside
+     * it nor a roof over one side counts.
+     */
+    private static int groundAround(PodEntity pod) {
+        int reach = RadioTuning.DEFAULT.groundReach();
+        BlockPos at = pod.blockPosition();
+        return Stream.of(at.north(reach), at.south(reach), at.east(reach), at.west(reach))
+                .mapToInt(column ->
+                        pod.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ()))
+                .sorted()
+                .skip(1)
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -184,22 +201,58 @@ public final class Radio {
         wasLit = lit;
     }
 
-    /** For a player who has met Hal and is aboard their first pod or beside it: the one moment heard on foot too. */
+    /**
+     * The one moment heard on foot too: by a player driving, or standing beside the pod they last drove. A passenger
+     * does not hear it, and nor does anyone in or beside a wreck.
+     */
     // test-seam: RadioTest lights no town of its own, since the test world shares one
     public static void lightsOn(ServerPlayer player) {
-        state(player)
-                .ifPresent(found -> found.pod().ifPresent(id -> {
-                    // entity-query: the pod has to be beside the player to count, so a miss is out of earshot
-                    Entity pod = player.level().getEntity(id);
-                    if (pod != null && pod.closerThan(player, RadioTuning.DEFAULT.earshotBlocks())) {
-                        say(player, found, RadioLine.LIGHTS_ON);
-                    }
-                }));
+        UUID id = LAST_DRIVEN.get(player.getUUID());
+        if (id == null) {
+            return;
+        }
+        // entity-query: the pod has to be beside the player to count, so a miss is out of earshot
+        Entity found = player.getVehicle() == null ? player.level().getEntity(id) : player.getVehicle();
+        if (found instanceof PodEntity pod
+                && !Wrecks.isWreck(pod)
+                && (player.getVehicle() == null
+                        ? pod.closerThan(player, RadioTuning.DEFAULT.earshotBlocks())
+                        : pod.getControllingPassenger() == player)) {
+            state(player).ifPresent(state -> say(player, state, RadioLine.LIGHTS_ON));
+        }
     }
 
+    /**
+     * The player's state, empty for one who neither hears nor spends a line: creative, spectator, or unreadable. A
+     * player with none yet who dug before Hal had a voice has only the lights left.
+     */
     private static Optional<RadioState> state(ServerPlayer player) {
-        // A spectator riding along is looking, not playing.
-        return player.isSpectator() ? Optional.empty() : Versioned.readable(player, STATE);
+        if (player.isCreative() || player.isSpectator()) {
+            return Optional.empty();
+        }
+        if (!player.hasAttached(STATE) && veteran(player)) {
+            EnumSet<RadioLine> spent = EnumSet.complementOf(EnumSet.of(RadioLine.LIGHTS_ON));
+            player.setAttached(STATE, Versioned.of(new RadioState(spent)));
+        }
+        return Versioned.readable(player, STATE);
+    }
+
+    /**
+     * Whether the player has dug already. The ramp-up times each player's own first dig; one from before it timed
+     * anything has only their charter's handbook to go by.
+     */
+    private static boolean veteran(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        RampUpData data = RampUpData.get(server);
+        if (!data.isReadable()) {
+            return false;
+        }
+        return data.entry(player.getUUID())
+                .map(entry -> entry.marks().containsKey(RampUpMark.DIG)
+                        || (!entry.measured()
+                                && HandbookProgress.completedFor(server, player.getUUID())
+                                        .contains(HandbookTriggers.DRILL_DOWN)))
+                .orElse(false);
     }
 
     private static void say(ServerPlayer player, RadioState state, RadioLine line) {

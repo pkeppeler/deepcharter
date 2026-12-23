@@ -78,7 +78,7 @@ public final class TransmissionOverlay {
         }
     }
 
-    /** As many of Hal's lines as may wait: the one that is next and one behind it. */
+    /** How many lines may be ahead of one that does not wait out. */
     private static final int WAITING = 2;
 
     private static final Deque<Waiting> RADIO = new ArrayDeque<>();
@@ -131,12 +131,13 @@ public final class TransmissionOverlay {
     }
 
     /**
-     * Takes a line of Hal's (#2203). It waits for the screen to be free, never behind more than {@link #WAITING} of its
-     * own, and is dropped {@link TransmissionLook#radioWaitTicks()} after it came, when its moment has passed. A line
-     * too many is dropped at once, so that his hello is never pushed out by what follows it.
+     * Takes a line of Hal's (#2203). It waits for the screen to be free. Lines it overtakes are dropped
+     * ({@link RadioLine#overtakes()}). One that does not wait out ({@link RadioLine#waitsOut()}) is dropped
+     * {@link TransmissionLook#radioWaitTicks()} after it came, and at once where {@link #WAITING} lines are ahead.
      */
     public static void radio(RadioLine line) {
-        if (RADIO.size() < WAITING) {
+        RADIO.removeIf(next -> line.overtakes().contains(next.line));
+        if (line.waitsOut() || RADIO.size() < WAITING) {
             RADIO.add(new Waiting(line));
         }
     }
@@ -188,11 +189,13 @@ public final class TransmissionOverlay {
     /** One client tick. */
     public static void tick() {
         Minecraft client = Minecraft.getInstance();
-        // The radio's clocks run behind a screen too: a line read after it closes would be late. The theme is read only
+        // A late line's clock runs behind a screen too: read after it closes, it would be wrong. The theme is read only
         // for a line: the first ticks come before the client's resources.
-        RADIO.removeIf(next -> ++next.age > TransmissionLook.current().radioWaitTicks());
-        boolean stale = current != null
-                && current.radio() != null
+        RADIO.removeIf(next ->
+                !next.line.waitsOut() && ++next.age > TransmissionLook.current().radioWaitTicks());
+        RadioLine shownRadio = current == null ? null : current.radio();
+        boolean stale = shownRadio != null
+                && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
         if (client.gui.screen() != null) {
             if (stale) {
@@ -255,7 +258,6 @@ public final class TransmissionOverlay {
     }
 
     /** The transmission on screen, if any. A radio line of Hal's is none. */
-    // test-seam: the client tests ask which transmission is on screen
     public static Optional<Transmission> transmission() {
         return Optional.ofNullable(current).map(Current::transmission);
     }
@@ -330,7 +332,7 @@ public final class TransmissionOverlay {
                 + translate(transmission.framing().endKey());
     }
 
-    /** A radio line is spoken: it is all there at once, with no typing clicks under it. */
+    /** A radio line types out as a transmission does, with no typing clicks under it: it is a voice. */
     private static Current build(RadioLine line) {
         Transmission.Framing framing = Transmission.Framing.LIVE;
         String header = translate(

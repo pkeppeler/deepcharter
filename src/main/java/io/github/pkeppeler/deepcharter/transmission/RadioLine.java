@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import java.util.Set;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
 
 /**
@@ -24,8 +23,9 @@ public enum RadioLine implements StringRepresentable {
     HARD_LANDING("hard_landing");
 
     public static final Codec<RadioLine> CODEC = StringRepresentable.fromEnum(RadioLine::values);
-    public static final StreamCodec<ByteBuf, RadioLine> STREAM_CODEC = ByteBufCodecs.idMapper(
-            ByIdMap.continuous(RadioLine::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO), RadioLine::ordinal);
+    /** By ordinal. An ordinal no line has throws: the two ends are of different builds. */
+    public static final StreamCodec<ByteBuf, RadioLine> STREAM_CODEC =
+            ByteBufCodecs.VAR_INT.map(ordinal -> values()[ordinal], RadioLine::ordinal);
 
     private final String serializedName;
 
@@ -41,6 +41,26 @@ public enum RadioLine implements StringRepresentable {
     /** The lang key of the line's text. */
     public String bodyKey() {
         return "deepcharter.transmission.radio." + serializedName;
+    }
+
+    /**
+     * Whether it waits for the screen however long that takes: what Hal says up to the first ore. A later line is
+     * dropped once its moment is past.
+     */
+    public boolean waitsOut() {
+        return switch (this) {
+            case BOARD, DRIVE, DRILL, FIRST_ORE -> true;
+            case FLY, DARK_TOWN, LIGHTS_ON, HARD_LANDING -> false;
+        };
+    }
+
+    /** The lines still waiting for the screen whose moment is over once this one arrives. His hello is never one. */
+    public Set<RadioLine> overtakes() {
+        return switch (this) {
+            case DRILL -> Set.of(DRIVE);
+            case FIRST_ORE -> Set.of(DRILL);
+            case BOARD, DRIVE, FLY, DARK_TOWN, LIGHTS_ON, HARD_LANDING -> Set.of();
+        };
     }
 
     /** The earlier moments that have passed once this one is met: their lines are never said. */

@@ -220,7 +220,7 @@ One job each. They can point at each other; a transmission can unlock a handbook
 | Work orders | Repeatable money tasks. Planned (#2207): the repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
 | Transmissions | The story. The comms log (K) keeps every one received. |
 
-Planned (#2203): Hal is the voice on the first pod's radio from the first boarding, with a line or two at each new thing (drive, drill, the vein, flying out, the dark town). His lines never hold the screen.
+Hal is the voice on the pod radio from the first boarding, with a line at each new thing (boarding, drive, drill, first ore, flying out of a bore, the dark town, the lights, a first hard landing). He talks to the player who is driving, once each. His lines never hold the screen.
 
 ### The world is a mystery; the rules never are
 
