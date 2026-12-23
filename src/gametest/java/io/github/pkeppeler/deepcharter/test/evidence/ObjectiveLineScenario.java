@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -81,6 +82,8 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL));
+            watch(context, SETTLE_TICKS);
+            screenshot(context, "00-walk-keys");
             BlockPos office = anchor(singleplayer, ColonyAnchor.CONTINUITY_OFFICE);
             still(context, singleplayer, Vec3.atBottomCenterOf(office.west(5)), WEST, "01-dark-sign-on");
 
@@ -116,6 +119,13 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(server -> TownLights.breaker(server).orElseThrow());
             still(context, singleplayer, Vec3.atBottomCenterOf(breaker.east(7)), WEST, "04-dark-fuse-in-hand");
+            // A building's fuse too: in the dark its breaker does nothing, so the line stays with the town's power.
+            BlockPos shut = singleplayer
+                    .getServer()
+                    .computeOnServer(server ->
+                            TownLights.breaker(server, Building.BRICKWORKS).orElseThrow());
+            brickworksFuse(singleplayer, true);
+            still(context, singleplayer, Vec3.atBottomCenterOf(shut.south(4)), NORTH, "04b-dark-brickworks-fuse");
             singleplayer.getServer().runOnServer(server -> {
                 if (!Terminals.powerOn(server.getPlayerList().getPlayers().getFirst())) {
                     throw new AssertionError("the power should go on");
@@ -123,6 +133,8 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             });
             context.waitTicks(singleplayer.getServer().computeOnServer(TownLights::lightingTicks)
                     + SETTLE_TICKS); // tick-wait: the light runs out from the breaker over a fixed time
+            still(context, singleplayer, Vec3.atBottomCenterOf(shut.south(4)), NORTH, "04c-lit-brickworks-fuse");
+            brickworksFuse(singleplayer, false);
             still(context, singleplayer, Vec3.atBottomCenterOf(terminal.south(2)), WEST, "05-lit-climb-in");
 
             BlockPos yard = singleplayer.getServer().computeOnServer(server -> {
@@ -298,6 +310,22 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                 frame(context);
             }
         }
+    }
+
+    /** Puts the Brickworks fuse in the pack, or takes it out again. */
+    private static void brickworksFuse(TestSingleplayerContext singleplayer, boolean carried) {
+        singleplayer.getServer().runOnServer(server -> {
+            var pack = server.getPlayerList().getPlayers().getFirst().getInventory();
+            if (carried) {
+                pack.add(new ItemStack(Building.BRICKWORKS.fuse()));
+            } else {
+                for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+                    if (pack.getItem(slot).is(Building.BRICKWORKS.fuse())) {
+                        pack.setItem(slot, ItemStack.EMPTY);
+                    }
+                }
+            }
+        });
     }
 
     private void still(

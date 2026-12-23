@@ -137,7 +137,8 @@ public class LangFitClientTest implements FabricClientGameTest {
                 new Panel(
                         (room, key) -> ObjectiveHud.fit(
                                 // The widest thing a %s takes: a bound key's name in brackets.
-                                Component.translatable(key, "[Left Control]"),
+                                Component.translatable(
+                                        key, "[Left Control]", "[Left Control]", "[Left Control]", "[Left Control]"),
                                 room.size().width()),
                         SHORTEN));
         panels.put("catalogue_name", new Panel(LangFitClientTest::catalogueName, SHORTEN));

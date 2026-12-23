@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
@@ -23,6 +24,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
@@ -60,6 +62,7 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                     client -> ObjectiveHud.shown(client).isPresent());
             context.runOnClient(client -> TransmissionOverlay.reset());
             context.runOnClient(client -> requirePlaced(client, "on foot"));
+            walkingKeys(context);
             context.runOnClient(client -> require(
                     ShippedHandbook.pages(client).stream().noneMatch(HandbookPage.ChapterText.class::isInstance),
                     "a new player's book holds no chapter page"));
@@ -134,6 +137,36 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                     client -> CockpitHud.seated(client).isPresent());
             context.runOnClient(client -> requirePlaced(client, "seated"));
         }
+    }
+
+    /** The first line names the walking keys as they are bound, and fits with every one of them rebound. */
+    private static void walkingKeys(ClientGameTestContext context) {
+        requireWords(context, "Walk WASD", "mouse looks");
+        context.runOnClient(client -> {
+            rebind(client, "key.keyboard.up", "key.keyboard.left", "key.keyboard.down", "key.keyboard.right");
+            String words = ObjectiveHud.shown(client).orElseThrow().getString();
+            require(words.startsWith("Walk [Up Arrow][Left Arrow]"), "rebound keys read as bound: " + words);
+            requirePlaced(client, "walking keys rebound");
+            KeyMapping[] keys = walking(client);
+            for (KeyMapping key : keys) {
+                key.setKey(key.getDefaultKey());
+            }
+            KeyMapping.resetMapping();
+        });
+    }
+
+    private static KeyMapping[] walking(Minecraft client) {
+        return new KeyMapping[] {
+            client.options.keyUp, client.options.keyLeft, client.options.keyDown, client.options.keyRight
+        };
+    }
+
+    private static void rebind(Minecraft client, String... names) {
+        KeyMapping[] keys = walking(client);
+        for (int i = 0; i < keys.length; i++) {
+            keys[i].setKey(InputConstants.getKey(names[i]));
+        }
+        KeyMapping.resetMapping();
     }
 
     private static void stand(TestSingleplayerContext singleplayer, BlockPos at, float yaw) {
