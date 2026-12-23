@@ -36,12 +36,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where the Brickworks' fuse is found (#2206, ADR 0215): the claim's fuse box, lit, in the rock of the Deep Claim, where
- * lava starts. Worldgen cannot place it, because a pod bores wherever its pilot likes, so the drill uncovers it: while
- * the Brickworks is shut, a pod that bores down into the Deep Claim, piloted by someone with no such fuse, gets a box in
- * the wall of its own bore, on the side it faces. The next slab it bores fetches the fuse into the pilot's pack, so a
- * pilot who only holds the drill has it one slab later. A box drilled or used also gives it. There is no saved state: a
- * pilot who has lost the fuse is shown another box by the next slab, and the upgrade terminal sells one.
+ * Where the Brickworks' fuse is found (#2206, ADR 0215): the claim's fuse box, lit, in the rock of the Deep Claim,
+ * where lava starts. Worldgen cannot place it, because a pod bores wherever its pilot likes, so the drill uncovers
+ * it: while the Brickworks is shut, a pod that bores down into the Deep Claim, piloted by someone with no such
+ * fuse, gets a box in the wall of its own bore, on the side it faces. The next slab it bores fetches the fuse into
+ * the pilot's pack, so a pilot who only holds the drill has it one slab later. A box drilled or used also gives
+ * it. There is no saved state: a pilot who has lost the fuse is shown another box by the next slab, and the
+ * upgrade terminal sells one.
  */
 public final class BrickworksFuseBox {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "brickworks_fuse_box");
@@ -147,8 +148,8 @@ public final class BrickworksFuseBox {
     }
 
     /**
-     * The fuse of the box at {@code pos} into {@code player}'s pack, and rock back where the box was, so the wall is whole.
-     * False, leaving the box, when the pack has no room.
+     * The fuse of the box at {@code pos} into {@code player}'s pack, and rock back where the box was, so the wall
+     * is whole. False, leaving the box, when the pack has no room.
      */
     static boolean take(@Nullable ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (player == null) {
