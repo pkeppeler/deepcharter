@@ -350,8 +350,8 @@ public class WreckMarkerClientTest implements FabricClientGameTest {
         parts.add(AccountHud.crosshair(width, height));
         parts.addAll(CockpitHud.covers(client, width, height));
         AccountHud.placed(client, width, height).ifPresent(line -> parts.add(line.box()));
-        // Vanilla's centred bottom lines: the held item's name (14 lower for one who cannot be hurt) and the action
-        // bar.
+        // Vanilla's bottom lines, centred: the held item's name, which sits 14 lower for a player who cannot
+        // be hurt, and the action bar.
         parts.add(new HudKeepClear.Rect("held item name", width / 2 - 91, height - 61, 182, 25));
         parts.add(new HudKeepClear.Rect("action bar", width / 2 - 160, height - 74, 320, 13));
         return parts;
