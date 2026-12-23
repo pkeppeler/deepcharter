@@ -128,7 +128,7 @@ final class TownSilhouette {
 
     private static int faded(int argb, float share) {
         int alpha = Math.round((argb >>> 24) * share);
-        return alpha << 24 | (argb & 0xFFFFFF);
+        return alpha << 24 | (argb & 0xFFFFFF); // colour-ok: masks the alpha of a colour read from town.json
     }
 
     private static Art parse(JsonObject json) {
@@ -149,8 +149,8 @@ final class TownSilhouette {
             lamps.add(new Rect(u - LAMP / 2, y - LAMP / 2, u + LAMP / 2, y + LAMP / 2));
         }
         return new Art(
-                argb(json, "color"),
-                argb(json, "litColor"),
+                argb(json, "color"), // colour-ok: read from town.json
+                argb(json, "litColor"), // colour-ok: read from town.json
                 json.get("scale").getAsDouble(),
                 json.get("from").getAsDouble(),
                 json.get("drawAt").getAsDouble(),
@@ -158,7 +158,7 @@ final class TownSilhouette {
                 List.copyOf(lamps));
     }
 
-    private static int argb(JsonObject json, String key) {
+    private static int argb(JsonObject json, String key) { // colour-ok: parses town.json, holds no colour
         return Integer.parseUnsignedInt(json.get(key).getAsString().substring(1), 16);
     }
 

@@ -17,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -98,10 +99,10 @@ final class HaulRoadEvents {
         }
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
         BlockPos.betweenClosedStream(road.veinBox()).forEach(pos -> {
-            // Never round a pod or a player who is in the hole they dug.
+            // Never round a pod or a player in the hole they dug.
+            // entity-query: asked round a player at the shaft, so its chunks are loaded
             if (level.getBlockState(pos).isAir()
-                    && level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(pos))
-                            .isEmpty()) {
+                    && level.getEntities((Entity) null, new AABB(pos)).isEmpty()) {
                 level.setBlock(pos, ore, Block.UPDATE_ALL);
             }
         });
