@@ -1,0 +1,274 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charterOf;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.deposit;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.give;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for #2279: the hangar roof's hatch, the bay's places round it, and a pilot lowering a wreck in tow
+ * through it, onto the floor, with a Mole and with a rescue tug, and restoring it at the console.
+ */
+public class HangarHatchTest {
+    /** Blocks over the anchor the roof's layer is, as the hangar is built. A copy, so a changed hall fails. */
+    private static final int ROOF_UP = 8;
+    /** The hatch's cells each way from the anchor. */
+    private static final int HATCH_HALF = 2;
+    /** Blocks from the anchor's middle to the hatch's edge. */
+    private static final double HATCH_EDGE = HATCH_HALF + 0.5;
+    /** Blocks over the bay's floor a tower starts at, so what it tows hangs over the roof. */
+    private static final int START_UP = 17;
+    /** The pilot holds the rotor while the pod sinks faster than this, in blocks per tick: a normal sink. */
+    private static final double SINK = 0.2;
+    /** Ticks a descent may take before the test fails. */
+    private static final int DESCENT_TICKS = 700;
+
+    /** How far from the anchor's middle a Mole tower drives before it lands, clear of what it set down. */
+    private static final double ASIDE = 3.5;
+
+    private enum Leg {
+        LOWER,
+        ASIDE,
+        LAND,
+        DONE
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
+    public void theRoofHasAHatchAndTheBayKeepsItsPlacesRoundIt(GameTestHelper helper) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos anchor = anchor(helper);
+        FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
+            for (int dx = -HATCH_HALF; dx <= HATCH_HALF; dx++) {
+                for (int dz = -HATCH_HALF; dz <= HATCH_HALF; dz++) {
+                    for (int up = ROOF_UP; up <= ROOF_UP + 3; up++) {
+                        BlockPos pos = anchor.offset(dx, up, dz);
+                        expect(helper, level.getBlockState(pos).isAir(), "the hatch is shut at %s", pos);
+                    }
+                }
+            }
+            BlockPos frame = anchor.offset(HATCH_HALF + 1, ROOF_UP, 0);
+            expect(helper, level.getBlockState(frame).is(ColonyKit.LUME_BAND), "no frame at %s", frame);
+            BlockPos lamp = anchor.offset(HATCH_HALF + 1, ROOF_UP + 1, HATCH_HALF + 1);
+            expect(helper, level.getBlockState(lamp).is(ColonyBlocks.COMPANY_LAMP), "no lamp at %s", lamp);
+            List<String> problems = new ArrayList<>();
+            for (Chassis chassis : Chassis.drawn()) {
+                List<PodEntity> parked = new ArrayList<>();
+                for (var slot = Hangar.freeSlot(level, anchor, chassis);
+                        slot.isPresent();
+                        slot = Hangar.freeSlot(level, anchor, chassis)) {
+                    Vec3 off = slot.get().subtract(Vec3.atBottomCenterOf(anchor));
+                    double clear = Math.max(Math.abs(off.x), Math.abs(off.z)) - chassis.width() / 2;
+                    if (clear < HATCH_EDGE) {
+                        problems.add(chassis.id() + " parks under the hatch at " + off);
+                    }
+                    PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
+                    pod.setPos(slot.get());
+                    level.addFreshEntity(pod);
+                    parked.add(pod);
+                }
+                if (parked.isEmpty()) {
+                    problems.add("no place for a " + chassis.id());
+                }
+                parked.forEach(PodEntity::discard);
+            }
+            expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(environment = "deepcharter-test:hangar_hatch", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    public void aMoleLowersAWreckThroughTheHatchAndItIsRestoredUnhurt(GameTestHelper helper) {
+        lower(helper, PodRegistry.POD, PodRegistry.POD, "hatch-mole");
+    }
+
+    @GameTest(
+            environment = "deepcharter-test:hangar_hatch_tug",
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    public void aTugLowersAWreckStraightDownDocksAndLeavesItRestorable(GameTestHelper helper) {
+        lower(helper, PodRegistry.TUG, PodRegistry.POD, "hatch-tug");
+    }
+
+    @GameTest(
+            environment = "deepcharter-test:hangar_hatch_badger",
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
+    public void theWidestWreckPassesTheHatchUnderATug(GameTestHelper helper) {
+        lower(helper, PodRegistry.TUG, PodRegistry.BADGER, "hatch-badger");
+    }
+
+    private static BlockPos anchor(GameTestHelper helper) {
+        return Colony.anchor(server(helper), ColonyAnchor.HANGAR)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+    }
+
+    /**
+     * A pilot in a tower of {@code towerType} lowers a wreck of {@code wreckType} through the hatch. A Mole sets it
+     * down, drives aside and lands beside it; a tug comes straight down and docks. Neither is hurt, the wreck rests on
+     * the floor under the hatch, and the console restores it.
+     */
+    private static void lower(
+            GameTestHelper helper, EntityType<PodEntity> towerType, EntityType<PodEntity> wreckType, String name) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos anchor = anchor(helper);
+        Vec3 floor = Vec3.atBottomCenterOf(anchor);
+        boolean tug = towerType == PodRegistry.TUG;
+        PodEntity[] pods = {null, null};
+        MockPlayer[] pilot = {null};
+        Leg[] leg = {Leg.LOWER};
+        float[] towerHull = {0};
+        float[] health = {0};
+        Runnable end = () -> {
+            if (pilot[0] != null) {
+                pilot[0].leave();
+            }
+            for (PodEntity pod : pods) {
+                if (pod != null) {
+                    pod.discard();
+                }
+            }
+        };
+        FarChunks.awaitEntityTicking(helper, level, anchor, () -> {
+            // The world's derelict Mole stays; what another test left in the bay goes.
+            pods[0] = TestEntities.create(towerType, level);
+            pods[0].setPos(floor.add(0, START_UP, 0));
+            level.addFreshEntity(pods[0]);
+            pods[1] = TestEntities.create(wreckType, level);
+            double below = (pods[0].getBbWidth() + pods[1].getBbWidth()) / 2 + 5;
+            pods[1].setPos(floor.add(0, START_UP - below, 0));
+            level.addFreshEntity(pods[1]);
+            pilot[0] = member(helper, name);
+            PodComponents.register(pods[0], charterOf(helper, pilot[0]).id());
+            PodComponents.register(pods[1], charterOf(helper, pilot[0]).id());
+            pods[1].damageHull(pods[1].maxHull());
+            PodTowing.attach(pods[0], pods[1]);
+            pilot[0].teleportTo(level, floor.add(0, START_UP, 0), 0, 0);
+            expect(helper, pilot[0].player().startRiding(pods[0], true, false), "the pilot boards the tower");
+            towerHull[0] = pods[0].hull();
+            health[0] = pilot[0].player().getHealth();
+        });
+        TestTicks.each(helper, () -> {
+            PodEntity tower = pods[0];
+            PodEntity wreck = pods[1];
+            if (tower == null || leg[0] == Leg.DONE) {
+                return;
+            }
+            try {
+                MockPlayer rider = pilot[0];
+                double height = tower.getY() - floor.y;
+                double sink = -tower.getDeltaMovement().y;
+                boolean rotor = sink > SINK;
+                boolean forward = false;
+                switch (leg[0]) {
+                    case LOWER -> {
+                        // A tug comes straight down and rests on the floor; a Mole keeps over the wreck's top.
+                        if (!tug && wreck.getY() - floor.y < 0.05 && height < ROOF_UP - tower.getBbHeight() - 0.5) {
+                            leg[0] = Leg.ASIDE;
+                        }
+                        if (tug && tower.onGround()) {
+                            leg[0] = Leg.LAND;
+                        }
+                    }
+                    case ASIDE -> {
+                        // Hover while driving west, out from over the wreck.
+                        rotor = tower.getDeltaMovement().y < 0;
+                        tower.setYRot(90);
+                        forward = true;
+                        if (tower.getX() <= floor.x - ASIDE) {
+                            leg[0] = Leg.LAND;
+                        }
+                    }
+                    case LAND, DONE -> {}
+                }
+                boolean docks = tug && leg[0] == Leg.LAND;
+                if (!tower.isRemoved()) {
+                    rider.setInput(docks ? Input.EMPTY : new Input(forward, false, false, false, rotor, false, false));
+                }
+                boolean settled = tug ? tower.isRemoved() : leg[0] == Leg.LAND && tower.onGround() && sink < 0.01;
+                if (!settled) {
+                    expect(
+                            helper,
+                            helper.getTick() < DESCENT_TICKS,
+                            "the wreck did not come down: leg %s, tower at %s, wreck at %s, from the anchor %s",
+                            leg[0],
+                            tower.position(),
+                            wreck.position(),
+                            floor);
+                    return;
+                }
+                leg[0] = Leg.DONE;
+                expect(helper, wreck.getY() - floor.y < 0.05, "the wreck rests on the floor, at %s", wreck.position());
+                expect(
+                        helper,
+                        Math.abs(wreck.getX() - floor.x) < 1.0 && Math.abs(wreck.getZ() - floor.z) < 1.0,
+                        "it came down under the hatch, at %s",
+                        wreck.position());
+                expect(helper, tug || tower.hull() == towerHull[0], "the tower was hurt: hull %s", tower.hull());
+                expect(helper, rider.player().getHealth() == health[0], "the pilot was hurt");
+                restore(helper, wreck, rider);
+                end.run();
+                helper.succeed();
+            } catch (RuntimeException failed) {
+                end.run();
+                throw failed;
+            }
+        });
+    }
+
+    /** The pilot, on foot at the console, restores the wreck lowered into the bay. */
+    private static void restore(GameTestHelper helper, PodEntity wreck, MockPlayer pilot) {
+        BlockPos console =
+                HangarConsole.find(server(helper)).orElseThrow(() -> failure(helper, "the hangar has no console"));
+        pilot.player().stopRiding();
+        stand(helper, pilot, console);
+        deposit(helper, pilot, FoundingMoleHangarTest.RICH);
+        HangarTuning.DEFAULT
+                .restoreCost(wreck.chassis())
+                .catalyst()
+                .ifPresent(ore -> give(pilot.player(), OreRegistry.item(ore.ore()), ore.count()));
+        WorldData.swap(server(helper))
+                .with(TownPower.TYPE, TownPowers.on())
+                .run(() -> expectDone(
+                        helper,
+                        Terminals.act(pilot.player(), console, HangarTerminal.RESTORE_WRECK, new CompoundTag()),
+                        "restoring the lowered wreck"));
+        expect(helper, !Wrecks.isWreck(wreck), "the lowered wreck is restored");
+    }
+}

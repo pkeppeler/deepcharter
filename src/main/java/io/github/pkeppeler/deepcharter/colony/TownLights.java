@@ -58,9 +58,9 @@ public final class TownLights {
 
     /**
      * The rows it may stand in, from the layout's row on the road's south verge: that verge, then the north one across
-     * the road's five blocks.
+     * the road's five blocks. The row one north of the layout's holds a breaker stood before #2253.
      */
-    private static final int[] ROWS = {0, 1, 2, -7, -8, -9};
+    private static final int[] ROWS = {0, 1, 2, -1, -7, -8, -9};
 
     /** How far from the layout's cell a building's breaker may stand, and its terminal inside its room. */
     private static final int SITE_REACH = 4;

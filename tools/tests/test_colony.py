@@ -38,6 +38,12 @@ def arms_out(reach: float = 1.0) -> Bone:
 
 
 
+def in_hatch(x: int, z: int) -> bool:
+    """Whether the column is under the hangar's hatch (#2279)."""
+    ax, _, az = town.ANCHORS["hangar"]
+    return abs(x - ax) <= town.HATCH_HALF and abs(z - az) <= town.HATCH_HALF
+
+
 class GeneratedFilesTest(unittest.TestCase):
     def test_the_committed_files_are_what_the_sources_make(self):
         out = io.StringIO()
@@ -297,7 +303,7 @@ class TownTest(unittest.TestCase):
 
     def test_every_room_is_a_box_of_air_under_a_roof_and_over_a_floor(self):
         """The rooms the layout lists (ColonyInteriorLightTest reads their light) hold no window, and have a floor under every column
-        and a roof over it."""
+        and a roof over it, but for the hangar's hatch."""
         rooms = self.built.rooms()
         self.assertGreaterEqual(len(rooms), 10)
         for path, (x0, y0, z0), (x1, y1, z1), _ in rooms:
@@ -305,7 +311,8 @@ class TownTest(unittest.TestCase):
                 for x in range(x0, x1 + 1):
                     for z in range(z0, z1 + 1):
                         self.assertIn((x, y0 - 1, z), self.cells, f"no floor under {(x, y0, z)}")
-                        self.assertIn((x, y1 + 1, z), self.cells, f"no roof over {(x, y1, z)}")
+                        if not (path == "hangar" and in_hatch(x, z)):
+                            self.assertIn((x, y1 + 1, z), self.cells, f"no roof over {(x, y1, z)}")
                         for y in range(y0, y1 + 1):
                             block = self.cells.get((x, y, z))
                             self.assertTrue(block is None or "window" not in block[0], f"a window stands inside the room at {(x, y, z)}")
@@ -413,6 +420,54 @@ class TownTest(unittest.TestCase):
         console = tuple(a + b for a, b in zip((ax, ay, az), town.CONSOLE_OFFSET))
         self.assertTrue(self.free(*console) and self.free(console[0], console[1] + 1, console[2]), f"the console's cell {console} is not open")
         self.assertIn((console[0], 0, console[2]), self.cells, "the console has no floor")
+
+    def test_the_hangars_roof_has_an_open_hatch_with_a_luminous_frame_and_a_lamp_on_each_corner(self):
+        """#2279: a tow comes down through 5 x 5 over the bay's middle, wide enough for the widest chassis (3.9) and what hangs
+        under it, with a frame of luminous paint and warning lamps so it reads as a hatch from above."""
+        ax, _, az = town.ANCHORS["hangar"]
+        roof = town.HANGAR_ROOF_Y
+        self.assertEqual((town.HATCH_HALF * 2 + 1, roof), (5, 9))
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                for y in range(1, town.CLEAR_HEIGHT):
+                    self.assertTrue(self.free(ax + dx, y, az + dz), f"the hatch's column is blocked at {(ax + dx, y, az + dz)}")
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                if max(abs(dx), abs(dz)) == 3:
+                    self.assertEqual(self.cells[(ax + dx, roof, az + dz)][0], "deepcharter:lume_band", f"no frame at {(dx, dz)}")
+        for dx in (-3, 3):
+            for dz in (-3, 3):
+                self.assertEqual(self.cells[(ax + dx, roof + 1, az + dz)][0], "deepcharter:company_lamp", f"no lamp at {(dx, dz)}")
+
+    def test_the_bay_has_a_place_for_every_chassis_clear_of_the_hatch(self):
+        """Hangar.java puts the bay's places on a ring 4.5 from the anchor's middle when the roof has a hatch: the ring's
+        corners and sides hold a pod of each footprint clear of the walls, and of the hatch's 5 x 5."""
+        ax, _, az = town.ANCHORS["hangar"]
+        x0, z0, x1, z1 = town.HANGAR_BOX
+        for width in (0.95, 1.9, 2.9, 3.9):
+            for dx, dz in ((-4.5, -4.5), (-4.5, 4.5), (4.5, -4.5), (4.5, 4.5), (-4.5, 0.0), (0.0, -4.5), (0.0, 4.5)):
+                with self.subTest(width=width, at=(dx, dz)):
+                    cx, cz = ax + 0.5 + dx, az + 0.5 + dz
+                    low_x, high_x, low_z, high_z = cx - width / 2, cx + width / 2, cz - width / 2, cz + width / 2
+                    self.assertTrue(low_x >= x0 + 1 and high_x <= x1 and low_z >= z0 + 1 and high_z <= z1, "in a wall")
+                    self.assertTrue(abs(dx) - width / 2 >= 2.5 or abs(dz) - width / 2 >= 2.5, "under the hatch")
+
+    def test_the_gates_breaker_and_fuse_box_stand_outside_it_beside_the_road_under_a_lamp(self):
+        """#2253: seen from the road before the gate, on foot or in a pod, with the road left clear for the widest pod."""
+        x0, z0, x1, z1 = town.WEST_ROAD
+        for part, at in (("breaker", town.BREAKER), ("fuse box", town.FUSE_RACK)):
+            with self.subTest(part=part):
+                self.assertLess(at[0], town.GATE_X, f"the {part} is not on the gate's outer side")
+                self.assertGreater(at[2], z1, f"the {part} stands in the road")
+                self.assertLessEqual(at[2] - z1, 3, f"the {part} is far from the road")
+                self.assertTrue(self.free(at[0] - 1, 1, at[2]) and self.free(at[0] - 1, 2, at[2]), "no room to stand at it")
+        lamp = town.GATE_LAMP
+        self.assertEqual(self.cells[lamp][0], "deepcharter:wall_lamp")
+        self.assertIn((lamp[0] + 1, lamp[1], lamp[2]), self.cells, "the lamp hangs on nothing")
+        self.assertNotIn(lamp, [pos for pos, _, _ in town.lights(self.built)], "the power switches the gate's lamp")
+        for z in range(z0, z1 + 1):
+            for y in range(1, 4):
+                self.assertTrue(self.free(town.GATE_X - 1, y, z), f"the road is blocked at {(y, z)}")
 
     def test_the_anchors_are_where_a_player_or_a_terminal_can_stand(self):
         for name, (x, y, z) in town.ANCHORS.items():

@@ -89,17 +89,33 @@ BEACON = 30
 HANGAR_BOX = (-30, 0, -16, 14)
 HANGAR_BAY = (5, 8)
 CONSOLE_OFFSET = (5, 0, -3)
+# The hangar's anchor, the middle of the bay.
+HANGAR_ANCHOR = (-23, 1, 7)
+# The hall's flat roof, one block over its walls, and the hatch in it over the middle of the bay (#2279), HATCH_HALF cells each
+# way from the anchor: 5 x 5, which the widest chassis (3.9) passes with 0.55 blocks to spare each side. Its frame is luminous
+# hazard paint, so it reads from above in a dark town, with a Company lamp on each corner. Hangar.java keeps the bay's places
+# round it.
+HANGAR_HALL_TOP = 8
+HANGAR_ROOF_Y = HANGAR_HALL_TOP + 1
+HATCH_HALF = 2
 
 
 # The west gate (#2198), where the road leaves the pad: a post of luminous paint each side of the road, clear of a pod
-# that drives or flies under the lintel, the town's name on it facing out. The breaker and the fuse box stand inside the
-# south post, facing out of town; TownLights stands them in a colony built before them.
+# that drives or flies under the lintel, the town's name on it facing out. The breaker and the fuse box stand on the outer
+# face of the gate beside the road (#2253), against a wing of luminous paint on the south post, with a battery lamp over
+# the breaker, so a player sees them before they pass under; TownLights stands them in a colony built before them.
 GATE_X = -38
 GATE_POSTS_Z = (WEST_ROAD_Z0 - 1, WEST_ROAD_Z1 + 1)
 GATE_HEIGHT = 5
-# Both face west, so whoever uses them looks east up the street, and stands just inside the post to do it.
-BREAKER = (-36, 1, WEST_ROAD_Z1 + 1)
-FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
+# Both face west, so whoever uses them looks east up the street, standing just outside the gate to do it.
+# Level with the gate's lamp post (streets), south of it, so that post stands behind them from every row of the road.
+BREAKER = (GATE_X - 2, 1, WEST_ROAD_Z1 + 2)
+FUSE_RACK = (GATE_X - 2, 1, WEST_ROAD_Z1 + 3)
+# The battery lamp over the breaker, one of the lamps the power does not switch.
+GATE_LAMP = (BREAKER[0], 3, BREAKER[2])
+# The wing they stand against: from the south post out to the fuse box.
+GATE_WING_X = GATE_X - 1
+GATE_WING_TOP = 3
 # The buildings that stay shut until their own fuse is in (#2205, colony/Building), by the id the Java list gives them,
 # which is also the piece's path: where the breaker stands outside the door, the way both face, the doorway the shutter
 # fills, and where the building's own terminal stands inside. TownLights stands them, in a colony built before them too.
@@ -158,7 +174,8 @@ def _keep_clear(piece: Piece) -> None:
 
 def gate() -> Piece:
     """The west gate: two posts of luminous hazard paint either side of the road, a hazard lintel across them, the town's
-    name on it facing the road outside, a floodlight over each post, and the breaker and the fuse box beside the road, just inside."""
+    name on it facing the road outside, a floodlight over each post, and the breaker and the fuse box outside it beside the road,
+    against a wing of luminous paint on the south post under a battery lamp (#2253)."""
     p = Piece("gate")
     north, south = GATE_POSTS_Z
     for z in (north, south):
@@ -168,6 +185,8 @@ def gate() -> Piece:
     width = signs.SIGNS["gate"].width
     middle = (north + south) // 2
     parts.sign(p, "gate", GATE_X - 1, GATE_HEIGHT + 1, middle - width // 2, "west")
+    p.fill(GATE_WING_X, 1, south, GATE_WING_X, GATE_WING_TOP, FUSE_RACK[2], state("lume_band"))
+    p.set(*GATE_LAMP, state("wall_lamp", facing="west"))
     p.set(*BREAKER, state("breaker", facing="west"))
     p.set(*FUSE_RACK, state("fuse_rack", facing="west"))
     return p
@@ -469,14 +488,30 @@ def hangar(doors: list[Door]) -> Piece:
     on its floor and the console beside the bay (Hangar.java stands it from the anchor)."""
     p = Piece("hangar")
     x0, z0, x1, z1 = HANGAR_BOX[0], HANGAR_BOX[1], HANGAR_BOX[2], HANGAR_BOX[3]
-    walls = parts.works_hall(p, x0, z0, x1, z1, 8, {"east": (2, 12), "west": (4, 10), "north": (-26, -20), "south": (-26, -20)}, dark("hangar"))
+    walls = parts.works_hall(p, x0, z0, x1, z1, HANGAR_HALL_TOP, {"east": (2, 12), "west": (4, 10), "north": (-26, -20), "south": (-26, -20)}, dark("hangar"))
     front = walls["east"]
     parts.bay(p, front, *HANGAR_BAY)
     doors.append(Door("hangar bay", front.outside(HANGAR_BAY[0], 1), "east", 4, 4))
     p.fill(-26, 0, 4, -20, 0, 10, state("hazard_band"))
     p.fill(-25, 0, 5, -21, 0, 9, state("riveted_plate"))
     parts.wall_sign(p, front, "hangar", 7, 7)
+    hatch(p)
     return p
+
+
+def hatch(p: Piece) -> None:
+    """The square opening in the hangar's roof over the middle of the bay, in a frame of luminous paint with a lamp on each corner."""
+    ax, _, az = HANGAR_ANCHOR
+    frame = HATCH_HALF + 1
+    for dx in range(-frame, frame + 1):
+        for dz in range(-frame, frame + 1):
+            if max(abs(dx), abs(dz)) <= HATCH_HALF:
+                p.clear(ax + dx, HANGAR_ROOF_Y, az + dz)
+            else:
+                p.set(ax + dx, HANGAR_ROOF_Y, az + dz, state("lume_band"))
+    for dx in (-frame, frame):
+        for dz in (-frame, frame):
+            p.set(ax + dx, HANGAR_ROOF_Y + 1, az + dz, state("deepcharter:company_lamp", active="true"))
 
 
 def office(doors: list[Door]) -> Piece:
@@ -613,7 +648,7 @@ def lamp_and_pick(doors: list[Door]) -> Piece:
 # for the statue the block he stands in (over his plinth), for the candle the candle's block, for the Conduit its centre column.
 ANCHORS = {
     **{name: at for name, (at, _) in TERMINALS.items()},
-    "hangar": (-23, 1, 7),
+    "hangar": HANGAR_ANCHOR,
     "continuity_office": (18, 1, 0),
     "statue": (0, PLINTH_TOP + 1, 0),
     "chapel_candle": (-22, 2, -26),
@@ -693,23 +728,26 @@ def site_cells() -> set[tuple[int, int, int]]:
     return cells
 
 
-# The one lamp the power does not switch (#2223): the Continuity Office's own battery lamp, inside its west door on the north
-# side, so the room a new player starts in can be seen before the fuse goes in.
+# The lamps the power does not switch: the Continuity Office's own battery lamp (#2223), inside its west door on the north
+# side, so the room a new player starts in can be seen before the fuse goes in; and the gate's (GATE_LAMP, #2253), so the
+# breaker is found in the dark.
 EMERGENCY_LAMP = (15, 4, -2)
+UNSWITCHED_LAMPS = (EMERGENCY_LAMP, GATE_LAMP)
 
 
 def lights(built: Town) -> list[tuple[tuple[int, int, int], str, str | None]]:
     """Every block of the built town that the power switches, as (position, block id, building), in position order: the
     lamps and glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The building is the id of
     the shut building a block belongs to (SITES), which also needs that building's fuse, or None. The chapel's candle and
-    the office's emergency lamp burn without either."""
+    the two battery lamps (UNSWITCHED_LAMPS) burn without either."""
     found = []
     of = {pos: path for path, piece in built.pieces if path in SITES for pos in piece.blocks}
     cells = world(built)
-    if cells.get(EMERGENCY_LAMP, ("",))[0] != "deepcharter:wall_lamp":
-        raise ValueError(f"the emergency lamp at {EMERGENCY_LAMP} is not a wall lamp")
+    for lamp in UNSWITCHED_LAMPS:
+        if cells.get(lamp, ("",))[0] != "deepcharter:wall_lamp":
+            raise ValueError(f"the battery lamp at {lamp} is not a wall lamp")
     for pos, (name, props) in cells.items():
-        if pos == EMERGENCY_LAMP:
+        if pos in UNSWITCHED_LAMPS:
             continue
         lit_sign = name == "deepcharter:enamel_sign" and signs.lit(int(props["tile"]))
         if name in SWITCHED or name == "minecraft:light" or lit_sign:

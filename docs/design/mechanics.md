@@ -3865,6 +3865,20 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
 
+## The hangar hatch (#2279, A)
+
+**Problem.** The bay had a solid roof, and its door is 4 wide and 4 high. A tower with a wreck behind it had to come down outside, line up and drag the wreck through the door: the game teaches a pod to come home from above, so the last ten blocks were the hardest.
+
+**The hatch.** A 5 x 5 opening in the roof over the middle of the bay, in a frame of luminous hazard paint with a Company lamp on each corner. The widest chassis (3.9) passes it with 0.55 blocks to spare each side. A tower comes down through it with what it tows hanging under, sets it on the floor, and the console restores it. A tug docks as before when it rests on the floor. Pods pass through each other, so a tower that comes straight down lands in its tow's space without harm: a Mole pilot who wants to see the floor flies aside once the line goes slack, then lands.
+
+**The bay's places** ring the hatch, 4.5 blocks from the middle, so nothing is parked where a tow comes down (`Hangar.freeSlot`). The places in the doorway on the east side fill last. The derelict Mole stands in one of them too.
+
+**What it lets in.** Daylight. No rain (no surface biome has any) and no creatures (none spawns in a surface biome and nothing climbs the roof). A person who walks in from the roof falls nine blocks and is hurt, not killed; a pod that drops through takes a hard landing as anywhere.
+
+**Older worlds** keep the solid roof and the old grid of places: the bay tells by the frame in its roof.
+
+**Open questions.** Roof doors that open for a pod above (#2279, option 2), as art later.
+
 ## The rescue tug (#1627, A)
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
