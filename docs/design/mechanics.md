@@ -2098,8 +2098,8 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 **The ladder** (prices are the user's first guesses, in `UpgradeTuning`).
 1. **By hand.** The full view as it was: one scan, forgotten as the pod moves.
 2. **Map memory, $250.** The view shows everything explored, in the side view along the way the pod faces. Turning the pod gives the other side view.
-3. **Map from above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
-4. **Map outlines, $1,000, over the map from above.** Explored space up to 32 m off a side view's cut, with its distance.
+3. **Map above, $750, over Map memory.** All three views at once, linked by one crosshair, and the cut moves.
+4. **Map outlines, $1,000, over Map above.** Explored space up to 32 m off a side view's cut, with its distance.
 
 Exploring is recorded from the start, whatever is fitted, so each part shows what was explored before it was bought. A part whose part below is missing is not sold, and the terminal names the one to buy first (`TierRefusal.Kind.NEEDS_PART`). Any chassis but the rescue tug takes them.
 

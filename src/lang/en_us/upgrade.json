@@ -208,11 +208,11 @@
   "deepcharter.upgrade.track.map_memory": "MAP MEMORY",
   "item.deepcharter.part_map_memory": "Map memory part",
   "screen.deepcharter.upgrade.about.map_memory": "PRESS M: ALL YOU HAVE EXPLORED, ONE SIDE VIEW ALONG THE WAY THE POD FACES. EARLIER DIGGING TOO.",
-  "deepcharter.upgrade.track.map_above": "MAP FROM ABOVE",
-  "item.deepcharter.part_map_above": "Map from above part",
+  "deepcharter.upgrade.track.map_above": "MAP ABOVE",
+  "item.deepcharter.part_map_above": "Map above part",
   "screen.deepcharter.upgrade.about.map_above": "VIEW FROM ABOVE AND BOTH SIDES. NEEDS MAP MEMORY.",
   "deepcharter.upgrade.track.map_outlines": "MAP OUTLINES",
   "item.deepcharter.part_map_outlines": "Map outlines part",
-  "screen.deepcharter.upgrade.about.map_outlines": "OUTLINES TUNNELS UP TO 32 M IN FRONT OR BEHIND, WITH DISTANCE. NEEDS MAP FROM ABOVE.",
+  "screen.deepcharter.upgrade.about.map_outlines": "OUTLINES TUNNELS UP TO 32 M IN FRONT OR BEHIND, WITH DISTANCE. NEEDS MAP ABOVE.",
   "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }
