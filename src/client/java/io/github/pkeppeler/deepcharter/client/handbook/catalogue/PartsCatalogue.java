@@ -23,11 +23,12 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
  * fills with exactly the charter's known recipes (ADR 0070); a <em>known item</em> is an item such a recipe makes, or
  * an item that may sit in one of its ingredient cells (every item of a tag that the campaign world yields, ADR 0093).
  * An item with no known recipe is not listed, and a recipe the book lacks is never shown, so the catalogue reveals
- * nothing the book does not.
+ * nothing the book does not. A search also names items of no known recipe, greyed
+ * ({@link CatalogueState#greyed}, #2261), which shows that a recipe exists and never its shape.
  */
 public final class PartsCatalogue {
     /** Company parts first, then by id, so the catalogue opens on the parts and not on a screenful of vanilla blocks. */
-    private static final Comparator<Item> ORDER = Comparator.comparing((Item item) -> !isOurs(item))
+    static final Comparator<Item> ORDER = Comparator.comparing((Item item) -> !isOurs(item))
             .thenComparing(item -> BuiltInRegistries.ITEM.getKey(item).toString());
 
     private final List<Item> items;

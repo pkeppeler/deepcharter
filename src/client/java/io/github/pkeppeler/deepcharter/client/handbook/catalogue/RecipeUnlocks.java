@@ -1,11 +1,14 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * What the server last said unlocks each recipe ({@link RecipeUnlocksPayload}), so the recipe console can say what
@@ -74,10 +77,36 @@ public final class RecipeUnlocks {
                 .orElseGet(Unlock.CarryItself::new);
     }
 
-    /** 0 for an item whose own recipe is known, 1 for one no recipe makes, 2 for the rest. */
+    /**
+     * Whether a search may name {@code item} while the charter knows no recipe of it (#2261): a recipe makes it, it is
+     * not {@link ObtainableItems#CATALOGUE_UNNAMED}, and what it says to carry is not only items that are.
+     */
+    static boolean nameable(Item item) {
+        List<Item> candidates = sent.unlockers().get(item);
+        return candidates != null
+                && !unnamed(item)
+                && (candidates.isEmpty() || !candidates.stream().allMatch(RecipeUnlocks::unnamed));
+    }
+
+    /** Every item {@link #nameable} may name. */
+    static Stream<Item> named() {
+        return sent.unlockers().keySet().stream().filter(RecipeUnlocks::nameable);
+    }
+
+    private static boolean unnamed(Item item) {
+        return new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED);
+    }
+
+    /**
+     * 0 for an item whose own recipe is known, 1 for one no recipe makes, 2 for another, and 3 for one that is
+     * {@link ObtainableItems#CATALOGUE_UNNAMED}.
+     */
     private static int rank(Item item, PartsCatalogue catalogue) {
         if (!catalogue.recipesFor(item).isEmpty()) {
             return 0;
+        }
+        if (unnamed(item)) {
+            return 3;
         }
         return sent.unlockers().containsKey(item) ? 2 : 1;
     }

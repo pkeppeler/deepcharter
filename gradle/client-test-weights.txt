@@ -21,6 +21,7 @@ CatalogueFavouritesClientTest 17
 CatalogueHistoryClientTest 18
 CatalogueMaterialsClientTest 27
 CatalogueToggleClientTest 24
+CatalogueSearchUnknownClientTest 19
 CatalogueUnlockClientTest 27
 CavernSkyClientTest 59
 CavityScannerClientTest 35

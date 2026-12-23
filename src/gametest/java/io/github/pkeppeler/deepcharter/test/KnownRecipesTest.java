@@ -54,7 +54,8 @@ import net.minecraft.world.level.gamerules.GameRules;
  * the server sends each player only their charter's, a player on no charter has their own, and they carry into a
  * charter and back out of it. Recipes used: the bucket and the chest, which share no item (the world has no diamond, so
  * the diamond pickaxe is not loaded, ADR 0093); the tow cable's, which the Prospector's towing step asks
- * for (it names the cable, not its iron).
+ * for (it names the cable, not its iron). Everyone knows the cable from the start (#2261), so that step is read from
+ * what the charter saved.
  */
 public class KnownRecipesTest {
     /** The most a clientbound custom payload may carry: vanilla's 1 MiB. */
@@ -170,7 +171,7 @@ public class KnownRecipesTest {
         ServerPlayer ahead = MockPlayers.join(helper, "Ahead").player();
         ServerPlayer behind = MockPlayers.join(helper, "Behind").player();
         CharterId aheadId = found(helper, server, ahead);
-        found(helper, server, behind);
+        CharterId behindId = found(helper, server, behind);
         // The towing step asks for a tow cable; it is current once every step before it is done.
         for (Identifier directive : HandbookChapters.directivesOrEmpty(server)) {
             if (directive.equals(TOW_STEP)) {
@@ -180,8 +181,13 @@ public class KnownRecipesTest {
         }
 
         helper.succeedWhen(() -> {
-            expectKnows(helper, server, ahead, TOW_CABLE, true);
-            expectKnows(helper, server, behind, TOW_CABLE, false);
+            KnownRecipesData data = KnownRecipesData.get(server);
+            if (!data.charter(aheadId).contains(TOW_CABLE)
+                    || data.charter(behindId).contains(TOW_CABLE)) {
+                throw helper.assertionException(
+                        "only the charter on the towing step learns the tow cable, ahead %s, behind %s",
+                        data.charter(aheadId), data.charter(behindId));
+            }
         });
     }
 

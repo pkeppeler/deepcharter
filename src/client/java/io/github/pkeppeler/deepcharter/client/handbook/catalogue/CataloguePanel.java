@@ -393,6 +393,11 @@ public final class CataloguePanel {
         return craftableCount;
     }
 
+    /** Whether {@code item}'s cell is greyed ({@link CatalogueState#greyed}). */
+    public boolean greyed(Item item) {
+        return state.greyed(catalogue(), item);
+    }
+
     /** Whether {@code item} is made only at a crafting table by what the player holds, which its cell is marked with an icon for. */
     public boolean marksTable(Item item) {
         return tableOnly.contains(item);
@@ -1116,6 +1121,14 @@ public final class CataloguePanel {
         boolean lit = (hit != null && hit.cell().equals(cell)) || (lookup != null && lookup.item() == item);
         CatalogueHardware.slot(graphics, cell, lit, CrtTuning.current());
         graphics.item(new ItemStack(item), cell.x() + look.iconInset(), cell.y() + look.iconInset());
+        if (greyed(item)) {
+            graphics.fill(
+                    cell.x() + look.iconInset(),
+                    cell.y() + look.iconInset(),
+                    cell.x() + look.iconInset() + ICON,
+                    cell.y() + look.iconInset() + ICON,
+                    look.unknownColor());
+        }
         if (marksTable(item)) {
             CatalogueHardware.tableIcon(
                     graphics, look, cell.right() - look.tableIconSize(), cell.bottom() - look.tableIconSize());

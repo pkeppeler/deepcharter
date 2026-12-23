@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
@@ -406,6 +407,7 @@ public class ObtainableItemsTest {
             auditNeeded(helper, server, derived);
             List<String> idle = stationFindings(derivation.idleStations());
             expect(helper, idle.isEmpty(), "%s", idle);
+            auditUnnamed(helper, server, found);
             auditLayers(
                     helper,
                     found,
@@ -446,6 +448,37 @@ public class ObtainableItemsTest {
      * why a crew can wait for it. None today.
      */
     private static final Map<String, String> DEEP_COSTS = Map.of();
+
+    /**
+     * The catalogue does not bring up what is below layer 1 (#2261): every item the world first yields there, that a
+     * recipe makes or takes (so the catalogue could name it), is in
+     * {@link ObtainableItems#CATALOGUE_UNNAMED}, and nothing else is.
+     */
+    private static void auditUnnamed(GameTestHelper helper, MinecraftServer server, Map<Item, Found> found) {
+        Set<Item> nameable =
+                new HashSet<>(RecipeUnlocksPayload.of(server).unlockers().keySet());
+        ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
+        server.getRecipeManager()
+                .getLearnableRecipes()
+                .forEach(holder -> holder.value().placementInfo().ingredients().stream()
+                        .flatMap(ingredient -> ingredient.display().resolveForStacks(context).stream())
+                        .forEach(stack -> nameable.add(stack.getItem())));
+        Set<String> wrong = new TreeSet<>();
+        BuiltInRegistries.ITEM.stream().forEach(item -> {
+            boolean deep = nameable.contains(item)
+                    && found.containsKey(item)
+                    && found.get(item).layer() > 1;
+            if (deep != new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED)) {
+                wrong.add((deep ? "add " : "remove ") + id(item));
+            }
+        });
+        expect(
+                helper,
+                wrong.isEmpty(),
+                "%s does not match what the world yields below layer 1: %s",
+                ObtainableItems.CATALOGUE_UNNAMED.location(),
+                wrong);
+    }
 
     /**
      * Every cost is paid from what the world yields at or above the band that asks for it ({@link #layerCosts}),

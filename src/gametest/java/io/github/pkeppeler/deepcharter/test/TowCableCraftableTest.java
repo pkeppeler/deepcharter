@@ -3,17 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
-import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -63,52 +58,21 @@ public class TowCableCraftableTest {
     }
 
     /**
-     * The towing step asks for the tow cable, so its recipe is known and in the book of a player on that step. The
-     * lead and string recipes follow the plain rule: string makes the lead known, cloth makes the string known.
+     * The recipes a crew needs to tow a wreck are in the book of a player who holds nothing and has done no step
+     * (#2261).
      */
-    @GameTest(maxTicks = 100)
-    public void theTowingStepShowsTheCableAndHoldingStringAndClothShowsTheRest(GameTestHelper helper) {
+    @GameTest
+    public void aNewPlayersBookHoldsTheCableTheLeadStringAndScrapIron(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer player = MockPlayers.join(helper, "Cabler").player();
-        Identifier towStep =
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/company_property/tow_prospector");
-        expect(
-                helper,
-                Charters.found(
-                                server,
-                                player.getUUID(),
-                                "Cable " + UUID.randomUUID().toString().substring(0, 8))
-                        .isEmpty(),
-                "founding a charter should succeed");
-        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
-                .orElseThrow()
-                .id();
-        // The step is current once every step before it is done.
-        for (Identifier directive : HandbookChapters.directivesOrEmpty(server)) {
-            if (directive.equals(towStep)) {
-                break;
-            }
-            HandbookProgressData.get(server).complete(charter, directive);
+        for (Identifier recipe : List.of(
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable"),
+                Identifier.withDefaultNamespace("lead"),
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "string_from_cloth"),
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"))) {
+            expectShown(helper, server, player, recipe, true);
         }
-        Identifier cable = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable");
-        Identifier lead = Identifier.withDefaultNamespace("lead");
-        Identifier stringFromCloth = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "string_from_cloth");
-
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    expectShown(helper, server, player, cable, true);
-                    expectShown(helper, server, player, lead, false);
-                    expectShown(helper, server, player, stringFromCloth, false);
-                })
-                .thenExecute(() -> {
-                    player.getInventory().add(new ItemStack(Items.STRING));
-                    player.getInventory().add(new ItemStack(ours("salvage_cloth")));
-                })
-                .thenWaitUntil(() -> {
-                    expectShown(helper, server, player, lead, true);
-                    expectShown(helper, server, player, stringFromCloth, true);
-                })
-                .thenSucceed();
+        helper.succeed();
     }
 
     private static void expectShown(
