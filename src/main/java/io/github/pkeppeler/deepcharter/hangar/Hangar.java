@@ -189,7 +189,9 @@ public final class Hangar {
             return;
         }
         // A rescue tug out is theirs too: they must still be able to board it (#2217).
-        data.get().tugOf(player).ifPresent(tug -> reassignPod(server, tug.pod(), charter.get().id()));
+        data.get()
+                .tugOf(player)
+                .ifPresent(tug -> reassignPod(server, tug.pod(), charter.get().id()));
         data.get().slotOf(player).ifPresent(slot -> {
             HangarTerminal.disarm(slot.pod());
             moveMole(server, data.get(), slot, charter.get().id());

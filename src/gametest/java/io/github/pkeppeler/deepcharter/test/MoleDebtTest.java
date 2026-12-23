@@ -44,9 +44,9 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -317,7 +317,11 @@ public class MoleDebtTest {
                         long sold = pilot.soundsHeard().stream()
                                 .filter(DeepSound.UI_PURCHASE.event().location()::equals)
                                 .count();
-                        expect(helper, sold == 1, "arming and a too early press are silent, giving up sounds once: %s", sold);
+                        expect(
+                                helper,
+                                sold == 1,
+                                "arming and a too early press are silent, giving up sounds once: %s",
+                                sold);
                         helper.succeed();
                     });
                 }));

@@ -1233,8 +1233,11 @@ public class WreckTest {
         }
     }
 
-    /** Two whose respawn is one point inside the office come back apart (#2217). */
-    @GameTest
+    /**
+     * Two whose respawn is one point inside the office come back apart (#2217). In a batch of its own: its players
+     * stand on the office's spot, where another test's crew would be moved off them.
+     */
+    @GameTest(environment = "deepcharter-test:wreck_shared_office")
     public void aCrewOfTwoWithOneRespawnPointInTheOfficeWakesOnTwoSpots(GameTestHelper helper) {
         GlobalPos office = Colony.respawnPoint(server(helper))
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));

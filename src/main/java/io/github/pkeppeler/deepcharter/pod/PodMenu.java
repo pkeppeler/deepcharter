@@ -631,9 +631,7 @@ public final class PodMenu extends SlottedMenu {
     /** A fitted part stays for good. Ore moves between the hold and the pack like any item (ADR 0110). */
     @Override
     protected Optional<Component> keeps(RuleSlot slot) {
-        return slot.container == parts
-                ? Optional.of(fittedForGood())
-                : Optional.empty();
+        return slot.container == parts ? Optional.of(fittedForGood()) : Optional.empty();
     }
 
     /** A hold slot past what the hold shows is not there, nor is the strongbox while it does not show. */

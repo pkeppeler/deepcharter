@@ -304,8 +304,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             }
         }
         // The pager is there only when the orders take more than a page; the heading's text always is.
-        int headingRight =
-                rightColumn() + CrtText.width(font, orderHeading()) + (pages > 1 ? PAGER_ROOM : 0);
+        int headingRight = rightColumn() + CrtText.width(font, orderHeading()) + (pages > 1 ? PAGER_ROOM : 0);
         boolean heading = headingRowBottom(headingTop()) <= priceRoomBottom() && headingRight <= contentRight(MARGIN);
         return heading && (!pricesInline || rightColumn() + widestPrice() <= contentRight(MARGIN));
     }
@@ -820,8 +819,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         String full = Component.translatable("screen.deepcharter.processor.orders_page", page + 1, pages)
                 .getString();
         // The page numbers alone where the word and the pager do not both fit, as beside a long order at 320 wide.
-        boolean fits = showingOrders()
-                || rightColumn() + CrtText.width(font, full) + PAGER_ROOM <= contentRight(MARGIN);
+        boolean fits =
+                showingOrders() || rightColumn() + CrtText.width(font, full) + PAGER_ROOM <= contentRight(MARGIN);
         return fits
                 ? full
                 : Component.translatable("screen.deepcharter.processor.orders_page_short", page + 1, pages)

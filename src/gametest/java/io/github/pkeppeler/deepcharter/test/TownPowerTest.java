@@ -24,8 +24,8 @@ import io.github.pkeppeler.deepcharter.terminal.PowerMigrationNotice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
-import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -250,10 +250,7 @@ public class TownPowerTest {
         WorldData.with(server, TownPower.TYPE, world, () -> PowerMigrationNotice.tell(crew.player()));
         helper.startSequence()
                 .thenIdle(5)
-                .thenExecute(() -> expect(
-                        helper,
-                        notices(crew).isEmpty(),
-                        "a newcomer hears nothing"))
+                .thenExecute(() -> expect(helper, notices(crew).isEmpty(), "a newcomer hears nothing"))
                 .thenSucceed();
     }
 
