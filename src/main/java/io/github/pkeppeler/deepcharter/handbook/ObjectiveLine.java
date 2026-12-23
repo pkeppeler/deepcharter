@@ -42,6 +42,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -610,10 +611,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private ObjectiveLine putFuse(Building building) {
-            // A seat is not always within reach of the breaker.
-            Component words = riding.isPresent()
-                    ? key("wake.out_to_fit", bound("key.sneak"), building.title())
-                    : key("wake.put", building.title(), use());
+            // A seat is not always within reach of the breaker, and getting out in flight drops the pilot.
+            Component words = riding.map(pod -> key(
+                            pod.onGround() ? "wake.out_to_fit" : "wake.land_to_fit",
+                            bound("key.sneak"),
+                            building.title()))
+                    .orElseGet(() -> key("wake.put", building.title(), use()));
             return at(words, surface(TownLights.breaker(server, building)));
         }
 
@@ -640,7 +643,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return Optional.of(
                         down
                                 ? plain(key("way_up_buy", bound("key.jump")))
-                                : at(key("scanner.buy", use()), ObjectivePlace.UPGRADE_TERMINAL));
+                                : bringTheMole()
+                                        .orElseGet(
+                                                () -> at(key("scanner.buy", use()), ObjectivePlace.UPGRADE_TERMINAL)));
             }
             if (down && carried > 0 && account + carried >= price) {
                 return Optional.of(plain(key("way_up", bound("key.jump"))));
@@ -1037,9 +1042,25 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return selling ? drill() : plain(earn(price - account - carried));
             }
             if (!selling && account >= price) {
-                return worded(entry);
+                return bringTheMole().orElseGet(() -> worded(entry));
             }
             return carried > 0 ? sell() : dig();
+        }
+
+        /**
+         * The terminal sells a part only to a parked pod, so a Mole that is not parked there comes first. Empty when it
+         * is parked, or is not loaded to be judged.
+         */
+        private Optional<ObjectiveLine> bringTheMole() {
+            Optional<BlockPos> terminal = Colony.anchor(server, ColonyAnchor.UPGRADE_TERMINAL);
+            return mole.filter(found -> terminal.filter(pos -> !Terminals.isParkedAt(found, pos))
+                            .isPresent())
+                    .map(found -> {
+                        boolean seated = riding.filter(found::equals).isPresent();
+                        return at(
+                                key("scanner.drive"),
+                                seated ? position(ObjectivePlace.UPGRADE_TERMINAL) : molePosition());
+                    });
         }
 
         private static Component earn(long more) {

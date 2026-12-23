@@ -157,6 +157,12 @@ public class ObjectiveLineTest {
             }
         }
 
+        /** Stands {@code pod} where the upgrade terminal serves it. */
+        void park(PodEntity pod) {
+            pod.setPos(
+                    Vec3.atBottomCenterOf(anchor(ColonyAnchor.UPGRADE_TERMINAL).east(2)));
+        }
+
         /** Fits {@code pod} with the first tier of {@code track}. */
         void install(PodEntity pod, ComponentTrack track) {
             PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter.id()));
@@ -766,8 +772,19 @@ public class ObjectiveLineTest {
                 second.getInventory().clearContent();
                 Charters.deposit(
                         scene.server(), scene.charter().id(), UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1));
-                Optional<ObjectiveLine> buy = expect(
-                        helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.buy", "the money for it");
+                // The terminal sells only to a parked pod: on foot the way is to the Mole, seated to the terminal.
+                Optional<ObjectiveLine> fetch =
+                        expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.drive", "not parked");
+                expectTarget(helper, fetch, bare.blockPosition(), "the way to the Mole");
+                second.startRiding(bare);
+                Optional<ObjectiveLine> drive =
+                        expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.drive", "seated");
+                expectTarget(helper, drive, scene.anchor(ColonyAnchor.UPGRADE_TERMINAL), "the drive to the terminal");
+                second.stopRiding();
+                stand(helper, crew, hangarAnchor(helper));
+                scene.park(bare);
+                Optional<ObjectiveLine> buy =
+                        expect(helper, scene.server(), second, ObjectiveState.BARE_MOLE, "scanner.buy", "parked");
                 expectTarget(helper, buy, scene.anchor(ColonyAnchor.UPGRADE_TERMINAL), "the way to the terminal");
                 second.startRiding(bare);
                 second.setPos(
@@ -843,7 +860,10 @@ public class ObjectiveLineTest {
                             scene.player(), memory -> memory.withFlown().withDrilled());
                     scene.player().getInventory().add(new ItemStack(Building.BRICKWORKS.fuse()));
                     scene.seat();
-                    scene.expect(ObjectiveState.BUILDING_FUSE, "wake.out_to_fit", "seated");
+                    scene.mole().setOnGround(true);
+                    scene.expect(ObjectiveState.BUILDING_FUSE, "wake.out_to_fit", "seated on the ground");
+                    scene.mole().setOnGround(false);
+                    scene.expect(ObjectiveState.BUILDING_FUSE, "wake.land_to_fit", "seated in flight");
                 }));
     }
 
@@ -1348,6 +1368,8 @@ public class ObjectiveLineTest {
             scene.done("every_sale_counts/sell_ore");
             scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.sell_ore", "short of a scanner, ore aboard");
             Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "scanner.drive", "money, and the Mole not at the terminal");
+            scene.park(scene.mole());
             scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.buy_component", "money for a scanner");
         });
     }

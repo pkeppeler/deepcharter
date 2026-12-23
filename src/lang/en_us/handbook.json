@@ -536,6 +536,8 @@
   "deepcharter.objective.scanner.earn": "Your Mole has no scanner: earn $%s, drill more ore",
   "deepcharter.objective.tug.get_out": "Your tug can't drill. Get out: %s",
   "deepcharter.objective.tug.land": "HANGAR: land your tug in the bay, it can't drill",
+  "deepcharter.objective.wake.land_to_fit": "Land, get out (%s), then fit the %s fuse",
+  "deepcharter.objective.scanner.drive": "Drive your Mole to the upgrade terminal",
   "deepcharter.objective.earn": "Earn $%s for a scanner: drill more ore",
   "deepcharter.objective.drill.there": "Ore depth: drive into a vein, or hold %s to go deeper",
   "deepcharter.objective.dig_ground": "Go to the dig ground, hold %s to drill",
