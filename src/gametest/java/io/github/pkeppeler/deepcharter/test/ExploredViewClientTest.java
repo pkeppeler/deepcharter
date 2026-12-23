@@ -256,14 +256,15 @@ public class ExploredViewClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Puts a shaft 3 blocks beside the scan's plane in the player's map, under the ground {@code ahead} of the pod.
+     * Puts a shaft {@code beside} blocks beside the scan's plane in the player's map, under the ground {@code ahead}
+     * of the pod.
      */
-    private static void digBeside(TestServerContext server, int ahead) {
+    private static void digBeside(TestServerContext server, int ahead, int beside) {
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
             PodEntity pod = pod(player);
             Direction facing = pod.getDirection();
-            BlockPos middle = pod.blockPosition().relative(facing, ahead).relative(facing.getClockWise(), 3);
+            BlockPos middle = pod.blockPosition().relative(facing, ahead).relative(facing.getClockWise(), beside);
             ExploredProbe.dug(
                     player,
                     BlockPos.betweenClosed(
@@ -277,6 +278,9 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         require(
                 labels.stream().anyMatch(label -> label.startsWith("3 M ")),
                 where + ", the shaft 3 blocks beside the scan should say how far it is: " + labels);
+        require(
+                context.computeOnClient(client -> screen.distancesReadRight()),
+                where + ", a distance is written beside another outline than its own: " + labels);
     }
 
     /** At the zoom the map opens on, and the next one out, the shaft beside the scan has its distance. */
@@ -285,11 +289,11 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTicks(20);
         context.runOnClient(client -> screen.enlarge(alongPod(client)));
         context.waitTicks(2);
+        context.takeScreenshot("explored-map-beside-" + where.replace(' ', '-'));
         requireNamed(context, screen, where);
         context.getInput().scroll(-1);
         context.waitTicks(2);
         requireNamed(context, screen, where + ", one step out");
-        context.takeScreenshot("explored-map-beside-" + where.replace(' ', '-'));
         close(context);
     }
 
@@ -327,7 +331,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             ScannerHudTest.placeBesidePod(
                     server, ahead, -4, FindBlocks.of(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
         }
-        digBeside(server, 4);
+        digBeside(server, 4, 3);
         List<BlockPos> finds = server.computeOnServer(minecraftServer -> {
             PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
             return Arrays.stream(FINDS_BESIDE)
@@ -410,7 +414,10 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             withoutTheParts(context);
             mapMemory(context, server, gold);
             fromAbove(context, server);
-            digBeside(server, 4);
+            fit(server, ComponentTrack.MAP_OUTLINES);
+            digBeside(server, 4, 3);
+            // One farther off, by which the distance of the first one would be read as its own.
+            digBeside(server, 14, 10);
             theShaftBesideTheScanIsNamed(context, "in the default window");
             context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);
             context.runOnClient(client -> client.options.guiScale().set(2));

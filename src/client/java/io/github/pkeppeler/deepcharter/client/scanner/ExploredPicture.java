@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.IntPredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -75,6 +76,11 @@ final class ExploredPicture {
 
     /** The most drawn cells kept: far over the blocks of one look at one size. */
     private static final int MAX_CELLS = 4096;
+
+    /** The side of a square of {@link #outlineAt}. */
+    private static final int SQUARE = 4;
+
+    private static final int SEVERAL = -1;
 
     /** The fewest outlined cells that are drawn: less is a glimpse, not a place. */
     private static final int MIN_CELLS = 12;
@@ -157,10 +163,10 @@ final class ExploredPicture {
     }
 
     /**
-     * The distance to write beside an outline: at the screen pixel ({@code x}, {@code y}), or near the outline's
-     * {@code box}.
+     * The distance to write beside the outline {@code number}: at the screen pixel ({@code x}, {@code y}), or near the
+     * outline's {@code box}.
      */
-    record Label(int x, int y, int distance, ScreenRectangle box) {}
+    record Label(int x, int y, int distance, ScreenRectangle box, int number) {}
 
     /** A shaft seen from above, at a screen pixel of the picture, and whether it goes on over and under the cut. */
     record Shaft(int x, int y, boolean up, boolean down) {}
@@ -175,6 +181,12 @@ final class ExploredPicture {
     private @Nullable Shot shown;
     private List<Label> labels = List.of();
     private List<Shaft> shafts = List.of();
+
+    /**
+     * The outline that lies in each square of {@link #SQUARE} pixels, by its number, 0 for none and {@link #SEVERAL}
+     * for more than one.
+     */
+    private int[] outlineAt = new int[0];
 
     /** The scan drawn over the map, when one lies in the cut. */
     private Optional<ScanSlice> live = Optional.empty();
@@ -220,6 +232,31 @@ final class ExploredPicture {
 
     List<Label> labels() {
         return labels;
+    }
+
+    /** Whether of all outlines only {@code number} may lie in {@code box}, in the picture's pixels. */
+    boolean hasNoOther(ScreenRectangle box, int number) {
+        return !anySquare(box, found -> found != 0 && found != number);
+    }
+
+    /** Whether the outline {@code number} may lie in {@code box}. */
+    boolean has(ScreenRectangle box, int number) {
+        return anySquare(box, found -> found == number || found == SEVERAL);
+    }
+
+    private boolean anySquare(ScreenRectangle box, IntPredicate wanted) {
+        Shot shot = Objects.requireNonNull(shown, "a picture with labels is shown");
+        int columns = shot.width() / SQUARE + 1;
+        int right = Math.min(box.right(), shot.width() - 1) / SQUARE;
+        int bottom = Math.min(box.bottom(), shot.height() - 1) / SQUARE;
+        for (int row = Math.max(0, box.top()) / SQUARE; row <= bottom; row++) {
+            for (int column = Math.max(0, box.left()) / SQUARE; column <= right; column++) {
+                if (wanted.test(outlineAt[row * columns + column])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     List<Shaft> shafts() {
@@ -822,6 +859,7 @@ final class ExploredPicture {
         }
 
         private void outlines(int[] image) {
+            outlineAt = new int[(shot.width() / SQUARE + 1) * (shot.height() / SQUARE + 1)];
             boolean[] seen = new boolean[rank.length];
             List<Label> found = new ArrayList<>();
             int[] queue = new int[rank.length];
@@ -854,14 +892,31 @@ final class ExploredPicture {
                 if (shown < MIN_CELLS) {
                     continue;
                 }
+                int number = found.size() + 1;
                 for (int cell = 0; cell < tail; cell++) {
                     outline(image, queue[cell]);
+                    mark(queue[cell], number);
                 }
-                found.add(label(queue, tail));
+                found.add(label(queue, tail, number));
             }
             // The nearest first: the screen gives each the best place that those before it left.
             found.sort(Comparator.comparingInt(label -> Math.abs(label.distance())));
             labels = List.copyOf(found);
+        }
+
+        /** Notes the outline {@code number} in the squares that the cell {@code at} lies in. */
+        private void mark(int at, int number) {
+            int squares = shot.width() / SQUARE + 1;
+            for (int y = Math.max(0, pixelY(at)) / SQUARE;
+                    y <= Math.min(shot.height() - 1, pixelY(at) + size - 1) / SQUARE;
+                    y++) {
+                for (int x = Math.max(0, pixelX(at)) / SQUARE;
+                        x <= Math.min(shot.width() - 1, pixelX(at) + size - 1) / SQUARE;
+                        x++) {
+                    int square = y * squares + x;
+                    outlineAt[square] = outlineAt[square] == 0 || outlineAt[square] == number ? number : SEVERAL;
+                }
+            }
         }
 
         /** The cell at ({@code column}, {@code row}) of the grid, or -1 past it. */
@@ -895,7 +950,7 @@ final class ExploredPicture {
          * middle of what shows, past every cell that a line of text there would lie on, with the distance of the
          * part it stands beside.
          */
-        private Label label(int[] cells, int count) {
+        private Label label(int[] cells, int count, int number) {
             int top = shot.height();
             int bottom = 0;
             int leftmost = shot.width();
@@ -921,7 +976,7 @@ final class ExploredPicture {
                 }
             }
             ScreenRectangle box = new ScreenRectangle(leftmost, top, rightmost + size - leftmost, bottom + size - top);
-            return new Label(right, middle, outline[beside], box);
+            return new Label(right, middle, outline[beside], box, number);
         }
 
         private void outline(int[] image, int at) {

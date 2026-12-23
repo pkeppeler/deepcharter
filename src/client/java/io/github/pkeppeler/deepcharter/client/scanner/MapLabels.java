@@ -79,11 +79,11 @@ final class MapLabels {
 
     /**
      * Writes {@code text} at the best of {@code spots}: the first off {@code frame}, else the first that hides
-     * nothing of the scan, else the first that hides no more than ore. Whether there was one.
+     * nothing of the scan, else the first that hides no more than ore. Answers which, or empty when there is none.
      */
-    boolean place(Component text, List<ScreenPosition> spots, Optional<ScreenRectangle> frame) {
-        Optional<ScreenRectangle> clean = Optional.empty();
-        Optional<ScreenRectangle> overOre = Optional.empty();
+    Optional<ScreenPosition> place(Component text, List<ScreenPosition> spots, Optional<ScreenRectangle> frame) {
+        Optional<ScreenPosition> clean = Optional.empty();
+        Optional<ScreenPosition> overOre = Optional.empty();
         for (ScreenPosition spot : spots) {
             ScreenRectangle box = box(text, spot.x(), spot.y());
             if (!isClear(box)) {
@@ -91,18 +91,18 @@ final class MapLabels {
             }
             if (frame.filter(box::overlaps).isEmpty()) {
                 write(text, box);
-                return true;
+                return Optional.of(spot);
             }
             Hidden under = hidden.apply(box);
             if (under == Hidden.NOTHING && clean.isEmpty()) {
-                clean = Optional.of(box);
+                clean = Optional.of(spot);
             } else if (under == Hidden.ORE && overOre.isEmpty()) {
-                overOre = Optional.of(box);
+                overOre = Optional.of(spot);
             }
         }
-        Optional<ScreenRectangle> best = clean.isPresent() ? clean : overOre;
-        best.ifPresent(box -> write(text, box));
-        return best.isPresent();
+        Optional<ScreenPosition> best = clean.isPresent() ? clean : overOre;
+        best.ifPresent(spot -> write(text, box(text, spot.x(), spot.y())));
+        return best;
     }
 
     /** Keeps later labels off where {@code text} would be at {@code spot}: they would be read as its line's. */
