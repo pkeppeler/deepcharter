@@ -8,10 +8,12 @@ import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -65,20 +67,35 @@ public class SpawnTest {
         ColonyEvents.BUILT.register((server, colony) -> BUILT_SPAWN.compareAndSet(null, server.getRespawnData()));
     }
 
-    /** Runs {@code check} once the place of every player arriving has loaded, and succeeds. */
+    /**
+     * Runs {@code check} once the place of every player arriving has loaded, and succeeds. The chunks load in real time
+     * on a server that may run its ticks far faster, so the wait is by the clock and not by a tick limit (#2341). Call
+     * it from the test method's own tick.
+     */
     private static void onceArrived(
             GameTestHelper helper, List<Supplier<Optional<MockPlayer>>> arriving, Consumer<List<ServerPlayer>> check) {
         List<ServerPlayer> joined = new ArrayList<>();
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    while (joined.size() < arriving.size()) {
-                        Optional<MockPlayer> next = arriving.get(joined.size()).get();
-                        expect(helper, next.isPresent(), "player %s is still loading", joined.size());
-                        joined.add(next.orElseThrow().player());
-                    }
-                })
-                .thenExecute(() -> check.accept(joined))
-                .thenSucceed();
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        boolean[] checked = {false};
+        TestTicks.each(helper, () -> {
+            if (checked[0]) {
+                return;
+            }
+            while (joined.size() < arriving.size()) {
+                Optional<MockPlayer> next = arriving.get(joined.size()).get();
+                if (next.isEmpty()) {
+                    break;
+                }
+                joined.add(next.orElseThrow().player());
+            }
+            boolean all = joined.size() == arriving.size();
+            deadline.await(helper, helper.getLevel(), all, () -> "player " + joined.size() + " is still loading");
+            if (all) {
+                checked[0] = true;
+                check.accept(joined);
+                helper.succeed();
+            }
+        });
     }
 
     /** Runs {@code body} with the world spawn at {@code spawn}, and puts the old one back on the same tick. */
@@ -143,7 +160,7 @@ public class SpawnTest {
                 player.getYRot());
     }
 
-    @GameTest(environment = "deepcharter-test:spawn_walk", maxTicks = 600)
+    @GameTest(environment = "deepcharter-test:spawn_walk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void aNewPlayerArrivesOnTheOfficeFloorFacingItsDoorAndWalksOut(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos office = office(helper);
@@ -179,7 +196,7 @@ public class SpawnTest {
      * player would stand: none is in a wall, on the roof or inside another. The block stays until they are in, because
      * the spot is chosen when its chunk has loaded, so the test is a batch of its own.
      */
-    @GameTest(environment = "deepcharter-test:spawn_together", maxTicks = 600)
+    @GameTest(environment = "deepcharter-test:spawn_together", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void playersWhoArriveTogetherAllStandOnTheFloorClearOfBlocks(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel overworld = server.overworld();
@@ -375,7 +392,7 @@ public class SpawnTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 600)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void aNewPlayerAfterTheWorldSpawnMovedArrivesThere(GameTestHelper helper) {
         LevelData.RespawnData moved = movedSpawn(helper);
         Supplier<Optional<MockPlayer>> arriving =
