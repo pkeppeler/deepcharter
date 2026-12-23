@@ -8,8 +8,9 @@ Issue [#2206](https://github.com/pkeppeler/deepcharter/issues/2206), part of [#2
 
 ## Decision
 
+- **The Brickworks is an entry in `colony/Building` ([ADR 0210](0210-a-building-wakes-by-its-own-fuse.md)) with a kiln house of its own** behind the ore processor, on the west street: its breaker, shutter, hatches and stack. It has no terminal. It has no wall sign: the town's sign tiles are all in use.
 - **The fuse is not placed by worldgen.** A pod bores wherever its pilot likes, so nothing fixed in the rock is on every pilot's way. While the Brickworks is shut, a pod that bores down into layer 1's Deep Claim, piloted by a player with no Brickworks fuse, gets a lit fuse box in the wall of its bore, on the side it faces. The next slab it bores fetches the fuse into the pilot's pack. A pilot can also drill or use the box.
-- **No saved state.** A box stays in the wall only when the pack is full. A pilot who loses the fuse gets another box on the next slab of the Deep Claim.
+- **No saved state.** Taking a fuse puts rock back where the box was, so the bore keeps its walls. A box stays in the wall only when the pack is full. A pilot who loses the fuse gets another box on the next slab of the Deep Claim.
 - **Brick is gated at the processor alone.** A shut Brickworks takes the brick line, MAKE SLAG BRICK and PRESS CRATE off the screen and refuses both actions. The spoil hopper, the liner and the heat shield stay on sale, and their text says the brick is the Brickworks'.
 - **A town lit before this has it awake**, as every building that opens on something a world could already do.
 

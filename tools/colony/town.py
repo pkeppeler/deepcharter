@@ -111,10 +111,11 @@ SITES = {
 # The dim glow's light level, which TownLights restores.
 GLOW_LEVEL = parts.GLOW_LEVEL
 
-# The buildings whose lamps are lit behind their windows (the Works' ore house at work, the office the world spawn is in, Joy's desk).
+# The buildings whose lamps are lit behind their windows (the Works' ore house at work, the office the world spawn is in, Joy's desk,
+# the Brickworks' kiln once its fuse is in).
 # Every other building is dark inside, a dim glow in place of lamps (parts.dim_glow): a town of lit rooms and nobody in them reads as
 # eerie, a few left on reads as lived in. A piece is named by its structure path.
-LIT_PIECES = ("works", "office", "personnel_office")
+LIT_PIECES = ("works", "office", "personnel_office", "brickworks")
 
 
 def dark(piece: str) -> bool:

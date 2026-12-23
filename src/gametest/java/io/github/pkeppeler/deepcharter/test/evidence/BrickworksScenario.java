@@ -2,15 +2,19 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.BrickworksFuseBox;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
-import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
@@ -48,6 +52,9 @@ public class BrickworksScenario extends EvidenceScenario {
     /** Rows of Stone Benches the pod bores through before the Deep Claim. */
     private static final int ABOVE = 2;
 
+    private static final int LOOK_TICKS = 6;
+    private static final int SETTLE_TICKS = 40;
+
     private final UUID[] pod = new UUID[1];
 
     @Override
@@ -68,12 +75,15 @@ public class BrickworksScenario extends EvidenceScenario {
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             BlockPos processor = singleplayer.getServer().computeOnServer(BrickworksScenario::setUpProcessor);
             processorStill(context, processor, "processor-shut");
+            buildingStill(context, singleplayer, "kiln-house-shut");
 
             findTheFuse(context, singleplayer);
 
             singleplayer.getServer().runOnServer(server -> {
-                Brickworks.wake(server);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (!Buildings.wake(player, Building.BRICKWORKS)) {
+                    throw new AssertionError("the Brickworks should wake");
+                }
                 player.setGameMode(GameType.SURVIVAL);
                 // arrived-ok: back beside the processor, followed by the screen's own wait
                 player.teleportTo(
@@ -88,7 +98,25 @@ public class BrickworksScenario extends EvidenceScenario {
             });
             ClientWait.arrived(context, singleplayer.getServer());
             processorStill(context, processor, "processor-awake");
+            buildingStill(context, singleplayer, "kiln-house-awake");
         }
+    }
+
+    /** The kiln house from across the west street. */
+    private void buildingStill(ClientGameTestContext context, TestSingleplayerContext singleplayer, String shot) {
+        BlockPos centre = singleplayer
+                .getServer()
+                .computeOnServer(server -> Colony.placed(server)
+                        .orElseThrow(() -> new AssertionError("no colony"))
+                        .center());
+        Vec3 feet = Vec3.atBottomCenterOf(centre.offset(-9, 1, -12));
+        teleportLooking(singleplayer, feet, feet.add(0, 1.62, 0), Vec3.atCenterOf(centre.offset(-18, 3, -18)));
+        ClientWait.arrived(context, singleplayer.getServer());
+        ClientWait.until(context, "the town rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        clearOverlays(context);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the lamps and the shutter reach the client's light
+        clearOverlays(context);
+        still(context, shot);
     }
 
     private void processorStill(ClientGameTestContext context, BlockPos processor, String shot) {
@@ -111,6 +139,7 @@ public class BrickworksScenario extends EvidenceScenario {
         BlockPos at = player.blockPosition().relative(Direction.EAST, 2);
         server.overworld().setBlock(at, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
         TownPowers.switchOn(server);
+        TownLights.draw(server, TownPower.get(server));
         return at;
     }
 
@@ -121,7 +150,7 @@ public class BrickworksScenario extends EvidenceScenario {
             ServerLevel one = TestLayers.level(server, 1);
             RoomCarver.carve(one, X - 4, X + 3, deepTop - 8, floor - 1, Z - 4, Z + 4, Blocks.STONE);
             RoomCarver.carve(one, X - 4, X + 3, floor, floor + 6, Z - 4, Z + 4, Blocks.AIR);
-            server.getPlayerList().getPlayers().getFirst().teleportTo(one, X, floor, Z + 1, Set.of(), 180f, 30f, true);
+            server.getPlayerList().getPlayers().getFirst().teleportTo(one, X, floor, Z + 1, Set.of(), 180f, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
         ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 4);
@@ -149,6 +178,10 @@ public class BrickworksScenario extends EvidenceScenario {
                 () -> (box[0] = singleplayer.getServer().computeOnServer(server -> findBox(server, deepTop, floor)))
                         != null,
                 () -> "no box");
+        clearOverlays(context);
+        context.waitTicks(
+                LOOK_TICKS); // tick-wait: the pod settles into the slab and the box's light reaches the client
+        clearOverlays(context);
         frame(context);
         screenshot(context, "fuse-box-from-the-seat");
         ClientWait.until(
@@ -178,7 +211,17 @@ public class BrickworksScenario extends EvidenceScenario {
             player.teleportTo(one, eye.x, eye.y - player.getEyeHeight(), eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
+        clearOverlays(context);
         still(context, "fuse-box-where-it-lies");
+    }
+
+    /** Takes down the transmission, the toasts and the chat, which would cover the box. */
+    private static void clearOverlays(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            client.gui.toastManager().clear();
+            client.gui.hud.getChat().clearMessages(false);
+            TransmissionOverlay.reset();
+        });
     }
 
     private static @Nullable BlockPos findBox(MinecraftServer server, int deepTop, int floor) {

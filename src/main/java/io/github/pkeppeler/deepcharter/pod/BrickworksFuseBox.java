@@ -119,7 +119,8 @@ public final class BrickworksFuseBox {
         Direction facing = PodSteering.nearestCardinal(pod);
         Direction side = facing;
         do {
-            for (BlockPos pos : wall(foot, row, side)) {
+            // The row over the one just cut: at the pilot's eye once the pod has settled.
+            for (BlockPos pos : wall(foot, row + 1, side)) {
                 if (blocks.canChange(pos) && blocks.getBlockState(pos).is(SlagBrick.WASTE_ROCK)) {
                     level.setBlockAndUpdate(pos, BLOCK.defaultBlockState());
                     SoundPackets.playTo(pilot, DeepSound.UI_CONFIRM);

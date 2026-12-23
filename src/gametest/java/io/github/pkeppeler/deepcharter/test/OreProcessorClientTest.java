@@ -43,6 +43,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -77,6 +78,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     hud(context).equals(CHARTER + "  $0"),
                     "the HUD shows the charter and an empty account, got '" + hud(context) + "'");
 
+            shutBrickworksShowsNeitherOfItsServices(context, processor);
+            singleplayer.getServer().runOnServer(Brickworks::wake);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
@@ -613,6 +616,26 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .bottom();
     }
 
+    /** #2206: before the Brickworks has power the sheet has no brick line and neither button, and still fits. */
+    private static void shutBrickworksShowsNeitherOfItsServices(ClientGameTestContext context, BlockPos processor) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+        ClientWait.screen(context, OreProcessorScreen.class);
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        require(
+                context.computeOnClient(client -> screen.bricksLine().isEmpty()),
+                "a shut Brickworks has no brick line");
+        List<String> buttons = context.computeOnClient(client -> screen.children().stream()
+                .filter(AbstractWidget.class::isInstance)
+                .map(child -> ((AbstractWidget) child).getMessage().getString())
+                .toList());
+        require(
+                !buttons.contains("MAKE SLAG BRICK") && !buttons.contains("PRESS CRATE"),
+                "a shut Brickworks has neither button, the screen has " + buttons);
+        require(context.computeOnClient(client -> screen.layoutFits()), "the sheet without them does not fit");
+        context.setScreen(() -> null);
+    }
+
     /**
      * The player founds a charter, carries two ores, and has a powered processor and a pod with two ores in its bay
      * beside them.
@@ -627,7 +650,6 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(),
                 3);
         TownPowers.switchOn(server);
-        Brickworks.wake(server);
         player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
         player.getInventory().add(OreRegistry.stack(OreType.SILVERIUM));
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
