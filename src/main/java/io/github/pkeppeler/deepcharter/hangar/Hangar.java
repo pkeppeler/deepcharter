@@ -553,9 +553,8 @@ public final class Hangar {
         Vec3 middle = Vec3.atBottomCenterOf(anchor);
         Comparator<Vec3> nearest = Comparator.comparingDouble(slot -> slot.distanceToSqr(middle));
         List<Vec3> slots = new ArrayList<>();
-        // The grid only where the roof is seen to be solid: with the frame's chunk not loaded, the ring, which is clear
-        // of
-        // a hatch and is floor in a bay without one.
+        // The grid only where the roof is seen to be solid. With the frame's chunk not loaded it is the ring, which is
+        // clear of a hatch, and is floor in a bay without one.
         if (hatch(level, anchor).equals(Optional.of(false))) {
             int reach = tuning.bayRadius() / spacing * spacing;
             for (int dx = -reach; dx <= reach; dx += spacing) {
