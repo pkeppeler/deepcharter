@@ -14,8 +14,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What the thrown kit's tests share (#985): a sealed stone room in layer 1 whose floor is at {@link #FLOOR}, a person on foot at its south end who
- * faces north-to-south along +z, and the cells round {@code (x, FLOOR, Z)}. Each test has its own {@code x}. The room is dark: layer 1 holds no light.
+ * What the thrown kit's tests share (#985): a sealed stone room in layer 1 whose floor is at {@link #FLOOR}, a person
+ * on foot at its south end who faces north-to-south along +z, and the cells round {@code (x, FLOOR, Z)}. Each test has
+ * its own {@code x}. Layer 1 has no sky light, but the terrain the room is cut from holds lava, whose block light
+ * outlives the carve until the light engine clears it: a test that needs the dark waits for it.
  */
 public final class ThrowRoom {
     public static final int Z = 5400;

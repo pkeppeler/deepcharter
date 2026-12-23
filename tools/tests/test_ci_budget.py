@@ -310,6 +310,12 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             f"client-overhead-seconds at the slow-runner factor is under the measured p90 of {measured['p90']} s",
         )
 
+    def test_an_unlisted_client_class_counts_the_same_in_the_scan_and_the_mirror(self):
+        scan = re.search(r"const val DEFAULT_CLIENT_WEIGHT = (\d+)", (REPO / "gradle/gametest.gradle.kts").read_text())
+        self.assertIsNotNone(scan, "GametestScan no longer declares DEFAULT_CLIENT_WEIGHT")
+        self.assertEqual(int(scan[1]), shards.DEFAULT_CLIENT_WEIGHT)
+        self.assertEqual(shards.weight_of("test.UnlistedClientTest", {}, shards.DEFAULT_CLIENT_WEIGHT), 60)
+
     def test_no_client_class_outweighs_a_client_shard(self):
         budget = self.budget["client-shard-seconds"]
         heavy = {

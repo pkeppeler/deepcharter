@@ -1,17 +1,23 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -19,6 +25,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Sends each player their {@link ObjectiveLine} when it changes (ADR 0208). */
 public final class ObjectiveLines {
+    /** This far from where they were first seen, in blocks on the level, a player has walked. */
+    private static final double WALKED = 4;
+
     /** What each player was last sent. */
     private static final Map<UUID, Optional<ObjectiveLine>> SENT = new HashMap<>();
 
@@ -39,6 +48,11 @@ public final class ObjectiveLines {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ObjectiveMemory.of(handler.getPlayer()).hidden()) {
                 sayHidden(handler.getPlayer());
+            }
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> {
+            if (!alive) {
+                respawned(player.level().getServer(), player);
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -82,8 +96,25 @@ public final class ObjectiveLines {
     }
 
     /**
-     * Keeps what the line needs to remember of {@code player}: what they have done with a pod, and where their Mole
-     * is.
+     * Tells a player who respawns with their Mole wrecked, once for that wreck, that the hangar console sells a tug
+     * (#2269): only when the line says so too ({@link ObjectiveLine#tugOffer}).
+     */
+    private static void respawned(MinecraftServer server, ServerPlayer player) {
+        if (ObjectiveMemory.readable(player)
+                        .filter(memory -> !memory.toldOfTug())
+                        .isEmpty()
+                || !Charters.isReadable(server)) {
+            return;
+        }
+        ObjectiveLine.tugOffer(server, player).ifPresent(line -> {
+            player.sendSystemMessage(line);
+            ObjectiveMemory.change(player, memory -> memory.withToldOfTug(true));
+        });
+    }
+
+    /**
+     * Keeps what the line needs to remember of {@code player}: what they have done with a pod, whether they have
+     * walked, where their Mole is, and whether the wreck they were told about is still one.
      */
     // test-seam: the server test observes a mock player within one tick
     public static void observe(MinecraftServer server, ServerPlayer player) {
@@ -97,9 +128,49 @@ public final class ObjectiveLines {
             if (mole.isPresent()) {
                 next = next.withMoleAt(
                         GlobalPos.of(mole.get().level().dimension(), mole.get().blockPosition()));
+                next = scanner(mole.get(), next);
+            }
+            next = walking(player, next);
+            // Restored or gone: a later wreck is told of again.
+            Optional<HangarData> hangar = HangarData.readable(server);
+            if (next.toldOfTug()
+                    && hangar.isPresent()
+                    && hangar.get()
+                            .slotOf(player.getUUID())
+                            .filter(HangarData.Slot::wrecked)
+                            .isEmpty()) {
+                next = next.withToldOfTug(false);
             }
             return next;
         });
+    }
+
+    /** Which Mole has had a scanner. A part bought for another charter does nothing, so it does not count. */
+    private static ObjectiveMemory scanner(PodEntity mole, ObjectiveMemory memory) {
+        Optional<UUID> pod = Optional.of(mole.getUUID());
+        if (PodComponents.effectiveTier(mole, ComponentTrack.SCANNER) > 0) {
+            return memory.withScannedMole(pod);
+        }
+        boolean voidPart = PodComponents.partOf(mole, ComponentTrack.SCANNER).isPresent();
+        return voidPart && memory.scannedMole().equals(pod) ? memory.withScannedMole(Optional.empty()) : memory;
+    }
+
+    private static ObjectiveMemory walking(ServerPlayer player, ObjectiveMemory memory) {
+        if (memory.walked()) {
+            return memory;
+        }
+        if (player.getVehicle() != null) {
+            return memory.withWalked();
+        }
+        GlobalPos here = GlobalPos.of(player.level().dimension(), player.blockPosition());
+        Optional<GlobalPos> from = memory.walkFrom().filter(start -> start.dimension() == here.dimension());
+        if (from.isEmpty()) {
+            return memory.withWalkFrom(here);
+        }
+        BlockPos start = from.get().pos();
+        return Math.hypot(here.pos().getX() - start.getX(), here.pos().getZ() - start.getZ()) >= WALKED
+                ? memory.withWalked()
+                : memory;
     }
 
     static Optional<ColonyLayout.DigYard> digYard(MinecraftServer server) {

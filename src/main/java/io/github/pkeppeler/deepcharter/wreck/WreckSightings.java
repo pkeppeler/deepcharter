@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -159,6 +160,13 @@ public final class WreckSightings extends SavedData {
         if (state.orThrow().remove(pod) != null) {
             setDirty();
         }
+    }
+
+    /** Where the wreck {@code pod} was last seen; empty when it never was or the data cannot be read. Never throws. */
+    public static Optional<GlobalPos> lastSeen(MinecraftServer server, UUID pod) {
+        return readable(server)
+                .flatMap(data -> Optional.ofNullable(data.state.orThrow().get(pod)))
+                .map(sighting -> GlobalPos.of(sighting.level(), sighting.pos()));
     }
 
     /**

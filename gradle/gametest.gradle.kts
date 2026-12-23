@@ -829,8 +829,12 @@ object GametestScan {
 	private fun marked(markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean, rawLines: List<String>, line: Int, marker: String): Boolean =
 		markedNear(rawLines, line) { hasMarker(it, marker) }
 
-	/** A class with no entry in client-test-weights.txt counts as this many seconds, so a new class lands in a shard without anyone editing the file. */
-	const val DEFAULT_CLIENT_WEIGHT = 10
+	/**
+	 * A class with no entry in client-test-weights.txt counts as this many seconds, so a new class lands in a shard without anyone
+	 * editing the file. About the 90th percentile of the measured client classes (61 s of 178, #2283): a small default let an
+	 * unlisted 49 s class overfill its shard.
+	 */
+	const val DEFAULT_CLIENT_WEIGHT = 60
 
 	/** An evidence scenario (a name ending in Scenario) does nothing outside tools/record-evidence.sh, so it counts as this many seconds unless the file lists it. */
 	const val SCENARIO_CLIENT_WEIGHT = 1
