@@ -5,23 +5,27 @@
 #
 # One job is: setup (the job's start, the blobless checkout, the pinned merge of main, the compiled build's download and the Gradle cache
 # restore) + the program's start-up + the shard's tests. A client shard's time before its first test is measured in
-# gradle/client-overhead.txt, from six full client run attempts on 12-07 and three shards re-run in a seventh (249 shard jobs, #2104): p50
-# 82 s, p90 111 s, max 174 s; every attempt's own p50 was 78 to 84 s and p90 99 to 118 s, so the rise is the runners', not one slow run.
-# Its tail is the compiled build's download (81 s on the slowest) and Gradle's dependency resolve (25 to 58 s), not the GL install, which
-# runs beside them. A full run's shards wait for the compile job's output (#1801). A server shard's first test batch: p50 49 s, p90 59 s
-# over 32 jobs. A slow runner is 1.3 times slower in all of it, and the worst job must stay under
-# `worst-job-seconds` (280 s, 20 s under the limit) there, and a client shard also client-deadline-margin-seconds under its deadline:
-# (86 + 107) * 1.3 = 251 s.
+# gradle/client-overhead.txt, from five client runs on 12-23 (212 shard jobs, #2281): p50 75 s, p90 88 s, max 104 s.
+# Six attempts on 12-07 measured p50 82 s, p90 111 s and max 174 s (249 jobs, #2104), so runners and caches move this by a quarter.
+# A full run's shards wait for the compile job's output (#1801). A server shard's first test batch: p50 54 s, p90 61 s, max 64 s over 64
+# jobs of 12-23 (#2281). A slow runner is 1.3 times slower in all of it, and the worst job must stay under `worst-job-seconds` (280 s, 20 s under the limit)
+# there, and a client shard also client-deadline-margin-seconds under its deadline: (77 + 119) * 1.3 = 255 s.
 # A job runs one game JVM: one client already keeps a 4 vCPU runner 82 % busy, and N side by side saves at most one job with CI's planner (ADR 0123, #1722).
 job-limit-minutes 5
+# How many more shards a workflow's count may hold than the weights need (tools/tests/test_ci_budget.py, #2281). Open PRs add test
+# classes, so a count with none to spare turns the budget test red at landing after landing. A PR push takes only the shards its
+# classes need; only a full run uses the whole count, so the spare ones cost about a minute of queue.
+spare-shards 3
 slow-runner-factor 1.3
 # The most any job may take at that factor, under the limit of 300 s.
 worst-job-seconds 280
 # The setup a client shard spends before its first test, and a server shard's (seconds, measured). The client's is at least the p50 of
-# gradle/client-overhead.txt, and at the slow-runner factor at least its p90 (tools/tests/test_ci_budget.py): 86 * 1.3 = 112 >= 111. The
-# server's is held the same way by hand: 50 >= 49, 50 * 1.3 = 65 >= 59.
-client-overhead-seconds 86
-server-overhead-seconds 50
+# gradle/client-overhead.txt, and at the slow-runner factor at least its p90 (tools/tests/test_ci_budget.py): 77 * 1.3 = 100 >= 88. The
+# server's is held the same way by hand: 54 >= 54, 54 * 1.3 = 70 >= 61. The client's 77 comes from one morning and is the largest the
+# margin rule allows at client-shard-seconds 119. It does not cover a day like 12-07 (p50 82 s); #2283, the split of the classes over
+# 107 s, gives the margin back.
+client-overhead-seconds 77
+server-overhead-seconds 54
 # Seconds from the job's start at which the client action ends its run with a message (.github/actions/client-gametest), 30 s under the limit
 # for the post steps and the runner's teardown. The deadline counts from the job's start, so slow setup shortens the tests' time, not the message.
 client-deadline-seconds 270
@@ -32,15 +36,17 @@ client-apt-start-seconds 44
 # Seconds the slowest modelled client shard on a slow runner stays under that deadline (#1695): on aaf52485 two shards ran out of it,
 # because the model's 80 s of overhead and stale weights left none.
 client-deadline-margin-seconds 15
-# Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin alone would allow (270 - 15) / 1.3 - 86 = 110;
-# 107 is kept below it (#1724, #1866, #2104) because a shard's tests ran up to 1.35 times their weight on a slow runner (#1730's budget run,
-# 171 s of tests for 127 s of weight), and (86 + 107) * 1.35 = 261 s still leaves 9 s of the deadline at that factor. It cannot go lower than
-# the heaviest class (OnFootForceSendClientTest, 107 s) without splitting that class.
-client-shard-seconds 107
-# Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Measured on the first sharded run of #1574 (13 shards
-# of 115 s): 114 to 178 s of tests, 1.0 to 1.5 times its weight, because each shard also starts the campaign environments its classes
-# use; on #1730's 15-shard run, 0.85 to 1.51 times (p50 1.02). With the setup above: (50 + 1.55 * 105) * 1.3 = 277 s.
-server-shard-seconds 105
+# Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin allows (270 - 15) / 1.3 - 77 = 119, and the
+# heaviest class needs 118 (TransmissionsClientTest), so no slack is left below that (#2281); only splitting the heaviest classes buys it
+# back. A shard's tests ran up to 1.35 times their weight on a slow runner (#1730's budget run), and (77 + 119) * 1.35 = 265 s leaves 5 s
+# of the deadline at that factor.
+client-shard-seconds 119
+# Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Over the 63 finished shard jobs of #2281's five
+# runs a shard's suite took 0.60 to 2.18 times its weight (median 0.99): a batch waits for its slowest test, which the weights spread
+# evenly. The largest excess over the weight was 85 s, so a full shard ends at about 54 + 104 + 85 = 243 s.
+# `test_ci_budget.py` allows 1.55 times, above the 1.51 of #1730's 15-shard run. With the setup above:
+# (54 + 1.55 * 104) * 1.3 = 279.8 s.
+server-shard-seconds 104
 # Seconds of tool tests (tools/tests/ci-tool-test-weights.txt) one tool-test part holds, after about 40 s of setup: (40 + 100) * 1.3 = 182 s.
 tool-part-seconds 100
 # A gate-check job (tools/tests/gate_checks.py, one Gradle run over fixture trees) costs, at the measured speed: the job's setup and

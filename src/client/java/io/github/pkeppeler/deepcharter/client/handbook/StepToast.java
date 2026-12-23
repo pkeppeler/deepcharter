@@ -236,11 +236,13 @@ public final class StepToast implements Toast {
     }
 
     /**
-     * Whether the slip waits, without a limit: while a transmission is on screen, and while the scanner's full view
+     * Whether the slip waits, without a limit: while a transmission is on screen (not a line of Hal's on the radio,
+     * whose small panel it is placed clear of), and while the scanner's full view
      * covers the screen (#1507), so it shows once that closes.
      */
     private static boolean held() {
-        return TransmissionOverlay.active() || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
+        return TransmissionOverlay.transmission().isPresent()
+                || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
     }
 
     /**
