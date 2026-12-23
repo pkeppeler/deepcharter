@@ -57,8 +57,9 @@ public class TownLightingScenario extends EvidenceScenario {
                                         .getFirst()
                                         .setGameMode(GameType.SPECTATOR));
 
-                        Vec3 atBreaker = Vec3.atCenterOf(breaker).add(-2.8, 0.8, -1.6);
-                        Vec3 breakerAim = Vec3.atCenterOf(breaker).add(0, 0, 0.4);
+                        // East of the gate post, which would otherwise stand in front of the fuse box (#2217).
+                        Vec3 atBreaker = Vec3.atCenterOf(breaker).add(-1.3, 0.8, -2.2);
+                        Vec3 breakerAim = Vec3.atCenterOf(breaker).add(0, 0, 0.5);
                         Vec3 outside = Vec3.atCenterOf(centre).add(-53, 6, -5);
                         Vec3 outsideAim = Vec3.atCenterOf(centre).add(-20, 6, -7);
                         Vec3 above = Vec3.atCenterOf(centre).add(-62, 30, 20);
