@@ -46,8 +46,8 @@ public class TetherPacingTest {
                 Consumable.HULL_NANOBOTS.price());
         expect(
                 helper,
-                dives >= 0.06 && dives <= 0.25,
-                "a tether should cost 0.06 to 0.25 of a first dive, it costs %.2f",
+                dives >= 0.07 && dives <= 0.28,
+                "a tether should cost 0.07 to 0.28 of a first dive, it costs %.2f",
                 dives);
         expect(
                 helper,

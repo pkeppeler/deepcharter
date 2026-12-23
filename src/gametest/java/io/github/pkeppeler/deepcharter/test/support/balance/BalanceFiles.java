@@ -17,7 +17,6 @@ import java.util.Optional;
 public final class BalanceFiles {
     public static final String CAVE_ORE = "cave-ore.txt";
     public static final String SNAPSHOT = "snapshot.txt";
-    public static final String TARGETS = "targets.txt";
 
     /** Set by {@code tools/balance.sh}: the names of the files to write and not compare, with commas. */
     private static final String WRITE = "deepcharter.balance.write";

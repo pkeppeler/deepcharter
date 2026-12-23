@@ -268,20 +268,20 @@ public class ThrownKitPacingTest {
                     Math.round(layerTwo));
         }
         expectBand(helper, hold.throwsNeeded(measured), 2, 6, "throws to hold a dark stretch for five minutes");
-        expectShare(helper, hold.cost(measured), layerTwo, 0.022, 0.11, "holding a dark stretch for five minutes");
+        expectShare(helper, hold.cost(measured), layerTwo, 0.021, 0.106, "holding a dark stretch for five minutes");
         expectBand(helper, hush.throwsNeeded(measured), 4, 10, "throws in the solo Hush tow");
-        expectShare(helper, hush.cost(measured), layerTwo, 0.13, 0.31, "the solo Hush tow");
+        expectShare(helper, hush.cost(measured), layerTwo, 0.127, 0.297, "the solo Hush tow");
         expectBand(helper, listener.throwsNeeded(measured), 2, 3, "throws against a Listener");
-        expectShare(helper, listener.cost(measured), layerTwo, 0.044, 0.155, "a Listener");
+        expectShare(helper, listener.cost(measured), layerTwo, 0.042, 0.149, "a Listener");
     }
 
     @GameTest
     public void eachItemCostsAFractionOfALayerOneDive(GameTestHelper helper) {
         double layerOne = layerOneDiveNet();
         LOGGER.info("[thrown-kit] a first dive nets ${}", Math.round(layerOne));
-        expectShareOfLayerOne(helper, Consumable.THROWN_FLARE, layerOne, 0.013, 0.038);
-        expectShareOfLayerOne(helper, Consumable.THROWN_DECOY, layerOne, 0.038, 0.076);
-        expectShareOfLayerOne(helper, Consumable.THROWN_CHARGE, layerOne, 0.09, 0.14);
+        expectShareOfLayerOne(helper, Consumable.THROWN_FLARE, layerOne, 0.014, 0.042);
+        expectShareOfLayerOne(helper, Consumable.THROWN_DECOY, layerOne, 0.042, 0.084);
+        expectShareOfLayerOne(helper, Consumable.THROWN_CHARGE, layerOne, 0.098, 0.153);
         expect(
                 helper,
                 Consumable.THROWN_CHARGE.price() > Consumable.BLASTING_CHARGE.price(),

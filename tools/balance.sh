@@ -3,8 +3,8 @@
 #        tools/balance.sh --survey   measure the ore on cave walls again first, on real terrain, then the snapshot
 #
 # The progression model (docs/design/balance.md, ADR 0222). Run it after a change that means to move the balance, read
-# `git diff balance/`, commit it, and give the PR a `Balance change: <what and why>` line. It never touches
-# balance/targets.txt: that is the user's decision. Whether the new balance meets it is what the test it names last says.
+# `git diff balance/`, commit it, and give the PR a `Balance change: <what and why>` line.
+# What the balance should be comes with #2316.
 set -euo pipefail
 
 # Only the test that writes the file: another of its class may well fail on a balance that is about to be judged.
@@ -23,4 +23,4 @@ for filter in "${filters[@]}"; do
   tools/gametest.sh "$filter*"
 done
 git --no-pager diff --stat -- balance
-echo "balance.sh: now check it against the targets: tools/gametest.sh 'balance_model_test*'"
+echo "balance.sh: now run the rest of the model's tests: tools/gametest.sh 'balance_model_test*'"

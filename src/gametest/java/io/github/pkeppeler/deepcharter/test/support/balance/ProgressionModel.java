@@ -44,20 +44,22 @@ public final class ProgressionModel {
      *
      * @param layerOnePrices how many times their price layer 1's parts cost, all but the first scanner
      * @param wallGold       false for no Goldium and no Platinium on cave walls
+     * @param towJob         false for no tow job, as before #2204
      * @param layers         the layers the charter plays, from the top
      * @param luck           what each ore off a wall is; null for the average
      */
     public record WhatIf(
             double layerOnePrices,
             boolean wallGold,
+            boolean towJob,
             int layers,
             @Nullable Luck luck) {
         /** The game as it is. */
-        public static final WhatIf AS_IT_IS = new WhatIf(1, true, CampaignBands.lastLayer(), null);
+        public static final WhatIf AS_IT_IS = new WhatIf(1, true, true, CampaignBands.lastLayer(), null);
 
         /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
         public static WhatIf layerOnePricesTimes(double times) {
-            return new WhatIf(times, true, CampaignBands.lastLayer(), null);
+            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null);
         }
 
         long price(Buy buy) {
@@ -212,7 +214,8 @@ public final class ProgressionModel {
                 pod.walls = 0;
             }
             // (A) The tow job (#2204) is the first pilot's trip after their second dive, and takes a trip of its own.
-            if (pod == lead
+            if (whatIf.towJob()
+                    && pod == lead
                     && log.stream().filter(dive -> dive.pilot() == lead.number).count() == 2) {
                 pod.clock += pilot.get(Assumption.TOW_SECONDS);
                 account += HangarTuning.DEFAULT.jobBounty();

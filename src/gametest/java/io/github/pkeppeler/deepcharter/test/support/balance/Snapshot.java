@@ -207,12 +207,7 @@ public final class Snapshot {
         lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
     }
 
-    /** The minutes, as the snapshot rounds them, at which the typical solo pilot buys each thing: what targets hold. */
-    public Map<String, Integer> soloFigures() {
-        return figures(solo);
-    }
-
-    /** As {@link #soloFigures}, of another climb. */
+    /** The minutes, as the snapshot rounds them, at which the first pilot of {@code climb} buys each thing. */
     public static Map<String, Integer> figures(Climb climb) {
         Map<String, Integer> minutes = new LinkedHashMap<>();
         for (Buy buy : Buy.all()) {

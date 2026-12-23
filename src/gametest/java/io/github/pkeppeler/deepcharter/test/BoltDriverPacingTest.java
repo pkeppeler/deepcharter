@@ -78,15 +78,17 @@ public class BoltDriverPacingTest {
      * Bolting 100 blocks of tunnel costs this share of a dive of layer 2, at least and at most: a real expense,
      * never most of a dive.
      */
-    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.022;
+    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.021;
 
-    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.18;
+    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.17;
     /** The roof bolts a tunnel needs are one every this many blocks, at least and at most. */
     private static final int SPACING_MIN = 4;
 
     private static final int SPACING_MAX = 6;
     /** The Retained met in a dive cost at most this share of the dive's net. */
-    private static final double FIGHTS_SHARE_MAX = 0.066;
+    private static final double FIGHTS_SHARE_MAX = 0.064;
+    /** The driver and its first pack cost at most this share of a dive of layer 2. */
+    private static final double DRIVER_AND_PACK_SHARE_MAX = 0.42;
 
     private static double boltPrice() {
         return (double) Consumable.BOLT.price() / Consumable.BOLT.perPurchase();
@@ -404,12 +406,13 @@ public class BoltDriverPacingTest {
                 Consumable.BOLT.price(),
                 pack,
                 Math.round(layerOne.net()));
-        // One dive pays for the driver and some bolts: no one is made to grind to start on foot.
-        if (Consumable.BOLT_DRIVER.price() + Consumable.BOLT.price() > layerTwo.net()) {
+        // Less than half a dive pays for the driver and some bolts: no one is made to grind to start on foot.
+        if (Consumable.BOLT_DRIVER.price() + Consumable.BOLT.price() > DRIVER_AND_PACK_SHARE_MAX * layerTwo.net()) {
             throw failure(
                     helper,
-                    "the driver and a pack cost $%d, more than the $%.0f of a layer 2 dive",
+                    "the driver and a pack cost $%d, more than %.2f of the $%.0f of a layer 2 dive",
                     Consumable.BOLT_DRIVER.price() + Consumable.BOLT.price(),
+                    DRIVER_AND_PACK_SHARE_MAX,
                     layerTwo.net());
         }
         helper.succeed();

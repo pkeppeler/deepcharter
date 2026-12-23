@@ -137,7 +137,7 @@ class MappingTest(unittest.TestCase):
     def test_the_game_and_a_balance_file_always_run_the_balance_model(self):
         # ADR 0222: a value the graph does not follow to the model still moves the balance.
         files = {f"{PKG}/{n}.java": f"public class {n} {{ {GAME_TEST} {{ }} }}\n" for n in ("BalanceModelTest", "CaveOreSurveyTest")}
-        for path in (f"{MAIN}/Island.java", "balance/snapshot.txt", "balance/targets.txt"):
+        for path in (f"{MAIN}/Island.java", "balance/snapshot.txt", "balance/money-sites.txt"):
             with self.subTest(path):
                 result = names(plan([path], files=files), "server")
                 self.assertIn("BalanceModelTest", result)

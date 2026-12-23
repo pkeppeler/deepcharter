@@ -106,16 +106,16 @@ public class SalvageRenewalTest {
     }
 
     /**
-     * The press needs spoil, spoil needs the hopper, and the hopper is bought with the first dive's money: that dive
-     * itself cannot press a crate. The yard's crates are the start (ADR 0047), and the press is the long game.
+     * The press needs spoil, spoil needs the hopper, and the hopper is bought with the first dive's money, for at
+     * most 0.28 of it: that dive itself cannot press a crate. The yard's crates are the start (ADR 0047), and the press is the long game.
      */
     @GameTest
     public void thePressNeedsTheHopperWhichTheFirstDivePaysFor(GameTestHelper helper) {
         double dive = Dives.first().net();
         long hopper = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
         LOGGER.info("[renewal] the hopper takes ${} to earn, a first dive nets ${}", hopper, Math.round(dive));
-        if (hopper <= 0 || hopper > dive) {
-            throw failure(helper, "the hopper costs $%d, a first dive nets $%.0f", hopper, dive);
+        if (hopper <= 0 || hopper > 0.28 * dive) {
+            throw failure(helper, "the hopper costs $%d, over 0.28 of the $%.0f that a first dive nets", hopper, dive);
         }
         helper.succeed();
     }

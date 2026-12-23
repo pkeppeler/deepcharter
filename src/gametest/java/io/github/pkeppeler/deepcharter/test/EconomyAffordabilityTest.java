@@ -38,8 +38,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for what prices must keep between themselves (#201), and for what is bought again and again as a
  * share of the dive it is used on ({@link Dives}). When a player can afford each part, suit tier and chassis is not
- * here: the progression model gives it in minutes, and {@code BalanceModelTest} holds it to {@code
- * balance/targets.txt} (ADR 0222). No world is built.
+ * here: the progression model gives it in minutes, in {@code balance/snapshot.txt} (ADR 0222). No world is built.
  */
 public class EconomyAffordabilityTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(EconomyAffordabilityTest.class);
@@ -54,42 +53,48 @@ public class EconomyAffordabilityTest {
     /**
      * A straight layer 1 shaft, paid in blasting charges, costs this many first dives at most (#509, #1458).
      */
-    private static final int STRAIGHT_SHAFT_DIVES = 1;
+    private static final double STRAIGHT_SHAFT_DIVES = 0.84;
+    /** The outpost kit's ore is worth at most this share of a layer 2 dive. */
+    private static final double OUTPOST_KIT_SHARE_MAX = 0.42;
+    /** Mending a stock hull from nothing costs at most this share of a first dive. */
+    private static final double FULL_REPAIR_SHARE_MAX = 0.28;
+    /** MK 3 nanobots cost at most this share of a layer 3 dive. */
+    private static final double MK3_SHARE_MAX = 0.83;
     /**
      * What each repair station item costs, in dives of the layer where it starts to matter: a stock Mole's first dive
      * for layer 1 and a tier 2 Mole's for layer 2 ({@link Dives}). (A) The bands are the ones that held the items to
-     * "runs", carried over to dives when the model changed (ADR 0222): no price moved.
+     * "runs", times what a run earned over what a dive does (ADR 0222): no price moved, and no band is looser.
      */
     private record Target(boolean layerTwo, double minDives, double maxDives) {}
 
     private static final Map<Consumable, Target> ITEM_TARGETS = Map.ofEntries(
-            Map.entry(Consumable.RESERVE_FUEL_TANK, new Target(false, 0.06, 0.25)),
-            Map.entry(Consumable.DYNAMITE, new Target(false, 0.06, 0.25)),
-            Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.66, 0.89)),
-            Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.11, 0.44)),
-            Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.06, 0.25)),
+            Map.entry(Consumable.RESERVE_FUEL_TANK, new Target(false, 0.07, 0.28)),
+            Map.entry(Consumable.DYNAMITE, new Target(false, 0.07, 0.28)),
+            Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 0.64, 0.85)),
+            Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.106, 0.42)),
+            Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.07, 0.28)),
             // A layer 2 and 3 tool (#526), so it is held to layer 2.
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.11, 0.44)),
-            Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.11, 0.44)),
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.106, 0.42)),
+            Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.106, 0.42)),
             // The stronger nanobots (#1671): MK 2 for the hulls of layers 2 and 3; MK 3 for the big hulls
             // of the Prospector era.
-            Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 0.44, 0.89)),
-            Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 1.11, 1.55)),
-            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 1.55, 1.77)),
+            Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 0.42, 0.85)),
+            Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 1.06, 1.49)),
+            Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 1.49, 1.70)),
             // The thrown kit (#985) is a round and not a tool.
-            Map.entry(Consumable.THROWN_FLARE, new Target(false, 0.013, 0.038)),
-            Map.entry(Consumable.THROWN_DECOY, new Target(false, 0.038, 0.08)),
-            Map.entry(Consumable.THROWN_CHARGE, new Target(false, 0.09, 0.14)),
-            Map.entry(Consumable.TETHER, new Target(false, 0.06, 0.25)),
-            Map.entry(Consumable.TOW_CABLE, new Target(false, 0.06, 0.25)),
+            Map.entry(Consumable.THROWN_FLARE, new Target(false, 0.014, 0.042)),
+            Map.entry(Consumable.THROWN_DECOY, new Target(false, 0.042, 0.084)),
+            Map.entry(Consumable.THROWN_CHARGE, new Target(false, 0.098, 0.153)),
+            Map.entry(Consumable.TETHER, new Target(false, 0.07, 0.28)),
+            Map.entry(Consumable.TOW_CABLE, new Target(false, 0.07, 0.28)),
             // On foot (#987): the driver is about a sixth of a layer 2 dive.
-            Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.11, 0.44)),
-            Map.entry(Consumable.BOLT, new Target(true, 0.009, 0.11)),
+            Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.106, 0.42)),
+            Map.entry(Consumable.BOLT, new Target(true, 0.0085, 0.106)),
             // A layer 3 item (#1194): a minute of suit.
-            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.11, 0.22)),
+            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.106, 0.21)),
             // The hand tools below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down.
-            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.99, 3.10)),
-            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.75, 15.1)));
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 1.91, 2.97)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 9.3, 14.4)));
 
     /** #2195: the handbook says any four ores pay for the first scanner, so four of the cheapest must. */
     @GameTest
@@ -195,13 +200,13 @@ public class EconomyAffordabilityTest {
     }
 
     /** A coolant canister (#1666) costs this share of a first dive, at least and at most: a round. */
-    private static final double CANISTER_SHARE_MIN = 0.04;
+    private static final double CANISTER_SHARE_MIN = 0.042;
 
-    private static final double CANISTER_SHARE_MAX = 0.09;
+    private static final double CANISTER_SHARE_MAX = 0.098;
     /** A full tier 2 rack, the best a Mole takes, costs at most this share of a layer 2 dive, refilled each dive. */
-    private static final double MOLE_RACK_SHARE_MAX = 0.16;
+    private static final double MOLE_RACK_SHARE_MAX = 0.149;
 
-    /** Lava defence never eats the dive it protects (#1666). What the parts cost is held by the targets. */
+    /** Lava defence never eats the dive it protects (#1666). */
     @GameTest
     public void coolantCanistersAreAShareOfTheDiveTheyProtect(GameTestHelper helper) {
         long canister = PodCoolantTuning.DEFAULT.canisterPrice();
@@ -217,8 +222,8 @@ public class EconomyAffordabilityTest {
                 || rackShare > MOLE_RACK_SHARE_MAX) {
             throw failure(
                     helper,
-                    "a canister $%d is %.3f of a first dive (%.2f to %.2f), a Mole's rack $%d %.2f of a layer 2 dive (at"
-                            + " most %.2f)",
+                    "a canister $%d is %.3f of a first dive (%.3f to %.3f), a Mole's rack $%d %.3f of a layer 2 dive (at"
+                            + " most %.3f)",
                     canister,
                     canisterShare,
                     CANISTER_SHARE_MIN,
@@ -306,16 +311,21 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The ore in the outpost kit's recipe (four Bronzium, two Ironium) is worth less than one layer 2 dive, so a
+     * The ore in the outpost kit's recipe (four Bronzium, two Ironium) is worth less than half a layer 2 dive, so a
      * charter builds its outpost on the first one.
      */
     @GameTest
-    public void theOutpostKitsOreCostsLessThanOneLayerTwoDive(GameTestHelper helper) {
+    public void theOutpostKitsOreCostsLessThanHalfALayerTwoDive(GameTestHelper helper) {
         long ore = 4L * OreType.BRONZIUM.value() + 2L * OreType.IRONIUM.value();
         double dive = Dives.of(2).net();
         LOGGER.info("[economy] outpost kit: ${} of ore against a layer 2 dive of ${}", ore, Math.round(dive));
-        if (ore > dive) {
-            throw failure(helper, "the outpost kit's ore is worth $%d, more than a layer 2 dive of $%.0f", ore, dive);
+        if (ore > OUTPOST_KIT_SHARE_MAX * dive) {
+            throw failure(
+                    helper,
+                    "the outpost kit's ore is worth $%d, more than %.2f of a layer 2 dive of $%.0f",
+                    ore,
+                    OUTPOST_KIT_SHARE_MAX,
+                    dive);
         }
         helper.succeed();
     }
@@ -422,13 +432,17 @@ public class EconomyAffordabilityTest {
     }
 
     @GameTest
-    public void mendingAStockHullCostsNoMoreThanOneDive(GameTestHelper helper) {
+    public void mendingAStockHullCostsUnderAThirdOfAFirstDive(GameTestHelper helper) {
         double dive = Dives.first().net();
         long full = Math.round(PodStats.base().maxHull()) * RepairTuning.DEFAULT.repairCostPerHp();
         LOGGER.info("[economy] full repair of the stock hull: ${} against a first dive of ${}", full, Math.round(dive));
-        if (full > dive) {
+        if (full > FULL_REPAIR_SHARE_MAX * dive) {
             throw failure(
-                    helper, "a full repair of the stock hull costs $%d, more than the $%.0f of a dive", full, dive);
+                    helper,
+                    "a full repair of the stock hull costs $%d, more than %.2f of the $%.0f of a first dive",
+                    full,
+                    FULL_REPAIR_SHARE_MAX,
+                    dive);
         }
         helper.succeed();
     }
@@ -501,7 +515,7 @@ public class EconomyAffordabilityTest {
 
     /**
      * Each nanobot tier (#1671) is the better buy on the hull it serves: MK 2 on a tier 2 hull (a layer 2 Mole's) costs
-     * less a hull point than MK 1, and MK 3 on a tier 3 hull less than MK 2. MK 3 is also paid in under one
+     * less a hull point than MK 1, and MK 3 on a tier 3 hull less than MK 2. MK 3 is also paid in well under one
      * layer 3 dive of a Prospector, the pod that fits a tier 3 hull.
      */
     @GameTest
@@ -519,16 +533,17 @@ public class EconomyAffordabilityTest {
                 tierThreeHull,
                 mkThree,
                 dives);
-        if (!(mkTwo < mkOne && mkThree < mkTwo) || dives >= 1) {
+        if (!(mkTwo < mkOne && mkThree < mkTwo) || dives > MK3_SHARE_MAX) {
             throw failure(
                     helper,
                     "nanobots a hull point should fall with the tier: MK 1 $%.2f, MK 2 $%.2f, MK 3 $%.2f on %.0f hull;"
-                            + " MK 3 is %.2f layer 3 dives (under 1)",
+                            + " MK 3 is %.2f layer 3 dives (at most %.2f)",
                     mkOne,
                     mkTwo,
                     mkThree,
                     tierThreeHull,
-                    dives);
+                    dives,
+                    MK3_SHARE_MAX);
         }
         helper.succeed();
     }
@@ -557,11 +572,11 @@ public class EconomyAffordabilityTest {
      * refused stretch of 2 rows the drill meets, less those that a charge already blasted: a charge clears {@code
      * chargeDepth} rows, so after one the next {@code chargeDepth / 2 - 1} stretches cost nothing. The bore bot
      * measured 5.0 a bore at 2 rows and 4.5 at 4 (#1458), against the 5.4 and 5.0 counted here, which reach the crust
-     * as no measured bore did. The whole shaft must cost one first dive at most: a shaft is a one-off the charter
+     * as no measured bore did. The whole shaft must cost less than one first dive: a shaft is a one-off the charter
      * keeps, but a price that no dive could pay for would make the answer a joke.
      */
     @GameTest
-    public void aStraightLayerOneShaftCostsAtMostOneDiveInCharges(GameTestHelper helper) {
+    public void aStraightLayerOneShaftCostsLessThanOneDiveInCharges(GameTestHelper helper) {
         int height = EarlyRunModel.layerOneBlocks();
         double slabCells = Chassis.MOLE.slabCells();
         double refusedSlabs = 0;
@@ -592,7 +607,7 @@ public class EconomyAffordabilityTest {
         if (cost > STRAIGHT_SHAFT_DIVES * dive) {
             throw failure(
                     helper,
-                    "a straight layer 1 shaft needs about %.1f charges at $%d, $%.0f, more than %d first dive of $%.0f",
+                    "a straight layer 1 shaft needs about %.1f charges at $%d, $%.0f, more than %.2f of a first dive of $%.0f",
                     refusedSlabs,
                     Consumable.BLASTING_CHARGE.price(),
                     cost,

@@ -39,15 +39,15 @@ public class TallyEconomyTest {
     /** (A) Seconds from the clamp line to the pilot drilling, for a pilot who watches the pod. */
     private static final double REACTION_SECONDS = 0.5;
     /** A first-hour pilot loses at most this share of a layer 1 dive's net to Tallies, on average. */
-    private static final double LAYER_ONE_SHARE_MAX = 0.013;
+    private static final double LAYER_ONE_SHARE_MAX = 0.014;
     /** A layer 2 dive loses at most this share. */
-    private static final double LAYER_TWO_SHARE_MAX = 0.066;
+    private static final double LAYER_TWO_SHARE_MAX = 0.064;
     /** A layer 2 dive meets at least this many skims on average: a presence and not a rare sight. */
     private static final double LAYER_TWO_SKIMS_MIN = 0.1;
     /** A dive is never skimmed more than once on average: a tax, not a run-ender. */
     private static final double SKIMS_MAX = 1;
     /** One skim, at the worst, costs at most this share of a layer 1 dive's net. */
-    private static final double WORST_SKIM_SHARE_MAX = 0.08;
+    private static final double WORST_SKIM_SHARE_MAX = 0.084;
     /** A trail takes about 30 seconds. */
     private static final double TRAIL_SECONDS_MIN = 25;
 

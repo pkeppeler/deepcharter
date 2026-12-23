@@ -36,7 +36,7 @@ public class RetainedEconomyTest {
     /** A grip nobody answers costs at least this share of a layer 1 run, or nobody would need to answer it. */
     private static final double UNANSWERED_SHARE_MIN = 0.9;
     /** A lights part must pay for itself in this many unanswered grabs, at most: a part the dark pilot can believe in. */
-    private static final double LIGHTS_PAYBACK_GRABS_MAX = 10;
+    private static final double LIGHTS_PAYBACK_GRABS_MAX = 2.8;
 
     /**
      * Measured in #449, pinned: the game's spawner placed 6 figures in 12,000 ticks (10 minutes) of one player in layer 2 at a roll of 0.02, so
@@ -144,7 +144,7 @@ public class RetainedEconomyTest {
         if (lights / unansweredLoss > LIGHTS_PAYBACK_GRABS_MAX) {
             throw failure(
                     helper,
-                    "a lights part of $%d pays back after %.1f unanswered grabs, over %.0f",
+                    "a lights part of $%d pays back after %.1f unanswered grabs, over %.1f",
                     lights,
                     lights / unansweredLoss,
                     LIGHTS_PAYBACK_GRABS_MAX);

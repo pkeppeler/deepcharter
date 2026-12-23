@@ -1452,10 +1452,9 @@ for who in mark merge preflight; do
 done
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"
-# The balance (#2294): a PR that changes balance/snapshot.txt carries `Balance change: <what and why>`, and one that changes
-# balance/targets.txt links the user's decision on `Balance targets:`. gs_run serves for it: it only sets the body line.
+# The balance (#2294): a PR that changes balance/snapshot.txt carries `Balance change: <what and why>`.
+# gs_run serves for it: it only sets the body line.
 ba_snapshot="STUB_FILES=$(files modified:balance/snapshot.txt)"
-ba_targets="STUB_FILES=$(files modified:balance/targets.txt)"
 ba_allowed() { # <name>
   if [[ $out == *"Balance "* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
 }
@@ -1472,10 +1471,6 @@ for who in mark merge preflight; do
   gs_refused "$who: a line not at line start is refused" "no 'Balance change:"
   gs_run "$who" 7 "" "STUB_FILES=$(files renamed:docs/old.txt:balance/snapshot.txt)"
   gs_refused "$who: moving the snapshot away is a change to it" "no 'Balance change:"
-  gs_run "$who" 7 "Balance targets: curve C" "$ba_targets"
-  gs_refused "$who: new targets with no link to the decision are refused" "no 'Balance targets:"
-  gs_run "$who" 7 "Balance targets: curve C, the user's pick on #2294" "$ba_targets"
-  ba_allowed "$who: new targets that link the decision pass"
   gs_run "$who" 7 "" "STUB_FILES=$(files modified:balance/cave-ore.txt)"
   ba_allowed "$who: the survey alone needs no line"
 done

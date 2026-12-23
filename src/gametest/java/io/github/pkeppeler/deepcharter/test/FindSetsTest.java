@@ -112,9 +112,9 @@ public class FindSetsTest {
     private static final int VAULT_Z = 61_448;
     private static final int LOADING_VAULT_Z = 61_512;
     /** The dives of layer 2 that a payroll of "about two dives" may fall between. */
-    private static final double TWO_DIVES_MIN = 2 * 0.8;
+    private static final double TWO_DIVES_MIN = 1.7;
 
-    private static final double TWO_DIVES_MAX = 2 * 1.25;
+    private static final double TWO_DIVES_MAX = 2.65;
 
     private static void expectDone(GameTestHelper helper, Optional<CharterRefusal> refusal, String what) {
         if (refusal.isPresent()) {
