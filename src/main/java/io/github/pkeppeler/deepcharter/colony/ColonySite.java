@@ -43,8 +43,8 @@ public final class ColonySite extends SavedData {
      * @param finished false while the build is under way
      * @param edgeGraded true once the land around the pad is graded to it: the grade reads the natural ground, so it is
      *                   done once
-     * @param buildings  the {@link Building#id}s of the buildings it was built with: a finished colony never gains a piece
-     *                   ({@link Buildings#stands})
+     * @param buildings  the {@link Building#id}s of the buildings it was built with: a finished colony never gains a
+     *                   piece ({@link Buildings#stands})
      */
     public record Placed(
             BlockPos center,
