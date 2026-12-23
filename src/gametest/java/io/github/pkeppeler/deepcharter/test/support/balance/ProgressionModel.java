@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.hangar.HangarPrices;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -47,7 +48,7 @@ public final class ProgressionModel {
      * @param towJob         false for no tow job, as before #2204
      * @param layers         the layers the charter plays, from the top
      * @param luck           what each ore off a wall is; null for the average
-     * @param pinned         dollars that differ from the game's, by {@link Buy#id} or by the path of an ore's item
+     * @param prices         what everything costs and pays
      */
     public record WhatIf(
             double layerOnePrices,
@@ -55,21 +56,22 @@ public final class ProgressionModel {
             boolean towJob,
             int layers,
             @Nullable Luck luck,
-            Map<String, Long> pinned) {
+            Prices prices) {
         /** The game as it is. */
-        public static final WhatIf AS_IT_IS = new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of());
+        public static final WhatIf AS_IT_IS =
+                new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE);
 
         /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
         public static WhatIf layerOnePricesTimes(double times) {
-            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null, Map.of());
+            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null, Prices.AS_THEY_ARE);
         }
 
-        long price(Buy buy) {
+        double price(Buy buy) {
             boolean raised = buy instanceof Buy.Part part
                     && part.fromLayer() == 1
                     && part.tier() <= Chassis.MOLE.tierCap()
                     && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
-            long price = pinned.getOrDefault(buy.id(), buy.price());
+            double price = prices.of(buy.entry());
             return raised ? Math.round(price * layerOnePrices) : price;
         }
     }
@@ -86,7 +88,7 @@ public final class ProgressionModel {
         List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             layers.add(EarlyRunModel.zoneNames(layer).stream()
-                    .map(name -> ZoneOre.load(name, survey).sellingFor(whatIf.pinned()))
+                    .map(name -> ZoneOre.load(name, survey, whatIf.prices()))
                     .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
                     .toList());
         }
@@ -221,7 +223,7 @@ public final class ProgressionModel {
                     && pod == lead
                     && log.stream().filter(dive -> dive.pilot() == lead.number).count() == 2) {
                 pod.clock += pilot.get(Assumption.TOW_SECONDS);
-                account += HangarTuning.DEFAULT.jobBounty();
+                account += whatIf.prices().of(HangarPrices.TOW_JOB);
             }
             int layer = pod.layer;
             ZoneOre zone = layers.get(layer - 1).get(pod.zone);
@@ -262,7 +264,8 @@ public final class ProgressionModel {
                 pod.zone * zoneRows + pod.rowsInZone,
                 zoneRows - pod.rowsInZone,
                 pod.walls,
-                whatIf.luck());
+                whatIf.luck(),
+                whatIf.prices());
         pod.rowsInZone += dive.rows();
         pod.walls = dive.wallsLeft();
         if (pod.rowsInZone >= zoneRows && pod.walls < 1) {
@@ -295,7 +298,7 @@ public final class ProgressionModel {
     private Optional<Buy> next(Pod pod, Pod lead, List<Buy> wares) {
         return wares.stream()
                 .filter(buy -> wants(pod, buy) && (pod == lead || lead.owned.contains(buy.id())))
-                .min(Comparator.comparingLong(whatIf::price));
+                .min(Comparator.comparingDouble(whatIf::price));
     }
 
     private static boolean wants(Pod pod, Buy buy) {
@@ -314,7 +317,7 @@ public final class ProgressionModel {
     }
 
     /** Gives the pilot what they bought, and returns the bonus it fires. */
-    private static double take(Pod pod, Buy buy, Set<Transmission> heard) {
+    private double take(Pod pod, Buy buy, Set<Transmission> heard) {
         pod.owned.add(buy.id());
         switch (buy) {
             case Buy.Part part -> pod.tiers.put(part.track(), part.tier());
@@ -329,22 +332,24 @@ public final class ProgressionModel {
                         .map(TransmissionCatalog::require)
                         .filter(heard::add)
                         .flatMap(Transmission::bonus)
-                        .map(Transmission.Bonus::amount)
-                        .orElse(0L);
+                        .map(bonus -> whatIf.prices().of(bonus.pay()))
+                        .orElse(0.0);
             }
         }
         return 0;
     }
 
     /** What the messages first heard in this zone, or on the way into its layer, pay the charter. */
-    private static double bonuses(int layer, int zone, Set<Transmission> heard) {
+    private double bonuses(int layer, int zone, Set<Transmission> heard) {
         List<Transmission> here = new ArrayList<>(TransmissionCatalog.forZone(layer, zone, false));
         here.addAll(TransmissionCatalog.forZone(layer, zone, true));
         here.addAll(TransmissionCatalog.forBreach(layer));
         double paid = 0;
         for (Transmission message : here) {
             if (heard.add(message)) {
-                paid += message.bonus().map(Transmission.Bonus::amount).orElse(0L);
+                paid += message.bonus()
+                        .map(bonus -> whatIf.prices().of(bonus.pay()))
+                        .orElse(0.0);
             }
         }
         return paid;

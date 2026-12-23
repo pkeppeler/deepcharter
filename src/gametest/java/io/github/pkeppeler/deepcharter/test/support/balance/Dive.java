@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.fuel.FuelPrices;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -14,7 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodWaterTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairPrices;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -112,6 +112,7 @@ public record Dive(
      * @param rowsLeft   rows of the zone still to go down
      * @param walls      ores in sight that the last dive left
      * @param luck       what each ore taken off a wall is; null for the average of the walls
+     * @param prices     what everything costs and pays
      */
     static Dive run(
             Pilot pilot,
@@ -122,14 +123,15 @@ public record Dive(
             double rowsBefore,
             double rowsLeft,
             double walls,
-            @Nullable Luck luck) {
+            @Nullable Luck luck,
+            Prices prices) {
         double shaft = rowsAbove(layer) + rowsBefore;
         double sale = outpost(layer) > 0 ? OutpostTuning.DEFAULT.sellPercent() / 100.0 : 1;
         List<Ware> picked = zone.picked(pilot.get(Assumption.SEEN_PER_TAKEN));
         double pickedValue = 0;
         double pickedMass = 0;
         for (Ware ware : picked) {
-            pickedValue += ware.share() * price(ware, layer, sale);
+            pickedValue += ware.share() * price(ware, layer, sale, prices);
             pickedMass += ware.share() * ware.mass();
         }
         double boredPerRow = 0;
@@ -138,7 +140,7 @@ public record Dive(
         double yield = pilot.get(Assumption.BORE_YIELD) * zone.rockShare() * chassis.slabCells();
         for (Ware ware : zone.inRock()) {
             boredPerRow += yield * ware.share();
-            boredValue += yield * ware.share() * price(ware, layer, sale);
+            boredValue += yield * ware.share() * price(ware, layer, sale, prices);
             boredMass += yield * ware.share() * ware.mass();
         }
         double litres = EarlyRunModel.driveDownLitres(stats, (int) Math.round(shaft));
@@ -175,8 +177,8 @@ public record Dive(
                     moreValue = pickedValue;
                     moreMass = pickedMass;
                 } else {
-                    Ware next = luck.next(zone);
-                    moreValue = price(next, layer, sale);
+                    Ware next = luck.next(zone, prices);
+                    moreValue = price(next, layer, sale, prices);
                     moreMass = next.mass();
                 }
             } else if (rows >= rowsLeft) {
@@ -217,11 +219,13 @@ public record Dive(
         }
         double up = upSeconds(stats, shaft + rows, mass);
         litres += up * moving;
-        long litrePrice =
-                FuelTuning.DEFAULT.pricePerLitre() * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
+        double litrePrice =
+                prices.of(FuelPrices.LITRE) * (outpost(layer) > 0 ? OutpostTuning.DEFAULT.fuelPriceFactor() : 1);
         double costs = litres * litrePrice
-                + pilot.get(Assumption.HULL_LOST) * RepairTuning.DEFAULT.repairCostPerHp()
-                + (zone.companyRock() ? pilot.get(Assumption.CHARGES) * Consumable.BLASTING_CHARGE.price() : 0);
+                + pilot.get(Assumption.HULL_LOST) * prices.of(RepairPrices.HULL_POINT)
+                + (zone.companyRock()
+                        ? pilot.get(Assumption.CHARGES) * prices.of(Consumable.BLASTING_CHARGE.sale())
+                        : 0);
         double town = pilot.get(Assumption.TOWN_SECONDS);
         double inLayer = downSeconds(rowsBefore) + work + up;
         return new Dive(
@@ -259,14 +263,14 @@ public record Dive(
      * The Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns
      * up.
      */
-    private static double price(Ware ware, int layer, double sale) {
+    private static double price(Ware ware, int layer, double sale, Prices prices) {
         double best = ware.value() * sale;
         int posted = FuseFinds.where(Building.PERSONNEL_OFFICE)
                 .map(FuseFinds.Where::layer)
                 .orElse(1);
         for (WorkOrder order : WorkOrder.values()) {
             if (order.repeatable() && order.ore() == ware.ore() && layer >= posted) {
-                best = Math.max(best, order.reward() / (double) order.quantity());
+                best = Math.max(best, prices.of(order.pay()) / order.quantity());
             }
         }
         return best;
