@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -15,12 +17,12 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.playlog.PlayLogFile;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -58,6 +60,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -160,7 +163,8 @@ public class PlayLogTest {
 
     private static BlockPos terminal(Stage stage, int dz, TerminalType type) {
         BlockPos pos = BlockPos.containing(stage.home()).offset(3, 0, dz);
-        TerminalBlock.place(stage.level(), pos, type.block().defaultBlockState(), 3);
+        // The lower half alone serves, and it stays without the upper one when no neighbour is told.
+        stage.level().setBlock(pos, type.block().defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         return pos;
     }
 
@@ -293,7 +297,7 @@ public class PlayLogTest {
         });
     }
 
-    /** A trip that brings nothing home, a wreck that is towed home and one that is given up. */
+    /** A trip that brings nothing home, and wrecks that are towed home, restored and given up. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aLossAndTheWayBackAreLogged(GameTestHelper helper) {
         staged(helper, X + 64, (stage, charter, founder) -> {
@@ -344,13 +348,27 @@ public class PlayLogTest {
 
             miner.player().stopRiding();
             HullLosses.take(second, HullCause.HARD_LANDING, 10_000f);
-            second.discard();
+            HangarEvents.RESTORED.invoker().onRestored(server, miner.player(), second);
+            PodEntity restored = pod(stage, PodRegistry.POD, stage.away());
+            board(stage, miner, restored);
+            from = size(stage);
+            PlayLog.poll(server);
+            has(
+                    stage,
+                    one(stage, from, "back"),
+                    "{\"outcome\":\"restored\",\"dollars\":"
+                            + HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money() + "}");
+
+            miner.player().stopRiding();
+            HullLosses.take(restored, HullCause.LAVA, 10_000f);
+            restored.discard();
             PodEntity third = pod(stage, PodRegistry.POD, stage.away());
             board(stage, miner, third);
             from = size(stage);
             PlayLog.poll(server);
             has(stage, one(stage, from, "back"), "{\"outcome\":\"given_up\"}");
             first.discard();
+            second.discard();
             third.discard();
             miner.leave();
         });

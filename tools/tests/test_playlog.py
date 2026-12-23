@@ -1,0 +1,147 @@
+"""`tools/playlog.py` reads the server's play log (#2317) and prints what a playtest says about the balance model."""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import playlog  # noqa: E402
+
+
+def dive(player: int, minutes: float, seconds: int, **more: object) -> dict:
+    line = {
+        "v": 1,
+        "type": "dive",
+        "player": player,
+        "crew": [],
+        "minutes": minutes,
+        "seconds": seconds,
+        "chassis": "mole",
+        "parts": {},
+        "layer": 1,
+        "zone": "stone_benches",
+        "depth": 90,
+        "litres": 12.5,
+        "hull": {},
+        "ores": {"ironium": 4},
+        "dollars": 300,
+        "ended": "weight",
+        "result": "sale",
+    }
+    line.update(more)
+    return line
+
+
+def purchase(player: int, minutes: float, what: str, price: int, kind: str = "part") -> dict:
+    return {"v": 1, "type": "purchase", "player": player, "minutes": minutes, "kind": kind, "what": what,
+            "price": price, "account": 40}
+
+
+SAMPLE = [
+    dive(1, 8.0, 180),
+    dive(2, 12.0, 120, dollars=100, hull={"lava": 20.0}, ended="turned_back"),
+    purchase(1, 9.0, "drill_1", 200),
+    purchase(1, 9.5, "fuel_pump/fill_fuel", 27, kind="other"),
+    dive(1, 14.0, 240, hull={"lava": 5.0, "gas_blast": 40.0}, dollars=0, ended="wreck", result="wreck"),
+    {"v": 1, "type": "loss", "player": 1, "minutes": 14.0, "chassis": "mole", "parts": {}, "layer": 1,
+     "zone": "stone_benches", "depth": 90, "dollars_lost": 60},
+    {"v": 1, "type": "back", "player": 1, "minutes": 20.0, "chassis": "mole", "layer": 1, "zone": "stone_benches",
+     "outcome": "restored", "dollars": 100, "after_minutes": 6.0},
+    dive(1, 25.0, 300),
+    purchase(2, 30.0, "drill_1", 200),
+    purchase(1, 40.0, "cargo_bay_1", 200),
+]
+
+SNAPSHOT = """\
+# a comment
+upgrade drill 1: $200, solo 6 min (5 to 7), straight down 3, crew of 4 first 6, all 6, straight down 3
+upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 6, straight down 3
+dive stone_benches: 3.8 minutes, 10 ores for $660, $90 spent, home on weight
+"""
+
+
+class PlayLog(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(tempfile.mkdtemp())
+        self.log = self.folder / "deepcharter-playlog.jsonl"
+        self.snapshot = self.folder / "snapshot.txt"
+        self.snapshot.write_text(SNAPSHOT)
+
+    def write(self, lines: list, path: Path | None = None) -> None:
+        text = "".join((line if isinstance(line, str) else json.dumps(line)) + "\n" for line in lines)
+        (path or self.log).write_text(text)
+
+    def report(self, snapshot: Path | None = None) -> str:
+        return playlog.report(self.log, snapshot or self.snapshot)
+
+    def test_minutes_to_each_upgrade_count_from_the_first_dive_beside_the_models(self) -> None:
+        self.write(SAMPLE)
+        text = self.report()
+        # Player 1's first dive began at minute 5; drill_1 was bought at 9, so 4 minutes in. The model says 6.
+        self.assertIn("drill_1: player 1 at 4.0 min, player 2 at 20.0 min; crew first 4.0, all 20.0"
+                      " | model: solo 6 min, crew of 4 first 6, all 6", text)
+        self.assertIn("cargo_bay_1: player 1 at 35.0 min", text)
+
+    def test_dives_between_purchases_count_parts_only(self) -> None:
+        self.write(SAMPLE)
+        self.assertIn("dives between part purchases: player 1: 1, 2; player 2: 1", self.report())
+
+    def test_dives_say_what_ended_them_and_show_the_models_dive(self) -> None:
+        self.write(SAMPLE)
+        text = self.report()
+        self.assertIn("player 1: 3 dives; ended: weight 2, wreck 1", text)
+        self.assertIn("crew: 4 dives; ended: turned_back 1, weight 2, wreck 1", text)
+        self.assertIn("stone_benches: 4 dives, 3.5 min, $175 a dive | model: 3.8 min, $660\n", text)
+
+    def test_hull_lost_is_given_by_cause_and_zone(self) -> None:
+        self.write(SAMPLE)
+        text = self.report()
+        self.assertIn("stone_benches: gas_blast 40, lava 25", text)
+
+    def test_each_loss_is_priced_in_minutes(self) -> None:
+        self.write(SAMPLE)
+        # Player 1 brought home $600 over 12 minutes of dives, $50 a minute: $100 is 2 minutes of digging.
+        self.assertIn("player 1, mole in stone_benches: restored, $100 (2.0 min of digging), "
+                      "6.0 min to the next dive", self.report())
+
+    def test_a_loss_with_no_dive_after_it_is_said(self) -> None:
+        self.write([line for line in SAMPLE if line["type"] != "back"])
+        self.assertIn("player 1: 1 loss with no dive since", self.report())
+
+    def test_bad_lines_and_other_versions_are_counted_and_skipped(self) -> None:
+        self.write([dive(1, 8.0, 180), '{"v":1,"type":"di', "[]", {"v": 2, "type": "dive"},
+                    {"v": 1, "type": "dive", "player": 1}])
+        text = self.report()
+        self.assertIn("skipped 4 lines", text)
+        self.assertIn("player 1: 1 dive;", text)
+
+    def test_the_older_file_is_read_first(self) -> None:
+        self.write([dive(1, 8.0, 180), purchase(1, 9.0, "drill_1", 200)], Path(f"{self.log}.1"))
+        self.write([dive(1, 14.0, 180)])
+        text = self.report()
+        self.assertIn("player 1: 2 dives;", text)
+        self.assertIn("drill_1: player 1 at 4.0 min", text)
+
+    def test_without_a_snapshot_the_models_figures_are_left_out(self) -> None:
+        self.write(SAMPLE)
+        text = self.report(self.folder / "absent.txt")
+        self.assertIn("drill_1: player 1 at 4.0 min", text)
+        self.assertNotIn("model", text)
+
+    def test_the_command_prints_the_report_and_fails_on_a_missing_log(self) -> None:
+        self.write(SAMPLE)
+        run = [sys.executable, "-I", str(ROOT / "tools/playlog.py")]
+        done = subprocess.run([*run, str(self.log)], capture_output=True, text=True, check=False)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("crew: 4 dives", done.stdout)
+        missing = subprocess.run([*run, str(self.folder / "no.jsonl")], capture_output=True, text=True, check=False)
+        self.assertEqual(1, missing.returncode)
+        self.assertIn("no log at", missing.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

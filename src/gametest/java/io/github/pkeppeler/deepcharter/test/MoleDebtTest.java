@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.playlog.PlayLogData;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -301,6 +302,17 @@ public class MoleDebtTest {
                             "a working, fuelled Mole for $2,000 of debt: %s",
                             charterOf(helper, pilot));
                     expect(helper, !MoleIssue.issue(server(helper), pilot.player()), "and there is only one");
+                    // The play log has the loss as given up, at the price of the write-off (#2317).
+                    CompoundTag log = (CompoundTag) PlayLogData.CODEC
+                            .encodeStart(NbtOps.INSTANCE, PlayLogData.get(server(helper)))
+                            .getOrThrow();
+                    String id = pilot.player().getUUID().toString();
+                    boolean givenUp = log.getCompoundOrEmpty("log").getListOrEmpty("losses").stream()
+                            .map(entry -> (CompoundTag) entry)
+                            .anyMatch(loss -> loss.getStringOr("pilot", "").equals(id)
+                                    && loss.getStringOr("outcome", "").equals("given_up")
+                                    && loss.getLongOr("cost", 0) == HangarTuning.DEFAULT.writeOffCost());
+                    expect(helper, givenUp, "the play log should hold the write-off, got %s", log);
                     clearFloor(helper);
                     helper.succeed();
                 }));
