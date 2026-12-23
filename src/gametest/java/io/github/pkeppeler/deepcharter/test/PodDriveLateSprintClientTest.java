@@ -16,11 +16,13 @@ import io.github.pkeppeler.deepcharter.test.support.PodDrives;
 import io.github.pkeppeler.deepcharter.test.support.PodDrives.Drive;
 import io.github.pkeppeler.deepcharter.test.support.PodDrives.Moveless;
 import io.github.pkeppeler.deepcharter.test.support.PodDrives.Rig;
+import io.github.pkeppeler.deepcharter.test.support.PodDrives.Stall;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Comparator;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.server.MinecraftServer;
@@ -41,6 +43,14 @@ public class PodDriveLateSprintClientTest extends PodDriveLateCases implements F
             .orElseThrow();
 
     private static final int TOP_ENGINE_TIER = Math.min(ComponentTrack.ENGINE.maxTier(), TOP_CHASSIS.tierCap());
+
+    /**
+     * Client ticks of the stall that hides a stop: the keys are released one tick into it, so the server stops while
+     * the client is blind.
+     */
+    private static final int STOP_STALL_TICKS = 4;
+
+    private static final int STOP_RELEASE_TICK = STALL_AT_TICK - 1;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PodDriveLateSprintClientTest.class);
 
@@ -78,6 +88,11 @@ public class PodDriveLateSprintClientTest extends PodDriveLateCases implements F
             }
             expectTopTierSprint(context, two, rig);
         }
+    }
+
+    /** The stall that hides a stop ({@link #STOP_STALL_TICKS}). */
+    private static Stall stopStall() {
+        return new Stall(STALL_AT_TICK, STOP_STALL_TICKS, OptionalInt.of(STOP_RELEASE_TICK), 0, true, false);
     }
 
     /** The fastest a pod drives, through the lagging stall and through a stop hidden by a stall (#1408). */

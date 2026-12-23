@@ -29,6 +29,8 @@ import net.minecraft.server.level.ServerPlayer;
  * closing line. Delivery in order and on login is {@link TransmissionsClientTest}'s.
  */
 public class TransmissionCrossingClientTest extends TransmissionCases implements FabricClientGameTest {
+    private static final String FROM_PERSONNEL = "▌INCOMING — PERSONNEL, H. COLOM & CO.";
+    private static final String END_OF_MESSAGE = "▌END OF MESSAGE";
     private static final String CREW_NAME = "Overlay Crew";
     private static final double X = 2400.5;
     private static final double Z = 2400.5;

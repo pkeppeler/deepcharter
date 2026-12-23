@@ -25,6 +25,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
  * over as before (ADR 0082).
  */
 public class PodDriveLateClientTest extends PodDriveLateCases implements FabricClientGameTest {
+    /** A server a few ticks late: the pod coasts through it. */
+    private static final int SHORT_STALL_TICKS = 3;
+
     /** A server later than the pod coasts: the pod may stand a few ticks, but never lunges when the moves arrive. */
     private static final int LONG_STALL_TICKS = 6;
 

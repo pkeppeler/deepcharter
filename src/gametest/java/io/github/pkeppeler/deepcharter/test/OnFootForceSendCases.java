@@ -55,7 +55,6 @@ abstract class OnFootForceSendCases implements FabricClientGameTest {
     static final int X = 29000;
     static final int DROP = 12;
 
-    static final int SETTLE_TICKS = 40;
     /** More than vanilla's 200 ticks between two lines for one player. */
     static final int LINE_COOLDOWN_TICKS = 220;
     /** The walls of the room above the bore. */

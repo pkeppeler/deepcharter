@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -32,6 +33,16 @@ public class TransmissionsClientTest extends TransmissionCases implements Fabric
     private static final int CLIENT_TICK_FUSE = 3600;
     /** Player count once the client has dropped: the mock stays online. */
     private static final int MOCK_ONLY = 1;
+
+    /** Pixels of the red of an unknown sender's header, 0xFF5A4F. */
+    private static long redPixels(Path screenshot) {
+        return countPixels(screenshot, (red, green, blue) -> near(red, 0xFF) && near(green, 0x5A) && near(blue, 0x4F));
+    }
+
+    /** Pixels of the amber of a relay's header, 0xFFC857. */
+    private static long amberPixels(Path screenshot) {
+        return countPixels(screenshot, (red, green, blue) -> near(red, 0xFF) && near(green, 0xC8) && near(blue, 0x57));
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {

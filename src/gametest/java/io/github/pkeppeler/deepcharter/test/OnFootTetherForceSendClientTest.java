@@ -28,6 +28,7 @@ public class OnFootTetherForceSendClientTest extends OnFootForceSendCases implem
     private static final int LAPS = 4;
     private static final int LAP_TICKS = 15;
     private static final int TETHER_TRIPS = 3;
+    private static final int SETTLE_TICKS = 40;
 
     /** How far the pod stands from the bore's centre. */
     private static final double POD_OFFSET = 5.5;

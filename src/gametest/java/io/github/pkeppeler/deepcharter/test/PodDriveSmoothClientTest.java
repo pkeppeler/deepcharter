@@ -53,9 +53,7 @@ public class PodDriveSmoothClientTest extends PodDriveSmoothCases implements Fab
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            PodMovementClientTest.moveToOpenGround(context, two);
-            Rig rig = PodDrives.rig(context, two, PodMovementClientTest.mountBoth(two));
-            context.waitTicks(10);
+            Rig rig = rig(context, two);
 
             expectPushesEase(context, rig);
         }

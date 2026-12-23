@@ -36,7 +36,6 @@ import org.slf4j.LoggerFactory;
  * Client GameTest for #961 and ADR 0082, as {@link PodDriveSmoothClientTest}: what a server does to a pod besides
  * driving or pushing it. A teleport behind a coasting pod or one still being driven snaps, a fast coast stops at a thin
  * wall, and a pod pinned while the server reports a speed settles on the pin.
- * So the class covers more than its name: the thin wall and the pin are here too.
  */
 public class PodDriveSnapClientTest extends PodDriveSmoothCases implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PodDriveSnapClientTest.class);
@@ -87,9 +86,7 @@ public class PodDriveSnapClientTest extends PodDriveSmoothCases implements Fabri
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            PodMovementClientTest.moveToOpenGround(context, two);
-            Rig rig = PodDrives.rig(context, two, PodMovementClientTest.mountBoth(two));
-            context.waitTicks(10);
+            Rig rig = rig(context, two);
 
             PodEvents.AFTER_TICK.register(pod -> {
                 Vec3 at = pinnedAt;

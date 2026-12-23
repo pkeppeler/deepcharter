@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.PodDrives;
 import io.github.pkeppeler.deepcharter.test.support.PodDrives.Rig;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -35,6 +36,15 @@ abstract class PodDriveSmoothCases implements FabricClientGameTest {
      * fails by name.
      */
     private static final int MOVE_TAKEN_SECONDS = 30;
+
+    /** Puts both pods on open ground, ridden, and lets them settle. */
+    // seats-pod: seats the pilot and the mock in a Mole each
+    static Rig rig(ClientGameTestContext context, TwoPlayerServer two) {
+        PodMovementClientTest.moveToOpenGround(context, two);
+        Rig rig = PodDrives.rig(context, two, PodMovementClientTest.mountBoth(two));
+        context.waitTicks(10);
+        return rig;
+    }
 
     /** Puts the pilot's pod back on its start and waits for the client to draw it there, still. */
     static void returnToStart(ClientGameTestContext context, Rig rig) {
