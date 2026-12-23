@@ -137,8 +137,7 @@ public final class PodStatusHud {
 
     /**
      * The warning line shown, in the burning colour, while the tank is low or the pod is stranded and {@code player}
-     * carries pod fuel (#2254): the key that opens the pod screen, and the slot to put it in. Here and not in chat: a
-     * pilot with the drill key held reads the readout, and nothing puts fuel in the tank for them.
+     * carries pod fuel (#2254): the key that opens the pod screen, and the slot to put it in.
      */
     public static Optional<Component> refuelLine(LocalPlayer player, PodEntity pod) {
         if (!(PodFuel.isLow(pod.fuel()) || pod.stranded())

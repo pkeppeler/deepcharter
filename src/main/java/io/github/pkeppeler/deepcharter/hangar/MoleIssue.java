@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
@@ -179,43 +180,38 @@ public final class MoleIssue {
 
     /**
      * A first Mole comes with spare biofuel in its owner's pack (#2254), what a first dive needs beyond a tank: the
-     * player puts it in, so nothing refills the tank by itself. What a full pack cannot take drops at their feet, and
-     * stays until it is picked up: it is given only once.
+     * player puts it in, so nothing refills the tank by itself.
      */
     private static void giveSpareFuel(ServerPlayer owner) {
         int count = HangarTuning.DEFAULT.spareBiofuel();
-        int dropped = count - pack(owner.getInventory(), count);
+        int dropped = giveBiofuel(owner, count);
         Component key = Component.keybind("key.inventory");
-        if (dropped == 0) {
-            owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel", count, key));
-            return;
-        }
-        ItemEntity lying = owner.spawnAtLocation(owner.level(), new ItemStack(FuelRegistry.BIOFUEL, dropped));
-        if (lying != null) {
-            lying.setUnlimitedLifetime();
-        }
-        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_dropped", count, dropped, key));
+        owner.sendSystemMessage(
+                dropped == 0
+                        ? Component.translatable("deepcharter.hangar.spare_fuel", count, key)
+                        : Component.translatable("deepcharter.hangar.spare_fuel_dropped", count, dropped, key));
     }
 
     /**
-     * Puts up to {@code count} biofuel in the pack's rows, then in the hotbar; returns how many went in. The hotbar is
-     * last, so the fuel is not in hand at the first boarding: a click on the Mole with it feeds the tank instead.
+     * Gives {@code owner} {@code count} biofuel: in the pack's rows first, then the hotbar, so it is not in hand at a
+     * first boarding, where a click on the Mole with it feeds the tank instead. What does not fit drops at their feet
+     * and stays until it is picked up, as it is given only once. Returns how many dropped.
      */
-    private static int pack(Inventory inventory, int count) {
+    static int giveBiofuel(ServerPlayer owner, int count) {
         ItemStack fuel = new ItemStack(FuelRegistry.BIOFUEL, count);
         int rows = Inventory.getSelectionSize();
         for (int index = 0; index < Inventory.INVENTORY_SIZE && !fuel.isEmpty(); index++) {
             int slot = (rows + index) % Inventory.INVENTORY_SIZE;
-            ItemStack held = inventory.getItem(slot);
-            if (held.isEmpty()) {
-                inventory.setItem(slot, fuel.split(fuel.getMaxStackSize()));
-            } else if (ItemStack.isSameItemSameComponents(held, fuel)) {
-                int moved = Math.max(0, Math.min(fuel.getCount(), held.getMaxStackSize() - held.getCount()));
-                held.grow(moved);
-                fuel.shrink(moved);
+            fuel = new Slot(owner.getInventory(), slot, 0, 0).safeInsert(fuel);
+        }
+        int dropped = fuel.getCount();
+        if (dropped > 0) {
+            ItemEntity lying = owner.spawnAtLocation(owner.level(), fuel);
+            if (lying != null) {
+                lying.setUnlimitedLifetime();
             }
         }
-        return count - fuel.getCount();
+        return dropped;
     }
 
     /**

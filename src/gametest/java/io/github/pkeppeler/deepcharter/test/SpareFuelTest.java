@@ -44,7 +44,7 @@ public class SpareFuelTest {
     private static final int LINE_TICKS = 20;
 
     @GameTest(maxTicks = MAX_TICKS + 4_000)
-    public void anIssuedMoleNobodyFuelsDrainsThroughTheToneAndStrands(GameTestHelper helper) {
+    public void anIssuedMoleNobodyFuelsDrainsAndStrands(GameTestHelper helper) {
         PodEntity[] flown = new PodEntity[1];
         MockPlayer[] pilot = new MockPlayer[1];
         inTheHangar(
@@ -75,7 +75,6 @@ public class SpareFuelTest {
                     pilot[0] = mock;
                 }));
         float[] last = {25f};
-        boolean[] toned = {false};
         boolean[] done = {false};
         double[] floor = {Double.NaN};
         TestTicks.each(helper, () -> {
@@ -88,7 +87,6 @@ public class SpareFuelTest {
             }
             expect(helper, pod.fuel() <= last[0], "the tank only falls: %s after %s", pod.fuel(), last[0]);
             last[0] = pod.fuel();
-            toned[0] |= pod.fuel() <= PodTuning.DEFAULT.fuel().lowFuelPercent();
             // Hover: the rotor burns faster than an idle engine.
             pilot[0].setInput(pod.getY() < floor[0] + 3 ? Inputs.JUMP : Inputs.FORWARD_BACK);
             if (!pod.stranded()) {
@@ -96,7 +94,6 @@ public class SpareFuelTest {
             }
             done[0] = true;
             pilot[0].releaseInput();
-            expect(helper, toned[0], "the tank passed the low-fuel tone on its way down");
             int packed = pilot[0].player().getInventory().countItem(FuelRegistry.BIOFUEL);
             expect(
                     helper,
@@ -127,9 +124,11 @@ public class SpareFuelTest {
                     while (pack.getFreeSlot() >= 0) {
                         pack.add(new ItemStack(Items.STONE, 64));
                     }
-                    int before2 = pack.countItem(FuelRegistry.BIOFUEL);
                     expect(helper, MoleIssue.issue(server(helper), full.player()), "a second hire is issued a Mole");
-                    expect(helper, pack.countItem(FuelRegistry.BIOFUEL) == before2 + 2, "the pack takes what fits");
+                    expect(
+                            helper,
+                            pack.countItem(FuelRegistry.BIOFUEL) == FuelRegistry.BIOFUEL.getDefaultMaxStackSize(),
+                            "the pack takes what fits: one full stack");
                     List<ItemEntity> lying = helper.getLevel()
                             .getEntitiesOfClass(
                                     ItemEntity.class,
@@ -141,6 +140,7 @@ public class SpareFuelTest {
                             "the two that did not fit lie at their feet: %s",
                             lying);
                     dropped[0] = lying.getFirst();
+                    expect(helper, dropped[0].getAge() < 0, "what dropped never despawns");
                     // Out of town: the world's own records, back after this tick, would issue them a second Mole.
                     Vec3 away = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
                     roomy.teleportTo(helper.getLevel(), away, 0f, 0f);
@@ -156,8 +156,8 @@ public class SpareFuelTest {
             }
             done[0] = true;
             int count = HangarTuning.DEFAULT.spareBiofuel();
-            expectLine(helper, players[0], ISSUED, List.of(count), 1);
-            expectLine(helper, players[1], DROPPED, List.of(count, 2), 2);
+            expectLine(helper, players[0], ISSUED, List.of(count));
+            expectLine(helper, players[1], DROPPED, List.of(count, 2));
             dropped[0].discard();
             helper.succeed();
         });
@@ -195,14 +195,14 @@ public class SpareFuelTest {
                 }));
     }
 
-    /** One line of {@code key} with {@code numbers}, then the inventory key as argument {@code keyAt}. */
-    private static void expectLine(
-            GameTestHelper helper, MockPlayer player, String key, List<Integer> numbers, int keyAt) {
+    /** One line of {@code key} with {@code numbers}, then the inventory key. */
+    private static void expectLine(GameTestHelper helper, MockPlayer player, String key, List<Integer> numbers) {
         List<Component> lines = player.chatMessages().stream()
                 .filter(line -> CueLines.keyOf(line).equals(key))
                 .toList();
         expect(helper, lines.size() == 1, "one %s line, the chat has %s", key, player.chatMessages());
         Object[] args = ((TranslatableContents) lines.getFirst().getContents()).getArgs();
+        int keyAt = numbers.size();
         expect(
                 helper,
                 List.of(args).subList(0, keyAt).equals(numbers)

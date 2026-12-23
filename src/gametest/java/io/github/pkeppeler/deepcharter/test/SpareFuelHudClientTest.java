@@ -9,7 +9,9 @@ import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -17,7 +19,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -55,14 +56,13 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
             tank(singleplayer, 10f);
             expectLines(context, "a low tank with fuel in the pack", List.of(LOW));
             context.takeScreenshot("refuel-line-low");
-            List<String> problems = context.computeOnClient(SpareFuelHudClientTest::fitProblems);
+            List<String> problems = new ArrayList<>(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
             server(singleplayer, player -> player.getInventory().clearContent());
             expectLines(context, "no fuel in the pack, no line", List.of());
             server(singleplayer, player -> player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, 4)));
             tank(singleplayer, 0f);
             expectLines(context, "a stranded pod with fuel in the pack", List.of(STRANDED));
             context.takeScreenshot("refuel-line-stranded");
-            problems = new java.util.ArrayList<>(problems);
             problems.addAll(context.computeOnClient(SpareFuelHudClientTest::fitProblems));
             // Refuelled as a player does it, through the fuel slot, which also wakes a stranded pod.
             server(
@@ -111,8 +111,7 @@ public class SpareFuelHudClientTest implements FabricClientGameTest {
 
     private static List<String> refuelKeys(Minecraft client) {
         return PodStatusHud.readout(ClientSession.player(client), pod(client)).stream()
-                .map(line ->
-                        line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .map(line -> CueLines.keyOf(line.text()))
                 .filter(key -> key.equals(LOW) || key.equals(STRANDED))
                 .toList();
     }

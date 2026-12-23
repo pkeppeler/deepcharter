@@ -30,8 +30,6 @@ import net.minecraft.world.level.GameType;
  * screen; and a stranded pod whose pilot carries the fuel.
  */
 public class SpareFuelScenario extends EvidenceScenario {
-    /** Ticks to wait for the hangar to issue the Mole. */
-    private static final int ISSUE_TICKS = 600;
 
     private static final int DRILL_FRAMES = 20;
     private static final int TICKS_PER_FRAME = 4;
@@ -150,14 +148,13 @@ public class SpareFuelScenario extends EvidenceScenario {
         singleplayer
                 .getServer()
                 .runOnServer(server -> Charters.found(server, player(server).getUUID(), "Spare Fuel"));
-        for (int i = 0;
-                i < ISSUE_TICKS
-                        && !singleplayer
-                                .getServer()
-                                .computeOnServer(server -> mole(server).isPresent());
-                i++) {
-            context.waitTick();
-        }
+        ClientWait.until(
+                context,
+                "the issued Mole",
+                () -> singleplayer
+                        .getServer()
+                        .computeOnServer(server -> mole(server).isPresent()),
+                () -> "no Mole in the player's hangar slot");
         clearMessages(context);
     }
 
