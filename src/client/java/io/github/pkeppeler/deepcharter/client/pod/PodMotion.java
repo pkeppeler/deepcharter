@@ -30,12 +30,6 @@ public final class PodMotion {
     /** How fast the rotor folds out or in, as a share of the whole fold per tick: half a second. */
     private static final float FOLD_PER_TICK = 0.1f;
 
-    /**
-     * Ticks the drill still counts as drilling after the pod stops: the drill bites only on the ground, so it stops for
-     * the fall of one block between two slabs (#2230), and the mount, the rotor and the drill's sound must not follow.
-     */
-    public static final int DRILL_HOLD_TICKS = 10;
-
     private static final float FAN_DEGREES = 24f;
     private static final float THRUST_PER_TICK = 0.1f;
     private static final float WALK_PER_TICK = 0.2f;
@@ -63,7 +57,6 @@ public final class PodMotion {
     private float thrust;
     private float travel;
     private float walk;
-    private float lastDrillAge = Float.NEGATIVE_INFINITY;
 
     /**
      * Advances to the state's frame and writes the pose into it. {@code mountRestPitch} is the drill mount's idle angle
@@ -98,11 +91,7 @@ public final class PodMotion {
 
         boolean piloted = PodSeats.pilot(pod).isPresent();
         boolean powered = piloted && pod.fuel() > 0f && !pod.stranded();
-        if (pod.drilling()) {
-            lastDrillAge = lastAge;
-        }
-        // The rotor's lift ends the hold at once: a pilot who takes off has stopped drilling.
-        boolean drilling = pod.drilling() || (!pod.flying() && lastAge - lastDrillAge <= DRILL_HOLD_TICKS);
+        boolean drilling = pod.drilling();
         Direction drill = pod.drillDirection();
         boolean moving = step > 0f && Math.sqrt(dx * dx + dz * dz) > STILL * step;
 
