@@ -1,16 +1,14 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 
 /**
  * Counts what a vanilla respawn does and a seam swap must not (#1229, ADR 0089), while a client test has it armed: the
- * loading screen opening, {@code SoundManager.stop()} running, a respawn packet being handled, and the client being not
- * loaded. The sound and respawn counts come from test mixins ({@code SoundManagerStopProbeMixin}, {@code
- * ClientPacketListenerMixin}); inert until {@link #arm}, and a test calls {@link #disarm} in a {@code finally}. Client
- * thread to record, any thread to read.
+ * loading screen opening, {@code SoundManager.stop()} running, a respawn packet being handled, and the client being
+ * marked not loaded, however briefly (#2341). All but the screen come from test mixins
+ * ({@code SoundManagerStopProbeMixin}, {@code ClientPacketListenerMixin}); inert until {@link #arm}, and a test calls
+ * {@link #disarm} in a {@code finally}. Client thread to record, any thread to read.
  */
 public final class SwapProbes {
     /** What was counted between {@link #arm} and {@link #disarm}. */
@@ -25,7 +23,7 @@ public final class SwapProbes {
 
     private SwapProbes() {}
 
-    /** Registers the screen and tick watchers, once; events cannot be unregistered, so they only count while armed. */
+    /** Registers the screen watcher, once; events cannot be unregistered, so they only count while armed. */
     public static synchronized void install() {
         if (installed) {
             return;
@@ -34,12 +32,6 @@ public final class SwapProbes {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof LevelLoadingScreen) {
                 recordLoadingScreen();
-            }
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            ClientPacketListener connection = client.getConnection();
-            if (connection != null && !connection.hasClientLoaded()) {
-                recordUnloaded();
             }
         });
     }
@@ -77,7 +69,7 @@ public final class SwapProbes {
         }
     }
 
-    private static synchronized void recordUnloaded() {
+    public static synchronized void recordUnloaded() {
         if (armed) {
             everUnloaded = true;
         }
