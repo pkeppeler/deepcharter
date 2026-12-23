@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -22,11 +23,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for the fuses that turn up in the dig (#2193). The buildings and the finds are one per world, so each
- * test swaps in its own and does its work in one tick. The Pay Office stands in for a building with a place.
+ * Server GameTests for the fuses that turn up in the dig (#2193). The buildings and the finds are one per world, so
+ * each test swaps in its own and does its work in one tick. The Pay Office stands in for a building with a place.
  */
 public class FuseFindsTest {
     private static final Building BUILDING = Building.PAY_OFFICE;
@@ -61,31 +63,38 @@ public class FuseFindsTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void aFullPackLeavesItAtTheFindersFeet(GameTestHelper helper) {
-        fresh(helper, () -> {
-            MockPlayer mock = MockPlayers.join(helper, "finds-full");
-            // In the test's own chunk, which ticks entities, so the dropped item can be found.
-            mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))), 0, 0);
-            for (int slot = 0;
-                    slot < mock.player().getInventory().getNonEquipmentItems().size();
-                    slot++) {
-                mock.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
-            }
-            FuseFinds.crateOpened(mock.player(), 1, at(new FuseFinds.Where.Crate(1)));
-            expect(helper, fuses(mock) == 0, "a full pack takes nothing");
-            boolean dropped = mock.player()
-                            .level()
-                            // entity-query: the chunk the test player stands in, in the tick of the drop
-                            .getEntitiesOfClass(
-                                    ItemEntity.class,
-                                    mock.player().getBoundingBox().inflate(3),
-                                    entity -> entity.getItem().is(BUILDING.fuse()))
-                            .size()
-                    == 1;
-            expect(helper, dropped, "the fuse lies at the finder's feet");
+        // In the test's own chunk, once it ticks entities: until then a dropped item cannot be found by a query.
+        BlockPos spot = helper.absolutePos(new BlockPos(2, 2, 2));
+        FarChunks.awaitEntityTicking(helper, helper.getLevel(), spot, () -> {
+            fresh(helper, () -> {
+                MockPlayer mock = MockPlayers.join(helper, "finds-full");
+                // A creative player's full inventory takes and discards, which is not the player this rule is for.
+                mock.player().setGameMode(GameType.SURVIVAL);
+                mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(spot), 0, 0);
+                for (int slot = 0;
+                        slot
+                                < mock.player()
+                                        .getInventory()
+                                        .getNonEquipmentItems()
+                                        .size();
+                        slot++) {
+                    mock.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+                }
+                FuseFinds.crateOpened(mock.player(), 1, at(new FuseFinds.Where.Crate(1)));
+                expect(helper, fuses(mock) == 0, "a full pack takes nothing");
+                // entity-query: the test's own chunk, which ticks entities
+                int dropped = helper.getLevel()
+                        .getEntitiesOfClass(
+                                ItemEntity.class,
+                                mock.player().getBoundingBox().inflate(3),
+                                entity -> entity.getItem().is(BUILDING.fuse()))
+                        .size();
+                expect(helper, dropped == 1, "the fuse lies at the finder's feet, found %s", dropped);
+            });
+            helper.succeed();
         });
-        helper.succeed();
     }
 
     @GameTest
