@@ -41,9 +41,10 @@ def _same(signal):
 
 
 def _gust(count, length, side):
-    """A slow, uneven swell of wind, never still: the sum of three slow cycles."""
+    """A slow, uneven swell of wind, never still: the sum of three slow cycles. The swell is shallow: deep gusts stood far above the rest of
+    the wind and drowned the pod and the terminals (#2252)."""
     return [
-        0.55 + 0.25 * a + 0.15 * b + 0.08 * c
+        0.55 + 0.10 * a + 0.06 * b + 0.03 * c
         for a, b, c in zip(
             cycles(count, length, 1, 1.0 + 1.7 * side),
             cycles(count, length, 3, 2.0 - side),

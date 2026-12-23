@@ -366,5 +366,45 @@ class TerminalHumTest(unittest.TestCase):
             self.assertLess(hum, ui / 3, event)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class SurfaceWindTest(unittest.TestCase):
+    """#2252: with every slider at 100% the surface wind sits under the pod, the terminals and speech, its loudest gust included."""
+
+    WIND = "ambient.surface_loop"
+    # The pod, the terminals, and speech: Hal's radio, which opens each of his lines, and the clicks a transmission types with.
+    OVER_THE_WIND = (
+        "pod.engine_idle", "pod.engine_drive", "pod.engine_drill_side", "pod.engine_drill_down", "pod.rotor",
+        "music.terminal", "radio.hal", "ui.typewriter",
+    )
+
+    @staticmethod
+    def as_played(event):
+        """(integrated LUFS, loudness range LU, loudest 0.4 s in LUFS) of the event's first file at its sounds.json volume, by ffmpeg's
+        ebur128. The file is repeated, because a click is shorter than the 0.4 s the meter needs."""
+        sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
+        entry = sounds[event]["sounds"][0]
+        ogg = soundgen.OUT / f"{entry['name'].removeprefix('deepcharter:')}.ogg"
+        report = subprocess.run(
+            ["ffmpeg", "-nostdin", "-hide_banner", "-stream_loop", "9", "-i", str(ogg), "-af", "ebur128", "-f", "null", "-"],
+            check=True, capture_output=True, text=True,
+        ).stderr
+        gain = 20 * math.log10(entry.get("volume", 1.0))
+        moments = [float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)]
+        integrated = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1])
+        return integrated + gain, float(re.findall(r"LRA:\s+(-?[\d.]+) LU", report)[-1]), max(moments) + gain
+
+    def test_its_loudest_gust_is_well_under_the_pod_the_terminals_and_speech(self):
+        gust = self.as_played(self.WIND)[2]
+        for event in self.OVER_THE_WIND:
+            self.assertLess(gust, self.as_played(event)[0] - 6, event)
+
+    def test_it_still_blows_but_its_gusts_do_not_leap_out(self):
+        # Over the ten repeats the range reads about 1 LU wider than over one: 4.3 here, and 10.1 for the wind this replaced.
+        integrated, spread, _ = self.as_played(self.WIND)
+        self.assertTrue(2 <= spread <= 5, spread)
+        # Quiet, not gone: a silent surface would lose its place.
+        self.assertGreater(integrated, -40)
+
+
 if __name__ == "__main__":
     unittest.main()
