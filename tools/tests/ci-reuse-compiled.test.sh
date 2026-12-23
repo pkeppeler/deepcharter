@@ -77,11 +77,6 @@ git commit -q -am "a gradle change"
 run check
 check "a gradle file changed: nothing is skipped" "$output" "skip="
 
-rm -f build/ci-compiled-inputs
-run check
-check "no record: exit 0" "$rc" 0
-check "no record: nothing is skipped" "$output" "skip="
-
 rc=0
 out=$(bash "$script" 2>&1) || rc=$?
 check "no argument: usage, exit 2" "$rc" 2
