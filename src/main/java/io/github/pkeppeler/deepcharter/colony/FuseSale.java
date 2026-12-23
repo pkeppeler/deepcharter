@@ -63,7 +63,9 @@ public final class FuseSale {
     private static boolean forSale(ServerLevel level, Charter charter, Building building, Set<Building> early) {
         return early.contains(building)
                 || FuseFinds.get(level.getServer()).turnedUp(building)
-                || charter.deepestPoint() >= LayerChain.topDepth(level, layerOf(building) + 1);
+                // A chain shorter than the fuse's layer ends at its bottom.
+                || charter.deepestPoint()
+                        >= LayerChain.topDepth(level, Math.min(layerOf(building), LayerChain.layerCount(level)) + 1);
     }
 
     /** The layer {@code building}'s fuse turns up in. */

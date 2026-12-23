@@ -276,7 +276,7 @@ public final class PadTravel {
         Entity arrived = Teleports.arrive(traveller, to, spot).orElse(null);
         if (arrived == null) {
             Charters.deposit(server, viewer, fare);
-            return line("blocked");
+            return Optional.of(Component.translatable("message.deepcharter.pad.blocked"));
         }
         Teleports.sound(from, departure);
         Teleports.sound(to, spot);
@@ -293,9 +293,5 @@ public final class PadTravel {
     private static Optional<BlockPos> apron(MinecraftServer server) {
         return Colony.anchor(server, ColonyAnchor.FUEL_PUMP)
                 .map(pump -> pump.relative(ColonyLayout.read(server).facing(ColonyAnchor.FUEL_PUMP), APRON_AHEAD));
-    }
-
-    private static Optional<Component> line(String key) {
-        return Optional.of(Component.translatable("message.deepcharter.pad." + key));
     }
 }
