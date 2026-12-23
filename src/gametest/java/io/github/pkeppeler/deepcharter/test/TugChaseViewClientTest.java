@@ -25,7 +25,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Util;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -139,10 +138,7 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
             double startZ = singleplayer.getServer().computeOnServer(server -> tug.getZ());
             creep(context, singleplayer, tug, -CREEP, samples);
             cameraStill(context, "the camera still with the tug against the wall", sample -> true);
-            ClientWait.until(
-                    context,
-                    "every section in view rendered",
-                    client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections());
+            ClientWait.worldDrawn(context);
             context.takeScreenshot("tug-chase-against-wall");
             context.runOnClient(TugChaseViewClientTest::expectTheBoreAhead);
             expectThePilotDrawn(context, false);
@@ -274,14 +270,7 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
      * (#2338).
      */
     private static void expectThePilotDrawn(ClientGameTestContext context, boolean drawn) {
-        ClientWait.until(
-                context,
-                "every section in view and the pilot's own rendered",
-                client -> client.levelRenderer.hasRenderedAllSections()
-                        && client.levelRenderer.isSectionCompiledAndVisible(
-                                ClientSession.player(client).blockPosition(),
-                                Util.toMillis(
-                                        client.options.chunkSectionFadeInTime().get())));
+        ClientWait.worldDrawn(context);
         CameraEntityDrawn.arm();
         try {
             ClientWait.until(context, "a frame extracted", client -> CameraEntityDrawn.lastFrame() != null);

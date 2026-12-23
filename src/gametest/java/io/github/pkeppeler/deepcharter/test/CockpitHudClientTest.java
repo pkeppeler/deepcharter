@@ -540,8 +540,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             // under test; the bare shot hides it with the HUD, so clear it from both.
             client.gui.hud.getChat().clearMessages(false);
         });
-        ClientWait.until(
-                context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());
+        ClientWait.worldDrawn(context);
         context.waitTicks(5); // tick-wait: the pod and the view settle for a few frames
         // A toast queued during the settle must not land in the frame (#1023).
         context.runOnClient(client -> client.gui.toastManager().clear());

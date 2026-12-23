@@ -309,6 +309,11 @@ object GametestScan {
 	// the marker below with a reason: the marker passes only what cannot be read, never a short budget.
 	// Heuristic: a wait that loops by a tick count instead of a Deadline is not seen, nor a Deadline awaited in a helper of another class
 	// (test/support) other than FarChunks' waiters, nor one held in a `var` set from anything but `FarChunks.deadline(...)`.
+	//
+	// A test with no such wait can still wait for a chunk to load in ticks (#2341): a thenWaitUntil or succeedWhen, its own or a same-file
+	// helper's, that reaches a load check (getChunkNow, isEntityTicking, isPositionEntityTicking), or a call of MockPlayers.arrive anywhere
+	// the test reaches, whose arrival is polled through the Supplier it returns. It needs the same maxTicks, or the same marker with a
+	// reason, which here passes a short or unset maxTicks too. It goes by name, so a load behind another class's helper slips through.
 	private const val AWAIT_BUDGET_MARKER = "// await-budget-ok:"
 	private const val AWAIT_BUDGET = "AWAIT_BUDGET_TICKS"
 	private val intConstant = Regex("""\bstatic\s+final\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);|\bfinal\s+static\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);""")
@@ -320,6 +325,8 @@ object GametestScan {
 	private val waiterCall = Regex("""\b(?:FarChunks\s*\.\s*)?($FAR_CHUNKS_WAITERS)\s*\(""")
 	private val typeDeclaration = Regex("""\b(?:class|record|enum|interface)\s+(\w+)""")
 	private val annotationName = Regex("""@\s*\w+(?:\s*\.\s*\w+)*""")
+	private val loadCheck = Regex("""(?:\b(?=(?:getChunkNow|isEntityTicking|isPositionEntityTicking)\s*\()|::\s*(?=(?:getChunkNow|isEntityTicking|isPositionEntityTicking)\b))""")
+	private val arriveCall = Regex("""\bMockPlayers\s*(?:\.|::)\s*arrive\b""")
 	private val budgetToken = Regex("""\s*(?:(\d[\d_]*)[lL]?|([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)|([-+*/()]))""")
 
 	/** A maxTicks value as [budgets] times AWAIT_BUDGET_TICKS plus [ticks]. */
@@ -483,17 +490,25 @@ object GametestScan {
 				val receiver = if (end < 0) "" else text.substring(start, end + 1)
 				if (receiver.isEmpty() || receiver == "this" || receiver == simpleName) Triple(call.groupValues[1], at, receiver == simpleName) else null
 			}
-		// Where a body awaits, as (the await's index, the helper it is in or null), following same-file calls.
-		fun awaitReached(body: IntRange, stack: Set<IntRange>): Pair<Int, String?>? {
-			awaitIn(body)?.let { return it to null }
+		// Where a body holds what [find] looks for, as (its index, the helper it is in or null), following same-file calls.
+		fun reached(body: IntRange, stack: Set<IntRange>, find: (IntRange, Set<IntRange>) -> Int?): Pair<Int, String?>? {
+			find(body, stack)?.let { return it to null }
 			for ((name, at, ownClass) in sameFileCalls(body)) {
 				for (callee in callees(name, at, ownClass)) {
 					if (callee in stack || callee.first in body) continue
-					awaitReached(callee, stack.plusElement(callee))?.let { return it.first to (it.second ?: name) }
+					reached(callee, stack.plusElement(callee), find)?.let { return it.first to (it.second ?: name) }
 				}
 			}
 			return null
 		}
+		fun matchIn(regex: Regex, range: IntRange): Int? =
+			regex.findAll(text, range.first).firstOrNull()?.range?.first?.takeIf { it <= range.last }
+		// A load check inside a poll that [range] makes.
+		fun polledLoadIn(range: IntRange, stack: Set<IntRange>): Int? =
+			pollCall.findAll(text, range.first).takeWhile { it.range.first < range.last }.firstNotNullOfOrNull { poll ->
+				val open = poll.range.last
+				reached(open..closing(text, open), stack) { inPoll, _ -> matchIn(loadCheck, inPoll) }?.first
+			}
 		val problems = mutableListOf<String>()
 		for (annotation in gameTestAnnotation.findAll(text)) {
 			var from = annotation.range.last + 1
@@ -516,12 +531,24 @@ object GametestScan {
 				problems.add("$className:${lineOf(text, annotation.range.first) + 1} has an @GameTest the await-budget gate cannot tie to a method declaration with a body, so it cannot check the test's maxTicks; write the annotations and the method plainly, or file an issue against the scan")
 				continue
 			}
-			val (awaitAt, helper) = awaitReached(method.second, setOf(method.second)) ?: continue
+			val entry = setOf(method.second)
+			val awaits = reached(method.second, entry) { range, _ -> awaitIn(range) }
+			val (waitAt, helper) = awaits
+				?: reached(method.second, entry) { range, _ -> matchIn(arriveCall, range) }
+				?: reached(method.second, entry, ::polledLoadIn)
+				?: continue
 			val methodName = namedCall.matchAt(text, method.first)!!.groupValues[1]
 			val line = lineOf(text, annotation.range.first)
 			val expression = maxTicksArgument(args)
 			val budget = expression?.let { tickBudget(it, simpleName, constants) }
-			val where = "waits under a FarChunks.Deadline (line ${lineOf(text, awaitAt) + 1}${helper?.let { ", in $it" } ?: ""})"
+			val at = "(line ${lineOf(text, waitAt) + 1}${helper?.let { ", in $it" } ?: ""})"
+			if (awaits == null) {
+				if ((budget == null || budget.budgets < 1 || budget.ticks < 0) && !marked(markedNear, rawLines, line, AWAIT_BUDGET_MARKER)) {
+					problems.add("$className.$methodName (line ${line + 1}) waits for a chunk to load $at, and its maxTicks (${expression ?: "the GameTest default"}) does not reach FarChunks.AWAIT_BUDGET_TICKS; a load takes wall-clock time, and a fast server spends a short limit before it lands (#2341); set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>, or, where no load is waited for, mark the annotation with '$AWAIT_BUDGET_MARKER <why>'. This gate goes by name (getChunkNow, isEntityTicking, isPositionEntityTicking in a thenWaitUntil or succeedWhen, and MockPlayers.arrive), so a load behind another class's helper slips through")
+				}
+				continue
+			}
+			val where = "waits under a FarChunks.Deadline $at"
 			val fix = "set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>, adding the budget once more per further wait (tests.md); the deadline is wall-clock with a floor of waited ticks, so on a slow runner a shorter limit ends the test before the deadline can fail with its message (#1957, #1996). This gate does not see a wait that loops by a tick count instead of a Deadline, a Deadline awaited in another class's helper (other than FarChunks' waiters), or one held in a `var` set from anything but FarChunks.deadline(...)"
 			when {
 				expression == null ->

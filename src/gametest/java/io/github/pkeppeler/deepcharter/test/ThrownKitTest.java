@@ -257,13 +257,17 @@ public class ThrownKitTest {
         ThrownKitTuning tuning = withFlare(OUTLASTING_BURN_TICKS);
         int litBlockLight = CreatureTuning.DEFAULT.litBlockLight();
         @Nullable BlockPos[] landed = {null};
-        FarChunks.Deadline deadline = FarChunks.deadline();
+        // Made at the throw, so that a slow wait for the dark does not eat its time.
+        FarChunks.Deadline[] deadline = {null};
         FarChunks.Deadline dark = FarChunks.deadline();
         int[] thrownAt = {0};
         ThrowRoom.start(helper, LIGHT_X, room -> {}, room -> {
             ServerLevel level = room.level();
             if (thrownAt[0] == 0) {
-                thrownAt[0] = threwIntoTheDark(helper, room, dark, tuning) ? room.ticks() : 0;
+                if (threwIntoTheDark(helper, room, dark, tuning)) {
+                    thrownAt[0] = room.ticks();
+                    deadline[0] = FarChunks.deadline();
+                }
                 return;
             }
             if (landed[0] == null) {
@@ -290,7 +294,7 @@ public class ThrownKitTest {
                     "a place beyond the flare's reach is not lit");
             boolean lit = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight
                     && level.getBrightness(LightLayer.BLOCK, nearby) >= litBlockLight;
-            deadline.await(
+            deadline[0].await(
                     helper,
                     level,
                     lit,
@@ -329,14 +333,18 @@ public class ThrownKitTest {
         @Nullable BlockPos[] landed = {null};
         int[] landedAt = {0};
         boolean[] lightSeen = {false};
-        FarChunks.Deadline lit = FarChunks.deadline();
+        // Made at the throw, so that a slow wait for the dark does not eat its time.
+        FarChunks.Deadline[] lit = {null};
         FarChunks.Deadline[] dark = {null};
         FarChunks.Deadline darkFirst = FarChunks.deadline();
         int[] thrownAt = {0};
         ThrowRoom.start(helper, BURNS_OUT_X, room -> {}, room -> {
             ServerLevel level = room.level();
             if (thrownAt[0] == 0) {
-                thrownAt[0] = threwIntoTheDark(helper, room, darkFirst, tuning) ? room.ticks() : 0;
+                if (threwIntoTheDark(helper, room, darkFirst, tuning)) {
+                    thrownAt[0] = room.ticks();
+                    lit[0] = FarChunks.deadline();
+                }
                 return;
             }
             if (landed[0] == null) {
@@ -361,7 +369,8 @@ public class ThrownKitTest {
             }
             if (!lightSeen[0]) {
                 boolean lightIsOn = level.getBrightness(LightLayer.BLOCK, flare) >= litBlockLight;
-                lit.await(helper, level, lightIsOn || !burning, () -> "the flare never lit its place while it burned");
+                lit[0].await(
+                        helper, level, lightIsOn || !burning, () -> "the flare never lit its place while it burned");
                 if (!lightIsOn) {
                     expect(helper, burning, "the flare burnt out before its light was ever seen");
                     return;
