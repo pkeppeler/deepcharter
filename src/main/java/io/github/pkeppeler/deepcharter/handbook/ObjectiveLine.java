@@ -259,12 +259,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /**
-         * The pod they ride, or their Mole within {@code within} blocks of them, when it is in the colony and no wreck.
+         * The pod they ride, or their Mole within {@code within} blocks of them, when it is in the colony, no wreck and
+         * not dry: a dry pod cannot drive to a pump or the repair station.
          */
         private Optional<PodEntity> inTown(int within) {
             return riding.or(() ->
                             mole.filter(found -> found.level() == player.level() && found.distanceTo(player) <= within))
-                    .filter(found -> !wrecked(found))
+                    .filter(found -> !wrecked(found) && !found.stranded())
                     .filter(this::inColony);
         }
 
@@ -274,9 +275,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** Below half a tank in town: fill up, or sell first when the account cannot pay for a litre. */
         private Optional<ObjectiveLine> lowInTown() {
-            if (inTown(BESIDE)
-                    .filter(pod -> underHalfTank(pod) && !pod.stranded())
-                    .isEmpty()) {
+            if (inTown(BESIDE).filter(Facts::underHalfTank).isEmpty()) {
                 return Optional.empty();
             }
             if (charter.orElseThrow().account() >= FuelTuning.DEFAULT.pricePerLitre()) {

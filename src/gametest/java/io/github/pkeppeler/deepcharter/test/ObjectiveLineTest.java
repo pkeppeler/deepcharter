@@ -396,6 +396,13 @@ public class ObjectiveLineTest {
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
             scene.mole().setFuel(10f);
             scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
+            // The station serves a parked pod, and a dry one cannot drive there.
+            scene.mole().setStranded(true);
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "damaged and dry");
+            scene.mole().setStranded(false);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
+            scene.mole().cargo().takeAll(scene.mole());
             scene.mole().setHull(scene.mole().maxHull());
             scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "whole again");
         });
@@ -526,10 +533,15 @@ public class ObjectiveLineTest {
             scene.done("fuel_is_life/fly_mole", "fuel_is_life/return_to_colony", "first_breach/breach_workings");
             scene.expect(ObjectiveState.OPEN_STEP, "dig_ground", "back to one left open");
             scene.player().stopRiding();
-            // Every step of the open chapters done: a later chapter's is not named while it is closed.
-            scene.done("fuel_is_life/drill_down", "every_sale_counts/sell_ore", "every_sale_counts/buy_component");
-            scene.doneAll();
-            scene.expect(ObjectiveState.NOTHING, null, "nothing open");
+            // All that is left in reach is filling a full tank, which holds the later chapters closed: nothing from
+            // them is named.
+            scene.done(
+                    "fuel_is_life/drill_down",
+                    "every_sale_counts/sell_ore",
+                    "every_sale_counts/buy_component",
+                    "seeing_below/install_scanner",
+                    "seeing_below/find_ore");
+            scene.expect(ObjectiveState.NOTHING, null, "nothing to do in reach");
         });
     }
 

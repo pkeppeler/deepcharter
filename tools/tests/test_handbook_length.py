@@ -15,6 +15,7 @@ LANG = ROOT / "src/lang/en_us/handbook.json"
 CHAPTERS = ROOT / "src/main/resources/data/deepcharter/deepcharter/handbook_chapter"
 MOST_WORDS = 2400
 MOST_PAGE_WORDS = 60
+MOST_CHAPTER_WORDS = 1360
 MET = "deepcharter:handbook/met/"
 JAVA = ROOT / "src"
 MET_IN_CODE = re.compile(r'directive\("met/([a-z_]+)"\)')
@@ -41,6 +42,10 @@ class HandbookLengthTest(unittest.TestCase):
     def test_all_the_handbooks_text_is_within_its_budget(self) -> None:
         words = sum(len(value.split()) for key, value in lang().items() if key.startswith("deepcharter.handbook."))
         self.assertLessEqual(words, MOST_WORDS)
+
+    def test_the_chapters_text_is_within_its_own_budget(self) -> None:
+        words = sum(len(value.split()) for key, value in lang().items() if PAGE.fullmatch(key))
+        self.assertLessEqual(words, MOST_CHAPTER_WORDS)
 
     def test_no_page_is_long(self) -> None:
         long = {page: len(text.split()) for page, text in pages().items() if len(text.split()) > MOST_PAGE_WORDS}
