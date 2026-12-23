@@ -124,8 +124,7 @@ public class RepairStationTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        BuildingPower open = new BuildingPower();
-        open.meet(true);
+        BuildingPower open = TownPowers.everyBuildingAwake();
         WorldData.swap(server)
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(BuildingPower.TYPE, open)

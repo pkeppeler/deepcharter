@@ -6,7 +6,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -68,10 +67,7 @@ public class ColonyInteriorLightTest {
                 throw failure(helper, "waiting for the pad's chunks to tick: %s of %s", ticking[0], chunks.size());
             }
             // Every poll: a chunk that loaded this tick is drawn dark again at the end of it.
-            BuildingPower woken = new BuildingPower();
-            for (Building building : Building.values()) {
-                woken.wake(building, 0);
-            }
+            BuildingPower woken = TownPowers.everyBuildingAwake();
             TownLights.draw(server, TownPowers.on(), woken);
             JsonArray rooms = rooms(server);
             if (rooms.isEmpty()) {

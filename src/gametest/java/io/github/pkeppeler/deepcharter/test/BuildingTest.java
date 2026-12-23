@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -36,6 +37,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -46,6 +48,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -192,8 +195,7 @@ public class BuildingTest {
                 .toList();
         ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
             expect(helper, !own.isEmpty(), "the Pay Office has lamps of its own");
-            BuildingPower woken = new BuildingPower();
-            woken.meet(true);
+            BuildingPower woken = TownPowers.everyBuildingAwake();
             TownLights.draw(server, TownPowers.on(), new BuildingPower());
             long shutLit =
                     own.stream().filter(pos -> lit(level.getBlockState(pos))).count();
@@ -239,6 +241,89 @@ public class BuildingTest {
                 });
         // Waking it opened the real colony's door: draw it back from the world's own state.
         TownLights.draw(server, TownPower.get(server));
+        helper.succeed();
+    }
+
+    /**
+     * Everything a building on the list needs. A part that is missing shows up in play only late, as a fuse for sale
+     * and a building shut for ever, or as a raw key on screen.
+     */
+    @GameTest
+    public void everyBuildingHasAllItsParts(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ColonyLayout.Power power = ColonyLayout.read(server).power().orElseThrow();
+        List<String> missing = new ArrayList<>();
+        for (Building building : Building.values()) {
+            String id = building.id();
+            ColonyLayout.Site site = power.buildings().get(id);
+            if (site == null) {
+                missing.add(id + ": no layout site (tools/colony/town.py SITES)");
+            } else {
+                if (site.door().isEmpty()) {
+                    missing.add(id + ": no doorway");
+                }
+                if (building.terminal().isPresent() && site.terminal().isEmpty()) {
+                    missing.add(id + ": no cell for its terminal");
+                }
+            }
+            if (power.lights().stream().noneMatch(light -> light.building().equals(Optional.of(id)))) {
+                missing.add(id + ": no light of its own");
+            }
+            for (String key : List.of(
+                    "building.deepcharter." + id,
+                    building.doorLineKey(),
+                    building.wokeLineKey(),
+                    "message.deepcharter.building." + id + ".found",
+                    "message.deepcharter.fuse.not_yet." + id,
+                    "screen.deepcharter.upgrade.fuse.where." + id,
+                    "screen.deepcharter.upgrade.about.fuse." + id,
+                    "item.deepcharter." + id + "_fuse",
+                    "deepcharter.spec.item." + id + "_fuse")) {
+                if (!Language.getInstance().has(key)) {
+                    missing.add(id + ": no lang key " + key);
+                }
+            }
+            for (String file : List.of("items/" + id + "_fuse.json")) {
+                if (BuildingTest.class.getResource("/assets/deepcharter/" + file) == null) {
+                    missing.add(id + ": no " + file);
+                }
+            }
+        }
+        expect(helper, missing.isEmpty(), "buildings lack parts: %s", String.join("; ", missing));
+        helper.succeed();
+    }
+
+    /** A fuse's layer, in the server test world's two layers and in the campaign world's bands. Never throws. */
+    @GameTest
+    public void goingPastAFusesLayerNeverThrowsInAnyWorld(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer buyer = player(helper, helper.getLevel(), "Diver", helper.absolutePos(TERMINAL));
+        WorldData.with(server, CharterData.TYPE, new CharterData(), () -> {
+            CharterId id = charter(helper, buyer.player());
+            for (ServerLevel level : List.of(helper.getLevel(), TestLayers.level(helper, 2))) {
+                int last = LayerChain.layerCount(level);
+                Charter dry = charterOf(server, id);
+                for (int layer = 1; layer <= last + 3; layer++) {
+                    expect(
+                            helper,
+                            !FuseSale.wentPast(level, dry, layer),
+                            "%s layers: a charter that has been nowhere is past no layer %s",
+                            last,
+                            layer);
+                }
+            }
+            for (ServerLevel level : List.of(helper.getLevel(), TestLayers.level(helper, 2))) {
+                int last = LayerChain.layerCount(level);
+                Charters.recordDeepestPoint(server, id, LayerChain.topDepth(level, last));
+                Charter deep = charterOf(server, id);
+                expect(helper, FuseSale.wentPast(level, deep, last - 1), "the layer above the last is past");
+                expect(helper, !FuseSale.wentPast(level, deep, last), "%s layers: the last is never past", last);
+                expect(
+                        helper,
+                        FuseSale.wentPast(level, deep, last + 1),
+                        "a fuse in a layer the world lacks sells once the last is reached");
+            }
+        });
         helper.succeed();
     }
 
@@ -316,8 +401,7 @@ public class BuildingTest {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos station = place(helper, TerminalTypes.REPAIR_STATION);
         MockPlayer buyer = player(helper, helper.getLevel(), "Shopper", station.south(2));
-        BuildingPower open = new BuildingPower();
-        open.meet(true);
+        BuildingPower open = TownPowers.everyBuildingAwake();
         WorldData.swap(server)
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(BuildingPower.TYPE, open)
@@ -384,6 +468,10 @@ public class BuildingTest {
                             "the reserve tank is at the pump");
                 });
         helper.succeed();
+    }
+
+    private static Charter charterOf(MinecraftServer server, CharterId id) {
+        return Charters.findOrThrow(server, id).orElseThrow();
     }
 
     private static boolean shut(ServerLevel level, List<BlockPos> door) {

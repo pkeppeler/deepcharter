@@ -86,6 +86,7 @@
   "message.deepcharter.building.hoist_house.found": "In the crate: the Hoist House fuse. Its breaker is by the door",
   "message.deepcharter.building.hoist_house.shut": "Shut: its fuse is in a deep crate in the Hollows",
   "message.deepcharter.building.hoist_house.woke": "%s powered the Hoist House: the pads are open",
+  "message.deepcharter.building.pay_office.found": "A Company fuse tin: it fits the Pay Office's breaker",
   "message.deepcharter.building.pay_office.shut": "Shut: needs its fuse. The upgrade terminal sells one",
   "message.deepcharter.building.pay_office.woke": "%s powered the Pay Office: the Company Store is open",
   "message.deepcharter.fuse.awake": "That building has power already",
