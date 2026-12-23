@@ -27,8 +27,9 @@ import org.jspecify.annotations.Nullable;
  * One view of the explored map (#2264) as one texture, in screen pixels, drawn again only when what it shows changes.
  *
  * <p>A cut is {@link #THICKNESS} blocks thick: of the blocks in line, open space is drawn over ore and ore over rock
- * ({@link Reading.Kind#drawOrder}). Explored space outside the cut, up to {@link #OUTLINE_REACH} blocks off, is an outline. Under a pixel a block
- * a pixel is open space when any block in it is, so a tunnel never drops out, and ore is drawn as rock.
+ * ({@link Reading.Kind#drawOrder}). Explored space outside the cut, up to {@link #OUTLINE_REACH} blocks off, is an
+ * outline. Under a pixel a block a pixel is open space when any block in it is, so a tunnel never drops out, and ore is
+ * drawn as rock.
  */
 final class ExploredPicture {
     private static final int HALF_CUT = 4;

@@ -8,8 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Sends one client its player's map while the view is open: every cube once in a session, the nearest first, and again
- * when it changes. At most 32 KB go in a tick ({@link ExploredMap#takeUnsent}), 640 KB a second,
- * so the map never holds up the game's own packets for long. Made anew at each login, as the client forgets the map when it disconnects.
+ * when it changes. At most 32 KB go in a tick ({@link ExploredMap#takeUnsent}), 640 KB a second, so the map never holds
+ * up the game's own packets for long. Made anew at each login, as the client forgets the map when it disconnects.
  */
 final class ExploredSender {
     private Optional<ExploredViewPayload> view = Optional.empty();

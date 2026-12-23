@@ -35,7 +35,7 @@ final class ExploredSight {
     private static final int FACES = 6;
     private static final int ALL_SQUARES = FACES * SQUARES * SQUARES;
 
-    /** A step through the squares that shares no factor with their count, so each tick's rays spread over the sphere. */
+    /** A step through the squares that shares no factor with their count, so a tick's rays spread over the sphere. */
     private static final int STRIDE = 2437;
 
     private static final int RAYS_A_TICK = 192;
