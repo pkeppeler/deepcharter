@@ -881,7 +881,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     .or(() -> WreckSightings.lastSeen(server, pod));
         }
 
-        /** A wrecked Mole of somebody on their charter that a tug has to fetch: the console restores one in its reach. */
+        /** A crewmate's wrecked Mole that a tug has to fetch: the console restores one in its reach. */
         private Optional<HangarData.Slot> crewWreck() {
             return charter.flatMap(crew -> hangar.flatMap(data -> data.state().moles().stream()
                     .filter(found -> found.wrecked() && crew.roster().contains(found.player()))
