@@ -44,6 +44,8 @@ public final class FuseFinds extends SavedData {
 
     /** Where a fuse turns up. Layers count from 1. */
     public sealed interface Where {
+        int layer();
+
         /** The drill turns it up in one zone of one layer, 0 at the top. */
         record Dig(int layer, int zone) implements Where {}
 
@@ -94,7 +96,7 @@ public final class FuseFinds extends SavedData {
 
     /** Records that {@code building}'s fuse has turned up. False, changing nothing, when it had or cannot be saved. */
     private boolean turnUp(Building building) {
-        if (!state.isReadable() || state.orThrow().found().contains(building.id())) {
+        if (!state.isReadable() || turnedUp(building)) {
             return false;
         }
         List<String> found = new ArrayList<>(state.orThrow().found());

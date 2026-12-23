@@ -39,7 +39,10 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -48,6 +51,7 @@ import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
@@ -56,6 +60,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,6 +69,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -412,10 +418,9 @@ public class BuildingTest {
                     missing.add(id + ": no lang key " + key);
                 }
             }
-            for (String file : List.of("items/" + id + "_fuse.json")) {
-                if (BuildingTest.class.getResource("/assets/deepcharter/" + file) == null) {
-                    missing.add(id + ": no " + file);
-                }
+            String model = "items/" + id + "_fuse.json";
+            if (BuildingTest.class.getResource("/assets/deepcharter/" + model) == null) {
+                missing.add(id + ": no " + model);
             }
         }
         expect(helper, missing.isEmpty(), "buildings lack parts: %s", String.join("; ", missing));
@@ -469,6 +474,20 @@ public class BuildingTest {
         });
     }
 
+    /** Buys at the upgrade terminal as a world does where no fuse is sold from the start. */
+    private static Optional<Component> buyEarly(MockPlayer buyer, BlockPos terminal, CompoundTag args) {
+        MinecraftServer server = buyer.player().level().getServer();
+        return FuseSale.buy(
+                new TerminalAction.Context(
+                        server,
+                        buyer.player(),
+                        Charters.readableCharterOf(server, buyer.player().getUUID()),
+                        TerminalTypes.UPGRADE_TERMINAL,
+                        terminal,
+                        args),
+                Set.of());
+    }
+
     /** The world's colony, saved as {@code version}, with {@code buildings} or with no such field. */
     private static ColonySite saved(
             GameTestHelper helper, MinecraftServer server, int version, @Nullable ListTag buildings) {
@@ -486,6 +505,64 @@ public class BuildingTest {
         ColonySite loaded = ColonySite.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
         expect(helper, loaded.isReadable(), "version %s loads", version);
         return loaded;
+    }
+
+    /**
+     * The Pay Office's house stood before its breaker, so in a colony saved without the building its lamps and glow are
+     * the town's. A layout that does not say so leaves them out, as it must for a house that was never built.
+     */
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void anOldHouseKeepsItsLampsOnTheTownsPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = level.getServer();
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        ColonySite without = saved(helper, server, ColonySite.VERSION, new ListTag());
+        ColonyLayout.Power power = ColonyLayout.read(server).power().orElseThrow();
+        List<ColonyLayout.Light> own = power.lights().stream()
+                .filter(light -> light.building().equals(Optional.of(Building.PAY_OFFICE.id())))
+                .toList();
+        Identifier glowId = BuiltInRegistries.BLOCK.getKey(Blocks.LIGHT);
+        BlockPos glow = own.stream()
+                .filter(light -> light.block().equals(glowId))
+                .map(light -> colony.center().offset(light.at()))
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "the Pay Office has no glow"));
+        ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
+            BlockPos lamp = own.stream()
+                    .map(light -> colony.center().offset(light.at()))
+                    .filter(pos -> level.getBlockState(pos).hasProperty(TextureProperties.ACTIVE))
+                    .findFirst()
+                    .orElseThrow(() -> failure(helper, "the Pay Office has no lamp"));
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, without)
+                    .with(TownPower.TYPE, new TownPower())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .run(() -> {
+                        TownLights.replan();
+                        TownLights.draw(server, TownPowers.on());
+                        expect(helper, level.getBlockState(lamp).getValue(TextureProperties.ACTIVE), "the lamp is on");
+                        expect(helper, level.getBlockState(glow).is(Blocks.LIGHT), "and the glow is there");
+                        TownLights.draw(server, new TownPower());
+
+                        TownLights.replan(server, asNewHouses(power));
+                        TownLights.draw(server, TownPowers.on());
+                        expect(helper, !level.getBlockState(lamp).getValue(TextureProperties.ACTIVE), "no lamp");
+                        expect(helper, level.getBlockState(glow).isAir(), "and no glow");
+                    });
+            TownLights.replan();
+            TownLights.draw(server, TownPower.get(server));
+            helper.succeed();
+        });
+    }
+
+    /** {@code power} with every site's house marked as new. */
+    private static ColonyLayout.Power asNewHouses(ColonyLayout.Power power) {
+        Map<String, ColonyLayout.Site> sites = new HashMap<>();
+        power.buildings()
+                .forEach((id, at) -> sites.put(
+                        id, new ColonyLayout.Site(at.breaker(), at.facing(), at.door(), at.terminal(), false)));
+        return new ColonyLayout.Power(power.breaker(), power.fuseRack(), power.glowLevel(), power.lights(), sites);
     }
 
     /** A fuse's layer, in the server test world's two layers and in the campaign world's bands. Never throws. */
@@ -539,16 +616,7 @@ public class BuildingTest {
                     Charters.deposit(server, charter, 1_000);
                     CompoundTag args = new CompoundTag();
                     args.putString(FuseSale.BUILDING_KEY, "pay_office");
-                    Supplier<Optional<Component>> buy = () -> FuseSale.buy(
-                            new TerminalAction.Context(
-                                    server,
-                                    buyer.player(),
-                                    Charters.readableCharterOf(
-                                            server, buyer.player().getUUID()),
-                                    TerminalTypes.UPGRADE_TERMINAL,
-                                    terminal,
-                                    args),
-                            Set.of());
+                    Supplier<Optional<Component>> buy = () -> buyEarly(buyer, terminal, args);
 
                     Optional<Component> early = buy.get();
                     expect(
@@ -572,16 +640,7 @@ public class BuildingTest {
                     CharterId rival = charter(helper, other.player());
                     other.player().getInventory().clearContent();
                     Charters.deposit(server, rival, 1_000);
-                    Supplier<Optional<Component>> theirs = () -> FuseSale.buy(
-                            new TerminalAction.Context(
-                                    server,
-                                    other.player(),
-                                    Charters.readableCharterOf(
-                                            server, other.player().getUUID()),
-                                    TerminalTypes.UPGRADE_TERMINAL,
-                                    terminal,
-                                    args),
-                            Set.of());
+                    Supplier<Optional<Component>> theirs = () -> buyEarly(other, terminal, args);
                     expect(helper, theirs.get().isPresent(), "a charter that has been nowhere cannot buy it");
                     FuseFinds.crateOpened(other.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
                     other.player().getInventory().clearContent();
@@ -604,6 +663,7 @@ public class BuildingTest {
                 .run(() -> {
                     CharterId charter = charter(helper, buyer.player());
                     Charters.deposit(server, charter, 1_000);
+                    expectTheSplit(helper);
                     for (TerminalType counter : List.of(
                             TerminalTypes.REPAIR_STATION, TerminalTypes.COMPANY_STORE, TerminalTypes.FUEL_PUMP)) {
                         TerminalBlock.place(
@@ -632,6 +692,48 @@ public class BuildingTest {
                     }
                 });
         helper.succeed();
+    }
+
+    /** Which counter sells which ware, written out: every ware is on exactly one. */
+    private static void expectTheSplit(GameTestHelper helper) {
+        Map<TerminalType, Set<Consumable>> split = Map.of(
+                TerminalTypes.COMPANY_STORE,
+                EnumSet.of(
+                        Consumable.DYNAMITE,
+                        Consumable.PLASTIC_EXPLOSIVES,
+                        Consumable.BLASTING_CHARGE,
+                        Consumable.SHAPED_CHARGE,
+                        Consumable.HULL_NANOBOTS,
+                        Consumable.HULL_NANOBOTS_MK2,
+                        Consumable.HULL_NANOBOTS_MK3,
+                        Consumable.TOW_CABLE),
+                TerminalTypes.FUEL_PUMP,
+                EnumSet.of(Consumable.RESERVE_FUEL_TANK),
+                TerminalTypes.REPAIR_STATION,
+                EnumSet.of(
+                        Consumable.QUANTUM_TELEPORTER,
+                        Consumable.MATTER_TRANSMITTER,
+                        Consumable.THROWN_FLARE,
+                        Consumable.THROWN_DECOY,
+                        Consumable.THROWN_CHARGE,
+                        Consumable.TETHER,
+                        Consumable.BOLT_DRIVER,
+                        Consumable.BOLT,
+                        Consumable.AIR_CANISTER,
+                        Consumable.HAND_DRILL,
+                        Consumable.ROCK_DRILL));
+        for (Consumable ware : Consumable.values()) {
+            List<TerminalType> on = split.keySet().stream()
+                    .filter(counter -> split.getOrDefault(counter, Set.of()).contains(ware))
+                    .toList();
+            expect(
+                    helper,
+                    on.equals(List.of(ware.counter())),
+                    "%s is sold on %s, not only %s",
+                    ware,
+                    on,
+                    ware.counter());
+        }
     }
 
     /** Recovery never waits for a fuse found in the dig: with the Store shut, the station and pump still serve. */

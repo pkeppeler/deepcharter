@@ -3086,7 +3086,8 @@
           -6,
           1,
           -33
-        ]
+        ],
+        "house_before": true
       },
       "pay_office": {
         "breaker": [
@@ -3111,7 +3112,8 @@
           -10,
           1,
           16
-        ]
+        ],
+        "house_before": true
       }
     }
   },

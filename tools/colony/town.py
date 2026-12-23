@@ -103,8 +103,10 @@ FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
 # which is also the piece's path: where the breaker stands outside the door, the way both face, the doorway the shutter
 # fills, and where the building's own terminal stands inside. TownLights stands them, in a colony built before them too.
 SITES = {
-    "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16)},
-    "hoist_house": {"breaker": (-11, 1, -31), "facing": "west", "door": [(-10, 1, -33), (-10, 2, -33)], "terminal": (-6, 1, -33)},
+    "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16),
+                   "house_before": True},
+    "hoist_house": {"breaker": (-11, 1, -31), "facing": "west", "door": [(-10, 1, -33), (-10, 2, -33)], "terminal": (-6, 1, -33),
+                    "house_before": True},
 }
 
 # The dim glow's light level, which TownLights restores.
