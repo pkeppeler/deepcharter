@@ -61,6 +61,7 @@
   "message.deepcharter.repair.hull_full": "The hull is already whole",
   "message.deepcharter.repair.no_pod": "No pod of your charter is parked at the station",
   "message.deepcharter.repair.no_room": "Your inventory is full",
+  "message.deepcharter.repair.not_your_pod": "Not your charter's pod",
   "message.deepcharter.repair.not_piloting": "Use this item while you pilot a pod",
   "message.deepcharter.repair.tank_full": "The fuel tank is already full",
   "message.deepcharter.repair.teleport_blocked": "The teleport failed",
