@@ -5,8 +5,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.market.WorkOrder;
-import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -28,7 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #476: a charter's deepest point rises through play and nothing else, and the layer-gated work orders open from it.
+ * Server GameTests for #476: a charter's deepest point rises through play and nothing else.
  * No test here writes the record by hand.
  */
 public class DeepestPointTest {
@@ -53,17 +51,6 @@ public class DeepestPointTest {
 
     private static int deepest(MinecraftServer server, MockPlayer mock) {
         return WorkOrdersTest.charter(server, mock.player()).deepestPoint();
-    }
-
-    private static boolean offersMorale(MinecraftServer server, MockPlayer mock) {
-        return WorkOrders.view(
-                        server,
-                        mock.player(),
-                        Charters.charterOfOrThrow(server, mock.player().getUUID()),
-                        BlockPos.ZERO)
-                .orders()
-                .stream()
-                .anyMatch(entry -> entry.order() == WorkOrder.MORALE_INITIATIVE);
     }
 
     /** A pilot in a pod on a stone floor in layer 1, sprinting: the pod bores straight down. The charter's record follows the pod down. */
@@ -106,13 +93,13 @@ public class DeepestPointTest {
         });
     }
 
-    /** The Morale Initiative opens at the top of layer 3, which the chain puts at the floor of layer 2: a member above the floor sees no such order. */
+    /** The top of layer 3 is the floor of layer 2, so a member standing there has reached it, and one above has not. */
     @GameTest(maxTicks = MAX_TICKS)
-    public void reachingTheTopOfLayerThreeOpensTheMoraleInitiative(GameTestHelper helper) {
+    public void standingOnTheFloorOfLayerTwoRecordsTheTopOfLayerThree(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel two = TestLayers.level(server, 2);
         LayerChain.Band twoBand = TestLayers.band(two, 2);
-        MockPlayer crew = charterMember(helper, "dp-order");
+        MockPlayer crew = charterMember(helper, "dp-floor");
         crew.player().setPermanentlyInvulnerable(true);
         crew.player().setNoGravity(true);
         int above = twoBand.minY() + 4;
@@ -125,17 +112,17 @@ public class DeepestPointTest {
                     throw helper.assertionException(
                             "waiting for the poll to record the depth above the floor of layer 2");
                 }
-                if (deepest(server, crew) >= layerThreeTop || offersMorale(server, crew)) {
+                if (deepest(server, crew) >= layerThreeTop) {
                     throw helper.assertionException(
-                            "a depth above the floor of layer 2 should not open the Morale Initiative, deepest point %s",
+                            "a depth above the floor of layer 2 is not the top of layer 3, got %s",
                             deepest(server, crew));
                 }
                 moved[0] = true;
                 crew.teleportTo(two, new Vec3(X + 100.5, twoBand.minY(), Z + 100.5), 0, 0);
             }
-            if (!offersMorale(server, crew)) {
+            if (deepest(server, crew) < layerThreeTop) {
                 throw helper.assertionException(
-                        "a member at the top of layer 3 should open the Morale Initiative, deepest point %s of %s",
+                        "the floor of layer 2 should record the top of layer 3, got %s of %s",
                         deepest(server, crew), layerThreeTop);
             }
         });

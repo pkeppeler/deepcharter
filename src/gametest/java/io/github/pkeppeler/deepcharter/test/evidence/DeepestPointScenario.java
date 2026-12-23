@@ -2,24 +2,14 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
-import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
-import io.github.pkeppeler.deepcharter.test.support.Aim;
-import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
-import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -28,13 +18,11 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "deepest-point": the charter's deepest point rises as the player goes down, with nothing written by hand. The player
- * founds a charter, reads it on the surface and opens the colony's ore processor (the order list has no Morale Initiative), drops into
- * layer 1 and reads the charter, drops to the floor of layer 2 (where layer 3 begins) and reads it again, then returns to the processor,
- * which now lists the Morale Initiative too.
+ * Evidence scenario "deepest-point": the charter's deepest point rises as the player goes down, with nothing written by
+ * hand. The player founds a charter, reads it on the surface, drops into layer 1 and reads the charter, then drops to
+ * the floor of layer 2 (where layer 3 begins) and reads it again.
  */
 public class DeepestPointScenario extends EvidenceScenario {
     private static final int TICKS_AFTER_COMMAND = 12;
@@ -63,7 +51,7 @@ public class DeepestPointScenario extends EvidenceScenario {
             context.waitTicks(20);
             frame(context);
 
-            ColonySite.Placed colony = server.computeOnServer(minecraftServer -> {
+            server.runOnServer(minecraftServer -> {
                 ServerPlayer player =
                         minecraftServer.getPlayerList().getPlayers().getFirst();
                 player.setPermanentlyInvulnerable(true);
@@ -76,19 +64,10 @@ public class DeepestPointScenario extends EvidenceScenario {
                         .isPresent()) {
                     throw new AssertionError("founding should succeed");
                 }
-                TownPowers.switchOn(minecraftServer);
-                return Colony.placed(minecraftServer)
-                        .orElseThrow(() -> new AssertionError("the colony was not built when the world started"));
             });
-            BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
-            Vec3 viewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
-            stand(server, viewpoint, Vec3.atCenterOf(processor));
             context.waitTicks(SETTLE_TICKS);
             command(context, server, "deepcharter charter info");
             screenshot(context, "deepest-point-surface");
-            int before = orderLines(context, processor);
-            screenshot(context, "orders-before-the-dive");
-            context.setScreen(() -> null);
 
             descend(context, server, 1, 1);
             command(context, server, "deepcharter charter info");
@@ -110,38 +89,7 @@ public class DeepestPointScenario extends EvidenceScenario {
                 }
                 player.setNoGravity(false);
             });
-
-            stand(server, viewpoint, Vec3.atCenterOf(processor));
-            context.waitTicks(SETTLE_TICKS);
-            int after = orderLines(context, processor);
-            screenshot(context, "orders-after-the-dive");
-            context.setScreen(() -> null);
-            if (after <= before) {
-                throw new AssertionError("the Morale Initiative should add lines to the order list: " + before
-                        + " before, " + after + " after");
-            }
         }
-    }
-
-    /** Opens the ore processor's screen, lets its intro type out, and returns how many order lines it lists. */
-    private int orderLines(ClientGameTestContext context, BlockPos processor) {
-        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
-        ClientWait.screen(context, OreProcessorScreen.class);
-        OreProcessorScreen screen =
-                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        typeOut(context, () -> screen.typewriter().done());
-        return screen.orderLines().size();
-    }
-
-    /** Puts the player on the ground at {@code at} in the overworld, looking at {@code target}. */
-    private static void stand(TestServerContext server, Vec3 at, Vec3 target) {
-        Vec3 eye = at.add(0, 1.62, 0);
-        Aim aim = Aim.from(eye, target);
-        server.runOnServer(minecraftServer -> minecraftServer
-                .getPlayerList()
-                .getPlayers()
-                .getFirst()
-                .teleportTo(minecraftServer.overworld(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true));
     }
 
     /**

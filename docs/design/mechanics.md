@@ -2179,7 +2179,7 @@ The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of 
 
 ## The deepest point (#476)
 
-A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD. "Reach layer 3", which opens the Morale Initiative, means reaching the top of layer 3 (`LayerChain.topDepth(3)`, depth 575, the bottom row of layer 2's crust): a charter has drilled through the crust, or come down the Kells' shaft.
+A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD.
 
 ## Densestone and the straight shaft (#509, A)
 
@@ -4135,6 +4135,28 @@ The problem: a new player read a book to start, and nobody in it was a person, s
 - **Veterans are not new hands.** A player who had already dug has only the lights left.
 - **What waits.** What can play before a first dig, and the first ore, waits for the screen, and only a later moment drops it (the hello never). The climb and the hard landing are dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
 - **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth) and `theme/transmission.json` (size, place, hold and wait).
+
+## The Personnel Office wakes (#2207, A)
+
+**What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were. A town built without the office keeps the old rule (a powered town, a charter that has reached layer 3), has no records board and is never due or sold the fuse.
+
+**The fuse.** The first rock bored in the Upper Levels while the office is shut, by a pod's drill or by hand, turns it up, once in a world (`FuseFinds`, shared with the other buildings). A lost one is bought at the upgrade terminal.
+
+**The board.** One entry per charter, in founding order, with no score.
+
+| Count | From | In a world older than the board |
+|---|---|---|
+| Deepest point | the charter | whole |
+| Orders filled | the work orders: every repeat round and each finished one-shot | whole |
+| Outposts | the outposts standing | whole |
+| Ore sold | dollars the ore processor paid for ore, finds and order rewards | from the day the board began counting |
+| Wrecks salvaged | wrecks the hangar restored or scrapped | from the day the board began counting |
+
+A count that began late carries a mark, and the foot of the board says that earlier work is not on file. The reader's own charter is marked and on screen.
+
+**Trade-offs.** A crew can raise "wrecks salvaged" by wrecking its own Mole and restoring it for $100. It is a bragging number that pays nothing.
+
+**Knobs.** `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).
 
 ## Buildings wake by fuse, and the Company Store (#2205, A)
 
