@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.records.Records;
@@ -19,7 +18,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -32,13 +30,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #2207: the records board, its two kept counts and the fuse the drill turns up. The counts, the
- * buildings and the finds are one per world, so each test swaps in its own and does its work in one tick.
+ * Server GameTests for #2207: the records board, its two kept counts and where the Personnel fuse lies. The counts, the
+ * buildings are one per world, so each test swaps in its own and does its work in one tick.
  */
 public class RecordsTest {
     @GameTest
@@ -127,39 +124,12 @@ public class RecordsTest {
     }
 
     @GameTest
-    public void theDrillTurnsUpTheFuseOnceInTheUpperLevels(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        ServerLevel layer = TestLayers.level(helper, 2);
-        LayerChain.Band band =
-                LayerChain.layerAt(layer, TestLayers.worldY(2, 1)).orElseThrow();
-        int top = band.minY() + band.height();
-        WorldData.swap(server)
-                .with(BuildingPower.TYPE, new BuildingPower())
-                .with(FuseFinds.TYPE, new FuseFinds())
-                .run(() -> {
-                    MockPlayer mock = WorkOrdersTest.player(helper, "Digger", false);
-                    FuseFinds.bored(mock.player(), layer, top - 2);
-                    FuseFinds.bored(mock.player(), layer, band.minY() + band.height() / 2);
-                    expect(helper, fuses(mock) == 0, "nothing just under the crust, nor below the Upper Levels");
-                    FuseFinds.bored(mock.player(), layer, top - 20);
-                    expect(helper, fuses(mock) == 1, "the first rock in the Upper Levels turns it up");
-                    FuseFinds.bored(mock.player(), layer, top - 24);
-                    expect(helper, fuses(mock) == 1, "it turns up once in a world");
-                });
-        WorldData.swap(server)
-                .with(BuildingPower.TYPE, new BuildingPower())
-                .with(FuseFinds.TYPE, new FuseFinds())
-                .run(() -> {
-                    BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0);
-                    MockPlayer mock = WorkOrdersTest.player(helper, "Latecomer", false);
-                    FuseFinds.bored(mock.player(), layer, top - 20);
-                    expect(helper, fuses(mock) == 0, "an awake office wants no fuse");
-                });
+    public void thePersonnelFuseLiesInTheUpperLevels(GameTestHelper helper) {
+        expect(
+                helper,
+                FuseFinds.where(Building.PERSONNEL_OFFICE).equals(Optional.of(new FuseFinds.Where.Dig(2, 0))),
+                "the Personnel fuse is dug up in layer 2's top zone");
         helper.succeed();
-    }
-
-    private static int fuses(MockPlayer mock) {
-        return mock.player().getInventory().countItem(Building.PERSONNEL_OFFICE.fuse());
     }
 
     private static RecordsView roundTrip(RecordsView view) {

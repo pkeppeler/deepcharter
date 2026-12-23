@@ -99,6 +99,15 @@ GATE_HEIGHT = 5
 # Both face west, so whoever uses them looks east up the street, and stands just inside the post to do it.
 BREAKER = (-36, 1, WEST_ROAD_Z1 + 1)
 FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
+# The buildings that stay shut until their own fuse is in (#2205, colony/Building), by the id the Java list gives them,
+# which is also the piece's path: where the breaker stands outside the door, the way both face, the doorway the shutter
+# fills, and where the building's own terminal stands inside. TownLights stands them, in a colony built before them too.
+SITES = {
+    "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16)},
+    "personnel_office": {"breaker": (18, 1, 13), "facing": "north", "door": [(16, 1, 14), (16, 2, 14)],
+                         "terminal": (18, 1, 17)},
+}
+
 # The dim glow's light level, which TownLights restores.
 GLOW_LEVEL = parts.GLOW_LEVEL
 
@@ -517,6 +526,9 @@ def pay_office(doors: list[Door]) -> Piece:
     walls = parts.cabin(p, -14, 14, -6, 22, 5, {"north": (-8,), "south": (-10,), "west": (18,), "east": (18,)}, dark("pay_office"))
     north = walls["north"]
     doors.append(Door("pay office", parts.door(p, north, -12), "north"))
+    # Shut until the Pay Office's fuse is in (SITES): TownLights takes the shutter away then.
+    for cell in SITES["pay_office"]["door"]:
+        p.set(*cell, state("shutter", facing="north"))
     p.fill(-13, 1, 17, -8, 1, 17, state("riveted_plate"))
     p.fill(-13, 2, 17, -8, 2, 17, state("grating"))
     for x in (-13, -11, -9, -7):
@@ -532,6 +544,9 @@ def personnel_office(doors: list[Door]) -> Piece:
     walls = parts.cabin(p, 12, 14, 20, 22, 5, {"north": (13, 19), "south": (16,), "west": (18,), "east": (18,)}, dark("personnel_office"))
     north = walls["north"]
     doors.append(Door("personnel office", parts.door(p, north, 16), "north"))
+    # Shut until the Personnel Office's fuse is in (SITES).
+    for cell in SITES["personnel_office"]["door"]:
+        p.set(*cell, state("shutter", facing="north"))
     p.fill(15, 1, 20, 17, 1, 20, state("minecraft:spruce_planks"))
     p.set(16, 2, 20, state("deepcharter:note", note="1"))
     parts.wall_sign(p, north, "personnel", 16, 5)
@@ -618,6 +633,9 @@ def build() -> Town:
     built.insert(1, ("streets", street))
     for _, piece in built:
         _keep_clear(piece)
+        taken = site_cells() & set(piece.blocks)
+        if taken:
+            raise ValueError(f"{piece.name}: blocks at {sorted(taken)}, where a building's breaker, door or terminal stands")
     return Town(built, [("host_hands", hands())], doors, dict(ANCHORS))
 
 
@@ -626,16 +644,28 @@ SWITCHED = ("deepcharter:wall_lamp", "deepcharter:floodlight", "deepcharter:furn
             "deepcharter:company_lamp")
 
 
+def site_cells() -> set[tuple[int, int, int]]:
+    """The cells a site's runtime parts stand in, which no piece may fill: the breaker and both halves of the terminal. (The
+    building's own piece fills its doorway with the shutter.)"""
+    cells = set()
+    for site in SITES.values():
+        x, y, z = site["terminal"]
+        cells |= {site["breaker"], (x, y, z), (x, y + 1, z)}
+    return cells
+
+
 # The one lamp the power does not switch (#2223): the Continuity Office's own battery lamp, inside its west door on the north
 # side, so the room a new player starts in can be seen before the fuse goes in.
 EMERGENCY_LAMP = (15, 4, -2)
 
 
-def lights(built: Town) -> list[tuple[tuple[int, int, int], str]]:
-    """Every block of the built town that the power switches, as (position, block id), in position order: the lamps and
-    glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The chapel's candle and the office's
-    emergency lamp burn without it."""
+def lights(built: Town) -> list[tuple[tuple[int, int, int], str, str | None]]:
+    """Every block of the built town that the power switches, as (position, block id, building), in position order: the
+    lamps and glowing panels, the lit tiles of the signs, and the dim glow of the dark rooms. The building is the id of
+    the shut building a block belongs to (SITES), which also needs that building's fuse, or None. The chapel's candle and
+    the office's emergency lamp burn without either."""
     found = []
+    of = {pos: path for path, piece in built.pieces if path in SITES for pos in piece.blocks}
     cells = world(built)
     if cells.get(EMERGENCY_LAMP, ("",))[0] != "deepcharter:wall_lamp":
         raise ValueError(f"the emergency lamp at {EMERGENCY_LAMP} is not a wall lamp")
@@ -644,8 +674,8 @@ def lights(built: Town) -> list[tuple[tuple[int, int, int], str]]:
             continue
         lit_sign = name == "deepcharter:enamel_sign" and signs.lit(int(props["tile"]))
         if name in SWITCHED or name == "minecraft:light" or lit_sign:
-            found.append((pos, name))
-    return sorted(found)
+            found.append((pos, name, of.get(pos)))
+    return sorted(found, key=lambda light: light[0])
 
 
 def world(built: Town) -> dict[tuple[int, int, int], tuple[str, dict]]:

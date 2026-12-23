@@ -180,7 +180,11 @@ public final class TourShots {
                 personnel.add(0, EYE, -8),
                 personnel.add(0, 1.5, 2),
                 40,
-                new Subject("Joy's calendar (a Note)", state -> state.getBlock() instanceof NoteBlock, 3)));
+                // The calendar, or the shutter before it until the office is awake (#2207).
+                new Subject(
+                        "Joy's calendar (a Note) or the shut door",
+                        state -> state.getBlock() instanceof NoteBlock || state.is(ColonyKit.SHUTTER),
+                        3)));
         // The bar's door faces the square across the street, so it is shot from the square itself.
         Vec3 bar = rel(colony, ColonyAnchor.LAMP_AND_PICK, 0, 0, 0);
         shots.add(new Shot(

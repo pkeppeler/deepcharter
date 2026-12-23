@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
@@ -25,6 +26,7 @@ import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -111,7 +113,8 @@ public class RepairStationTest {
             Map.entry(Consumable.BOLT, 24L),
             Map.entry(Consumable.AIR_CANISTER, 150L),
             Map.entry(Consumable.HAND_DRILL, 2_500L),
-            Map.entry(Consumable.ROCK_DRILL, 12_500L));
+            Map.entry(Consumable.ROCK_DRILL, 12_500L),
+            Map.entry(Consumable.TOW_CABLE, 90L));
 
     private static final long PER_HP = 1L;
     private static final int ARENA = 4;
@@ -121,29 +124,36 @@ public class RepairStationTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
-            BlockPos relative = new BlockPos(0, 1, 0);
-            helper.setBlock(relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
-            BlockPos pos = helper.absolutePos(relative);
-            MockPlayer pilot = MockPlayers.join(helper, "Pilot");
-            pilot.player().setGameMode(GameType.SURVIVAL);
-            String name = "Repair " + UUID.randomUUID().toString().substring(0, 8);
-            if (Charters.found(server, pilot.player().getUUID(), name).isPresent()) {
-                throw helper.assertionException("founding the charter should succeed");
-            }
-            Charter charter =
-                    Charters.charterOfOrThrow(server, pilot.player().getUUID()).orElseThrow();
-            pilot.teleportTo(
-                    helper.getLevel(),
-                    Vec3.atCenterOf(pos).add(2, -pilot.player().getEyeHeight(), 0),
-                    0,
-                    0);
-            PodEntity pod = helper.spawn(
-                    PodRegistry.POD, new Vec3(relative.getX() + 3.5, relative.getY(), relative.getZ() + 0.5));
-            PodComponents.register(pod, charter.id());
-            body.accept(new Station(pos, pilot, charter, pod));
-            pod.discard();
-        });
+        BuildingPower open = new BuildingPower();
+        open.meet(true);
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, open)
+                .run(() -> {
+                    BlockPos relative = new BlockPos(0, 1, 0);
+                    helper.setBlock(
+                            relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
+                    BlockPos pos = helper.absolutePos(relative);
+                    MockPlayer pilot = MockPlayers.join(helper, "Pilot");
+                    pilot.player().setGameMode(GameType.SURVIVAL);
+                    String name = "Repair " + UUID.randomUUID().toString().substring(0, 8);
+                    if (Charters.found(server, pilot.player().getUUID(), name).isPresent()) {
+                        throw helper.assertionException("founding the charter should succeed");
+                    }
+                    Charter charter = Charters.charterOfOrThrow(
+                                    server, pilot.player().getUUID())
+                            .orElseThrow();
+                    pilot.teleportTo(
+                            helper.getLevel(),
+                            Vec3.atCenterOf(pos).add(2, -pilot.player().getEyeHeight(), 0),
+                            0,
+                            0);
+                    PodEntity pod = helper.spawn(
+                            PodRegistry.POD, new Vec3(relative.getX() + 3.5, relative.getY(), relative.getZ() + 0.5));
+                    PodComponents.register(pod, charter.id());
+                    body.accept(new Station(pos, pilot, charter, pod));
+                    pod.discard();
+                });
     }
 
     private static long account(MinecraftServer server, Station station) {
@@ -169,6 +179,17 @@ public class RepairStationTest {
         CompoundTag args = new CompoundTag();
         args.putString(RepairStation.ITEM_KEY, consumable.itemId().toString());
         return args;
+    }
+
+    /** Buys at the terminal that sells {@code consumable}, stood where the station is, which is put back after. */
+    private static Optional<TerminalRefusal> buy(Station station, Consumable consumable) {
+        ServerPlayer player = station.pilot().player();
+        ServerLevel level = player.level();
+        TerminalBlock.place(level, station.pos(), consumable.counter().block().defaultBlockState(), 3);
+        Optional<TerminalRefusal> refusal = Terminals.act(player, station.pos(), RepairStation.BUY, item(consumable));
+        TerminalBlock.place(
+                level, station.pos(), TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);
+        return refusal;
     }
 
     private static Optional<TerminalRefusal> serviceEngine(Station station) {
@@ -498,10 +519,7 @@ public class RepairStationTest {
                     throw helper.assertionException(
                             "%s costs $%d, the shop charges $%d", consumable, consumable.price(), price);
                 }
-                expectDone(
-                        helper,
-                        Terminals.act(player, station.pos(), RepairStation.BUY, item(consumable)),
-                        "buying " + consumable);
+                expectDone(helper, buy(station, consumable), "buying " + consumable);
                 balance -= price;
                 expectAccount(helper, station, balance, "after buying " + consumable);
                 expectSpent(helper, player, consumable, consumable.perPurchase(), "after buying " + consumable);
@@ -514,15 +532,9 @@ public class RepairStationTest {
     public void theShopRefusesWhatItCannotSell(GameTestHelper helper) {
         withStation(helper, station -> {
             ServerPlayer player = station.pilot().player();
-            expectRefused(
-                    helper,
-                    Terminals.act(player, station.pos(), RepairStation.BUY, item(Consumable.DYNAMITE)),
-                    "buying with an empty account");
+            expectRefused(helper, buy(station, Consumable.DYNAMITE), "buying with an empty account");
             fund(helper, station, Consumable.DYNAMITE.price() - 1);
-            expectRefused(
-                    helper,
-                    Terminals.act(player, station.pos(), RepairStation.BUY, item(Consumable.DYNAMITE)),
-                    "buying with $1 too little");
+            expectRefused(helper, buy(station, Consumable.DYNAMITE), "buying with $1 too little");
             expectAccount(helper, station, Consumable.DYNAMITE.price() - 1, "after the short purchase");
             expectSpent(helper, player, Consumable.DYNAMITE, 0, "after the short purchase");
 
@@ -543,10 +555,7 @@ public class RepairStationTest {
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 inventory.setItem(slot, new ItemStack(Blocks.DIRT));
             }
-            expectRefused(
-                    helper,
-                    Terminals.act(player, station.pos(), RepairStation.BUY, item(Consumable.DYNAMITE)),
-                    "buying with a full inventory");
+            expectRefused(helper, buy(station, Consumable.DYNAMITE), "buying with a full inventory");
             expectAccount(helper, station, Consumable.DYNAMITE.price(), "a full inventory costs nothing");
             helper.succeed();
         });
@@ -564,9 +573,7 @@ public class RepairStationTest {
             inventory.setItem(Inventory.SLOT_OFFHAND, ItemStack.EMPTY);
             for (Consumable bought : List.of(Consumable.BOLT, Consumable.BLASTING_CHARGE)) {
                 expectRefused(
-                        helper,
-                        Terminals.act(player, station.pos(), RepairStation.BUY, item(bought)),
-                        "buying " + bought + " with a full pack and an empty offhand");
+                        helper, buy(station, bought), "buying " + bought + " with a full pack and an empty offhand");
                 expectAccount(helper, station, 1_000, bought + " with no room costs nothing");
             }
             helper.succeed();
@@ -588,19 +595,14 @@ public class RepairStationTest {
             // One bolt short of room for the pack: the stack has space, but not for all of it.
             inventory.setItem(3, new ItemStack(bolt, bolt.getDefaultMaxStackSize() - pack + 1));
             expectRefused(
-                    helper,
-                    Terminals.act(player, station.pos(), RepairStation.BUY, item(Consumable.BOLT)),
-                    "buying a pack of " + pack + " with room for " + (pack - 1));
+                    helper, buy(station, Consumable.BOLT), "buying a pack of " + pack + " with room for " + (pack - 1));
             expectAccount(helper, station, 1_000, "a pack that does not fit costs nothing");
             if (inventory.countItem(bolt) != bolt.getDefaultMaxStackSize() - pack + 1) {
                 throw helper.assertionException(
                         "the refused pack changed the bolts held: %s", inventory.countItem(bolt));
             }
             inventory.setItem(3, new ItemStack(bolt, bolt.getDefaultMaxStackSize() - pack));
-            expectDone(
-                    helper,
-                    Terminals.act(player, station.pos(), RepairStation.BUY, item(Consumable.BOLT)),
-                    "buying a pack with room for exactly " + pack);
+            expectDone(helper, buy(station, Consumable.BOLT), "buying a pack with room for exactly " + pack);
             expectAccount(helper, station, 1_000 - Consumable.BOLT.price(), "the pack that fits is charged once");
             if (inventory.countItem(bolt) != bolt.getDefaultMaxStackSize()) {
                 throw helper.assertionException(

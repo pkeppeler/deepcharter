@@ -54,7 +54,7 @@ import net.minecraft.network.chat.Component;
  * so and cannot be pressed, while SUPPLIES still sells; and the station reopens on the tab the player last looked at.
  */
 public class RepairStationFitClientTest implements FabricClientGameTest {
-    private static final String LAST_ROW = "BUY MATTER TRANSMITTER $1,650";
+    private static final String LAST_ROW = "MORE AT THE COMPANY STORE";
     /** Soot whose full service costs four digits: the widest the paid row gets. */
     private static final float SOOT = 113f;
 
@@ -64,7 +64,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
     private static final List<String> NO_POD_ROWS = List.of("REPAIR 10 HP: PARK POD", "REPAIR ALL: PARK POD");
 
     /** A SUPPLIES row, which sells to the pack with or without a pod (#1617). */
-    private static final String SOLD_WITHOUT_A_POD = "BUY DYNAMITE $120";
+    private static final String SOLD_WITHOUT_A_POD = "BUY THROWN FLARE $12";
 
     private static final List<String> TAB_LABELS = List.of("REPAIRS", "SUPPLIES");
 

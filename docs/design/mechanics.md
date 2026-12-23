@@ -4127,7 +4127,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were.
 
-**The fuse.** The first rock a pod bores at least 8 blocks into the Upper Levels turns it up, into the pilot's pack, once in a world. A lost one is bought at the upgrade terminal.
+**The fuse.** The first rock bored in the Upper Levels while the office is shut, by a pod's drill or by hand, turns it up, once in a world (`FuseFinds`, shared with the other buildings). A lost one is bought at the upgrade terminal.
 
 **The board.** One entry per charter, in founding order, with no score.
 
@@ -4143,4 +4143,4 @@ A count that began late carries a mark, and the foot of the board names the day.
 
 **Trade-offs.** A crew can raise "wrecks salvaged" by wrecking its own Mole and restoring it for $100. It is a bragging number that pays nothing.
 
-**Knobs.** `FuseFinds.BELOW_TOP` (8), `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).
+**Knobs.** `FuseFinds.where`, `Building.PERSONNEL_OFFICE`'s fuse price ($100).

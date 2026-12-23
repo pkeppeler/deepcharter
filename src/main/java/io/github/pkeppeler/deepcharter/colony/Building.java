@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
@@ -70,7 +71,7 @@ public enum Building {
     /** The terminal inside that trades only while the building is awake, if it has one of its own. */
     public Optional<TerminalType> terminal() {
         return switch (this) {
-            case PAY_OFFICE -> Optional.empty();
+            case PAY_OFFICE -> Optional.of(TerminalTypes.COMPANY_STORE);
             case PERSONNEL_OFFICE -> Optional.of(RecordsTerminal.TYPE);
         };
     }

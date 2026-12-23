@@ -1254,7 +1254,8 @@ public class UpgradeTerminalTest {
                         List.of(
                                 new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
                                 new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),
-                false);
+                false,
+                List.of("pay_office"));
         ByteBuf buffer = Unpooled.buffer();
         UpgradeView.STREAM_CODEC.encode(buffer, view);
         UpgradeView decoded = UpgradeView.STREAM_CODEC.decode(buffer);

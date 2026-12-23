@@ -6,17 +6,24 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -24,19 +31,25 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * Fuses the drill turns up (#2207): a building's fuse comes out of the first rock a pod bores in the zone it lies in,
- * into the pilot's pack. Once per world, so there is nothing to search for and nothing to farm; a lost one is bought at
- * the upgrade terminal. It is no worldgen, so it is there in a world whose chunks were drawn before the building. It
- * saves which fuses have turned up; data of another version loads as unreadable and then turns up nothing.
+ * The one way a building's fuse turns up in the dig (#2193): {@link #where} names each building's place, a zone the
+ * drill turns it up in or a layer's deep crates. It is certain, not a chance: the first rock bored there, by a pod's
+ * drill or by hand, or the first crate opened there, while the building is shut, puts the fuse in the finder's pack, or
+ * at their feet. Once per world; after that the upgrade terminal sells a replacement. It is no worldgen, so it works in
+ * a world whose chunks were drawn before the building. It saves which fuses have turned up; data of another version
+ * loads as unreadable and then turns up none.
  */
 public final class FuseFinds extends SavedData {
     public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuse_finds");
-    /** How far under the top of the zone the first fuse rock lies, so it is not found in the act of breaching. */
-    static final int BELOW_TOP = 8;
 
-    /** A layer (from 1) and its zone (0 at the top). */
-    public record Where(int layer, int zone) {}
+    /** Where a fuse turns up. Layers count from 1. */
+    public sealed interface Where {
+        /** The drill turns it up in one zone of one layer, 0 at the top. */
+        record Dig(int layer, int zone) implements Where {}
+
+        /** A deep crate of one layer holds it. */
+        record Crate(int layer) implements Where {}
+    }
 
     private record Body(List<String> found) {
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -75,7 +88,7 @@ public final class FuseFinds extends SavedData {
     }
 
     /** Records that {@code building}'s fuse has turned up. False, changing nothing, when it had or cannot be saved. */
-    public boolean turnUp(Building building) {
+    private boolean turnUp(Building building) {
         if (!state.isReadable() || state.orThrow().found().contains(building.id())) {
             return false;
         }
@@ -86,49 +99,77 @@ public final class FuseFinds extends SavedData {
         return true;
     }
 
-    /** Where the drill turns up {@code building}'s fuse, or empty for one found another way. */
+    /** Where {@code building}'s fuse turns up, or empty for one found another way. */
     public static Optional<Where> where(Building building) {
         return switch (building) {
-            case PERSONNEL_OFFICE -> Optional.of(new Where(2, 0));
+            // Aboard the wreck of the first tow (#2204).
             case PAY_OFFICE -> Optional.empty();
+            // The Upper Levels, the top of layer 2 (#2207).
+            case PERSONNEL_OFFICE -> Optional.of(new Where.Dig(2, 0));
         };
     }
 
     static void init() {
-        PodEvents.BORED.register(FuseFinds::onBored);
-    }
-
-    private static void onBored(PodEntity pod) {
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            bored(pilot, pod.level(), pod.blockPosition().getY());
-        }
-    }
-
-    /** {@code pilot}'s drill has broken rock with the pod at height {@code y} of {@code level}. */
-    // test-seam: FuseFindsTest drills without boring a shaft, on finds and buildings of its own
-    public static void bored(ServerPlayer pilot, Level level, int y) {
-        Zones.of(level, y).ifPresent(zone -> {
-            // The point BELOW_TOP over the pod is in the same zone only once the pod is that far into it.
-            boolean deepEnough = Zones.of(level, y + BELOW_TOP).equals(Optional.of(zone));
-            for (Building building : Building.values()) {
-                if (deepEnough && where(building).equals(Optional.of(new Where(zone.layer(), zone.index())))) {
-                    give(pilot, building);
-                }
+        PodEvents.BORED.register(pod -> onBored(pod));
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+            if (!(player instanceof ServerPlayer finder) || finder.isCreative() || finder.isSpectator()) {
+                return;
+            }
+            if (state.is(LayerBlocks.CAVE_CRATE)) {
+                crateOpened(finder, state.getValue(CaveCrateBlock.LAYER), FuseFinds::where);
+            } else if (state.is(HazardBlocks.NATURAL_ROCK)) {
+                dug(finder, level, pos.getY(), FuseFinds::where);
             }
         });
     }
 
-    private static void give(ServerPlayer pilot, Building building) {
-        MinecraftServer server = pilot.level().getServer();
+    private static void onBored(PodEntity pod) {
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+            dug(pilot, pod.level(), pod.blockPosition().getY(), FuseFinds::where);
+        }
+    }
+
+    /** {@code finder} has dug rock at height {@code y} of {@code level}, by drill or by hand. */
+    // test-seam: FuseFindsTest gives a building a place of its own
+    public static void dug(ServerPlayer finder, Level level, int y, Function<Building, Optional<Where>> places) {
+        Zones.of(level, y).ifPresent(zone -> turnUp(finder, new Where.Dig(zone.layer(), zone.index()), places));
+    }
+
+    /** {@code finder} has opened a deep crate of {@code layer}. */
+    // test-seam: FuseFindsTest gives a building a place of its own
+    public static void crateOpened(ServerPlayer finder, int layer, Function<Building, Optional<Where>> places) {
+        turnUp(finder, new Where.Crate(layer), places);
+    }
+
+    private static void turnUp(ServerPlayer finder, Where here, Function<Building, Optional<Where>> places) {
+        for (Building building : Building.values()) {
+            if (places.apply(building).equals(Optional.of(here))) {
+                give(finder, building);
+            }
+        }
+    }
+
+    private static void give(ServerPlayer finder, Building building) {
+        MinecraftServer server = finder.level().getServer();
         if (!Buildings.isReadable(server)
                 || Buildings.isAwake(server, building)
                 || !get(server).turnUp(building)) {
             return;
         }
         ItemStack fuse = new ItemStack(building.fuse());
-        if (!pilot.getInventory().add(fuse)) {
-            pilot.spawnAtLocation(pilot.level(), fuse);
+        if (!finder.getInventory().add(fuse)) {
+            finder.spawnAtLocation(finder.level(), fuse);
         }
-        pilot.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
+        finder.level()
+                .playSound(
+                        null,
+                        finder.getX(),
+                        finder.getY(),
+                        finder.getZ(),
+                        DeepSound.FUSE_FIND.event(),
+                        SoundSource.PLAYERS,
+                        1.0F,
+                        1.0F);
+        finder.sendSystemMessage(Component.translatable("message.deepcharter.building." + building.id() + ".found"));
     }
 }

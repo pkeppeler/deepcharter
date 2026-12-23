@@ -56,6 +56,7 @@
     "deepcharter:regolith",
     "deepcharter:regolith_packed",
     "deepcharter:regolith_rock",
+    "deepcharter:company_store",
     "deepcharter:repair_station",
     "deepcharter:riveted_plate",
     "deepcharter:riveted_plate_red",
@@ -95,6 +96,7 @@
     "deepcharter:first_colony_vault",
     "deepcharter:light_tower",
     "deepcharter:breaker",
+    "deepcharter:shutter",
     "deepcharter:fuse_rack",
     "deepcharter:lume_band"
   ]
