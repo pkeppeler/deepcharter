@@ -201,3 +201,6 @@ deepcharter:lume_band
 deepcharter:company_store
 deepcharter:pay_office_fuse
 deepcharter:shutter
+deepcharter:hoist_house
+deepcharter:hoist_house_fuse
+deepcharter:pad_plate

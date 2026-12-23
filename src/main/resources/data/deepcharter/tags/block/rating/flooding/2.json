@@ -28,6 +28,8 @@
     "deepcharter:ore_processor",
     "deepcharter:upgrade_terminal",
     "deepcharter:company_store",
+    "deepcharter:hoist_house",
+    "deepcharter:pad_plate",
     "deepcharter:repair_station",
     "deepcharter:hangar_console",
     "deepcharter:contract_terminal",

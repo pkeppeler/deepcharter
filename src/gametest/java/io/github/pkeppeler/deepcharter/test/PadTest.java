@@ -246,6 +246,22 @@ public class PadTest {
                 stage.player(), stage.crew(), townPump, 1, stage.charter().value());
     }
 
+    /** A fuel pump in the town, on a floor of its own inside the test's structure reach. */
+    private static BlockPos townPump(GameTestHelper helper, ServerLevel town) {
+        BlockPos pump = helper.absolutePos(new BlockPos(2, 2, 2));
+        AbsoluteWrites.restoreOnFinish(helper);
+        for (BlockPos cell : BlockPos.betweenClosed(pump.offset(-4, -1, -4), pump.offset(4, -1, 4))) {
+            town.setBlockAndUpdate(cell, Blocks.STONE.defaultBlockState());
+        }
+        BlockState cabinet = TerminalTypes.FUEL_PUMP
+                .block()
+                .defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        town.setBlock(pump, cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER), 2);
+        town.setBlock(pump.above(), cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 2);
+        return pump;
+    }
+
     private static BlockPos apron(GameTestHelper helper, MinecraftServer server) {
         return Colony.anchor(server, ColonyAnchor.FUEL_PUMP)
                 .orElseThrow(() -> failure(helper, "the test world should have its colony"));
@@ -329,18 +345,7 @@ public class PadTest {
         whenReady(helper, stage, () -> {
             setPlate(helper, stage);
             ServerLevel town = helper.getLevel();
-            BlockPos pump = helper.absolutePos(new BlockPos(2, 2, 2));
-            AbsoluteWrites.restoreOnFinish(helper);
-            for (BlockPos cell : BlockPos.betweenClosed(pump.offset(-4, -1, -4), pump.offset(4, -1, 4))) {
-                town.setBlockAndUpdate(cell, Blocks.STONE.defaultBlockState());
-            }
-            BlockState cabinet = TerminalTypes.FUEL_PUMP
-                    .block()
-                    .defaultBlockState()
-                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
-            town.setBlock(pump, cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER), 2);
-            town.setBlock(
-                    pump.above(), cabinet.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 2);
+            BlockPos pump = townPump(helper, town);
             seat(helper, stage, town, Vec3.atBottomCenterOf(pump.offset(0, 0, 2)));
             Optional<Component> said = out(stage, pump);
             if (said.isPresent()) {
@@ -465,6 +470,82 @@ public class PadTest {
                     .count();
         }
         return found;
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSecondCrewArrivingDoesNotLandInTheFirst(GameTestHelper helper) {
+        Stage stage = stage(helper, 12600);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            BlockPos plate = stage.floor().offset(PLATE);
+            PodEntity parked = TestEntities.create(PodRegistry.POD, stage.level());
+            parked.setPos(Vec3.atBottomCenterOf(plate));
+            stage.level().addFreshEntity(parked);
+            ServerLevel town = helper.getLevel();
+            BlockPos pump = townPump(helper, town);
+            PodEntity pod = seat(helper, stage, town, Vec3.atBottomCenterOf(pump.offset(0, 0, 2)));
+            Optional<Component> said = out(stage, pump);
+            if (said.isEmpty()) {
+                if (!(stage.player().getVehicle() instanceof PodEntity arrived)) {
+                    throw failure(helper, "the pilot should still be in their pod");
+                }
+                if (arrived.getBoundingBox().intersects(parked.getBoundingBox())) {
+                    throw failure(helper, "the second pod landed in the first at %s", arrived.position());
+                }
+                arrived.discard();
+            } else {
+                expectRefusal(helper, said, "no_room", "a full pad");
+                pod.discard();
+            }
+            parked.discard();
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aGuestUsesAPadOnlyWhileItsOwnerSharesItsOutposts(GameTestHelper helper) {
+        Stage stage = stage(helper, 12700);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            MockPlayer guest = MockPlayers.join(helper, "pad-guest");
+            MinecraftServer server = stage.server();
+            if (Charters.found(
+                            server,
+                            guest.player().getUUID(),
+                            "Pad Guests " + guest.player().getUUID().toString().substring(0, 8))
+                    .isPresent()) {
+                throw failure(helper, "founding the guests' charter should succeed");
+            }
+            CharterId guests = Charters.charterOfOrThrow(server, guest.player().getUUID())
+                    .orElseThrow()
+                    .id();
+            Charters.deposit(server, guests, 10_000);
+            guest.teleportTo(stage.level(), Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)), 0f, 0f);
+            expectRefusal(
+                    helper,
+                    PadTravel.send(
+                            guest.player(),
+                            Charters.readableCharterOf(server, guest.player().getUUID()),
+                            stage.pump(),
+                            0,
+                            stage.charter().value()),
+                    "closed",
+                    "an unshared outpost");
+            Charters.setOutpostsShared(server, stage.player().getUUID(), true);
+            long owners = stage.account();
+            Optional<Component> said = PadTravel.send(
+                    guest.player(),
+                    Charters.readableCharterOf(server, guest.player().getUUID()),
+                    stage.pump(),
+                    0,
+                    stage.charter().value());
+            if (said.isPresent()) {
+                throw failure(helper, "a guest of a shared outpost should go, it said %s", key(said));
+            }
+            if (stage.account() != owners
+                    || Charters.findOrThrow(server, guests).orElseThrow().account() >= 10_000) {
+                throw failure(helper, "the guest pays their own fare");
+            }
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)

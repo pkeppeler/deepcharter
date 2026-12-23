@@ -29,7 +29,7 @@
   "message.deepcharter.pad.plate.not_your_hall": "Set it down inside your own outpost's hall",
   "message.deepcharter.pad.plate.not_yours": "That plate is another charter's",
   "message.deepcharter.pad.plate.unreadable": "The pad records cannot be read",
-  "screen.deepcharter.hoist_house.about.plate": "$%s. Set it in your outpost's hall to pair it with Prosperity",
+  "screen.deepcharter.hoist_house.about.plate": "$%s. Pairs your outpost hall with Prosperity. Trips bill depth and mass",
   "screen.deepcharter.pad.buy": "BUY PLATE $%s",
   "screen.deepcharter.pad.empty": "No pads yet. Set a plate down in an outpost of your charter.",
   "screen.deepcharter.pad.fare": "Power is billed for the trip. Hold and packs must carry nothing mined.",
