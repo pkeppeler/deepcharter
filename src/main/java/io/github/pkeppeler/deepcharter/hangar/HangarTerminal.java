@@ -550,6 +550,7 @@ public final class HangarTerminal {
         data.get().forgetIssue(player.getUUID());
         player.sendOverlayMessage(Component.translatable("deepcharter.hangar.written_off", Money.format(cost)));
         DebtNotices.tellBorrowed(server, player, charter, "write_off");
+        SoundPackets.playTo(player, DeepSound.UI_PURCHASE);
         // The bare Mole arrives now; with no place for it, it stays due and the console or the next check brings it.
         MoleIssue.place(server, data.get(), charter, player).ifPresent(why -> {
             if (why.equals("bay_full")) {

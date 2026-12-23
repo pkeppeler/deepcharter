@@ -110,12 +110,6 @@ public final class TownPower extends SavedData {
 
     private TownPower(Versioned<Body> loaded) {
         this.state = SavedState.load(ID, VERSION, loaded, body -> body);
-        // Saved in the new form at once, so the move from version 1 runs once.
-        // Asked of what loaded, not of the state: asking the state logs unreadable data, and its first use does that.
-        if (loaded instanceof Versioned.Readable<Body>(Body body)
-                && body.migrated().isPresent()) {
-            setDirty();
-        }
     }
 
     /**

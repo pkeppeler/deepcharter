@@ -74,11 +74,6 @@ public final class PartUnits {
         return tier == null ? 1 : tier.tier();
     }
 
-    /** Whether {@code item} is a unit: no recipe makes one. */
-    public static boolean isUnit(Item item) {
-        return UNITS.containsValue(item);
-    }
-
     /** The unit of {@code track}. Fails for a track without one ({@link ComponentTrack#hasUnit}). */
     public static Item unit(ComponentTrack track) {
         return Objects.requireNonNull(UNITS.get(track), () -> "track " + track.id() + " has no unit");

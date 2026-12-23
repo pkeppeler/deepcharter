@@ -17,6 +17,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -83,7 +84,7 @@ public final class SpecSheetScreen extends Screen {
     // test-seam: the client test reads whether the link is lit
     public boolean recipesLinkActive() {
         // No recipe makes a part unit (#2195), so there is none to show.
-        if (PartUnits.isUnit(sheet.item())) {
+        if (PartUnits.trackOf(new ItemStack(sheet.item())).isPresent()) {
             return false;
         }
         return recipesOnAConsole() ? RecipeConsoleScreen.fits(width, height) : CatalogueScreens.canOpen();

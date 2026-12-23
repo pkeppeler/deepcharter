@@ -623,11 +623,16 @@ public final class PodMenu extends SlottedMenu {
         return super.routes(slot, stack);
     }
 
+    /** The line that says a fitted part stays. */
+    public static Component fittedForGood() {
+        return Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good");
+    }
+
     /** A fitted part stays for good. Ore moves between the hold and the pack like any item (ADR 0110). */
     @Override
     protected Optional<Component> keeps(RuleSlot slot) {
         return slot.container == parts
-                ? Optional.of(Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good"))
+                ? Optional.of(fittedForGood())
                 : Optional.empty();
     }
 

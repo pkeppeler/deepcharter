@@ -264,7 +264,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
         // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
-            lines.add(Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good"));
+            lines.add(PodMenu.fittedForGood());
         }
         if (hovered != null && isPart(hovered)) {
             ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
@@ -310,7 +310,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             typed.rule().ghost().ifPresent(ghost -> lines.addAll(ghostTooltip(font, ghost.label())));
         }
         if (isPart(slot)) {
-            lines.addAll(ghostTooltip(font, Component.translatable("deepcharter.pod.screen.refusal.fitted_for_good")));
+            lines.addAll(ghostTooltip(font, PodMenu.fittedForGood()));
         }
         return lines;
     }

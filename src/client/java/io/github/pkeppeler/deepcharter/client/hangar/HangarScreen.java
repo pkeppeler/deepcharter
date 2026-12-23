@@ -232,7 +232,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_WIDTH - scrapWidth - GAP,
                         BUTTON_HEIGHT,
                         off,
-                        // The confirming press says it is one: a plain press only ever arms (#2217).
                         button -> send(confirms ? HangarTerminal.CONFIRM_WRITE_OFF : HangarTerminal.WRITE_OFF))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
         writeOff.active = !confirmLocked;

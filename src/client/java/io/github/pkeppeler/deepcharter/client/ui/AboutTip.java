@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -133,22 +134,15 @@ public final class AboutTip {
     }
 
     /**
-     * The box for {@code button}'s line, inside {@code bounds}, clear of the other rows of {@code screen} that sell
-     * something and of {@code readouts}, and covering the title and the intro whole or not at all.
-     */
-    public static Box boxFor(Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts) {
-        return boxFor(font, bounds, screen, button, readouts, Optional.empty());
-    }
-
-    /**
      * The strip a tip may take besides the room round its row, and the button beside it that the tip leaves uncovered
      * when some place allows.
      */
     public record Spare(Rect strip, Rect keepClear) {}
 
     /**
-     * As {@link #boxFor(Font, Bounds, Screen, CrtButton, List)}, with {@code spare}: a strip of {@code screen} with
-     * nothing in it.
+     * The box for {@code button}'s line, inside {@code bounds}, clear of the other rows of {@code screen} that sell
+     * something and of {@code readouts}, and covering the title and the intro whole or not at all. {@code spare} is an
+     * empty strip and the button beside it that the tip leaves clear when some place allows.
      */
     public static Box boxFor(
             Font font, Bounds bounds, Screen screen, CrtButton button, List<Rect> readouts, Optional<Spare> spare) {
@@ -188,17 +182,15 @@ public final class AboutTip {
         candidates.add(stretched(font, button, titleArea(font, bounds), introArea.y() + introArea.height()));
         Rect allowed = allowed(font, bounds);
         Rect title = titleArea(font, bounds);
-        List<Box> fitting = candidates.stream()
+        // The first box that leaves the button beside the strip clear, else the first of all that fit.
+        return candidates.stream()
                 .filter(box -> inside(box, allowed)
                         && box.lines().size() <= MAX_LINES
                         && box.coversWholeOrNone(title)
                         && box.coversWholeOrNone(introArea)
                         && occupied.stream().noneMatch(box::covers))
-                .toList();
-        return fitting.stream()
-                .filter(box -> spare.stream().noneMatch(area -> box.covers(area.keepClear())))
-                .findFirst()
-                .or(() -> fitting.stream().findFirst())
+                .min(Comparator.comparing((Box box) ->
+                        spare.map(area -> box.covers(area.keepClear())).orElse(false)))
                 .orElse(intro);
     }
 

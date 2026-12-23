@@ -43,19 +43,19 @@ final class HangarCommands {
                     "commands.deepcharter.hangar.release.none", player.getName().getString()));
             return 0;
         }
+        String key;
         if (tug.isPresent()) {
             // A rescue tug the hangar never saw leave (#1627) frees the player's one tug.
             data.get().releaseTug(tug.get().pod());
+            key = held.isPresent()
+                    ? "commands.deepcharter.hangar.release.tug_first"
+                    : "commands.deepcharter.hangar.release.tug";
         } else {
             data.get().release(held.orElseThrow().pod());
             // Its replacement is free: the operator frees a place that the game never saw lost.
             data.get().forgetIssue(player.getUUID());
+            key = "commands.deepcharter.hangar.release.success";
         }
-        String key = tug.isEmpty()
-                ? "commands.deepcharter.hangar.release.success"
-                : held.isEmpty()
-                        ? "commands.deepcharter.hangar.release.tug"
-                        : "commands.deepcharter.hangar.release.tug_first";
         source.sendSuccess(() -> Component.translatable(key, player.getName().getString()), true);
         return 1;
     }

@@ -46,6 +46,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -312,7 +313,13 @@ public class MoleDebtTest {
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "confirming");
                     expect(helper, mole.isRemoved(), "a press after the delay writes it off");
                     clearFloor(helper);
-                    helper.succeed();
+                    helper.runAfterDelay(3, () -> {
+                        long sold = pilot.soundsHeard().stream()
+                                .filter(DeepSound.UI_PURCHASE.event().location()::equals)
+                                .count();
+                        expect(helper, sold == 1, "arming and a too early press are silent, giving up sounds once: %s", sold);
+                        helper.succeed();
+                    });
                 }));
     }
 
@@ -633,10 +640,7 @@ public class MoleDebtTest {
                     // for rejoining the charter the Mole is already with.
                     helper.runAfterDelay(2, () -> {
                         for (MockPlayer pilot : pilots) {
-                            long told = pilot.chatMessages().stream()
-                                    .filter(line -> line.getContents() instanceof TranslatableContents contents
-                                            && contents.getKey().equals("deepcharter.hangar.mole_came"))
-                                    .count();
+                            long told = movedLines(pilot);
                             expect(helper, told == 2, "told of each move and of no rejoin, got %s", told);
                         }
                         helper.succeed();

@@ -189,19 +189,18 @@ public final class Hangar {
             return;
         }
         // A rescue tug out is theirs too: they must still be able to board it (#2217).
-        data.get().tugOf(player).ifPresent(tug -> {
-            HangarTerminal.disarm(tug.pod());
-            WreckSightings.reassign(server, tug.pod(), charter.get().id());
-            podOf(server, tug.pod())
-                    .ifPresent(pod -> PodComponents.transfer(pod, charter.get().id()));
-        });
+        data.get().tugOf(player).ifPresent(tug -> reassignPod(server, tug.pod(), charter.get().id()));
         data.get().slotOf(player).ifPresent(slot -> {
             HangarTerminal.disarm(slot.pod());
             moveMole(server, data.get(), slot, charter.get().id());
-            WreckSightings.reassign(server, slot.pod(), charter.get().id());
-            podOf(server, slot.pod())
-                    .ifPresent(pod -> PodComponents.transfer(pod, charter.get().id()));
+            reassignPod(server, slot.pod(), charter.get().id());
         });
+    }
+
+    /** Puts the pod {@code pod}, loaded or not, on {@code charter}'s books. */
+    private static void reassignPod(MinecraftServer server, UUID pod, CharterId charter) {
+        WreckSightings.reassign(server, pod, charter);
+        podOf(server, pod).ifPresent(loaded -> PodComponents.transfer(loaded, charter));
     }
 
     /**

@@ -239,7 +239,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             if (!AboutTip.pointed(screen, button.getX() + 1, button.getY() + 1).equals(Optional.of(button))) {
                 return Optional.of("the tip does not show the pointed-at '" + label + "'");
             }
-            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts);
+            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts, Optional.empty());
             if (box.lines().size() > AboutTip.MAX_LINES) {
                 return Optional.of(
                         "the line for '" + label + "' wraps to " + box.lines().size() + " rows, over the "

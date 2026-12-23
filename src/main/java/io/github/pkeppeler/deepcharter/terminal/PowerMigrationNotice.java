@@ -18,7 +18,7 @@ public final class PowerMigrationNotice {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> tell(handler.getPlayer()));
     }
 
-    /** Tells {@code player} of the change, if the world's data was just migrated and they have not been told. */
+    /** Tells {@code player} of the change, if the world's data was migrated and they have not been told. */
     // test-seam: TownPowerTest tells a mock player
     public static void tell(ServerPlayer player) {
         TownPower power = TownPower.get(player.level().getServer());

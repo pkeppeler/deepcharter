@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.terminal.PowerMigrationNotice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -251,11 +252,17 @@ public class TownPowerTest {
                 .thenIdle(5)
                 .thenExecute(() -> expect(
                         helper,
-                        crew.chatMessages().stream()
-                                .noneMatch(line -> line.getContents() instanceof TranslatableContents words
-                                        && words.getKey().startsWith("message.deepcharter.power_notice")),
+                        notices(crew).isEmpty(),
                         "a newcomer hears nothing"))
                 .thenSucceed();
+    }
+
+    /** The keys of the power notices {@code crew} was sent. */
+    private static List<String> notices(MockPlayer crew) {
+        return crew.chatMessages().stream()
+                .map(CueLines::keyOf)
+                .filter(key -> key.startsWith("message.deepcharter.power_notice"))
+                .toList();
     }
 
     /** Gives {@code player} play time, as one who has been in this world before has. */
@@ -321,10 +328,7 @@ public class TownPowerTest {
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    long told = crew.chatMessages().stream()
-                            .filter(line -> line.getContents() instanceof TranslatableContents words
-                                    && words.getKey().startsWith("message.deepcharter.power_notice"))
-                            .count();
+                    int told = notices(crew).size();
                     expect(helper, told == 1, "told once across two later runs, got %s", told);
                 })
                 .thenSucceed();
@@ -361,10 +365,7 @@ public class TownPowerTest {
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> expected.forEach((crew, key) -> {
-                    List<String> told = crew.chatMessages().stream()
-                            .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
-                            .filter(line -> line.startsWith("message.deepcharter.power_notice"))
-                            .toList();
+                    List<String> told = notices(crew);
                     expect(
                             helper,
                             told.equals(key.isEmpty() ? List.of() : List.of(key)),
