@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
@@ -36,13 +37,12 @@ public final class HaulRoadData extends SavedData {
 
         private static final Codec<Set<UUID>> PLAYERS = UUIDUtil.CODEC.listOf().xmap(Set::copyOf, List::copyOf);
 
-        private static final com.mojang.serialization.MapCodec<Body> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                                HaulRoad.CODEC.optionalFieldOf("road").forGetter(Body::road),
-                                PLAYERS.fieldOf("supplied").forGetter(Body::supplied),
-                                PLAYERS.fieldOf("veined").forGetter(Body::veined),
-                                Codec.BOOL.fieldOf("graded").forGetter(Body::graded))
-                        .apply(instance, Body::new));
+        private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        HaulRoad.CODEC.optionalFieldOf("road").forGetter(Body::road),
+                        PLAYERS.fieldOf("supplied").forGetter(Body::supplied),
+                        PLAYERS.fieldOf("veined").forGetter(Body::veined),
+                        Codec.BOOL.fieldOf("graded").forGetter(Body::graded))
+                .apply(instance, Body::new));
     }
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of());
@@ -92,7 +92,8 @@ public final class HaulRoadData extends SavedData {
         return state.orThrow().graded();
     }
 
-    void gradedLand() {
+    // test-seam: ColonyTest rebuilds a colony whose build stopped after the grade
+    public void gradedLand() {
         Body body = state.orThrow();
         set(new Body(body.road(), body.supplied(), body.veined(), true));
     }

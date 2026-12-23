@@ -278,5 +278,6 @@ def layout(placed: list[dict]) -> dict:
             "shaft": list(SHAFT),
             "vein": list(VEIN_TOP),
             "lamps": [list(at) for at in LAMPS],
+            "end": [PAD_WEST - 1, 1, MIDDLE],
         },
     }

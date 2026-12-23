@@ -43,7 +43,8 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds the colony once, at world spawn, the first time a server starts with this mod: a flattened pad of
+ * Builds the colony once, at world spawn, the first time a server starts with this mod, and the Haul Road west of it
+ * (#2200): a flattened pad of
  * {@link ColonyTuning#padSize()} blocks a side with the company town on it, placed from the structure pieces of the
  * {@link ColonyLayout} (ADR 0030, tools/colony/town.py): the square with the Host, the Works and its headframe, the hangar, the
  * Continuity Office, the chapel, the bunkhouse, the offices and the Lamp and Pick, with its phonograph ({@link ColonyPhonograph}). North is -Z.
@@ -159,7 +160,7 @@ public final class ColonyBuilder {
         long played = overworld.getGameTime();
         if (played > ColonyTuning.DEFAULT.freshWorldTicks()) {
             DeepCharter.LOGGER.warn(
-                    "Building the colony in a world that has run for {} ticks: it replaces everything in the {} x {} x {} blocks at {} {}",
+                    "Building the colony in a world that has run for {} ticks: it replaces everything in the {} x {} x {} blocks at {} {}, and levels the ground for the Haul Road far to its west",
                     played,
                     ColonyTuning.DEFAULT.padSize(),
                     ColonyTuning.DEFAULT.padSize(),
@@ -316,6 +317,7 @@ public final class ColonyBuilder {
     }
 
     /** The Haul Road this build makes, if any. */
+    // test-seam: test/mixin/ColonyRoadSkipMixin leaves it out of client GameTest worlds
     private static Optional<HaulRoadPlan> haulRoadPlan(ColonyLayout layout) {
         return layout.haulRoad();
     }
@@ -429,6 +431,12 @@ public final class ColonyBuilder {
                                     .defaultBlockState()
                                     .setValue(BlockStateProperties.HORIZONTAL_FACING, layout.facing(anchor))));
         }
+    }
+
+    /** Levels {@code areas} as the Haul Road's build does, round a pad centred at {@code centre}. */
+    // test-seam: HaulRoadTest shapes a rise, a dip and a stalk first; the flat test world's road has none to level
+    public static void level(ServerLevel level, BlockPos centre, List<BoundingBox> areas) {
+        new ColonyBuilder(level, centre).levelAreas(areas);
     }
 
     /** The columns of a road {@link #layRoad} gave a block, and those it left as they were. */

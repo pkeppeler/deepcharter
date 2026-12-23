@@ -12,5 +12,5 @@ package io.github.pkeppeler.deepcharter.colony;
  */
 public record HaulRoadTuning(
         int lampTicks, int lampsAhead, int lampsBehind, int lampsAside, int veinReach, int belowReach) {
-    public static final HaulRoadTuning DEFAULT = new HaulRoadTuning(8, 48, 8, 24, 24, 64);
+    public static final HaulRoadTuning DEFAULT = new HaulRoadTuning(8, 34, 8, 24, 24, 64);
 }

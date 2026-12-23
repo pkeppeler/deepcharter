@@ -25,13 +25,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
- * What the Haul Road does for a player who has signed on (#2200): its lamps light one by one ahead of them toward town,
- * and the first time they reach the old shaft the vein under it is whole again, so a late joiner does not find it mined
- * out. A lamp that is lit stays lit, which the block itself remembers.
+ * What the Haul Road does for a player who has signed on (#2200): its lamps light one by one ahead of them toward
+ * town, and the first time they reach the old shaft the vein under it is whole again, so a late joiner does not find
+ * it mined out. A lamp that is lit stays lit, which the block itself remembers.
  */
 final class HaulRoadEvents {
     /** Feet this little under the road's level are on it. */
     private static final double SURFACE_SLACK = 0.1;
+
+    /** A sound carries 16 blocks a unit of volume, so this one reaches the player a lamp lights for. */
+    private static final float LAMP_VOLUME = 2.5F;
 
     private HaulRoadEvents() {}
 
@@ -104,16 +107,16 @@ final class HaulRoadEvents {
             BlockState state = level.getBlockState(lamp);
             if (state.is(ColonyBlocks.COMPANY_LAMP) && !state.getValue(TextureProperties.ACTIVE)) {
                 level.setBlock(lamp, state.setValue(TextureProperties.ACTIVE, true), Block.UPDATE_CLIENTS);
-                level.playSound(null, lamp, DeepSound.TOWN_LAMPS.event(), SoundSource.BLOCKS, 0.8F, 1.0F);
+                level.playSound(null, lamp, DeepSound.TOWN_LAMPS.event(), SoundSource.BLOCKS, LAMP_VOLUME, 1.0F);
                 return;
             }
         }
     }
 
     /**
-     * Makes the vein whole for a player at the shaft it has not been filled for. It waits while anyone, or any pod, is
-     * below road level there, whose way out the ore could close. Only a fill that set ore counts against the player, so
-     * a crew that arrives together each get one in turn.
+     * Makes the vein whole for a player at the shaft it has not been filled for. It waits while anyone, or any pod,
+     * is below road level there, whose way out the ore could close. Only a fill that set ore counts against the
+     * player, so a crew that arrives together each get one in turn.
      */
     private static void fillVein(ServerLevel level, HaulRoad road, ServerPlayer player) {
         HaulRoadData data = HaulRoadData.get(level.getServer());
