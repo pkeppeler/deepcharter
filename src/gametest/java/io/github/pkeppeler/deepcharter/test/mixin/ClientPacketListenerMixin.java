@@ -55,6 +55,17 @@ public abstract class ClientPacketListenerMixin {
         SwapProbes.recordRespawn();
     }
 
+    /**
+     * Notes each time the client is marked not loaded, for {@link SwapProbes}: a look once a tick misses a load that
+     * ends within the tick it began (#2341).
+     */
+    @Inject(method = "setClientLoaded", at = @At("HEAD"))
+    private void deepcharter$noteUnload(boolean loaded, CallbackInfo ci) {
+        if (!loaded) {
+            SwapProbes.recordUnloaded();
+        }
+    }
+
     @Inject(method = "handleMoveEntity", at = @At("HEAD"), cancellable = true)
     private void deepcharter$jitterMove(ClientboundMoveEntityPacket packet, CallbackInfo ci) {
         if (PacketJitter.skips(() -> ((ClientPacketListener) (Object) this).handleMoveEntity(packet))) {

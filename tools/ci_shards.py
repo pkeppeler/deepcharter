@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_CLIENT_WEIGHT = 10
+# Mirrors GametestScan's, whose comment says why this figure.
+DEFAULT_CLIENT_WEIGHT = 60
 DEFAULT_SERVER_WEIGHT = 6
 
 LITERALS_AND_COMMENTS = re.compile(

@@ -73,6 +73,11 @@ class WeightsTest(unittest.TestCase):
         client_weights.only_from("AlphaClientTest", {"3"}, ["1", "2", "3"], runs)
         self.assertEqual(client_weights.weights(runs)["AlphaClientTest"], 70)
 
+    def test_a_class_cut_short_and_finished_in_no_run_is_named(self):
+        runs = [{"AlphaClientTest": 30.0}]
+        cut_short = {"AlphaClientTest": "a.log", "SlowClientTest": "b.log"}
+        self.assertEqual(client_weights.never_finished(cut_short, runs), {"SlowClientTest": "b.log"})
+
     def test_a_class_under_a_second_counts_as_one(self):
         self.assertEqual(client_weights.weights([{"AlphaClientTest": 0.0, "BetaClientTest": 90.0}])["AlphaClientTest"], 1)
 

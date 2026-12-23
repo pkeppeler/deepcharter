@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -364,6 +365,20 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     /** Take a named still screenshot. */
     protected final void screenshot(ClientGameTestContext context, String screenshotName) {
         shoot(context, screenshotName, screenshotsDir());
+    }
+
+    /**
+     * A still of the window at whatever size it has now, published with the others. It is no frame: {@link #screenshot}
+     * is for the default window.
+     */
+    protected final void resizedStill(ClientGameTestContext context, String screenshotName) {
+        Path taken = context.takeScreenshot(screenshotName);
+        try {
+            Files.createDirectories(screenshotsDir());
+            Files.copy(taken, screenshotsDir().resolve(screenshotName + ".png"), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new AssertionError("could not keep the still " + screenshotName, e);
+        }
     }
 
     /**
