@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -44,6 +45,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -59,6 +61,10 @@ public class ObjectiveLineScenario extends EvidenceScenario {
     /** A short lift: long enough to be flying, low enough to land unhurt. */
     private static final int HOP_TICKS = 10;
 
+    /** How far under the first drill the later states are shown, and the room cleared there. */
+    private static final int DEEP = 30;
+
+    private static final int ROOM = 3;
     private static final int SMALL_WIDTH = 640;
     private static final int SMALL_HEIGHT = 480;
 
@@ -153,20 +159,31 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                 .computeOnServer(server -> Objects.requireNonNull(
                                 server.getPlayerList().getPlayers().getFirst().getVehicle(), "she drilled seated")
                         .position());
+        // The first drill goes a few metres; the states below need her well under the ground.
+        Vec3 deep = shaft.subtract(0, DEEP, 0);
         stand(singleplayer);
         done(singleplayer, "fuel_is_life/fly_mole", "fuel_is_life/drill_down");
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
             PodEntity mole = mole(server);
-            mole.setPos(shaft);
-            player.teleportTo(server.overworld(), shaft.x, shaft.y, shaft.z, Set.of(), NORTH, 0f, true);
+            BlockPos floor = BlockPos.containing(deep);
+            BlockPos.betweenClosed(floor.offset(-ROOM, 0, -ROOM), floor.offset(ROOM, ROOM, ROOM))
+                    .forEach(pos -> server.overworld().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+            BlockPos.betweenClosed(floor.offset(-ROOM, -1, -ROOM), floor.offset(ROOM, -1, ROOM))
+                    .forEach(pos -> server.overworld().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+            mole.setPos(deep);
+            player.teleportTo(server.overworld(), deep.x, deep.y, deep.z, Set.of(), NORTH, 0f, true);
         });
         ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = mole(server);
             server.getPlayerList().getPlayers().getFirst().startRiding(mole);
-            mole.setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+            // A first Mole carries spare fuel in her fuel slot, which she feeds herself from when low.
+            PodFuelSlot.container(mole).clearContent();
+            mole.setFuel(PodTuning.DEFAULT.shell().fullFuel()
+                    * PodTuning.DEFAULT.fuel().lowFuelPercent()
+                    / 100);
         });
         shot(context, "11-low-fuel");
         singleplayer.getServer().runOnServer(server -> {
@@ -206,12 +223,15 @@ public class ObjectiveLineScenario extends EvidenceScenario {
                             .id(),
                     500);
         });
-        still(context, singleplayer, Vec3.atBottomCenterOf(processor.south(4)), NORTH, "15-buy");
-
+        still(context, singleplayer, Vec3.atBottomCenterOf(processor.south(4)), NORTH, "15-at-the-terminals");
+        // Nothing over the line first: Z drops a message or a popup before it hides the line.
+        shot(context, "15-buy");
         press(context);
-        shot(context, "16-hidden");
+        watch(context, SETTLE_TICKS / 2);
+        screenshot(context, "16-hidden");
         press(context);
-        shot(context, "17-shown-again");
+        watch(context, SETTLE_TICKS / 2);
+        screenshot(context, "17-shown-again");
 
         singleplayer.getServer().runOnServer(server -> {
             PodEntity mole = mole(server);
