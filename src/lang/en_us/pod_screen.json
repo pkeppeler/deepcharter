@@ -26,7 +26,6 @@
   "screen.deepcharter.pod.hold": "Hold %s/%s",
   "screen.deepcharter.pod.hold_page": "Hold %s/%s  %s/%s",
   "screen.deepcharter.pod.intro": "Fit a unit here, or buy at the terminal.",
-  "screen.deepcharter.pod.hopper_slot": "Spoil hopper: holds %s stone and dirt",
   "screen.deepcharter.pod.hopper_tip": "Spoil %s/%s: for slag brick and crates",
   "screen.deepcharter.pod.rack_slot": "Slag rack: holds %s slag bricks",
   "screen.deepcharter.pod.mass": "Mass %s",

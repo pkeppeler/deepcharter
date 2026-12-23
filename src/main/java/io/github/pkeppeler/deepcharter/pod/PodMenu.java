@@ -609,11 +609,10 @@ public final class PodMenu extends SlottedMenu {
                         SlagBrick::isWasteRock,
                         stack -> Component.translatable("deepcharter.pod.screen.refusal.not_spoil"))
                 .checked(stack -> hopperRefusal(index, stack));
-        // One ghost block says what the row is for; the rest only name it under the cursor.
+        // One ghost block says what the row is for. The screen writes the tooltip itself, with the count, so the ghost
+        // has no label.
         ItemStack icon = index == 0 ? new ItemStack(Items.STONE) : ItemStack.EMPTY;
-        return rule.ghost(
-                icon,
-                Component.translatable("screen.deepcharter.pod.hopper_slot", PodLiningTuning.DEFAULT.spoilCapacity()));
+        return rule.ghost(icon, Component.empty());
     }
 
     private SlotRule rackRule(int index) {
