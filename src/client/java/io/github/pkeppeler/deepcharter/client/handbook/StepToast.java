@@ -7,17 +7,12 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKe
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
-import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
-import io.github.pkeppeler.deepcharter.handbook.NextStep;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -80,21 +75,12 @@ public final class StepToast implements Toast {
         this.millis = millis;
     }
 
-    /** The popup of a step whose line is {@code text}. Client thread. */
+    /** The popup of a finished step, whose line is {@code text}. Client thread. */
     public static StepToast of(Component text) {
-        return step(text, "deepcharter.handbook.quest.toast");
-    }
-
-    /** The popup of a finished step that names the next one, whose line is {@code text}. Client thread. */
-    public static StepToast naming(Component text) {
-        return step(text, "deepcharter.handbook.quest.toast.next");
-    }
-
-    private static StepToast step(Component text, String head) {
         QuestMapTuning q = QuestMapTuning.current();
         return new StepToast(
                 wrap(text, q.toastWidth()),
-                Component.translatable(head),
+                Component.translatable("deepcharter.handbook.quest.toast"),
                 q.toastWidth(),
                 q.toastHeight(),
                 q.toastMillis());
@@ -138,36 +124,18 @@ public final class StepToast implements Toast {
         return QuestMapTuning.current().cardHeadRule() + 3;
     }
 
-    /**
-     * Shows a popup for the steps just finished: each names the next open step ({@link NextStep}), or itself when
-     * none is left to name, and steps that name the same one share a popup. Steps the client's chapters do not list
-     * get none.
-     */
-    static void show(Minecraft client, List<Identifier> finished, Set<Identifier> completed) {
+    /** Shows a popup for each step just finished. Steps the client's chapters do not list get none. */
+    static void show(Minecraft client, List<Identifier> finished) {
         if (client.getConnection() == null) {
             return;
         }
-        List<List<HandbookChapter.Entry>> chapters =
-                HandbookChapters.all(client.getConnection().registryAccess()).stream()
-                        .map(chapter -> chapter.value().directives())
-                        .toList();
-        List<List<Identifier>> ids = chapters.stream()
-                .map(chapter -> chapter.stream().map(HandbookChapter.Entry::id).toList())
-                .toList();
         Map<Identifier, Component> texts = new HashMap<>();
-        chapters.forEach(chapter -> chapter.forEach(entry -> texts.put(entry.id(), entry.text())));
-        Set<Identifier> named = new HashSet<>();
+        HandbookChapters.all(client.getConnection().registryAccess())
+                .forEach(chapter -> chapter.value().directives().forEach(entry -> texts.put(entry.id(), entry.text())));
         for (Identifier done : finished) {
-            if (!texts.containsKey(done)) {
-                continue;
-            }
-            Optional<Identifier> next = NextStep.after(ids, completed, done);
-            if (next.isEmpty()) {
-                client.gui.toastManager().addToast(of(texts.get(done)));
-            } else if (named.add(next.get())) {
-                client.gui
-                        .toastManager()
-                        .addToast(naming(Objects.requireNonNull(texts.get(next.get()), "a step of these chapters")));
+            Component text = texts.get(done);
+            if (text != null) {
+                client.gui.toastManager().addToast(of(text));
             }
         }
     }
@@ -245,15 +213,18 @@ public final class StepToast implements Toast {
 
     /**
      * Clears every popup on screen now (#1949): each slides out as if its time were up. One still waiting for a place
-     * or behind a transmission is not on screen and shows later as usual. Client thread.
+     * or behind a transmission is not on screen and shows later as usual. Whether any was cleared. Client thread.
      */
-    public static void dismissShown() {
+    public static boolean dismissShown() {
+        boolean cleared = false;
         for (StepToast slip : List.copyOf(PLACED)) {
-            if (slip.placement().isPresent()) {
+            if (!slip.dismissed && slip.placement().isPresent()) {
                 slip.dismissed = true;
                 slip.visibility = Visibility.HIDE;
+                cleared = true;
             }
         }
+        return cleared;
     }
 
     @Override

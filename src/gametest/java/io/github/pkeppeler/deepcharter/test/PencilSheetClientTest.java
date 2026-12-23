@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -81,8 +82,16 @@ public class PencilSheetClientTest implements FabricClientGameTest {
         return chapters;
     }
 
+    /** Every chapter done, so that the book lists them all. */
+    private static Set<Identifier> everyStep() {
+        return chapters().values().stream()
+                .flatMap(chapter -> chapter.directives().stream())
+                .map(HandbookChapter.Entry::id)
+                .collect(Collectors.toSet());
+    }
+
     private static List<HandbookPage> pages(List<HandbookPage.PencilEntry> entries) {
-        return HandbookPages.withPencil(HandbookPages.of(chapters(), Set.of()), entries);
+        return HandbookPages.withPencil(HandbookPages.of(chapters(), everyStep()), entries);
     }
 
     private static HandbookScreen screen(HandbookMemory memory, int width, int height) {
@@ -149,7 +158,7 @@ public class PencilSheetClientTest implements FabricClientGameTest {
     }
 
     private static void theSheetComesAfterTheLastChapterAndOnlyWhenAPathIsDrawn() {
-        List<HandbookPage> plain = HandbookPages.of(chapters(), Set.of());
+        List<HandbookPage> plain = HandbookPages.of(chapters(), everyStep());
         require(
                 pages(List.of()).equals(plain),
                 "with no path drawn the book has no pencil sheet: the map continues in pencil only once a Note draws a path");
@@ -158,7 +167,7 @@ public class PencilSheetClientTest implements FabricClientGameTest {
         require(
                 pages.get(sheet - 1) instanceof HandbookPage.Chapter last && last.number() == CHAPTERS,
                 "the sheet is bound right after the last chapter's map, page " + sheet);
-        require(pages.get(sheet + 1) instanceof HandbookPage.Appendix, "and before the end page");
+        require(pages.get(sheet + 1) instanceof HandbookPage.Controls, "and before the controls pages");
         require(pages.size() == plain.size() + 1, "one sheet holds both shipped paths");
 
         PencilPath third = new PencilPath("test_third", 5, new PencilPlace.Note(6));

@@ -8,7 +8,11 @@
       "id": "deepcharter:handbook/first_breach/breach_workings",
       "text": {
         "translate": "deepcharter.handbook.directive.first_breach.breach_workings"
-      }
+      },
+      "aboard": true
     }
+  ],
+  "pages": [
+    "deepcharter:handbook/first_breach/breach_workings"
   ]
 }

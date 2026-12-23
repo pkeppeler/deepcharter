@@ -35,8 +35,11 @@ import net.minecraft.world.phys.Vec3;
  * {@link MoleIssue} issues them a full Mole as it does in a world with no road.
  */
 final class RoadArrival {
-    /** Where a player who skips the road is put, from the hangar anchor: beside the bay, south of it. */
-    private static final BlockPos BY_THE_BAY = new BlockPos(0, 0, 9);
+    /** Where a player who skips the road is put, from the hangar anchor: outside the bay's door, on its east side. */
+    private static final BlockPos BY_THE_BAY = new BlockPos(11, 0, -1);
+
+    /** West: into the bay. */
+    private static final float FACING_THE_BAY = 90f;
 
     private RoadArrival() {}
 
@@ -114,7 +117,7 @@ final class RoadArrival {
         player.closeContainer();
         player.stopRiding();
         Vec3 at = spot.get();
-        player.teleportTo(level, at.x, at.y, at.z, Set.of(), 180f, 0f, false);
+        player.teleportTo(level, at.x, at.y, at.z, Set.of(), FACING_THE_BAY, 0f, false);
         player.sendSystemMessage(Component.translatable(
                 dark(server) ? "deepcharter.hangar.reported_dark" : "deepcharter.hangar.reported"));
         SalvageLots.tell(player);

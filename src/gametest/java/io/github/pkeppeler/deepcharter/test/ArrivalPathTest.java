@@ -13,6 +13,9 @@ import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
@@ -48,6 +51,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -192,6 +196,7 @@ public class ArrivalPathTest {
                         .isEmpty(),
                 "one press signs on at the road head");
         path.joined = mock;
+        expectLine(helper, mock.player(), ObjectiveState.ROAD_HAULER, "road.hauler");
         path.act(1);
         path.seconds += walk(road.spawnSpots().getFirst().pos(), road.terminal().pos());
         path.step = 1;
@@ -220,6 +225,7 @@ public class ArrivalPathTest {
                 count(player, FuelRegistry.FUEL_CAN) == 1 && count(player, TownFuse.ITEM) == 1,
                 "one click gives the can and the gate fuse, the pack holds %s",
                 player.getInventory().getNonEquipmentItems());
+        expectLine(helper, player, ObjectiveState.ROAD_FUEL, "road.fuel");
         path.act(1);
         mark(helper, path, "the hauler", HAULER_BY);
         path.step = 2;
@@ -263,6 +269,7 @@ public class ArrivalPathTest {
                 .interact(player, level, InteractionHand.MAIN_HAND, pod, new EntityHitResult(pod));
         expect(helper, player.getMainHandItem().isEmpty(), "one press pours the hauler's can");
         expect(helper, litres(pod) >= 9, "the Mole holds %s L after the hauler's can", litres(pod));
+        expectLine(helper, player, ObjectiveState.ROAD_BOARD, "meet_the_mole.board_mole");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setYRot(pod.getYRot() + 180f);
         pod.interact(player, InteractionHand.MAIN_HAND, pod.position());
@@ -277,6 +284,7 @@ public class ArrivalPathTest {
         // Over the lip of the old shaft: the pod takes the two by two at the pit's west corner.
         BlockPos shaft = road.shaft();
         pod.snapTo(shaft.getX() + 1.0, shaft.getY(), shaft.getZ() + 1.0, -90f, 0f);
+        expectLine(helper, player, ObjectiveState.ROAD_DRILL, "road.drill");
         path.seconds += fromFirstBay(road, shaft) / mole();
         path.step = 4;
     }
@@ -289,6 +297,7 @@ public class ArrivalPathTest {
             path.seconds += path.ticks / (double) TICKS_PER_SECOND;
             LOGGER.info("[arrival-path] the vein paid ${} in {} ticks, {} L left", worth(pod), path.ticks, litres(pod));
             path.ticks = 0;
+            expectLine(helper, path.mock().player(), ObjectiveState.ROAD_FLY_OUT, "road.fly_out");
             path.step = 5;
             return;
         }
@@ -309,6 +318,14 @@ public class ArrivalPathTest {
             return;
         }
         path.mock().releaseInput();
+        expectLine(helper, path.mock().player(), ObjectiveState.ROAD_TOWN, "road.drive");
+        // Ore from the shallow vein is not yet the way down.
+        expect(
+                helper,
+                !HandbookProgress.completedFor(
+                                server(helper), path.mock().player().getUUID())
+                        .contains(Identifier.parse("deepcharter:handbook/fuel_is_life/drill_down")),
+                "the vein's ore must not tick the dig to ore");
         path.seconds += path.ticks / (double) TICKS_PER_SECOND;
         path.ticks = 0;
         path.act(2);
@@ -422,6 +439,23 @@ public class ArrivalPathTest {
         return (long) Math.ceil((pod.maxHull() - pod.hull()) * RepairTuning.DEFAULT.repairCostPerHp())
                 + (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelTuning.DEFAULT.pricePerLitre()
                 + 100;
+    }
+
+    /** The objective line of {@code player} is {@code key} under {@code deepcharter.objective.}, in {@code state}. */
+    private static void expectLine(GameTestHelper helper, ServerPlayer player, ObjectiveState state, String key) {
+        ObjectiveLine.Verdict verdict =
+                ObjectiveLine.decide(server(helper), player).orElseThrow(() -> failure(helper, "no objective verdict"));
+        String got = verdict.line()
+                .map(line -> line.text().getContents() instanceof TranslatableContents words ? words.getKey() : "")
+                .orElse("none");
+        expect(
+                helper,
+                verdict.state() == state && got.equals("deepcharter.objective." + key),
+                "expected %s %s, got %s %s",
+                state,
+                key,
+                verdict.state(),
+                got);
     }
 
     private static void parkAt(ServerLevel level, Path path, BlockPos terminal) {

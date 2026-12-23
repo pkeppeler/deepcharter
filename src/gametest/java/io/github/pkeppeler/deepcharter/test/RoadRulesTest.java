@@ -12,7 +12,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
-import io.github.pkeppeler.deepcharter.handbook.ShiftStartLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
@@ -177,7 +177,8 @@ public class RoadRulesTest {
     private static void letTheWaitPass(ServerPlayer player) {
         SpareFuel.Owed owed = Versioned.readable(player, SpareFuel.OWED).orElseThrow();
         player.setAttached(
-                SpareFuel.OWED, Versioned.of(new SpareFuel.Owed(owed.owed(), owed.fuelled(), owed.heldLot(), 0)));
+                SpareFuel.OWED,
+                Versioned.of(new SpareFuel.Owed(owed.owed(), owed.fuelled(), owed.heldLot(), 0, owed.past())));
     }
 
     /**
@@ -402,7 +403,12 @@ public class RoadRulesTest {
             HaulRoad road = road(helper);
             Vec3 head = Vec3.atBottomCenterOf(road.spawnSpots().getFirst().pos());
             MockPlayer unsigned = player(helper, "unsigned", head);
-            ShiftStartLine.greet(server(helper), unsigned.player());
+            expect(
+                    helper,
+                    ObjectiveLine.of(server(helper), unsigned.player())
+                            .flatMap(ObjectiveLine::target)
+                            .equals(Optional.of(road.terminal().pos())),
+                    "an unsigned player at the road head is pointed at its terminal");
             respawn(unsigned.player());
             MockPlayer due = player(helper, "not-yet-issued", head);
             found(helper, due.player());
@@ -414,7 +420,6 @@ public class RoadRulesTest {
             WreckEvents.WRECKED.invoker().onWrecked(pod);
             pod.discard();
             return () -> {
-                expectChat(helper, unsigned, "deepcharter.handbook.shift_start_road");
                 expectChat(helper, unsigned, "deepcharter.hangar.road_way_back_unsigned");
                 expectChat(helper, due, "deepcharter.hangar.mole_waits_pool");
                 expectChat(helper, due, "deepcharter.hangar.mole_in_hangar");

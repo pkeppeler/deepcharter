@@ -1,7 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -120,7 +123,24 @@ record ArrivalShots(ClientGameTestContext context, TestSingleplayerContext singl
             player.teleportTo(server.overworld(), before.x, before.y, before.z, Set.of(), 180f, 0f, true);
             Charters.found(server, player.getUUID(), "Night Shift");
         });
+        finishTheTestChapter();
         ClientWait.arrived(context, singleplayer.getServer());
+    }
+
+    /**
+     * Ticks off the test pack's sample chapter for the first player's charter, which no one can finish in play: the
+     * objective line and the popups then run over the shipped chapters only.
+     */
+    void finishTheTestChapter() {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charter charter =
+                    Charters.readableCharterOf(server, player.getUUID()).orElseThrow();
+            HandbookChapters.all(server).stream()
+                    .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
+        });
     }
 
     /** The first player's pool Mole, once the Company has parked it. */

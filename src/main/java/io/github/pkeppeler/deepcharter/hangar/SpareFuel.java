@@ -39,35 +39,41 @@ public final class SpareFuel {
      * @param fuelled  true once that Mole has been seen with more fuel than it was issued with
      * @param heldLot  true from the grant of a salvage lot to a player bound for the pool until they are told of it
      * @param canAfter the game time from which the hauler has another can again
+     * @param past     true once the Mole has been driven well past the old shaft towards town
      */
-    public record Owed(boolean owed, boolean fuelled, boolean heldLot, long canAfter) {
+    public record Owed(boolean owed, boolean fuelled, boolean heldLot, long canAfter, boolean past) {
         static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
                         Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled),
                         Codec.BOOL.fieldOf("held_lot").forGetter(Owed::heldLot),
-                        Codec.LONG.fieldOf("can_after").forGetter(Owed::canAfter))
+                        Codec.LONG.fieldOf("can_after").forGetter(Owed::canAfter),
+                        Codec.BOOL.fieldOf("past").forGetter(Owed::past))
                 .apply(instance, Owed::new));
 
-        private static final Owed NONE = new Owed(false, false, false, 0);
+        private static final Owed NONE = new Owed(false, false, false, 0, false);
 
         private Owed fromThePool() {
-            return new Owed(true, false, heldLot, canAfter);
+            return new Owed(true, false, heldLot, canAfter, false);
         }
 
         private Owed seenFuelled() {
-            return new Owed(owed, true, heldLot, canAfter);
+            return new Owed(owed, true, heldLot, canAfter, past);
         }
 
         private Owed settled() {
-            return new Owed(false, fuelled, heldLot, canAfter);
+            return new Owed(false, fuelled, heldLot, canAfter, past);
+        }
+
+        private Owed gonePast() {
+            return new Owed(owed, fuelled, heldLot, canAfter, true);
         }
 
         private Owed withHeldLot(boolean held) {
-            return new Owed(owed, fuelled, held, canAfter);
+            return new Owed(owed, fuelled, held, canAfter, past);
         }
 
         private Owed withCanAfter(long time) {
-            return new Owed(owed, fuelled, heldLot, time);
+            return new Owed(owed, fuelled, heldLot, time, past);
         }
     }
 
@@ -77,6 +83,9 @@ public final class SpareFuel {
     private static final int CHECK_TICKS = 20;
 
     private static final int TICKS_PER_MINUTE = 20 * 60;
+
+    /** A Mole this far east of the old shaft, in blocks, has left it for town. */
+    private static final int PAST_THE_SHAFT = 48;
 
     /** Per player, saved and kept on death, never sent to a client. */
     public static final AttachmentType<Versioned<Owed>> OWED = AttachmentRegistry.create(
@@ -105,6 +114,16 @@ public final class SpareFuel {
     /** Whether {@code player} has a Mole from the motor pool that has not yet stood in the lit town. */
     public static boolean onTheRoad(ServerPlayer player) {
         return Versioned.readable(player, OWED).map(Owed::owed).orElse(false);
+    }
+
+    /** Whether the pool Mole of {@code player} has been seen fuelled. */
+    public static boolean fuelled(ServerPlayer player) {
+        return Versioned.readable(player, OWED).map(Owed::fuelled).orElse(false);
+    }
+
+    /** Whether the pool Mole of {@code player} has been driven well past the old shaft. */
+    public static boolean pastTheShaft(ServerPlayer player) {
+        return Versioned.readable(player, OWED).map(Owed::past).orElse(false);
     }
 
     /** Whether the Mole of {@code player} is at the motor pool, or will be when they reach it. Never throws. */
@@ -192,6 +211,14 @@ public final class SpareFuel {
         }
         if (!now.fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
             now = now.seenFuelled();
+            set(player, now);
+        }
+        double east = mole.get().getX();
+        if (!now.past()
+                && HaulRoad.of(server)
+                        .filter(road -> east > road.shaft().getX() + PAST_THE_SHAFT)
+                        .isPresent()) {
+            now = now.gonePast();
             set(player, now);
         }
         if (!inLitTown(server, mole.get())) {

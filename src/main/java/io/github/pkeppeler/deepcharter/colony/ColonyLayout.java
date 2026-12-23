@@ -36,7 +36,8 @@ public record ColonyLayout(
         Map<ColonyAnchor, Direction> facings,
         List<ColonyRoad> roads,
         Optional<Power> power,
-        Optional<HaulRoadPlan> haulRoad) {
+        Optional<HaulRoadPlan> haulRoad,
+        Optional<DigYard> digYard) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -97,6 +98,24 @@ public record ColonyLayout(
         }
     }
 
+    /** The patch of bare ground a crew digs its first shaft in: two corners, as offsets from the pad's centre. */
+    public record DigYard(List<Integer> from, List<Integer> to) {
+        private static final Codec<DigYard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.INT.listOf(2, 2).fieldOf("from").forGetter(DigYard::from),
+                        Codec.INT.listOf(2, 2).fieldOf("to").forGetter(DigYard::to))
+                .apply(instance, DigYard::new));
+
+        public DigYard {
+            from = List.copyOf(from);
+            to = List.copyOf(to);
+        }
+
+        /** The middle of the yard, when the pad's centre is at {@code centre}. */
+        public BlockPos middle(BlockPos centre) {
+            return centre.offset((from.get(0) + to.get(0)) / 2, 0, (from.get(1) + to.get(1)) / 2);
+        }
+    }
+
     /**
      * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or
      * faces a terminal up or down.
@@ -119,7 +138,8 @@ public record ColonyLayout(
                     // Optional, so a data pack's layout from before #2198 still reads: its colony has no breaker.
                     Power.CODEC.optionalFieldOf("power").forGetter(ColonyLayout::power),
                     // Optional, so a data pack's layout from before #2200 still reads: its world gets no Haul Road.
-                    HaulRoadPlan.CODEC.optionalFieldOf("haul_road").forGetter(ColonyLayout::haulRoad))
+                    HaulRoadPlan.CODEC.optionalFieldOf("haul_road").forGetter(ColonyLayout::haulRoad),
+                    DigYard.CODEC.optionalFieldOf("dig_yard").forGetter(ColonyLayout::digYard))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {

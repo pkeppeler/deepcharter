@@ -61,6 +61,7 @@ public class ArrivalRoadScenario extends EvidenceScenario {
                 .setValue("Night Shift"));
         context.clickScreenButton("FOUND CHARTER");
         shots.watch(8);
+        shots.finishTheTestChapter();
         screenshot(context, "signed-on");
         context.runOnClient(client -> client.gui.setScreen(null));
         shots.watch(4);
@@ -86,6 +87,23 @@ public class ArrivalRoadScenario extends EvidenceScenario {
         context.getInput().lookAt(bay.above());
         shots.watch(6);
         screenshot(context, "mole-line");
+        // What a pilot sees who climbs in before fuelling: out of the front of the dented, dry Mole.
+        shots.hold(null);
+        rightClick(context, mole);
+        ClientWait.until(
+                context,
+                "the player aboard the dry Mole",
+                client -> ClientSession.player(client).getVehicle() == mole);
+        shots.watch(8);
+        screenshot(context, "aboard-dry");
+        context.getInput().holdKey(options -> options.keyShift);
+        ClientWait.until(
+                context,
+                "the player out again",
+                client -> ClientSession.player(client).getVehicle() == null);
+        context.getInput().releaseKey(options -> options.keyShift);
+        shots.walkUntil(options -> options.keyUp, 180f, () -> shots.playerAt().z <= bay.getZ() + 3.5);
+        context.getInput().lookAt(bay.above());
         shots.hold(FuelRegistry.FUEL_CAN);
         rightClick(context, mole);
         shots.watch(4);
