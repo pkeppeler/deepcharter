@@ -13,18 +13,18 @@ import net.minecraft.resources.Identifier;
 public final class TerminalActions {
     private static final Map<TerminalType, Map<Identifier, TerminalAction>> ACTIONS = new HashMap<>();
 
-    private static final Set<Identifier> CLOSING = new HashSet<>();
+    private static final Set<Identifier> REFRESHING = new HashSet<>();
 
     private TerminalActions() {}
 
-    /** As {@link #register}, for an action whose screen closes itself on the press: no view is sent back. */
-    public static void registerClosing(TerminalType type, Identifier action, TerminalAction handler) {
+    /** As {@link #register}, for an action whose screen stays open on a refusal and is sent the view afresh. */
+    public static void registerRefreshing(TerminalType type, Identifier action, TerminalAction handler) {
         register(type, action, handler);
-        CLOSING.add(action);
+        REFRESHING.add(action);
     }
 
-    static boolean closesScreen(TerminalType type, Identifier action) {
-        return CLOSING.contains(action) && find(type, action).isPresent();
+    static boolean refreshes(Identifier action) {
+        return REFRESHING.contains(action);
     }
 
     /** Adds {@code action} to {@code type}. An id may be registered once per type. */

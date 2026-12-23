@@ -3,7 +3,9 @@ package io.github.pkeppeler.deepcharter.client.pad;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -23,14 +25,17 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where the pads go from here and what each trip costs: the Hoist House's own screen, which also sells plates, and the
- * page the fuel pump's PADS button opens, so that a pilot presses it from the seat.
+ * page the fuel pump's PADS button opens, so that a pilot presses it from the seat. A row the server would refuse is
+ * greyed and says why; a refused press leaves the page open; a press that starts the count closes it.
  */
 public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
@@ -38,10 +43,14 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     private static final int CLOSE_WIDTH = 100;
     private static final int BUY_WIDTH = 140;
     private static final int GAP = 4;
+    /** Rows of the header: the intro's two lines, the account, who goes and why nobody can. */
+    private static final int HEAD_LINES = 5;
 
     private TerminalView view;
     private final Typewriter typewriter;
     private final List<CrtButton> buttons = new ArrayList<>();
+    private @Nullable CrtButton buyButton;
+    private int page;
 
     public PadScreen(TerminalView view) {
         super(Component.translatable("screen.deepcharter.pad.title"));
@@ -62,6 +71,10 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     @Override
     public void update(TerminalView newer) {
         view = newer;
+        if (pads().map(PadView::departing).orElse(false)) {
+            minecraft.gui.setScreen(null);
+            return;
+        }
         rebuildWidgets();
     }
 
@@ -70,8 +83,12 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
         return typewriter;
     }
 
+    private Optional<PadView> pads() {
+        return view.feature(PadView.class);
+    }
+
     private List<PadView.Destination> destinations() {
-        return view.feature(PadView.class).map(PadView::destinations).orElse(List.of());
+        return pads().map(PadView::destinations).orElse(List.of());
     }
 
     /** The words on the button that goes to {@code destination}. */
@@ -89,8 +106,20 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                         Money.format(fare));
     }
 
-    /** The buttons of the destinations, for a test that presses one. */
-    // test-seam: PadClientTest presses a destination by its place in the list
+    /** Why the button to {@code destination} is greyed, or empty when it is not. */
+    private Optional<Component> greyed(PadView.Destination destination) {
+        Optional<String> blocked = pads().flatMap(PadView::blocked);
+        if (blocked.isPresent()) {
+            return Optional.of(Component.translatable("message.deepcharter.pad." + blocked.get()));
+        }
+        return destination.tooDear()
+                ? Optional.of(Component.translatable(
+                        "message.deepcharter.pad.cannot_pay_fare", Money.format(destination.fare())))
+                : Optional.empty();
+    }
+
+    /** The buttons of the destinations on this page, for a test that presses one. */
+    // test-seam: PadClientTest and the pad-trip scenario press a destination by its place in the list
     public List<CrtButton> destinationButtons() {
         return List.copyOf(buttons);
     }
@@ -98,6 +127,7 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
     @Override
     protected void layout() {
         buttons.clear();
+        buyButton = null;
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         addRenderableWidget(new CrtButton(
                 contentLeft(MARGIN),
@@ -105,53 +135,93 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 CLOSE_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.terminal.close"),
-                button -> onClose()));
+                button -> close()));
         if (type().equals(PadRegistry.HOIST_HOUSE)) {
-            addRenderableWidget(new CrtButton(
-                            contentRight(MARGIN) - BUY_WIDTH,
-                            closeY,
-                            BUY_WIDTH,
-                            BUTTON_HEIGHT,
-                            Component.translatable(
-                                    "screen.deepcharter.pad.buy", Money.format(PadTuning.DEFAULT.platePrice())),
-                            button -> ClientPlayNetworking.send(
-                                    new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag())))
-                    .about(TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
+            Optional<String> why = pads().flatMap(PadView::desk);
+            CrtButton buy = addRenderableWidget(new CrtButton(
+                    contentRight(MARGIN) - BUY_WIDTH,
+                    closeY,
+                    BUY_WIDTH,
+                    BUTTON_HEIGHT,
+                    Component.translatable("screen.deepcharter.pad.buy", Money.format(PadTuning.DEFAULT.platePrice())),
+                    button -> ClientPlayNetworking.send(
+                            new TerminalActionPayload(view.pos(), PadTerminals.BUY_PLATE, new CompoundTag()))));
+            buy.about(why.<Component>map(key -> Component.translatable("message.deepcharter.pad.desk." + key))
+                    .orElseGet(() -> TerminalWares.about(PadRegistry.HOIST_HOUSE, PadTerminals.BUY_PLATE.getPath())));
+            buy.active = why.isEmpty();
+            buyButton = buy;
         }
         List<PadView.Destination> destinations = destinations();
         int top = listTop();
         int rows = Math.max(1, (closeY - GAP - top) / (BUTTON_HEIGHT + GAP));
-        // One column while the list fits it, so a shared charter's long name has the whole width.
+        // One column while the list fits it, so a shared charter's long name has the whole width; then two, then pages.
         int columns = destinations.size() > rows ? 2 : 1;
+        int perPage = rows * columns;
+        int pages = Math.max(1, Math.ceilDiv(destinations.size(), perPage));
+        page = Math.min(page, pages - 1);
+        if (pages > 1) {
+            addRenderableWidget(new CrtButton(
+                    contentLeft(MARGIN) + CLOSE_WIDTH + GAP,
+                    closeY,
+                    contentWidth(MARGIN) - CLOSE_WIDTH - GAP - (buyButton == null ? 0 : BUY_WIDTH + GAP),
+                    BUTTON_HEIGHT,
+                    Component.translatable("screen.deepcharter.pad.more", page + 1, pages),
+                    button -> {
+                        page = (page + 1) % pages;
+                        rebuildWidgets();
+                    }));
+        }
         int columnWidth = (contentWidth(MARGIN) - (columns - 1) * GAP) / columns;
-        int shown = Math.min(destinations.size(), rows * columns);
-        for (int i = 0; i < shown; i++) {
-            PadView.Destination destination = destinations.get(i);
-            buttons.add(addRenderableWidget(new CrtButton(
+        for (int i = 0; i < perPage && page * perPage + i < destinations.size(); i++) {
+            PadView.Destination destination = destinations.get(page * perPage + i);
+            CrtButton row = addRenderableWidget(new CrtButton(
                     contentLeft(MARGIN) + (i % columns) * (columnWidth + GAP),
                     top + (i / columns) * (BUTTON_HEIGHT + GAP),
                     columnWidth,
                     BUTTON_HEIGHT,
                     label(destination),
-                    button -> go(destination))));
+                    button -> go(destination)));
+            Optional<Component> why = greyed(destination);
+            why.ifPresent(row::about);
+            row.active = why.isEmpty();
+            buttons.add(row);
         }
     }
 
-    /** Below the header, the two lines of the intro and the account. */
+    /** Below the header and its lines. */
     private int listTop() {
         return contentTop(MARGIN)
                 + font.lineHeight
                 + 14
-                + 3 * (font.lineHeight + CrtTuning.current().lineSpacing())
+                + HEAD_LINES * (font.lineHeight + CrtTuning.current().lineSpacing())
                 + GAP;
+    }
+
+    private void close() {
+        if (type().equals(PadRegistry.HOIST_HOUSE)) {
+            onClose();
+        } else {
+            // Back to the pump, built from the newest view.
+            minecraft.gui.setScreen(TerminalScreens.create(view));
+        }
     }
 
     private void go(PadView.Destination destination) {
         CompoundTag args = new CompoundTag();
         args.putInt(PadTerminals.LAYER_KEY, destination.layer());
         args.putString(PadTerminals.OWNER_KEY, destination.owner().toString());
+        args.putLong(PadTerminals.FARE_KEY, destination.fare());
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), PadTerminals.SEND, args));
-        onClose();
+    }
+
+    /** Who would go: the person alone, or the pod by its serial and those aboard besides. */
+    private Component who() {
+        String pod = pads().map(PadView::pod).orElse("");
+        if (pod.isEmpty()) {
+            return Component.translatable("screen.deepcharter.pad.on_foot");
+        }
+        return Component.translatable(
+                "screen.deepcharter.pad.pod", pod, pads().map(PadView::aboard).orElse(0));
     }
 
     @Override
@@ -164,34 +234,43 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
-        int below = drawTypewriter(
-                graphics,
-                typewriter,
-                contentLeft(MARGIN),
-                contentTop(MARGIN) + font.lineHeight + 14,
-                contentWidth(MARGIN));
+        int introTop = contentTop(MARGIN) + font.lineHeight + 14;
+        int below = drawTypewriter(graphics, typewriter, contentLeft(MARGIN), introTop, contentWidth(MARGIN));
+        int step = font.lineHeight + tuning.lineSpacing();
         String account = ClientCharter.view()
                 .map(CharterView::balance)
                 .map(balance -> Component.translatable("screen.deepcharter.terminal.account", Money.format(balance))
                         .getString())
                 .orElse("");
-        CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());
-        if (destinations().isEmpty()) {
-            drawWrapped(graphics, Component.translatable("screen.deepcharter.pad.empty"), listTop());
-        }
+        int y = below + GAP;
+        CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), y, tuning.phosphorColor());
+        CrtDraw.glowText(graphics, font, who().getString(), contentLeft(MARGIN), y + step, tuning.phosphorColor());
+        Optional<Component> say = pads().flatMap(PadView::blocked)
+                .<Component>map(key -> Component.translatable("message.deepcharter.pad." + key))
+                .or(() -> destinations().isEmpty()
+                        ? Optional.of(Component.translatable("screen.deepcharter.pad.empty"))
+                        : Optional.empty());
+        say.ifPresent(line -> {
+            int at = y + 2 * step;
+            for (String part : CrtText.wrap(font, line.getString(), contentWidth(MARGIN))) {
+                CrtDraw.glowText(graphics, font, part, contentLeft(MARGIN), at, tuning.phosphorColor());
+                at += step;
+            }
+        });
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
-
-    private void drawWrapped(GuiGraphicsExtractor graphics, Component line, int y) {
-        for (String part : CrtText.wrap(font, line.getString(), contentWidth(MARGIN))) {
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    part,
-                    contentLeft(MARGIN),
-                    y,
-                    CrtTuning.current().phosphorColor());
-            y += font.lineHeight + CrtTuning.current().lineSpacing();
-        }
+        AboutTip.draw(
+                graphics,
+                font,
+                this,
+                new AboutTip.Bounds(
+                        contentLeft(MARGIN),
+                        contentTop(MARGIN),
+                        contentRight(MARGIN),
+                        contentBottom(MARGIN),
+                        introTop,
+                        below),
+                List.of(),
+                mouseX,
+                mouseY);
     }
 }

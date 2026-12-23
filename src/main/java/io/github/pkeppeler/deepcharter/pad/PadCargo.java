@@ -15,7 +15,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -37,27 +36,27 @@ public final class PadCargo {
 
     private PadCargo() {}
 
-    /** Why {@code pod} cannot go by pad, or empty. */
-    public static Optional<Component> refusal(PodEntity pod) {
+    /** The end of the {@code message.deepcharter.pad} key that says why {@code pod} cannot go by pad, or empty. */
+    public static Optional<String> refusal(PodEntity pod) {
         if (Wrecks.isWreck(pod)) {
-            return line("wreck");
+            return Optional.of("wreck");
         }
         if (PodTowing.isTowed(pod) || !PodTowing.towed(pod).isEmpty()) {
-            return line("towing");
+            return Optional.of("towing");
         }
         if (!pod.cargo().isReadable() || PodStrongbox.readable(pod).isEmpty()) {
-            return line("cargo_unreadable");
+            return Optional.of("cargo_unreadable");
         }
         if (pod.cargo().occupied() > 0) {
-            return line("cargo");
+            return Optional.of("cargo");
         }
         if (PodStrongbox.readable(pod).get().slots().stream().anyMatch(stack -> !stack.isEmpty())) {
-            return line("strongbox");
+            return Optional.of("strongbox");
         }
         boolean spoil = Versioned.readable(pod, PodLining.STATE)
                 .map(state -> state.spoil() > 0)
                 .orElse(true);
-        return spoil ? line("spoil") : Optional.empty();
+        return spoil ? Optional.of("spoil") : Optional.empty();
     }
 
     /** The first mined thing {@code rider} carries, or empty. */
@@ -87,9 +86,5 @@ public final class PadCargo {
         Stream<ItemStack> bundled =
                 bundle == null ? Stream.empty() : bundle.itemCopies().flatMap(PadCargo::mined);
         return Stream.concat(boxed, bundled);
-    }
-
-    private static Optional<Component> line(String key) {
-        return Optional.of(Component.translatable("message.deepcharter.pad." + key));
     }
 }

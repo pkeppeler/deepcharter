@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "deepcharter:block/contract_terminal_item"
+    "model": "deepcharter:block/hoist_house_item"
   }
 }

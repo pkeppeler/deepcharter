@@ -86,7 +86,7 @@
   "message.deepcharter.building.hoist_house.carried": "Shut. Put your fuse in the breaker by this door",
   "message.deepcharter.building.hoist_house.found": "In the crate: the Hoist House fuse. Its breaker is by the door",
   "message.deepcharter.building.hoist_house.shut": "Shut: its fuse is in a deep crate in the Hollows",
-  "message.deepcharter.building.hoist_house.woke": "%s powered the Hoist House: the pads are open",
+  "message.deepcharter.building.hoist_house.woke": "%s powered the Hoist House: buy a pad plate at its desk",
   "message.deepcharter.building.pay_office.carried": "Shut. Put your fuse in the breaker by this door",
   "message.deepcharter.building.pay_office.found": "A Company fuse tin: it fits the Pay Office's breaker",
   "message.deepcharter.building.pay_office.shut": "Shut. Fuse: upgrade terminal. It goes in the breaker",

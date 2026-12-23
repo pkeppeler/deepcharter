@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pad;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
@@ -27,6 +28,7 @@ final class PadItem extends BlockItem {
         InteractionResult result = super.place(context);
         if (result.consumesAction()) {
             PadPlates.record(player, context.getClickedPos());
+            player.sendOverlayMessage(Component.translatable("message.deepcharter.pad.plate.paired"));
         }
         return result;
     }

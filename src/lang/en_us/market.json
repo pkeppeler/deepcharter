@@ -2,6 +2,7 @@
   "deepcharter.debt.borrowed": "%1$s borrowed $%2$s for %3$s. Charter debt: $%4$s. Half of every sale pays it off.",
   "deepcharter.debt.cleared": "$%s of that sale paid off the last of your debt.",
   "deepcharter.debt.for.mole": "a new Mole",
+  "deepcharter.debt.for.pad": "a pad home",
   "deepcharter.debt.for.restore": "a Mole restore",
   "deepcharter.debt.for.tug": "a rescue tug",
   "deepcharter.debt.for.write_off": "a write-off",

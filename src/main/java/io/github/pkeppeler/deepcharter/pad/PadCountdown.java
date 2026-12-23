@@ -114,7 +114,7 @@ public final class PadCountdown {
         COUNTS.remove(player);
         PadTravel.Plan plan = count.again.get();
         plan.refusal()
-                .or(() -> PadTravel.go(plan))
+                .or(() -> PadTravel.go(pressed, plan))
                 // action-bar: message.deepcharter.pad.*
                 .ifPresent(pressed::sendOverlayMessage);
     }

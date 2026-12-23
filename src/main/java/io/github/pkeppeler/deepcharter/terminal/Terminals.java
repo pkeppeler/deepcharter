@@ -71,12 +71,13 @@ public final class Terminals {
                     yield refuseShut(player, granted.type());
                 }
                 if (refusal.isPresent()) {
+                    // A page that shows why stays true after a refusal (the pads' page, #2208).
+                    if (TerminalActions.refreshes(action)) {
+                        sendView(player, pos, granted);
+                    }
                     yield refuse(player, refusal.get());
                 }
-                // A press that closes the screen (a pad trip, #2208) gets none back to reopen it.
-                if (!TerminalActions.closesScreen(granted.type(), action)) {
-                    sendView(player, pos, granted);
-                }
+                sendView(player, pos, granted);
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
                 yield Optional.empty();
             }
@@ -244,6 +245,7 @@ public final class Terminals {
             // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
             // action-bar: message.deepcharter.fuel.cannot_pay message.deepcharter.fuel.no_coolant_system
             // action-bar: message.deepcharter.fuel.coolant_full message.deepcharter.pad.*
+            // message.deepcharter.pad.desk.*
             player.sendOverlayMessage(refusal.get());
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }

@@ -44,6 +44,8 @@ public final class PadRegistry {
                         .sound(SoundType.METAL)
                         .noOcclusion()
                         .noCollision()
+                        // Lava and water do not wash it away.
+                        .forceSolidOn()
                         .pushReaction(PushReaction.IMMOVEABLE)));
     }
 

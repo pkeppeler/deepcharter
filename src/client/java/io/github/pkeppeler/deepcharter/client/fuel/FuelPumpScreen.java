@@ -165,17 +165,17 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         button -> ClientPlayNetworking.send(
                                 new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
-        // The pads (#2208) are pressed here from the seat, when there is somewhere to go. Its row is set each frame.
-        padsButton = view.feature(PadView.class)
-                        .filter(pads -> !pads.destinations().isEmpty())
-                        .isPresent()
+        // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them. Its row is set
+        // each frame.
+        padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
                 ? addRenderableWidget(new CrtButton(
-                        contentRight(MARGIN) - PADS_WIDTH,
-                        closeY,
-                        PADS_WIDTH,
-                        BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.pad.open"),
-                        button -> minecraft.gui.setScreen(new PadScreen(view))))
+                                contentRight(MARGIN) - PADS_WIDTH,
+                                closeY,
+                                PADS_WIDTH,
+                                BUTTON_HEIGHT,
+                                Component.translatable("screen.deepcharter.pad.open"),
+                                button -> minecraft.gui.setScreen(new PadScreen(view))))
+                        .about(Component.translatable("screen.deepcharter.pad.open.about"))
                 : null;
         int rowY = closeY - GAP - BUTTON_HEIGHT;
         Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));

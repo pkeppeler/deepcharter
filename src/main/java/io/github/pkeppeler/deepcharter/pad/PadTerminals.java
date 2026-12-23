@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -26,14 +27,16 @@ public final class PadTerminals {
     public static final Identifier BUY_PLATE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy_pad_plate");
 
     public static final String LAYER_KEY = "layer";
+    /** The fare the button showed, a long: a press at any other is refused. */
+    public static final String FARE_KEY = "fare";
     /** The owner charter's UUID, as a string. */
     public static final String OWNER_KEY = "owner";
 
     private PadTerminals() {}
 
     static void init() {
-        TerminalActions.registerClosing(TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(PadTerminals::send));
-        TerminalActions.registerClosing(PadRegistry.HOIST_HOUSE, SEND, PadTerminals::send);
+        TerminalActions.registerRefreshing(TerminalTypes.FUEL_PUMP, SEND, OutpostAccess.guarded(PadTerminals::send));
+        TerminalActions.registerRefreshing(PadRegistry.HOIST_HOUSE, SEND, PadTerminals::send);
         TerminalActions.register(PadRegistry.HOIST_HOUSE, BUY_PLATE, PadTerminals::buyPlate);
         TerminalFeatures.register(TerminalTypes.FUEL_PUMP, PadView.STREAM_CODEC, PadTravel::view);
         TerminalFeatures.register(PadRegistry.HOIST_HOUSE, PadView.STREAM_CODEC, PadTravel::view);
@@ -49,7 +52,9 @@ public final class PadTerminals {
     private static Optional<Component> send(TerminalAction.Context context) {
         CompoundTag args = context.args();
         UUID owner = args.getString(OWNER_KEY).flatMap(PadTerminals::parse).orElse(new UUID(0, 0));
-        return PadTravel.send(context.player(), context.charter(), context.pos(), args.getIntOr(LAYER_KEY, 0), owner);
+        OptionalLong shown = args.getLong(FARE_KEY).map(OptionalLong::of).orElseGet(OptionalLong::empty);
+        return PadTravel.send(
+                context.player(), context.charter(), context.pos(), args.getIntOr(LAYER_KEY, 0), owner, shown);
     }
 
     private static Optional<Component> buyPlate(TerminalAction.Context context) {
@@ -57,20 +62,16 @@ public final class PadTerminals {
         if (charter.isEmpty()) {
             return Optional.of(CharterRefusal.NOT_ON_A_CHARTER.message());
         }
-        long price = PadTuning.DEFAULT.platePrice();
-        if (charter.get().account() < price) {
-            return Optional.of(Component.translatable("message.deepcharter.pad.cannot_pay", Money.format(price)));
-        }
-        ItemStack plate = new ItemStack(PadRegistry.PLATE_ITEM);
-        if (context.player().getInventory().getFreeSlot() < 0) {
-            return Optional.of(Component.translatable("message.deepcharter.pad.pack_full"));
+        Optional<String> why = PadDesk.refusal(context.server(), context.player(), charter.get());
+        if (why.isPresent()) {
+            return Optional.of(Component.translatable("message.deepcharter.pad.desk." + why.get()));
         }
         Optional<CharterRefusal> refused =
-                Charters.spend(context.server(), charter.get().id(), price);
+                Charters.spend(context.server(), charter.get().id(), PadTuning.DEFAULT.platePrice());
         if (refused.isPresent()) {
             return Optional.of(refused.get().message());
         }
-        context.player().getInventory().add(plate);
+        context.player().getInventory().add(new ItemStack(PadRegistry.PLATE_ITEM));
         return Optional.empty();
     }
 
