@@ -76,6 +76,7 @@ public class SoundEventsTest {
             "terminal.online",
             "town.breaker",
             "town.lamps",
+            "radio.hal",
             "town.shutter",
             "ui.typewriter",
             "ui.hover",
@@ -207,6 +208,7 @@ public class SoundEventsTest {
      * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
      * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
      * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
+     * So is Hal keying his radio (#2203), {@code radio.*}: nobody talks to the pod in the original.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -224,7 +226,8 @@ public class SoundEventsTest {
                 || path.startsWith("continuity.")
                 || path.startsWith("find_set.")
                 || path.startsWith("light.")
-                || path.startsWith("fuse.");
+                || path.startsWith("fuse.")
+                || path.startsWith("radio.");
     }
 
     /**

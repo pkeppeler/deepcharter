@@ -413,6 +413,20 @@ def town_lamps():
     return dsp.normalize(_same(out), 0.55)
 
 
+def radio_hal():
+    """Hal keying his radio: the relay's click, a breath of band-limited hiss, and two low tones close together."""
+    rng = random.Random(117)
+    count = dsp.seconds(0.45)
+    out = [0.0] * count
+    click = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 1500, 1.2), dsp.decay(count, 0.008))
+    hiss = dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1200, 0.9), 0.02, 0.2)
+    tone = dsp.plus(dsp.sine(count, 392), dsp.sine(count, 398))
+    _place(out, 0.0, click, 1.4)
+    _place(out, 0.0, hiss, 0.22)
+    _place(out, 0.06, dsp.fade(tone[: dsp.seconds(0.2)], 0.02, 0.08), 0.16)
+    return dsp.normalize(dsp.widen(out, 5), 0.5)
+
+
 def terminal_hum():
     """A terminal waiting: a low cabinet hum with soft harmonics over a dark room tone, swelling a little and never still, with
     nothing loud above 1 kHz (#1943)."""
@@ -902,6 +916,7 @@ RECIPES = {
     "town/breaker": town_breaker,
     "town/lamps": town_lamps,
     "terminal/hum_loop": terminal_hum,
+    "radio/hal": radio_hal,
     "ui/typewriter_1": typewriter_1,
     "ui/typewriter_2": typewriter_2,
     "ui/typewriter_3": typewriter_3,

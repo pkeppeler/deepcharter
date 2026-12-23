@@ -4,6 +4,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Server-side events for changes to a charter. They fire from {@link Charters} after the change is made and saved, with the
@@ -77,6 +78,17 @@ public final class CharterEvents {
                 }
             });
 
+    /**
+     * A removed player has just been told of it: at once when online, else as they next join. For a feature to add what
+     * it knows about their loss.
+     */
+    public static final Event<RemovalTold> REMOVAL_TOLD =
+            EventFactory.createArrayBacked(RemovalTold.class, listeners -> (server, player, charter) -> {
+                for (RemovalTold listener : listeners) {
+                    listener.onRemovalTold(server, player, charter);
+                }
+            });
+
     private CharterEvents() {}
 
     @FunctionalInterface
@@ -112,6 +124,11 @@ public final class CharterEvents {
     @FunctionalInterface
     public interface Revived {
         void onRevived(MinecraftServer server, Charter charter, UUID director);
+    }
+
+    @FunctionalInterface
+    public interface RemovalTold {
+        void onRemovalTold(MinecraftServer server, ServerPlayer player, Charter charter);
     }
 
     @FunctionalInterface

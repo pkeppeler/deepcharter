@@ -365,10 +365,12 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         }
         require(!placed, "the step popup " + when + " finds a place");
         int margin = QuestMapTuning.current().toastMargin();
-        // Vanilla names a held item over the hotbar for a moment, which takes a place too while it shows.
+        // Vanilla names a held item over the hotbar for a moment, the objective line stands while a step is open and
+        // the accounts sidebar steps down from it: each takes a place too while it shows.
         Map<String, Box> taken = new LinkedHashMap<>(hud);
         HudKeepClear.rects(client, gui[0], gui[1]).stream()
-                .filter(rect -> rect.what().equals("held item name"))
+                .filter(rect -> List.of("held item name", "objective line", "charter accounts")
+                        .contains(rect.what()))
                 .forEach(rect -> taken.put(rect.what(), box(rect)));
         // The popup keeps a gap from every part, so a place that only fits by touching one is no place.
         int gap = QuestMapTuning.current().toastGap();

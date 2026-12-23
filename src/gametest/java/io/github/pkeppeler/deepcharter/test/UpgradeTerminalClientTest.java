@@ -93,13 +93,13 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             require(
                     hull.contains("BUY TIER 1  $200")
                             && hull.contains("TIER 2  $500  NEEDS TIER 1 FIRST")
-                            && hull.contains("TIER 3  $1,250  NEEDS A PROSPECTOR")
+                            && hull.contains("TIER 3  $1,125  NEEDS A PROSPECTOR")
                             && hull.stream().noneMatch(label -> label.startsWith("TIER 4")),
                     "a bare hull sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + hull);
             require(
                     button(context, screen, "BUY TIER 1  $200").active
                             && !button(context, screen, "TIER 2  $500  NEEDS TIER 1 FIRST").active
-                            && !button(context, screen, "TIER 3  $1,250  NEEDS A PROSPECTOR").active,
+                            && !button(context, screen, "TIER 3  $1,125  NEEDS A PROSPECTOR").active,
                     "tier 1 alone can be bought");
             requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
 
@@ -121,7 +121,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> fittedHull = labels(context, withHull);
             require(
                     fittedHull.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)")
-                            && fittedHull.contains("TIER 3  $1,200  NEEDS A PROSPECTOR"),
+                            && fittedHull.contains("TIER 3  $1,125  NEEDS A PROSPECTOR"),
                     "a fitted hull sells tier 2, trading tier 1 in for $50 off, got " + fittedHull);
             requireDrawn(context, withHull, "FITTED  TIER 1");
 
@@ -210,7 +210,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             require(
                     shield.contains("BUY TIER 1  $750")
                             && shield.contains("TIER 2  $1,250  NEEDS TIER 1 FIRST")
-                            && shield.contains("TIER 3  $2,500  NEEDS A PROSPECTOR"),
+                            && shield.contains("TIER 3  $2,188  NEEDS A PROSPECTOR"),
                     "the heat shield sells tier 1, shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
                     context.computeOnClient(client -> DrawnText.of(fitted).stream()

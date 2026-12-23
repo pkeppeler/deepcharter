@@ -6,7 +6,8 @@ import net.minecraft.network.chat.Component;
 
 /** The block readout's hint for a salvage heap: it opens by right-click like a chest. */
 final class WreckReadout {
-    private static final Component RIGHT_CLICK = Component.translatable("hint.deepcharter.right_click_salvage");
+    private static final Component RIGHT_CLICK =
+            Component.translatable("hint.deepcharter.right_click_salvage", Component.keybind("key.use"));
 
     private WreckReadout() {}
 

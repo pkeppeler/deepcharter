@@ -1233,6 +1233,49 @@ public class WreckTest {
         }
     }
 
+    /**
+     * Two whose respawn is one point inside the office come back apart (#2217). In a batch of its own: its players
+     * stand on the office's spot, where another test's crew would be moved off them.
+     */
+    @GameTest(environment = "deepcharter-test:wreck_shared_office")
+    public void aCrewOfTwoWithOneRespawnPointInTheOfficeWakesOnTwoSpots(GameTestHelper helper) {
+        GlobalPos office = Colony.respawnPoint(server(helper))
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        PodEntity pod = spawnOnFloor(helper);
+        SecondSeat.add(pod);
+        MockPlayer pilot = joinLoaded(helper, "wreck-share-pilot", pod.position());
+        MockPlayer rider = joinLoaded(helper, "wreck-share-rider", pod.position());
+        RespawnConfig shared = new RespawnConfig(LevelData.RespawnData.of(Level.OVERWORLD, office.pos(), 0f, 0f), true);
+        ServerPlayer[] respawned = {null, null};
+        Runnable cleanup = () -> {
+            pilot.leave();
+            rider.leave();
+            pod.discard();
+            clearFloor(helper);
+        };
+        try {
+            for (MockPlayer mock : List.of(pilot, rider)) {
+                mock.player().setGameMode(GameType.SURVIVAL);
+                if (!mock.player().startRiding(pod, true, false)) {
+                    throw failure(
+                            helper, "%s could not board the pod", mock.player().getScoreboardName());
+                }
+                mock.player().setRespawnPosition(shared, false);
+            }
+            wreck(pod);
+            respawned[0] = respawn(pilot.player());
+            respawned[1] = respawn(rider.player());
+            afterRespawnTick(helper, cleanup, () -> {
+                if (respawned[0].blockPosition().equals(respawned[1].blockPosition())) {
+                    throw failure(helper, "two crew wake in one block: %s", respawned[0].position());
+                }
+            });
+        } catch (RuntimeException e) {
+            cleanup.run();
+            throw e;
+        }
+    }
+
     @GameTest
     public void aCrewMemberWithNoBedRespawnsAtTheOfficeAndStillHasNoRespawnPoint(GameTestHelper helper) {
         MinecraftServer server = server(helper);

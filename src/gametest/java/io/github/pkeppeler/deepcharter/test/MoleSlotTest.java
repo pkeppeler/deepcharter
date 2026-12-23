@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -125,10 +126,26 @@ public class MoleSlotTest {
         });
     }
 
-    /** Only a player's first Mole has biofuel in its fuel slot (#2230). */
-    private static void expectNoSpareFuel(GameTestHelper helper, PodEntity mole, String what) {
+    /**
+     * A Mole that is not its owner's first brings no spare fuel (#2254): the owner carries as much biofuel as before
+     * it, and its fuel slot is empty.
+     */
+    private static void expectNoSpareFuel(
+            GameTestHelper helper, PodEntity mole, MockPlayer owner, int before, String what) {
+        int now = biofuel(owner);
         ItemStack slot = PodFuelSlot.container(mole).getItem(0);
-        expect(helper, slot.isEmpty(), "%s should carry no biofuel, it carries %s", what, slot);
+        expect(
+                helper,
+                now == before && slot.isEmpty(),
+                "%s should bring no biofuel: the pack held %s and holds %s, the slot %s",
+                what,
+                before,
+                now,
+                slot);
+    }
+
+    private static int biofuel(MockPlayer owner) {
+        return owner.player().getInventory().countItem(FuelRegistry.BIOFUEL);
     }
 
     /** Takes a Mole at the console, free or bought, which must work; returns it. */
@@ -150,7 +167,7 @@ public class MoleSlotTest {
     static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
         HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-        expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+        expectDone(helper, act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the confirming press");
     }
 
     static HangarData data(GameTestHelper helper) {
@@ -381,6 +398,7 @@ public class MoleSlotTest {
                             "the fitted drill dropped as an item");
                     drops.forEach(ItemEntity::discard);
                     long funds = balance(helper, owner);
+                    int carried = biofuel(owner);
                     PodEntity next = take(helper, before, owner, console, "a new Mole after the scrap");
                     expect(
                             helper,
@@ -391,7 +409,7 @@ public class MoleSlotTest {
                                                     .money(),
                             "a Mole after a scrap costs at least a restore, %s was taken",
                             funds - balance(helper, owner));
-                    expectNoSpareFuel(helper, next, "a bought Mole");
+                    expectNoSpareFuel(helper, next, owner, carried, "a bought Mole");
                     next.discard();
                     clearFloor(helper);
                     finish(helper, told);
@@ -444,7 +462,11 @@ public class MoleSlotTest {
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off the wreck");
+                    int carried = biofuel(owner);
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "writing off the wreck");
                     expect(
                             helper,
                             balance(helper, owner) == funds
@@ -472,7 +494,7 @@ public class MoleSlotTest {
                                     && next.cargo().count(OreType.IRONIUM) == 0
                                     && next.fuel() == PodTuning.DEFAULT.shell().fullFuel(),
                             "the new Mole is whole, bare and fuelled");
-                    expectNoSpareFuel(helper, next, "a write-off's Mole");
+                    expectNoSpareFuel(helper, next, owner, carried, "a write-off's Mole");
                     expect(
                             helper,
                             helper.getLevel()
@@ -1047,7 +1069,7 @@ public class MoleSlotTest {
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectRefused(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "a confirming press on a wreck whose pack turned unreadable");
                     expect(
                             helper,
@@ -1057,7 +1079,10 @@ public class MoleSlotTest {
 
                     // Readable again, it goes as before: the arming press still holds, so one more press writes it off.
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "the confirming press");
                     expect(
                             helper,
                             writtenOff(helper, owner) && mole.isRemoved(),
@@ -1224,7 +1249,10 @@ public class MoleSlotTest {
                             armedOnly(helper, owner, console, funds),
                             "the press armed for the scrapped wreck does not write off the new one");
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "the confirming press");
                     expect(
                             helper,
                             writtenOff(helper, owner) && second.isRemoved(),
@@ -1335,10 +1363,9 @@ public class MoleSlotTest {
                             helper,
                             data(helper).slotOf(owner.player().getUUID()).isEmpty(),
                             "the operator command frees the place");
-                    expectNoSpareFuel(
-                            helper,
-                            take(helper, before, owner, console, "the released pilot's next Mole"),
-                            "a Mole after an operator release");
+                    int carried = biofuel(owner);
+                    PodEntity released = take(helper, before, owner, console, "the released pilot's next Mole");
+                    expectNoSpareFuel(helper, released, owner, carried, "a Mole after an operator release");
                     clearFloor(helper);
                     finish(helper, told);
                 }));

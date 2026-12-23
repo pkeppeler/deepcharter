@@ -60,7 +60,7 @@ deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
 deepcharter.ore.scrap_lost_hold_full  @item.deepcharter.scrap_copper
 deepcharter.pod.collision  78 | 14 | 225
-deepcharter.pod.hard_landing  180
+deepcharter.pod.hard_landing  180 | Left Control
 
 # Pod
 deepcharter.fuel.launch_refused
@@ -107,7 +107,6 @@ message.deepcharter.tether.not_clipped
 message.deepcharter.tether.reeled_in
 message.deepcharter.tether.snagged
 message.deepcharter.tether.refused.*
-message.deepcharter.tether.unclipped.not_allowed
 message.deepcharter.tether.unclipped.pod_gone
 message.deepcharter.tether.unclipped.pod_lost
 message.deepcharter.tether.unclipped.snagged
@@ -151,6 +150,7 @@ message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
 message.deepcharter.repair.charge_set_sideways  3 | 3
 message.deepcharter.repair.hull_full
 message.deepcharter.repair.not_piloting
+message.deepcharter.repair.not_your_pod
 message.deepcharter.repair.scrape_done  11
 message.deepcharter.repair.scrape_left
 message.deepcharter.repair.scrape_pod_left
@@ -305,3 +305,4 @@ deepcharter.find_set.sensor_given
 deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
 notice.deepcharter.outpost.burst_ate
+deepcharter.objective_hidden  Left Control
