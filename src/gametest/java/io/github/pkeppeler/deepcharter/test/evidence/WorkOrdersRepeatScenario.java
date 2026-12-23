@@ -110,6 +110,9 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             });
 
             OreProcessorScreen second = open(context, processor);
+            // Two parked pods add a notice line, which leaves no room for a row: the heading is a button to the orders.
+            still(context, "office-awake-orders-button");
+            context.clickScreenButton("WORK ORDERS");
             ClientWait.until(
                     context,
                     ORDER_LINES + " order lines on the second screen",
