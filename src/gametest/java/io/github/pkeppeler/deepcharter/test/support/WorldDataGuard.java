@@ -1,8 +1,10 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.charter.CharterData;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.ColonyDisplays;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
@@ -58,6 +60,7 @@ public final class WorldDataGuard implements ModInitializer {
             PodLightLedger.TYPE,
             Serials.TYPE,
             TownPower.TYPE,
+            BuildingPower.TYPE,
             TransmissionData.TYPE,
             ColonyDisplays.TYPE,
             OutpostData.TYPE,
@@ -67,7 +70,8 @@ public final class WorldDataGuard implements ModInitializer {
             WreckSightings.TYPE,
             FindSetData.TYPE,
             SalvageLotsData.TYPE,
-            RampUpData.TYPE);
+            RampUpData.TYPE,
+            FuseFinds.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 
     @Override

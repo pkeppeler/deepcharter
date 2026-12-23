@@ -1,12 +1,15 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
- * The items the repair station sells. The original's debug Core Teleporter is not sold, so it is not here.
+ * The items the terminals sell to a player's pack, each at its {@link #counter}. The original's debug Core Teleporter
+ * is not sold, so it is not here.
  *
  * <p>Prices follow issue 201's scale (PR 206), not the original's $2,000 to $10,000. The tools cost a quarter of a run to one run's net
  * of the layer where they start to matter; SPEC section 11 calls the two teleport items expensive, so they cost about 2 and 4 layer 2
@@ -66,7 +69,10 @@ public enum Consumable {
     // runs ($452) and twice a tier 3 pod drill, the rock drill about 28 such runs, between tier 4 and 5 pod drills.
     // HandBreakTuning holds what each cuts and how fast.
     HAND_DRILL("hand_drill", 2_500, Kind.TOOL, Use.OWN),
-    ROCK_DRILL("rock_drill", 12_500, Kind.TOOL, Use.OWN);
+    ROCK_DRILL("rock_drill", 12_500, Kind.TOOL, Use.OWN),
+    // The tow feature's cable (PodRegistry.TOW_CABLE), sold ready made at the Company Store (#2205) as well as
+    // crafted. Priced as the tether is. The rescue tug comes with its own, so a lost pod never waits for this one.
+    TOW_CABLE("tow_cable", 90, Kind.TOOL, Use.OWN);
 
     /** What using the item does to it. */
     public enum Kind {
@@ -105,6 +111,35 @@ public enum Consumable {
         this.kind = kind;
         this.use = use;
         this.perPurchase = perPurchase;
+    }
+
+    /**
+     * The terminal that sells it: the Company Store has the explosives, the hull patches and the tow cable (#2205);
+     * the fuel pump the reserve tank, which a pilot needs to get home; the repair station, never shut, the rest.
+     */
+    public TerminalType counter() {
+        return switch (this) {
+            case DYNAMITE,
+                    PLASTIC_EXPLOSIVES,
+                    BLASTING_CHARGE,
+                    SHAPED_CHARGE,
+                    HULL_NANOBOTS,
+                    HULL_NANOBOTS_MK2,
+                    HULL_NANOBOTS_MK3,
+                    TOW_CABLE -> TerminalTypes.COMPANY_STORE;
+            case RESERVE_FUEL_TANK -> TerminalTypes.FUEL_PUMP;
+            case QUANTUM_TELEPORTER,
+                    MATTER_TRANSMITTER,
+                    THROWN_FLARE,
+                    THROWN_DECOY,
+                    THROWN_CHARGE,
+                    TETHER,
+                    BOLT_DRIVER,
+                    BOLT,
+                    AIR_CANISTER,
+                    HAND_DRILL,
+                    ROCK_DRILL -> TerminalTypes.REPAIR_STATION;
+        };
     }
 
     public Kind kind() {

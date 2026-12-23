@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairView;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
@@ -206,6 +207,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         features.put(
                 HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
+        features.put(TerminalTypes.REPAIR_STATION, new RepairView(true));
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
             orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), 99));
@@ -230,7 +232,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         for (ComponentTrack track : ComponentTrack.values()) {
             slots.add(new UpgradeView.Slot(track, 0, 0));
         }
-        return new UpgradeView(Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false);
+        return new UpgradeView(
+                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
+                false,
+                List.of(new UpgradeView.Fuse("pay_office", true)));
     }
 
     @Override
@@ -616,7 +621,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         .collect(Collectors.toCollection(ArrayList::new));
                 variants.add(new Variant("crew list, more than fit", ScreenLayoutClientTest::longCrewList));
             } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
-                variants = upgradeTrackVariants(false);
+                variants = Stream.concat(upgradeTrackVariants(false).stream(), Stream.of(fuseVariant()))
+                        .toList();
             } else if (type == TerminalTypes.ORE_PROCESSOR) {
                 // WITHDRAW ORE swaps the sheet for the list of ores, here all seven at the largest count.
                 variants = List.of(new Variant("withdraw list", (context, screen) -> {
@@ -631,7 +637,14 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 cases.add(new Case(
                         id + " online, void top parts over the cap",
                         () -> TerminalScreens.create(voided),
-                        upgradeTrackVariants(true)));
+                        Stream.concat(upgradeTrackVariants(true).stream(), Stream.of(fuseVariant()))
+                                .toList()));
+                TerminalView allShut =
+                        new TerminalView(POS, type.id(), Optional.of(fiveFusesView()), List.of(), PodChoice.NONE);
+                cases.add(new Case(
+                        id + " online, five fuses none for sale",
+                        () -> TerminalScreens.create(allShut),
+                        List.of(fuseVariant())));
             }
             if (type == TerminalTypes.FUEL_PUMP || type == TerminalTypes.ORE_PROCESSOR) {
                 TerminalView risky = riskyView(online);
@@ -947,7 +960,16 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         for (ComponentTrack track : ComponentTrack.values()) {
             slots.add(new UpgradeView.Slot(track, track.maxTier(), 0));
         }
-        return new UpgradeView(Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)), false);
+        return new UpgradeView(
+                Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, true, slots)),
+                false,
+                List.of(new UpgradeView.Fuse("pay_office", false)));
+    }
+
+    /** The fuse column at its longest (#2193's five buildings), where no fuse is for sale yet. */
+    private static UpgradeView fiveFusesView() {
+        return new UpgradeView(
+                upgradeView().pod(), false, Collections.nCopies(5, new UpgradeView.Fuse("pay_office", false)));
     }
 
     /**
@@ -974,6 +996,21 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             }));
         }
         return variants;
+    }
+
+    /** The right column as FUSES turns it (#2205), for a fuse on sale and one not yet, at 427 and at 320 wide. */
+    private static Variant fuseVariant() {
+        return new Variant("fuses", (context, screen) -> {
+            context.clickScreenButton("FUSES");
+            context.waitTicks(1); // tick-wait: the rebuilt column is laid out on the next tick
+            List<String> problems =
+                    new ArrayList<>(context.computeOnClient(client -> problemsOf("fuses", screen, List.of())));
+            context.runOnClient(client -> screen.resize(NARROW_WIDTH, HEIGHT));
+            problems.addAll(context.computeOnClient(client -> problemsOf("fuses at 320", screen, List.of())));
+            context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
+            context.clickScreenButton("PARTS");
+            return problems;
+        });
     }
 
     /** One screen for each menu type the mod registered, built with the screen constructor it registered with {@code MenuScreens}. */

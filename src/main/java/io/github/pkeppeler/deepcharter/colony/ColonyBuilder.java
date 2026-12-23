@@ -112,7 +112,12 @@ public final class ColonyBuilder {
         // themselves when they load.
         ColonyDisplays.readable(server).ifPresent(displays -> displays.beginBuild(started.center()));
         builder.build(site.get(), started);
-        site.get().finish();
+        site.get()
+                .finish(ColonyLayout.read(server)
+                        .power()
+                        .map(power ->
+                                power.buildings().keySet().stream().sorted().toList())
+                        .orElse(List.of()));
         ColonySite.Placed placed = site.get().placed().orElseThrow();
         BlockPos office = ColonyAnchor.CONTINUITY_OFFICE.in(placed.anchors());
         server.setRespawnData(
@@ -160,7 +165,7 @@ public final class ColonyBuilder {
         loadPadChunks(overworld, centre);
         BlockPos ground = centre.atY(new ColonyBuilder(overworld, centre).groundAt(centre.getX(), centre.getZ()));
         ColonySite.Placed started =
-                new ColonySite.Placed(ground, ColonyLayout.read(server).anchorsAt(ground), false, false);
+                new ColonySite.Placed(ground, ColonyLayout.read(server).anchorsAt(ground), false, false, List.of());
         site.begin(started);
         ColonyEvents.BEGUN.invoker().onBegun(server, started);
         return started;
