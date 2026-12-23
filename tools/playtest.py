@@ -745,7 +745,6 @@ def operators(server_dir: Path) -> frozenset[str]:
 
 LOG_LINE = re.compile(r"^\[[^\]]*\] \[[^\]/]*/(?P<level>[A-Z]+)\](?: \[[^\]]*\])?: (?P<msg>.*)$")
 CHAT = re.compile(r"^(?:\[Not Secure\] )?<([A-Za-z0-9_]{3,16})> (.*)$")
-ADDRESSED = re.compile(r"^@?claude[,:\s]\s*(.*)$", re.IGNORECASE | re.DOTALL)
 UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 HEX = re.compile(r"\b0x[0-9a-fA-F]+\b")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -769,30 +768,31 @@ class ChatGate:
         self.operators = operators
         self.clock = clock
         self.recent: dict[str, collections.deque[float]] = {}
-        self.slowed: set[str] = set()
+        self.dropping: set[str] = set()
 
     def admit(self, player: str) -> str:
-        """"ok", "slow" (dropped, and the first drop of a burst, so the player is told once) or "drop"."""
+        """"ok", "first-drop" (the first message dropped of a burst, so the watch says so once) or "drop"."""
         now = self.clock()
         times = self.recent.setdefault(player, collections.deque())
         while times and now - times[0] >= CHAT_WINDOW:
             times.popleft()
         if len(times) >= CHAT_LIMIT:
-            if player in self.slowed:
+            if player in self.dropping:
                 return "drop"
-            self.slowed.add(player)
-            return "slow"
-        self.slowed.discard(player)
+            self.dropping.add(player)
+            return "first-drop"
+        self.dropping.discard(player)
         times.append(now)
         for name in [name for name, stamps in self.recent.items() if now - stamps[-1] >= CHAT_WINDOW]:
             del self.recent[name]
-            self.slowed.discard(name)
+            self.dropping.discard(name)
         return "ok"
 
 
 def classify(line: str, seen: set[str], gate: ChatGate) -> list[str]:
     """The watch events a log line produces. `seen` holds the WARN/ERROR signatures already reported this run.
-    Chat addressed to Claude becomes `CHAT <player> op|- <text>`: the watch itself marks an operator, never the text."""
+    Every chat line becomes `CHAT <player> op|- <text>`: the watch itself marks an operator, never the text. Past the
+    rate limit the lines are dropped, and the first drop of a burst becomes `DROPPED <player> ...`."""
     parsed = parse_log_line(line)
     if parsed is None:
         return []
@@ -801,14 +801,15 @@ def classify(line: str, seen: set[str], gate: ChatGate) -> list[str]:
         return [f"REFUSED {_clean(msg.partition(':')[2])}"]
     if level == "INFO":
         chat = CHAT.match(msg)
-        addressed = ADDRESSED.match(chat.group(2)) if chat else None
-        text = _clean(addressed.group(1)) if addressed else ""
+        text = _clean(chat.group(2)) if chat else ""
         if not chat or not text:
             return []
         player = chat.group(1)
         verdict = gate.admit(player)
         if verdict != "ok":
-            return [f"SLOW {player}"] if verdict == "slow" else []
+            if verdict == "drop":
+                return []
+            return [f"DROPPED {player} chat past {CHAT_LIMIT} a minute"]
         return [f"CHAT {player} {'op' if player.lower() in gate.operators else '-'} {text}"]
     if level in ("WARN", "ERROR", "FATAL"):
         label = "WARN" if level == "WARN" else "ERROR"
@@ -830,14 +831,7 @@ def watch(env: Env, server_dir: Path, emit: Callable[[str], None]) -> None:
         gate.operators = operators(server_dir)  # re-read each pass: an edit to the file or to online-mode applies at once
         for line in tail.poll():
             for event in classify(line, seen, gate):
-                if event.startswith("SLOW "):
-                    if alive:
-                        try:
-                            say_claude(env, f"{event.removeprefix('SLOW ')}, slow down: too many messages a minute.")
-                        except Fail as failure:  # the note is a courtesy: a dead session must not end the watch before STOPPED
-                            emit(f"WARN playtest: could not send the slow-down note: {failure.message}")
-                else:
-                    emit(event)
+                emit(event)
         if not alive:
             emit("STOPPED")
             return
