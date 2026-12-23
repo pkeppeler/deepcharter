@@ -316,8 +316,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 if (carried < bill(ridden) && !veinEmpty(road)) {
                     // Once there is ore aboard, the two figures: the dig has counted, and is not yet enough.
                     Component words = carried > 0
-                            ? key(
-                                    "road.dig_more",
+                            ? Component.translatable(
+                                    "deepcharter.objective.road.dig_more",
                                     Money.format(carried),
                                     Money.format(bill(ridden)),
                                     bound("key.sprint"))
