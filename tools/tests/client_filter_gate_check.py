@@ -62,7 +62,7 @@ def real_weights() -> dict[str, int]:
     return gate_batch.checked_in_weights("client-test-weights.txt")
 
 
-WEIGHTS = {"AlphaClientTest": 100}
+WEIGHTS = {"AlphaClientTest": 200}
 SHARD_COUNTS = (1, 2, 3, 4)
 SHARDS = {
     **{f"shard {i}/{n}": Case(FILES, None, client_shard=f"{i}/{n}") for n in SHARD_COUNTS for i in range(1, n + 1)},
