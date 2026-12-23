@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:stalk_door",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "deepcharter:stalk_door"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "deepcharter:blocks/stalk_door"
+}

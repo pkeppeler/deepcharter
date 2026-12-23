@@ -99,6 +99,10 @@ case "$method $path" in
   "GET "*/check-runs*)
     fails_first RUNS
     echo "${STUB_RUNS-$DEFAULT_RUNS}" ;;
+  "GET "*/issues/*/labels*)
+    # The closing issue's labels (#2258), as the gate's --jq prints them: one name a line.
+    [[ ${STUB_ISSUE_LABELS_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    printf '%s' "${STUB_ISSUE_LABELS-}" ;;
   "GET "*/issues/*/comments*)
     fails_first COMMENTS
     if [[ -n ${STUB_FIXTURE_COMMENTS-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMMENTS" "$jq"; exit; fi
@@ -119,10 +123,12 @@ case "$method $path" in
   "GET "*/compare/*)
     # The gate-sweep or cost-pair sha against the head (#1639, ADR 0124): STUB_COMPARE is GitHub's status,
     # STUB_COMPARE_FILES the files changed between them (space-separated, after the status), STUB_COMPARE_FAIL an
-    # unreadable compare.
+    # unreadable compare. STUB_FIXTURE_COMPARE is a whole answer, read by the gate's own --jq.
     [[ ${STUB_COMPARE_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-    echo "${STUB_COMPARE-ahead}"
-    [[ -z ${STUB_COMPARE_FILES:-} ]] || printf '%s\n' $STUB_COMPARE_FILES ;;
+    if [[ -n ${STUB_FIXTURE_COMPARE-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMPARE" "$jq"; exit; fi
+    # shellcheck disable=SC2086 # the list is split on purpose
+    gh_fixture_jq <(command jq -n --arg status "${STUB_COMPARE-ahead}" \
+      '{status: $status, files: [$ARGS.positional[] | {filename: .}]}' --args ${STUB_COMPARE_FILES-}) "$jq" ;;
   "GET "*/pulls/*)
     [[ ${STUB_VIEW_FAIL-0} == 1 ]] && exit 1
     if [[ -n ${STUB_FIXTURE_PR-} ]]; then gh_fixture_jq "$STUB_FIXTURE_PR" "$jq"; exit; fi
@@ -1417,9 +1423,56 @@ for who in mark merge preflight; do
   cp_refused "$who: a PR that renames a worldgen file away is a worldgen PR"
   cp_run "$who" "$cp_first" "" "STUB_FILES=$(files added:src/main/resources/data/deepcharter/worldgen/placed_feature/x.json)"
   cp_refused "$who: an added worldgen file is a worldgen change"
+  # The colony's pieces, which no chunk places, owe nothing (#2248); every other structure file still does.
+  piece=src/main/resources/data/deepcharter/structure/colony/gate.nbt
+  other=src/main/resources/data/deepcharter/structure/halls/gate.nbt
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$piece")"
+  cp_allowed "$who: a PR whose only listed file is a colony piece needs no line"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$other")"
+  cp_refused "$who: another structure file still owes a line" "changes worldgen ($other)"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "modified:$piece" "modified:$other")"
+  cp_refused "$who: a PR with a colony piece and another structure file owes a line" "changes worldgen ($other)"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "renamed:$piece:$other")"
+  cp_refused "$who: a structure file moved out of the colony's folder owes a line"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files "renamed:$other:$piece")"
+  cp_refused "$who: a structure file moved into the colony's folder owes a line"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="$piece"
+  cp_allowed "$who: a later colony piece change keeps the measurement"
+  printf '{"status":"ahead","files":[{"filename":"%s","previous_filename":"%s"}]}' "$piece" "$other" >"$work/compare.json"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_FIXTURE_COMPARE="$work/compare.json"
+  cp_refused "$who: a later move of a structure file into the colony's folder voids the measurement" "the worldgen path $other changed after it"
+  for n in 299 300; do
+    cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="$(seq -s ' ' "$n")"
+    if [[ $n == 299 ]]; then
+      cp_allowed "$who: $n files after the measurement are all read"
+    else
+      cp_refused "$who: a full compare list of $n files is refused" "too many files since it to verify"
+    fi
+  done
 done
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"
+# The user's sign-off (#2258): a PR whose closing issue carries needs-signoff is refused. The labels are the ISSUE's
+# (#12, from the branch), not the PR's. gs_run serves: it runs mark, the merge or the preflight.
+so_refused() { # <name> <message part>
+  if [[ $rc -eq 1 && $out == *"$2"* ]] && ! grep -qE '^gh api -X (PUT|POST)' "$LOG"; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi
+}
+for who in mark merge preflight; do
+  gs_run "$who" 7 "" "STUB_ISSUE_LABELS=playtest-feedback
+needs-signoff"
+  so_refused "$who: a PR that closes a needs-signoff issue is refused" "closes #12, which is labelled 'needs-signoff'"
+  printed "$who: says what to do about a needs-signoff issue" "swap the label for 'signed-off'"
+  gs_run "$who" 7 "" "STUB_ISSUE_LABELS=playtest-feedback
+signed-off"
+  exited "$who: a PR that closes a signed-off issue passes" 0
+  count "$who: reads the labels of the closing issue" "^gh api repos/pkeppeler/deepcharter/issues/12/labels?per_page=100 " 1
+  gs_run "$who" 7 "" STUB_ISSUE_LABELS_FAIL=1
+  so_refused "$who: issue labels that cannot be read are refused" "could not read the labels of issue #12"
+done
+gs_run mark 7 "" "STUB_LABELS=signed-off" "STUB_ISSUE_LABELS=needs-signoff"
+so_refused "mark: a signed-off label on the PR does not stand for the issue's" "labelled 'needs-signoff'"
+run_check STUB_ISSUE_LABELS=needs-signoff
+exited "check refuses a needs-signoff issue" 1
 # merge-pr.sh calls the lib's steps one at a time, interleaved with its other checks, and mark calls them through
 # check_pr_body_and_labels: the two lists must hold the same steps.
 lib=$tools/lib/pr-body-checks.sh

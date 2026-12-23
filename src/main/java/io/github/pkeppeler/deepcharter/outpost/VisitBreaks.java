@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.outpost;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
 import io.github.pkeppeler.deepcharter.wreck.SalvageHeaps;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,13 +17,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * What a Sleeper's visit breaks (ADR 0072, 0079, 0135): a few blocks of the outpost's zone that the depth does not
  * rate, that a creature can reach, and that are not in {@code deepcharter:never_settled} ({@link OutpostShell} finds
  * them). A storage block spills what it holds, and its own item, into a salvage heap ({@link SalvageHeaps}); any other
- * block is removed and drops nothing, so a visit never litters the hall with items.
+ * block is removed and drops nothing, so a visit never litters the hall with items. A door is one block of two cells
+ * ({@link #cellsOf}).
  */
 public final class VisitBreaks {
     /** What a run of visits broke: what was lost by block, the heaps made, and the box round every cell changed. */
@@ -47,9 +51,11 @@ public final class VisitBreaks {
                     break;
                 }
                 BlockPos pos = candidates.get(random.nextInt(candidates.size()));
+                List<BlockPos> cells = cellsOf(level, pos);
                 heaps += breakOne(level, pos, lost);
-                shell.opened(pos);
-                BoundingBox cell = BoundingBox.fromCorners(pos.offset(-1, -1, -1), pos.offset(1, 1, 1));
+                cells.forEach(shell::opened);
+                BoundingBox cell =
+                        BoundingBox.encapsulatingPositions(cells).orElseThrow().inflatedBy(1);
                 changed = changed == null
                         ? cell
                         : BoundingBox.encapsulatingBoxes(List.of(changed, cell)).orElseThrow();
@@ -58,10 +64,24 @@ public final class VisitBreaks {
         return new Broken(lost, heaps, Optional.ofNullable(changed));
     }
 
+    /** The cells of the block at {@code pos}: its own, and the other half's for a door or any block of two halves. */
+    static List<BlockPos> cellsOf(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            return List.of(pos);
+        }
+        DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
+        BlockPos other = pos.relative(half.getDirectionToOther());
+        BlockState there = level.getBlockState(other);
+        boolean whole = there.is(state.getBlock())
+                && there.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == half.getOtherHalf();
+        return whole ? List.of(pos, other) : List.of(pos);
+    }
+
     /**
      * Breaks the block at {@code pos} as a creature does: a storage block spills what it holds, and its own item, into
-     * a heap; any other block becomes air, drops nothing and is counted in {@code lost}. Returns how many heaps it
-     * made.
+     * a heap; any other block becomes air in all its cells ({@link #cellsOf}), drops nothing and is counted once in
+     * {@code lost}. Returns how many heaps it made.
      */
     static int breakOne(ServerLevel level, BlockPos pos, Map<Identifier, Integer> lost) {
         BlockState state = level.getBlockState(pos);
@@ -69,7 +89,19 @@ public final class VisitBreaks {
             return SalvageHeaps.spill(level, pos, List.of(new ItemStack(state.getBlock())));
         }
         lost.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), 1, Integer::sum);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        List<BlockPos> others = new ArrayList<>(cellsOf(level, pos));
+        others.remove(pos);
+        // The other half goes silently first: half a door that hears its other half go drops the door.
+        for (BlockPos cell : others) {
+            level.setBlock(cell, air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        }
+        // Removed as vanilla removes it, so a button or a lever lets go of what it powers.
+        level.setBlock(pos, air, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        for (BlockPos cell : others) {
+            level.updateNeighborsAt(cell, state.getBlock());
+            air.updateNeighbourShapes(level, cell, Block.UPDATE_CLIENTS);
+        }
         return 0;
     }
 }
