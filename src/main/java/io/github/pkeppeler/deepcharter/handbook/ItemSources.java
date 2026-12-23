@@ -42,8 +42,8 @@ import org.jspecify.annotations.Nullable;
  * the line with it, and {@code ItemSourcesTest} rolls every table named and fails on a place that does not yield the
  * item.
  *
- * <p>An item's places are in the order a player reaches them as far as that is known: the surface's salvage crate, which
- * needs no pod, first, then the rest by table id (#2261).
+ * <p>An item's places are in the order a player reaches them, as far as that is known: the surface's salvage crate,
+ * which needs no pod, first, then the rest by table id (#2261).
  *
  * <p>A <em>place</em> is a loot table of ours that the player meets: a block of ours that breaks into it (the block's
  * name), a creature of ours that drops it (the creature's name), or a table of ours that nothing else names, such as
@@ -65,9 +65,9 @@ public final class ItemSources {
     private ItemSources() {}
 
     /**
-     * Every obtainable item each place yields, each with its places, the salvage crate first and then in table order. Call on the server thread: it reads
-     * the server's resources, the block and creature registries' loot tables and the item tags {@link ObtainableItems}
-     * checks, which {@code /reload} rebinds there.
+     * Every obtainable item each place yields, each with its places, the salvage crate first and then in table order.
+     * Call on the server thread: it reads the server's resources, the block and creature registries' loot tables and the
+     * item tags {@link ObtainableItems} checks, which {@code /reload} rebinds there.
      */
     public static Map<Item, List<Place>> of(MinecraftServer server) {
         return of(read(server.getResourceManager()));
