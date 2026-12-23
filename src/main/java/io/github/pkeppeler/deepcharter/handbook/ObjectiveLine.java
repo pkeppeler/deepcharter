@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -396,7 +397,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return tug.isPresent() ? hook(tug.get()) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
         }
 
-        /** On foot with a tug out: hook it up where both it and the wreck are at hand, else get back into it. */
+        /**
+         * On foot with a tug out: hook it up where both it and the wreck are at hand, taking the cable from its hold
+         * first if need be; else get back into it.
+         */
         private ObjectiveLine hook(HangarData.Tug tug) {
             Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
             Optional<GlobalPos> wreck = molePosition();
@@ -405,11 +409,17 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     && player.distanceTo(mole.get()) <= PodTowing.reach()
                     && rig.filter(pod -> PodTowing.refusal(pod, mole.get()).isEmpty())
                             .isPresent();
-            return atHand
+            Optional<GlobalPos> tugAt = rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
+            if (!atHand) {
+                return at(key("wreck.board", use()), tugAt);
+            }
+            return hasCable()
                     ? at(key("wreck.hook_tug", use()), wreck)
-                    : at(
-                            key("wreck.board", use()),
-                            rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition())));
+                    : at(key("wreck.take_from_hold", bound("key.sneak"), use()), tugAt);
+        }
+
+        private boolean hasCable() {
+            return player.getInventory().contains(stack -> stack.is(PodRegistry.TOW_CABLE));
         }
 
         private Optional<HangarData.Tug> tugOut() {
@@ -436,7 +446,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             boolean atHand = mole.filter(wreck -> wreck.level() == player.level()
                             && riding.orElseThrow().distanceTo(wreck) <= PodTowing.reach())
                     .isPresent();
-            return atHand ? plain(key("wreck.take_cable")) : at(key("wreck.fly"), molePosition());
+            if (!atHand) {
+                return at(key("wreck.fly"), molePosition());
+            }
+            return plain(
+                    hasCable()
+                            ? key("wreck.get_out", bound("key.sneak"))
+                            : key("wreck.take_cable", bound("key.inventory")));
         }
 
         private Optional<ObjectiveLine> openStep() {

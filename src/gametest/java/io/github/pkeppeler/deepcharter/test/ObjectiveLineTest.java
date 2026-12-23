@@ -486,9 +486,16 @@ public class ObjectiveLineTest {
                     tug.blockPosition(),
                     "the way to the tug");
             tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
-            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand");
-            // One block past what a cable takes: the same reach the hook itself is refused by.
-            tug.setPos(Vec3.atBottomCenterOf(wreck).add(PodTowing.reach() + 1, 0, 0));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.take_from_hold", "both at hand, no cable taken");
+            scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.get_out", "in the seat by the wreck with the cable");
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            // Near, and past what a cable takes: the reach the hook itself is refused by.
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(11)));
             scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
             scene.player().startRiding(tug);
             scene.player().setPos(tug.position());
@@ -541,6 +548,17 @@ public class ObjectiveLineTest {
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
             PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick");
+            HandbookChapters.all(scene.server()).stream()
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .map(HandbookChapter.Entry::id)
+                    .filter(id -> !id.equals(step("company_property/restore_prospector"))
+                            && !id.equals(step("company_property/reach_workings_floor")))
+                    .forEach(id -> HandbookProgressData.get(scene.server())
+                            .complete(scene.charter().id(), id));
+            scene.sink(40);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.reach_workings_floor", "the restore waits");
+            scene.sink(0);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.restore_prospector", "up again");
         });
     }
 
