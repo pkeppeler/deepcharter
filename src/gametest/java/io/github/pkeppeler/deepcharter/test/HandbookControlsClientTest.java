@@ -202,7 +202,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     private static void theFlyingSheetNamesTheSprintBoost(List<HandbookPage> pages) {
         String sheet = sheetText(pages, "flying");
         require(
-                sheet.contains("[Left Control] drills down; with [W] it sprints"),
+                sheet.contains("[Left Control] with [W] sprints"),
                 "the flying sheet should name sprint with W: " + sheet);
     }
 

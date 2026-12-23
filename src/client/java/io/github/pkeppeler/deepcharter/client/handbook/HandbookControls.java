@@ -80,7 +80,8 @@ public final class HandbookControls {
                                             options -> options.keyLeft,
                                             options -> options.keyRight,
                                             options -> options.keyJump)),
-                            new Row("dig", List.of(options -> options.keySprint, options -> options.keyUp)),
+                            new Row("dig", List.of(options -> options.keySprint)),
+                            new Row("sprint", List.of(options -> options.keySprint, options -> options.keyUp)),
                             new Row("view", List.of(options -> options.keyTogglePerspective)),
                             new Row(
                                     "crew",
@@ -130,7 +131,7 @@ public final class HandbookControls {
             new Sheet(
                     "scanner",
                     step("seeing_below/install_scanner"),
-                    List.of(new Row("view", List.of(options -> ScannerViewKeys.OPEN)))),
+                    List.of(new Row("view", List.of(options -> ScannerViewKeys.OPEN)), new Row("move"))),
             new Sheet(
                     "tow",
                     step("met/recovery"),
