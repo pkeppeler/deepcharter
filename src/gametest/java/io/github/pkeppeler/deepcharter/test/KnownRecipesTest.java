@@ -64,7 +64,6 @@ public class KnownRecipesTest {
     private static final Identifier BUCKET = Identifier.withDefaultNamespace("bucket");
     private static final Identifier CHEST = Identifier.withDefaultNamespace("chest");
     private static final Identifier STONE_PICKAXE = Identifier.withDefaultNamespace("stone_pickaxe");
-    private static final Identifier CRAFTING_TABLE = Identifier.withDefaultNamespace("crafting_table");
     private static final Identifier TOW_CABLE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable");
     private static final Identifier TOW_STEP =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/company_property/tow_prospector");
@@ -231,8 +230,8 @@ public class KnownRecipesTest {
         ServerPlayer player = MockPlayers.join(helper, "Planker").player();
         player.getInventory().add(new ItemStack(Items.OAK_PLANKS));
 
-        // The crafting table takes the planks tag; oak planks are not the result of it.
-        helper.succeedWhen(() -> expectKnows(helper, server, player, CRAFTING_TABLE, true));
+        // The chest takes the planks tag; oak planks are not the result of it.
+        helper.succeedWhen(() -> expectKnows(helper, server, player, CHEST, true));
     }
 
     @GameTest(maxTicks = 100)

@@ -48,16 +48,18 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
  */
 public final class KnownRecipes {
     /**
-     * The recipes of the way to tow a pod home, and of each ingredient a recipe makes: the tow cable, its lead, the
-     * string from salvage cloth and the iron from scrap. A wreck can come long before the towing step, so these wait
-     * for no quest and no item (#2261). Added as the set is read and never saved, so a charter from an older save knows
-     * them too.
+     * The recipes of the way to tow a pod home, from empty hands: the tow cable, its lead, the string from salvage
+     * cloth, the iron from scrap, and the crafting table and furnace they are made at. A wreck can come long before the
+     * towing step, so these wait for no quest and no item (#2261). Added as the set is read and never saved, so a
+     * charter from an older save knows them too.
      */
     private static final Set<Identifier> RESCUE_GEAR = Set.of(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable"),
             Identifier.withDefaultNamespace("lead"),
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "string_from_cloth"),
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"));
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"),
+            Identifier.withDefaultNamespace("crafting_table"),
+            Identifier.withDefaultNamespace("furnace"));
 
     private KnownRecipes() {}
 

@@ -16,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 
 /**
@@ -42,8 +43,11 @@ public final class PartsCatalogue {
                 known.add(item);
                 making.computeIfAbsent(item, ignored -> new ArrayList<>()).add(recipe);
             }
+            // A tag cell takes rocks from every depth, which is no reason to list the deep ones.
+            for (List<ItemStack> cell : recipe.cells()) {
+                RecipeUnlocks.nearest(cell).forEach(stack -> known.add(stack.getItem()));
+            }
             for (Item item : recipe.ingredientItems()) {
-                known.add(item);
                 using.computeIfAbsent(item, ignored -> new ArrayList<>()).add(recipe);
             }
         }

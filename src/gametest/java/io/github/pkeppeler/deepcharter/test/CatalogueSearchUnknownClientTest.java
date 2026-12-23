@@ -6,6 +6,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
@@ -14,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -32,6 +35,8 @@ import net.minecraft.world.item.Items;
  */
 public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
     private static final Item MOTOR = TerminalParts.PUMP_MOTOR;
+    private static final Item SCRAP_IRON =
+            BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "scrap_iron"));
     private static final Item FUNGAL_FELT =
             BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "fungal_felt"));
 
@@ -83,6 +88,32 @@ public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
                     CatalogueScene.consoleShows(context, panel, Items.IRON_INGOT),
                     "the console shows the iron ingot to carry");
 
+            search(context, panel, "rope");
+            require(shown(context, panel).contains(PodRegistry.TOW_CABLE), "\"rope\" finds the tow cable");
+            search(context, panel, "leash");
+            require(shown(context, panel).contains(Items.LEAD), "\"leash\" finds the lead");
+
+            search(context, panel, "pump motor");
+            CatalogueScene.hover(context, CatalogueScene.gridCell(CatalogueScene.layout(context, panel), 0));
+            context.waitTicks(2);
+            requireHovered(context, "RECIPE NOT LEARNED YET");
+
+            context.runOnClient(client -> panel.state().toggleCraftableOnly());
+            context.waitTicks(2);
+            require(
+                    !shown(context, panel).contains(MOTOR),
+                    "craftable-now lists nothing greyed: " + shown(context, panel));
+            context.runOnClient(client -> panel.state().toggleCraftableOnly());
+
+            aMadeUpRecipeTaughtOnlyFromBelowIsNotNamed(context, panel);
+
+            search(context, panel, "scrap iron");
+            lookUp(context, panel, SCRAP_IRON);
+            String from = context.computeOnClient(client -> CatalogueScene.fromLine(
+                    ((RecipeUnlocks.Unlock.NotCrafted) RecipeUnlocks.of(SCRAP_IRON, panel.catalogue())).places()));
+            require(from.startsWith("FROM SALVAGE CRATE"), "scrap iron's line starts at the crate, is " + from);
+            requireDrawn(context, panel, from);
+
             search(context, panel, "fungal felt");
             require(
                     !shown(context, panel).contains(FUNGAL_FELT),
@@ -94,6 +125,35 @@ public class CatalogueSearchUnknownClientTest implements FabricClientGameTest {
             search(context, panel, "");
             require(!shown(context, panel).contains(MOTOR), "with no search the list is what the charter knows");
         }
+    }
+
+    /** A recipe that only an item from below layer 1 teaches stays out of the search, whatever makes it. */
+    private static void aMadeUpRecipeTaughtOnlyFromBelowIsNotNamed(
+            ClientGameTestContext context, CataloguePanel panel) {
+        RecipeUnlocksPayload shipped = context.computeOnClient(client -> RecipeUnlocks.sent());
+        try {
+            context.runOnClient(client -> RecipeUnlocks.set(new RecipeUnlocksPayload(
+                    Map.of(Items.DIAMOND_SWORD, List.of(Items.COBBLESTONE), Items.GOLDEN_SWORD, List.of(Items.STICK)),
+                    Map.of())));
+            search(context, panel, "sword");
+            require(
+                    shown(context, panel).contains(Items.GOLDEN_SWORD)
+                            && !shown(context, panel).contains(Items.DIAMOND_SWORD),
+                    "only the sword something near teaches is named: " + shown(context, panel));
+        } finally {
+            context.runOnClient(client -> RecipeUnlocks.set(shipped));
+        }
+    }
+
+    private static void requireHovered(ClientGameTestContext context, String words) {
+        Screen screen = Objects.requireNonNull(context.computeOnClient(client -> client.gui.screen()));
+        String drawn = context.computeOnClient(client -> String.join(
+                        " ",
+                        DrawnText.atCursor(screen).stream()
+                                .map(DrawnText.Drawn::text)
+                                .toList()))
+                .toUpperCase(Locale.ROOT);
+        require(drawn.contains(words), "the greyed cell's strip says '" + words + "', drew " + drawn);
     }
 
     private static List<Item> shown(ClientGameTestContext context, CataloguePanel panel) {

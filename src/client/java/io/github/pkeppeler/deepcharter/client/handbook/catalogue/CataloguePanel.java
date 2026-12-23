@@ -932,13 +932,13 @@ public final class CataloguePanel {
                 drawCard(graphics, now, hit);
             }
             if (hit != null) {
-                RecipeConsole.nameStrip(
-                        graphics,
-                        font,
-                        now.catalogueGlass().contains(hit.cell().x(), hit.cell().y())
-                                ? now.catalogueGlass()
-                                : now.recipeGlass(),
-                        hit);
+                if (!now.catalogueGlass().contains(hit.cell().x(), hit.cell().y())) {
+                    RecipeConsole.nameStrip(graphics, font, now.recipeGlass(), hit);
+                } else if (greyed(hit.item())) {
+                    RecipeConsole.unknownStrip(graphics, font, now.catalogueGlass(), hit);
+                } else {
+                    RecipeConsole.nameStrip(graphics, font, now.catalogueGlass(), hit);
+                }
             }
             if (showsRecipePanel()) {
                 drawFillStatus(graphics, now, look);

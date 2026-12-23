@@ -99,6 +99,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.RandomizableContainer;
@@ -407,7 +408,7 @@ public class ObtainableItemsTest {
             auditNeeded(helper, server, derived);
             List<String> idle = stationFindings(derivation.idleStations());
             expect(helper, idle.isEmpty(), "%s", idle);
-            auditUnnamed(helper, server, found);
+            auditDepthTags(helper, server, found);
             auditLayers(
                     helper,
                     found,
@@ -450,11 +451,11 @@ public class ObtainableItemsTest {
     private static final Map<String, String> DEEP_COSTS = Map.of();
 
     /**
-     * The catalogue does not bring up what is below layer 1 (#2261): every item the world first yields there, that a
-     * recipe makes or takes (so the catalogue could name it), is in
-     * {@link ObtainableItems#CATALOGUE_UNNAMED}, and nothing else is.
+     * The catalogue's two depth tags match the world (#2261): every item a recipe makes or takes (so the catalogue
+     * could name it) that the world first yields in layer 1 is in {@link ObtainableItems#CATALOGUE_LAYER_1}, one first
+     * yielded below it is in {@link ObtainableItems#CATALOGUE_UNNAMED}, and nothing else is in either.
      */
-    private static void auditUnnamed(GameTestHelper helper, MinecraftServer server, Map<Item, Found> found) {
+    private static void auditDepthTags(GameTestHelper helper, MinecraftServer server, Map<Item, Found> found) {
         Set<Item> nameable =
                 new HashSet<>(RecipeUnlocksPayload.of(server).unlockers().keySet());
         ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
@@ -463,20 +464,23 @@ public class ObtainableItemsTest {
                 .forEach(holder -> holder.value().placementInfo().ingredients().stream()
                         .flatMap(ingredient -> ingredient.display().resolveForStacks(context).stream())
                         .forEach(stack -> nameable.add(stack.getItem())));
-        Set<String> wrong = new TreeSet<>();
-        BuiltInRegistries.ITEM.stream().forEach(item -> {
-            boolean deep = nameable.contains(item)
-                    && found.containsKey(item)
-                    && found.get(item).layer() > 1;
-            if (deep != new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED)) {
-                wrong.add((deep ? "add " : "remove ") + id(item));
-            }
-        });
+        List<String> wrong = new ArrayList<>();
+        for (TagKey<Item> tag : List.of(ObtainableItems.CATALOGUE_LAYER_1, ObtainableItems.CATALOGUE_UNNAMED)) {
+            boolean layerOne = tag.equals(ObtainableItems.CATALOGUE_LAYER_1);
+            BuiltInRegistries.ITEM.stream().forEach(item -> {
+                Found where = nameable.contains(item) ? found.get(item) : null;
+                boolean belongs = where != null && (layerOne ? where.layer() == 1 : where.layer() > 1);
+                if (belongs != new ItemStack(item).is(tag)) {
+                    wrong.add((belongs ? "add " : "remove ") + id(item) + " in "
+                            + tag.location().getPath());
+                }
+            });
+        }
         expect(
                 helper,
                 wrong.isEmpty(),
-                "%s does not match what the world yields below layer 1: %s",
-                ObtainableItems.CATALOGUE_UNNAMED.location(),
+                "the parts catalogue sorts what it names by depth, from data/deepcharter/tags/item/<tag>.json, which"
+                        + " does not match what the world yields; edit the files: %s",
                 wrong);
     }
 

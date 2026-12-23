@@ -93,21 +93,30 @@ public final class RecipeUnlocks {
         return sent.unlockers().keySet().stream().filter(RecipeUnlocks::nameable);
     }
 
+    /**
+     * The choices of a tag cell the catalogue lists and cycles (#2261): the ones that are not
+     * {@link ObtainableItems#CATALOGUE_UNNAMED}, or all of them when the cell takes nothing else.
+     */
+    static List<ItemStack> nearest(List<ItemStack> choices) {
+        List<ItemStack> near =
+                choices.stream().filter(stack -> !unnamed(stack.getItem())).toList();
+        return near.isEmpty() ? choices : near;
+    }
+
+    /** Whether {@code item} is {@link ObtainableItems#CATALOGUE_UNNAMED}. */
     private static boolean unnamed(Item item) {
         return new ItemStack(item).is(ObtainableItems.CATALOGUE_UNNAMED);
     }
 
     /**
-     * 0 for an item whose own recipe is known, 1 for one no recipe makes, 2 for another, and 3 for one that is
-     * {@link ObtainableItems#CATALOGUE_UNNAMED}.
+     * 0 for an item whose own recipe is known; then by how deep it is ({@link ObtainableItems#catalogueDepth}), one no
+     * recipe makes before another.
      */
     private static int rank(Item item, PartsCatalogue catalogue) {
         if (!catalogue.recipesFor(item).isEmpty()) {
             return 0;
         }
-        if (unnamed(item)) {
-            return 3;
-        }
-        return sent.unlockers().containsKey(item) ? 2 : 1;
+        int made = sent.unlockers().containsKey(item) ? 1 : 0;
+        return 1 + 2 * ObtainableItems.catalogueDepth(new ItemStack(item)) + made;
     }
 }

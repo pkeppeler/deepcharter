@@ -107,9 +107,9 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
     }
 
     /**
-     * Built from {@code index}: each made item's ingredients, less itself and what the world does not yield, those in
-     * {@link ObtainableItems#CATALOGUE_UNNAMED} last, then those no recipe makes first (they end a chain), then by id,
-     * cut to {@link #MAX_UNLOCKERS}; and the first places of each
+     * Built from {@code index}: each made item's ingredients, less itself and what the world does not yield, the
+     * shallowest first ({@link ObtainableItems#catalogueDepth}), then those no recipe makes (they end a chain), then by
+     * id, cut to {@link #MAX_UNLOCKERS}; and the first places of each
      * item in {@code places} that no recipe makes, cut to {@link #MAX_PLACES}, for the first
      * {@link #MAX_SOURCED_ITEMS} such items by id.
      */
@@ -121,8 +121,8 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, Li
                     made,
                     entry.getValue().stream()
                             .filter(each -> each != made && ObtainableItems.isObtainable(new ItemStack(each)))
-                            .sorted(Comparator.<Item, Boolean>comparing(
-                                            each -> new ItemStack(each).is(ObtainableItems.CATALOGUE_UNNAMED))
+                            .sorted(Comparator.<Item>comparingInt(
+                                            each -> ObtainableItems.catalogueDepth(new ItemStack(each)))
                                     .thenComparingInt(
                                             each -> index.producing(each).isEmpty() ? 0 : 1)
                                     .thenComparing(each ->
