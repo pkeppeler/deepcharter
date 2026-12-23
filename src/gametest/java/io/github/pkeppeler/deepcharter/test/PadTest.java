@@ -898,7 +898,7 @@ public class PadTest {
                     server,
                     ColonySite.TYPE,
                     new ColonySite(),
-                    () -> expect(helper, home(stage), "no_town", "no colony"));
+                    () -> expect(helper, home(stage), "dark", "no colony, so no Hoist House"));
 
             ServerLevel town = server.overworld();
             BlockPos apron = apron(helper, server);
