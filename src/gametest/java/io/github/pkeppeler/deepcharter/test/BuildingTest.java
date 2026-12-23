@@ -179,7 +179,7 @@ public class BuildingTest {
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
         ColonyLayout.Power power = ColonyLayout.read(server).power().orElseThrow();
         List<BlockPos> own = power.lights().stream()
-                .filter(light -> light.building().isPresent())
+                .filter(light -> light.building().equals(Optional.of(Building.PAY_OFFICE.id())))
                 .map(light -> colony.center().offset(light.at()))
                 .toList();
         ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {

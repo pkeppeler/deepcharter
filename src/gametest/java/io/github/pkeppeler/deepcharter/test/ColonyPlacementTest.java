@@ -5,6 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -973,7 +974,9 @@ public class ColonyPlacementTest {
     private static void withTheShuttersUp(GameTestHelper helper, Runnable check) {
         MinecraftServer server = server(helper);
         BuildingPower woken = new BuildingPower();
-        woken.meet(true);
+        for (Building building : Building.values()) {
+            woken.wake(building, 0);
+        }
         TownLights.draw(server, TownPower.get(server), woken);
         try {
             check.run();
