@@ -77,6 +77,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -692,7 +693,8 @@ public class ObjectiveLineTest {
                 helper,
                 scene -> scene.shut(() -> {
                     scene.doneAllBut("staying_safe/fit_hopper", "staying_safe/fuse_brick");
-                    scene.expect(ObjectiveState.OPEN_STEP, "wake.find", "not turned up");
+                    scene.expectArgument(
+                            "wake.find", 1, Component.translatable("biome.deepcharter.deep_claim"), "not turned up");
                     scene.sink(40);
                     scene.expect(ObjectiveState.OPEN_STEP, "wake.find", "not turned up, below");
                     scene.sink(0);

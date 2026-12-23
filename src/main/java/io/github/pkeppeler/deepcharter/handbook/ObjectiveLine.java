@@ -581,13 +581,16 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return FuseFinds.where(building)
                     .filter(FuseFinds.Where.Dig.class::isInstance)
                     .map(FuseFinds.Where.Dig.class::cast)
-                    .map(dig -> new Wait(
-                            plain(key(
-                                    "wake.find",
-                                    building.title(),
-                                    Component.translatable(
-                                            Zones.biome(dig.layer(), dig.zone()).toLanguageKey("biome")))),
-                            false));
+                    .map(dig -> new Wait(plain(key("wake.find", building.title(), zoneName(dig))), false));
+        }
+
+        private static Component zoneName(FuseFinds.Where.Dig dig) {
+            int zones = Zones.count(dig.layer());
+            // A layer of one block a zone from y 0: its top block is the top zone.
+            return Component.translatable(Zones.of(dig.layer(), 0, zones, zones - 1 - dig.zone())
+                    .orElseThrow()
+                    .id()
+                    .toLanguageKey("biome"));
         }
 
         private static boolean drills(ObjectiveLine line) {
