@@ -9,14 +9,19 @@
       "text": {
         "translate": "deepcharter.handbook.directive.seeing_below.install_scanner"
       },
-      "place": "upgrade_terminal"
+      "places": [
+        "upgrade_terminal"
+      ]
     },
     {
       "id": "deepcharter:handbook/seeing_below/find_ore",
       "text": {
         "translate": "deepcharter.handbook.directive.seeing_below.find_ore"
       },
-      "aboard": true
+      "aboard": true,
+      "keys": [
+        "deepcharter.scanner_view"
+      ]
     }
   ],
   "pages": [

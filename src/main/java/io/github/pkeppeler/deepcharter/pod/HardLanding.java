@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -96,7 +97,8 @@ public final class HardLanding {
                     pod,
                     HullCause.HARD_LANDING,
                     damage,
-                    "deepcharter.pod.hard_landing",
+                    shown -> Component.translatable(
+                            "deepcharter.pod.hard_landing", shown, Component.keybind("key.jump")),
                     DeepSound.POD_CRASH,
                     ParticleTypes.POOF,
                     16);

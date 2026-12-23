@@ -2,30 +2,45 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.level.GameType;
 
 /**
- * Client GameTest for #2202: the objective line reaches a new player on foot, stays clear of the HUD at the narrowest
- * GUI and of the cockpit in a seat, and the dismiss key hides it and shows it again.
+ * Client GameTest for #2202: the objective line reaches a new player in plain words with an arrow that turns and counts,
+ * stays clear of the HUD at the narrowest GUI and of the cockpit in a seat, and the dismiss key drops one thing a press:
+ * the transmission, the popup, then the line.
  */
 public class ObjectiveLineClientTest implements FabricClientGameTest {
     private static final int NARROW_WIDTH = 320;
     private static final int NARROW_HEIGHT = 240;
+    private static final int STAND_OFF = 10;
+    private static final float NORTH = 180f;
+    private static final float SOUTH = 0f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -41,16 +56,27 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                     ShippedHandbook.pages(client).stream().noneMatch(HandbookPage.ChapterText.class::isInstance),
                     "a new player's book holds no chapter page"));
 
-            context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
-            ClientWait.until(
-                    context,
-                    "Z to hide the line",
-                    client -> ObjectiveHud.shown(client).isEmpty());
-            context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
-            ClientWait.until(
-                    context,
-                    "Z to show the line again",
-                    client -> ObjectiveHud.shown(client).isPresent());
+            BlockPos terminal = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL)
+                            .orElseThrow());
+            stand(singleplayer, terminal.south(STAND_OFF), NORTH);
+            requireWords(context, "↑ " + STAND_OFF + " m", "Sign on: right-click the contract terminal");
+            stand(singleplayer, terminal.south(STAND_OFF), SOUTH);
+            requireWords(context, "↓ " + STAND_OFF + " m", "Sign on");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server ->
+                            server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.CREATIVE));
+            stand(singleplayer, terminal.above(20), NORTH);
+            requireWords(context, "down 20 m", "Sign on");
+            stand(singleplayer, terminal.south(STAND_OFF), NORTH);
+
+            try (var _ = QuietTransmissions.shown()) {
+                oneThingAPress(context);
+            }
+
+            ClientWait.arrived(context, singleplayer.getServer());
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -70,7 +96,63 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The line has a box on the narrowest GUI, above the middle of the screen and clear of the cockpit. */
+    private static void stand(TestSingleplayerContext singleplayer, BlockPos at, float yaw) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.getAbilities().flying = player.getAbilities().mayfly;
+            player.onUpdateAbilities();
+            player.teleportTo(server.overworld(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, Set.of(), yaw, 0f, true);
+        });
+    }
+
+    private static void requireWords(ClientGameTestContext context, String heading, String words) {
+        ClientWait.until(
+                context,
+                "the line to read '" + heading + " " + words + "'",
+                client -> ObjectiveHud.shown(client)
+                        .map(Component::getString)
+                        .filter(text -> text.startsWith(heading) && text.contains(words))
+                        .isPresent());
+    }
+
+    private static void oneThingAPress(ClientGameTestContext context) {
+        StepToast[] popup = new StepToast[1];
+        context.runOnClient(client -> {
+            popup[0] = StepToast.of(Component.literal("Sign on."));
+            client.gui.toastManager().addToast(popup[0]);
+            TransmissionOverlay.enqueue(new TransmissionPayload(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Line", "Director", 0));
+        });
+        ClientWait.until(context, "the transmission", client -> TransmissionOverlay.active());
+        press(context);
+        ClientWait.until(context, "the first press to drop the transmission", client -> !TransmissionOverlay.active());
+        ClientWait.until(
+                context, "the popup that waited", client -> popup[0].placement().isPresent());
+        context.runOnClient(client -> require(ObjectiveHud.shown(client).isPresent(), "the line is still there"));
+        press(context);
+        ClientWait.until(
+                context,
+                "the second press to drop the popup",
+                client -> popup[0].placement().isEmpty());
+        context.runOnClient(client -> require(ObjectiveHud.shown(client).isPresent(), "the line is still there"));
+        press(context);
+        ClientWait.until(
+                context,
+                "the third press to hide the line",
+                client -> ObjectiveHud.shown(client).isEmpty());
+        press(context);
+        ClientWait.until(
+                context,
+                "the next press to show it again",
+                client -> ObjectiveHud.shown(client).isPresent());
+    }
+
+    private static void press(ClientGameTestContext context) {
+        context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+        context.waitTicks(2); // tick-wait: the key is consumed on the next client tick
+    }
+
+    /** The line has a box on the narrowest GUI, inside it and clear of the cockpit. */
     private static void requirePlaced(Minecraft client, String when) {
         ClientSession.player(client);
         ObjectiveHud.Placed placed = ObjectiveHud.place(client, NARROW_WIDTH, NARROW_HEIGHT)

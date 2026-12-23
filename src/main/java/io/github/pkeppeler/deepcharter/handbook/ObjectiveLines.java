@@ -1,8 +1,9 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
-import io.github.pkeppeler.deepcharter.command.FeatureCommands;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -12,10 +13,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -38,10 +37,11 @@ public final class ObjectiveLines {
             toggle(context.server(), context.player());
             send(context.server(), context.player());
         });
-        FeatureCommands.register(
-                "objective",
-                root -> root.then(Commands.literal("off").executes(context -> set(context.getSource(), true)))
-                        .then(Commands.literal("on").executes(context -> set(context.getSource(), false))));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            if (ObjectiveMemory.of(handler.getPlayer()).hidden()) {
+                sayHidden(handler.getPlayer());
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % HandbookTuning.DEFAULT.triggerPollTicks() == 0) {
                 server.getPlayerList().getPlayers().forEach(player -> send(server, player));
@@ -56,54 +56,50 @@ public final class ObjectiveLines {
     }
 
     /**
-     * Hides the line {@code player} has now until it says something else, or shows the hidden one again. Nothing while
-     * the line is off for good.
+     * Hides the line, or shows it again. It stays hidden over what it would say next, and over a relog. A player with
+     * no line has nothing to hide.
      */
     // test-seam: the server test presses the key's path for a mock player
     public static void toggle(MinecraftServer server, ServerPlayer player) {
-        ObjectiveSettings settings = ObjectiveSettings.of(player);
-        if (settings.off()) {
+        boolean hidden = ObjectiveMemory.of(player).hidden();
+        if (!hidden && ObjectiveLine.of(server, player).isEmpty()) {
             return;
         }
-        Optional<String> hidden = settings.hidden().isPresent()
-                ? Optional.empty()
-                : ObjectiveLine.of(server, player).map(ObjectiveLines::keyOf);
-        ObjectiveSettings.store(player, new ObjectiveSettings(false, hidden));
+        ObjectiveMemory.change(player, memory -> memory.withHidden(!hidden));
+        if (!hidden) {
+            sayHidden(player);
+        }
     }
 
-    /** The line to show {@code player}: none while they have hidden it. A different line ends the hiding. */
+    private static void sayHidden(ServerPlayer player) {
+        player.sendOverlayMessage(Component.translatable(
+                "deepcharter.objective_hidden", Component.keybind("key.deepcharter.transmission_dismiss")));
+    }
+
+    /** The line to show {@code player}: none while they have hidden it. */
     // test-seam: the server test reads what a mock player would be sent
     public static Optional<ObjectiveLine> shownTo(MinecraftServer server, ServerPlayer player) {
-        ObjectiveSettings settings = ObjectiveSettings.of(player);
-        if (settings.off()) {
-            return Optional.empty();
-        }
-        Optional<ObjectiveLine> line = ObjectiveLine.of(server, player);
-        if (settings.hidden().isEmpty() || line.isEmpty()) {
-            return line;
-        }
-        if (settings.hidden().equals(line.map(ObjectiveLines::keyOf))) {
-            return Optional.empty();
-        }
-        ObjectiveSettings.store(player, ObjectiveSettings.DEFAULT);
-        return line;
+        return ObjectiveMemory.of(player).hidden() ? Optional.empty() : ObjectiveLine.of(server, player);
     }
 
-    private static String keyOf(ObjectiveLine line) {
-        return line.text().getContents() instanceof TranslatableContents words
-                ? words.getKey()
-                : line.text().getString();
-    }
-
-    private static int set(CommandSourceStack source, boolean off) throws CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        ObjectiveSettings.setOff(player, off);
-        source.sendSuccess(
-                () -> Component.translatable(
-                        off ? "deepcharter.objective_setting.off" : "deepcharter.objective_setting.on"),
-                false);
-        send(source.getServer(), player);
-        return 1;
+    /** Keeps what the line needs to remember of {@code player}: what they have done with a pod, and where their Mole is. */
+    // test-seam: the server test observes a mock player within one tick
+    public static void observe(MinecraftServer server, ServerPlayer player) {
+        ObjectiveMemory.change(player, memory -> {
+            ObjectiveMemory next = memory;
+            if (player.getVehicle() instanceof PodEntity pod && pod.getControllingPassenger() == player) {
+                next = pod.flying() ? next.withFlown() : next;
+                next = pod.drilling() ? next.withDrilled() : next;
+            }
+            Optional<PodEntity> mole = HangarData.readable(server)
+                    .flatMap(data -> data.slotOf(player.getUUID()))
+                    .flatMap(slot -> Hangar.podOf(server, slot.pod()));
+            if (mole.isPresent()) {
+                next = next.withMoleAt(
+                        GlobalPos.of(mole.get().level().dimension(), mole.get().blockPosition()));
+            }
+            return next;
+        });
     }
 
     static Optional<ColonyLayout.DigYard> digYard(MinecraftServer server) {
@@ -118,6 +114,7 @@ public final class ObjectiveLines {
         if (!ServerPlayNetworking.canSend(player, ObjectivePayload.TYPE)) {
             return;
         }
+        observe(server, player);
         Optional<ObjectiveLine> line = shownTo(server, player);
         if (!line.equals(SENT.put(player.getUUID(), line))) {
             ServerPlayNetworking.send(player, new ObjectivePayload(line));

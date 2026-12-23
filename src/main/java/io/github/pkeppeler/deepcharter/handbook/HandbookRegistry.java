@@ -44,12 +44,12 @@ public final class HandbookRegistry {
                             Versioned.streamCodec(ReadMarks.VERSION, ReadMarks.STREAM),
                             AttachmentSyncPredicate.targetOnly()));
 
-    /** How one player has hidden their objective line: persistent, kept on death. */
-    public static final AttachmentType<Versioned<ObjectiveSettings>> OBJECTIVE_SETTINGS = AttachmentRegistry.create(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "objective_settings"),
-            builder -> builder.persistent(ObjectiveSettings.CODEC)
+    /** What the objective line keeps about one player: persistent, kept on death. */
+    public static final AttachmentType<Versioned<ObjectiveMemory>> OBJECTIVE_MEMORY = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "objective_memory"),
+            builder -> builder.persistent(ObjectiveMemory.CODEC)
                     .copyOnDeath()
-                    .initializer(() -> Versioned.of(ObjectiveSettings.DEFAULT)));
+                    .initializer(() -> Versioned.of(ObjectiveMemory.DEFAULT)));
 
     private HandbookRegistry() {}
 

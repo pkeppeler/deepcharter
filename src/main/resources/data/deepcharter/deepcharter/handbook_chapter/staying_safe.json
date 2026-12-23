@@ -9,14 +9,24 @@
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.repair_hull"
       },
-      "place": "repair_station"
+      "places": [
+        "repair_station"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/fit_hopper",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.fit_hopper"
       },
-      "place": "upgrade_terminal"
+      "places": [
+        "upgrade_terminal"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/fuse_brick",
@@ -29,14 +39,19 @@
           "count": 1
         }
       ],
-      "place": "ore_processor"
+      "places": [
+        "ore_processor"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/line_slab",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.line_slab"
       },
-      "aboard": true
+      "aboard": true,
+      "keys": [
+        "deepcharter.line_slab"
+      ]
     },
     {
       "id": "deepcharter:handbook/staying_safe/reach_deep_claim",

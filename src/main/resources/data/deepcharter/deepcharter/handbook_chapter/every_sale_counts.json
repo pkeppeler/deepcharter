@@ -9,21 +9,36 @@
       "text": {
         "translate": "deepcharter.handbook.directive.every_sale_counts.sell_ore"
       },
-      "place": "ore_processor"
+      "places": [
+        "ore_processor"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/every_sale_counts/buy_component",
       "text": {
         "translate": "deepcharter.handbook.directive.every_sale_counts.buy_component"
       },
-      "place": "upgrade_terminal"
+      "places": [
+        "upgrade_terminal"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/fuel_is_life/refuel_mole",
       "text": {
         "translate": "deepcharter.handbook.directive.fuel_is_life.refuel_mole"
       },
-      "place": "fuel_pump"
+      "places": [
+        "fuel_pump"
+      ],
+      "keys": [
+        "use"
+      ]
     }
   ],
   "pages": [

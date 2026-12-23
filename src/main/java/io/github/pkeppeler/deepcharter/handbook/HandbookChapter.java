@@ -57,11 +57,19 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
      * One directive: its id, which is also the id of its advancement, the line the handbook shows, and what the step
      * asks the player to obtain or craft, one slot each (never the ingredients of one). {@code targets} is for the
      * quest map's index card only, where a click opens the shown item's recipe: nothing here takes the items.
-     * {@code place} is where the step is done, for the objective line's arrow, and {@code aboard} says it is done
-     * from a pod's seat (ADR 0208).
+     * The rest words the objective line (ADR 0208): {@code places} is where the step is done, the first that resolves
+     * taking the arrow; {@code aboard} says it is done from a pod's seat; {@code keys} are the bindings its line names,
+     * without their {@code key.}, in the order of its {@code %s}; {@code beforeCharter} says a player takes it before
+     * they sign on.
      */
     public record Entry(
-            Identifier id, Component text, List<TargetSlot> targets, Optional<ObjectivePlace> place, boolean aboard) {
+            Identifier id,
+            Component text,
+            List<TargetSlot> targets,
+            List<ObjectivePlace> places,
+            boolean aboard,
+            List<String> keys,
+            boolean beforeCharter) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Identifier.CODEC.fieldOf("id").forGetter(Entry::id),
                         ComponentSerialization.CODEC.fieldOf("text").forGetter(Entry::text),
@@ -69,17 +77,24 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
                                 .listOf()
                                 .optionalFieldOf("targets", List.of())
                                 .forGetter(Entry::targets),
-                        ObjectivePlace.CODEC.optionalFieldOf("place").forGetter(Entry::place),
-                        Codec.BOOL.optionalFieldOf("aboard", false).forGetter(Entry::aboard))
+                        ObjectivePlace.CODEC
+                                .listOf()
+                                .optionalFieldOf("places", List.of())
+                                .forGetter(Entry::places),
+                        Codec.BOOL.optionalFieldOf("aboard", false).forGetter(Entry::aboard),
+                        Codec.STRING.listOf().optionalFieldOf("keys", List.of()).forGetter(Entry::keys),
+                        Codec.BOOL.optionalFieldOf("before_charter", false).forGetter(Entry::beforeCharter))
                 .apply(instance, Entry::new));
 
         public Entry {
             targets = List.copyOf(targets);
+            places = List.copyOf(places);
+            keys = List.copyOf(keys);
         }
 
-        /** A step with no place, done on foot or from a seat alike. */
+        /** A step with a line of no keys and no place. */
         public Entry(Identifier id, Component text, List<TargetSlot> targets) {
-            this(id, text, targets, Optional.empty(), false);
+            this(id, text, targets, List.of(), false, List.of(), false);
         }
     }
 

@@ -9,23 +9,36 @@
       "text": {
         "translate": "deepcharter.handbook.directive.fuel_is_life.fly_mole"
       },
-      "aboard": true
+      "aboard": true,
+      "keys": [
+        "jump"
+      ]
     },
     {
       "id": "deepcharter:handbook/fuel_is_life/drill_down",
       "text": {
         "translate": "deepcharter.handbook.directive.fuel_is_life.drill_down"
       },
-      "place": "dig_yard",
-      "aboard": true
+      "aboard": true,
+      "places": [
+        "dig_yard"
+      ],
+      "keys": [
+        "sprint"
+      ]
     },
     {
       "id": "deepcharter:handbook/fuel_is_life/return_to_colony",
       "text": {
         "translate": "deepcharter.handbook.directive.fuel_is_life.return_to_colony"
       },
-      "place": "town",
-      "aboard": true
+      "aboard": true,
+      "places": [
+        "town"
+      ],
+      "keys": [
+        "jump"
+      ]
     }
   ],
   "pages": [

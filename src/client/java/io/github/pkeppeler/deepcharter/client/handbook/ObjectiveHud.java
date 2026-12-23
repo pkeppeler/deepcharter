@@ -7,17 +7,22 @@ import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveTogglePayload;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.KeybindContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -35,6 +40,9 @@ public final class ObjectiveHud {
 
     /** Nearer than this, in blocks, the arrow is left out: the player is there. */
     private static final double THERE = 3;
+
+    /** A line wraps onto this many rows at most. */
+    private static final int MOST_ROWS = 2;
 
     private static final HudKeepClear.Source SOURCE = ObjectiveHud::keepClear;
 
@@ -69,14 +77,56 @@ public final class ObjectiveHud {
         if (player == null) {
             return Optional.empty();
         }
-        return line.map(found -> found.target()
-                .flatMap(target -> heading(player, target))
-                .<Component>map(
-                        heading -> Component.empty().append(heading).append(" ").append(found.text()))
-                .orElse(found.text()));
+        return line.map(found -> {
+            Component words = worded(client.options, found.text());
+            return found.target()
+                    .flatMap(target -> heading(player, target))
+                    .<Component>map(heading ->
+                            Component.empty().append(heading).append(" ").append(words))
+                    .orElse(words);
+        });
     }
 
+    /**
+     * {@code text} with each key it names worded for the player: an unchanged binding reads as the plain action or key
+     * ("right-click", "Space"), a rebound one in brackets.
+     */
+    // test-seam: the client test words a line with a rebound key without changing the client's options
+    public static Component worded(Options options, Component text) {
+        if (text.getContents() instanceof KeybindContents keybind) {
+            return Arrays.stream(options.keyMappings)
+                    .filter(mapping -> mapping.getName().equals(keybind.getName()))
+                    .findFirst()
+                    .<Component>map(ObjectiveHud::keyName)
+                    .orElse(text);
+        }
+        if (text.getContents() instanceof TranslatableContents words) {
+            Object[] args = Arrays.stream(words.getArgs())
+                    .map(arg -> arg instanceof Component part ? worded(options, part) : arg)
+                    .toArray();
+            return Component.translatable(words.getKey(), args);
+        }
+        return text;
+    }
+
+    private static Component keyName(KeyMapping mapping) {
+        if (!mapping.isDefault()) {
+            return Component.literal("[")
+                    .append(mapping.getTranslatedKeyMessage())
+                    .append("]");
+        }
+        return mapping.getName().equals("key.use")
+                ? Component.translatable("hud.deepcharter.objective.right_click")
+                : mapping.getTranslatedKeyMessage();
+    }
+
+    /** The way to {@code target}: up or down when it is mostly that, else an arrow and the distance. */
     private static Optional<Component> heading(LocalPlayer player, BlockPos target) {
+        int rise = target.getY() - player.getBlockY();
+        if (Math.abs(rise) > ObjectiveLine.LEVEL_REACH) {
+            return Optional.of(Component.translatable(
+                    rise > 0 ? "hud.deepcharter.objective.up" : "hud.deepcharter.objective.down", Math.abs(rise)));
+        }
         double dx = target.getX() + 0.5 - player.getX();
         double dz = target.getZ() + 0.5 - player.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
@@ -118,12 +168,13 @@ public final class ObjectiveHud {
                 .map(box -> new Placed(box, rows));
     }
 
-    /** How {@code text} fits one row on a GUI {@code guiWidth} wide, with no arrow before it. */
+    /** How {@code text} fits two rows on a GUI {@code guiWidth} wide, with no arrow before it. */
     // test-seam: the lang-fit gate (#1559) measures every line the server can send
     public static TextFit fit(Component text, int guiWidth) {
         HudLook look = HudLook.current();
         int room = guiWidth - 2 * (look.objectiveMargin() + look.objectivePad());
-        return new TextFit(Minecraft.getInstance().font.width(text) - room, "one " + room + " px row");
+        int rows = Minecraft.getInstance().font.split(text, room).size();
+        return new TextFit(rows <= MOST_ROWS ? 0 : rows - MOST_ROWS, MOST_ROWS + " rows of " + room + " px");
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
