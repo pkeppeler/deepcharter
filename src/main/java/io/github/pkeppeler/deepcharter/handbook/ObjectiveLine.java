@@ -175,7 +175,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case WALK ->
                     when(
                             state,
-                            charter.isEmpty() && riding.isEmpty() && !memory.walked(),
+                            charter.isEmpty()
+                                    && riding.isEmpty()
+                                    && ObjectiveMemory.readable(player)
+                                            .filter(kept -> !kept.walked())
+                                            .isPresent(),
                             line(
                                     "welcome.walk",
                                     bound("key.forward"),
@@ -556,7 +560,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return true;
             }
             // Anywhere in town is here for someone in town.
-            return mole.filter(this::inColony).isPresent()
+            return !below()
+                    && mole.filter(this::inColony).isPresent()
                     && Colony.placed(server)
                             .filter(colony -> Math.abs(player.getBlockX()
                                                     - colony.center().getX())
@@ -605,25 +610,46 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private ObjectiveLine putFuse(Building building) {
-            return at(key("wake.put", building.title()), surface(TownLights.breaker(server, building)));
+            // A seat is not always within reach of the breaker.
+            Component words = riding.isPresent()
+                    ? key("wake.out_to_fit", bound("key.sneak"), building.title())
+                    : key("wake.put", building.title(), use());
+            return at(words, surface(TownLights.breaker(server, building)));
         }
 
         /**
          * A crew shares the handbook but not the scanner: a member whose own Mole has none, once the crew has ticked
-         * the step, is walked through buying one (#2284). A tug cannot drill, so its pilot is left alone.
+         * the step, is walked through buying one (#2284). Not once the crew has restored a bigger pod, whose pilot has
+         * moved the parts off the Mole on purpose. A tug cannot drill, so its pilot is left alone.
          */
         private Optional<ObjectiveLine> bareMole() {
             boolean bare = mole.filter(found -> !wrecked(found))
                     .filter(found -> PodComponents.effectiveTier(found, ComponentTrack.SCANNER) == 0)
                     .isPresent();
-            if (!bare || inTug() || !done.contains(HandbookTriggers.INSTALL_SCANNER)) {
+            if (!bare
+                    || inTug()
+                    || !done.contains(HandbookTriggers.INSTALL_SCANNER)
+                    || done.contains(HandbookTriggers.RESTORE_PROSPECTOR)) {
                 return Optional.empty();
             }
-            return chapters.stream()
-                    .flatMap(List::stream)
-                    .filter(entry -> entry.id().equals(HandbookTriggers.BUY_COMPONENT))
-                    .findFirst()
-                    .map(this::money);
+            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+            long account = charter.orElseThrow().account();
+            long carried = carried();
+            boolean down = riding.isPresent() && below();
+            if (account >= price) {
+                return Optional.of(
+                        down
+                                ? plain(key("way_up_buy", bound("key.jump")))
+                                : at(key("scanner.buy", use()), ObjectivePlace.UPGRADE_TERMINAL));
+            }
+            if (down && carried > 0 && account + carried >= price) {
+                return Optional.of(plain(key("way_up", bound("key.jump"))));
+            }
+            if (!down && carried > 0) {
+                return Optional.of(sell());
+            }
+            return Optional.of(plain(Component.translatable(
+                    "deepcharter.objective.scanner.earn", Money.format(price - account - carried))));
         }
 
         private ObjectiveLine noMole() {
@@ -632,29 +658,57 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         /** The way back for a wreck is the tow; writing it off is never suggested. */
         private ObjectiveLine wreck() {
-            Optional<BlockPos> console = Colony.anchor(server, ColonyAnchor.HANGAR);
-            boolean near = console.isPresent()
-                    && molePosition()
-                            .filter(where -> where.dimension() == Level.OVERWORLD
-                                    && Vec3.atBottomCenterOf(where.pos())
-                                                    .distanceTo(Vec3.atBottomCenterOf(console.get()))
-                                            <= HangarTuning.DEFAULT.wreckRadius())
-                            .isPresent();
-            if (near) {
+            // The hangar is dead until the town has power.
+            if (townDark()) {
+                return at(key("road.wrecked"), ObjectivePlace.BREAKER);
+            }
+            if (byTheConsole()) {
                 return at(key("wreck.restore"), ObjectivePlace.HANGAR);
             }
             Optional<HangarData.Tug> tug = tugOut();
             if (tug.isPresent()) {
                 return hook(tug.get());
             }
-            boolean free =
-                    charter.filter(found -> TowJob.owesTug(server, found.id())).isPresent();
             return at(
-                    free
+                    freeTug()
                             ? key("wreck.tow_free")
                             : Component.translatable(
                                     "deepcharter.objective.wreck.tow", Money.format(HangarTuning.DEFAULT.tugPrice())),
                     ObjectivePlace.HANGAR);
+        }
+
+        /** Whether their Mole lies where the hangar console restores it. */
+        private boolean byTheConsole() {
+            return Colony.anchor(server, ColonyAnchor.HANGAR)
+                    .filter(console -> molePosition()
+                            .filter(where -> where.dimension() == Level.OVERWORLD
+                                    && Vec3.atBottomCenterOf(where.pos()).distanceTo(Vec3.atBottomCenterOf(console))
+                                            <= HangarTuning.DEFAULT.wreckRadius())
+                            .isPresent())
+                    .isPresent();
+        }
+
+        private boolean freeTug() {
+            return charter.filter(found -> TowJob.owesTug(server, found.id())).isPresent();
+        }
+
+        /**
+         * The chat line that sells a tug (#2269), when the line does too: a wreck away from a live console, with no tug
+         * out.
+         */
+        private Optional<Component> tugOffer() {
+            if (charter.isEmpty()
+                    || slot.filter(HangarData.Slot::wrecked).isEmpty()
+                    || !townLit()
+                    || byTheConsole()
+                    || tugOut().isPresent()) {
+                return Optional.empty();
+            }
+            return Optional.of(
+                    freeTug()
+                            ? Component.translatable("deepcharter.wreck.tug_offer_free")
+                            : Component.translatable(
+                                    "deepcharter.wreck.tug_offer", Money.format(HangarTuning.DEFAULT.tugPrice())));
         }
 
         /**
@@ -772,7 +826,20 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 return inTownLater;
             }
             // An open step that cannot be done yet, such as lining with no lava near: dig on until it can.
-            return Optional.of(inTug() ? plain(key("wreck.get_out", bound("key.sneak"))) : dig());
+            return Optional.of(meanwhile());
+        }
+
+        /** What to do while no open step can be done. */
+        private ObjectiveLine meanwhile() {
+            if (inTug()) {
+                PodEntity tug = riding.orElseThrow();
+                // Getting out of a tug in flight drops the pilot.
+                return tug.onGround() && PodTowing.towed(tug).isEmpty()
+                        ? plain(key("tug.get_out", bound("key.sneak")))
+                        : at(key("tug.land"), ObjectivePlace.HANGAR);
+            }
+            // A full hold takes no more ore.
+            return riding.or(() -> mole).filter(Facts::holdFull).isPresent() ? sell() : dig();
         }
 
         /** What an open step waits for, and whether that is got in town. */
@@ -782,7 +849,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         private Optional<Wait> waitFor(HandbookChapter.Entry entry) {
             Building building = buildingFor(entry.id()).orElseThrow();
             if (!Buildings.isAwake(server, building)) {
-                return Buildings.stands(server, building) ? Optional.of(wake(building)) : Optional.empty();
+                return Buildings.stands(server, building) ? wake(building) : Optional.empty();
             }
             // Sitting in a tug, it is their Mole that takes a hopper.
             Optional<PodEntity> pod =
@@ -814,30 +881,25 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         /** The next thing to do for {@code building}'s fuse: the same facts its door reads ({@link Buildings}). */
-        private Wait wake(Building building) {
+        private Optional<Wait> wake(Building building) {
             if (carries(building)) {
-                return new Wait(putFuse(building), true);
+                return Optional.of(new Wait(putFuse(building), true));
             }
             if (FuseSale.forSale(player.level(), charter.orElseThrow(), building)) {
                 if (charter.orElseThrow().account() < building.fusePrice()) {
-                    return shortOf(
+                    return Optional.of(shortOf(
                             building.fusePrice(),
                             more -> Component.translatable(
-                                    "deepcharter.objective.wake.earn", Money.format(more), building.title()));
+                                    "deepcharter.objective.wake.earn", Money.format(more), building.title())));
                 }
                 Component words = Component.translatable(
                         "deepcharter.objective.wake.buy", building.title(), Money.format(building.fusePrice()));
-                return new Wait(at(words, ObjectivePlace.UPGRADE_TERMINAL), true);
+                return Optional.of(new Wait(at(words, ObjectivePlace.UPGRADE_TERMINAL), true));
             }
             return FuseFinds.where(building)
-                    .map(where -> switch (where) {
-                        case FuseFinds.Where.Dig dig ->
-                            new Wait(plain(key("wake.find", building.title(), zoneName(dig))), false);
-                        case FuseFinds.Where.Crate crate ->
-                            new Wait(plain(key("wake.crate", building.title(), crate.layer())), false);
-                    })
-                    // Found no other way: it comes back with the first tow.
-                    .orElseGet(() -> new Wait(at(key("wake.job", building.title()), ObjectivePlace.HANGAR), true));
+                    .filter(FuseFinds.Where.Dig.class::isInstance)
+                    .map(FuseFinds.Where.Dig.class::cast)
+                    .map(dig -> new Wait(plain(key("wake.find", building.title(), zoneName(dig))), false));
         }
 
         private static Component zoneName(FuseFinds.Where.Dig dig) {
@@ -970,6 +1032,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             long carried = carried();
             boolean selling = entry.id().equals(HandbookTriggers.SELL_ORE);
             if (riding.isPresent() && below()) {
+                if (!selling && account >= price) {
+                    return plain(key("way_up_buy", bound("key.jump")));
+                }
                 if (carried > 0 && (!done.contains(HandbookTriggers.SELL_ORE) || account + carried >= price)) {
                     return plain(key("way_up", bound("key.jump")));
                 }
@@ -1060,14 +1125,9 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
     }
 
-    /**
-     * What the line says to {@code player} of the shut {@code building}'s fuse, for a step that waits for it. No step
-     * waits for a building found in a crate or with the tow yet. Empty when the player is on no charter.
-     */
-    // test-seam: ObjectiveLineTest asks for buildings no step is behind
-    public static Optional<ObjectiveLine> wakeLine(MinecraftServer server, ServerPlayer player, Building building) {
-        Facts facts = Facts.of(server, player);
-        return facts.charter().map(_ -> facts.wake(building).line());
+    /** The chat line a player who respawns with a wrecked Mole is owed, if the line would send them for a tug. */
+    static Optional<Component> tugOffer(MinecraftServer server, ServerPlayer player) {
+        return Facts.of(server, player).tugOffer();
     }
 
     /** The building whose services {@code step} needs, if it needs one. */

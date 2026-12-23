@@ -1,15 +1,10 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
-import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
-import io.github.pkeppeler.deepcharter.hangar.TowJob;
-import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -100,30 +95,19 @@ public final class ObjectiveLines {
 
     /**
      * Tells a player who respawns with their Mole wrecked, once for that wreck, that the hangar console sells a tug
-     * (#2269). Not while the town is dark, whose console is dead, nor to one who has a tug out.
+     * (#2269): only when the line says so too ({@link ObjectiveLine#tugOffer}).
      */
     private static void respawned(MinecraftServer server, ServerPlayer player) {
-        TownPower town = TownPower.get(server);
-        Optional<HangarData> hangar = HangarData.readable(server);
-        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        if (!town.isReadable()
-                || !town.powered()
-                || hangar.isEmpty()
-                || charter.isEmpty()
-                || ObjectiveMemory.of(player).toldOfTug()
-                || hangar.get()
-                        .slotOf(player.getUUID())
-                        .filter(HangarData.Slot::wrecked)
+        if (ObjectiveMemory.readable(player)
+                        .filter(memory -> !memory.toldOfTug())
                         .isEmpty()
-                || hangar.get().tugOf(player.getUUID()).isPresent()) {
+                || !Charters.isReadable(server)) {
             return;
         }
-        player.sendSystemMessage(
-                TowJob.owesTug(server, charter.get().id())
-                        ? Component.translatable("deepcharter.wreck.tug_offer_free")
-                        : Component.translatable(
-                                "deepcharter.wreck.tug_offer", Money.format(HangarTuning.DEFAULT.tugPrice())));
-        ObjectiveMemory.change(player, memory -> memory.withToldOfTug(true));
+        ObjectiveLine.tugOffer(server, player).ifPresent(line -> {
+            player.sendSystemMessage(line);
+            ObjectiveMemory.change(player, memory -> memory.withToldOfTug(true));
+        });
     }
 
     /**

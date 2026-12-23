@@ -141,11 +141,11 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
 
     /** The first line names the walking keys as they are bound, and fits with every one of them rebound. */
     private static void walkingKeys(ClientGameTestContext context) {
-        requireWords(context, "Walk WASD", "mouse looks");
+        requireWords(context, "Walk: WASD.", "Look: mouse");
         context.runOnClient(client -> {
             rebind(client, "key.keyboard.up", "key.keyboard.left", "key.keyboard.down", "key.keyboard.right");
             String words = ObjectiveHud.shown(client).orElseThrow().getString();
-            require(words.startsWith("Walk [Up Arrow][Left Arrow]"), "rebound keys read as bound: " + words);
+            require(words.startsWith("Walk: [Up Arrow][Left Arrow]"), "rebound keys read as bound: " + words);
             requirePlaced(client, "walking keys rebound");
             KeyMapping[] keys = walking(client);
             for (KeyMapping key : keys) {

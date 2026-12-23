@@ -60,6 +60,11 @@ public record ObjectiveMemory(
         return Versioned.readable(player, HandbookRegistry.OBJECTIVE_MEMORY).orElse(DEFAULT);
     }
 
+    /** What is kept for {@code player}; empty while it cannot be read. Never throws. */
+    public static Optional<ObjectiveMemory> readable(Player player) {
+        return Versioned.readable(player, HandbookRegistry.OBJECTIVE_MEMORY);
+    }
+
     /** Changes what is kept for {@code player}. Does nothing to what cannot be read. */
     public static void change(Player player, UnaryOperator<ObjectiveMemory> change) {
         ObjectiveMemory old = of(player);

@@ -1,6 +1,6 @@
 {
-  "deepcharter.wreck.tug_offer": "Your Mole is a wreck. The HANGAR console sells a tug for $%s, on debt if you are short, with a tow cable aboard.",
-  "deepcharter.wreck.tug_offer_free": "Your Mole is a wreck. The HANGAR console has your free tug, with a tow cable aboard.",
+  "deepcharter.wreck.tug_offer": "Your Mole is a wreck. The HANGAR console sells a rescue tug to fetch it: $%s, on debt if you are short. It carries the tow cable.",
+  "deepcharter.wreck.tug_offer_free": "Your Mole is a wreck. The HANGAR console has your free rescue tug to fetch it. It carries the tow cable.",
   "deepcharter.wreck.tow_hint": "Someone with a tow cable can tow the wreck home, or a rescue tug from the hangar console can.",
   "block.deepcharter.salvage_heap": "Salvage Heap",
   "deepcharter.wreck.report.layer": "Wreck report: a pod was lost in layer %s at %s, %s, %s.",

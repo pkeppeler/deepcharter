@@ -184,7 +184,7 @@ public class BuildingTest {
                 TownPower.TYPE,
                 new TownPower(),
                 () -> expectLine(helper, caller.player(), "message.deepcharter.power.town_dark"));
-        // A tow test of an earlier batch may have turned the Pay Office's fuse up in the shared world.
+        // Its own fuse records: a test that ran before may have had the Pay Office's fuse turn up.
         WorldData.swap(server)
                 .with(TownPower.TYPE, TownPowers.on())
                 .with(FuseFinds.TYPE, new FuseFinds())
