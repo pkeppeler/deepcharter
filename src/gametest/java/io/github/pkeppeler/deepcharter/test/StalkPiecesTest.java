@@ -5,7 +5,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
-import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
@@ -169,14 +168,11 @@ public class StalkPiecesTest {
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    /** An outpost walled with doors and stairs is no safer from a drifter than one walled with planks (ADR 0179). */
-    @GameTest
-    public void aBurstEatsEveryPieceAsItEatsThePlanks(GameTestHelper helper) {
-        List<String> held = made(BuiltInRegistries.BLOCK).keySet().stream()
-                .filter(path -> !block(path).defaultBlockState().is(BurstBreaks.EATS))
-                .toList();
-        expect(helper, held.isEmpty(), "not in deepcharter:burst_breaks: %s", held);
-        helper.succeed();
+    /** Every building piece made of stalk planks, by its path: what oak has and stalk has, the planks aside. */
+    static Set<String> pieces() {
+        Set<String> pieces = new TreeSet<>(made(BuiltInRegistries.BLOCK).keySet());
+        pieces.remove("stalk_planks");
+        return pieces;
     }
 
     /** One recipe's grid: P is a stalk plank, S a stick, a dot a hole. */

@@ -2,10 +2,14 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import java.util.List;
 import java.util.Objects;
@@ -20,6 +24,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +54,9 @@ import net.minecraft.world.phys.Vec3;
  *       and its gate, open;
  *   <li>{@code stairs-slabs}: a flight of stairs up to slabs; {@code trapdoors}: one shut, one open;
  *   <li>{@code sign-edit}: the sign's edit screen; {@code catalogue}: the parts catalogue searched for "stalk" by a
- *       player who holds stalk planks only.
+ *       player who holds stalk planks only;
+ *   <li>{@code plate-slip}: the slip the first crafted pressure plate shows, and {@code plate-sheet}: the spec sheet
+ *       the key then opens.
  * </ul>
  */
 public class StalkPiecesScenario extends EvidenceScenario {
@@ -131,6 +139,37 @@ public class StalkPiecesScenario extends EvidenceScenario {
         context.runOnClient(client -> client.gui.toastManager().clear());
         context.waitTicks(SETTLE_TICKS);
         screenshot(context, "catalogue");
+
+        // Two planks side by side in the inventory's grid, by the server's real crafting path.
+        Item plate = item("stalk_pressure_plate");
+        world.serverDo(server -> {
+            ServerPlayer player = player(server);
+            InventoryMenu menu = player.inventoryMenu;
+            menu.getSlot(1).set(new ItemStack(item("stalk_planks")));
+            menu.getSlot(2).set(new ItemStack(item("stalk_planks")));
+            menu.clicked(0, 0, ContainerInput.PICKUP, player);
+            menu.setCarried(ItemStack.EMPTY);
+        });
+        // A hidden HUD does not run the toasts.
+        ClientChecks.withHudShown(context, () -> {
+            ClientWait.until(
+                    context,
+                    "the plate's slip, slid all the way in",
+                    client -> DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)).stream()
+                            .anyMatch(text -> text.box().x() >= 0
+                                    && text.text()
+                                            .contains(new ItemStack(plate)
+                                                    .getHoverName()
+                                                    .getString())));
+            context.waitTicks(SETTLE_TICKS);
+            screenshot(context, "plate-slip");
+        });
+        context.setScreen(() -> null);
+        context.getInput().pressKey(CatalogueKeys.SPEC_SHEET);
+        ClientWait.screen(context, SpecSheetScreen.class);
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.waitTicks(SETTLE_TICKS);
+        screenshot(context, "plate-sheet");
         context.setScreen(() -> null);
     }
 

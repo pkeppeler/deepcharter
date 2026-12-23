@@ -29,8 +29,9 @@ import net.minecraft.world.phys.Vec3;
  * What a Drifter's burst breaks (ADR 0072, 0179): the gas eats the blocks it reaches ({@link OutpostShell#reachFrom})
  * that are in the closed set {@link #EATS} and that the depth does not hold ({@link OutpostSettling#breakable}),
  * nearest first, at most {@link ShellTuning#burstBreaks}. The set holds only what a player builds with (felt, stalk
- * planks and the pieces made of them, wool, glass, the furnaces, a chest, a crafting table), so a burst never eats the
- * world's rock, a structure, a landmark or a quest prop, whose blocks are not in it. It applies wherever a drifter
+ * planks and the solid pieces made of them, wool, glass, the furnaces, a chest, a crafting table), so a burst never
+ * eats the world's rock, a structure, a landmark or a quest prop, whose blocks are not in it. A block with no collision
+ * (a sign, a button, a pressure plate) is open air to the gas, so none is in the set. It applies wherever a drifter
  * bursts, at an outpost's machine or beside a lined bore. A storage block spills into a heap. Each break shows the
  * block's own crumble, and the players near are told once a while what ate it and what holds.
  */
@@ -97,7 +98,9 @@ public final class BurstBreaks {
             if (!eats(level, pos.getY(), state)) {
                 continue;
             }
-            level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+            for (BlockPos cell : VisitBreaks.cellsOf(level, pos)) {
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, cell, Block.getId(level.getBlockState(cell)));
+            }
             VisitBreaks.breakOne(level, pos, new HashMap<>());
             broken.add(pos);
             if (broken.size() == most) {

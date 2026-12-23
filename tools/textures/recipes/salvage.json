@@ -94,9 +94,10 @@
       {"op": "pixels", "legend": {"1": "stalk.1", "2": "stalk.2", "3": "stalk.3", "4": "stalk.4", "5": "stalk.5", "h": "steel.5", "s": "steel.4"}, "rows": ["...2222222222", "...h444444442", "...2441111442", "...241.33.142", "...241.33.142", "...241.33.142", "...2455555542", "...2422222242", "...2444244hs2", "...2444244452", "...h442443442", "...2442434442", "...2423244442", "...2433333342", "...1111111111"]}
     ]},
     "block/stalk_button": {"kind": "opaque", "layers": [
-      {"op": "fill", "colour": "stalk.2"},
+      {"op": "fill", "colour": "stalk.4"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "stalk.2"},
       {"op": "rect", "rect": [5, 6, 6, 4], "colour": "stalk.1", "outline": true},
-      {"op": "pixels", "legend": {"4": "stalk.4", "5": "stalk.5"}, "at": [6, 7], "rows": ["5554", "4444"]}
+      {"op": "fill", "colour": "stalk.5", "rect": [6, 7, 4, 2]}
     ]},
     "block/fungal_shelf_top": {"kind": "opaque", "layers": [
       {"op": "noise", "ramp": ["stalk.3", "stalk.4", "stalk.4", "stalk.5"], "seed": 15971, "cell": 8, "octaves": 3, "dither": 0.6},
