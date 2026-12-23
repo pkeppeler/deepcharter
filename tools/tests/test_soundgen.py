@@ -1,4 +1,5 @@
 """Tests tools/sounds: every shipped OGG has a recipe, and every recipe still makes the sound it was committed with."""
+import collections
 import contextlib
 import io
 import json
@@ -366,6 +367,9 @@ class TerminalHumTest(unittest.TestCase):
             self.assertLess(hum, ui / 3, event)
 
 
+Level = collections.namedtuple("Level", "integrated spread loudest peak")
+
+
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
 class SurfaceWindTest(unittest.TestCase):
     """#2252: with every slider at 100% the surface wind sits under the pod, the terminals and speech, its loudest gust included. Every level
@@ -384,7 +388,7 @@ class SurfaceWindTest(unittest.TestCase):
 
     @staticmethod
     def as_played(event, instance_volume=1.0):
-        """For each file of the event: integrated LUFS, loudness range (LU), loudest 0.4 s (LUFS) and true peak (dBFS), by ffmpeg's ebur128.
+        """A Level for each file of the event: integrated LUFS, loudness range (LU), loudest 0.4 s (LUFS), true peak (dBFS), by ffmpeg's ebur128.
         A file is repeated, because a click is shorter than the 0.4 s the meter needs."""
         sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
         levels = []
@@ -399,32 +403,33 @@ class SurfaceWindTest(unittest.TestCase):
             spread = float(re.findall(r"LRA:\s+(-?[\d.]+) LU", report)[-1])
             loudest = max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + gain
             peak = float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", report)[-1]) + gain
-            levels.append((integrated, spread, loudest, peak))
+            levels.append(Level(integrated, spread, loudest, peak))
         return levels
 
     def test_its_loudest_gust_is_well_under_the_pod_the_terminals_and_speech(self):
-        [(_, _, gust, _)] = self.as_played(self.WIND)
+        [wind] = self.as_played(self.WIND)
         for event, instance_volume in [*((loop, 1.0) for loop in self.LOOPS), ("radio.hal", self.transmission_volume())]:
-            quietest = min(level[0] for level in self.as_played(event, instance_volume))
-            self.assertLess(gust, quietest - 6, event)
+            quietest = min(level.integrated for level in self.as_played(event, instance_volume))
+            self.assertLess(wind.loudest, quietest - 6, event)
 
     def test_a_typing_click_stands_out_of_it(self):
         # A click is judged by its peak: it lasts a few hundredths of a second, so a 0.4 s loudness measures mostly the gap after it.
-        [(_, _, _, wind)] = self.as_played(self.WIND)
+        [wind] = self.as_played(self.WIND)
         for instance_volume in (self.SCREEN_CLICK_VOLUME, self.transmission_volume()):
-            self.assertGreater(min(level[3] for level in self.as_played("ui.typewriter", instance_volume)), wind)
+            self.assertGreater(min(level.peak for level in self.as_played("ui.typewriter", instance_volume)), wind.peak)
 
     def test_the_groan_stands_a_little_over_it(self):
-        [(_, _, gust, _)] = self.as_played(self.WIND)
-        [(_, _, groan, _)] = self.as_played("ambient.surface_groan")
-        self.assertTrue(0 < groan - gust <= 6, groan - gust)
+        [wind] = self.as_played(self.WIND)
+        [groan] = self.as_played("ambient.surface_groan")
+        over = groan.loudest - wind.loudest
+        self.assertTrue(0 < over <= 6, over)
 
     def test_it_still_blows_but_its_gusts_do_not_leap_out(self):
         # Over ten repeats the range reads about 1 LU wider than over one.
-        [(integrated, spread, _, _)] = self.as_played(self.WIND)
-        self.assertTrue(2 <= spread <= 5, spread)
+        [wind] = self.as_played(self.WIND)
+        self.assertTrue(2 <= wind.spread <= 5, wind.spread)
         # Quiet, not gone: a silent surface would lose its place.
-        self.assertGreater(integrated, -40)
+        self.assertGreater(wind.integrated, -40)
 
 
 if __name__ == "__main__":
