@@ -110,6 +110,7 @@
   "screen.deepcharter.upgrade.fuse": "%s FUSE  $%s",
   "screen.deepcharter.upgrade.fuse.not_yet": "%s: NOT YET",
   "screen.deepcharter.upgrade.fuse.where.pay_office": "Turns up aboard a wreck in the Stone Benches, in layer 1.",
+  "screen.deepcharter.upgrade.fuse.where.personnel_office": "Dug up in the Upper Levels, at the top of layer 2.",
   "screen.deepcharter.upgrade.fuses": "FUSES",
   "screen.deepcharter.upgrade.fuses.intro": "A shut building stays shut until its fuse is in the breaker by its door.",
   "screen.deepcharter.upgrade.gain.change": "%s %s -> %s",
