@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -158,7 +159,8 @@ public class PodShellTest {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         pod.setHull(37.5f);
-        pod.setFuel(12.25f);
+        // Dry, as a stranded pod is: one saved with fuel loads without the mark (#2280).
+        pod.setFuel(0f);
         pod.setStranded(true);
         for (int i = 0; i < 7; i++) {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 5.5f);
@@ -183,7 +185,7 @@ public class PodShellTest {
             }
             if (copy.chassis() != Chassis.MOLE
                     || copy.hull() != 37.5f
-                    || copy.fuel() != 12.25f
+                    || copy.fuel() != 0f
                     || !copy.stranded()
                     || copy.cargoUsed() != 7
                     || copy.cargoMass() != 38.5f) {
@@ -209,6 +211,22 @@ public class PodShellTest {
         } finally {
             loaded.discard();
         }
+    }
+
+    @GameTest
+    public void saveAndLoadKeepsTheFuelInTheTank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setFuel(12.25f);
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        pod.saveWithoutId(output);
+        PodEntity loaded = TestEntities.create(PodRegistry.POD, level);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        if (loaded.fuel() != 12.25f || loaded.stranded()) {
+            throw failure(
+                    helper, "a fuelled pod loads with its fuel: %s, stranded %s", loaded.fuel(), loaded.stranded());
+        }
+        helper.succeed();
     }
 
     @GameTest

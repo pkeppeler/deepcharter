@@ -35,7 +35,8 @@ public class PodUnknownChassisTest {
     private static CompoundTag savedPod(ServerLevel level) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setHull(11.5f);
-        pod.setFuel(3.25f);
+        // Dry, as a stranded pod is: one saved with fuel loads without the mark (#2280).
+        pod.setFuel(0f);
         pod.setStranded(true);
         if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
             throw new IllegalStateException("the fixture pod must take one ore");
@@ -59,7 +60,7 @@ public class PodUnknownChassisTest {
     private static void requireSamePod(GameTestHelper helper, PodEntity loaded) {
         if (loaded.chassis() != PodRegistry.chassisOf(PodRegistry.POD)
                 || loaded.hull() != 11.5f
-                || loaded.fuel() != 3.25f
+                || loaded.fuel() != 0f
                 || !loaded.stranded()
                 || loaded.cargo().entries().size() != 1
                 || loaded.cargo().entries().getFirst().stack().getItem()
