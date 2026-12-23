@@ -20,10 +20,10 @@ import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The rows at the top of the screen that a camera notch may cover, which everything anchored to the top starts under
- * (#2251, ADR 0228). The player sets them in Accessibility Settings, in screen pixels, so the margin stays the same size at
- * every GUI scale; it is 0 until set, and 0 in a window, which sits below the notch. It is read on every frame, so
- * going fullscreen and changing the GUI scale take effect at once.
+ * The rows at the top of the screen that a camera notch may cover, which everything anchored to the top starts
+ * under (#2251, ADR 0228). The player sets them in Accessibility Settings, in screen pixels, so the margin stays
+ * the same size at every GUI scale; it is 0 until set, and 0 in a window, which sits below the notch. It is read
+ * on every frame, so going fullscreen and changing the GUI scale take effect at once.
  *
  * <p>SDL's safe area cannot set it: SDL fills that only outside macOS's own fullscreen Spaces, which is where
  * Minecraft's fullscreen is (ADR 0228).

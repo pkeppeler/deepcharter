@@ -70,7 +70,10 @@ public class HudTopMarginScenario extends EvidenceScenario {
         }
     }
 
-    /** Accessibility Settings, opened from Options, with the slider focused, so its band shows, and the pointer on it, so its tooltip does. */
+    /**
+     * Accessibility Settings, opened from Options, with the slider focused, so its band shows, and the pointer on
+     * it, so its tooltip does.
+     */
     private void slider(ClientGameTestContext context) {
         context.runOnClient(client -> client.gui.setScreen(new OptionsScreen(new PauseScreen(true), client.options)));
         context.waitTicks(2);
