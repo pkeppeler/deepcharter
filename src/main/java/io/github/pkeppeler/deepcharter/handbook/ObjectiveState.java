@@ -7,6 +7,8 @@ package io.github.pkeppeler.deepcharter.handbook;
 public enum ObjectiveState {
     /** A spectator: no line. */
     SPECTATOR,
+    /** On no charter and not walked yet: the keys that walk and look, once ever (#2296). */
+    WALK,
     /** On no charter: the steps that come before one, then sign on. */
     NO_CHARTER,
     /** A rider who does not drive: no line. */
@@ -51,6 +53,10 @@ public enum ObjectiveState {
     /** Their Mole is gone. */
     FOOT_NO_MOLE,
     FOOT_MOLE_AWAY,
+    /** A shut building's fuse in the pack, in a lit town or above it: put it in (#2303). */
+    BUILDING_FUSE,
+    /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
+    BARE_MOLE,
     OPEN_STEP,
     NOTHING
 }

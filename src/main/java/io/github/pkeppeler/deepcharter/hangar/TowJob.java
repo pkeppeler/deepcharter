@@ -166,7 +166,7 @@ public final class TowJob {
     }
 
     /** True while {@code charter} holds the job and has not had its free tug. */
-    static boolean owesTug(MinecraftServer server, CharterId charter) {
+    public static boolean owesTug(MinecraftServer server, CharterId charter) {
         return TowJobData.readable(server)
                 .flatMap(data -> data.of(charter))
                 .filter(TowJobData.Job::owesTug)
