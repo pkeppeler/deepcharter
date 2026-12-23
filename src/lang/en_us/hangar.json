@@ -7,7 +7,7 @@
   "commands.deepcharter.hangar.release.unreadable": "The hangar records are from another version of the mod",
   "deepcharter.hangar.issue_waits": "The hangar bay is full. Fly a parked pod out, and your Mole arrives.",
   "deepcharter.hangar.issued": "Your Mole, %s, stands fuelled at the HANGAR. It is yours: one each.",
-  "deepcharter.hangar.spare_fuel": "Spare fuel: %s biofuel in your pack. When the tank runs low, land, press %s in the Mole and put one in the fuel slot.",
+  "deepcharter.hangar.spare_fuel": "Spare fuel: %s biofuel in your pack. Tank low? Land, press %s, use the fuel slot.",
   "deepcharter.hangar.spare_fuel_dropped": "Spare fuel: your pack is full, so %2$s of your %1$s biofuel dropped at your feet: pick that up. When the tank runs low, land, press %3$s in the Mole and put one in the fuel slot.",
   "deepcharter.hangar.mole_follows": "Your Mole stays yours: drive it home. Parts %s bought stop working when you sign on elsewhere.",
   "deepcharter.hangar.mole_follows_wrecked": "Your wrecked Mole stays yours. Once you're on a charter, tow it to the HANGAR to restore it.",

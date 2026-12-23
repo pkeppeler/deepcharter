@@ -342,6 +342,8 @@ public class ObjectiveLineTest {
             ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
             scene.sink(40);
             scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+            // The first Mole's spare fuel came in the pack (#2254).
+            scene.player().getInventory().clearContent();
             scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "below, the tone sounding");
             scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
             scene.mole().setCargoUsed(PodStats.of(scene.mole()).cargoSlots());
