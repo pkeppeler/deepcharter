@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -623,6 +624,8 @@ public class RoadRulesTest {
             HaulRoad road = road(helper);
             Vec3 head = Vec3.atBottomCenterOf(road.spawnSpots().getFirst().pos());
             MockPlayer unsigned = player(helper, "unsigned", head);
+            // Past the walking keys, which come before the terminal.
+            ObjectiveMemory.change(unsigned.player(), ObjectiveMemory::withWalked);
             expect(
                     helper,
                     ObjectiveLine.of(server(helper), unsigned.player())
