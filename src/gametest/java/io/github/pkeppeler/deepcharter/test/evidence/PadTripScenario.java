@@ -1,11 +1,15 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -13,11 +17,17 @@ import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.PadScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 
 /**
  * Evidence scenario "pad-trip" for #2208: a charter sets a pad plate in its layer 1 outpost, and its pilot goes home to
@@ -39,6 +49,35 @@ public class PadTripScenario extends EvidenceScenario {
                     context,
                     "the player in layer 1",
                     client -> client.player != null && TestLayers.clientIsIn(client, 1));
+            // The Hoist House before its fuse: the shutter in its door, on the town's west side.
+            singleplayer.getServer().runOnServer(server -> standInTown(server, -14, -33, -90f));
+            ClientWait.until(
+                    context,
+                    "the player in town",
+                    client -> client.level != null && TestLayers.clientIsIn(client, LayerChain.SURFACE));
+            context.waitTicks(60);
+            clearTransmissions(context);
+            // The town is at night: the still needs light to show the shutter.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .addEffect(new MobEffectInstance(
+                                    MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false)));
+            context.waitTicks(20);
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            still(context, "pad-0-the-shut-door");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server ->
+                            server.getPlayerList().getPlayers().getFirst().removeAllEffects());
+
+            singleplayer.getServer().runOnServer(server -> OutpostScene.standIn(server, scene, 0.5, 2.5, 180f, 10f));
+            ClientWait.until(
+                    context,
+                    "the player back in layer 1",
+                    client -> client.level != null && TestLayers.clientIsIn(client, 1));
             singleplayer.getServer().runOnServer(server -> {
                 PadScene.build(server, scene);
                 OutpostScene.standIn(server, scene, 0.5, 0.5, 90f, 30f);
@@ -78,7 +117,86 @@ public class PadTripScenario extends EvidenceScenario {
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             record(context, 40);
             still(context, "pad-5-on-the-plate");
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+
+            // Ore in the hold: the press is refused, and the page stays open with its row greyed.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (player.getVehicle() instanceof PodEntity pod) {
+                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                }
+            });
+            openPads(context, scene.pump());
+            context.waitTicks(10);
+            still(context, "pad-6-greyed-row");
+            context.runOnClient(client -> client.gui.setScreen(null));
+
+            // The desk in the Hoist House: it sells no second plate, and says why.
+            singleplayer.getServer().runOnServer(server -> {
+                server.getPlayerList().getPlayers().getFirst().stopRiding();
+                standInTown(server, -8, -33, -90f);
+            });
+            ClientWait.until(
+                    context,
+                    "the player in the Hoist House",
+                    client -> client.level != null && TestLayers.clientIsIn(client, LayerChain.SURFACE));
+            context.waitTicks(40);
+            BlockPos desk = singleplayer.getServer().computeOnServer(server -> town(server, -6, -33));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(desk)));
+            ClientWait.screen(context, PadScreen.class);
+            clearTransmissions(context);
+            typeOut(context);
+            still(context, "pad-7-the-desk");
+            context.runOnClient(client -> client.gui.setScreen(null));
+
+            // Another crew's shared outpost, listed by its charter's name.
+            singleplayer.getServer().runOnServer(server -> {
+                joinAsGuest(server, scene);
+                standInTown(server, -22, -11, 180f);
+            });
+            context.waitTicks(40);
+            openPads(context, townPump);
+            context.waitTicks(10);
+            clearTransmissions(context);
+            still(context, "pad-8-a-shared-outpost");
         }
+    }
+
+    private static BlockPos town(MinecraftServer server, int x, int z) {
+        BlockPos centre = Colony.placed(server)
+                .orElseThrow(() -> new AssertionError("the colony is built"))
+                .center();
+        return centre.offset(x, 1, z);
+    }
+
+    private static void standInTown(MinecraftServer server, int x, int z, float yaw) {
+        BlockPos at = town(server, x, z);
+        server.getPlayerList()
+                .getPlayers()
+                .getFirst()
+                .teleportTo(server.overworld(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, Set.of(), yaw, 5f, true);
+    }
+
+    /** The player leaves their charter to a partner, who shares its outposts, and founds another of their own. */
+    private static void joinAsGuest(MinecraftServer server, Scene scene) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        UUID partner = UUID.randomUUID();
+        if (Charters.signOn(server, partner, scene.charter()).isPresent()
+                || Charters.leave(server, player.getUUID()).isPresent()
+                || Charters.setOutpostsShared(server, partner, true).isPresent()
+                || Charters.found(server, player.getUUID(), "Night Shift").isPresent()) {
+            throw new AssertionError("the player should join another crew as its guest");
+        }
+        Charters.charterOfOrThrow(server, player.getUUID())
+                .ifPresent(charter -> Charters.deposit(server, charter.id(), 10_000));
+    }
+
+    private static void openPads(ClientGameTestContext context, BlockPos pump) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(pump)));
+        ClientWait.screen(context, FuelPumpScreen.class);
+        context.waitTicks(5);
+        context.clickScreenButton("PADS");
+        ClientWait.screen(context, PadScreen.class);
     }
 
     /** Opens the pump at {@code pump}, presses PADS and the first destination, taking a still named {@code still}. */

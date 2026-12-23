@@ -250,6 +250,11 @@ public final class PadScreen extends CrtScreen implements TerminalViewScreen {
                 .or(() -> destinations().isEmpty()
                         ? Optional.of(Component.translatable("screen.deepcharter.pad.empty"))
                         : Optional.empty());
+        // The desk's greyed button says why on the page too, not only under the pointer.
+        if (say.isEmpty() && type().equals(PadRegistry.HOIST_HOUSE)) {
+            say = pads().flatMap(PadView::desk)
+                    .map(key -> Component.translatable("message.deepcharter.pad.desk." + key));
+        }
         say.ifPresent(line -> {
             int at = y + 2 * step;
             for (String part : CrtText.wrap(font, line.getString(), contentWidth(MARGIN))) {

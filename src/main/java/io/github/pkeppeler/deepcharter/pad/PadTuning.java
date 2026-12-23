@@ -26,7 +26,7 @@ public record PadTuning(
         double podOnPlate,
         double personOnPlate,
         double plateFromPump) {
-    public static final PadTuning DEFAULT = new PadTuning(5000, 10, 100, 1, 4, 60, 0.5, 1.5, 1.0, 5.0);
+    public static final PadTuning DEFAULT = new PadTuning(5000, 5, 100, 1, 4, 60, 0.5, 1.5, 1.0, 5.0);
 
     public PadTuning {
         if (platePrice < 0 || pricePerUnit < 1 || depthStep < 1 || personMass < 1 || podMassPerSeat < 1) {
