@@ -69,7 +69,7 @@ public final class TerminalActivity {
 
     private static void syncBlock(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        BlockState right = corrected(level.getServer(), state);
+        BlockState right = corrected(level.getServer(), pos, state);
         if (right != state) {
             level.setBlock(pos, right, Block.UPDATE_ALL);
         }
@@ -103,7 +103,7 @@ public final class TerminalActivity {
                     for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
                         BlockState state = section.getBlockState(x, y, z);
                         BlockPos at = chunk.getPos().getBlockAt(x, baseY + y, z);
-                        BlockState right = corrected(level.getServer(), state);
+                        BlockState right = corrected(level.getServer(), at, state);
                         if (right != state) {
                             chunk.setBlockState(at, right, 0);
                         }
@@ -125,7 +125,8 @@ public final class TerminalActivity {
         }
         BlockPos above = at.above();
         if (above.getY() <= level.getMaxY() && chunk.getBlockState(above).canBeReplaced()) {
-            BlockState upper = corrected(level.getServer(), state.setValue(TerminalBlock.HALF, DoubleBlockHalf.UPPER));
+            BlockState upper =
+                    corrected(level.getServer(), above, state.setValue(TerminalBlock.HALF, DoubleBlockHalf.UPPER));
             chunk.setBlockState(above, upper, 0);
         }
     }
@@ -134,20 +135,20 @@ public final class TerminalActivity {
      * {@code state} with {@link TextureProperties#ACTIVE} set to whether its type is online; {@code state} itself when it is
      * already right, is no terminal, or its power data is unreadable.
      */
-    static BlockState corrected(MinecraftServer server, BlockState state) {
+    static BlockState corrected(MinecraftServer server, BlockPos pos, BlockState state) {
         Optional<TerminalType> type = TerminalTypes.of(state.getBlock());
         if (type.isEmpty()) {
             return state;
         }
-        if (type.get().needsPower() && !TownPower.get(server).isReadable()) {
+        boolean needsPower = Terminals.needsPower(server, type.get(), pos);
+        if (needsPower && !TownPower.get(server).isReadable()) {
             return state;
         }
         if (!Buildings.readableFor(server, type.get())) {
             return state;
         }
         // A terminal inside a shut building is dark with it.
-        boolean online =
-                (!type.get().needsPower() || TownPower.get(server).powered()) && Buildings.serves(server, type.get());
+        boolean online = (!needsPower || TownPower.get(server).powered()) && Buildings.serves(server, type.get());
         return state.setValue(TextureProperties.ACTIVE, online);
     }
 }

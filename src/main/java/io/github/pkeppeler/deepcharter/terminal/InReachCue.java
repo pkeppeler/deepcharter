@@ -152,7 +152,7 @@ public final class InReachCue {
     private static List<BlockPos> serving(ServerPlayer player, List<BlockPos> positions) {
         return positions.stream()
                 .filter(pos -> player.level().getBlockEntity(pos) instanceof TerminalBlockEntity terminal
-                        && Terminals.canServe(player.level().getServer(), terminal.type()))
+                        && Terminals.canServe(player.level().getServer(), terminal.type(), pos))
                 .toList();
     }
 

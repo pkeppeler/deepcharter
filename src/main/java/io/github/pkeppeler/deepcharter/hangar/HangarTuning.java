@@ -47,7 +47,15 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
- * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254)
+ * @param spareBiofuel     biofuel put in a player's pack with their first issued Mole (#2254); a road player's comes
+ *                         when their Mole first stands in the lit town
+ * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
+ *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
+ * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a
+ *                         bay and not to get home, until the hauler's can fills it
+ * @param motorPoolHull    the hull of a Mole issued at the motor pool (#2256), of 100: dented, above the cockpit's
+ *                         alarm, and mended in town with the first ore
+ * @param canMinutes       the least game time between two replacement cans from the hauler to one player, in minutes
  * @param jobSpotEast      blocks east of the pad's centre of the middle of the first tow's north west shaft (#2204),
  *                         in the striped dig yard
  * @param jobSpotSouth     blocks south of the pad's centre of that shaft
@@ -71,6 +79,10 @@ public record HangarTuning(
         int dockSettleTicks,
         double deliveryRadius,
         int spareBiofuel,
+        double motorPoolReach,
+        float motorPoolFuel,
+        float motorPoolHull,
+        int canMinutes,
         int jobSpotEast,
         int jobSpotSouth,
         int jobSpotColumns,
@@ -99,6 +111,10 @@ public record HangarTuning(
             40,
             64,
             4,
+            96,
+            5,
+            60,
+            5,
             -37,
             -24,
             2,

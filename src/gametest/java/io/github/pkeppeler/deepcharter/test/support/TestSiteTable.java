@@ -764,6 +764,16 @@ final class TestSiteTable {
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         exempt("SalvageLotsTest", spawn);
+        exempt(
+                "RoadRulesTest",
+                "stands on the Haul Road the colony built, in a batch of its own, and discards what it makes");
+        exempt(
+                "ArrivalPathTest",
+                "walks the Haul Road the colony built, in a batch of its own, and puts back the vein it drills");
+        exempt(
+                "RoadArrivalTest",
+                "stands on the Haul Road the colony built, west of the pad, in batches of its own, and discards what it"
+                        + " makes");
         exempt("TugDockingTest", spawn);
         exempt("ServiceApronTest", spawn);
         String structure =

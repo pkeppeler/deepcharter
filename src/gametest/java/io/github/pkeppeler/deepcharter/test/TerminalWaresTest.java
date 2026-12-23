@@ -43,6 +43,7 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_approve", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_deny", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_leave", "leaving or withdrawing, no price"),
+            Map.entry("contract_terminal/charter_report_straight", "the way past the road to town, no price"),
             Map.entry("contract_terminal/charter_remove", "removing a crew member, no price"),
             Map.entry("contract_terminal/charter_confirm_remove", "removing a crew member, no price"),
             Map.entry("contract_terminal/charter_share_outposts", "a Director's setting, no price"),

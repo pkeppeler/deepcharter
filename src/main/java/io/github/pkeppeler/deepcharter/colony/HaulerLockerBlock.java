@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -63,14 +64,26 @@ final class HaulerLockerBlock extends KitFacingBlock {
         }
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
-        if (!supplies && !fuse) {
-            say(player, Component.translatable("message.deepcharter.haul_road.already"), DeepSound.UI_ERROR);
+        // The way back from a lost can (#2201): without it a nearly dry Mole and no money end the road there.
+        boolean due = !supplies
+                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
+                && SpareFuel.mayReplaceCan(player.level().getServer(), player);
+        long wait = due ? SpareFuel.minutesToNextCan(player) : 0;
+        boolean replacement = due && wait == 0;
+        if (!supplies && !replacement && !fuse) {
+            Component line = wait > 0
+                    ? Component.translatable("message.deepcharter.haul_road.can_wait", wait)
+                    : Component.translatable("message.deepcharter.haul_road.already");
+            say(player, line, DeepSound.UI_ERROR);
             return;
         }
         List<ItemStack> share = new ArrayList<>();
         if (supplies) {
             share.add(new ItemStack(FuelRegistry.FUEL_CAN));
             share.add(new ItemStack(Items.LANTERN));
+        }
+        if (replacement) {
+            share.add(new ItemStack(FuelRegistry.FUEL_CAN));
         }
         if (fuse) {
             share.add(new ItemStack(TownFuse.ITEM));
@@ -86,6 +99,11 @@ final class HaulerLockerBlock extends KitFacingBlock {
             data.get().supply(player.getUUID());
             HaulShare.send(player);
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
+        } else if (replacement) {
+            line = fuse ? "message.deepcharter.haul_road.refilled_fuse" : "message.deepcharter.haul_road.refilled";
+        }
+        if (replacement) {
+            SpareFuel.replacedCan(player);
         }
         say(player, Component.translatable(line), DeepSound.UI_CONFIRM);
     }
@@ -100,6 +118,8 @@ final class HaulerLockerBlock extends KitFacingBlock {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.haul_road.already
         // action-bar: message.deepcharter.haul_road.pack_full message.deepcharter.haul_road.supplied
         // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.took_fuse
+        // action-bar: message.deepcharter.haul_road.refilled message.deepcharter.haul_road.refilled_fuse
+        // action-bar: message.deepcharter.haul_road.can_wait
         player.sendOverlayMessage(line);
         SoundPackets.playTo(player, sound);
     }

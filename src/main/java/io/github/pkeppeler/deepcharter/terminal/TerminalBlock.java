@@ -80,7 +80,7 @@ public final class TerminalBlock extends BaseEntityBlock {
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (level instanceof ServerLevel serverLevel
-                && TerminalActivity.corrected(serverLevel.getServer(), state) != state) {
+                && TerminalActivity.corrected(serverLevel.getServer(), pos, state) != state) {
             level.scheduleTick(pos, this, 1);
         }
     }
@@ -103,7 +103,7 @@ public final class TerminalBlock extends BaseEntityBlock {
                         BlockStateProperties.HORIZONTAL_FACING,
                         context.getHorizontalDirection().getOpposite());
         return level instanceof ServerLevel serverLevel
-                ? TerminalActivity.corrected(serverLevel.getServer(), state)
+                ? TerminalActivity.corrected(serverLevel.getServer(), pos, state)
                 : state;
     }
 

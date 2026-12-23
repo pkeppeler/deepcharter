@@ -7,14 +7,18 @@ import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.hangar.TowObjective;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -37,6 +41,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.Comparator;
@@ -44,12 +49,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongFunction;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -81,7 +88,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             "hopper.stone");
 
     /** This far under the colony's ground, in blocks, is below. */
-    private static final int BELOW = 8;
+    static final int BELOW = 8;
 
     /** A target this far above or below is named as up or down, so it is kept from below too. */
     public static final int LEVEL_REACH = 6;
@@ -174,8 +181,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             ? verdict(state, Optional.of(tow()))
                             : Optional.empty();
                 }
+                // On the road there is no coal to feed it: the hauler has a can.
                 case DRIVING_DRY ->
-                    when(state, driven.filter(PodEntity::stranded).isPresent(), line("out_of_fuel"));
+                    when(
+                            state,
+                            driven.filter(PodEntity::stranded).isPresent(),
+                            line(road().isPresent() && ownMole(driven) ? "road.dry_aboard" : "out_of_fuel"));
                 case DRIVING_LOW_CARRYING ->
                     when(
                             state,
@@ -206,6 +217,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                     drivenDigger.isPresent() && !memory.drilled() && done.contains(HandbookTriggers.DRILL_DOWN)
                             ? verdict(state, Optional.of(drill()))
                             : Optional.empty();
+                case ROAD_HAULER, ROAD_FUEL, ROAD_BOARD, ROAD_DRILL, ROAD_FLY_OUT, ROAD_TOWN ->
+                    road().filter(verdict -> verdict.state() == state);
                 case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case LOW_IN_TOWN -> lowInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case FOOT_WRECK ->
@@ -235,6 +248,172 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
                 case NOTHING -> verdict(state, Optional.empty());
             };
+        }
+
+        private boolean ownMole(Optional<PodEntity> pod) {
+            return slot.flatMap(found -> pod.filter(ridden -> ridden.getUUID().equals(found.pod())))
+                    .isPresent();
+        }
+
+        /** False while the saved power cannot be read: this runs on a tick, where nothing may throw. */
+        private boolean townDark() {
+            TownPower power = TownPower.get(server);
+            return power.isReadable() && !power.powered();
+        }
+
+        private boolean townLit() {
+            TownPower power = TownPower.get(server);
+            return power.isReadable() && power.powered();
+        }
+
+        /** The road's step for a player on the way from the motor pool to the lit town, if they are one. */
+        private Optional<Verdict> road() {
+            // In a layer the hold and the tank matter first; the old shaft's pit is no layer.
+            if (LayerChain.layerAt(player.level(), player.getBlockY()).isPresent()) {
+                return Optional.empty();
+            }
+            // A Mole due to a player by the hangar is issued there, so only one from the pool keeps them on the road.
+            if (!SpareFuel.headsForThePool(server, player) || (!SpareFuel.onTheRoad(player) && byTheHangar())) {
+                return Optional.empty();
+            }
+            return HaulRoad.of(server).flatMap(road -> roadStep(road, mole));
+        }
+
+        private boolean byTheHangar() {
+            double reach = HangarTuning.DEFAULT.deliveryRadius();
+            return player.level().dimension() == Level.OVERWORLD
+                    && Colony.anchor(server, ColonyAnchor.HANGAR)
+                            .filter(anchor -> horizontal(anchor) <= reach)
+                            .isPresent();
+        }
+
+        private Optional<Verdict> roadStep(HaulRoad road, Optional<PodEntity> pod) {
+            boolean dark = townDark();
+            boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
+            // Once the town is lit the hangar brings a wreck back.
+            if (wrecked && !dark) {
+                return Optional.empty();
+            }
+            // On foot in the dark town, whatever became of the Mole: the fuse.
+            if (riding.isEmpty() && dark && playerInColony()) {
+                return verdict(ObjectiveState.ROAD_TOWN, Optional.of(fuse()));
+            }
+            if (wrecked) {
+                return verdict(ObjectiveState.ROAD_TOWN, Optional.of(at(key("road.wrecked"), ObjectivePlace.BREAKER)));
+            }
+            boolean fuelled = SpareFuel.fuelled(player)
+                    || pod.filter(found -> found.fuel() > HangarTuning.DEFAULT.motorPoolFuel())
+                            .isPresent();
+            boolean dry = riding.isEmpty() && pod.map(PodEntity::stranded).orElseGet(() -> SpareFuel.dry(player));
+            if (!fuelled || dry) {
+                if (!player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))) {
+                    return verdict(
+                            ObjectiveState.ROAD_HAULER,
+                            Optional.of(atRoad(
+                                    key("road.hauler", use()), road.hauler().pos())));
+                }
+                ObjectiveLine pour = riding.isPresent()
+                        ? plain(key("road.get_out", bound("key.sneak")))
+                        : at(
+                                key("road.fuel", use()),
+                                molePosition()
+                                        .orElse(GlobalPos.of(
+                                                Level.OVERWORLD,
+                                                road.stalls().getFirst().pos())));
+                return verdict(ObjectiveState.ROAD_FUEL, Optional.of(pour));
+            }
+            if (riding.isEmpty()) {
+                return verdict(
+                        ObjectiveState.ROAD_BOARD,
+                        Optional.of(at(key("meet_the_mole.board_mole", use()), ObjectivePlace.MOLE)));
+            }
+            PodEntity ridden = riding.orElseThrow();
+            BlockPos shaft = road.shaft();
+            boolean inPit = ridden.getY() < shaft.getY() - 1;
+            if (!SpareFuel.pastTheShaft(player)) {
+                long carried = carried();
+                if (carried < bill(ridden) && !veinEmpty(road)) {
+                    // Once there is ore aboard, the two figures: the dig has counted, and is not yet enough.
+                    Component words = carried > 0
+                            ? Component.translatable(
+                                    "deepcharter.objective.road.dig_more",
+                                    Money.format(carried),
+                                    Money.format(bill(ridden)),
+                                    bound("key.sprint"))
+                            : key("road.drill", bound("key.sprint"));
+                    ObjectiveLine drill = inPit ? plain(words) : atRoad(words, shaft);
+                    return verdict(ObjectiveState.ROAD_DRILL, Optional.of(drill));
+                }
+                if (inPit) {
+                    return verdict(ObjectiveState.ROAD_FLY_OUT, line("road.fly_out", bound("key.jump")));
+                }
+            }
+            return verdict(ObjectiveState.ROAD_TOWN, Optional.of(toTown(ridden)));
+        }
+
+        /** The drive home, and at a dark town's gate the fuse. */
+        private ObjectiveLine toTown(PodEntity pod) {
+            if (townLit()) {
+                // Close by the pad but not on it is no longer a drive to the east.
+                return byThePad(pod)
+                        ? at(key("road.onto_pad"), ObjectivePlace.TOWN)
+                        : at(key("road.drive"), ObjectivePlace.ORE_PROCESSOR);
+            }
+            if (!inColony(pod)) {
+                return at(key("road.drive"), ObjectivePlace.BREAKER);
+            }
+            return fuse();
+        }
+
+        private ObjectiveLine fuse() {
+            boolean has = player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
+            ObjectivePlace place = has ? ObjectivePlace.BREAKER : ObjectivePlace.FUSE_RACK;
+            // A seat is not always within reach of the box or the breaker.
+            if (riding.isPresent()) {
+                return at(key(has ? "road.out_to_fit" : "road.out_to_take", bound("key.sneak")), place);
+            }
+            return at(key(has ? "back_online.power_town" : "fuse.take", use()), place);
+        }
+
+        /** Whether {@code pod} stands within {@value #HERE} blocks of the town's pad. */
+        private boolean byThePad(PodEntity pod) {
+            double reach = ColonyTuning.DEFAULT.padSize() / 2.0 + HERE;
+            return Colony.placed(server)
+                    .filter(colony -> Math.abs(pod.getX() - colony.center().getX()) <= reach
+                            && Math.abs(pod.getZ() - colony.center().getZ()) <= reach)
+                    .isPresent();
+        }
+
+        private boolean playerInColony() {
+            int half = ColonyTuning.DEFAULT.padSize() / 2;
+            return player.level().dimension() == Level.OVERWORLD
+                    && Colony.placed(server)
+                            .filter(colony -> Math.abs(player.getX()
+                                                    - colony.center().getX())
+                                            <= half
+                                    && Math.abs(player.getZ() - colony.center().getZ()) <= half)
+                            .isPresent();
+        }
+
+        private ObjectiveLine atRoad(Component words, BlockPos pos) {
+            return at(words, GlobalPos.of(Level.OVERWORLD, pos));
+        }
+
+        /** What the first haul has to pay: the hull, a tank of fuel and the scanner. */
+        private long bill(PodEntity pod) {
+            long mend = (long) Math.ceil((pod.maxHull() - pod.hull()) * RepairTuning.DEFAULT.repairCostPerHp());
+            long fill = (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelTuning.DEFAULT.pricePerLitre();
+            return mend + fill + UpgradeTuning.DEFAULT.price(ComponentTrack.SCANNER, 1);
+        }
+
+        /** Whether no ore is left under the old shaft; false while the vein is not loaded. */
+        private boolean veinEmpty(HaulRoad road) {
+            ServerLevel level = server.overworld();
+            // Every block's chunk, since the box may lie over more than one.
+            return BlockPos.betweenClosedStream(road.veinBox())
+                    .allMatch(pos -> level.isLoaded(pos)
+                            && OreRegistry.typeOf(level.getBlockState(pos).getBlock())
+                                    .isEmpty());
         }
 
         private static Optional<Verdict> verdict(ObjectiveState state, Optional<ObjectiveLine> line) {
@@ -770,10 +949,8 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private Optional<GlobalPos> position(ObjectivePlace place) {
             return switch (place) {
-                // The nearest of the contract terminals: the town's, and later the road head's (#2201).
-                case CONTRACT_TERMINAL ->
-                    nearest(Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL).stream()
-                            .toList());
+                // The road head's and, once lit, the town's: the nearer one.
+                case CONTRACT_TERMINAL -> nearest(contractTerminals());
                 case FUSE_RACK -> surface(TownLights.fuseRack(server));
                 case BREAKER -> surface(TownLights.breaker(server));
                 case MOLE -> molePosition();
@@ -788,6 +965,16 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case REPAIR_STATION -> surface(Colony.anchor(server, ColonyAnchor.REPAIR_STATION));
                 case HANGAR -> surface(Colony.anchor(server, ColonyAnchor.HANGAR));
             };
+        }
+
+        /** The contract terminals that work: the town's is dead while a town with a Haul Road is dark. */
+        private List<BlockPos> contractTerminals() {
+            Optional<BlockPos> road =
+                    HaulRoad.of(server).map(found -> found.terminal().pos());
+            Optional<BlockPos> town = road.isPresent() && townDark()
+                    ? Optional.empty()
+                    : Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL);
+            return Stream.concat(town.stream(), road.stream()).toList();
         }
 
         private Optional<GlobalPos> nearest(List<BlockPos> candidates) {

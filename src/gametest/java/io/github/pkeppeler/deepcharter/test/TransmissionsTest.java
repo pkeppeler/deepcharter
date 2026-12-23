@@ -200,7 +200,9 @@ public class TransmissionsTest {
         Transmission.Trigger event = new Transmission.Trigger.Event();
         Map<String, Canon> expected = new LinkedHashMap<>();
         expected.put("t01", live("personnel", event));
+        expected.put("t01_road", live("personnel", event));
         expected.put("t01_lit", live("personnel", event));
+        expected.put("t01_road_lit", live("personnel", event));
         expected.put("t02", live("personnel", event).replayed());
         expected.put("t06", live("personnel", event));
         expected.put("t07", live("personnel", zone(1, 0, false)).paid(Transmission.Bonus.B1));
@@ -646,7 +648,7 @@ public class TransmissionsTest {
 
             MockPlayer founder = MockPlayers.join(helper, "tx-found");
             CharterId later = foundedCharter(helper, founder.player().getUUID());
-            if (!deliveredTo(founder).equals(ids("t01", "t02"))) {
+            if (!deliveredTo(founder).equals(ids("t01_road", "t02"))) {
                 throw helper.assertionException(
                         "founding should send t01, then t02, the power-on, and not t18: %s", deliveredTo(founder));
             }
@@ -1175,8 +1177,8 @@ public class TransmissionsTest {
                     CharterId neighbours = foundedCharter(helper, other.player().getUUID());
                     WorldData.with(
                             server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server));
-                    if (!deliveredTo(crew).equals(ids("t01", "t02"))
-                            || !deliveredTo(other).equals(ids("t01", "t02"))
+                    if (!deliveredTo(crew).equals(ids("t01_road", "t02"))
+                            || !deliveredTo(other).equals(ids("t01_road", "t02"))
                             || account(helper, fitters) != 0
                             || account(helper, neighbours) != 0) {
                         throw helper.assertionException(

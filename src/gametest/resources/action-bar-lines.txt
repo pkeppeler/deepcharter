@@ -321,6 +321,9 @@ notice.deepcharter.outpost.burst_ate
 # The Haul Road
 message.deepcharter.haul_road.already
 message.deepcharter.haul_road.pack_full  3
+message.deepcharter.haul_road.can_wait  5
+message.deepcharter.haul_road.refilled
+message.deepcharter.haul_road.refilled_fuse
 message.deepcharter.haul_road.supplied
 message.deepcharter.haul_road.supplied_no_fuse
 message.deepcharter.haul_road.took_fuse
