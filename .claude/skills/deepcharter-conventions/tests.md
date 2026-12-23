@@ -121,6 +121,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - Prove a regression test with a mutation check: break the code under test in your worktree, see it go red, revert (#627's first case was vacuous).
 - A test that reads red on base only because an earlier `require` in it fails (a setup precondition) has not shown its main assertion red; prove that assertion with a mutation that keeps the setup passing.
 - A test Javadoc that names the mutations it catches states only mutations that were run red; a reviewer re-runs at least one.
+- A test that claims a creature can or cannot break a block runs the break (`BurstBreaks.apply`, `VisitBreaks.apply`), not only the tag: a block without collision is an open cell, so gas passes it and never eats it (#2270).
 - Test an effect that a completion triggers (a reward, a placed structure) through the call that completes it, not only through the effect's own method, which leaves the dispatch untested. In #1907 the vault tests called `FirstColonyVault.place`, so deleting `FindSets`' `case COLONY_RELICS -> FirstColonyVault.make(...)` stayed green.
 - A count or window derived with `ceil`/`floor` from tuning floats must not sit on an integer boundary that float widening decides; write the strict-inequality form (`floor(x) + 1`) and say which side the boundary falls (#1356: `0.2f` widened to 0.20000000298 gave `ceil` 4 where a real 0.2 gives 3).
 

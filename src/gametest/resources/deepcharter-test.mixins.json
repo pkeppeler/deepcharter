@@ -30,6 +30,7 @@
     "TicketStorageAccess"
   ],
   "client": [
+    "CameraAlignAccess",
     "CameraEntityDrawnMixin",
     "CardinalLightingMixin",
     "ChatComponentTestAccess",

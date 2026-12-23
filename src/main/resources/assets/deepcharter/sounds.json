@@ -86,8 +86,8 @@
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.terminal": { "sounds": [{ "name": "deepcharter:terminal/hum_loop", "volume": 0.3, "stream": true }] },
 
-	"ambient.surface_loop": { "sounds": [{ "name": "deepcharter:ambient/surface_loop", "volume": 0.6, "stream": true }] },
-	"ambient.surface_groan": { "sounds": [{ "name": "deepcharter:ambient/surface_groan", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.ambient.surface_groan" },
+	"ambient.surface_loop": { "sounds": [{ "name": "deepcharter:ambient/surface_loop", "volume": 0.1, "stream": true }] },
+	"ambient.surface_groan": { "sounds": [{ "name": "deepcharter:ambient/surface_groan", "volume": 0.25 }], "subtitle": "subtitles.deepcharter.ambient.surface_groan" },
 	"ambient.layer_1_loop": { "sounds": [{ "name": "deepcharter:ambient/layer_1_loop", "volume": 0.6, "stream": true }] },
 	"ambient.layer_1_creak": { "sounds": [{ "name": "deepcharter:ambient/layer_1_creak", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.ambient.creak" },
 	"ambient.layer_1_knock": { "sounds": [{ "name": "deepcharter:ambient/layer_1_knock", "volume": 0.8 }], "subtitle": "subtitles.deepcharter.ambient.knock" },

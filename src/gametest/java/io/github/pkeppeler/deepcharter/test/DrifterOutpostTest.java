@@ -14,7 +14,9 @@ import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
+import io.github.pkeppeler.deepcharter.outpost.VisitBreaks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -28,7 +30,10 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -37,12 +42,17 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -64,6 +74,12 @@ public class DrifterOutpostTest {
     private static final int BURST_TICKS = 300;
     /** Ticks a case that must see nothing happen is watched. */
     private static final int QUIET_TICKS = 120;
+
+    /** Sets a block as it is, with no update to it or its neighbours: a piece stands with nothing to hold it. */
+    private static final int UNSHAPED = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /** Ticks a redstone lamp takes to go out once its power is gone (4), with margin. */
+    private static final int LAMP_OFF_TICKS = 8;
 
     private static final double RADIUS = DrifterTuning.DEFAULT.cloud().radius();
 
@@ -334,6 +350,186 @@ public class DrifterOutpostTest {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * #2270: a burst eats every stalk piece that stands in its way, as it eats the planks, and drops nothing. One with
+     * no collision (a sign, a button, a pressure plate) is open air to the gas, which passes it by.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBurstEatsEveryStalkPieceButTheOnesGasPasses(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 57, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos at = room.floor().offset(-1, 1, 0);
+        Vec3 centre = Vec3.atCenterOf(room.floor().offset(1, 1, 0));
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            Set<String> eaten = new TreeSet<>();
+            Set<String> passed = new TreeSet<>();
+            for (String path : StalkPiecesTest.pieces()) {
+                Block piece = block("deepcharter:" + path);
+                level.setBlock(at, piece.defaultBlockState(), UNSHAPED);
+                boolean solid =
+                        !level.getBlockState(at).getCollisionShape(level, at).isEmpty();
+                List<BlockPos> broken = BurstBreaks.apply(level, centre, RADIUS, 1);
+                expect(
+                        helper,
+                        broken.equals(solid ? List.of(at) : List.of())
+                                && level.getBlockState(at).is(piece) != solid,
+                        "%s, which %s the gas, after a burst: broke %s",
+                        path,
+                        solid ? "stops" : "does not stop",
+                        broken);
+                expect(
+                        helper,
+                        piece.defaultBlockState().is(BurstBreaks.EATS) == solid,
+                        "deepcharter:burst_breaks names a piece only if a burst can reach it: %s",
+                        path);
+                (solid ? eaten : passed).add(path);
+                level.setBlock(at, Blocks.AIR.defaultBlockState(), UNSHAPED);
+            }
+            expectNoItems(helper, room);
+            expect(
+                    helper,
+                    eaten.contains("stalk_stairs") && passed.contains("stalk_sign"),
+                    "some are eaten and some are not: %s, %s",
+                    eaten,
+                    passed);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #2270: a door is one block to whatever breaks it. A burst or a visit that takes either half takes both, drops no
+     * door and counts one, and the visit's shell knows both cells are open.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBrokenDoorGoesWholeFromEitherHalfAndDropsNothing(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 58, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos lower = room.floor().offset(-2, 1, 0);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (DoubleBlockHalf half : DoubleBlockHalf.values()) {
+                BlockPos hit = half == DoubleBlockHalf.LOWER ? lower : lower.above();
+                String from = "from its " + half.getSerializedName() + " half";
+
+                hangDoor(level, lower, block("deepcharter:stalk_door"));
+                List<BlockPos> burst = BurstBreaks.apply(level, Vec3.atCenterOf(hit.east()), RADIUS, 2);
+                expect(helper, burst.equals(List.of(hit)), "a burst takes one door %s: %s", from, burst);
+                expectDoorGone(helper, room, lower, "a burst " + from);
+
+                for (String door : List.of("deepcharter:stalk_door", "minecraft:oak_door")) {
+                    hangDoor(level, lower, block(door));
+                    OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
+                    int pick = shell.candidates().indexOf(hit);
+                    expect(
+                            helper,
+                            pick >= 0 && shell.candidates().size() == 2,
+                            "a visit may take either half of %s and nothing else: %s",
+                            door,
+                            shell.candidates());
+                    VisitBreaks.Broken broken = VisitBreaks.apply(level, shell, 1, 3, picking(pick));
+                    expect(
+                            helper,
+                            broken.lost().equals(Map.of(Identifier.parse(door), 1)),
+                            "a visit loses one %s %s, lost %s",
+                            door,
+                            from,
+                            broken.lost());
+                    expect(
+                            helper,
+                            shell.isOutside(lower) && shell.isOutside(lower.above()),
+                            "the shell knows both cells of %s are open",
+                            door);
+                    expectDoorGone(helper, room, lower, "a visit " + from);
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #2270: a powered button a visit breaks lets go of what it powers, as one broken by hand does: the lamp on the
+     * other side of its stone goes out.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBrokenButtonLetsGoOfTheLampItPowers(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 59, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos stone = room.floor().offset(-2, 1, 0);
+        BlockPos button = stone.east();
+        BlockPos lamp = stone.west();
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(stone, Blocks.STONE.defaultBlockState(), UNSHAPED);
+                    level.setBlock(
+                            button,
+                            Blocks.OAK_BUTTON
+                                    .defaultBlockState()
+                                    .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
+                                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST)
+                                    .setValue(BlockStateProperties.POWERED, true),
+                            UNSHAPED);
+                    level.setBlock(
+                            lamp,
+                            Blocks.REDSTONE_LAMP.defaultBlockState().setValue(BlockStateProperties.LIT, true),
+                            UNSHAPED);
+                    expect(helper, level.hasNeighborSignal(lamp), "the pressed button powers the lamp");
+                    OutpostShell.Shell shell = OutpostSettling.shell(level, room.outpost(), room.zone());
+                    int pick = shell.candidates().indexOf(button);
+                    expect(
+                            helper,
+                            pick >= 0 && shell.candidates().size() == 2,
+                            "a visit may take the button or the lamp: %s",
+                            shell.candidates());
+                    VisitBreaks.apply(level, shell, 1, 1, picking(pick));
+                    expect(helper, level.getBlockState(button).isAir(), "the visit takes the button");
+                })
+                .thenExecuteAfter(LAMP_OFF_TICKS, () -> {
+                    BlockState left = level.getBlockState(lamp);
+                    expect(
+                            helper,
+                            left.is(Blocks.REDSTONE_LAMP) && !left.getValue(BlockStateProperties.LIT),
+                            "the lamp goes out once its button is gone: %s",
+                            left);
+                })
+                .thenSucceed();
+    }
+
+    /** A random source whose first pick of two is {@code index}. */
+    private static RandomSource picking(int index) {
+        for (long seed = 0; ; seed++) {
+            if (RandomSource.create(seed).nextInt(2) == index) {
+                return RandomSource.create(seed);
+            }
+        }
+    }
+
+    private static void hangDoor(ServerLevel level, BlockPos lower, Block door) {
+        BlockState state = door.defaultBlockState();
+        level.setBlock(lower, state, UNSHAPED);
+        level.setBlock(
+                lower.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), UNSHAPED);
+    }
+
+    private static void expectDoorGone(GameTestHelper helper, Room room, BlockPos lower, String what) {
+        expect(
+                helper,
+                room.level().getBlockState(lower).isAir()
+                        && room.level().getBlockState(lower.above()).isAir(),
+                "%s leaves %s over %s",
+                what,
+                room.level().getBlockState(lower.above()),
+                room.level().getBlockState(lower));
+        expectNoItems(helper, room);
+    }
+
+    private static void expectNoItems(GameTestHelper helper, Room room) {
+        List<ItemEntity> items =
+                room.level().getEntitiesOfClass(ItemEntity.class, AABB.of(SettlingRooms.shellBox(room)));
+        expect(helper, items.isEmpty(), "a break drops nothing, dropped %s", items);
     }
 
     /**
