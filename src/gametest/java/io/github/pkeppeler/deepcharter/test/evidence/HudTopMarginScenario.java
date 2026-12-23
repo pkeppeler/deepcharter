@@ -4,18 +4,17 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
-import io.github.pkeppeler.deepcharter.client.ui.mixin.OptionsSubScreenAccess;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.test.HudTopMarginClientTest;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
-import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 
@@ -78,10 +77,7 @@ public class HudTopMarginScenario extends EvidenceScenario {
         context.clickScreenButton("options.accessibility");
         context.waitTicks(2);
         int[] at = context.computeOnClient(client -> {
-            OptionsList list = Objects.requireNonNull(
-                    ((OptionsSubScreenAccess) Objects.requireNonNull(client.gui.screen())).deepcharter$list());
-            AbstractWidget slider = Objects.requireNonNull(list.findOption(HudTop.option()), "the slider");
-            slider.setFocused(true);
+            AbstractWidget slider = HudTopMarginClientTest.focusSlider(client);
             int scale = client.getWindow().getGuiScale();
             return new int[] {(slider.getX() + slider.getWidth() / 4) * scale, (slider.getY() + 10) * scale};
         });
@@ -93,35 +89,28 @@ public class HudTopMarginScenario extends EvidenceScenario {
     }
 
     private void onFootAtScale4(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        singleplayer
-                .getServer()
-                .runOnServer(
-                        server -> server.getPlayerList().getPlayers().getFirst().stopRiding());
-        ClientWait.until(
-                context,
-                "the pilot out of the pod",
-                client -> client.player != null && client.player.getVehicle() == null);
+        HudTopMarginClientTest.leaveThePod(context, singleplayer);
         context.getInput().resizeWindow(4 * 427, 4 * 240);
         context.runOnClient(client -> client.options.guiScale().set(4));
         ClientWait.until(context, "GUI scale 4", client -> client.getWindow().getGuiScale() == 4);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes and the HUD lays itself out
-        context.runOnClient(client -> {
-            client.gui.toastManager().clear();
-            TransmissionOverlay.reset();
-            client.gui.hud.getChat().clearMessages(true);
-        });
+        context.runOnClient(HudTopMarginScenario::clearPopups);
         context.waitTicks(2);
         context.takeScreenshot("hud-top-margin-foot-gui4");
         context.getInput().resizeWindow(854, 480);
         context.runOnClient(client -> client.options.guiScale().set(2));
     }
 
+    private static void clearPopups(Minecraft client) {
+        client.gui.toastManager().clear();
+        TransmissionOverlay.reset();
+        client.gui.hud.getChat().clearMessages(true);
+    }
+
     private void shoot(ClientGameTestContext context, int margin, String still) {
         context.runOnClient(client -> {
             HudTop.option().set(margin);
-            client.gui.toastManager().clear();
-            TransmissionOverlay.reset();
-            client.gui.hud.getChat().clearMessages(true);
+            clearPopups(client);
         });
         context.waitTicks(SETTLE_TICKS); // tick-wait: the gauges ease and the scanner rescans
         screenshot(context, still);

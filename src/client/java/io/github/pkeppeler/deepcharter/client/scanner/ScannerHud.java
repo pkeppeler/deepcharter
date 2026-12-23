@@ -167,7 +167,8 @@ public final class ScannerHud {
             return;
         }
         int guiWidth = client.getWindow().getGuiScaledWidth();
-        int guiHeight = client.getWindow().getGuiScaledHeight() - HudTop.margin(client);
+        int margin = HudTop.margin(client);
+        int guiHeight = client.getWindow().getGuiScaledHeight() - margin;
         ScannerLook look = ScannerLook.current();
         ScanArea area = scanned.area();
         int cell = cellSize(guiWidth, guiHeight, area);
@@ -177,7 +178,7 @@ public final class ScannerHud {
 
         // Laid out as on a GUI that much shorter, then drawn under the HUD's top margin.
         graphics.pose().pushMatrix();
-        graphics.pose().translate(0, HudTop.margin(client));
+        graphics.pose().translate(0, margin);
         graphics.fill(frame.x(), frame.y(), frame.right(), frame.bottom(), look.frameColor());
         graphics.text(client.font, title(scanned), left, look.margin() + 1, look.titleColor());
         drawCells(graphics, client, scanned, ScannerMap.HUD, cell, left, top, left, top, top + area.rows() * cell);

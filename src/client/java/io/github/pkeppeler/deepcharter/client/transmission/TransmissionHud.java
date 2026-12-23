@@ -191,7 +191,7 @@ public final class TransmissionHud {
             }
             int centred = (guiWidth - width) / 2;
             // The top of the GUI is the HUD's top margin down, as far as the panel still fits under it.
-            int highest = Math.clamp(HudTop.margin(Minecraft.getInstance()), 0, Math.max(0, guiHeight - height));
+            int highest = Math.min(HudTop.margin(Minecraft.getInstance()), Math.max(0, guiHeight - height));
             int wanted = Math.max(highest + look.screenMargin(), Math.round(guiHeight * (float) centerY - height / 2f));
             for (int left : edges(centred, 0, guiWidth - width, avoid, gap, width, true)) {
                 for (int top : edges(wanted, highest, guiHeight - height, avoid, gap, height, false)) {
