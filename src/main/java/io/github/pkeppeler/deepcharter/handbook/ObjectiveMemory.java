@@ -57,7 +57,7 @@ public record ObjectiveMemory(
 
     /** What is kept for {@code player}; the default while it cannot be read (logged once). Never throws. */
     public static ObjectiveMemory of(Player player) {
-        return Versioned.readable(player, HandbookRegistry.OBJECTIVE_MEMORY).orElse(DEFAULT);
+        return readable(player).orElse(DEFAULT);
     }
 
     /** What is kept for {@code player}; empty while it cannot be read. Never throws. */
@@ -69,8 +69,7 @@ public record ObjectiveMemory(
     public static void change(Player player, UnaryOperator<ObjectiveMemory> change) {
         ObjectiveMemory old = of(player);
         ObjectiveMemory next = change.apply(old);
-        if (!next.equals(old)
-                && Versioned.readable(player, HandbookRegistry.OBJECTIVE_MEMORY).isPresent()) {
+        if (!next.equals(old) && readable(player).isPresent()) {
             Versioned.modifyOrThrow(player, HandbookRegistry.OBJECTIVE_MEMORY, _ -> next);
         }
     }

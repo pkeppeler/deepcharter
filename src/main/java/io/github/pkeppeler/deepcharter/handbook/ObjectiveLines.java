@@ -23,14 +23,14 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Sends each player their {@link ObjectiveLine} when it changes (ADR 0208). */
 public final class ObjectiveLines {
+    /** This far from where they were first seen, in blocks on the level, a player has walked. */
+    private static final double WALKED = 4;
+
     /** What each player was last sent. */
     private static final Map<UUID, Optional<ObjectiveLine>> SENT = new HashMap<>();
 
     /** The layout's dig yard, read once a server run. */
     private static Optional<ColonyLayout.DigYard> digYard = Optional.empty();
-
-    /** This far from where they were first seen, in blocks on the level, a player has walked. */
-    private static final double WALKED = 4;
 
     private static boolean digYardRead;
 

@@ -153,8 +153,13 @@ public class ObjectiveLineTest {
         private void complete(Identifier id) {
             HandbookProgressData.get(server).complete(charter.id(), id);
             if (id.equals(step("seeing_below/install_scanner"))) {
-                PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.SCANNER, 1, charter.id()));
+                install(mole, ComponentTrack.SCANNER);
             }
+        }
+
+        /** Fits {@code pod} with the first tier of {@code track}. */
+        void install(PodEntity pod, ComponentTrack track) {
+            PodComponents.install(pod, ComponentItems.mint(server, track, 1, charter.id()));
         }
 
         /** Every step of every chapter. */
@@ -697,13 +702,7 @@ public class ObjectiveLineTest {
                 helper,
                 scene -> WorldData.with(scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> {
                     scene.doneAllBut("staying_safe/fuse_brick");
-                    PodComponents.install(
-                            scene.mole(),
-                            ComponentItems.mint(
-                                    scene.server(),
-                                    ComponentTrack.SPOIL_HOPPER,
-                                    1,
-                                    scene.charter().id()));
+                    scene.install(scene.mole(), ComponentTrack.SPOIL_HOPPER);
                     Charters.deposit(scene.server(), scene.charter().id(), 5000);
                     PodEntity tug = buyTug(helper, scene);
                     ObjectiveLines.observe(scene.server(), scene.player());
@@ -784,13 +783,7 @@ public class ObjectiveLineTest {
                         ObjectiveState.OPEN_STEP,
                         "company_property.restore_prospector",
                         "a fitted Mole");
-                PodComponents.install(
-                        bare,
-                        ComponentItems.mint(
-                                scene.server(),
-                                ComponentTrack.SCANNER,
-                                1,
-                                scene.charter().id()));
+                scene.install(bare, ComponentTrack.SCANNER);
                 expect(
                         helper,
                         scene.server(),
@@ -1212,13 +1205,7 @@ public class ObjectiveLineTest {
                     long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
                     scene.expectArgument("hopper.earn", 0, Money.format(price), "money short for the hopper");
                     scene.done("staying_safe/fit_hopper");
-                    PodComponents.install(
-                            scene.mole(),
-                            ComponentItems.mint(
-                                    scene.server(),
-                                    ComponentTrack.SPOIL_HOPPER,
-                                    1,
-                                    scene.charter().id()));
+                    scene.install(scene.mole(), ComponentTrack.SPOIL_HOPPER);
                     scene.expect(ObjectiveState.OPEN_STEP, "hopper.stone", "a hopper with too little spoil");
                 }));
     }

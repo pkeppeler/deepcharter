@@ -191,12 +191,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case TOW_JOB ->
                     TowObjective.of(server, player)
                             .flatMap(found -> verdict(state, Optional.of(at(found.text(), found.where()))));
-                case TUG -> {
-                    boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
-                    yield driven.isPresent() && drivenDigger.isEmpty() && wrecked
+                case TUG ->
+                    driven.isPresent() && drivenDigger.isEmpty() && moleWrecked()
                             ? verdict(state, Optional.of(tow()))
                             : Optional.empty();
-                }
                 // On the road there is no coal to feed it: the hauler has a can.
                 case DRIVING_DRY ->
                     when(
@@ -238,9 +236,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 case REPAIR_IN_TOWN -> damagedInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case LOW_IN_TOWN -> lowInTown().flatMap(found -> verdict(state, Optional.of(found)));
                 case FOOT_WRECK ->
-                    riding.isEmpty() && slot.filter(HangarData.Slot::wrecked).isPresent()
-                            ? verdict(state, Optional.of(wreck()))
-                            : Optional.empty();
+                    riding.isEmpty() && moleWrecked() ? verdict(state, Optional.of(wreck())) : Optional.empty();
                 case FOOT_DRY ->
                     riding.isEmpty()
                             ? mole.filter(PodEntity::stranded)
@@ -307,7 +303,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
 
         private Optional<Verdict> roadStep(HaulRoad road, Optional<PodEntity> pod) {
             boolean dark = townDark();
-            boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
+            boolean wrecked = moleWrecked();
             // Once the town is lit the hangar brings a wreck back.
             if (wrecked && !dark) {
                 return Optional.empty();
@@ -529,6 +525,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return at(key("every_sale_counts.sell_ore", use()), ObjectivePlace.ORE_PROCESSOR);
         }
 
+        private boolean moleWrecked() {
+            return slot.filter(HangarData.Slot::wrecked).isPresent();
+        }
+
         private boolean wrecked(PodEntity pod) {
             return slot.filter(HangarData.Slot::wrecked)
                     .filter(found -> found.pod().equals(pod.getUUID()))
@@ -697,11 +697,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
          * out.
          */
         private Optional<Component> tugOffer() {
-            if (charter.isEmpty()
-                    || slot.filter(HangarData.Slot::wrecked).isEmpty()
-                    || !townLit()
-                    || byTheConsole()
-                    || tugOut().isPresent()) {
+            if (charter.isEmpty() || !moleWrecked() || !townLit() || byTheConsole() || tugOut().isPresent()) {
                 return Optional.empty();
             }
             return Optional.of(
