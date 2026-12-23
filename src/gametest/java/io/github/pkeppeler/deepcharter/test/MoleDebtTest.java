@@ -299,15 +299,53 @@ public class MoleDebtTest {
                     mole.damageHull(mole.maxHull());
 
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "the second click");
+                    expectDone(
+                            helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the second click");
                     expect(
                             helper,
                             !mole.isRemoved() && debt(helper, pilot) == 0,
                             "a double click writes nothing off and owes nothing");
 
                     HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "confirming");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "confirming");
                     expect(helper, mole.isRemoved(), "a press after the delay writes it off");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    /**
+     * A screen's clock can lapse before a lagging server's window, and its button then reads Write Off again. That press
+     * arms anew and gives nothing up (#2217).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlainPressOnAStillArmedWriteOffGivesNothingUp(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer pilot = member(helper, "Lagged Pilot");
+                    PodEntity mole = issue(helper, before, pilot);
+                    BlockPos console = console(helper, pilot);
+                    mole.damageHull(mole.maxHull());
+
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming");
+                    // Past the delay and inside the server's window.
+                    HangarTerminal.ageArming(pilot.player().getUUID(), HangarView.ARM_WINDOW_TICKS - 1);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "a plain press");
+                    HangarView view = HangarTerminal.view(
+                            server(helper),
+                            pilot.player(),
+                            Charters.readableCharterOf(
+                                    server(helper), pilot.player().getUUID()),
+                            console);
+                    expect(
+                            helper,
+                            !mole.isRemoved()
+                                    && debt(helper, pilot) == 0
+                                    && view.armedTicksLeft() == HangarView.ARM_WINDOW_TICKS,
+                            "a plain press arms anew: %s",
+                            view);
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -371,7 +409,7 @@ public class MoleDebtTest {
                             view);
                     expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "arming anew");
                     HangarTerminal.ageArming(id, HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(pilot.player(), console, HangarTerminal.WRITE_OFF), "writing off");
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "writing off");
                     expect(helper, mole.isRemoved(), "the wreck that moved is written off");
                     clearFloor(helper);
                     helper.succeed();

@@ -149,7 +149,7 @@ public class MoleSlotTest {
     static void fileWriteOff(GameTestHelper helper, MockPlayer owner, BlockPos console) {
         expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the arming press");
         HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-        expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+        expectDone(helper, act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF), "the confirming press");
     }
 
     static HangarData data(GameTestHelper helper) {
@@ -436,7 +436,10 @@ public class MoleSlotTest {
                             PodStrongbox.STATE,
                             Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "writing off the wreck");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "writing off the wreck");
                     expect(
                             helper,
                             balance(helper, owner) == funds
@@ -1039,7 +1042,7 @@ public class MoleSlotTest {
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
                     expectRefused(
                             helper,
-                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
                             "a confirming press on a wreck whose pack turned unreadable");
                     expect(
                             helper,
@@ -1049,7 +1052,10 @@ public class MoleSlotTest {
 
                     // Readable again, it goes as before: the arming press still holds, so one more press writes it off.
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "the confirming press");
                     expect(
                             helper,
                             writtenOff(helper, owner) && mole.isRemoved(),
@@ -1216,7 +1222,10 @@ public class MoleSlotTest {
                             armedOnly(helper, owner, console, funds),
                             "the press armed for the scrapped wreck does not write off the new one");
                     HangarTerminal.ageArming(owner.player().getUUID(), HangarView.CONFIRM_DELAY_TICKS);
-                    expectDone(helper, act(owner.player(), console, HangarTerminal.WRITE_OFF), "the confirming press");
+                    expectDone(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.CONFIRM_WRITE_OFF),
+                            "the confirming press");
                     expect(
                             helper,
                             writtenOff(helper, owner) && second.isRemoved(),

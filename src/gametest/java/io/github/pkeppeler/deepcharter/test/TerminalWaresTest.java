@@ -53,6 +53,8 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/move_parts",
                     "moves the charter's own parts between two of its pods, for no money either way"),
+            Map.entry(
+                    "hangar_console/confirm_write_off", "the second press of write_off, whose ware says what it does"),
             Map.entry("ore_processor/sell_cargo", "the terminal buys the player's ore"),
             Map.entry("ore_processor/sell_inventory", "the terminal buys the player's ore"),
             Map.entry("ore_processor/fuse_spoil", "turns spoil the player brings into ore, nothing is bought"),

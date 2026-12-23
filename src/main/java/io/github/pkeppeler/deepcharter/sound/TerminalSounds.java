@@ -36,7 +36,8 @@ public final class TerminalSounds {
             Map.entry(RepairStation.BUY, DeepSound.UI_PURCHASE),
             Map.entry(HangarTerminal.RESTORE_WRECK, DeepSound.UI_PURCHASE),
             Map.entry(HangarTerminal.SCRAP_WRECK, DeepSound.UI_PURCHASE),
-            Map.entry(HangarTerminal.WRITE_OFF, DeepSound.UI_PURCHASE));
+            Map.entry(HangarTerminal.WRITE_OFF, DeepSound.UI_PURCHASE),
+            Map.entry(HangarTerminal.CONFIRM_WRITE_OFF, DeepSound.UI_PURCHASE));
 
     private TerminalSounds() {}
 
