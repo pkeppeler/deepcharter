@@ -42,6 +42,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -61,6 +62,11 @@ public class HangarHatchTest {
     private static final double SINK = 0.2;
     /** Ticks a descent may take before the test fails. */
     private static final int DESCENT_TICKS = 700;
+
+    /** The bay door's span along Z from the anchor's middle, on the east side. */
+    private static final double DOOR_FROM = -2.5;
+
+    private static final double DOOR_TO = 1.5;
 
     /** How far from the anchor's middle a Mole tower drives before it lands, clear of what it set down. */
     private static final double ASIDE = 3.5;
@@ -90,8 +96,20 @@ public class HangarHatchTest {
             BlockPos lamp = anchor.offset(HATCH_HALF + 1, ROOF_UP + 1, HATCH_HALF + 1);
             expect(helper, level.getBlockState(lamp).is(ColonyBlocks.COMPANY_LAMP), "no lamp at %s", lamp);
             List<String> problems = new ArrayList<>();
+            // A block a player leaves in the middle of the hole does not turn the bay back into the old grid.
+            level.setBlockAndUpdate(anchor.above(ROOF_UP), Blocks.STONE.defaultBlockState());
+            Vec3 plugged = Hangar.freeSlot(level, anchor, Chassis.MOLE)
+                    .orElseThrow(() -> failure(helper, "the bay has no free place for a Mole"))
+                    .subtract(Vec3.atBottomCenterOf(anchor));
+            level.setBlockAndUpdate(anchor.above(ROOF_UP), Blocks.AIR.defaultBlockState());
+            expect(
+                    helper,
+                    Math.max(Math.abs(plugged.x), Math.abs(plugged.z)) > HATCH_EDGE,
+                    "with a block in the hatch a Mole parks at %s from the anchor",
+                    plugged);
             for (Chassis chassis : Chassis.drawn()) {
                 List<PodEntity> parked = new ArrayList<>();
+                List<Boolean> inDoorway = new ArrayList<>();
                 for (var slot = Hangar.freeSlot(level, anchor, chassis);
                         slot.isPresent();
                         slot = Hangar.freeSlot(level, anchor, chassis)) {
@@ -100,6 +118,9 @@ public class HangarHatchTest {
                     if (clear < HATCH_EDGE) {
                         problems.add(chassis.id() + " parks under the hatch at " + off);
                     }
+                    inDoorway.add(off.x > 0
+                            && off.z + chassis.width() / 2 > DOOR_FROM
+                            && off.z - chassis.width() / 2 < DOOR_TO);
                     PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
                     pod.setPos(slot.get());
                     level.addFreshEntity(pod);
@@ -109,10 +130,27 @@ public class HangarHatchTest {
                     problems.add("no place for a " + chassis.id());
                 }
                 parked.forEach(PodEntity::discard);
+                int first = inDoorway.indexOf(true);
+                if (first >= 0 && inDoorway.subList(first, inDoorway.size()).contains(false)) {
+                    problems.add(chassis.id() + " fills the doorway before the rest: " + inDoorway);
+                }
+                if (chassis == Chassis.MOLE && first < 0) {
+                    problems.add("no place of a Mole is in the doorway, so their order is not tested");
+                }
             }
             expect(helper, problems.isEmpty(), "%s", String.join("\n", problems));
             helper.succeed();
         });
+    }
+
+    /** A bay built before the hatch has no frame in its roof, and keeps the old grid: the anchor first. */
+    @GameTest
+    public void aBayWithNoHatchFillsFromTheAnchor(GameTestHelper helper) {
+        BlockPos anchor = helper.absolutePos(new BlockPos(3, 2, 3));
+        Vec3 slot = Hangar.freeSlot(helper.getLevel(), anchor, Chassis.MOLE)
+                .orElseThrow(() -> failure(helper, "a bay with no hatch has no free place"));
+        expect(helper, slot.equals(Vec3.atBottomCenterOf(anchor)), "the first place is %s, not %s", slot, anchor);
+        helper.succeed();
     }
 
     @GameTest(environment = "deepcharter-test:hangar_hatch", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DESCENT_TICKS)
@@ -155,6 +193,7 @@ public class HangarHatchTest {
         Leg[] leg = {Leg.LOWER};
         float[] towerHull = {0};
         float[] health = {0};
+        long[] started = {0};
         Runnable end = () -> {
             if (pilot[0] != null) {
                 pilot[0].leave();
@@ -183,6 +222,7 @@ public class HangarHatchTest {
             expect(helper, pilot[0].player().startRiding(pods[0], true, false), "the pilot boards the tower");
             towerHull[0] = pods[0].hull();
             health[0] = pilot[0].player().getHealth();
+            started[0] = helper.getTick();
         });
         TestTicks.each(helper, () -> {
             PodEntity tower = pods[0];
@@ -225,7 +265,7 @@ public class HangarHatchTest {
                 if (!settled) {
                     expect(
                             helper,
-                            helper.getTick() < DESCENT_TICKS,
+                            helper.getTick() - started[0] < DESCENT_TICKS,
                             "the wreck did not come down: leg %s, tower at %s, wreck at %s, from the anchor %s",
                             leg[0],
                             tower.position(),

@@ -639,9 +639,12 @@ class TownTest(unittest.TestCase):
         self.assertEqual((road["low"], road["high"]), (z0, z1))
         self.assertTrue(0 < road["full"] < road["cracked"] < road["scattered"] < road["length"] <= 100, road)
         self.assertEqual(road["full"], 16)
-        # Two lamps at the gate, either side of the road, on the pad's edge.
-        for z in (z0 - 1, z1 + 1):
-            self.assertEqual(self.cells[(x0, 1, z)][0], "deepcharter:company_lamp", f"no gate lamp at {(x0, z)}")
+        # A lamp on the pad's edge north of the road; south of it the gate's own (#2253), and the old street lamp there is
+        # retired, still switched in a colony that has it.
+        self.assertEqual(self.cells[(x0, 1, z0 - 1)][0], "deepcharter:company_lamp", "no gate lamp north of the road")
+        self.assertNotIn((x0, 1, z1 + 1), self.cells)
+        power = json.loads(LAYOUT.read_text())["power"]
+        self.assertEqual(power["retired_lights"], [{"at": [x0, 1, z1 + 1], "block": "deepcharter:company_lamp"}])
         layout = json.loads(LAYOUT.read_text())
         self.assertEqual(layout["roads"], town.ROADS)
 

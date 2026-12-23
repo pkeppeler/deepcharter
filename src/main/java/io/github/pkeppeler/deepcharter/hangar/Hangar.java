@@ -584,15 +584,22 @@ public final class Hangar {
     }
 
     /**
-     * Whether the roof over the anchor is open inside a frame of luminous paint (#2279). False where it is not loaded.
+     * Whether the roof over the anchor has the hatch's frame of luminous paint (#2279). The frame is Company property
+     * and cannot be broken; what a player puts in the hole changes nothing. False where it is not loaded.
      */
     private static boolean hasHatch(ServerLevel level, BlockPos anchor) {
-        BlockPos over = anchor.above(ROOF_UP);
-        BlockPos frame = over.east(HATCH_HALF + 1);
-        return LoadedBlocks.isLoaded(level, over)
-                && LoadedBlocks.isLoaded(level, frame)
-                && level.getBlockState(over).isAir()
-                && level.getBlockState(frame).is(ColonyKit.LUME_BAND);
+        BlockPos frame = anchor.above(ROOF_UP).east(HATCH_HALF + 1);
+        return LoadedBlocks.isLoaded(level, frame) && level.getBlockState(frame).is(ColonyKit.LUME_BAND);
+    }
+
+    /**
+     * Whether the colony's hangar has a hatch in its roof. False in a colony built before it, and while its roof is not
+     * loaded, so a line that asks says nothing untrue.
+     */
+    public static boolean colonyHasHatch(MinecraftServer server) {
+        return Colony.anchor(server, ColonyAnchor.HANGAR)
+                .filter(anchor -> hasHatch(server.overworld(), anchor))
+                .isPresent();
     }
 
     /** Whether a pod of {@code chassis} standing at {@code at} is clear of blocks and of other pods. */

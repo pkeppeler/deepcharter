@@ -685,7 +685,8 @@ public class BuildingTest {
         power.buildings()
                 .forEach((id, at) -> sites.put(
                         id, new ColonyLayout.Site(at.breaker(), at.facing(), at.door(), at.terminal(), false)));
-        return new ColonyLayout.Power(power.breaker(), power.fuseRack(), power.glowLevel(), power.lights(), sites);
+        return new ColonyLayout.Power(
+                power.breaker(), power.fuseRack(), power.glowLevel(), power.lights(), sites, power.retired());
     }
 
     /** A fuse's layer, in the server test world's two layers and in the campaign world's bands. Never throws. */

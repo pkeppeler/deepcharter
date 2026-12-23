@@ -60,7 +60,7 @@ public final class TownLights {
      * The rows it may stand in, from the layout's row on the road's south verge: that verge, then the north one across
      * the road's five blocks. The row one north of the layout's holds a breaker stood before #2253.
      */
-    private static final int[] ROWS = {0, 1, 2, -1, -7, -8, -9};
+    private static final int[] ROWS = {0, 1, 2, -1, -7, -8, -9, -10};
 
     /** How far from the layout's cell a building's breaker may stand, and its terminal inside its room. */
     private static final int SITE_REACH = 4;
@@ -285,6 +285,15 @@ public final class TownLights {
             BlockPos from = building.map(sites::get).map(Site::breaker).orElse(breaker);
             lights.add(new Light(
                     pos, BuiltInRegistries.BLOCK.getValue(light.block()), building, Math.sqrt(pos.distSqr(from))));
+        }
+        // Drawn only where the lamp still stands: a new colony has none there.
+        for (ColonyLayout.Light light : power.retired()) {
+            BlockPos pos = centre.offset(light.at());
+            lights.add(new Light(
+                    pos,
+                    BuiltInRegistries.BLOCK.getValue(light.block()),
+                    Optional.empty(),
+                    Math.sqrt(pos.distSqr(breaker))));
         }
         lights.sort(Comparator.comparingDouble(Light::distance));
         return new Plan(breaker, rack, power.glowLevel(), List.copyOf(lights), sites);

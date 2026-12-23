@@ -300,8 +300,8 @@ def streets() -> Piece:
     """Paving between the buildings: the south street the doors of the Lamp and Pick, the offices and the bunkhouse open on, the west
     street the chapel, the hangar's bay and the hoist house open on, the west road from the west street to the pad's edge (the
     apron opens off it), the way to the Continuity Office, and the yard before the Works' bay; and the hazard band round the dig
-    yard (DIG_YARD), on its north and east sides and along the road. Caged sodium lamps stand along them, two at the gate where
-    the road leaves the pad, and one on each corner of the dig yard's band (the gate's north lamp is its south-west one)."""
+    yard (DIG_YARD), on its north and east sides and along the road. Caged sodium lamps stand along them, one on each corner of the
+    dig yard's band, the south-west one by the gate's north post. South of the road the gate has its own lamp (GATE_LAMP)."""
     p = Piece("streets")
     paving = state("concrete_footing")
     for x in range(-15, 39):
@@ -326,7 +326,7 @@ def streets() -> Piece:
         for z in range(yard_z0 - 1, yard_z1 + 2):
             if x == yard_x1 + 1 or z in (yard_z0 - 1, yard_z1 + 1):
                 p.set(x, 0, z, state("hazard_band"))
-    lamps = [(-14, 11), (12, 11), (22, 11), (32, 11), (-15, -30), (-15, -12), (-15, 2), (-30, road_z1 + 1), (road_x0, road_z1 + 1)]
+    lamps = [(-14, 11), (12, 11), (22, 11), (32, 11), (-15, -30), (-15, -12), (-15, 2), (-30, road_z1 + 1)]
     lamps += [(yard_x0, yard_z0 - 1), (yard_x1 + 1, yard_z0 - 1), (yard_x0, yard_z1 + 1), (yard_x1 + 1, yard_z1 + 1)]
     for x, z in lamps:
         p.set(x, 1, z, state("deepcharter:company_lamp", active="true"))
@@ -733,6 +733,9 @@ def site_cells() -> set[tuple[int, int, int]]:
 # breaker is found in the dark.
 EMERGENCY_LAMP = (15, 4, -2)
 UNSWITCHED_LAMPS = (EMERGENCY_LAMP, GATE_LAMP)
+# Lamps a colony built earlier has and a new one does not, which the power still switches there: the street lamp that stood
+# by the road's south verge at the gate, where it hid the breaker (#2253).
+RETIRED_LAMPS = (((WEST_ROAD[0], 1, WEST_ROAD_Z1 + 1), "deepcharter:company_lamp"),)
 
 
 def lights(built: Town) -> list[tuple[tuple[int, int, int], str, str | None]]:

@@ -17,7 +17,7 @@
         0,
         -36
       ],
-      "blocks": 634,
+      "blocks": 633,
       "displays": 0
     },
     {
@@ -971,14 +971,6 @@
           -40,
           1,
           -9
-        ],
-        "block": "deepcharter:company_lamp"
-      },
-      {
-        "at": [
-          -40,
-          1,
-          -3
         ],
         "block": "deepcharter:company_lamp"
       },
@@ -3781,6 +3773,16 @@
           17
         ],
         "block": "deepcharter:wall_lamp"
+      }
+    ],
+    "retired_lights": [
+      {
+        "at": [
+          -40,
+          1,
+          -3
+        ],
+        "block": "deepcharter:company_lamp"
       }
     ],
     "buildings": {
