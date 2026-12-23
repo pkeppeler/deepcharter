@@ -69,9 +69,9 @@ public class ObjectiveLineTest {
     private static final int TICKS = FarChunks.AWAIT_BUDGET_TICKS + 80;
 
     /**
-     * What a player must read before the first dig: the transmissions that hold the screen, the chat that comes with the
-     * Mole, the lines of the steps up to the dig and the hints on the blocks they use. Screens the player opens to do a
-     * step (the contract terminal's) are not counted.
+     * What a player must read before the first dig: the transmissions that hold the screen, the chat that comes
+     * with the Mole, the lines of the steps up to the dig and the hints on the blocks they use. Screens the player
+     * opens to do a step (the contract terminal's) are not counted.
      */
     private static final List<String> BEFORE_THE_DIG = List.of(
             "deepcharter.transmission.t01.body",
@@ -500,8 +500,8 @@ public class ObjectiveLineTest {
     }
 
     /**
-     * The dismiss key hides the line across what it would say next; a second press shows it. It is kept in what is saved
-     * with the player.
+     * The dismiss key hides the line across what it would say next; a second press shows it. It is kept in what is
+     * saved with the player.
      */
     @GameTest
     public void aHiddenLineStaysHiddenOverASaveAndALaterStep(GameTestHelper helper) {

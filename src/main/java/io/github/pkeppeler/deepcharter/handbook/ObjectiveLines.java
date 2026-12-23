@@ -82,7 +82,10 @@ public final class ObjectiveLines {
         return ObjectiveMemory.of(player).hidden() ? Optional.empty() : ObjectiveLine.of(server, player);
     }
 
-    /** Keeps what the line needs to remember of {@code player}: what they have done with a pod, and where their Mole is. */
+    /**
+     * Keeps what the line needs to remember of {@code player}: what they have done with a pod, and where their Mole
+     * is.
+     */
     // test-seam: the server test observes a mock player within one tick
     public static void observe(MinecraftServer server, ServerPlayer player) {
         ObjectiveMemory.change(player, memory -> {

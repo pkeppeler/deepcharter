@@ -31,9 +31,9 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.GameType;
 
 /**
- * Client GameTest for #2202: the objective line reaches a new player in plain words with an arrow that turns and counts,
- * stays clear of the HUD at the narrowest GUI and of the cockpit in a seat, and the dismiss key drops one thing a press:
- * the transmission, the popup, then the line.
+ * Client GameTest for #2202: the objective line reaches a new player in plain words with an arrow that turns and
+ * counts, stays clear of the HUD at the narrowest GUI and of the cockpit in a seat, and the dismiss key drops one
+ * thing a press: the transmission, the popup, then the line.
  */
 public class ObjectiveLineClientTest implements FabricClientGameTest {
     private static final int NARROW_WIDTH = 320;
