@@ -80,11 +80,12 @@ public final class SlagSlotHud {
             int key =
                     reading.key().map(name -> KEY_GAP + client.font.width(name)).orElse(0);
             int slot = slotLeft(client, guiWidth);
+            // Less the sprite's blank column on the bar's side, where the selection frame reaches.
             return new HudKeepClear.Rect(
                     "slag brick slot",
-                    onRight(client) ? slot : slot - key,
+                    onRight(client) ? slot + 1 : slot - key,
                     guiHeight - HEIGHT + 1,
-                    WIDTH + key,
+                    WIDTH - 1 + key,
                     HEIGHT - 1);
         });
     }

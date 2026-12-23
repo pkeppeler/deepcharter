@@ -67,7 +67,7 @@ public class PodLiningClientTest implements FabricClientGameTest {
                                         client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
                                 .stream()
                                 .anyMatch(sprite -> sprite.sprite().equals(SlagSlotHud.RIGHT_SPRITE)
-                                        && sprite.box().x() == slot.x());
+                                        && sprite.box().x() == slot.x() - 1);
                 if (!drawn
                         || slot.overlaps(SeatedHotbar.bar(width, height))
                         || slot.right() > width

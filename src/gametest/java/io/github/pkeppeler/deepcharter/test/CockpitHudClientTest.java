@@ -1673,8 +1673,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("low_fuel_carried", "Right Shift"),
                 line("no_fuel_carried", "Right Shift"));
         List<PodStatusHud.Line> notes = List.of(
-                line("slag", lining.brickCapacity(), lining.spoilCapacity()),
-                line("slag_only", lining.brickCapacity()),
+                line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("liner", 3),
                 line("lining_lava", lining.brickCapacity()),
                 line("brace_working"),
