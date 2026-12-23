@@ -8,13 +8,15 @@ Issue [#2204](https://github.com/pkeppeler/deepcharter/issues/2204), part of [#2
 
 ## Decision
 
-- **The shaft is already dug.** The job is the tow alone: take the free tug, go down, hook, climb, dock. A 3 x 3 shaft in the striped yard west of town, railed and lamped at its mouth with a sign, ends 199 m down in a lamplit chamber in the Stone Benches, where the wreck lies.
+- **The shaft is already dug.** The job is the tow alone: take the free tug, go down, hook, climb, dock. A 3 x 3 shaft in the striped yard by the west gate, railed two high and lamped at its mouth with a sign, ends 199 m down in a lamplit chamber in the Stone Benches, where the wreck lies.
 - **Offered once a charter has drilled down to layer 1**, so nobody skips their first dig. Before that the console shows nothing.
-- **Cut when first needed, once.** A shaft is cut when a charter takes the job, a few rows a tick, and recorded in `TowJobData`; a later charter reuses it and it is never cut again. Before the first cut a place is refused if its mouth, shaft or chamber holds anything but ground (rock, ore, soil, fluid, gas) or air, if the pad's top rows have a hole in them, or if anything alive or parked is in the way. The shell is solid, so nothing runs in.
+- **Cut when first needed, once.** A shaft is cut when a charter takes the job, a few rows a tick, and recorded in `TowJobData`; a later charter reuses it and it is never cut again. Before the first cut a place is refused if its mouth, shaft or chamber holds anything but ground (rock, ore, soil, fluid, gas) or air, if the pad's top rows have a hole in them, or if anything alive or parked is anywhere down the column. The shell is solid, so nothing runs in.
+- **The cut waits for people.** Before the first row, again after a restart, and before each row, a body in the way pauses it and the console says so. A block placed since the check is broken with its drops. Nothing is cut or laid until the shaft's chunks tick their entities and have them loaded.
 - **Only where layer 1 is in the town's own world.** Elsewhere there is no offer, and the Pay Office's fuse comes by the sale rule.
-- **One job a charter, first tug free.** Each open job holds one shaft. With all held, one whose charter is offline, with the wreck on no cable and nobody near, is let go.
+- **One job a charter, first tug free.** Each open job holds one shaft. With all held, one whose charter is offline, with its wreck where it was laid, empty, on no cable and nobody near, is let go.
+- **The job's tug.** While the job is on offer the console sells no other tug to a player whose Mole works. A free tug that docks with nothing in tow leaves the next one free (A).
 - **Nothing else takes the wreck.** No hangar action restores or scraps it. A wreck that leaves the world some other way opens the job again.
-- **Home is the bay.** The job pays when the wreck is off its cable by the bay, or is on a working pod that has landed in it; a tug's wreck counts once the tug docks. It pays $250 as a sale, so half goes to a debt. The Pay Office fuse goes to a member there, or stays owed until one comes to the hangar.
+- **Home is the bay.** The job pays when the wreck is off its cable by the bay, or is on a working pod that has landed in it; a tug's wreck counts once the tug docks. It pays $250 as a sale, so half goes to a debt. The Pay Office fuse goes to a living member there who is not a spectator, or stays owed until one comes to the hangar.
 - **A click with the cable boards a towing tug**, so hooking is followed by getting in. The cable comes off by a click on the towed pod.
 
 ## Considered options

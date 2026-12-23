@@ -19,10 +19,11 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -82,6 +83,9 @@ public final class TowJob {
     /** Rows of a shaft cut each tick: a whole shaft in under two seconds. */
     private static final int ROWS_PER_TICK = 6;
 
+    /** Blocks from where it was laid within which a wreck counts as untouched. */
+    private static final double UNMOVED = 3.0;
+
     private static final int LOOK_TICKS = 10;
     /** Ticks after a tug docks before the job pays, so its lines do not print over the tug's. */
     private static final int AFTER_DOCK_TICKS = 60;
@@ -101,6 +105,8 @@ public final class TowJob {
 
     /** The next row to cut of each shaft being cut, by its spot. */
     private static final Map<Integer, Integer> CUTTING = new HashMap<>();
+    /** The shafts whose cut waits for somebody to get out of them. */
+    private static final Set<Integer> WAITING = new HashSet<>();
     /** The slowest tick of each shaft being cut, in milliseconds, for the log. */
     private static final Map<Integer, Float> SLOWEST_CUT = new HashMap<>();
 
@@ -123,9 +129,16 @@ public final class TowJob {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TOLD.clear();
             dockedAt = -AFTER_DOCK_TICKS;
-            CUTTING.clear();
-            SLOWEST_CUT.clear();
+            forgetCutting();
         });
+    }
+
+    /** Forgets how far each shaft being cut has got, as a restart does: the claims are saved, the progress is not. */
+    // test-seam: a GameTest cannot restart the server half way through a cut
+    public static void forgetCutting() {
+        CUTTING.clear();
+        WAITING.clear();
+        SLOWEST_CUT.clear();
     }
 
     /** A tug has just docked. */
@@ -154,12 +167,14 @@ public final class TowJob {
         boolean fuse = FuseFinds.isDue(server, Building.PAY_OFFICE);
         HangarView.JobState state = !held
                 ? HangarView.JobState.OFFERED
-                : job.wreck()
-                                .flatMap(id -> Hangar.podOf(server, id))
-                                .filter(PodTowing::isTowed)
-                                .isPresent()
-                        ? HangarView.JobState.HOOKED
-                        : HangarView.JobState.TAKEN;
+                : WAITING.contains(job.spot().orElseThrow())
+                        ? HangarView.JobState.CLEARING
+                        : job.wreck()
+                                        .flatMap(id -> Hangar.podOf(server, id))
+                                        .filter(PodTowing::isTowed)
+                                        .isPresent()
+                                ? HangarView.JobState.HOOKED
+                                : HangarView.JobState.TAKEN;
         return new HangarView.Job(state, depth, held && !job.tugUsed(), fuse);
     }
 
@@ -171,8 +186,34 @@ public final class TowJob {
                 .orElse(false);
     }
 
-    static void useFreeTug(MinecraftServer server, CharterId charter) {
-        TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTugUsed())));
+    /** True while {@code charter} has the job on offer and has not taken it. */
+    static boolean offeredTo(MinecraftServer server, Charter charter) {
+        return view(server, charter).state() == HangarView.JobState.OFFERED;
+    }
+
+    static void useFreeTug(MinecraftServer server, CharterId charter, UUID tug) {
+        TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTug(tug))));
+    }
+
+    /** True when {@code tug}, docking with nothing in tow, was a job's free one: the next is then free again. */
+    static boolean returnTug(MinecraftServer server, UUID tug) {
+        Optional<TowJobData> data = TowJobData.readable(server);
+        Optional<TowJobData.Job> job = data.flatMap(found -> found.all().stream()
+                .filter(held ->
+                        !held.done() && held.freeTug().filter(tug::equals).isPresent())
+                .findFirst());
+        job.ifPresent(held -> data.orElseThrow().put(held.withTugBack()));
+        return job.isPresent();
+    }
+
+    /** True when {@code pod} is in one of the old shafts, below the yard. */
+    static boolean isDownAShaft(MinecraftServer server, PodEntity pod) {
+        return TowJobSite.all(server).stream()
+                .anyMatch(site -> pod.level() == site.level()
+                        && Math.abs(pod.getX() - site.wreckPos().x) <= 2 * TowJobSite.CHAMBER_HALF_EAST + 1
+                        && Math.abs(pod.getZ() - site.wreckPos().z) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
+                        && pod.getY() >= site.bottom()
+                        && pod.getY() < site.mouth().getY() - 1);
     }
 
     /** True for the wreck of an open job, which no other hangar action may take. */
@@ -232,7 +273,7 @@ public final class TowJob {
                 .filter(site -> data.isCut(site.spot()) && roomForWreck(site))
                 .findFirst()
                 .or(() -> free.stream()
-                        .filter(site -> !data.isCut(site.spot()) && site.clear())
+                        .filter(site -> !data.isCut(site.spot()) && site.ticking() && site.clear())
                         .findFirst());
     }
 
@@ -255,14 +296,7 @@ public final class TowJob {
                     || holder.filter(charter -> charter.roster().stream()
                                     .anyMatch(member -> server.getPlayerList().getPlayer(member) != null))
                             .isPresent()
-                    || PodTowing.tower(wreck.get()).isPresent()
-                    || wreck.get()
-                            .level()
-                            .hasNearbyAlivePlayer(
-                                    wreck.get().getX(),
-                                    wreck.get().getY(),
-                                    wreck.get().getZ(),
-                                    HELD_BY_A_VISITOR)) {
+                    || !untouched(server, job, wreck.get())) {
                 continue;
             }
             data.put(job.reopened());
@@ -270,6 +304,19 @@ public final class TowJob {
             return true;
         }
         return false;
+    }
+
+    // Where it was laid, with nothing put in it, on no cable and with no player near.
+    private static boolean untouched(MinecraftServer server, TowJobData.Job job, PodEntity wreck) {
+        return job.spot()
+                        .flatMap(spot -> TowJobSite.of(server, spot))
+                        .filter(site -> wreck.level() == site.level()
+                                && wreck.position().distanceTo(site.wreckPos()) <= UNMOVED)
+                        .isPresent()
+                && wreck.cargo().isReadable()
+                && wreck.cargo().occupied() == 0
+                && PodTowing.tower(wreck).isEmpty()
+                && !wreck.level().hasNearbyAlivePlayer(wreck.getX(), wreck.getY(), wreck.getZ(), HELD_BY_A_VISITOR);
     }
 
     private static Optional<Component> refuse(String reason) {
@@ -280,6 +327,9 @@ public final class TowJob {
         Optional<TowJobData> data = TowJobData.readable(server);
         if (data.isEmpty()) {
             return;
+        }
+        if (server.getTickCount() % LOOK_TICKS == 0) {
+            announce(server, data.get());
         }
         for (TowJobData.Job job : data.get().all()) {
             if (job.spot().isPresent() && job.wreck().isEmpty()) {
@@ -298,16 +348,33 @@ public final class TowJob {
             return;
         }
         TowJobSite site = found.get();
+        if (!site.ticking()) {
+            return;
+        }
         if (!data.isCut(spot)) {
             long began = System.nanoTime();
             Integer next = CUTTING.get(spot);
             if (next == null) {
+                // Before the first row, and again after a restart: nobody anywhere down the column.
+                if (site.occupied()) {
+                    WAITING.add(spot);
+                    return;
+                }
                 site.cutMouth();
                 next = site.mouth().getY();
             }
             int y = next;
-            for (int row = 0; row < ROWS_PER_TICK && y >= site.bottom(); row++, y--) {
-                site.cutRow(y);
+            boolean waiting = false;
+            for (int row = 0; row < ROWS_PER_TICK && y >= site.bottom() && !waiting; row++) {
+                waiting = site.occupied(y);
+                if (!waiting) {
+                    site.cutRow(y--);
+                }
+            }
+            if (waiting) {
+                WAITING.add(spot);
+            } else {
+                WAITING.remove(spot);
             }
             float millis = (System.nanoTime() - began) / 1e6f;
             SLOWEST_CUT.merge(spot, millis, Math::max);
@@ -321,7 +388,28 @@ public final class TowJob {
             site.sign();
             data.markCut(spot);
         }
+        WAITING.remove(spot);
         lay(server, data, job, site);
+    }
+
+    // Each charter is told once, when the job is first on offer to it.
+    private static void announce(MinecraftServer server, TowJobData data) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+            if (charter.isEmpty()) {
+                continue;
+            }
+            TowJobData.Job job = data.of(charter.get().id())
+                    .orElseGet(() -> TowJobData.Job.none(charter.get().id()));
+            if (!job.announced() && offeredTo(server, charter.get())) {
+                data.put(job.withAnnounced());
+                tellCharter(
+                        server,
+                        charter.get(),
+                        Component.translatable(
+                                "deepcharter.hangar.job.offer", Money.format(HangarTuning.DEFAULT.jobBounty())));
+            }
+        }
     }
 
     private static void lay(MinecraftServer server, TowJobData data, TowJobData.Job job, TowJobSite site) {
@@ -424,7 +512,7 @@ public final class TowJob {
         if (job.flatMap(TowJobData.Job::spot).isPresent()) {
             return shut + ".taken";
         }
-        return reachedLayerOne(charter.get(), ground.get()) ? shut : shut + ".reach";
+        return reachedLayerOne(charter.get(), ground.get()) ? shut + ".job" : shut + ".reach";
     }
 
     private static void deliver(MinecraftServer server, Charter charter, TowJobData.Job job, PodEntity wreck) {
@@ -450,11 +538,14 @@ public final class TowJob {
                 wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
             }
         }
-        Optional<ServerPlayer> hauler = nearestMember(server, charter, wreck);
         wreck.discard();
         tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)));
-        if (finished.fuseOwed() && hauler.isPresent()) {
-            handFuse(server, data.get(), finished, charter, hauler.get());
+        charter.roster().stream()
+                .map(server.getPlayerList()::getPlayer)
+                .filter(Objects::nonNull)
+                .forEach(member -> SoundPackets.playTo(member, DeepSound.UI_SALE));
+        if (finished.fuseOwed()) {
+            handOwedFuse(server, data.get(), finished);
         }
     }
 
@@ -470,6 +561,7 @@ public final class TowJob {
                 .map(server.getPlayerList()::getPlayer)
                 .filter(Objects::nonNull)
                 .filter(player -> player.isAlive()
+                        && !player.isSpectator()
                         && player.level() == server.overworld()
                         && player.position().distanceTo(bay) <= HANDOVER_REACH)
                 .findFirst()
@@ -492,14 +584,6 @@ public final class TowJob {
                 charter,
                 Component.translatable(
                         "deepcharter.hangar.job.fuse", player.getGameProfile().name()));
-    }
-
-    private static Optional<ServerPlayer> nearestMember(MinecraftServer server, Charter charter, PodEntity wreck) {
-        return charter.roster().stream()
-                .map(server.getPlayerList()::getPlayer)
-                .filter(Objects::nonNull)
-                .filter(player -> player.isAlive() && player.level() == wreck.level())
-                .min(Comparator.comparingDouble(player -> player.distanceToSqr(wreck)));
     }
 
     /** The line for where the tow has got to, to each member near who has not had it: tug, hook, then climb. */
@@ -575,7 +659,9 @@ public final class TowJob {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer person) {
-            person.sendSystemMessage(Component.translatable("deepcharter.hangar.job.sealed"));
+            boolean fuse = FuseFinds.isDue(person.level().getServer(), Building.PAY_OFFICE);
+            person.sendSystemMessage(Component.translatable(
+                    fuse ? "deepcharter.hangar.job.sealed" : "deepcharter.hangar.job.sealed_no_fuse"));
         }
         return InteractionResult.SUCCESS;
     }

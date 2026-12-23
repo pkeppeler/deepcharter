@@ -243,8 +243,17 @@ public final class HangarTerminal {
             return refuse("unreadable");
         }
         // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
-        if (data.get().tugOf(context.player().getUUID()).isPresent()) {
-            return refuse("tug_out");
+        Optional<HangarData.Tug> out = data.get().tugOf(context.player().getUUID());
+        if (out.isPresent()) {
+            boolean down = Hangar.podOf(server, out.get().pod())
+                    .filter(tug -> TowJob.isDownAShaft(server, tug))
+                    .isPresent();
+            return refuse(down ? "tug_down_shaft" : "tug_out");
+        }
+        // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
+        if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
+                && TowJob.offeredTo(server, charter)) {
+            return refuse("job_first");
         }
         boolean free = TowJob.owesTug(server, charter.id());
         long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
@@ -270,7 +279,7 @@ public final class HangarTerminal {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
         if (free) {
-            TowJob.useFreeTug(server, charter.id());
+            TowJob.useFreeTug(server, charter.id(), tug.getUUID());
         } else {
             buyOnDebt(server, context.player(), charter, price, "tug");
         }

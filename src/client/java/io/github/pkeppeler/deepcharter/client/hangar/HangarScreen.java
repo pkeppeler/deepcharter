@@ -164,7 +164,9 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // takes the price list's place while the job is open.
         HangarView.Job job = hangar.job();
         boolean offers = hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED;
-        List<String> wrapped = wrecked ? List.of() : wrap(jobLine(job, offers).orElse(prices));
+        List<String> wrapped = wrecked && job.state() != HangarView.JobState.OFFERED
+                ? List.of()
+                : wrap(jobLine(job, offers).orElse(prices));
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
         int moleY = closeY - GAP - status.size() * lineHeight;
         // A blank line's gap above the status, so it reads apart from the prices.
@@ -258,7 +260,11 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                         job.depth(),
                                         Money.format(HangarTuning.DEFAULT.jobBounty()))
                                 .getString())
-                        : Optional.empty();
+                        : Optional.of(Component.translatable("screen.deepcharter.hangar.job.waiting")
+                                .getString());
+            case CLEARING ->
+                Optional.of(Component.translatable("screen.deepcharter.hangar.job.clearing")
+                        .getString());
             case TAKEN ->
                 Optional.of(Component.translatable(
                                 "screen.deepcharter.hangar.job.taken",

@@ -82,6 +82,8 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
         OFFERED,
         /** The shaft is being cut, or the wreck lies at its foot. */
         TAKEN,
+        /** The cut waits for somebody to get out of the shaft. */
+        CLEARING,
         /** The wreck is on a cable. */
         HOOKED
     }

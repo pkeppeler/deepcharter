@@ -39,6 +39,8 @@ public final class TowJobData extends SavedData {
      * @param tugUsed  the charter has had its free tug
      * @param spot     the shaft the charter holds while its job is open
      * @param fuseOwed the Pay Office fuse is earned and nobody has been handed it yet
+     * @param freeTug  the job's free tug, to give it back if it docks with nothing in tow
+     * @param announced the charter has been told that the job is on offer
      */
     public record Job(
             CharterId charter,
@@ -46,45 +48,63 @@ public final class TowJobData extends SavedData {
             boolean done,
             boolean tugUsed,
             Optional<Integer> spot,
-            boolean fuseOwed) {
+            boolean fuseOwed,
+            Optional<UUID> freeTug,
+            boolean announced) {
         private static final Codec<Job> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         CharterId.CODEC.fieldOf("charter").forGetter(Job::charter),
                         UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(Job::wreck),
                         Codec.BOOL.fieldOf("done").forGetter(Job::done),
                         Codec.BOOL.fieldOf("tug_used").forGetter(Job::tugUsed),
                         Codec.INT.optionalFieldOf("spot").forGetter(Job::spot),
-                        Codec.BOOL.fieldOf("fuse_owed").forGetter(Job::fuseOwed))
+                        Codec.BOOL.fieldOf("fuse_owed").forGetter(Job::fuseOwed),
+                        UUIDUtil.CODEC.optionalFieldOf("free_tug").forGetter(Job::freeTug),
+                        Codec.BOOL.fieldOf("announced").forGetter(Job::announced))
                 .apply(instance, Job::new));
 
         /** A charter that has not taken the job yet. */
         static Job none(CharterId charter) {
-            return new Job(charter, Optional.empty(), false, false, Optional.empty(), false);
+            return new Job(charter, Optional.empty(), false, false, Optional.empty(), false, Optional.empty(), false);
+        }
+
+        private Job with(Optional<UUID> pod, boolean isDone, Optional<Integer> at, boolean owesFuse) {
+            return new Job(charter, pod, isDone, tugUsed, at, owesFuse, freeTug, announced);
         }
 
         /** Holding the shaft {@code at}, its wreck not laid yet. */
         Job claiming(int at) {
-            return new Job(charter, Optional.empty(), done, tugUsed, Optional.of(at), fuseOwed);
+            return with(Optional.empty(), done, Optional.of(at), fuseOwed);
         }
 
         Job laid(UUID pod) {
-            return new Job(charter, Optional.of(pod), done, tugUsed, spot, fuseOwed);
+            return with(Optional.of(pod), done, spot, fuseOwed);
         }
 
         /** The wreck left the world some other way: the shaft is let go and the job is offered again. */
         Job reopened() {
-            return new Job(charter, Optional.empty(), done, tugUsed, Optional.empty(), fuseOwed);
+            return with(Optional.empty(), done, Optional.empty(), fuseOwed);
         }
 
         Job finished(boolean owesFuse) {
-            return new Job(charter, Optional.empty(), true, tugUsed, Optional.empty(), owesFuse);
-        }
-
-        Job withTugUsed() {
-            return new Job(charter, wreck, done, true, spot, fuseOwed);
+            return with(Optional.empty(), true, Optional.empty(), owesFuse);
         }
 
         Job withFuseHanded() {
-            return new Job(charter, wreck, done, tugUsed, spot, false);
+            return with(wreck, done, spot, false);
+        }
+
+        /** The charter has its free tug, {@code tug}. */
+        Job withTug(UUID tug) {
+            return new Job(charter, wreck, done, true, spot, fuseOwed, Optional.of(tug), announced);
+        }
+
+        /** The free tug is back unused: the next one is free again. */
+        Job withTugBack() {
+            return new Job(charter, wreck, done, false, spot, fuseOwed, Optional.empty(), announced);
+        }
+
+        Job withAnnounced() {
+            return new Job(charter, wreck, done, tugUsed, spot, fuseOwed, freeTug, true);
         }
     }
 
@@ -160,14 +180,24 @@ public final class TowJobData extends SavedData {
                 .findFirst();
     }
 
-    boolean isCut(int spot) {
+    // test-seam: TowJobTest reads that a cut shaft survives a save
+    public boolean isCut(int spot) {
         return state.orThrow().cut.contains(spot);
     }
 
-    void markCut(int spot) {
+    // test-seam: TowJobTest records a cut shaft to save and load
+    public void markCut(int spot) {
         if (state.orThrow().cut.add(spot)) {
             setDirty();
         }
+    }
+
+    /** Forgets every job and cut shaft. */
+    // test-seam: TowJobTest fills the shafts anew, and the server's records must go with them
+    public void forget() {
+        state.orThrow().jobs.clear();
+        state.orThrow().cut.clear();
+        setDirty();
     }
 
     public void put(Job job) {

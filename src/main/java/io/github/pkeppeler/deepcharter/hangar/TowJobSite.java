@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -160,13 +162,9 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
      * block entity, a structure's piece, a plinth, a hole dug in the yard and anything alive each refuse it.
      */
     public boolean clear() {
-        AABB above = new AABB(mouth.offset(-SHAFT_HALF - 1, 1, -SHAFT_HALF - 1))
-                .minmax(new AABB(mouth.offset(SHAFT_HALF + 1, 3, SHAFT_HALF + 1)));
-        AABB below = new AABB(floor.offset(-CHAMBER_HALF_EAST - 1, -1, -CHAMBER_HALF_SOUTH - 1))
-                .minmax(new AABB(floor.offset(CHAMBER_HALF_EAST + 1, HEIGHT, CHAMBER_HALF_SOUTH + 1)));
-        // entity-query: the yard and what is under it are in the chunks round the player at the console, which tick
-        if (!level.getEntitiesOfClass(Entity.class, above).isEmpty()
-                || !level.getEntitiesOfClass(Entity.class, below).isEmpty()) {
+        // entity-query: the yard and what is under it are in chunks that tick entities: the console's caller checks
+        if (!level.getEntitiesOfClass(Entity.class, column()).isEmpty()
+                || !level.getEntitiesOfClass(Entity.class, chamber()).isEmpty()) {
             return false;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -205,23 +203,83 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
         return true;
     }
 
+    // The shaft from under the chamber to the air over its mouth, shell included.
+    private AABB column() {
+        return new AABB(mouth.offset(-SHAFT_HALF - 1, 0, -SHAFT_HALF - 1))
+                .minmax(new AABB(new BlockPos(mouth.getX() + SHAFT_HALF + 1, bottom(), mouth.getZ() + SHAFT_HALF + 1)))
+                .expandTowards(0, 3, 0);
+    }
+
+    private AABB chamber() {
+        return new AABB(floor.offset(-CHAMBER_HALF_EAST - 1, -1, -CHAMBER_HALF_SOUTH - 1))
+                .minmax(new AABB(floor.offset(CHAMBER_HALF_EAST + 1, HEIGHT, CHAMBER_HALF_SOUTH + 1)));
+    }
+
+    // A body a cut must wait for: one that would fall or be shut in. A dropped item is neither.
+    private static boolean isBody(Entity entity) {
+        return entity.isPickable() && !entity.isSpectator();
+    }
+
+    /**
+     * True when the shaft's chunks tick their entities and have them loaded. Until then a query can miss what is
+     * there, as on the first ticks after a restart, so nothing is cut or laid.
+     */
+    boolean ticking() {
+        for (int dx = -CHAMBER_HALF_EAST - 1; dx <= CHAMBER_HALF_EAST + 1; dx += CHAMBER_HALF_EAST + 1) {
+            for (int dz = -CHAMBER_HALF_SOUTH - 1; dz <= CHAMBER_HALF_SOUTH + 1; dz += CHAMBER_HALF_SOUTH + 1) {
+                BlockPos at = floor.offset(dx, 0, dz);
+                if (!level.isPositionEntityTicking(at) || !level.areEntitiesLoaded(ChunkPos.pack(at))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** True while a body is anywhere in the shaft or chamber: the cut does not begin under or around them. */
+    boolean occupied() {
+        // entity-query: the caller has checked that these chunks tick entities
+        return !level.getEntitiesOfClass(Entity.class, column().deflate(1, 0, 1), TowJobSite::isBody)
+                        .isEmpty()
+                || !level.getEntitiesOfClass(Entity.class, chamber().deflate(1, 0, 1), TowJobSite::isBody)
+                        .isEmpty();
+    }
+
+    /** True while a body stands in or on what the row at {@code y} takes away. */
+    boolean occupied(int y) {
+        boolean chamber = y - 1 <= floor.getY() + HEIGHT;
+        int halfEast = chamber ? CHAMBER_HALF_EAST : SHAFT_HALF;
+        int halfSouth = chamber ? CHAMBER_HALF_SOUTH : SHAFT_HALF;
+        AABB row = new AABB(
+                floor.getX() - halfEast,
+                y,
+                floor.getZ() - halfSouth,
+                floor.getX() + halfEast + 1,
+                y + 2.5,
+                floor.getZ() + halfSouth + 1);
+        // entity-query: the caller has checked that these chunks tick entities
+        return !level.getEntitiesOfClass(Entity.class, row, TowJobSite::isBody).isEmpty();
+    }
+
     /** The lowest row the cut writes. The cut goes down from {@code mouth.getY()} to it. */
     public int bottom() {
         return floor.getY() - 1;
     }
 
-    /** The rail and the corner lamps, laid first so that nobody walks into the hole as it opens. */
+    /** The rail and the corner lamps, two high, laid first so that nobody walks or hops into the hole. */
     public void cutMouth() {
         int ring = SHAFT_HALF + 1;
-        for (int i = -SHAFT_HALF; i <= SHAFT_HALF; i++) {
-            rail(mouth.offset(i, 1, -ring), Direction.SOUTH);
-            rail(mouth.offset(i, 1, ring), Direction.NORTH);
-            rail(mouth.offset(-ring, 1, i), Direction.EAST);
-            rail(mouth.offset(ring, 1, i), Direction.WEST);
-        }
-        for (int dx = -ring; dx <= ring; dx += 2 * ring) {
-            for (int dz = -ring; dz <= ring; dz += 2 * ring) {
-                set(mouth.offset(dx, 1, dz), ColonyBlocks.COMPANY_LAMP.defaultBlockState());
+        for (int up = 1; up <= 2; up++) {
+            for (int i = -SHAFT_HALF; i <= SHAFT_HALF; i++) {
+                rail(mouth.offset(i, up, -ring), Direction.SOUTH);
+                rail(mouth.offset(i, up, ring), Direction.NORTH);
+                rail(mouth.offset(-ring, up, i), Direction.EAST);
+                rail(mouth.offset(ring, up, i), Direction.WEST);
+            }
+            for (int dx = -ring; dx <= ring; dx += 2 * ring) {
+                for (int dz = -ring; dz <= ring; dz += 2 * ring) {
+                    set(mouth.offset(dx, up, dz), ColonyBlocks.COMPANY_LAMP.defaultBlockState());
+                }
             }
         }
     }
@@ -238,7 +296,7 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
                 ComponentSerialization.CODEC
                         .encodeStart(
                                 level.registryAccess().createSerializationContext(NbtOps.INSTANCE),
-                                Component.translatable("sign.deepcharter.old_shaft"))
+                                Component.translatable("sign.deepcharter.old_shaft", Depth.of(level, floor.getY())))
                         .getOrThrow());
         saved.putString("billboard", "vertical");
         Entity display = EntityType.create(
@@ -251,7 +309,7 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
             DeepCharter.LOGGER.error("Could not make the sign of the shaft at {}", mouth.toShortString());
             return;
         }
-        display.setPos(Vec3.atBottomCenterOf(mouth.offset(0, 2, -SHAFT_HALF - 1)));
+        display.setPos(Vec3.atBottomCenterOf(mouth.offset(0, 3, -SHAFT_HALF - 1)));
         level.addFreshEntity(display);
     }
 
@@ -270,28 +328,27 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
                 boolean inShaft = Math.abs(dx) <= SHAFT_HALF && Math.abs(dz) <= SHAFT_HALF;
                 boolean hollow = (inShaft && y >= floor.getY())
                         || (!solid && Math.abs(dx) <= halfEast && Math.abs(dz) <= halfSouth);
-                if (hollow) {
+                boolean lamp =
+                        y == floor.getY() && Math.abs(dx) == CHAMBER_HALF_EAST && Math.abs(dz) == CHAMBER_HALF_SOUTH;
+                if (lamp) {
+                    set(pos, ColonyBlocks.COMPANY_LAMP.defaultBlockState());
+                } else if (hollow) {
                     set(pos, Blocks.AIR.defaultBlockState());
                 } else {
                     seal(pos);
                 }
             }
         }
-        if (y == floor.getY()) {
-            for (int dx = -CHAMBER_HALF_EAST; dx <= CHAMBER_HALF_EAST; dx += 2 * CHAMBER_HALF_EAST) {
-                for (int dz = -CHAMBER_HALF_SOUTH; dz <= CHAMBER_HALF_SOUTH; dz += 2 * CHAMBER_HALF_SOUTH) {
-                    set(floor.offset(dx, 0, dz), ColonyBlocks.COMPANY_LAMP.defaultBlockState());
-                }
-            }
-        }
     }
 
-    /** Rock where a cell of the shell is air, fluid or gas, unless something is standing in it. */
+    /** Rock where a cell of the shell is air, fluid or gas, unless a body is standing in it. */
     private void seal(BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         boolean open = state.isAir() || !state.getFluidState().isEmpty() || state.is(HazardBlocks.GAS_POCKET);
         // entity-query: the cell of a shaft being cut round the console's player: a miss leaves rock, nobody in it
-        if (!open || !level.getEntitiesOfClass(Entity.class, new AABB(pos)).isEmpty()) {
+        if (!open
+                || !level.getEntitiesOfClass(Entity.class, new AABB(pos), TowJobSite::isBody)
+                        .isEmpty()) {
             return;
         }
         set(
@@ -301,9 +358,15 @@ public record TowJobSite(int spot, ServerLevel level, BlockPos mouth, BlockPos f
                         .defaultBlockState());
     }
 
+    // A block somebody put in the way since the check is broken, with its drops and contents, never just replaced.
     private void set(BlockPos pos, BlockState state) {
-        if (!level.getBlockState(pos).equals(state)) {
-            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        BlockState old = level.getBlockState(pos);
+        if (old.equals(state)) {
+            return;
         }
+        if (old.hasBlockEntity() || (!old.isAir() && !isNatural(old))) {
+            level.destroyBlock(pos, true);
+        }
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
     }
 }

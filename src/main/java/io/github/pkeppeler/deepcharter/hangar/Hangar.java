@@ -384,11 +384,17 @@ public final class Hangar {
         pod.ejectPassengers();
         PodTug.retire(pod);
         TowJob.tugDocked(server);
+        boolean givenBack = !towing && TowJob.returnTug(server, pod.getUUID());
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
+                // action-bar: deepcharter.hangar.tug_docked_free
                 player.sendOverlayMessage(Component.translatable(
-                        towing ? "deepcharter.hangar.tug_docked" : "deepcharter.hangar.tug_docked_empty"));
+                        towing
+                                ? "deepcharter.hangar.tug_docked"
+                                : givenBack
+                                        ? "deepcharter.hangar.tug_docked_free"
+                                        : "deepcharter.hangar.tug_docked_empty"));
             }
         }
     }

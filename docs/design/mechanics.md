@@ -4144,7 +4144,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.
 
-**The job.** Once a charter has drilled down to layer 1, the hangar offers it, in one line with one press. A wrecked Mole lies at the foot of an old Company shaft, already cut, under the railed mouth in the striped yard west of town, 199 m down in the Stone Benches. The player takes the free tug, flies down, gets out with the cable from the tug's hold, hooks tug then wreck, boards, climbs out and docks. Each step is told as it is reached.
+**The job.** Once a charter has drilled down to layer 1, the hangar offers it, in one line with one press. A wrecked Mole lies at the foot of an old Company shaft, already cut, under the railed mouth by the west gate, 199 m down in the Stone Benches. The player takes the free tug, flies down, gets out with the cable from the tug's hold, hooks tug then wreck, boards, climbs out and docks. Each step is told as it is reached. The offer is told once in chat. A free tug that docks empty leaves the next one free. The cut waits for anybody in the shaft.
 
 **Trade-offs.** The trip is calm: no hazard is in the shaft, nothing hunts there, and the tug comes home with over half its tank. It takes about five minutes. The $250 is one to two layer 1 runs.
 
