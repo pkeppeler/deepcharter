@@ -22,7 +22,7 @@ What the figures should be is not said here. The targets come with [#2316](https
 4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,400 in layer 4. Layer 2 holds a player who buys everything for an hour and a half. In layer 4, about five dives pay for a $23,750 part.
 5. **Running costs hardly count.** A tank of fuel costs $10 and a haul sells for $450 to $750. In the top zone fuel, repairs and all come to about 4% of the haul. Fuel limits a dive by its litres, never by its price.
 
-Also: 13 parts ($23,750 to $118,750) are in the price list and no built pod takes them.
+Also: 11 parts ($23,750 to $118,750) are in the price list and no built pod takes them.
 
 ## How close it is to real play
 
@@ -35,7 +35,7 @@ One playtest was timed (2026-12-22, `/deepcharter rampup`). The model is run wit
 
 - **The first row proves nothing:** the 8 seconds a pilot spends on each ore were chosen to land near it. The second row was not fitted.
 - **The second row is a loose test.** "All the upgrades" is read as the five main tracks (drill, hull, engine, tank, bay) at tier 2, the best a Mole takes. The playtest did not say, nor how many shared the account, and the two readings lie to either side of what was played.
-- The test allows 25% on the first and a third on the second. One timed session is thin: the marks of the next playtest should go into the same test.
+- The test allows 25% on the first. For the second, what was played has to lie between the two: the model may be about 14% slower than it is or 24% faster before it fails. It uses that day's prices, so a new price cannot fail it. One timed session is thin: the marks of the next playtest should go into the same test.
 
 ## What it assumes
 
@@ -171,7 +171,7 @@ Prices are after the trade-in of the part below (a quarter of its price). "Worth
 
 ## What a dive earns
 
-In the layer's own pod (Mole, Mole, Prospector, Badger) with the best parts it takes, starting at the zone's top. Below layer 1 it sells at the outpost for 80%.
+In the layer's own pod (Mole, Mole, Prospector, Badger) with the best main parts it takes (drill, hull, engine, tank, bay), starting at the zone's top. Below layer 1 it sells at the outpost for 80%.
 
 | Zone | Minutes | Ores | Sells for | Costs | A minute |
 |---|---|---|---|---|---|

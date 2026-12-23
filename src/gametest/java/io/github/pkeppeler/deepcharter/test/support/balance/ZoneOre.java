@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -80,6 +82,28 @@ record ZoneOre(
 
     static Ware ware(OreType type, double share) {
         return new Ware(type.value(), type.mass(), type, share);
+    }
+
+    /** This zone where the ores that {@code dollars} names, by their item's path, sell for that. */
+    ZoneOre sellingFor(Map<String, Long> dollars) {
+        UnaryOperator<List<Ware>> priced = wares -> wares.stream()
+                .map(ware -> ware.ore() == null
+                        ? ware
+                        : new Ware(
+                                dollars.getOrDefault(ware.ore().itemId().getPath(), ware.value()),
+                                ware.mass(),
+                                ware.ore(),
+                                ware.share()))
+                .toList();
+        return new ZoneOre(
+                name,
+                rockShare,
+                wallPerRow,
+                flownPerOre,
+                priced.apply(inRock),
+                priced.apply(onWalls),
+                finds,
+                companyRock);
     }
 
     /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */

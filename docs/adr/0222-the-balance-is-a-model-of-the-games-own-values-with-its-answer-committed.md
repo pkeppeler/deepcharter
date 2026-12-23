@@ -20,7 +20,7 @@ About 40 price checks held each price to a number of "runs", and players still b
 - **No payout or charge is left out quietly.** `balance/money-sites.txt` lists every class that pays or charges a charter, and whether the model counts it or why not. A new one fails until it has a line. The check is a scan of the source for the calls that pay and charge, so it is a stopgap: it does not see money that moves another way, nor a price that is only shown. [#2315](https://github.com/pkeppeler/deepcharter/issues/2315) replaces it with a list that every price must be entered in to exist.
 - **The merge gate asks for words:** a PR that changes the snapshot has a `Balance change: <what and why>` line.
 - **It runs on every push that changes the game,** whatever the affected-test graph says ([ADR 0116](0116-ci-runs-the-affected-tests-on-a-pr-push-and-the-full-suites-on-a-batch.md)), because it reads values from further away than the graph follows. A batch runs it on the merged tree, so two PRs that move the balance only together are caught there.
-- **There is one model of income.** The old checks in runs are gone or count in its dives. `EarlyRunModel` keeps the zones and the bore that tests of creatures and hazards use, and says nothing of money.
+- **There is one model of income.** The old checks in runs are gone or count in its dives. `EarlyRunModel` keeps the zones and the bore that tests of creatures and hazards use, and works out no income.
 - **Minutes count from the first pod in layer 1,** so a change to the opening does not move every line.
 - **The drill's speed is an input, never a knob** (user, 2026-12-22). Nothing here suggests changing it.
 
@@ -33,4 +33,5 @@ The feature map's outputs restate a file that is reviewed anyway. The snapshot s
 - A change to a price, an ore, a fuel rate, a pod part or layer terrain runs `tools/balance.sh`, or `--survey` for terrain, and commits the diff.
 - The model is right to about a third. It leaves out skill, building, getting lost and talking, so it is a ruler for changes and not a forecast of a session.
 - What went with the old checks: the bands that held each part, suit tier and chassis to a number of runs, the floor under each layer 3 zone's income, and the literals of a layer 2 run from the outpost. The snapshot shows every one of those moves, and until #2316 nothing says how far is too far. The bands of items, creatures and finds were carried over from runs to dives by one factor for each layer, so none is looser, and no price moved.
-- It is held to the one timed playtest. The next one's marks belong in the same test.
+- It is held to the one timed playtest, at the prices of that day, so a new price does not fail it. The next playtest's marks belong in the same test, with their own day's prices.
+- **Nothing but the snapshot fails on a price.** What the model says of the balance, how far it hangs on each assumption included, is a line there, and `tools/balance.sh` accepts it. No other test of the model holds a number of minutes or dives that a new price could move.

@@ -47,19 +47,21 @@ public final class ProgressionModel {
      * @param towJob         false for no tow job, as before #2204
      * @param layers         the layers the charter plays, from the top
      * @param luck           what each ore off a wall is; null for the average
+     * @param pinned         dollars that differ from the game's, by {@link Buy#id} or by the path of an ore's item
      */
     public record WhatIf(
             double layerOnePrices,
             boolean wallGold,
             boolean towJob,
             int layers,
-            @Nullable Luck luck) {
+            @Nullable Luck luck,
+            Map<String, Long> pinned) {
         /** The game as it is. */
-        public static final WhatIf AS_IT_IS = new WhatIf(1, true, true, CampaignBands.lastLayer(), null);
+        public static final WhatIf AS_IT_IS = new WhatIf(1, true, true, CampaignBands.lastLayer(), null, Map.of());
 
         /** The game with layer 1's parts, all but the first scanner, at {@code times} their price. */
         public static WhatIf layerOnePricesTimes(double times) {
-            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null);
+            return new WhatIf(times, true, true, CampaignBands.lastLayer(), null, Map.of());
         }
 
         long price(Buy buy) {
@@ -67,7 +69,8 @@ public final class ProgressionModel {
                     && part.fromLayer() == 1
                     && part.tier() <= Chassis.MOLE.tierCap()
                     && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
-            return raised ? Math.round(buy.price() * layerOnePrices) : buy.price();
+            long price = pinned.getOrDefault(buy.id(), buy.price());
+            return raised ? Math.round(price * layerOnePrices) : price;
         }
     }
 
@@ -83,7 +86,7 @@ public final class ProgressionModel {
         List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
             layers.add(EarlyRunModel.zoneNames(layer).stream()
-                    .map(name -> ZoneOre.load(name, survey))
+                    .map(name -> ZoneOre.load(name, survey).sellingFor(whatIf.pinned()))
                     .map(zone -> whatIf.wallGold() ? zone : zone.withoutWallGold())
                     .toList());
         }

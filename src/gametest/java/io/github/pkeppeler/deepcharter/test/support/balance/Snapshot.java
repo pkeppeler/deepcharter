@@ -21,6 +21,8 @@ import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Cli
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,6 +38,8 @@ import java.util.Optional;
  */
 public final class Snapshot {
     private static final int CREW = 4;
+    /** Where a climb is measured: what ends a stage of it. */
+    private static final List<String> MARKS = List.of("engine 2", "prospector restore", "badger restore", "engine 4");
 
     private final Climb solo = ProgressionModel.climb(1, Pilot.TYPICAL, Shopper.EVERYTHING);
     private final Climb quick = ProgressionModel.climb(1, Pilot.QUICK, Shopper.EVERYTHING);
@@ -53,13 +57,32 @@ public final class Snapshot {
         for (FindKind find : FindKind.values()) {
             lines.add("find %s: sells for %s, weighs %.0f".formatted(find.id(), dollars(find.value()), find.mass()));
         }
+        parts(lines);
         chances(lines);
         income(lines);
         prices(lines);
         dives(lines);
         upgrades(lines);
         pace(lines);
+        assumptions(lines);
         return lines;
+    }
+
+    /**
+     * What each part does, from the stock part to the last tier. Where the number is only the tier's, what the tier
+     * does is in the track's own tuning and not here (#2315).
+     */
+    private static void parts(List<String> lines) {
+        for (ComponentTrack track : ComponentTrack.values()) {
+            List<String> values = new ArrayList<>();
+            for (int tier = 0; tier <= track.maxTier(); tier++) {
+                values.add(new BigDecimal(Float.toString(UpgradeTuning.DEFAULT.value(track, tier)))
+                        .stripTrailingZeros()
+                        .toPlainString());
+            }
+            lines.add("part %s: %s from stock to tier %d"
+                    .formatted(track.id(), String.join(", ", values), track.maxTier()));
+        }
     }
 
     /** The chance of each sale ore and find for one block of a zone's rock, in percent, as its fill has it. */
@@ -147,7 +170,7 @@ public final class Snapshot {
         }
     }
 
-    /** A dive into each zone, from its top, in the layer's pod with the best parts it takes. */
+    /** A dive into each zone, from its top, in the layer's pod with the best main parts it takes. */
     private static void dives(List<String> lines) {
         for (Map.Entry<String, Dive> entry : Dives.byZone().entrySet()) {
             Dive dive = entry.getValue();
@@ -205,6 +228,28 @@ public final class Snapshot {
             finished.add(minutes(crew.moleFinished(pilot)));
         }
         lines.add("pace crew of %d: their Moles are finished at %s min".formatted(CREW, String.join(", ", finished)));
+    }
+
+    /** Each judgment of the model, and how far the climb hangs on it: a twentieth is as fine as that can be told. */
+    private void assumptions(List<String> lines) {
+        for (Assumption assumption : Assumption.values()) {
+            double most = 0;
+            for (double factor : new double[] {2 / 3.0, 4 / 3.0}) {
+                Climb moved = ProgressionModel.climb(1, Pilot.TYPICAL.with(assumption, factor), Shopper.EVERYTHING);
+                for (String mark : MARKS) {
+                    double before = solo.first(mark).orElseThrow();
+                    most = Math.max(most, Math.abs(moved.first(mark).orElseThrow() / before - 1));
+                }
+            }
+            long twentieths = Math.round(most * 20);
+            lines.add("assumption %s: %s, a third off moves the climb by %s"
+                    .formatted(
+                            assumption.name().toLowerCase(Locale.ROOT),
+                            BigDecimal.valueOf(assumption.value())
+                                    .stripTrailingZeros()
+                                    .toPlainString(),
+                            twentieths == 0 ? "next to nothing" : "up to about " + 5 * twentieths + "%"));
+        }
     }
 
     /** The minutes, as the snapshot rounds them, at which the first pilot of {@code climb} buys each thing. */
