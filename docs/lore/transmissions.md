@@ -68,7 +68,7 @@ T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204]
 > Your first Mole is at the HANGAR, first street from the gate.
 
 **T07 · Layer 1 entered · Personnel · B1**
-> Your first descent! The rock is harder from here, so your drill slows. A first-descent bonus has been credited to your account. Onward to retirement!
+> Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!
 
 **T08 · L1 Stone Benches · Hal** (`▌INCOMING — POD MOLE-0117`)
 > Stone Benches already? Look at you go, kid. Twenty-two years on the Claim and I never took to it that quick. Friday I'm done, so sing out while you've got me. I'm usually somewhere below you.
