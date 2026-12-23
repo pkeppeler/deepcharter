@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -321,9 +320,10 @@ public final class ScannerViewScreen extends Screen {
     private Component footer(double mouseX, double mouseY) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(mouseX, mouseY);
-        return cell.filter(at -> scanned != null)
-                .flatMap(at -> worth(Objects.requireNonNull(scanned, "filtered").cell(at[0], at[1])))
-                .orElseGet(ScannerViewScreen::hint);
+        if (scanned == null || cell.isEmpty()) {
+            return hint();
+        }
+        return worth(scanned.cell(cell.get()[0], cell.get()[1])).orElseGet(ScannerViewScreen::hint);
     }
 
     /** What a named find pays and weighs, or empty for any other cell. */
@@ -444,7 +444,7 @@ public final class ScannerViewScreen extends Screen {
         if (client.player != null
                 && client.player.getVehicle() instanceof PodEntity pod
                 && MapFeatures.of(pod).memory()) {
-            client.gui.setScreen(new ExploredViewScreen(pod, MapFeatures.of(pod)));
+            client.gui.setScreen(new ExploredViewScreen(pod));
         } else if (ScannerHud.slice() != null) {
             client.gui.setScreen(new ScannerViewScreen());
         }

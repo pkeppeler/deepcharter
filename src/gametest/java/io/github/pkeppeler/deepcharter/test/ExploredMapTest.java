@@ -68,6 +68,11 @@ public class ExploredMapTest {
         return ScanSlice.scan(blocks, origin, Direction.EAST, tier, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
     }
 
+    /** Where a test saves a map, in a folder of its own. */
+    private static Path newFile() throws IOException {
+        return Files.createTempDirectory("explored").resolve("map.dat");
+    }
+
     private static void expectKind(GameTestHelper helper, ExploredProbe map, BlockPos pos, Kind kind, String what) {
         Optional<Reading> read = map.at(pos);
         expect(
@@ -115,7 +120,7 @@ public class ExploredMapTest {
                 map.at(beside),
                 map.at(under));
 
-        Path file = Files.createTempDirectory("explored").resolve("map.dat");
+        Path file = newFile();
         map.write(file);
         String saved = Files.readString(file, StandardCharsets.ISO_8859_1);
         for (BlockState hidden : List.of(
@@ -334,7 +339,7 @@ public class ExploredMapTest {
         BlockPos stood = origin.offset(0, 40, 0);
         ExploredProbe map = ExploredProbe.empty(helper.getLevel());
         map.remember(scan(new GridBlocks().set(ore, Blocks.GOLD_ORE.defaultBlockState()), origin, 1), Set.of(), 0);
-        Path file = Files.createTempDirectory("explored").resolve("map.dat");
+        Path file = newFile();
         map.write(file);
         map.stoodIn(stood, 1);
         map.packAll(10_000);
@@ -355,7 +360,7 @@ public class ExploredMapTest {
     @GameTest
     public void theCopyBesideAMissingOrDamagedFileIsRead(GameTestHelper helper) throws IOException {
         BlockPos stood = helper.absolutePos(new BlockPos(1, 2, 1));
-        Path file = Files.createTempDirectory("explored").resolve("map.dat");
+        Path file = newFile();
         Path copy = file.resolveSibling("map.dat_old");
         ExploredProbe map = ExploredProbe.empty(helper.getLevel());
         map.stoodIn(stood, 0);
@@ -508,7 +513,7 @@ public class ExploredMapTest {
     /** A file of a later version is refused, which leaves it alone; the numbers a file holds never move. */
     @GameTest
     public void aLaterVersionIsRefusedAndTheKindsKeepTheirNumbers(GameTestHelper helper) throws IOException {
-        Path file = Files.createTempDirectory("explored").resolve("map.dat");
+        Path file = newFile();
         CompoundTag later = new CompoundTag();
         later.putInt("version", 99);
         NbtIo.write(later, file);

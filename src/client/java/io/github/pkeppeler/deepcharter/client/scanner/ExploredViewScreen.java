@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -135,9 +136,9 @@ public final class ExploredViewScreen extends Screen {
         }
     }
 
-    public ExploredViewScreen(PodEntity ridden, MapFeatures features) {
+    public ExploredViewScreen(PodEntity ridden) {
         super(Component.translatable("screen.deepcharter.explored.title"));
-        this.features = features;
+        this.features = MapFeatures.of(ridden);
         BlockPos pod = ridden.blockPosition();
         ClientExplored.show(ridden.level().dimension());
         this.crosshair = pod;
@@ -308,8 +309,8 @@ public final class ExploredViewScreen extends Screen {
         CrtTuning crt = CrtTuning.current();
         for (Pane pane : panes()) {
             boolean isLarge = pane.plane() == large;
-            int right = pane.left() + pane.width();
-            int bottom = pane.top() + pane.height();
+            int right = pane.right();
+            int bottom = pane.bottom();
             int line = pane.top() - LINE + 1;
             CrtDraw.glowText(graphics, font, type(title(pane.plane())), pane.left(), line, crt.phosphorColor());
             if (isLarge) {
@@ -433,13 +434,11 @@ public final class ExploredViewScreen extends Screen {
 
     private void draw(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
         MapPlane plane = pane.plane();
-        graphics.fill(
-                pane.left(), pane.top(), pane.left() + pane.width(), pane.top() + pane.height(), look.frameColor());
+        graphics.fill(pane.left(), pane.top(), pane.right(), pane.bottom(), look.frameColor());
         int gui = guiScale();
         ExploredPicture picture = picture(plane);
         picture.show(
                 new Shot(
-                        plane,
                         plane == MapPlane.ABOVE && allDepths,
                         plane.isUpright() && features.outlines(),
                         plane.depth(crosshair),
@@ -502,8 +501,7 @@ public final class ExploredViewScreen extends Screen {
             labels.force(
                     line,
                     (int) pane.middleX() - labels.width(line) / 2,
-                    pane.top() + look.explored().crosshairPixels() + CLEAR,
-                    look.rulerLabelColor());
+                    pane.top() + look.explored().crosshairPixels() + CLEAR);
         }
     }
 
@@ -525,7 +523,7 @@ public final class ExploredViewScreen extends Screen {
         int top = screenY(pane, -1 - (origin.getY() + area.up()));
         int bottom = screenY(pane, -origin.getY() + area.down());
         if (plane == own) {
-            if (Math.abs(own.depth(origin) - own.depth(crosshair)) <= ExploredPicture.THICKNESS / 2) {
+            if (ExploredPicture.inCut(own.depth(origin), own.depth(crosshair))) {
                 int left = screenX(pane, middle - area.halfWidth());
                 int right = screenX(pane, middle + area.halfWidth() + 1);
                 CrtDraw.border(graphics, left - 1, top - 1, right + 1, bottom + 1, colour);
@@ -549,18 +547,15 @@ public final class ExploredViewScreen extends Screen {
 
     /** How far the pod lies off what {@code plane} shows, or 0 when it is in it. */
     private int podOff(MapPlane plane, PodEntity pod) {
-        int off = plane.depth(pod.blockPosition()) - plane.depth(crosshair);
-        return Math.abs(off) <= ExploredPicture.THICKNESS / 2 || (plane == MapPlane.ABOVE && allDepths) ? 0 : off;
+        int depth = plane.depth(pod.blockPosition());
+        int cut = plane.depth(crosshair);
+        return ExploredPicture.inCut(depth, cut) || (plane == MapPlane.ABOVE && allDepths) ? 0 : depth - cut;
     }
 
     /** The label of a pod that is not in the level or cut that the large view shows. */
     // test-seam: the client test reads what the hollow mark says
     public Optional<Component> podAway() {
-        return pod().map(pod -> podOff(large, pod)).filter(off -> off != 0).map(this::podAway);
-    }
-
-    private Component podAway(int off) {
-        return podAway(large, off);
+        return pod().map(pod -> podOff(large, pod)).filter(off -> off != 0).map(off -> podAway(large, off));
     }
 
     private static Component podAway(MapPlane plane, int off) {
@@ -594,7 +589,7 @@ public final class ExploredViewScreen extends Screen {
                     && !labels.place(away, left, top)
                     && !labels.place(away, right, top + LINE)
                     && !labels.place(away, right, top - LINE)) {
-                labels.force(away, right, top + LINE, look.rulerLabelColor());
+                labels.force(away, right, top + LINE);
             }
         }
     }
@@ -612,15 +607,8 @@ public final class ExploredViewScreen extends Screen {
     private void keepMarksClear(Pane pane, MapLabels labels, ScannerLook look) {
         pod().ifPresent(pod -> labels.keepClear(podAt(pane, pod)));
         if (features.fromAbove()) {
-            int cx = screenX(pane, pane.plane().across(crosshair) + 0.5);
-            int cy = screenY(pane, pane.plane().down(crosshair) + 0.5);
-            int box = look.explored().crosshairBoxPixels();
-            int reach = look.explored().crosshairPixels();
-            labels.keepClear(new ScreenRectangle(cx - box, cy - box, 2 * box + 1, 2 * box + 1));
-            labels.keepClear(new ScreenRectangle(cx, pane.top(), 1, reach));
-            labels.keepClear(new ScreenRectangle(cx, pane.bottom() - reach, 1, reach));
-            labels.keepClear(new ScreenRectangle(pane.left(), cy, reach, 1));
-            labels.keepClear(new ScreenRectangle(pane.right() - reach, cy, reach, 1));
+            labels.keepClear(crosshairBox(pane, look));
+            crosshairMarks(pane, look).forEach(labels::keepClear);
         }
     }
 
@@ -682,19 +670,16 @@ public final class ExploredViewScreen extends Screen {
      * none: the map says nothing of what is unexplored.
      */
     private Map<Integer, Zone> zoneLines(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
-        double perBlock = scale().pixelsABlock() / guiScale();
-        int first = (int) Math.floor(down(pane.plane()) - pane.height() / 2.0 / perBlock);
-        int last = (int) Math.ceil(down(pane.plane()) + pane.height() / 2.0 / perBlock);
         Map<Integer, Zone> tops = new TreeMap<>();
         Optional<Zone> before = Optional.empty();
-        for (int row = first; row <= last; row++) {
+        for (int row : rows(pane)) {
             int at = -1 - row;
             Optional<Zone> zone = level().isOutsideBuildHeight(at) || at < ClientExplored.lowest()
                     ? Optional.empty()
                     : Zones.of(level(), at);
             if (zone.isPresent() && !zone.equals(before)) {
                 int py = Math.max(pane.top(), screenY(pane, row));
-                graphics.fill(pane.left(), py, pane.left() + pane.width(), py + 1, look.outOfRangeLineColor());
+                graphics.fill(pane.left(), py, pane.right(), py + 1, look.outOfRangeLineColor());
                 tops.put(py, zone.get());
             }
             before = zone;
@@ -731,18 +716,33 @@ public final class ExploredViewScreen extends Screen {
      * most often the pod's own shaft, which a line down it would hide.
      */
     private void crosshair(GuiGraphicsExtractor graphics, Pane pane, ScannerLook look) {
+        int colour = look.explored().crosshairColor();
+        for (ScreenRectangle mark : crosshairMarks(pane, look)) {
+            graphics.fill(mark.left(), mark.top(), mark.right(), mark.bottom(), colour);
+        }
+        ScreenRectangle box = crosshairBox(pane, look);
+        graphics.outline(box.left(), box.top(), box.width(), box.height(), colour);
+    }
+
+    private ScreenRectangle crosshairBox(Pane pane, ScannerLook look) {
+        int box = look.explored().crosshairBoxPixels();
+        return new ScreenRectangle(
+                screenX(pane, pane.plane().across(crosshair) + 0.5) - box,
+                screenY(pane, pane.plane().down(crosshair) + 0.5) - box,
+                2 * box + 1,
+                2 * box + 1);
+    }
+
+    /** The crosshair's marks in from the four edges of {@code pane}. */
+    private List<ScreenRectangle> crosshairMarks(Pane pane, ScannerLook look) {
         int cx = screenX(pane, pane.plane().across(crosshair) + 0.5);
         int cy = screenY(pane, pane.plane().down(crosshair) + 0.5);
-        int right = pane.left() + pane.width();
-        int bottom = pane.top() + pane.height();
-        int colour = look.explored().crosshairColor();
         int reach = look.explored().crosshairPixels();
-        int box = look.explored().crosshairBoxPixels();
-        graphics.fill(cx, pane.top(), cx + 1, pane.top() + reach, colour);
-        graphics.fill(cx, bottom - reach, cx + 1, bottom, colour);
-        graphics.fill(pane.left(), cy, pane.left() + reach, cy + 1, colour);
-        graphics.fill(right - reach, cy, right, cy + 1, colour);
-        graphics.outline(cx - box, cy - box, 2 * box + 1, 2 * box + 1, colour);
+        return List.of(
+                new ScreenRectangle(cx, pane.top(), 1, reach),
+                new ScreenRectangle(cx, pane.bottom() - reach, 1, reach),
+                new ScreenRectangle(pane.left(), cy, reach, 1),
+                new ScreenRectangle(pane.right() - reach, cy, reach, 1));
     }
 
     /**
@@ -772,14 +772,12 @@ public final class ExploredViewScreen extends Screen {
 
     /** Depths down the left edge, as the altimeter counts them. */
     private void ruler(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
-        double perBlock = scale().pixelsABlock() / guiScale();
+        double perBlock = perBlock();
         int step = RULER_STEPS[RULER_STEPS.length - 1];
         for (int i = RULER_STEPS.length - 1; i >= 0 && RULER_STEPS[i] * perBlock >= RULER_GAP; i--) {
             step = RULER_STEPS[i];
         }
-        int first = (int) Math.floor(down(pane.plane()) - pane.height() / 2.0 / perBlock);
-        int last = (int) Math.ceil(down(pane.plane()) + pane.height() / 2.0 / perBlock);
-        for (int row = first; row <= last; row++) {
+        for (int row : rows(pane)) {
             int at = -1 - row;
             if (!level().isOutsideBuildHeight(at) && Math.floorMod(Depth.of(level(), at), step) == 0) {
                 int py = screenY(pane, row + 0.5);
@@ -788,6 +786,19 @@ public final class ExploredViewScreen extends Screen {
                         Component.literal(Altimeter.readingNumber(level(), at)), pane.left() + 8, py - LETTERS / 2);
             }
         }
+    }
+
+    /** GUI pixels a block, now. */
+    private double perBlock() {
+        return scale().pixelsABlock() / guiScale();
+    }
+
+    /** The rows of an upright view that {@code pane} shows. */
+    private int[] rows(Pane pane) {
+        double middle = down(pane.plane());
+        double half = pane.height() / 2.0 / perBlock();
+        return IntStream.rangeClosed((int) Math.floor(middle - half), (int) Math.ceil(middle + half))
+                .toArray();
     }
 
     private int screenX(Pane pane, double across) {
@@ -803,7 +814,7 @@ public final class ExploredViewScreen extends Screen {
 
     /** The block under the GUI point, all three of its coordinates: the third is the crosshair's. */
     public Optional<BlockPos> blockAt(double mouseX, double mouseY) {
-        double perBlock = scale().pixelsABlock() / guiScale();
+        double perBlock = perBlock();
         return paneAt(mouseX, mouseY)
                 .map(pane -> pane.plane()
                         .pos(
@@ -852,7 +863,7 @@ public final class ExploredViewScreen extends Screen {
         pressed = pressed.filter(
                 at -> Math.abs(at.x - event.x()) <= CLICK_SLACK && Math.abs(at.y - event.y()) <= CLICK_SLACK);
         if (dragsLarge) {
-            double perBlock = scale().pixelsABlock() / guiScale();
+            double perBlock = perBlock();
             lookAt(across(large) - dragX / perBlock, down(large) - dragY / perBlock);
         }
         return true;

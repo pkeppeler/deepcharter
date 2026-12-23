@@ -112,34 +112,23 @@ public final class ExploredPictureProbe {
      * pieces.
      */
     public double[] draw(int across, int down, int cut, int step) {
-        int[] before = picture.work();
-        picture.show(
-                new ExploredPicture.Shot(
-                        MapPlane.WEST_EAST,
-                        false,
-                        true,
-                        DEEP / 2 * 16 + 8 + cut,
-                        ALONG * 8 + across,
-                        UP * 8 + down,
-                        ExploredPicture.Scale.LADDER.get(step),
-                        WIDTH,
-                        HEIGHT,
-                        ScannerLook.current()),
-                Optional.empty());
-        return cost(before);
+        return show(false, true, DEEP / 2 * 16 + 8 + cut, ALONG * 8 + across, UP * 8 + down, step);
     }
 
     /** As {@link #draw}, the view from above at all depths. */
     public double[] drawAbove(int across, int step) {
+        return show(true, false, -UP * 8, ALONG * 8 + across, DEEP * 8, step);
+    }
+
+    private double[] show(boolean allDepths, boolean outlines, int cut, int across, int down, int step) {
         int[] before = picture.work();
         picture.show(
                 new ExploredPicture.Shot(
-                        MapPlane.ABOVE,
-                        true,
-                        false,
-                        -UP * 8,
-                        ALONG * 8 + across,
-                        DEEP * 8,
+                        allDepths,
+                        outlines,
+                        cut,
+                        across,
+                        down,
                         ExploredPicture.Scale.LADDER.get(step),
                         WIDTH,
                         HEIGHT,

@@ -58,28 +58,27 @@ final class MapLabels {
         if (!whole || taken.stream().anyMatch(other -> other.overlaps(room))) {
             return false;
         }
-        write(text, box, look.rulerLabelColor());
+        write(text, box);
         return true;
     }
 
     /** Writes {@code text} as near ({@code left}, {@code top}) as it is whole, whatever it lies on. */
-    void force(Component text, int left, int top, int colour) {
+    void force(Component text, int left, int top) {
         write(
                 text,
                 box(
                         text,
                         Math.clamp(left, view.left() + 1, Math.max(view.left() + 1, view.right() - width(text) - 1)),
-                        Math.clamp(top, view.top() + 1, Math.max(view.top() + 1, view.bottom() - LETTERS - 1))),
-                colour);
+                        Math.clamp(top, view.top() + 1, Math.max(view.top() + 1, view.bottom() - LETTERS - 1))));
     }
 
     private ScreenRectangle box(Component text, int left, int top) {
         return new ScreenRectangle(left - 1, top - 1, width(text) + 2, LETTERS + 2);
     }
 
-    private void write(Component text, ScreenRectangle box, int colour) {
+    private void write(Component text, ScreenRectangle box) {
         taken.add(box);
         graphics.fill(box.left(), box.top(), box.right(), box.bottom(), look.rulerLabelBackColor());
-        graphics.text(font, type(text), box.left() + 1, box.top() + 1, colour, false);
+        graphics.text(font, type(text), box.left() + 1, box.top() + 1, look.rulerLabelColor(), false);
     }
 }

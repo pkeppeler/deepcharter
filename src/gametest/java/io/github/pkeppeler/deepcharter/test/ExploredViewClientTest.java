@@ -97,6 +97,12 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         }
     }
 
+    /** What the view says of a pod off its cut, or "in the cut". */
+    private static String podAway(ClientGameTestContext context, ExploredViewScreen screen) {
+        return context.computeOnClient(
+                client -> screen.podAway().map(Component::getString).orElse("in the cut"));
+    }
+
     private static void withoutTheParts(ClientGameTestContext context) {
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(
@@ -153,7 +159,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         context.waitTicks(2);
 
         int[] middle = context.computeOnClient(client -> screen.middle());
-        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        int scale = scale(context);
         context.getInput()
                 .setCursorPos((middle[0] + CLICK_OFFSET + 0.5) * scale, (middle[1] + CLICK_OFFSET + 0.5) * scale);
         context.waitTick();
@@ -185,8 +191,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
     private static void dragsAndWheel(
             ClientGameTestContext context, ExploredViewScreen screen, int[] middle, int scale) {
         BlockPos before = context.computeOnClient(client -> screen.crosshair());
-        String away = context.computeOnClient(
-                client -> screen.podAway().map(Component::getString).orElse("in the cut"));
+        String away = podAway(context, screen);
         require(away.equals("in the cut"), "a pod one block off the cut is in it, the view says " + away);
         context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTick();
@@ -234,8 +239,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             context.waitTick();
         }
         context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
-        String off = context.computeOnClient(
-                client -> screen.podAway().map(Component::getString).orElse("in the cut"));
+        String off = podAway(context, screen);
         require(
                 off.equals("POD %d M NORTH".formatted(OFF_THE_CUT)),
                 "a cut %d blocks south of the pod at %s should say so, it says %s"

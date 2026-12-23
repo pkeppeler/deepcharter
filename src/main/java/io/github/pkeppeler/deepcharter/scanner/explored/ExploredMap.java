@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -146,17 +146,17 @@ public final class ExploredMap {
 
     /** Remembers {@code reading} at {@code pos}, where the player dug or stood. */
     void remember(ResourceKey<Level> level, BlockPos pos, Reading reading, long gameTime) {
-        ExploredSection section = section(level, pos, gameTime);
-        int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
-        int before = section.get(index);
         // Space beside lava is open space: the scanner's warning stays.
-        if (reading.equals(Reading.VISITED)
-                && before != ReadingTable.UNKNOWN
-                && table.reading(before).kind() == Reading.Kind.LAVA_NEAR
-                && table.reading(before).state().isAir()) {
-            return;
-        }
-        put(section, index, reading);
+        merge(
+                level,
+                pos,
+                reading,
+                gameTime,
+                before -> reading.equals(Reading.VISITED)
+                                && before.kind() == Reading.Kind.LAVA_NEAR
+                                && before.state().isAir()
+                        ? before
+                        : reading);
     }
 
     /** Writes to the cube that {@link #section} answered last. */
@@ -177,24 +177,21 @@ public final class ExploredMap {
      * scanner does, so what a better one told apart stays.
      */
     void see(ResourceKey<Level> level, BlockPos pos, Reading seen, long gameTime) {
-        ExploredSection section = section(level, pos, gameTime);
-        int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
-        int before = section.get(index);
-        put(
-                section,
-                index,
-                before == ReadingTable.UNKNOWN ? seen : table.reading(before).after(seen, 1, false));
+        merge(level, pos, seen, gameTime, before -> before.after(seen, 1, false));
     }
 
     /** Remembers {@code felt} at {@code pos}, which the player is near in the dark: whether there is rock, no more. */
     void feel(ResourceKey<Level> level, BlockPos pos, Reading felt, long gameTime) {
+        merge(level, pos, felt, gameTime, before -> before.afterDark(felt));
+    }
+
+    /** Remembers {@code now} at {@code pos}, or what {@code over} makes of it and the memory already there. */
+    private void merge(
+            ResourceKey<Level> level, BlockPos pos, Reading now, long gameTime, UnaryOperator<Reading> over) {
         ExploredSection section = section(level, pos, gameTime);
         int index = ExploredSection.index(pos.getX(), pos.getY(), pos.getZ());
         int before = section.get(index);
-        put(
-                section,
-                index,
-                before == ReadingTable.UNKNOWN ? felt : table.reading(before).afterDark(felt));
+        put(section, index, before == ReadingTable.UNKNOWN ? now : over.apply(table.reading(before)));
     }
 
     /** The cube at {@code pos}, unpacked, made when there is none. */
@@ -318,14 +315,11 @@ public final class ExploredMap {
     }
 
     /** What one payload carries, and whether the client still lacks some of what was there when it first asked. */
-    record Batch(List<Cube> cubes, boolean more) {}
-
-    /** A packed cube on its way to the client. */
-    record Cube(long section, Supplier<byte[]> packed) {}
+    record Batch(List<ExploredCubesPayload.Cube> cubes, boolean more) {}
 
     /** The next cubes that the client lacks, as many as one payload takes. */
     Batch takeUnsent() {
-        List<Cube> cubes = new ArrayList<>();
+        List<ExploredCubesPayload.Cube> cubes = new ArrayList<>();
         int bytes = 0;
         int packed = 0;
         Iterator<At> next = unsent.iterator();
@@ -338,7 +332,7 @@ public final class ExploredMap {
                 packed += section.isOpen() ? 1 : 0;
                 byte[] now = section.packedNow();
                 bytes += now.length;
-                cubes.add(new Cube(at.section(), () -> now));
+                cubes.add(new ExploredCubesPayload.Cube(at.section(), now));
             }
         }
         return new Batch(cubes, owed > 0);

@@ -282,10 +282,7 @@ public class ExploredMapScenario extends EvidenceScenario {
     private void go(ClientGameTestContext context, TestSingleplayerContext singleplayer, List<Leg> legs) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            if (!(player.getVehicle() instanceof PodEntity pod)) {
-                throw new AssertionError("the player left the pod");
-            }
-            touring.set(Optional.of(new Tour(legs, pod, player)));
+            touring.set(Optional.of(new Tour(legs, TestEntities.vehicle(player, PodEntity.class), player)));
         });
         for (int ticks = 0; ticks < MAX_TICKS; ticks += 10) {
             context.waitTicks(10);
@@ -369,9 +366,7 @@ public class ExploredMapScenario extends EvidenceScenario {
         LOGGER.info("explored-map: {} blocks on foot, to {}", path.size(), path.isEmpty() ? cave : path.getLast());
         PodEntity pod = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            if (!(player.getVehicle() instanceof PodEntity ridden)) {
-                throw new AssertionError("the player left the pod");
-            }
+            PodEntity ridden = TestEntities.vehicle(player, PodEntity.class);
             player.stopRiding();
             return ridden;
         });
@@ -465,9 +460,7 @@ public class ExploredMapScenario extends EvidenceScenario {
     private void oneSideViewAndAFind(ClientGameTestContext context, TestServerContext server) {
         BlockPos find = server.computeOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-            if (!(player.getVehicle() instanceof PodEntity mole)) {
-                throw new AssertionError("the player left the pod");
-            }
+            PodEntity mole = TestEntities.vehicle(player, PodEntity.class);
             PodEntity prospector = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
             prospector.setPos(mole.position());
             prospector.setYRot(Direction.EAST.toYRot());

@@ -83,14 +83,21 @@ final class ExploredPicture {
     /** Half the height of a label, in screen pixels at the largest GUI scale played. */
     private static final int LABEL_HALF_HEIGHT = 16;
 
+    /** The four ways to a cell's neighbours, across and down. */
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
     private static final int NOTHING = 0;
     private static final int ROCK = Reading.ROCK_ORDER;
     private static final int ORE = Reading.MARK_ORDER;
     private static final int SPACE = Reading.SPACE_ORDER;
 
+    /** Whether a block at {@code depth} lies in the cut at {@code cut}. */
+    static boolean inCut(int depth, int cut) {
+        return Math.abs(depth - cut) <= HALF_CUT;
+    }
+
     /** What a picture shows. The middle is in blocks and need not be whole. */
     record Shot(
-            MapPlane plane,
             boolean allDepths,
             boolean outlines,
             int cut,
@@ -102,6 +109,26 @@ final class ExploredPicture {
             ScannerLook look) {
         int reach() {
             return outlines ? OUTLINE_REACH : HALF_CUT;
+        }
+
+        /** The place at the picture's left edge. */
+        double left() {
+            return across - width / 2.0 / scale.pixelsABlock();
+        }
+
+        /** The place at the picture's top edge. */
+        double top() {
+            return down - height / 2.0 / scale.pixelsABlock();
+        }
+
+        /** Whether any of the chunk {@code column} lies in the picture, seen from above. */
+        boolean holds(long column) {
+            int x = ChunkPos.getX(column) << 4;
+            int z = ChunkPos.getZ(column) << 4;
+            return x + 16 >= left()
+                    && z + 16 >= top()
+                    && x <= left() + width / scale.pixelsABlock()
+                    && z <= top() + height / scale.pixelsABlock();
         }
     }
 
@@ -271,8 +298,8 @@ final class ExploredPicture {
      */
     void show(Shot shot, Optional<ScanSlice> scan) {
         Shot before = shown;
-        Optional<ScanSlice> over = scan.filter(slice -> plane == MapPlane.along(slice.facing())
-                && Math.abs(plane.depth(slice.origin()) - shot.cut()) <= HALF_CUT);
+        Optional<ScanSlice> over = scan.filter(
+                slice -> plane == MapPlane.along(slice.facing()) && inCut(plane.depth(slice.origin()), shot.cut()));
         boolean sameScan = over.isPresent() == live.isPresent()
                 && over.map(slice -> live.filter(slice::sameReading).isPresent())
                         .orElse(true);
@@ -334,19 +361,16 @@ final class ExploredPicture {
     /** The shafts in the picture, each by the middle of its columns. */
     private List<Shaft> shafts(Shot shot) {
         double scale = shot.scale().pixelsABlock();
-        double left = shot.across() - shot.width() / 2.0 / scale;
-        double upper = shot.down() - shot.height() / 2.0 / scale;
+        double left = shot.left();
+        double upper = shot.top();
         // The columns of shafts, each with 1 for "goes up" and 2 for "goes down".
         Long2IntOpenHashMap found = new Long2IntOpenHashMap();
         ClientExplored.columns().long2ObjectEntrySet().forEach(entry -> {
-            int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
-            int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
-            if (x0 + 16 < left
-                    || z0 + 16 < upper
-                    || x0 > left + shot.width() / scale
-                    || z0 > upper + shot.height() / scale) {
+            if (!shot.holds(entry.getLongKey())) {
                 return;
             }
+            int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
+            int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
             ClientExplored.Column column = entry.getValue();
             for (int i = 0; i < 256; i++) {
                 int ways = (column.visitedTops()[i] > shot.cut() + HALF_CUT ? 1 : 0)
@@ -397,20 +421,17 @@ final class ExploredPicture {
      */
     private static void columns(int[] image, Shot shot) {
         double scale = shot.scale().pixelsABlock();
-        double left = shot.across() - shot.width() / 2.0 / scale;
-        double upper = shot.down() - shot.height() / 2.0 / scale;
+        double left = shot.left();
+        double upper = shot.top();
         int size = shot.scale().pixels();
         int[] open = new int[shot.width() * shot.height()];
         int[] tops = new int[open.length];
         ClientExplored.columns().long2ObjectEntrySet().forEach(entry -> {
-            int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
-            int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
-            if (x0 + 16 < left
-                    || z0 + 16 < upper
-                    || x0 > left + shot.width() / scale
-                    || z0 > upper + shot.height() / scale) {
+            if (!shot.holds(entry.getLongKey())) {
                 return;
             }
+            int x0 = ChunkPos.getX(entry.getLongKey()) << 4;
+            int z0 = ChunkPos.getZ(entry.getLongKey()) << 4;
             for (int i = 0; i < 256; i++) {
                 int known = entry.getValue().known()[i];
                 if (known == 0) {
@@ -454,12 +475,6 @@ final class ExploredPicture {
         return deep < 0.5f
                 ? ARGB.srgbLerp(2 * deep, look.shallowColor(), look.middleColor())
                 : ARGB.srgbLerp(2 * deep - 1, look.middleColor(), look.deepColor());
-    }
-
-    /** Open space, lighter than on the scanner: there everything round it is known, here most is not. */
-    private static int space(ScannerLook look) {
-        return ScannerMap.over(
-                ARGB.color(SPACE_LIFT, look.rulerLabelColor()), look.airColor()); // colour-ok: a theme colour, thinned
     }
 
     /** Works out the piece ({@code across}, {@code down}), in 16s, of the cut. */
@@ -544,8 +559,8 @@ final class ExploredPicture {
             this.blocks = shot.scale().blocks();
             this.size = shot.scale().pixels();
             double scale = shot.scale().pixelsABlock();
-            double leftEdge = shot.across() - shot.width() / 2.0 / scale;
-            double topEdge = shot.down() - shot.height() / 2.0 / scale;
+            double leftEdge = shot.left();
+            double topEdge = shot.top();
             this.left = Math.floorDiv((int) Math.floor(leftEdge), blocks) * blocks;
             this.top = Math.floorDiv((int) Math.floor(topEdge), blocks) * blocks;
             this.xOff = (int) Math.round((left - leftEdge) * scale);
@@ -626,12 +641,12 @@ final class ExploredPicture {
                 for (int ahead = -area.halfWidth(); ahead <= area.halfWidth(); ahead++) {
                     int across = plane.across(scan.origin())
                             + ahead * scan.facing().getAxisDirection().getStep();
-                    int column = Math.floorDiv(across - left, blocks);
-                    int row = Math.floorDiv(-1 - (scan.origin().getY() + up) - top, blocks);
-                    if (column < 0 || column >= columns || row < 0 || row >= rows) {
+                    int at = cell(
+                            Math.floorDiv(across - left, blocks),
+                            Math.floorDiv(-1 - (scan.origin().getY() + up) - top, blocks));
+                    if (at < 0) {
                         continue;
                     }
-                    int at = row * columns + column;
                     int order = switch (scan.cell(ahead, up)) {
                         case Cell.Air _ -> SPACE;
                         case Cell.Rock _, Cell.LavaNear _ -> ROCK;
@@ -656,14 +671,19 @@ final class ExploredPicture {
             boolean space = cell instanceof Cell.Air;
             return liveCells.computeIfAbsent(
                     new LiveCell(cell, state, ScannerTint.quantise(RockTint.of(state, y))),
-                    any -> space ? space(false) : ScannerMap.drawn(shot.look(), cell, state, y, size));
+                    any -> space ? space() : ScannerMap.drawn(shot.look(), cell, state, y, size));
         }
 
-        /** A cell of open space, darker where it is only {@code remembered}. */
-        private int[] space(boolean remembered) {
+        /** A cell of open space, lighter than on the scanner: there all round it is known, here most is not. */
+        private int[] space() {
+            ScannerLook look = shot.look();
             int[] air = new int[size * size];
-            Arrays.fill(air, ExploredPicture.space(shot.look()));
-            return remembered ? darker(air) : air;
+            Arrays.fill(
+                    air,
+                    ScannerMap.over(
+                            ARGB.color(SPACE_LIFT, look.rulerLabelColor()), // colour-ok: a theme colour, thinned
+                            look.airColor()));
+            return air;
         }
 
         private int[] darker(int[] cell) {
@@ -677,12 +697,12 @@ final class ExploredPicture {
             int down = ChunkPos.getZ(piece);
             Tile tile = tiles.get(piece);
             for (int i = 0; i < 256; i++) {
-                int column = Math.floorDiv((across << 4) + (i & 15) - left, blocks);
-                int row = Math.floorDiv((down << 4) + (i >> 4) - top, blocks);
-                if (column < 0 || column >= columns || row < 0 || row >= rows) {
+                int at = cell(
+                        Math.floorDiv((across << 4) + (i & 15) - left, blocks),
+                        Math.floorDiv((down << 4) + (i >> 4) - top, blocks));
+                if (at < 0) {
                     continue;
                 }
-                int at = row * columns + column;
                 byte off = tile.outlines()[i];
                 if (off != 0 && (outline[at] == 0 || Math.abs(off) < Math.abs(outline[at]))) {
                     outline[at] = off;
@@ -704,7 +724,7 @@ final class ExploredPicture {
         }
 
         private int y(int at) {
-            return shot.plane().isUpright() ? -1 - (top + at / columns * blocks) : depth[at];
+            return plane.isUpright() ? -1 - (top + at / columns * blocks) : depth[at];
         }
 
         /** How the cell {@code at} is drawn: most often as the one before it. */
@@ -722,7 +742,7 @@ final class ExploredPicture {
         private int[] remembered(int number, int y) {
             Reading of = ClientExplored.reading(number);
             if (of.kind().isSpace()) {
-                return cells.computeIfAbsent(0, any -> space(true));
+                return cells.computeIfAbsent(0, any -> darker(space()));
             }
             boolean plain = blocks > 1 && of.kind().drawOrder() == ORE;
             long tint = ScannerTint.quantise(RockTint.of(of.state(), y)) & ((1L << 24) - 1);
@@ -737,8 +757,8 @@ final class ExploredPicture {
 
         private void stamp(int[] image, int at) {
             int[] drawn = live.isPresent() && scanned[at] != 0 ? drawnNow(live.get(), scanned[at] - 1) : remembered(at);
-            int x0 = xOff + at % columns * size;
-            int y0 = yOff + at / columns * size;
+            int x0 = pixelX(at);
+            int y0 = pixelY(at);
             int from = Math.max(0, -x0);
             int count = Math.min(size, shot.width() - x0) - from;
             for (int dy = Math.max(0, -y0); count > 0 && dy < size && y0 + dy < shot.height(); dy++) {
@@ -753,18 +773,11 @@ final class ExploredPicture {
 
         /** Whether the space outlined at {@code at} goes on at its neighbour ({@code dx}, {@code dy}). */
         private boolean goesOn(int at, int dx, int dy) {
-            int column = at % columns + dx;
-            int row = at / columns + dy;
-            if (column < 0 || column >= columns || row < 0 || row >= rows) {
-                return true;
-            }
-            int other = row * columns + column;
-            return outline[other] != 0 && Math.abs(outline[other] - outline[at]) <= OUTLINE_STEP;
+            int other = beside(at, dx, dy);
+            return other < 0 || (outline[other] != 0 && Math.abs(outline[other] - outline[at]) <= OUTLINE_STEP);
         }
 
         private void outlines(int[] image) {
-            int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            int line = Math.max(1, size / 8);
             boolean[] seen = new boolean[rank.length];
             List<Label> found = new ArrayList<>();
             int[] queue = new int[rank.length];
@@ -778,7 +791,7 @@ final class ExploredPicture {
                 seen[start] = true;
                 while (head < tail) {
                     int at = queue[head++];
-                    for (int[] side : sides) {
+                    for (int[] side : SIDES) {
                         int next = beside(at, side[0], side[1]);
                         if (next >= 0
                                 && !seen[next]
@@ -797,7 +810,7 @@ final class ExploredPicture {
                     continue;
                 }
                 for (int cell = 0; cell < tail; cell++) {
-                    outline(image, queue[cell], sides, line);
+                    outline(image, queue[cell]);
                 }
                 found.add(label(queue, tail, shown));
             }
@@ -806,16 +819,29 @@ final class ExploredPicture {
             labels = List.copyOf(found);
         }
 
-        /** The cell ({@code dx}, {@code dy}) from {@code at}, or -1 past the grid. */
-        private int beside(int at, int dx, int dy) {
-            int column = at % columns + dx;
-            int row = at / columns + dy;
+        /** The cell at ({@code column}, {@code row}) of the grid, or -1 past it. */
+        private int cell(int column, int row) {
             return column < 0 || column >= columns || row < 0 || row >= rows ? -1 : row * columns + column;
         }
 
+        /** The cell ({@code dx}, {@code dy}) from {@code at}, or -1 past the grid. */
+        private int beside(int at, int dx, int dy) {
+            return cell(at % columns + dx, at / columns + dy);
+        }
+
+        /** Where the cell {@code at} begins in the picture, across. */
+        private int pixelX(int at) {
+            return xOff + at % columns * size;
+        }
+
+        /** As {@link #pixelX}, down. */
+        private int pixelY(int at) {
+            return yOff + at / columns * size;
+        }
+
         private boolean inPicture(int at) {
-            int x = xOff + at % columns * size;
-            int y = yOff + at / columns * size;
+            int x = pixelX(at);
+            int y = pixelY(at);
             return x >= 0 && x < shot.width() && y >= 0 && y < shot.height();
         }
 
@@ -829,7 +855,7 @@ final class ExploredPicture {
             int bottom = 0;
             for (int i = 0; i < count; i++) {
                 if (inPicture(cells[i])) {
-                    int y = yOff + cells[i] / columns * size;
+                    int y = pixelY(cells[i]);
                     top = Math.min(top, y);
                     bottom = Math.max(bottom, y);
                 }
@@ -838,8 +864,8 @@ final class ExploredPicture {
             int right = 0;
             int beside = cells[0];
             for (int i = 0; i < count; i++) {
-                int y = yOff + cells[i] / columns * size;
-                int x = xOff + cells[i] % columns * size + size;
+                int y = pixelY(cells[i]);
+                int x = pixelX(cells[i]) + size;
                 if (inPicture(cells[i]) && Math.abs(y - middle) <= LABEL_HALF_HEIGHT && x > right) {
                     right = x;
                     beside = cells[i];
@@ -848,13 +874,14 @@ final class ExploredPicture {
             return new Label(right, middle, outline[beside], shown);
         }
 
-        private void outline(int[] image, int at, int[][] sides, int line) {
+        private void outline(int[] image, int at) {
+            int line = Math.max(1, size / 8);
             // On rock a faint line is lost in the texture, so there it is nearly solid whatever its distance.
             int far = 230 - 170 * (Math.abs(outline[at]) - HALF_CUT) / (OUTLINE_REACH - HALF_CUT);
             int alpha = rank[at] == ROCK ? Math.max(far, 210) : far;
             int colour = shot.look().rulerLabelColor();
             fill(image, at, 0, 0, size, size, ARGB.color(alpha / 6, colour)); // colour-ok: a theme colour, thinned
-            for (int[] side : sides) {
+            for (int[] side : SIDES) {
                 if (!goesOn(at, side[0], side[1])) {
                     fill(
                             image,
@@ -869,8 +896,8 @@ final class ExploredPicture {
         }
 
         private void fill(int[] image, int at, int x, int y, int width, int height, int argb) {
-            int x0 = xOff + at % columns * size + x;
-            int y0 = yOff + at / columns * size + y;
+            int x0 = pixelX(at) + x;
+            int y0 = pixelY(at) + y;
             for (int py = Math.max(0, y0); py < Math.min(shot.height(), y0 + height); py++) {
                 for (int px = Math.max(0, x0); px < Math.min(shot.width(), x0 + width); px++) {
                     int under = image[py * shot.width() + px];

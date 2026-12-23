@@ -11,8 +11,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * Sends one client its player's map while the view is open: every cube of the level the player is in once, the nearest
- * first, and again when it changes. The client holds one level, so all of it is sent again after a change of level. At
- * most 32 KB go in a tick ({@link ExploredMap#takeUnsent}), 640 KB a second, so the map never holds up the game's own
+ * first, and again when it changes. The client holds one level, so all of it is sent again after a change of level. A
+ * tick takes one payload of a bounded size ({@link ExploredMap#takeUnsent}), so the map never holds up the game's own
  * packets for long. Made anew at each login, as the client forgets the map when it disconnects.
  */
 final class ExploredSender {
@@ -51,13 +51,6 @@ final class ExploredSender {
         toldFilled = !batch.more();
         List<Reading> readings = map.readingsFrom(readingsSent + 1);
         readingsSent += readings.size();
-        return Optional.of(new ExploredCubesPayload(
-                level,
-                readings,
-                batch.cubes().stream()
-                        .map(cube -> new ExploredCubesPayload.Cube(
-                                cube.section(), cube.packed().get()))
-                        .toList(),
-                batch.more()));
+        return Optional.of(new ExploredCubesPayload(level, readings, batch.cubes(), batch.more()));
     }
 }
