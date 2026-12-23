@@ -95,7 +95,7 @@
   "deepcharter.handbook.controls.catalogue.toggle": "%s or its button shows or hides it.",
   "deepcharter.handbook.controls.cockpit.readouts": "The bars up top are FUEL, HULL, LOAD, DEPTH and HEAT. The FUEL tab names the burning fuel, such as PUMP or COAL. Under each name is its value: litres of fuel and hull points (HP) over the most, load over lift, metres down over the deepest floor, heat in percent. A value turns red when FUEL or HULL runs low, or when LOAD reaches lift. A SINK plate shows a fast fall in metres a second. On the plate the cart is the ore in the hold over its slots.",
   "deepcharter.handbook.controls.cockpit.title": "Her cockpit",
-  "deepcharter.handbook.controls.comms.dismiss": "%s dismisses a transmission (kept in the log) or a Directive, else hides the line's step.",
+  "deepcharter.handbook.controls.comms.dismiss": "%s dismisses a transmission (kept in the log) or a Directive.",
   "deepcharter.handbook.controls.comms.log": "%s opens the comms log: read or replay any transmission your charter has had.",
   "deepcharter.handbook.controls.comms.title": "The comms log",
   "deepcharter.handbook.controls.console.back": "%s or the < knob goes back to the recipe before.",
@@ -584,5 +584,7 @@
   "deepcharter.objective.dry.away": "Your Mole is dry: bring coal, or a tow",
   "deepcharter.objective_setting.off": "Objective line off. /deepcharter objective on brings it back.",
   "deepcharter.objective_setting.on": "Objective line on.",
-  "deepcharter.handbook.controls.comms.objective": "/deepcharter objective off hides the line for good; on brings it back."
+  "deepcharter.handbook.controls.line.title": "The step line",
+  "deepcharter.handbook.controls.line.hide": "%s hides this step, or shows it again.",
+  "deepcharter.handbook.controls.line.off": "/deepcharter objective off hides it for good."
 }
