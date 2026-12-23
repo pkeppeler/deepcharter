@@ -74,11 +74,11 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the hud showing $0 cargo",
-                    client -> hud(client).equals(CHARTER + "  $0"),
+                    client -> hud(client).equals("$0"),
                     client -> "hud '" + hud(client) + "'");
             require(
-                    hud(context).equals(CHARTER + "  $0"),
-                    "the HUD shows the charter and an empty account, got '" + hud(context) + "'");
+                    hud(context).equals("$0"),
+                    "the HUD shows an empty account, got '" + hud(context) + "'");
 
             shutBrickworksShowsNeitherOfItsServices(context, processor);
             singleplayer.getServer().runOnServer(Brickworks::wake);
@@ -158,7 +158,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> hud(client).endsWith("$" + Money.format(cargo + carried)),
                     client -> "hud '" + hud(client) + "'");
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "the HUD shows the total, got '" + hud(context) + "'");
             int ore = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -184,7 +184,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     () -> "rack "
                             + singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server))));
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "fusing is free, the HUD shows '" + hud(context) + "'");
             PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
@@ -215,7 +215,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             == 2,
                     () -> "no crates in the pack");
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "pressing is free, the HUD shows '" + hud(context) + "'");
             int spoilLeft = singleplayer
                     .getServer()
@@ -270,7 +270,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> screen.cargo().isEmpty(),
                     client -> "cargo " + screen.cargo());
             require(
-                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
+                    hud(context).equals("$" + Money.format(cargo + carried)),
                     "withdrawing is free, the HUD shows '" + hud(context) + "'");
             context.clickScreenButton("BACK");
             ClientWait.until(
@@ -764,6 +764,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return context.computeOnClient(OreProcessorClientTest::hud);
     }
 
+    /** The money line as drawn: the balance alone here, where the charter's long name does not fit (#2272). */
     private static String hud(Minecraft client) {
         return MoneyLine.read(client);
     }
