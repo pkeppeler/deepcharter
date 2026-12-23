@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
@@ -776,6 +777,7 @@ public class ObtainableItemsTest {
                 "fuse_rack",
                 "gauge_panel",
                 "grating",
+                "hauler_locker",
                 "hoist_house",
                 "hangar_console",
                 "hazard_band",
@@ -892,6 +894,8 @@ public class ObtainableItemsTest {
         }
         // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
         items.add(TownFuse.ITEM);
+        // The hauler's toolbox on the Haul Road hands one to each player (HaulRoadTest).
+        items.add(FuelRegistry.FUEL_CAN);
         // A building's fuse turns up in the dig (FuseFindsTest).
         for (Building building : Building.values()) {
             if (FuseFinds.where(building).isPresent()) {

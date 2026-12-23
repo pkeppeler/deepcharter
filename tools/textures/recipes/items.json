@@ -1146,6 +1146,7 @@
       ".....eRRrd",
       ".....dddd",
       "......kkk"]}},
+    "item/fuel_can": {"template": "sprite", "args": {"legend": {"c": "steel.3", "C": "steel.1", "d": "steel.2", "r": "company.1", "R": "company.2", "y": "sodium.2", "k": "steel.0"}, "rows": ["", "..cc", "..Cc...ddd", "...Cc.d...d", "...rrrrrrrrrrr", "..rRRRRRRRRRRr", "..rRrRRRRRRrRr", "..rRRrRRRRrRRr", "..rRRRrRRrRRRr", "..rRRRRrrRRRRr", "..rRRRrRRrRRRr", "..ryyyyyyyyyyr", "..rykykykykyyr", "..rRRRRRRRRRRr", "...rrrrrrrrrr", ""]}},
     "item/fuse": {"template": "sprite", "args": {"legend": {"c": "enamel.3", "s": "enamel.1", "b": "brass.4", "d": "brass.2", "l": "cold.4"}, "rows": ["", "", "..........bb", "........bbbbbd", ".......dbbbbd", "......ccdbbd", ".....llccdd", ".....cllcc", ".....ccllc", "....bbccll", "..dbbbbccs", ".dbbbbds", "..bbbbd", "....bd", "", ""]}}
   }
 }

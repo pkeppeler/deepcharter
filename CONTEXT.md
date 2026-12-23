@@ -45,7 +45,7 @@ A Company machine where you sell ore, buy fuel and upgrades, repair, or sign con
 _Avoid_: shop, store, vendor
 
 **Haul Road**:
-The Company road west from the colony to the road head, where a new player first stands: the way in to Prosperity. Planned.
+The Company road west from the colony to the road head, where a new player will first stand (#2201): the way in to Prosperity.
 _Avoid_: tutorial road, the path
 
 **Fuse**:

@@ -19,6 +19,7 @@ public final class ColonyInit {
         FuseSale.init();
         FuseFinds.init();
         TownLights.init();
+        HaulRoadEvents.init();
         Conduit.init();
         FounderStatue.init();
         ColonyDisplays.init();

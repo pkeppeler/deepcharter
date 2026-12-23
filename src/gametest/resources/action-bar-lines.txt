@@ -317,6 +317,13 @@ deepcharter.find_set.sensor_given
 deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
 notice.deepcharter.outpost.burst_ate
+
+# The Haul Road
+message.deepcharter.haul_road.already
+message.deepcharter.haul_road.pack_full  3
+message.deepcharter.haul_road.supplied
+message.deepcharter.haul_road.supplied_no_fuse
+message.deepcharter.haul_road.took_fuse
 deepcharter.objective_hidden  Left Control
 
 # Pads (#2208)

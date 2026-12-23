@@ -4208,3 +4208,21 @@ A count that began late carries a mark, and the foot of the board says that earl
 **Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat, the count and how still it asks for, and how near the pump a plate lies. The replacement fuse's price (`Building.HOIST_HOUSE`).
 
 **Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
+
+## The Haul Road (#2200, user decision and A)
+
+**Problem.** Friends took hours to reach the dig and lost interest ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193)). The user decided a new player starts at the far end of a dark road, walks about three minutes past hints of what happened, finds their pod and drives it into the blacked-out town. #2200 builds the place; #2201 moves the spawn there and hands out the Moles.
+
+**What it does.**
+1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
+2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
+3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 34 blocks toward town, and stay lit.
+4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
+5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
+6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.
+
+**Ladder and trade-offs.** No upgrade path: this is the way in, walked once. The road costs about 160 more chunks at world creation (about 12 s in a 4 vCPU container). The shaft's ore refills once per player, so a world with many players holds that much more ore, at $30 each and at most one fill a player.
+
+**Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
+
+**Open.** #2201 moves the spawn and puts the Moles in the bays. The town's own contract terminal stays lit until then.

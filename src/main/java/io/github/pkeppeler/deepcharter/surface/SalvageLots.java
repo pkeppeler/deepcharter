@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.surface;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import java.util.ArrayList;
 import java.util.List;
@@ -212,12 +213,14 @@ public final class SalvageLots {
             return 0;
         }
         int spread = SurfaceTuning.DEFAULT.lotSpread();
+        Optional<HaulRoad> road = HaulRoad.of(level.getServer());
         int placed = 0;
         for (int attempt = 0; attempt < patch.crates() * TRIES_PER_CRATE && placed < patch.crates(); attempt++) {
             int x = patch.x() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             int z = patch.z() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
-            if (fits(level, pos, centreY)) {
+            // Never on the Haul Road (#2200), where a crate would stop a pod.
+            if (fits(level, pos, centreY) && road.filter(at -> at.onRoad(pos)).isEmpty()) {
                 level.setBlock(pos, crate(random), Block.UPDATE_ALL);
                 placed++;
             }
