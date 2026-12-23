@@ -895,7 +895,6 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     deliver,
                     Stream.concat(Stream.of(titleLine(entry), progressLine(entry)), split.stream())
                             .toList(),
-                    2,
                     !entry.done(),
                     button -> deliver(entry.order()));
             if (entry.order().repeatable()) {

@@ -11,16 +11,9 @@ public final class OrderRowButton extends LinesButton {
     /** As wide as the processor screen's other buttons at their widest. */
     static final int WIDTH = 200;
 
-    OrderRowButton(
-            int x,
-            int y,
-            int width,
-            Component message,
-            List<String> lines,
-            int splitFrom,
-            boolean open,
-            OnPress onPress) {
-        super(x, y, width, message, lines, splitFrom, onPress);
+    OrderRowButton(int x, int y, int width, Component message, List<String> lines, boolean open, OnPress onPress) {
+        // The split, where the row has one, is its third line.
+        super(x, y, width, message, lines, 2, onPress);
         this.active = open;
     }
 

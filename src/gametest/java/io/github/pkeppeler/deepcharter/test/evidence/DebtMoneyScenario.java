@@ -30,9 +30,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence for #2272, #2266 and #2277 at the default window: the money line of a charter in debt (on foot, with chat open, with
- * an off-hand item and in the seat), two charters with the sidebar on and hidden, and the ore processor before a sale,
- * after it and once the debt is cleared. The stills at 320 x 240 are DebtMoneyClientTest's.
+ *  Evidence for #2272, #2266 and #2277 at the default window: the money line of a charter in debt (on foot, with chat
+ * open, with an off-hand item and in the seat), two charters with the sidebar on and hidden, and the ore processor
+ * before a sale, after it and once the debt is cleared. The stills at 320 x 240 are DebtMoneyClientTest's.
  */
 public class DebtMoneyScenario extends EvidenceScenario {
     private static final String CHARTER = "Riggs and Sons";
