@@ -81,16 +81,21 @@ public final class BlockReadouts {
         return readout(level.getBlockState(pos), level, pos, viewer);
     }
 
+    /** The block {@code state} is drawn as: the one it is disguised as, or itself. */
+    public BlockState shown(BlockState state) {
+        Block shown = disguises.get(state.getBlock());
+        return shown == null ? state : shown.defaultBlockState();
+    }
+
     /** The readout of the block {@code state} at {@code pos} in {@code level} as {@code viewer} sees it; empty for air and fluid. */
     public Optional<Readout> readout(BlockState state, Level level, BlockPos pos, Player viewer) {
         if (state.isAir() || state.getBlock() instanceof LiquidBlock) {
             return Optional.empty();
         }
-        Block shown = disguises.getOrDefault(state.getBlock(), state.getBlock());
-        BlockState shownState = shown == state.getBlock() ? state : shown.defaultBlockState();
+        BlockState shownState = shown(state);
         Optional<Component> hint = hints.stream()
                 .flatMap(provider -> provider.hint(shownState, level, pos, viewer).stream())
                 .findFirst();
-        return Optional.of(new Readout(shown.getName(), hint));
+        return Optional.of(new Readout(shownState.getBlock().getName(), hint));
     }
 }

@@ -38,9 +38,20 @@ public record EchoedBlocks(BlockGetter inner, Set<BlockPos> echoes, BlockState e
      * Tallies it tracks, which is all a scanner could hear.
      */
     public static BlockGetter ofTallies(Level level, PodEntity pod) {
+        Set<BlockPos> cells = tallyCells(level, pod);
+        return cells.isEmpty()
+                ? level
+                : new EchoedBlocks(
+                        level,
+                        cells,
+                        BuiltInRegistries.BLOCK.getValue(TALLY_ORE.blockId()).defaultBlockState());
+    }
+
+    /** The cells where a Tally echoes on {@code pod}'s scanner: each reads as an ore that is not there. */
+    public static Set<BlockPos> tallyCells(Level level, PodEntity pod) {
         // entity-query: the client's level holds only what it tracks, which is what a scanner's echo shows; a Tally out
         // of view has no echo
-        Set<BlockPos> cells = level
+        return level
                 .getEntities(
                         CreatureRegistry.TALLY,
                         pod.getBoundingBox().inflate(TALLY_REACH_BLOCKS),
@@ -48,12 +59,6 @@ public record EchoedBlocks(BlockGetter inner, Set<BlockPos> echoes, BlockState e
                 .stream()
                 .map(Tally::blockPosition)
                 .collect(Collectors.toSet());
-        return cells.isEmpty()
-                ? level
-                : new EchoedBlocks(
-                        level,
-                        cells,
-                        BuiltInRegistries.BLOCK.getValue(TALLY_ORE.blockId()).defaultBlockState());
     }
 
     @Override

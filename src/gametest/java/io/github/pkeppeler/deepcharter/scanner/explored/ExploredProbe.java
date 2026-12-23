@@ -1,0 +1,73 @@
+package io.github.pkeppeler.deepcharter.scanner.explored;
+
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+
+/** An explored map with no player and no running clock, for the tests in other packages. */
+public final class ExploredProbe {
+    private final ServerLevel level;
+    private final ExploredMap map;
+
+    private ExploredProbe(ServerLevel level, ExploredMap map) {
+        this.level = level;
+        this.map = map;
+    }
+
+    public static ExploredProbe holding(ServerLevel level, int maxBytes) {
+        return new ExploredProbe(level, new ExploredMap(new ReadingTable(), maxBytes));
+    }
+
+    public static ExploredProbe empty(ServerLevel level) {
+        return holding(level, ExploredMap.MAX_BYTES);
+    }
+
+    /** Reads the map saved at {@code file}. */
+    public static ExploredProbe read(ServerLevel level, Path file) throws IOException {
+        return new ExploredProbe(
+                level, new ExploredFile(file).read(level.registryAccess().lookupOrThrow(Registries.BLOCK)));
+    }
+
+    /** Writes what changed since the last call to {@code file}, which held the rest. */
+    public void write(Path file) throws IOException {
+        ExploredFile saved = new ExploredFile(file);
+        saved.read(level.registryAccess().lookupOrThrow(Registries.BLOCK));
+        saved.write(map.takeChanges());
+    }
+
+    public void remember(ScanSlice slice, Set<BlockPos> echoes, long gameTime) {
+        map.remember(new LoadedChunks(level), slice, echoes, false, gameTime);
+    }
+
+    public void stoodIn(BlockPos pos, long gameTime) {
+        map.remember(level.dimension(), pos, Reading.OPEN, gameTime);
+    }
+
+    /** Ticks the map until every cube is packed, as a player who has gone elsewhere leaves it. */
+    public void packAll(long gameTime) {
+        for (int i = 0; i < map.sections() + 1; i++) {
+            map.tick(gameTime);
+        }
+    }
+
+    public Optional<Reading> at(BlockPos pos) {
+        return map.at(level.dimension(), pos);
+    }
+
+    public int sections() {
+        return map.sections();
+    }
+
+    public long packedBytes() {
+        return map.packedBytes();
+    }
+
+    public static short[] repacked(short[] cells) {
+        return ExploredSection.unpack(ExploredSection.pack(cells));
+    }
+}
