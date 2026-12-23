@@ -17,15 +17,17 @@ import org.joml.Vector3f;
 
 /**
  * What the frames of a client tick draw of the pod the player rides, at a chosen frame rate and with no frame rendered
- * (#2257): where the hull stands from the camera, where the camera stands in the world, and whether the camera is back from the rider's eyes. The camera is
- * placed by the game's own code and the hull by its renderer's, so the drill's shake is in it. Client thread only.
+ * (#2257): where the hull stands from the camera, where the camera stands in the world, and whether the camera is back
+ * from the rider's eyes. The camera is placed by the game's own code and the hull by its renderer's, so the drill's
+ * shake is in it. Client thread only.
  */
 public final class BoreFrames {
     private static final int TICKS_PER_SECOND = 20;
 
     /**
      * One frame: the hull's drawn place less the camera's and the camera's own place in the world, in blocks, and what
-     * the camera and the drill were doing. The first hides what the pod and the camera do together; the second shows it.
+     * the camera and the drill were doing. The first hides what the pod and the camera do together; the second shows
+     * it.
      */
     public record Frame(Vec3 hullFromCamera, Vec3 camera, boolean detached, boolean drilling) {}
 
