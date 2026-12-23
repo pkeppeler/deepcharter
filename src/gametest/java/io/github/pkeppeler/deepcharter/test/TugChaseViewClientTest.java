@@ -25,6 +25,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -266,24 +267,37 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Whether the level drew the pilot on the last frame, read from the entities the renderer extracted for it: in the
-     * chase view it does, and with the camera at the eyes it must not, or the pilot's head fills the view.
+     * Whether the level draws the pilot, or leaves the pilot out, as {@code drawn} says, on {@link #STILL_TICKS} frames
+     * in a row, read from the entities the renderer extracted for each: in the chase view it draws the pilot, and with
+     * the camera at the eyes it must not, or the pilot's head fills the view. The level draws an entity only once its
+     * section is compiled and visible, so the frames are judged from then: an earlier one says nothing either way
+     * (#2338).
      */
     private static void expectThePilotDrawn(ClientGameTestContext context, boolean drawn) {
+        ClientWait.until(
+                context,
+                "every section in view and the pilot's own rendered",
+                client -> client.levelRenderer.hasRenderedAllSections()
+                        && client.levelRenderer.isSectionCompiledAndVisible(
+                                ClientSession.player(client).blockPosition(),
+                                Util.toMillis(
+                                        client.options.chunkSectionFadeInTime().get())));
         CameraEntityDrawn.arm();
         try {
             ClientWait.until(context, "a frame extracted", client -> CameraEntityDrawn.lastFrame() != null);
-            boolean pilot = Boolean.TRUE.equals(CameraEntityDrawn.lastFrame());
-            if (pilot != drawn) {
-                String camera = context.computeOnClient(client -> String.format(
-                        Locale.ROOT,
-                        "%.3f from its eyes (detached: %s)",
-                        camera(client)
-                                .position()
-                                .distanceTo(ClientSession.player(client).getEyePosition()),
-                        camera(client).isDetached()));
-                throw new AssertionError("The level " + (pilot ? "drew" : "did not draw") + " the pilot on the last"
-                        + " frame, with the camera " + camera);
+            for (int frame = 0; frame < STILL_TICKS; frame++) {
+                if (!Boolean.valueOf(drawn).equals(CameraEntityDrawn.lastFrame())) {
+                    String camera = context.computeOnClient(client -> String.format(
+                            Locale.ROOT,
+                            "%.3f from its eyes (detached: %s)",
+                            camera(client)
+                                    .position()
+                                    .distanceTo(ClientSession.player(client).getEyePosition()),
+                            camera(client).isDetached()));
+                    throw new AssertionError("The level " + (drawn ? "did not draw" : "drew") + " the pilot on frame "
+                            + (frame + 1) + " of " + STILL_TICKS + ", with the camera " + camera);
+                }
+                context.waitTicks(1); // tick-wait: one frame a tick, each judged
             }
         } finally {
             CameraEntityDrawn.disarm();
