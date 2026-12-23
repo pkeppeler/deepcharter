@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -21,6 +22,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.KeybindContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -55,6 +57,12 @@ public final class ObjectiveHud {
         HudKeepClear.register(SOURCE);
         // The transmission panel and the sidebar do not ask where it is: it places itself by them.
         HudKeepClear.yields(SOURCE);
+        // The chat and action bar lines the server sends name keys too.
+        ClientReceiveMessageEvents.MODIFY_GAME.register(
+                (message, overlay) -> message.getContents() instanceof TranslatableContents words
+                                && words.getKey().contains(DeepCharter.MOD_ID + ".")
+                        ? worded(Minecraft.getInstance().options, message)
+                        : message);
     }
 
     static void set(Optional<ObjectiveLine> next) {
@@ -104,7 +112,10 @@ public final class ObjectiveHud {
             Object[] args = Arrays.stream(words.getArgs())
                     .map(arg -> arg instanceof Component part ? worded(options, part) : arg)
                     .toArray();
-            return Component.translatable(words.getKey(), args);
+            MutableComponent said = Component.translatableWithFallback(words.getKey(), words.getFallback(), args)
+                    .setStyle(text.getStyle());
+            text.getSiblings().forEach(sibling -> said.append(worded(options, sibling)));
+            return said;
         }
         return text;
     }

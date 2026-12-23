@@ -65,6 +65,14 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                         pages.get(4) instanceof HandbookPage.Chapter first && first.number() == 1,
                         "chapter 1 follows the contents, got " + pages.get(4));
             });
+            context.runOnClient(client -> {
+                String said = ObjectiveHud.worded(
+                                client.options,
+                                Component.translatable(
+                                        "message.deepcharter.terminal.in_reach.how", Component.keybind("key.use")))
+                        .getString();
+                require(said.contains("right-click opens"), "the seat's tip words the key as the line does: " + said);
+            });
 
             BlockPos terminal = singleplayer
                     .getServer()
