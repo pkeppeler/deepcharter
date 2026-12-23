@@ -7,17 +7,24 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookControls;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,9 +34,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Client GameTest for the handbook's controls (#1260, #2202), on the shipped handbook with everything done and met. The
@@ -63,6 +72,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
                 theControlsPagesFollowTheChapters(pages);
+                eachStepBindsItsOwnPagesAndNoMoreThanTwo(client);
                 everyControlLineIsDrawnOnce(pages);
                 aRebindChangesWhatThePageShows(pages, client.options);
                 theFlyingSheetNamesTheSprintBoost(pages);
@@ -88,6 +98,41 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
                             && controls.parts() == HandbookControls.sheets(),
                     "controls page " + part + " follows the chapters, got " + pages.get(lastMap + part));
         }
+    }
+
+    /**
+     * The book gains pages a little at a time: doing each step, or meeting each thing, adds exactly the chapter pages
+     * its chapter files bind to it, at most two, and a controls page only with the step it covers.
+     */
+    private static void eachStepBindsItsOwnPagesAndNoMoreThanTwo(Minecraft client) {
+        Map<Identifier, HandbookChapter> chapters = new LinkedHashMap<>();
+        HandbookChapters.all(ClientSession.connection(client).registryAccess()).stream()
+                .filter(entry -> !entry.key().identifier().getPath().equals("sample"))
+                .forEach(entry -> chapters.put(entry.key().identifier(), entry.value()));
+        Set<Identifier> events = new LinkedHashSet<>();
+        chapters.values().forEach(chapter -> {
+            chapter.directives().forEach(entry -> events.add(entry.id()));
+            events.addAll(chapter.pages());
+        });
+        Set<Identifier> done = new HashSet<>();
+        long before = chapterPages(HandbookPages.of(chapters, done));
+        require(before == 0, "a new book holds no chapter page, got " + before);
+        for (Identifier event : events) {
+            long bound = chapters.values().stream()
+                    .flatMap(chapter -> chapter.pages().stream())
+                    .filter(event::equals)
+                    .count();
+            done.add(event);
+            long after = chapterPages(HandbookPages.of(chapters, done));
+            require(
+                    after - before == bound && bound <= 2,
+                    event + " should add its " + bound + " pages, at most two, added " + (after - before));
+            before = after;
+        }
+    }
+
+    private static long chapterPages(List<HandbookPage> pages) {
+        return pages.stream().filter(HandbookPage.ChapterText.class::isInstance).count();
     }
 
     /**

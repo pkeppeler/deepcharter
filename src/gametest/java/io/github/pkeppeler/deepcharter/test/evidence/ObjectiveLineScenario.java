@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
@@ -7,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -15,8 +17,15 @@ import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -29,6 +38,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -46,6 +57,9 @@ public class ObjectiveLineScenario extends EvidenceScenario {
     private static final int DRILL_TICKS = 120;
     /** A short lift: long enough to be flying, low enough to land unhurt. */
     private static final int HOP_TICKS = 10;
+
+    private static final int SMALL_WIDTH = 640;
+    private static final int SMALL_HEIGHT = 480;
 
     @Override
     protected String name() {
@@ -126,7 +140,128 @@ public class ObjectiveLineScenario extends EvidenceScenario {
 
             open(context, page -> page instanceof HandbookPage.ChapterText);
             screenshot(context, "10-first-page");
+            context.setScreen(() -> null);
+            laterStates(context, singleplayer);
         }
+    }
+
+    /** Low fuel, a full hold and the way up from the shaft; selling, buying, a wreck, hiding and a small window. */
+    private void laterStates(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Vec3 shaft = singleplayer
+                .getServer()
+                .computeOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getVehicle()
+                        .position());
+        stand(singleplayer);
+        done(singleplayer, "fuel_is_life/fly_mole", "fuel_is_life/drill_down");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
+            PodEntity mole = mole(server);
+            mole.setPos(shaft);
+            player.teleportTo(server.overworld(), shaft.x, shaft.y, shaft.z, Set.of(), NORTH, 0f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = mole(server);
+            server.getPlayerList().getPlayers().getFirst().startRiding(mole);
+            mole.setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+        });
+        shot(context, "11-low-fuel");
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = mole(server);
+            mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            for (int ore = 0; ore < PodStats.of(mole).cargoSlots(); ore++) {
+                mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+            }
+        });
+        shot(context, "12-hold-full");
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = mole(server);
+            mole.cargo().takeAll(mole);
+            mole.cargo().tryAdd(mole, OreRegistry.stack(OreType.IRONIUM));
+        });
+        shot(context, "13-the-way-up");
+
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.stopRiding();
+            PodEntity mole = mole(server);
+            mole.cargo().takeAll(mole);
+            mole.setPos(Vec3.atBottomCenterOf(
+                    Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow()));
+            player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+        });
+        done(singleplayer, "fuel_is_life/return_to_colony");
+        BlockPos processor = anchor(singleplayer, ColonyAnchor.ORE_PROCESSOR);
+        still(context, singleplayer, Vec3.atBottomCenterOf(processor.south(4)), NORTH, "14-sell");
+        done(singleplayer, "every_sale_counts/sell_ore");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charters.deposit(
+                    server,
+                    Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id(),
+                    500);
+        });
+        still(context, singleplayer, Vec3.atBottomCenterOf(processor.south(4)), NORTH, "15-buy");
+
+        press(context);
+        shot(context, "16-hidden");
+        press(context);
+        shot(context, "17-shown-again");
+
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity mole = mole(server);
+            mole.damageHull(mole.maxHull());
+        });
+        shot(context, "18-wreck");
+
+        context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
+        shot(context, "19-small-window");
+    }
+
+    private static PodEntity mole(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        return Hangar.podOf(
+                        server,
+                        HangarData.get(server)
+                                .slotOf(player.getUUID())
+                                .orElseThrow()
+                                .pod())
+                .orElseThrow();
+    }
+
+    private static void done(TestSingleplayerContext singleplayer, String... steps) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charter charter =
+                    Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
+            for (String step : steps) {
+                HandbookProgressData.get(server)
+                        .complete(
+                                charter.id(), Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/" + step));
+            }
+        });
+    }
+
+    /** A still with nothing over the line: no transmission, no popup. */
+    private void shot(ClientGameTestContext context, String name) {
+        watch(context, SETTLE_TICKS);
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
+        watch(context, FRAME_EVERY * 2);
+        screenshot(context, name);
+    }
+
+    private static void press(ClientGameTestContext context) {
+        context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+        context.waitTicks(2); // tick-wait: the key is consumed on the next client tick
     }
 
     private static BlockPos anchor(TestSingleplayerContext singleplayer, ColonyAnchor anchor) {

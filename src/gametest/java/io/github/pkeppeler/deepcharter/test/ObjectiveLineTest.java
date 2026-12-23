@@ -25,8 +25,10 @@ import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -38,12 +40,15 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -69,23 +74,23 @@ public class ObjectiveLineTest {
     private static final int TICKS = FarChunks.AWAIT_BUDGET_TICKS + 80;
 
     /**
-     * What a player must read before the first dig: the transmissions that hold the screen, the chat that comes
-     * with the Mole, the lines of the steps up to the dig and the hints on the blocks they use. Screens the player
-     * opens to do a step (the contract terminal's) are not counted.
+     * What a player must read before the first dig, besides the lines of the steps up to it: the transmissions that
+     * hold the screen, the chat that comes with the Mole and by the terminals, the state lines that can stand in that
+     * stretch and the hints on what they use. Screens the player opens to do a step (the contract terminal's) are not
+     * counted, and nor are popups or book pages.
      */
-    private static final List<String> BEFORE_THE_DIG = List.of(
+    private static final List<String> ALSO_BEFORE_THE_DIG = List.of(
             "deepcharter.transmission.t01.body",
             "deepcharter.transmission.t02.body",
             "deepcharter.transmission.t06.body",
             "deepcharter.hangar.issued",
             "deepcharter.hangar.spare_fuel",
-            "deepcharter.objective.welcome.join_charter",
+            "message.deepcharter.terminal.in_reach.how",
             "deepcharter.objective.fuse.take",
-            "deepcharter.objective.back_online.power_town",
-            "deepcharter.objective.meet_the_mole.board_mole",
-            "deepcharter.objective.fuel_is_life.fly_mole",
-            "deepcharter.objective.fuel_is_life.drill_down",
+            "deepcharter.objective.mole.get",
+            "deepcharter.objective.dig_ground",
             "hint.deepcharter.right_click_use",
+            "hint.deepcharter.right_click_salvage",
             "hint.deepcharter.take_fuse",
             "hint.deepcharter.put_fuse");
 
@@ -499,6 +504,38 @@ public class ObjectiveLineTest {
         });
     }
 
+    /** Each thing a player meets is recorded once it happens, which binds its pages. */
+    @GameTest
+    public void whatAPlayerMeetsIsRecorded(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer player = MockPlayers.join(helper, "Meeter");
+        try {
+            HandbookChaptersOneToFiveTest.foundCharter(helper, server, player);
+            ServerPlayer meeter = player.player();
+            HandbookTriggers.pollMet(server, meeter);
+            expectMet(helper, server, meeter, "met/hard_rock", false);
+            meeter.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(HandDrill.HAND_DRILL.itemId())));
+            meeter.getInventory().add(new ItemStack(OutpostRegistry.KIT));
+            meeter.getInventory().add(OreRegistry.stack(OreType.COBALTIUM));
+            meeter.getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+            HandbookTriggers.pollMet(server, meeter);
+            for (String met : List.of("met/hard_rock", "met/outpost", "met/light_tower", "met/recovery")) {
+                expectMet(helper, server, meeter, met, true);
+            }
+            expectMet(helper, server, meeter, "met/static", false);
+        } finally {
+            player.leave();
+        }
+        helper.succeed();
+    }
+
+    private static void expectMet(
+            GameTestHelper helper, MinecraftServer server, ServerPlayer player, String met, boolean expected) {
+        if (HandbookProgress.completedFor(server, player.getUUID()).contains(step(met)) != expected) {
+            throw helper.assertionException("%s should be %s", met, expected ? "recorded" : "not recorded yet");
+        }
+    }
+
     /**
      * The dismiss key hides the line across what it would say next; a second press shows it. It is kept in what is
      * saved with the player.
@@ -558,8 +595,21 @@ public class ObjectiveLineTest {
                 }
             }
         }
+        List<String> before = new ArrayList<>(ALSO_BEFORE_THE_DIG);
+        // The line of every step up to the dig, as the chapter files order them.
+        HandbookChaptersOneToFiveTest.shipped(helper.getLevel().getServer()).values().stream()
+                .filter(chapter -> chapter.order() > 0)
+                .sorted(Comparator.comparingInt(HandbookChapter::order))
+                .flatMap(chapter -> chapter.directives().stream())
+                .map(HandbookChapter.Entry::id)
+                .takeWhile(id -> !id.equals(step("fuel_is_life/return_to_colony")))
+                .forEach(id -> before.add("deepcharter.objective."
+                        + id.getPath().replaceFirst("^handbook/", "").replace('/', '.')));
+        if (!before.contains("deepcharter.objective.fuel_is_life.drill_down")) {
+            throw helper.assertionException("the steps up to the dig should reach it, got %s", before);
+        }
         int words = 0;
-        for (String key : BEFORE_THE_DIG) {
+        for (String key : before) {
             if (!lang.has(key)) {
                 throw helper.assertionException("the text before the dig lists %s, which is not in the lang file", key);
             }

@@ -25,14 +25,14 @@ The handbook is a reference ([ADR 0208](../adr/0208-one-objective-line-says-what
 
 **Issue slip**
 > Issued to: [PLAYER], [CHARTER]
-> This handbook is reissued Company stock. Personnel apologises for any annotations left by previous staff. They could not be removed.
+> Reissued Company stock. Previous staff's notes could not be removed.
 >
 > *Margin:* There were 400 of us. Count the bunks. —R.
 
 **A letter from the Founder**
 > Welcome to Prosperity!
 >
-> Every great company is built by hands like yours. Here at H. Colom & Co. we ask only for honest work, and we give back everything we can. The ground beneath you is rich, the work is plentiful, and every ore you bring up makes Prosperity a little brighter.
+> Every great company is built by hands like yours. We ask only honest work, and give back all we can.
 >
 > I look forward to meeting you personally one day.
 >
@@ -43,25 +43,27 @@ The handbook is a reference ([ADR 0208](../adr/0208-one-objective-line-says-what
 
 ## The chapters
 
-The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the lines below are those pages. A `%s` is filled in by the game (a price, a key, a figure).
+The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the lines below are those pages. A `%s` is filled in by the game (a price, a key, a figure). The controls sheets, behind the chapters, are in the same file.
 
 ### 1. Welcome to Prosperity
 
 *Directives:* Sign on. · Power the town. · Board your Mole.
 
-> Signed! Welcome to the family. Prosperity went dark on the Night Shift. Its previous workforce has been relocated.
+> Signed! Prosperity went dark on the Night Shift. Its workforce has been relocated.
 >
-> *Margin, beside the page:* They change this page. They always change this page. —R.
+> *Margin, beside the page:* They always change this page. —R.
 >
 > *Bound after:* welcome/join_charter
 
-> One fuse, and Prosperity shines for every crew. The pumps and the counters are yours to use. The Company thanks you for your initiative.
+> One fuse, and Prosperity shines for every crew. The Company thanks you.
+>
+> *Margin, beside the page:* Every terminal went dark but one. —R.
 >
 > *Bound after:* back_online/power_town
 
-> One Mole each, free and fuelled. Wreck her and she keeps your place: tow her home, and the HANGAR restores her for $100, by far the cheapest way back. Scrap her and a bare one costs the same. Each pod wears its own paint: PAINT POD at the HANGAR picks yours.
+> One Mole each, free. Wreck her and tow her home: $100 restores her.
 >
-> *Margin, beside the page:* The Mole. She's carried more of us than the bunkhouse has. Be good to her. —R.
+> *Margin, beside the page:* Be good to her. —R.
 >
 > *Bound after:* meet_the_mole/board_mole
 
@@ -71,23 +73,23 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Fly her. · Drill down to ore. · Fly back to town.
 
-> Your Mole burns fuel while anyone is aboard, most while drilling. She drills down or sideways, never up. Watch the F bar and turn for home at the low-fuel tone. A dry pod is Stranded until refuelled or towed. Nobody else is coming.
+> Fuel burns while anyone is aboard, most while drilling. Turn for home at the low-fuel tone. Run dry and she is Stranded.
 >
 > *Bound after:* fuel_is_life/fly_mole
 
-> Coal, charcoal and biofuel feed her anywhere, even Stranded: hold one and use her. Coal and charcoal soot the engine, and a clogged one won't launch from town. The repair station services it. A bare account may scrape the flue there, free, and wait a minute.
+> Coal and biofuel feed her anywhere. Coal soots the engine; the repair station cleans it.
 >
 > *Bound after:* fuel_is_life/fly_mole
 
-> Keep the climb home in the tank: about %1$s L for each %2$s m straight up with an empty hold, more with ore, a sprint or the drill. A return gauge from the upgrade terminal marks it on her fuel bar, and its second tier chimes as you near it.
+> Keep the climb home: about %1$s L per %2$s m up. A return gauge marks it on your fuel bar.
 >
 > *Bound after:* fuel_is_life/drill_down
 
-> If you will not bring a wreck home, write her off at the HANGAR: $2,000 goes on the charter's debt and a bare Mole arrives at once. A restore or tug the account can't pay goes on the debt too. Half of every sale pays it off.
+> Or write a wreck off at the HANGAR: $2,000 of debt, and a bare Mole at once. Half of every sale pays debt.
 >
 > *Bound after:* met/recovery
 
-> A tow cable hooks a working pod to a stranded pod or a wreck. It is six iron round a lead. No crewmate? The HANGAR sells a rescue tug for $%s: one seat, no drill, tows only wrecks. A wreck locator from the upgrade terminal points to yours.
+> A tow cable hauls a dry pod or wreck: six iron round a lead (five string, from salvage cloth). Alone? The HANGAR sells a $%s tug.
 >
 > *Bound after:* met/recovery
 
@@ -97,17 +99,17 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Sell your ore. · Buy a part. · Fill her tank.
 
-> Ore is heavy, so the Mole is your hauler. The ore processor buys it, and every sale is credited to your charter (half goes to debt first). Ore gets richer the farther down you go! The cheap kinds thin out below.
+> The ore processor buys your haul. Deeper ore pays more.
 >
-> *Margin, beside the page:* Put your ear to the processor. Refineries don't sound like that. —R.
->
-> *Bound after:* every_sale_counts/sell_ore
-
-> Crates on the plains hold wood, cloth and scrap. Pale crater stalks smelt into charcoal. Smelt scrap for iron and copper, and carry a lantern on foot. Only the Mole's drill frees the junk buried in layer 1: it rides in her cargo, weightless.
+> *Margin, beside the page:* Refineries don't sound like that. —R.
 >
 > *Bound after:* every_sale_counts/sell_ore
 
-> The upgrade terminal sells every part from tier 1. Each tier trades in the one below, up to your pod's cap, shown at the top. Parts belong to your charter and carry a Company serial number.
+> Crates on the plains hold wood, cloth and scrap. Pale stalks smelt into charcoal.
+>
+> *Bound after:* welcome/join_charter
+
+> Each part tier trades in the one below, up to your pod's cap.
 >
 > *Bound after:* every_sale_counts/buy_component
 
@@ -117,15 +119,15 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Buy a scanner. · Find ore on the scanner.
 
-> Your scanner shows a slice of ground around the pod. Higher tiers see farther and show more: ore dots, then lava and hidden hazards. The cockpit window shows the middle of a wide scan, the full view all of it. Look before you dig.
+> The scanner slices the ground around your pod. Higher tiers see farther and show more. Look before you dig.
 >
 > *Bound after:* seeing_below/install_scanner
 
-> Tier 2 glints at finds buried in rock, and tier 3 names them. Sell them, or set one of each of a layer's six on a plinth in town, for good: the charter shares it, and a whole set pays a reward the Notes describe.
+> Tier 2 glints at buried finds; tier 3 names them. Sell them, or set all six on a plinth.
 >
 > *Bound after:* seeing_below/find_ore
 
-> Company deep crates lie in small sealed caves, glinting cyan from tier 2. Break one open for slips and spare units. A survey slip marks a find on your scanner.
+> Cyan glints are Company deep crates, in sealed caves. Break one open.
 >
 > *Bound after:* seeing_below/find_ore
 
@@ -135,39 +137,39 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Repair your hull. · Buy a spoil hopper. · Make slag brick. · Line a slab. · Reach the Deep Claim.
 
-> Watch for undiggable rock, lava, gas pockets, hard landings and your colleagues: two pods meeting fast both lose hull. A falling whoop means your hull is low. Accidents happen! The Continuity Plan returns you to work at no cost.
+> Watch for hard landings, gas pockets and colleagues: pods that meet fast lose hull. Accidents happen!
 >
-> *Bound after:* staying_safe/repair_hull
+> *Bound after:* every_sale_counts/sell_ore
 
-> Tier 1 scanners do not show lava. Tier 2 does, and marks a VOID under you with the hull a landing costs. Brake with the rotor. A seep sounder hisses at gas below the drill, quicker as it nears.
+> Tier 2 scanners mark lava and VOIDs. Brake a fall with the rotor. A seep sounder hisses at gas.
 >
-> *Bound after:* met/hazard
+> *Bound after:* seeing_below/install_scanner
 
-> A spoil hopper keeps your drilled stone, and the ore processor fuses two spoil into one slag brick. Stop at lava and press %s: the pod bricks beside and under, and a second press lines the ring. A lined shaft stays lined for everyone.
+> Spoil fuses into slag brick. At lava, stop and press %s. Press again to line the ring.
 >
-> *Bound after:* staying_safe/line_slab
+> *Bound after:* staying_safe/fit_hopper
 
-> A liner lines a ring as you drill. A heat shield burns brick to soak lava, and a radiator cuts its damage. A coolant system quenches lava into rock, %s cells a canister, loaded at the fuel pump, after a short burn.
+> Deeper, lava bites: heat shields, radiators and coolant, %s cells a canister, take the edge off.
 >
-> *Bound after:* staying_safe/line_slab
+> *Bound after:* met/heat
 
-> Near each layer's floor something gets on the line: scanner noise, false gauges, then darkness. The hull and burning lamps and the hull alarm never lie. A console from the upgrade terminal pushes the trouble back.
+> Near a layer's floor the line turns to noise. The hull alarm never lies. A console helps.
 >
 > *Bound after:* met/static
 
-> Below the Claim the rock hardens: each few dozen feet takes twice as long by hand. By the Old Workings no pick bites. The repair station sells a hand drill and a rock drill, which neither cut crust nor Densestone.
+> Below the Claim no hand is fast. The repair station sells hand drills and rock drills.
 >
 > *Bound after:* met/hard_rock
 
-> An outpost hall is only as safe as its shell. Seal it, keep lamps lit, and the pump reads SEALED AND QUIET. Deeper, line it with rated blocks. Fungal felt across a hatch muffles what listens in the Hollows.
+> An outpost hall is only as safe as its shell. Seal it and keep the lamps lit.
 >
 > *Bound after:* met/outpost
 
-> Some things hunt by sound. A ping shows the navigator what is near, and everything listening hears it. A passive listener hears what moves fast and makes no sound. Stop drilling, and a Drifter may pass.
+> Some things hunt by sound. A ping calls them. A listener hears without calling.
 >
 > *Bound after:* met/listening
 
-> A light tower (Einsteinium, Cobaltium, Platinium, a lantern, a fuel valve) burns coal, charcoal or biofuel: %s minutes a tank, lighting %s m. The Retained and the Tallies will not enter. Noise hunters do not care.
+> A light tower burns fuel: %s minutes a tank, %s m of light. The Retained will not cross it.
 >
 > *Bound after:* met/light_tower
 
@@ -177,7 +179,7 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Breach to the Workings.
 
-> You breached the crust: hard, slow, and rough on hull and heat. Top up fuel and repair before the next. A breach brace from the upgrade terminal patches the hull there. Below lie the Old Workings, Prosperity's original levels and a proud part of our heritage.
+> Breached! It is hard on hull and heat. A breach brace patches her at the crust.
 >
 > *Bound after:* first_breach/breach_workings
 
@@ -187,13 +189,13 @@ The pages ship from `src/lang/en_us/handbook.json`, which owns the wording; the 
 
 *Directives:* Find the Prospector. · Tow her to town. · Restore her. · Reach the Workings floor.
 
-> The Prospector seats two, with a navigator. Restoring her costs $2,500 and one Einsteinium, which waits in the locker in her bay: take it before you tow her. Six iron round a lead makes a tow cable.
+> Restoring the Prospector costs $2,500 and one Einsteinium, from the locker in her bay: take it first.
 >
 > *Margin, beside the page:* If you hear the song and there's no radio, leave. —R.
 >
 > *Bound after:* company_property/find_prospector
 
-> Park the Prospector and your Mole within 24 blocks of the HANGAR console, empty, and press MOVE PARTS to swap the better ones over. Down in the Fungal Hollows lies the Badger: three seats, four wide. Personnel asks for the pod, not the crew.
+> MOVE PARTS at the HANGAR swaps the better parts over. The Badger waits in the Fungal Hollows.
 >
 > *Bound after:* company_property/restore_prospector
 
