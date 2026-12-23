@@ -119,6 +119,11 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             openTerminal(context, processor, OreProcessorScreen.class);
             still(context, "processor-before-wake");
             context.setScreen(() -> null);
+            atSmallest(context, () -> {
+                openTerminal(context, processor, OreProcessorScreen.class);
+                context.takeScreenshot("processor-before-wake-320-wide");
+                context.setScreen(() -> null);
+            });
 
             look(context, singleplayer, outside, door.add(0, 1.2, 0));
             clearOverlays(context);
@@ -172,21 +177,27 @@ public class PersonnelOfficeScenario extends EvidenceScenario {
             still(context, "board-twelve-charters");
             context.setScreen(() -> null);
 
-            int scale =
-                    context.computeOnClient(client -> client.options.guiScale().get());
-            try {
-                context.getInput().resizeWindow(640, 480);
-                context.runOnClient(client -> client.options.guiScale().set(2));
+            atSmallest(context, () -> {
                 open(context, board);
                 context.takeScreenshot("board-320-wide");
                 context.setScreen(() -> null);
-            } finally {
-                context.getInput().resizeWindow(854, 480);
-                context.runOnClient(client -> client.options.guiScale().set(scale));
-                context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes back
-            }
+            });
         } finally {
             EvidencePins.reset();
+        }
+    }
+
+    /** Runs {@code shots} in the smallest window the game supports, 320 x 240 at GUI scale 2, and restores it. */
+    private static void atSmallest(ClientGameTestContext context, Runnable shots) {
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            context.getInput().resizeWindow(640, 480);
+            context.runOnClient(client -> client.options.guiScale().set(2));
+            shots.run();
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(SETTLE_TICKS); // tick-wait: the window resizes back
         }
     }
 

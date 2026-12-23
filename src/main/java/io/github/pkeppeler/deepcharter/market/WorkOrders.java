@@ -24,10 +24,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 
 /**
  * The work orders of the ore processor terminal (SPEC section 4, Economy). A charter hands in the ore an order asks for from what the
@@ -72,7 +72,8 @@ public final class WorkOrders {
      * the office keeps the rule it had: a powered town offers it to a charter that has reached layer 3, as
      * {@code level} lays the chain out.
      */
-    static boolean offered(Level level, MinecraftServer server, Charter charter, WorkOrder order) {
+    static boolean offered(ServerLevel level, Charter charter, WorkOrder order) {
+        MinecraftServer server = level.getServer();
         if (!order.repeatable()) {
             return true;
         }
@@ -92,7 +93,7 @@ public final class WorkOrders {
         if (!data.isReadable()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.work_orders_unreadable"));
         }
-        if (!offered(context.player().level(), server, charter, order)) {
+        if (!offered(context.player().level(), charter, order)) {
             // Where the town has no office, no line sends anyone to it.
             return Optional.of(Component.translatable(
                     Buildings.stands(server, Building.PERSONNEL_OFFICE)
@@ -209,7 +210,7 @@ public final class WorkOrders {
         return new WorkOrdersView(
                 true,
                 Arrays.stream(WorkOrder.values())
-                        .filter(order -> offered(player.level(), server, own, order))
+                        .filter(order -> offered(player.level(), own, order))
                         .map(order -> new WorkOrdersView.Entry(
                                 order, data.delivered(own.id(), order), data.rounds(own.id(), order)))
                         .toList(),

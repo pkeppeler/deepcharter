@@ -81,6 +81,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     private TerminalView view;
     private final Typewriter typewriter;
+    private final List<String> drawnMoreOrders = new ArrayList<>();
     /** The order rows of the page on screen, remade by {@link #layout()}. */
     private final List<OrderRowButton> orderRows = new ArrayList<>();
 
@@ -607,7 +608,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
 
     @Override
     public Component getNarrationMessage() {
-        return withdrawing() ? holds.narrate(super.getNarrationMessage()) : super.getNarrationMessage();
+        if (withdrawing()) {
+            return holds.narrate(super.getNarrationMessage());
+        }
+        String more = showingPrices() ? "" : String.join(" ", moreOrdersLines());
+        return more.isEmpty()
+                ? super.getNarrationMessage()
+                : Component.literal(super.getNarrationMessage().getString() + ". " + more);
     }
 
     @Override
@@ -818,33 +825,43 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 .getString();
     }
 
-    /** The line saying the Personnel Office has more orders, wrapped to {@code width}; empty when it is not said. */
-    private List<String> moreOrders(int width) {
-        return orders().filter(WorkOrdersView::officeShut).isPresent()
-                ? CrtText.wrap(
-                        font,
-                        Component.translatable("screen.deepcharter.processor.more_orders")
-                                .getString(),
-                        width)
-                : List.of();
+    /**
+     * The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said, or does
+     * not fit above the bottom row.
+     */
+    private List<String> moreOrdersLines() {
+        if (orders().filter(WorkOrdersView::officeShut).isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = CrtText.wrap(
+                font,
+                Component.translatable("screen.deepcharter.processor.more_orders")
+                        .getString(),
+                showingOrders() ? contentWidth(MARGIN) : contentRight(MARGIN) - rightColumn());
+        return moreOrdersTop() + lines.size() * font.lineHeight <= priceRoomBottom() ? lines : List.of();
     }
 
-    /** Where {@link #moreOrders} goes: under the order sheet's rows, or under the heading in the right column. */
+    /** Where {@link #moreOrdersLines} go: under the order sheet's rows, or under the heading in the right column. */
     private int moreOrdersTop() {
         return showingOrders()
                 ? sheetRowsTop() + orderRows.size() * ORDER_ROW_PITCH + GAP
                 : headingRowBottom(headingTop()) + ORDER_GAP;
     }
 
-    private int moreOrdersWidth() {
-        return showingOrders() ? contentWidth(MARGIN) : contentRight(MARGIN) - rightColumn();
+    private void extractMoreOrders(GuiGraphicsExtractor graphics, CrtTuning tuning) {
+        int x = showingOrders() ? contentLeft(MARGIN) : rightColumn();
+        int y = moreOrdersTop();
+        for (String line : moreOrdersLines()) {
+            CrtDraw.glowText(graphics, font, line, x, y, PanelLook.dimText(tuning.dimColor()));
+            drawnMoreOrders.add(line);
+            y += font.lineHeight;
+        }
     }
 
-    /** The lines as drawn, none when they do not fit above the bottom row. */
-    // test-seam: OreProcessorClientTest reads what the sheet says about the shut office
-    public List<String> moreOrdersLines() {
-        List<String> lines = moreOrders(moreOrdersWidth());
-        return moreOrdersTop() + lines.size() * font.lineHeight <= priceRoomBottom() ? lines : List.of();
+    /** What the last frame drew about the shut office. */
+    // test-seam: OreProcessorClientTest reads what reached the screen
+    public List<String> drawnMoreOrders() {
+        return List.copyOf(drawnMoreOrders);
     }
 
     /** The heading of the work order block, with the page when the orders take more than one. */
@@ -926,6 +943,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         CrtTuning tuning = CrtTuning.current();
+        drawnMoreOrders.clear();
         CrtDraw.header(
                 graphics,
                 font,
@@ -949,6 +967,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 CrtDraw.glowText(
                         graphics, font, lines.getFirst(), contentLeft(MARGIN), underHeader(), tuning.phosphorColor());
             }
+            extractMoreOrders(graphics, tuning);
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
             return;
         }
@@ -976,6 +995,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             if (!lines.isEmpty() && !headingIsButton) {
                 CrtDraw.glowText(graphics, font, lines.getFirst(), x, headingTop(), tuning.phosphorColor());
             }
+            extractMoreOrders(graphics, tuning);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

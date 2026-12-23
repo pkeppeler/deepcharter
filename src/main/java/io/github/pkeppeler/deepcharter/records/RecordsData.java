@@ -91,18 +91,12 @@ public final class RecordsData extends SavedData {
     }
 
     /** Begins counting, once, in a world that holds {@code existing} charters already. */
-    // test-seam: RecordsTest begins counting on data of its own
     public void begin(Collection<CharterId> existing) {
         Body body = state.orThrow();
         if (!body.begun()) {
             state.set(new Body(true, List.copyOf(existing), body.tallies()));
             setDirty();
         }
-    }
-
-    // test-seam: RecordsTest reads that the server start began the count
-    public boolean begun() {
-        return state.orThrow().begun();
     }
 
     /** True for a charter older than the counting: its counts leave out what it did before. */
@@ -119,7 +113,6 @@ public final class RecordsData extends SavedData {
     }
 
     /** Adds to the charter's counts. {@code hauled} dollars stop at {@link Long#MAX_VALUE}. */
-    // test-seam: RecordsTest counts into data of its own
     public void add(CharterId charter, long hauled, int salvaged) {
         if (hauled < 0 || salvaged < 0) {
             throw new IllegalArgumentException("cannot count " + hauled + " hauled and " + salvaged + " salvaged");

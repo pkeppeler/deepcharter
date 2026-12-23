@@ -5,9 +5,9 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
+import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 
@@ -72,9 +72,9 @@ public final class Records {
             return Optional.empty();
         }
         return Optional.of(Arrays.stream(WorkOrder.values())
-                .mapToInt(order -> order.repeatable()
-                        ? data.rounds(charter, order)
-                        : data.delivered(charter, order) >= order.quantity() ? 1 : 0)
+                .map(order ->
+                        new WorkOrdersView.Entry(order, data.delivered(charter, order), data.rounds(charter, order)))
+                .mapToInt(entry -> entry.rounds() + (entry.done() ? 1 : 0))
                 .sum());
     }
 
@@ -83,8 +83,7 @@ public final class Records {
         if (!data.isReadable()) {
             return Optional.empty();
         }
-        List<OutpostData.Outpost> all = data.all();
-        return Optional.of((int) all.stream()
+        return Optional.of((int) data.all().stream()
                 .filter(outpost -> outpost.charter().equals(charter))
                 .count());
     }

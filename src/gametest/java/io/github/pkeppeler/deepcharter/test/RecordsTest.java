@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.records.Records;
@@ -132,11 +133,7 @@ public class RecordsTest {
         MinecraftServer server = helper.getLevel().getServer();
         WorldData.swap(server).with(BuildingPower.TYPE, new BuildingPower()).run(() -> {
             MockPlayer mock = WorkOrdersTest.player(helper, "Passerby", false);
-            BlockPos board = helper.absolutePos(new BlockPos(2, 1, 2));
-            BlockState lower = RecordsTerminal.TYPE.block().defaultBlockState();
-            helper.getLevel().setBlock(board, lower, Block.UPDATE_ALL);
-            RecordsTerminal.TYPE.block().setPlacedBy(helper.getLevel(), board, lower, null, ItemStack.EMPTY);
-            mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(board.south()), 180, 0);
+            BlockPos board = boardFor(helper, mock);
             expect(
                     helper,
                     Terminals.open(mock.player(), board).equals(Optional.of(TerminalRefusal.BUILDING_SHUT)),
@@ -212,7 +209,9 @@ public class RecordsTest {
     @GameTest
     public void theServerStartBeganTheCountAndAnOrderRewardIsHauled(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        expect(helper, RecordsData.get(server).begun(), "the count began when the server started");
+        CharterId probe = new CharterId(UUID.randomUUID());
+        RecordsData.get(server).begin(List.of(probe));
+        expect(helper, !RecordsData.get(server).countsLate(probe), "the count began when the server started");
         WorkOrdersTest.withProcessorOnline(
                 server,
                 () -> WorldData.swap(server)
@@ -270,11 +269,7 @@ public class RecordsTest {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = WorkOrdersTest.player(helper, "Reader", false);
         mock.announceChannel(TerminalViewPayload.TYPE);
-        BlockPos board = helper.absolutePos(new BlockPos(4, 1, 2));
-        BlockState lower = RecordsTerminal.TYPE.block().defaultBlockState();
-        helper.getLevel().setBlock(board, lower, Block.UPDATE_ALL);
-        RecordsTerminal.TYPE.block().setPlacedBy(helper.getLevel(), board, lower, null, ItemStack.EMPTY);
-        mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(board.south()), 180, 0);
+        BlockPos board = boardFor(helper, mock);
         WorldData.swap(server)
                 .with(CharterData.TYPE, new CharterData())
                 .with(BuildingPower.TYPE, new BuildingPower())
@@ -293,6 +288,42 @@ public class RecordsTest {
                         .anyMatch(payload ->
                                 payload.view().feature(RecordsView.class).isPresent()),
                 "the board is sent its records"));
+    }
+
+    @GameTest
+    public void aRepeatRoundAndAFinishedOneShotAreOrdersFilled(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer mock = WorkOrdersTest.player(helper, "Filled", true);
+        CharterId id = WorkOrdersTest.charter(server, mock.player()).id();
+        ListTag progress = new ListTag();
+        progress.add(progress(id, WorkOrder.FOUNDERS_HANDS, WorkOrder.FOUNDERS_HANDS.quantity(), 0));
+        progress.add(progress(id, WorkOrder.MORALE_INITIATIVE, 3, 1));
+        CompoundTag saved = new CompoundTag();
+        saved.putInt("version", WorkOrderData.VERSION);
+        saved.put("progress", progress);
+        WorldData.with(
+                server,
+                WorkOrderData.TYPE,
+                WorkOrderData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow(),
+                () -> expect(
+                        helper,
+                        Records.view(server, Optional.of(id)).entries().stream()
+                                .filter(RecordsView.Entry::own)
+                                .findFirst()
+                                .orElseThrow()
+                                .orders()
+                                .equals(Optional.of(2)),
+                        "one finished one-shot and one repeat round are two orders"));
+        helper.succeed();
+    }
+
+    private static CompoundTag progress(CharterId charter, WorkOrder order, int delivered, int rounds) {
+        CompoundTag one = new CompoundTag();
+        one.put("charter", CharterId.CODEC.encodeStart(NbtOps.INSTANCE, charter).getOrThrow());
+        one.putString("order", order.getSerializedName());
+        one.putInt("delivered", delivered);
+        one.putInt("rounds", rounds);
+        return one;
     }
 
     @GameTest
@@ -377,6 +408,16 @@ public class RecordsTest {
         ColonySite loaded = ColonySite.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
         expect(helper, loaded.placed().isPresent(), "the colony is built and loads");
         return loaded;
+    }
+
+    /** A records board in the test's box, with {@code mock} standing in front of it. */
+    private static BlockPos boardFor(GameTestHelper helper, MockPlayer mock) {
+        BlockPos board = helper.absolutePos(new BlockPos(2, 1, 2));
+        BlockState lower = RecordsTerminal.TYPE.block().defaultBlockState();
+        helper.getLevel().setBlock(board, lower, Block.UPDATE_ALL);
+        RecordsTerminal.TYPE.block().setPlacedBy(helper.getLevel(), board, lower, null, ItemStack.EMPTY);
+        mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(board.south()), 180, 0);
+        return board;
     }
 
     private static RecordsView roundTrip(RecordsView view) {

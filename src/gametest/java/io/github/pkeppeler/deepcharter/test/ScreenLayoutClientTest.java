@@ -48,6 +48,8 @@ import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
+import io.github.pkeppeler.deepcharter.records.RecordsView;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairView;
@@ -216,7 +218,26 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
                         new ProcessorView.Bricks(999, 999, 9999)));
+        features.put(RecordsTerminal.TYPE, recordsView());
         return features;
+    }
+
+    /** More charters than a screen holds, with the longest names and figures, each count marked late. */
+    private static RecordsView recordsView() {
+        List<RecordsView.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            entries.add(new RecordsView.Entry(
+                    "W".repeat(CharterTuning.DEFAULT.maxNameLength()),
+                    true,
+                    4_096,
+                    Optional.of(99_999_999L),
+                    Optional.of(999),
+                    Optional.of(999),
+                    Optional.of(8),
+                    true,
+                    i == 0));
+        }
+        return new RecordsView(entries);
     }
 
     /**

@@ -27,36 +27,30 @@ public record RecordsView(List<Entry> entries) implements TerminalFeature {
             Optional<Integer> outposts,
             boolean late,
             boolean own) {
-        public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.of(Entry::encode, Entry::decode);
-
         private static final StreamCodec<ByteBuf, Optional<Long>> LONG = ByteBufCodecs.optional(ByteBufCodecs.VAR_LONG);
         private static final StreamCodec<ByteBuf, Optional<Integer>> INT =
                 ByteBufCodecs.optional(ByteBufCodecs.VAR_INT);
 
-        private static void encode(ByteBuf buffer, Entry entry) {
-            ByteBufCodecs.STRING_UTF8.encode(buffer, entry.name);
-            ByteBufCodecs.BOOL.encode(buffer, entry.dormant);
-            ByteBufCodecs.VAR_INT.encode(buffer, entry.deepest);
-            LONG.encode(buffer, entry.hauled);
-            INT.encode(buffer, entry.salvaged);
-            INT.encode(buffer, entry.orders);
-            INT.encode(buffer, entry.outposts);
-            ByteBufCodecs.BOOL.encode(buffer, entry.late);
-            ByteBufCodecs.BOOL.encode(buffer, entry.own);
-        }
-
-        private static Entry decode(ByteBuf buffer) {
-            return new Entry(
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer),
-                    ByteBufCodecs.VAR_INT.decode(buffer),
-                    LONG.decode(buffer),
-                    INT.decode(buffer),
-                    INT.decode(buffer),
-                    INT.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer),
-                    ByteBufCodecs.BOOL.decode(buffer));
-        }
+        public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8,
+                Entry::name,
+                ByteBufCodecs.BOOL,
+                Entry::dormant,
+                ByteBufCodecs.VAR_INT,
+                Entry::deepest,
+                LONG,
+                Entry::hauled,
+                INT,
+                Entry::salvaged,
+                INT,
+                Entry::orders,
+                INT,
+                Entry::outposts,
+                ByteBufCodecs.BOOL,
+                Entry::late,
+                ByteBufCodecs.BOOL,
+                Entry::own,
+                Entry::new);
     }
 
     public static final StreamCodec<ByteBuf, RecordsView> STREAM_CODEC =

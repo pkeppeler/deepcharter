@@ -35,6 +35,9 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
 
     private TerminalView view;
     private boolean opened;
+    /** The foot, wrapped once by each layout. */
+    private List<String> foot = List.of();
+
     private final Typewriter typewriter;
     private final ScrollList list = new ScrollList(
             "screen.deepcharter.records.scroll", () -> entries().size(), this::entriesShown, this::rebuildWidgets);
@@ -98,7 +101,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     }
 
     private int footnoteTop() {
-        return closeTop() - GAP - footnote().size() * font.lineHeight;
+        return closeTop() - GAP - foot.size() * font.lineHeight;
     }
 
     private int entryPitch() {
@@ -106,7 +109,12 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     }
 
     private int entriesShown() {
-        return entriesAbove(footnote().size());
+        return entriesAbove(foot.size());
+    }
+
+    /** The bottom of the last entry's row. */
+    private int listBottom() {
+        return listTop() + entriesShown() * entryPitch() - ENTRY_GAP;
     }
 
     /**
@@ -119,11 +127,12 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
         boolean wide = entries().stream()
                 .flatMap(entry -> lines(entry).stream())
                 .allMatch(line -> CrtText.width(font, line) <= room);
-        return wide && listTop() + entriesShown() * entryPitch() - ENTRY_GAP <= footnoteTop();
+        return wide && listBottom() <= footnoteTop();
     }
 
     @Override
     protected void layout() {
+        foot = footnote();
         // The reader's own charter is on screen when the board opens.
         if (!opened) {
             opened = true;
@@ -134,10 +143,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
             }
         }
         list.beginLayout();
-        list.placeBar(
-                contentRight(MARGIN) - CrtTuning.current().scrollBarWidth(),
-                listTop(),
-                listTop() + entriesShown() * entryPitch() - ENTRY_GAP);
+        list.placeBar(contentRight(MARGIN) - CrtTuning.current().scrollBarWidth(), listTop(), listBottom());
         addRenderableWidget(new CrtButton(
                 contentLeft(MARGIN),
                 closeTop(),
@@ -158,7 +164,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     /** The foot of the board, wrapped as drawn; empty when every count is whole. */
     // test-seam: RecordsClientTest reads what the board shows
     public List<String> footLines() {
-        return footnote();
+        return foot;
     }
 
     private static List<String> lines(RecordsView.Entry entry) {
@@ -170,17 +176,22 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
                 text(
                         "depth_and_haul",
                         entry.deepest(),
-                        entry.hauled()
-                                .map(dollars -> Component.translatable(
+                        figure(
+                                entry.hauled()
+                                        .map(dollars -> Component.translatable(
                                                         "screen.deepcharter.records.hauled", Money.format(dollars))
-                                                .getString()
-                                        + mark)
-                                .orElseGet(() -> text("unknown"))),
+                                                .getString()),
+                                mark)),
                 text(
                         "counts",
-                        entry.salvaged().map(count -> count + mark).orElseGet(() -> text("unknown")),
-                        entry.orders().map(String::valueOf).orElseGet(() -> text("unknown")),
-                        entry.outposts().map(String::valueOf).orElseGet(() -> text("unknown"))));
+                        figure(entry.salvaged(), mark),
+                        figure(entry.orders(), ""),
+                        figure(entry.outposts(), "")));
+    }
+
+    /** A count with its mark, or "--" for one the saved data cannot say. */
+    private static String figure(Optional<?> count, String mark) {
+        return count.map(value -> value + mark).orElseGet(() -> text("unknown"));
     }
 
     private static String text(String key, Object... args) {
@@ -222,7 +233,7 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
                         closeTop() + (BUTTON_HEIGHT - font.lineHeight) / 2,
                         tuning.phosphorColor()));
         int footY = footnoteTop();
-        for (String line : footnote()) {
+        for (String line : foot) {
             CrtDraw.glowText(graphics, font, line, left, footY, tuning.phosphorColor());
             footY += font.lineHeight;
         }
@@ -231,8 +242,10 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
 
     @Override
     public Component getNarrationMessage() {
+        List<String> said = new ArrayList<>(entries().isEmpty() ? List.of(text("empty")) : shownLines());
+        said.addAll(foot);
         return list.narrate(
-                Component.literal(super.getNarrationMessage().getString() + ". " + String.join(". ", shownLines())));
+                Component.literal(super.getNarrationMessage().getString() + ". " + String.join(". ", said)));
     }
 
     @Override

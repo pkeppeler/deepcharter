@@ -332,8 +332,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     context,
                     "the line about the shut office",
                     client -> shut.typewriter().done()
-                            && String.join(" ", shut.moreOrdersLines()).equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
-                    client -> "more orders " + shut.moreOrdersLines());
+                            && String.join(" ", shut.drawnMoreOrders()).equals("MORE ORDERS: PERSONNEL OFFICE SHUT"),
+                    client -> "more orders " + shut.drawnMoreOrders());
             context.takeScreenshot("processor-office-shut");
             context.setScreen(() -> null);
 
