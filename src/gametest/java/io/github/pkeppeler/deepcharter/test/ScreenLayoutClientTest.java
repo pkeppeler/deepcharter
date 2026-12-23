@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields.intField;
 
@@ -1053,6 +1056,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                     new PodMenu.Opening(-1, false));
                             // The hold's size, as the server sends it.
                             menu.setData(PodMenu.CAPACITY, bay);
+                            // A stack in each store, so their slots show.
+                            menu.hopperSlot(0).set(new ItemStack(Items.STONE, 64));
+                            menu.rackSlot(0).set(new ItemStack(SlagBrick.item(), 24));
                             return menu;
                         },
                         "pod screen, hold of " + bay,

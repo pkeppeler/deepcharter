@@ -31,11 +31,11 @@ import net.minecraft.world.item.ItemStack;
  * and {@link SeatedHotbar} lists it for {@link HudKeepClear} with the rest of the bottom edge.
  */
 public final class SlagSlotHud {
-    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "slag_slot");
-    /** Vanilla's off-hand slot, 29 x 24 with its gap to the bar, for either side of it. */
-    private static final Identifier LEFT_SPRITE = Identifier.withDefaultNamespace("hud/hotbar_offhand_left");
+    /** Vanilla's off-hand slot, 29 x 24 with its gap to the bar, as the slot right of it, for a right-handed player. */
+    public static final Identifier RIGHT_SPRITE = Identifier.withDefaultNamespace("hud/hotbar_offhand_right");
 
-    private static final Identifier RIGHT_SPRITE = Identifier.withDefaultNamespace("hud/hotbar_offhand_right");
+    private static final Identifier LEFT_SPRITE = Identifier.withDefaultNamespace("hud/hotbar_offhand_left");
+    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "slag_slot");
     private static final int WIDTH = 29;
     private static final int HEIGHT = 24;
     /** Half the hotbar sprite's width. */

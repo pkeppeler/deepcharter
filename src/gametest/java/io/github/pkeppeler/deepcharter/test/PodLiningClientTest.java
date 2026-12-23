@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SlagSlotHud;
@@ -52,6 +55,26 @@ public class PodLiningClientTest implements FabricClientGameTest {
                             .filter(reading ->
                                     reading.bricks() == RACK && reading.key().isPresent())
                             .isPresent());
+            context.waitTicks(2);
+            // #2274: the slot is drawn where the popups are told it is, clear of the hotbar.
+            context.runOnClient(client -> {
+                int width = client.getWindow().getGuiScaledWidth();
+                int height = client.getWindow().getGuiScaledHeight();
+                HudKeepClear.Rect slot = SlagSlotHud.rect(client, width, height)
+                        .orElseThrow(() -> new AssertionError("The seated rack should have a slot"));
+                boolean drawn = DrawnSprites.of(
+                                graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                        .stream()
+                        .anyMatch(sprite -> sprite.sprite().equals(SlagSlotHud.RIGHT_SPRITE)
+                                && sprite.box().x() == slot.x());
+                if (!drawn
+                        || slot.overlaps(SeatedHotbar.bar(width, height))
+                        || slot.right() > width
+                        || !HudKeepClear.rects(client, width, height).contains(slot)) {
+                    throw new AssertionError("The slag slot should be drawn at " + slot
+                            + ", clear of the hotbar, and listed for popups; drawn " + drawn);
+                }
+            });
             List<String> before = context.computeOnClient(client -> keys(
                     PodReadout.texts(client, TestEntities.vehicle(ClientSession.player(client), PodEntity.class))));
             if (before.contains("hud.deepcharter.pod.spoil")) {
