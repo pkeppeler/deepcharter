@@ -110,11 +110,13 @@ public final class Hangar {
                         .flatMap(data -> data.slotOf(player))
                         .map(slot -> slot.pod().equals(pod.getUUID()))
                         .orElse(false));
-        CharterEvents.REMOVAL_TOLD.register((server, player, charter) -> {
-            if (holdsMole(server, player.getUUID())) {
-                player.sendSystemMessage(Component.translatable("deepcharter.hangar.mole_follows", charter.name()));
-            }
-        });
+        CharterEvents.REMOVAL_TOLD.register((server, player, charter) -> HangarData.readable(server)
+                .flatMap(data -> data.slotOf(player.getUUID()))
+                // A wreck cannot be driven, so it gets its own line.
+                .ifPresent(slot -> player.sendSystemMessage(
+                        slot.wrecked()
+                                ? Component.translatable("deepcharter.hangar.mole_follows_wrecked")
+                                : Component.translatable("deepcharter.hangar.mole_follows", charter.name()))));
         PodEvents.WRITTEN_OFF.register(pod -> pod.level() instanceof ServerLevel level
                 && HangarData.readable(level.getServer())
                         .map(data -> data.isCondemned(pod.getUUID()))

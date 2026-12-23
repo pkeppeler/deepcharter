@@ -50,10 +50,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The tether (#986): a line from a person on foot to the winch of their pod. A person uses a {@link TetherItem} on a pod their charter
- * may access ({@link PodComponents#mayAccess}) to clip on, and the line pays out {@link TetherTuning#length} blocks. Using the tether
- * in the air starts the winch, which hauls the person home through open air at {@link TetherTuning#winchSpeed}; the pilot of the pod
- * can start it for everyone clipped to it too. A taut line holds a person at its length, which catches a fall.
+ * The tether (#986): a line from a person on foot to the winch of their pod. A person uses a {@link TetherItem} on a
+ * pod they may use ({@link PodComponents#mayUse}) to clip on, a line that stays on whoever leaves the charter, and
+ * the line pays out {@link TetherTuning#length} blocks. Using the tether in the air starts the winch, which hauls the
+ * person home through open air at {@link TetherTuning#winchSpeed}; the pilot of the pod can start it for everyone
+ * clipped to it too. A taut line holds a person at its length, which catches a fall.
  *
  * <p>The winch never pulls through rock. A line that can run straight to the person, or over one corner (up from the person to the
  * winch's height, then across: the lip of a drop), is clear, and a line's length counts the corner. A line with rock across both is
@@ -130,9 +131,7 @@ public final class PodTether {
         /** The line was stretched past its margin. */
         SNAPPED(true, true),
         /** The line stayed snagged on rock. */
-        SNAGGED(true, true),
-        /** The person is no longer of the charter that owns the pod. */
-        NOT_ALLOWED(true, false);
+        SNAGGED(true, true);
 
         private final boolean tells;
         private final boolean snaps;
@@ -238,8 +237,7 @@ public final class PodTether {
         if (person.getCooldowns().isOnCooldown(new ItemStack(RepairRegistry.item(Consumable.TETHER)))) {
             return Optional.of(Refusal.COOLING_DOWN);
         }
-        Optional<Charter> charter = Charters.readableCharterOf(server, person.getUUID());
-        if (!PodComponents.mayAccess(pod, charter)) {
+        if (!PodComponents.mayUse(person, pod)) {
             return Optional.of(Refusal.NOT_ALLOWED);
         }
         if (isClipped(person)) {
@@ -288,7 +286,7 @@ public final class PodTether {
         if (cause.tells && person.isAlive()) {
             // action-bar: message.deepcharter.tether.unclipped.unhooked message.deepcharter.tether.unclipped.pod_gone
             // action-bar: message.deepcharter.tether.unclipped.pod_lost message.deepcharter.tether.unclipped.snapped
-            // action-bar: message.deepcharter.tether.unclipped.snagged message.deepcharter.tether.unclipped.not_allowed
+            // action-bar: message.deepcharter.tether.unclipped.snagged
             person.sendOverlayMessage(cause.message());
         }
         return true;
@@ -401,15 +399,6 @@ public final class PodTether {
         PodEntity pod = found.get();
         if (isWrecked(pod)) {
             unclip(person, Unclipped.POD_LOST);
-            return;
-        }
-        MinecraftServer server = person.level().getServer();
-        // A person the charter no longer holds is off its winch. An unreadable charter registry holds nobody off it:
-        // clipping
-        // is refused then, and a line already on stays.
-        if (Charters.isReadable(server)
-                && !PodComponents.mayAccess(pod, Charters.readableCharterOf(server, person.getUUID()))) {
-            unclip(person, Unclipped.NOT_ALLOWED);
             return;
         }
         TetherTuning tuning = TetherTuning.DEFAULT;

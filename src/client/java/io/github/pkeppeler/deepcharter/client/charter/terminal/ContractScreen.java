@@ -168,9 +168,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         GuiEventListener before = getFocused();
         boolean nowhere = before == null || !children().contains(before);
         Optional<UUID> row = Optional.ofNullable(crewButtons.get(before));
+        // Two buttons can read the same, two long charter names cut alike: the place among them is kept.
         Optional<String> other = !nowhere && row.isEmpty() && before instanceof Button button
                 ? Optional.of(button.getMessage().getString())
                 : Optional.empty();
+        int place = other.map(label -> labelled(label).indexOf(before)).orElse(0);
         super.rebuildWidgets();
         Optional<UUID> wanted = nowhere
                 ? state.flatMap(shown -> shown.crew().armed())
@@ -182,11 +184,20 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 setFocused(button);
             }
         });
-        other.ifPresent(label -> children().stream()
+        other.ifPresent(label -> {
+            List<GuiEventListener> alike = labelled(label);
+            if (place < alike.size()) {
+                setFocused(alike.get(place));
+            }
+        });
+    }
+
+    private List<GuiEventListener> labelled(String label) {
+        return children().stream()
                 .filter(child -> child instanceof Button button
                         && button.getMessage().getString().equals(label))
-                .findFirst()
-                .ifPresent(this::setFocused));
+                .map(GuiEventListener.class::cast)
+                .toList();
     }
 
     private int crewCount() {

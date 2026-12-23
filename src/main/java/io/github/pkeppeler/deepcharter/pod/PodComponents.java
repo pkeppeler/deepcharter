@@ -47,8 +47,9 @@ import net.minecraft.world.item.ItemStack;
  * void (SPEC section 6): it stays installed and does nothing. A pod with no owner has no charter whose parts count, so all
  * of its parts are void.
  *
- * <p>Only the owner charter's members can pilot a pod ({@link PodEvents#CAN_MOUNT}). Anyone can refuel it ({@link PodFuel}
- * asks nobody). Towing asks {@link #mayAccess} ({@link PodTowing}). A pod with no owner, such as one spawned by a command, is anyone's.
+ * <p>A pod is piloted by the owner charter's members, and by a player in no charter whose own Mole it is
+ * ({@link #mayUse}, {@link PodEvents#CAN_MOUNT}). Anyone can refuel it ({@link PodFuel} asks nobody). Towing asks
+ * {@link #mayAccess} ({@link PodTowing}). A pod with no owner, such as one spawned by a command, is anyone's.
  *
  * <p>The listeners run on every tick and on the client, so they never throw on an unreadable state: they log once, read it
  * as a pod with no parts, and refuse every pilot, because the owner is unknown. {@link #register} and {@link #install} are explicit changes and do throw.

@@ -43,6 +43,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTether;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -52,6 +53,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
@@ -422,6 +425,75 @@ public class MoleDebtTest {
                     // Away from the town the Mole was issued in, on foot.
                     stand(helper, back, hangarAnchor(helper).offset(12, 0, 0));
                     expect(helper, boards(back, parked), "removed while offline, they still board their Mole");
+                    helper.succeed();
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theOwnerOfAWreckedMoleIsToldToSignOnToRestoreIt(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer boss = member(helper, "Salvor");
+                    MockPlayer pilot = crewOf(helper, charterOf(helper, boss).id(), "Wrecked");
+                    PodEntity mole = issue(helper, before, pilot);
+                    mole.damageHull(mole.maxHull());
+                    expect(
+                            helper,
+                            Charters.remove(
+                                            server,
+                                            boss.player().getUUID(),
+                                            pilot.player().getUUID())
+                                    .isEmpty(),
+                            "removing");
+                    helper.runAfterDelay(2, () -> {
+                        expect(
+                                helper,
+                                pilot.chatMessages().stream()
+                                        .anyMatch(
+                                                line -> line.getString().startsWith("Your wrecked Mole stays yours.")),
+                                "a wreck's owner is not told to drive it, got %s",
+                                pilot.chatMessages());
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void anUnreadableHangarRecordRefusesAPlayerInNoCharterAndThrowsNothing(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "Unrecorded");
+                    PodEntity mole = issue(helper, before, pilot);
+                    expect(
+                            helper,
+                            Charters.leave(server, pilot.player().getUUID()).isEmpty(),
+                            "leaving");
+                    // The charter went dormant with its last member: its pods are anyone's, so a second keeps it alive.
+                    MockPlayer keeper = member(helper, "Recorder");
+                    PodComponents.transfer(mole, charterOf(helper, keeper).id());
+                    expect(helper, boards(pilot, mole), "a readable record lets its holder in");
+
+                    CompoundTag future = ((CompoundTag) HangarData.CODEC
+                                    .encodeStart(NbtOps.INSTANCE, HangarData.get(server))
+                                    .getOrThrow())
+                            .copy();
+                    future.putInt("version", UnreadableChecks.FUTURE_VERSION);
+                    WorldData.replace(
+                            server,
+                            HangarData.TYPE,
+                            HangarData.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow());
+                    expect(helper, !boards(pilot, mole), "an unreadable record refuses them");
+                    expect(helper, PodMenu.open(pilot.player(), mole).isPresent(), "and its hold");
+                    expect(
+                            helper,
+                            PodTether.clipRefusal(pilot.player(), mole).isPresent(),
+                            "and its winch, with nothing thrown");
                     helper.succeed();
                 }));
     }

@@ -45,8 +45,8 @@ import net.minecraft.world.item.Items;
 
 /**
  * The pod screen (ADR 0102): one slot for each part track, the fuel slot, and a page of the hold, over the player's
- * inventory and the offhand beside it. It opens for the pod's own charter only: by sneak and use from outside, or by
- * the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
+ * inventory and the offhand beside it. It opens for who may use the pod ({@link PodComponents#mayUse}): by sneak and
+ * use from outside, or by the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
  *
  * <ul>
  *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, or a faded stock or empty ghost. A

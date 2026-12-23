@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestHolders;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -879,45 +880,65 @@ public class TetherTest {
         });
     }
 
-    /** A person who leaves the charter that owns the pod is off its line on the next tick. */
+    /**
+     * #2213: the line of someone removed from the charter, or gone from it, stays on, so nobody is dropped. Once off,
+     * they clip to their own Mole again and to no other of the charter's.
+     */
     @GameTest
-    public void aClipEndsWhenThePersonLeavesTheCharterThatOwnsThePod(GameTestHelper helper) {
+    public void aLineStaysOnWhenThePersonIsRemovedAndThenOnlyTheirOwnMoleTakesThemBack(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        PodEntity own = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        PodEntity crewmates = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
         MockPlayer director = onFoot(helper);
-        MockPlayer member = onFoot(helper);
         CharterId id = charterOf(helper, director);
-        PodComponents.register(pod, id);
+        PodComponents.register(own, id);
+        PodComponents.register(crewmates, id);
+        MockPlayer onOwn = joined(helper, id);
+        MockPlayer onTheirs = joined(helper, id);
+        TestHolders.hold(own, onOwn.player().getUUID());
+        TestHolders.hold(own, onTheirs.player().getUUID());
+        PodTether.clip(onOwn.player(), own);
+        PodTether.clip(onTheirs.player(), crewmates);
+        // One is removed and one leaves: the line holds for both.
         expect(
                 helper,
-                Charters.apply(server, member.player().getUUID(), id).isEmpty(),
-                "the member should be able to apply");
-        expect(
-                helper,
-                Charters.approve(
+                Charters.remove(
                                 server,
                                 director.player().getUUID(),
-                                member.player().getUUID())
+                                onOwn.player().getUUID())
                         .isEmpty(),
-                "the director should approve");
-        PodTether.clip(member.player(), pod);
-        expect(helper, PodTether.isClipped(member.player()), "a member may clip to their charter's pod");
-        expect(
-                helper,
-                Charters.leave(server, member.player().getUUID()).isEmpty(),
-                "the member should be able to leave");
+                "removing");
+        expect(helper, Charters.leave(server, onTheirs.player().getUUID()).isEmpty(), "leaving");
         helper.runAfterDelay(3, () -> {
             expect(
                     helper,
-                    !PodTether.isClipped(member.player()),
-                    "a person the charter no longer holds is off its winch");
+                    PodTether.isClipped(onOwn.player()) && PodTether.isClipped(onTheirs.player()),
+                    "a line that is on stays on, on their own Mole and on a crewmate's");
+            PodTether.unclip(onOwn.player(), PodTether.Unclipped.UNHOOKED);
+            PodTether.unclip(onTheirs.player(), PodTether.Unclipped.UNHOOKED);
             expect(
                     helper,
-                    member.actionBarMessages().contains(PodTether.Unclipped.NOT_ALLOWED.message()),
-                    "and is told why, got %s",
-                    member.actionBarMessages());
+                    PodTether.clipRefusal(onOwn.player(), own).isEmpty(),
+                    "their own Mole takes them back, got %s",
+                    PodTether.clipRefusal(onOwn.player(), own));
+            expect(
+                    helper,
+                    Optional.of(Refusal.NOT_ALLOWED).equals(PodTether.clipRefusal(onTheirs.player(), crewmates)),
+                    "a crewmate's refuses them, got %s",
+                    PodTether.clipRefusal(onTheirs.player(), crewmates));
             helper.succeed();
         });
+    }
+
+    /** A new person on foot who is crew of the open charter {@code id}. */
+    private static MockPlayer joined(GameTestHelper helper, CharterId id) {
+        MockPlayer person = onFoot(helper);
+        expect(
+                helper,
+                Charters.signOn(helper.getLevel().getServer(), person.player().getUUID(), id)
+                        .isEmpty(),
+                "joining");
+        return person;
     }
 
     /** Rule 23: an attachment that gates gameplay on a tick path: unreadable data reads as no clip, and nothing throws. */

@@ -107,7 +107,6 @@ message.deepcharter.tether.not_clipped
 message.deepcharter.tether.reeled_in
 message.deepcharter.tether.snagged
 message.deepcharter.tether.refused.*
-message.deepcharter.tether.unclipped.not_allowed
 message.deepcharter.tether.unclipped.pod_gone
 message.deepcharter.tether.unclipped.pod_lost
 message.deepcharter.tether.unclipped.snagged
