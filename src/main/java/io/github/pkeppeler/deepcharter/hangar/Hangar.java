@@ -81,7 +81,7 @@ public final class Hangar {
      * anchor at most.
      */
     private static final double BAY_EDGE = 1.5;
-    /** Blocks east of the anchor, past the bay's door and on the street, where a tow with no place in the bay stands. */
+    /** Blocks east of the anchor, past the bay's door on the street, where a tow with no place in the bay stands. */
     private static final int BEFORE_BAY = 13;
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;

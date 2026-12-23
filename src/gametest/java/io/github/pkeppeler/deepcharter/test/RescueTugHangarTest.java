@@ -252,7 +252,7 @@ public class RescueTugHangarTest {
                                 .filter(pod -> pod.getType() == PodRegistry.TUG)
                                 .findFirst()
                                 .orElseThrow(() -> failure(helper, "no new tug"));
-                        bought.setPos(0, 0, 0);
+                        bought.setPos(bought.position().add(0, 30, 0));
                         Optional<Vec3> moleSlot = Hangar.freeSlot(level, anchor, Chassis.MOLE);
                         while (moleSlot.isPresent()) {
                             PodEntity driven = tugs.isEmpty() ? bought : TestEntities.create(PodRegistry.TUG, level);
