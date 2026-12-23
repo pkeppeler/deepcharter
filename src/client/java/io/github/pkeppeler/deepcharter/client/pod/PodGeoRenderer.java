@@ -242,9 +242,10 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     }
 
     /**
-     * Whether the camera looks out of {@code pod} from a rider's eyes: in first person, or in a chase view with no room
-     * behind the rider (ADR 0169). The cab is then a hand's width away and the camera does not shake with it, so a shake
-     * of {@link #SHAKE} would blur the rider's own view. The camera is placed before the frame's entities are read.
+     * Whether the camera looks out of {@code pod} from a rider's eyes: in first person, or in a chase view with no
+     * room behind the rider (ADR 0169). The cab is then a hand's width away and the camera does not shake with it, so
+     * a shake of {@link #SHAKE} would blur the rider's own view. The camera is placed before the frame's entities are
+     * read.
      */
     private static boolean cameraRides(PodEntity pod) {
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
