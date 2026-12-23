@@ -14,9 +14,10 @@ import org.slf4j.LoggerFactory;
  * arms {@link WorldBeforeItems} and, when asked, records the
  * heap ({@link HeapHistogram}). Fabric's
  * client GameTest runner logs nothing between tests, so a stalled CI run (issue 175) could not say which test it stalled in.
- * Every {@code runTest} calls this first. It also resets the camera, which an earlier class of the same client leaves as
- * it likes: the pilot's chase camera ({@code PodChase}) is turned off, because a test that stages a first-person cockpit
- * keeps the camera it sets (the tests of the chase camera turn it back on), and the view is set to first person.
+ * Every {@code runTest} calls this first. It also resets the camera, which an earlier class of the same client leaves
+ * as it likes: the pilot's chase camera ({@code PodChase}) is turned off, because a test that stages a first-person
+ * cockpit keeps the camera it sets (the tests of the chase camera turn it back on), and the view is set to first
+ * person.
  */
 public final class ClientTestLog {
     private static final Logger LOGGER = LoggerFactory.getLogger("ClientTestLog");
