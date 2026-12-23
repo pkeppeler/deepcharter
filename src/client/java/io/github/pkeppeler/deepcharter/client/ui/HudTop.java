@@ -39,7 +39,7 @@ public final class HudTop {
 
     private HudTop() {}
 
-    /** Loads the setting and moves vanilla's two centred top elements, the boss bars and the player list, down with ours. */
+    /** Moves vanilla's two centred top elements, the boss bars and the player list, down with ours. */
     public static void init() {
         below(VanillaHudElements.BOSS_BAR);
         below(VanillaHudElements.PLAYER_LIST);
