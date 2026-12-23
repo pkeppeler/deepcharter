@@ -207,8 +207,8 @@ public class FirstDiveTest {
 
     /**
      * Fails when the ground the Mole is about to dive through is not the generated one (#2334): a block no generated
-     * column of this yard holds, or an entity, in the 2 x 2 shaft down to two below the turnaround or in the side tunnel.
-     * An earlier test that leaves something there is named at once, not as a dry tank.
+     * column of this yard holds, or an entity, in the 2 x 2 shaft down to two below the turnaround or in the side
+     * tunnel. An earlier test that leaves something there is named at once, not as a dry tank.
      */
     private static void expectGeneratedShaft(GameTestHelper helper, ServerLevel level, PodEntity pod, int bottom) {
         int x = (int) YARD.x - 1;

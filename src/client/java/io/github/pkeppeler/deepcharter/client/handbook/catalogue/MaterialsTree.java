@@ -342,9 +342,9 @@ public record MaterialsTree(Node root, List<Material> materials) {
         }
 
         /**
-         * The item a cell of {@code need} takes: of those not being made on this branch, the one most of is at hand, or with none at hand
-         * the first of the nearest ({@link RecipeUnlocks#nearest}) that a known recipe can make, or the first of the nearest. A cell that
-         * takes only items being made gets its first: the loop ends there.
+         * The item a cell of {@code need} takes: of those not being made on this branch, the one most of is at hand, or
+         * with none at hand the first of the nearest ({@link RecipeUnlocks#nearest}) that a known recipe can make, or
+         * the first of the nearest. A cell that takes only items being made gets its first: the loop ends there.
          */
         private Item choose(KnownRecipe.Need need) {
             List<Item> open = new ArrayList<>();
