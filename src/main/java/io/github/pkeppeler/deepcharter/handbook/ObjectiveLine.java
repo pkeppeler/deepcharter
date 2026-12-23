@@ -231,7 +231,6 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             };
         }
 
-        /** The road's step for a player on the way from the motor pool to the lit town, if they are one. */
         private boolean ownMole(Optional<PodEntity> pod) {
             return slot.flatMap(found -> pod.filter(ridden -> ridden.getUUID().equals(found.pod())))
                     .isPresent();
@@ -248,6 +247,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return power.isReadable() && power.powered();
         }
 
+        /** The road's step for a player on the way from the motor pool to the lit town, if they are one. */
         private Optional<Verdict> road() {
             // In a layer the hold and the tank matter first; the old shaft's pit is no layer.
             if (LayerChain.layerAt(player.level(), player.getBlockY()).isPresent()) {

@@ -4,7 +4,7 @@
   "commands.deepcharter.hangar.release.success": "Freed the Mole place of %s",
   "commands.deepcharter.hangar.release.unreadable": "The hangar records are from another version of the mod",
   "deepcharter.hangar.issue_waits": "The hangar bay is full. Fly a parked pod out, and your Mole arrives.",
-  "deepcharter.hangar.issued": "Your Mole, %s, is fuelled in the HANGAR. It is yours.",
+  "deepcharter.hangar.issued": "Your Mole, %s, is in the HANGAR, fuelled. It is yours.",
   "deepcharter.hangar.spare_fuel": "Spare fuel: %s biofuel in your pack. Tank low: land, press %s, use the fuel slot.",
   "deepcharter.hangar.spare_fuel_dropped": "Spare fuel: pack full, %2$s of %1$s biofuel at your feet: pick it up. Tank low: land, press %3$s, use the fuel slot.",
   "deepcharter.hangar.mole_came": "Your Mole, %s, came with you. Parts your old charter bought do not work until you go back.",

@@ -207,6 +207,10 @@ public final class SpareFuel {
      */
     // test-seam: tests hand it over within the tick of their swapped-in records
     public static void hand(MinecraftServer server, ServerPlayer player) {
+        // A dead player's pack is not copied on respawn, so what was given now would be lost for good.
+        if (!player.isAlive()) {
+            return;
+        }
         Optional<Owed> read = Versioned.readable(player, OWED);
         if (read.isEmpty()) {
             return;

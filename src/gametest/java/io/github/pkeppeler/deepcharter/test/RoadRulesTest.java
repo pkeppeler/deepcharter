@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -328,6 +329,38 @@ public class RoadRulesTest {
         });
     }
 
+    /** A crewmate brings the Mole onto the lit pad while its owner is on the death screen (#2201). */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theSpareWaitsForADeadOwnerToRespawn(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "dead-owner");
+            PodEntity pod = issue(helper, mock);
+            pod.setPos(
+                    Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8));
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                float health = mock.player().getHealth();
+                mock.player().setHealth(0f);
+                SpareFuel.hand(server(helper), mock.player());
+                expect(
+                        helper,
+                        mock.player().getInventory().countItem(FuelRegistry.BIOFUEL) == 0,
+                        "nothing goes to a dead player's pack");
+                expect(helper, SpareFuel.onTheRoad(mock.player()), "and it is still owed");
+                mock.player().setHealth(health);
+                SpareFuel.hand(server(helper), mock.player());
+                SpareFuel.hand(server(helper), mock.player());
+                expect(
+                        helper,
+                        mock.player().getInventory().countItem(FuelRegistry.BIOFUEL)
+                                == HangarTuning.DEFAULT.spareBiofuel(),
+                        "given once on return, the pack holds %s",
+                        mock.player().getInventory().countItem(FuelRegistry.BIOFUEL));
+            });
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
     /** Ore aboard that does not pay yet names both figures, over the shaft and in the pit. */
     @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
     public void aShortHaulIsToldHowMuchMoreToDig(GameTestHelper helper) {
@@ -340,8 +373,14 @@ public class RoadRulesTest {
             Vec3 shaft = Vec3.atBottomCenterOf(road.shaft());
             pod.setPos(shaft);
             expectLine(helper, mock.player(), "road.drill");
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            for (int ore = 0; ore < 4; ore++) {
+                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+            }
             expectLine(helper, mock.player(), "road.dig_more");
+            String drawn = ObjectiveLine.of(server(helper), mock.player())
+                    .map(line -> line.text().getString())
+                    .orElse("none");
+            expect(helper, drawn.startsWith("Dig more ore: $120 of $150. Hold "), "the line draws %s", drawn);
             pod.setPos(shaft.add(0, -4, 0));
             expectLine(helper, mock.player(), "road.dig_more");
             mock.player().stopRiding();
