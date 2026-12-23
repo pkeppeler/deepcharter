@@ -30,6 +30,12 @@ public final class SurfaceBlocks {
      */
     public static final IntegerProperty CACHE = IntegerProperty.create("cache", 0, 3);
 
+    /** How long stalk planks, and the pieces that are as thick as they are, take to break. */
+    static final float PLANKS_STRENGTH = 1.5F;
+
+    /** What a blast must beat to break them. */
+    static final float PLANKS_RESISTANCE = 3.0F;
+
     /** Loose plains topsoil: it falls like sand when nothing holds it (#836). The packed layer and the rock under it do not. */
     public static final Block REGOLITH = registerRegolith("regolith", 0x94482F);
 
@@ -92,12 +98,12 @@ public final class SurfaceBlocks {
                 key -> new GreatStalkBlock(
                         BlockBehaviour.Properties.of().setId(key).strength(1.0F).sound(SoundType.FUNGUS), true));
         // Planks pressed from stalk: any recipe that takes planks takes them.
-        registerWoodBlock(
+        StalkPieces.register(registerWoodBlock(
                 id("stalk_planks"),
                 key -> new Block(BlockBehaviour.Properties.of()
                         .setId(key)
-                        .strength(1.5F, 3.0F)
-                        .sound(SoundType.WOOD)));
+                        .strength(PLANKS_STRENGTH, PLANKS_RESISTANCE)
+                        .sound(SoundType.WOOD))));
     }
 
     private SurfaceBlocks() {}
