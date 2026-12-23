@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.colony.TownSightPayload;
 import java.io.IOException;
 import java.io.Reader;
@@ -44,8 +45,10 @@ final class TownSilhouette {
     private static final double LIFE_SIZE_AT_MOST = 250;
     /** The nearest it is at life size, the distance the surface fog closes at. */
     private static final double LIFE_SIZE_AT_LEAST = 150;
-    /** The glow is drawn as this many cells each way, fine enough that its falloff shows no edge. */
-    private static final int GLOW_CELLS = 24;
+    /** The glow is drawn as this many cells, fine enough that its slow falloff shows no band. */
+    private static final int GLOW_CELLS_ACROSS = 64;
+
+    private static final int GLOW_CELLS_UP = 32;
     /** A camera this far under the pad's ground is underground. */
     private static final int UNDERGROUND = 24;
 
@@ -55,7 +58,8 @@ final class TownSilhouette {
     /** A distance from the town and how many times life size the drawing is there. */
     private record Grow(double distance, double scale) {}
 
-    private record Glow(int color, float coreHalf, float coreTop, float softHalf, float softTop, float depth) {}
+    /** The glow: brightest on the ground at {@code middle}, gone {@code wide} to each side and {@code high} up. */
+    private record Glow(int color, float middle, float wide, float high, float depth) {}
 
     private record Candle(int color, float u, float y, double size) {}
 
@@ -145,15 +149,13 @@ final class TownSilhouette {
         return lastScale;
     }
 
-    /** A grid round the town: full in the middle, going smoothly to nothing at the sides and the top. */
+    /** A grid round the town, each corner as bright as the falloff from the glow's middle leaves it. */
     private static void glow(Plane plane, Glow glow, float alpha) {
-        float halfWidth = glow.coreHalf() + glow.softHalf();
-        float top = glow.coreTop() + glow.softTop();
-        float across = 2 * halfWidth / GLOW_CELLS;
-        float up = (top + glow.depth()) / GLOW_CELLS;
-        for (int i = 0; i < GLOW_CELLS; i++) {
-            for (int j = 0; j < GLOW_CELLS; j++) {
-                float u0 = -halfWidth + i * across;
+        float across = 2 * glow.wide() / GLOW_CELLS_ACROSS;
+        float up = (glow.high() + glow.depth()) / GLOW_CELLS_UP;
+        for (int i = 0; i < GLOW_CELLS_ACROSS; i++) {
+            for (int j = 0; j < GLOW_CELLS_UP; j++) {
+                float u0 = glow.middle() - glow.wide() + i * across;
                 float y0 = -glow.depth() + j * up;
                 glowVertex(plane, glow, u0, y0, alpha);
                 glowVertex(plane, glow, u0 + across, y0, alpha);
@@ -164,14 +166,13 @@ final class TownSilhouette {
     }
 
     private static void glowVertex(Plane plane, Glow glow, float u, float y, float alpha) {
-        float share = easeOut((Math.abs(u) - glow.coreHalf()) / glow.softHalf())
-                * easeOut((y - glow.coreTop()) / glow.softTop());
-        plane.vertex(u, y, faded(glow.color(), alpha * share));
+        float out = (float) Math.hypot((u - glow.middle()) / glow.wide(), Math.max(y, 0) / glow.high());
+        plane.vertex(u, y, faded(glow.color(), alpha * ease(out)));
     }
 
-    /** 1 up to the edge of the core, 0 a soft width past it, with no corner at either end. */
-    private static float easeOut(float past) {
-        float left = 1 - Math.clamp(past, 0, 1);
+    /** 1 at the middle and 0 a whole radius out, with no corner at either end. */
+    private static float ease(float out) {
+        float left = 1 - Math.clamp(out, 0, 1);
         return left * left * (3 - 2 * left);
     }
 
@@ -201,8 +202,7 @@ final class TownSilhouette {
     }
 
     private static int faded(int argb, float share) {
-        int alpha = Math.round((argb >>> 24) * share);
-        return alpha << 24 | (argb & 0xFFFFFF); // colour-ok: masks the alpha of a colour read from town.json
+        return Colors.withAlpha(argb, Math.round((argb >>> 24) * share));
     }
 
     private static Art parse(JsonObject json) {
@@ -229,8 +229,14 @@ final class TownSilhouette {
             grow.add(new Grow(point.get(0).getAsDouble(), point.get(1).getAsDouble()));
         }
         JsonObject glow = json.getAsJsonObject("glow");
-        JsonArray core = glow.getAsJsonArray("core");
-        JsonArray soft = glow.getAsJsonArray("soft");
+        JsonArray radii = glow.getAsJsonArray("radii");
+        // The glow stands behind the middle of the shape as it is, wherever the town's buildings put that.
+        float left = Float.MAX_VALUE;
+        float right = -Float.MAX_VALUE;
+        for (Rect rect : shape) {
+            left = Math.min(left, rect.u0());
+            right = Math.max(right, rect.u1());
+        }
         JsonObject candle = json.getAsJsonObject("candle");
         JsonArray candleAt = candle.getAsJsonArray("at");
         return new Art(
@@ -241,10 +247,9 @@ final class TownSilhouette {
                 json.get("fade").getAsDouble(),
                 new Glow(
                         argb(glow, "color"), // colour-ok: read from town.json
-                        core.get(0).getAsFloat(),
-                        core.get(1).getAsFloat(),
-                        soft.get(0).getAsFloat(),
-                        soft.get(1).getAsFloat(),
+                        (left + right) / 2,
+                        radii.get(0).getAsFloat(),
+                        radii.get(1).getAsFloat(),
                         glow.get("depth").getAsFloat()),
                 new Candle(
                         argb(candle, "color"), // colour-ok: read from town.json

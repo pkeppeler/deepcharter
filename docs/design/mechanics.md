@@ -4130,7 +4130,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 **What it does.**
 1. **A level road** runs 800 blocks west from the pad at the pad's height, cut through rises and built over dips, so a pod drives it with no rotor. It is broken plates on a packed bed, with a lamp post every 18 blocks.
 2. **Three stops,** walked in this order (blocks past the pad's edge): the road head (780), with the contract terminal, a shift shelter with lunches laid out and eight spawn spots; a broken-down hauler (560), with a lamp lit in its empty cab and a toolbox; a dead dig site (330), with eight painted motor pool bays, a table still set and the old shaft.
-3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 48 blocks toward town, and stay lit.
+3. **Lamps light ahead** of a signed-on player, one every 0.4 s, up to 34 blocks toward town, and stay lit.
 4. **The toolbox** gives each player a fuel can and a lantern once, and the gate fuse to anyone who carries none while the town has no power, as the box by the breaker does. The can, used on a pod, fills the tank to the stock 10 L and is used up: no soot, no fuel slot.
 5. **The old shaft** is a pit 4 blocks square and 3 deep over 64 ironium ore. A pod falls into it with no hull damage. The first time each signed-on player comes within 24 blocks, the ore is made whole.
 6. **The town on the horizon.** The road head is far past the chunks a client holds, so the client draws the town's silhouette, projected from its own blocks, against a low rust glow, behind everything it has loaded, larger than life far off and life size near.

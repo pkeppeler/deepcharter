@@ -220,18 +220,12 @@ public final class SalvageLots {
             int z = patch.z() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
             // Never on the Haul Road (#2200), where a crate would stop a pod.
-            if (fits(level, pos, centreY) && offRoad(road, pos)) {
+            if (fits(level, pos, centreY) && road.filter(at -> at.onRoad(pos)).isEmpty()) {
                 level.setBlock(pos, crate(random), Block.UPDATE_ALL);
                 placed++;
             }
         }
         return placed;
-    }
-
-    /** Whether a crate at {@code pos} leaves the Haul Road clear: one in it would stop a pod. */
-    // test-seam: HaulRoadTest asks it, and the flat test world has no yard for a lot to land in
-    public static boolean offRoad(Optional<HaulRoad> road, BlockPos pos) {
-        return !road.map(at -> at.onRoad(pos)).orElse(false);
     }
 
     /** True when {@code pos} is in the yard's biome. */

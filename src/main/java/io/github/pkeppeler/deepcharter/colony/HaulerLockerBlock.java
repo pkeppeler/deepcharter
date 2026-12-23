@@ -28,7 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The broken-down hauler's toolbox (#2200). Each player takes a fuel can and a lantern from it once, however many came
  * before them. While the town has no power it also gives the gate fuse to anyone who carries none, as the box at the
  * breaker does, so a fuse that is lost strands nobody. {@link TextureProperties#ACTIVE} shows the fuse lying in it,
- * until someone opens it with the town's power on.
+ * until the town has power.
  */
 final class HaulerLockerBlock extends KitFacingBlock {
     HaulerLockerBlock(Properties properties, VoxelShape north) {

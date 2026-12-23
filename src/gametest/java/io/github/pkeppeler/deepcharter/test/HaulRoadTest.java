@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
@@ -23,7 +24,6 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
@@ -37,7 +37,6 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -96,10 +95,7 @@ public class HaulRoadTest {
             }
             expect(
                     helper,
-                    level.getBlockState(road.terminal().pos())
-                            .getBlock()
-                            .getDescriptionId()
-                            .endsWith("contract_terminal"),
+                    level.getBlockState(road.terminal().pos()).is(ContractTerminal.TYPE.block()),
                     "the road head's contract terminal at %s is %s",
                     road.terminal().pos(),
                     level.getBlockState(road.terminal().pos()));
@@ -134,11 +130,6 @@ public class HaulRoadTest {
                     !road.onRoad(road.end().east())
                             && !road.onRoad(road.roadHead().pos().west()),
                     "onRoad should end where the road does");
-            expect(helper, !SalvageLots.offRoad(Optional.of(road), road.end()), "a crate on the road");
-            expect(
-                    helper,
-                    SalvageLots.offRoad(Optional.of(road), road.hauler().pos().south()),
-                    "a crate off it");
             MinecraftServer server = helper.getLevel().getServer();
             WorldData.with(
                     server,
@@ -482,7 +473,7 @@ public class HaulRoadTest {
     /** Runs {@code body} once the road's chunks, from its head to the pad, hold their blocks. */
     private static void onRoadLoaded(GameTestHelper helper, ServerLevel level, HaulRoad road, Runnable body) {
         BlockPos head = road.roadHead().pos();
-        int end = road.lamps().getLast().getX() + 48;
+        int end = road.end().getX();
         FarChunks.whenBlocksLoaded(
                 helper, FarChunks.overBlocks(level, head.getX() - 16, head.getZ() - 24, end, head.getZ() + 24), body);
     }

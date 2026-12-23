@@ -11,7 +11,7 @@ import parts
 from piece import Piece, state
 
 PAD_WEST = -40
-Z0, Z1 = -8, -4          # the west road's span (town.WEST_ROAD)
+Z0, Z1 = -8, -4          # the west road's span, which town.py takes from here
 MIDDLE = -6
 
 

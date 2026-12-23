@@ -38,6 +38,9 @@ public class HaulRoadScenario extends EvidenceScenario {
     /** Ticks a still waits after the camera arrives, for the software renderer to draw the chunks. */
     private static final int SETTLE_TICKS = 60;
 
+    /** Ticks a still of the handover waits: the chunks a step brings in are few. */
+    private static final int HANDOVER_TICKS = 20;
+
     private static final int WALK_FRAMES = 160;
     private static final int TICKS_PER_FRAME = 4;
 
@@ -92,6 +95,7 @@ public class HaulRoadScenario extends EvidenceScenario {
         Vec3 hauler = Vec3.atBottomCenterOf(road.hauler().pos());
         shot(context, singleplayer, hauler.add(-30, 2.2, -3), hauler.add(0, 1.5, 1), "hauler-from-30");
         horizon(context, singleplayer, road, colony);
+        handover(context, singleplayer, road, colony);
     }
 
     private void stops(
@@ -124,6 +128,23 @@ public class HaulRoadScenario extends EvidenceScenario {
         Vec3 shaft = Vec3.atBottomCenterOf(road.shaft());
         shot(context, singleplayer, shaft.add(-8, 4, -9), shaft.add(1, -1, 2), "old-shaft");
         shot(context, singleplayer, shaft.add(0.5, 3.5, -2.5), shaft.add(0.5, -4, 1.5), "old-shaft-down");
+    }
+
+    /** The far drawing giving way to the town's own blocks: a still every few blocks in from 220 to the gate. */
+    private void handover(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            HaulRoad road,
+            ColonySite.Placed colony) {
+        Vec3 centre = Vec3.atBottomCenterOf(colony.center()).add(0, 1, 0);
+        double z = road.roadHead().pos().getZ() + 0.5;
+        for (int blocks = 220; blocks >= 40; blocks -= 4) {
+            Vec3 eye = new Vec3(centre.x - blocks, centre.y + EYE, z);
+            teleportLooking(singleplayer, eye.subtract(0, EYE, 0), eye, eye.add(blocks, 9, centre.z - z));
+            ClientWait.arrived(context, singleplayer.getServer());
+            context.waitTicks(HANDOVER_TICKS);
+            screenshot(context, "handover-%03d".formatted(220 - blocks));
+        }
     }
 
     /** The town from along the road, by the blocks from it, and from a spawn spot at short render distances. */

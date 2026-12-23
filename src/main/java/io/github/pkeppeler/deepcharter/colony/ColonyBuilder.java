@@ -43,8 +43,7 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds the colony once, at world spawn, the first time a server starts with this mod, and the Haul Road west of it
- * (#2200): a flattened pad of
+ * Builds the colony once, at world spawn, the first time a server starts with this mod: a flattened pad of
  * {@link ColonyTuning#padSize()} blocks a side with the company town on it, placed from the structure pieces of the
  * {@link ColonyLayout} (ADR 0030, tools/colony/town.py): the square with the Host, the Works and its headframe, the hangar, the
  * Continuity Office, the chapel, the bunkhouse, the offices and the Lamp and Pick, with its phonograph ({@link ColonyPhonograph}). North is -Z.
@@ -61,6 +60,8 @@ import org.jspecify.annotations.Nullable;
  * after the last, so a build that stops half way is built again over the same pad, at the recorded ground. It then sets
  * the world spawn to the Continuity Office, facing its door, and the respawn radius to 0. Vanilla would still put a
  * player on the office roof: {@link ColonySpawns} puts them on its floor.
+ *
+ * <p>West of the pad it builds the Haul Road (#2200), where the layout has one.
  */
 public final class ColonyBuilder {
     /** A block set without neighbour updates. */
@@ -267,16 +268,18 @@ public final class ColonyBuilder {
                     "the colony's layout changed since its build began: " + started.anchors() + " became " + anchors
                             + ". A world whose colony build stopped under an older layout cannot finish it: start a new world, or delete the world's data/deepcharter/colony.dat so the colony is placed again");
         }
+        Optional<HaulRoadPlan> haul = haulRoadPlan(layout);
+        // The Haul Road paves its own side of the pad and is level its whole length, so that side's road is left out.
+        List<ColonyRoad> roads = layout.roads().stream()
+                .filter(road ->
+                        haul.filter(plan -> plan.road().out() == road.out()).isEmpty())
+                .toList();
         if (!started.edgeGraded()) {
             // Once: the grade reads the natural ground, which a second grade would find already graded.
             long began = System.nanoTime();
             ColonyEdge.Margins margins = gradeEdges();
             // The road cuts read the graded ground, so they are part of the same once.
-            for (ColonyRoad road : layout.roads()) {
-                // The Haul Road is level its whole length, which does for its side what a cut would.
-                if (paved(layout, road)) {
-                    continue;
-                }
+            for (ColonyRoad road : roads) {
                 cut(road, margins.of(road.out()).width())
                         .ifPresent(cut ->
                                 roadCuts.add(road.out() + " " + cut.length() + " long, " + cut.depth() + " deep"));
@@ -292,28 +295,17 @@ public final class ColonyBuilder {
                 centre.getY());
         layout.pieces().forEach(piece -> piece.place(level, centre));
         terminals(layout, anchors);
-        for (ColonyRoad road : layout.roads()) {
-            // The Haul Road paves its own side of the pad, from the edge out.
-            if (paved(layout, road)) {
-                continue;
-            }
+        for (ColonyRoad road : roads) {
             RoadLaid laid = layRoad(level, centre, road);
             roadLaid += laid.laid();
             roadSkipped += laid.skipped();
         }
         set(ColonyPhonograph.position(anchors), ColonyPhonograph.state());
         long beganRoad = System.nanoTime();
-        haulRoadPlan(layout).ifPresent(this::haulRoad);
+        haul.ifPresent(this::haulRoad);
         haulRoadNanos = System.nanoTime() - beganRoad;
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
-    }
-
-    /** Whether the Haul Road runs out of the side {@code road} leaves by, and so takes its place past the pad. */
-    private static boolean paved(ColonyLayout layout, ColonyRoad road) {
-        return haulRoadPlan(layout)
-                .filter(haul -> haul.road().out() == road.out())
-                .isPresent();
     }
 
     /** The Haul Road this build makes, if any. */

@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
  */
 final class ColonyReadout {
     private static final Component CANTEEN = Component.translatable("hint.deepcharter.right_click_ration");
-    private static final Component ORE_CAR = Component.translatable("hint.deepcharter.right_click_search");
+    private static final Component SEARCH = Component.translatable("hint.deepcharter.right_click_search");
 
     private static final Component TAKE_FUSE = Component.translatable("hint.deepcharter.take_fuse");
     private static final Component PUT_FUSE = Component.translatable("hint.deepcharter.put_fuse");
@@ -28,7 +28,7 @@ final class ColonyReadout {
                 return Optional.of(CANTEEN);
             }
             if (state.getBlock() instanceof OreCarBlock && !state.getValue(OreCarBlock.LOOTED)) {
-                return Optional.of(ORE_CAR);
+                return Optional.of(SEARCH);
             }
             // The box holds its spare and the breaker's lever is down only while there is no power.
             if (state.getBlock() instanceof FuseRackBlock && state.getValue(TextureProperties.ACTIVE)) {
@@ -39,7 +39,7 @@ final class ColonyReadout {
             }
             if (state.getBlock() instanceof HaulerLockerBlock) {
                 if (!HaulShare.taken(viewer)) {
-                    return Optional.of(ORE_CAR);
+                    return Optional.of(SEARCH);
                 }
                 // A share already taken: the box still replaces a lost fuse while the town is dark.
                 boolean wantsFuse = state.getValue(TextureProperties.ACTIVE)

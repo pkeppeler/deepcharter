@@ -14,12 +14,12 @@ import preview
 # size] that the drawing passes through, between straight lines, from life size where the real town takes over: it grows
 # faster than distance alone would make it, and never shrinks as a player comes on. `near` and `fade` are the distance
 # at which it is gone and the blocks over which it goes. `glow` is the low rust light behind the shape, which the shape
-# reads dark against: full over `core` (half width, height) and gone `soft` further out, down to `depth` under the
-# ground. `candle` is the chapel's, the one light the dark town shows: its size is a share of the drawing's distance, so
+# reads dark against: brightest on the ground at the shape's own middle and gone `radii` (to each side, up) from
+# there, one falloff with no edge, and carried `depth` under the ground. `candle` is the chapel's, the one light the dark town shows: its size is a share of the drawing's distance, so
 # it stays about a pixel. `lamp` is a lit lamp's side in blocks.
 ART = {"color": "#FF040102", "litColor": "#FFE89A3C", "grow": [[400, 1.9], [600, 1.75], [820, 1.5]],
        "near": 50, "fade": 50, "lamp": 0.7,
-       "glow": {"color": "#FF5A2A1A", "core": [44, 32], "soft": [40, 30], "depth": 24},
+       "glow": {"color": "#FF6C3221", "radii": [130, 65], "depth": 24},
        "candle": {"color": "#FFFFC46A", "size": 0.0028}}
 HALF, HEIGHT = 40, 40
 # How far the drawing's feet reach under the pad's ground, so it never floats over the edge of the ground a client has.

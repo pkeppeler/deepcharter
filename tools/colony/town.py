@@ -58,7 +58,7 @@ PIPE_RUN = [(-5, 2, -12), (-5, 2, -10), (-5, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y,
             (-23, PIPE_RUN_Y, -15), (-23, 2, -15)]
 PIPE_POSTS = [(-10, -10), (-16, -10), (-19, -10), (-19, -15)]
 # The road's span, which the gate stands beside.
-WEST_ROAD_Z0, WEST_ROAD_Z1 = -8, -4
+WEST_ROAD_Z0, WEST_ROAD_Z1 = road.Z0, road.Z1
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
 # then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
 # edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
