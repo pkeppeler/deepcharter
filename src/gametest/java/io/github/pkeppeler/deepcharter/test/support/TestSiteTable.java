@@ -744,6 +744,9 @@ final class TestSiteTable {
         exempt("SalvageBootstrapTest", spawn);
         exempt("SalvageLotsTest", spawn);
         exempt(
+                "RoadRulesTest",
+                "stands on the Haul Road the colony built, in a batch of its own, and discards what it makes");
+        exempt(
                 "ArrivalPathTest",
                 "walks the Haul Road the colony built, in a batch of its own, and puts back the vein it drills");
         exempt(

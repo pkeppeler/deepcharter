@@ -62,13 +62,14 @@ final class HaulerLockerBlock extends KitFacingBlock {
         if (power.powered()) {
             player.level().setBlock(pos, state.setValue(TextureProperties.ACTIVE, false), Block.UPDATE_CLIENTS);
         }
-        if (data.get().supplied(player.getUUID()) && refill(player)) {
-            say(player, "message.deepcharter.haul_road.refilled", DeepSound.UI_CONFIRM);
-            return;
-        }
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
-        if (!supplies && !fuse) {
+        // The way back from a lost can (#2201): a nearly dry Mole and no money would otherwise end the road at the
+        // pool.
+        boolean replacement = !supplies
+                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
+                && SpareFuel.mayReplaceCan(player.level().getServer(), player);
+        if (!supplies && !replacement && !fuse) {
             say(player, "message.deepcharter.haul_road.already", DeepSound.UI_ERROR);
             return;
         }
@@ -76,6 +77,9 @@ final class HaulerLockerBlock extends KitFacingBlock {
         if (supplies) {
             share.add(new ItemStack(FuelRegistry.FUEL_CAN));
             share.add(new ItemStack(Items.LANTERN));
+        }
+        if (replacement) {
+            share.add(new ItemStack(FuelRegistry.FUEL_CAN));
         }
         if (fuse) {
             share.add(new ItemStack(TownFuse.ITEM));
@@ -89,18 +93,11 @@ final class HaulerLockerBlock extends KitFacingBlock {
         if (supplies) {
             data.get().supply(player.getUUID());
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
+        } else if (replacement) {
+            SpareFuel.replacedCan(player);
+            line = "message.deepcharter.haul_road.refilled";
         }
         say(player, line, DeepSound.UI_CONFIRM);
-    }
-
-    /**
-     * The way back from a lost can (#2201): while a player's Mole from the motor pool has never been fuelled, one who
-     * carries no can is given another, since a nearly dry Mole and no money would otherwise end the road there.
-     */
-    private static boolean refill(ServerPlayer player) {
-        return SpareFuel.neverFuelled(player)
-                && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
-                && player.getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
     }
 
     private static int freeSlots(Inventory inventory) {

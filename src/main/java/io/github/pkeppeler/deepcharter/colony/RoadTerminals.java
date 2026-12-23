@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -14,6 +15,10 @@ final class RoadTerminals {
 
     static void init() {
         Terminals.darkUntilPowered(ContractTerminal.TYPE, RoadTerminals::isTowns);
+        // The builder stands the terminal before the road's stops are saved and the colony is finished, so it is built
+        // lit: it is shown again once both are.
+        ColonyEvents.BUILT.register((server, colony) ->
+                TerminalActivity.sync(server.overworld(), ColonyAnchor.CONTRACT_TERMINAL.in(colony.anchors())));
     }
 
     /** Whether {@code pos} is either half of the town's contract terminal in a world that has a road. */

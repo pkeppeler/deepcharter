@@ -199,6 +199,12 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                                 .anyMatch(widget ->
                                         widget.getMessage().getString().equals(label)),
                         "the " + role + " screen offers the way to town");
+                require(
+                        role != Role.DIRECTOR
+                                || widgets.stream()
+                                        .anyMatch(widget ->
+                                                widget.getMessage().getString().startsWith("SHARE OUTPOSTS")),
+                        "a Director at the road head keeps the outposts toggle");
                 for (AbstractWidget widget : widgets) {
                     require(
                             CrtText.width(client.font, widget.getMessage().getString()) <= widget.getWidth(),

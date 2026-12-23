@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -46,7 +48,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -171,6 +172,7 @@ public class RoadArrivalTest {
 
     @GameTest(environment = "deepcharter-test:road_arrival", maxTicks = MAX_TICKS)
     public void theRoadHeadsTerminalSignsYouOnWhileTheTownsIsDark(GameTestHelper helper) {
+        RoadLamps.darkenOnFinish(helper);
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
         BlockPos town = anchor(helper, ColonyAnchor.CONTRACT_TERMINAL);
@@ -340,15 +342,23 @@ public class RoadArrivalTest {
                         expect(helper, PodFuelSlot.container(pod).isEmpty(), "no spare while it is in the bay");
                         pod.setPos(Vec3.atBottomCenterOf(town).add(0, 0, 12));
                         SpareFuel.hand(server(helper), mock.player());
-                        ItemStack slot = PodFuelSlot.container(pod).getItem(0);
                         expect(
                                 helper,
-                                slot.is(FuelRegistry.BIOFUEL) && slot.getCount() == HangarTuning.DEFAULT.spareBiofuel(),
-                                "in the lit town the spare is in the fuel slot, it holds %s",
-                                slot);
-                        PodFuelSlot.container(pod).clearContent();
+                                pod.fuel() == HangarTuning.DEFAULT.motorPoolFuel(),
+                                "nothing fills the tank, holds %s",
+                                pod.fuel());
+                        expect(helper, PodFuelSlot.container(pod).isEmpty(), "nor the fuel slot");
+                        expect(
+                                helper,
+                                mock.player().getInventory().countItem(FuelRegistry.BIOFUEL)
+                                        == HangarTuning.DEFAULT.roadSpareBiofuel(),
+                                "in the lit town the spare is in the pack");
+                        mock.player().getInventory().clearContent();
                         SpareFuel.hand(server(helper), mock.player());
-                        expect(helper, PodFuelSlot.container(pod).isEmpty(), "it comes once");
+                        expect(
+                                helper,
+                                mock.player().getInventory().countItem(FuelRegistry.BIOFUEL) == 0,
+                                "it comes once");
                         pod.discard();
                         mock.leave();
                     });
@@ -358,11 +368,15 @@ public class RoadArrivalTest {
 
     @GameTest(environment = "deepcharter-test:road_arrival", maxTicks = MAX_TICKS)
     public void reportingStraightPutsACrewMemberInTownByTheHangar(GameTestHelper helper) {
+        RoadLamps.darkenOnFinish(helper);
         HaulRoad road = road(helper);
         ServerLevel level = server(helper).overworld();
         BlockPos hangar = anchor(helper, ColonyAnchor.HANGAR);
         MockPlayer[] sent = new MockPlayer[1];
-        FarChunks.awaitEntityTicking(helper, level, road.terminal().pos(), () -> {
+        FarChunks.awaitEntityTicking(helper, level, List.of(road.terminal().pos(), hangar), index -> {
+            if (index != 1) {
+                return;
+            }
             MockPlayer mock = member(
                     helper,
                     "straight",
@@ -393,6 +407,38 @@ public class RoadArrivalTest {
                             player.position());
                     expect(helper, player.level().noCollision(player), "inside a block at %s", player.position());
                 })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        level.areEntitiesLoaded(ChunkPos.pack(hangar)),
+                        "the hangar's entities are not loaded yet"))
+                .thenExecute(() -> WorldData.swap(server(helper))
+                        .with(HangarData.TYPE, new HangarData())
+                        .with(Serials.TYPE, new Serials())
+                        .run(() -> issuedInTheHangar(helper, sent[0], hangar)))
                 .thenSucceed();
+    }
+
+    /** Signed on again in town, the player who reported straight is issued a full Mole in the hangar. */
+    private static void issuedInTheHangar(GameTestHelper helper, MockPlayer mock, BlockPos hangar) {
+        found(helper, mock);
+        expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole in town");
+        UUID id = HangarData.get(server(helper))
+                .slotOf(mock.player().getUUID())
+                .orElseThrow()
+                .pod();
+        // entity-query: added on this tick to a ticking chunk
+        PodEntity pod =
+                (PodEntity) Objects.requireNonNull(server(helper).overworld().getEntity(id), "the Mole");
+        try {
+            expect(
+                    helper,
+                    pod.blockPosition().closerThan(hangar, HangarTuning.DEFAULT.bayRadius() + 4),
+                    "the Mole is in the hangar, at %s",
+                    pod.position());
+            expect(helper, pod.fuel() == PodTuning.DEFAULT.shell().fullFuel(), "full, holds %s", pod.fuel());
+        } finally {
+            pod.discard();
+            mock.leave();
+        }
     }
 }

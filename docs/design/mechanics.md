@@ -4139,4 +4139,4 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Knobs.** `tools/colony/road.py` (distances, stops, lamp spacing), `HaulRoadTuning` (lamp pace and reach, vein reach), `ColonyTuning.haulRoadBank`, the horizon's colours and scale in `tools/colony/horizon.py`.
 
-**Open.** #2201 moves the spawn and puts the Moles in the bays. The town's own contract terminal stays lit until then.
+**Arrival (#2201, ADR 0213).** New players start at the road head, their Moles stand in the bays, and the town's own contract terminal is dark until the gate fuse.

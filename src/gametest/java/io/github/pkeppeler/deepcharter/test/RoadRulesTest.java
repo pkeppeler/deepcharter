@@ -1,0 +1,428 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
+import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.handbook.ShiftStartLine;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
+import io.github.pkeppeler.deepcharter.test.support.TestColony;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Server GameTests for the rules of #2201 round the edges of the arrival: what goes wrong on the road, and after. */
+public class RoadRulesTest {
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+    private static final String BATCH = "deepcharter-test:road_pool";
+
+    /** The players of the tests of this class, in the order joined. */
+    private static final List<MockPlayer> JOINED = new ArrayList<>();
+
+    private static MinecraftServer server(GameTestHelper helper) {
+        return helper.getLevel().getServer();
+    }
+
+    private static HaulRoad road(GameTestHelper helper) {
+        return HaulRoad.of(server(helper)).orElseThrow(() -> failure(helper, "the test colony has no Haul Road"));
+    }
+
+    private static BlockPos anchor(GameTestHelper helper, ColonyAnchor anchor) {
+        ColonySite.Placed colony =
+                ColonySite.get(server(helper)).placed().orElseThrow(() -> failure(helper, "the colony is not built"));
+        return TestColony.anchor(colony, anchor);
+    }
+
+    /**
+     * Runs {@code body} once the bays, the toolbox and the hangar are loaded, in one tick and with fresh hangar records
+     * in a dark town, then what {@code body} returns two ticks later, when its players have their messages.
+     */
+    private static void atThePool(GameTestHelper helper, java.util.function.Supplier<Runnable> body) {
+        RoadLamps.darkenOnFinish(helper);
+        HaulRoad road = road(helper);
+        ServerLevel level = server(helper).overworld();
+        List<BlockPos> wanted =
+                new ArrayList<>(road.stalls().stream().map(HaulRoad.Spot::pos).toList());
+        wanted.add(road.hauler().pos());
+        wanted.add(anchor(helper, ColonyAnchor.HANGAR));
+        int[] ticking = {0};
+        boolean[] ran = {false};
+        FarChunks.awaitEntityTicking(helper, level, wanted, index -> ticking[0]++);
+        TestTicks.each(helper, () -> {
+            if (ran[0]
+                    || ticking[0] < wanted.size()
+                    || !wanted.stream().allMatch(pos -> level.areEntitiesLoaded(ChunkPos.pack(pos)))) {
+                return;
+            }
+            ran[0] = true;
+            Runnable[] later = {() -> {}};
+            List<MockPlayer> before = List.copyOf(JOINED);
+            WorldData.swap(server(helper))
+                    .with(HangarData.TYPE, new HangarData())
+                    .with(Serials.TYPE, new Serials())
+                    .with(TownPower.TYPE, new TownPower())
+                    .run(() -> later[0] = body.get());
+            // Away from the bays in the same tick: under the world's own records they are due a Mole, and the mod's
+            // tick would park a real one for each. The test's own structure is loaded, so their messages still arrive.
+            Vec3 aside = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
+            JOINED.stream()
+                    .filter(mock -> !before.contains(mock))
+                    .forEach(mock -> mock.teleportTo(server(helper).overworld(), aside, 0f, 0f));
+            helper.runAfterDelay(2, () -> {
+                later[0].run();
+                helper.succeed();
+            });
+        });
+    }
+
+    private static MockPlayer player(GameTestHelper helper, String name, Vec3 at) {
+        MockPlayer mock = MockPlayers.join(helper, name);
+        mock.player().setGameMode(GameType.SURVIVAL);
+        mock.player().getInventory().clearContent();
+        mock.teleportTo(server(helper).overworld(), at, 0f, 0f);
+        JOINED.add(mock);
+        return mock;
+    }
+
+    private static void found(GameTestHelper helper, ServerPlayer player) {
+        expect(
+                helper,
+                Charters.found(
+                                server(helper),
+                                player.getUUID(),
+                                "rules " + UUID.randomUUID().toString().substring(0, 8))
+                        .isEmpty(),
+                "founding a charter should succeed");
+    }
+
+    private static Vec3 besideTheBays(HaulRoad road) {
+        return Vec3.atBottomCenterOf(road.stalls().get(3).pos().relative(Direction.SOUTH, 6));
+    }
+
+    private static MockPlayer member(GameTestHelper helper, String name) {
+        MockPlayer mock = player(helper, name, besideTheBays(road(helper)));
+        found(helper, mock.player());
+        return mock;
+    }
+
+    private static PodEntity issue(GameTestHelper helper, MockPlayer mock) {
+        expect(helper, MoleIssue.issue(server(helper), mock.player()), "the pool issues a Mole");
+        UUID id = HangarData.get(server(helper))
+                .slotOf(mock.player().getUUID())
+                .orElseThrow()
+                .pod();
+        // entity-query: added on this tick to a ticking chunk
+        return (PodEntity)
+                java.util.Objects.requireNonNull(server(helper).overworld().getEntity(id), "the Mole");
+    }
+
+    private static void openTheToolbox(GameTestHelper helper, ServerPlayer player) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos box = road(helper).hauler().pos();
+        level.getBlockState(box)
+                .useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(box), Direction.UP, box, false));
+    }
+
+    /** Opens the toolbox with an empty pack, and answers whether a can came out. */
+    private static boolean aCanFromTheToolbox(GameTestHelper helper, ServerPlayer player) {
+        player.getInventory().clearContent();
+        openTheToolbox(helper, player);
+        return player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN));
+    }
+
+    private static List<String> chat(MockPlayer mock) {
+        return keys(mock.chatMessages());
+    }
+
+    private static List<String> keys(List<Component> lines) {
+        return lines.stream()
+                .map(line -> line.getContents() instanceof TranslatableContents words ? words.getKey() : "")
+                .toList();
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theToolboxReplacesALostCanTwiceAndOnlyForAMoleNeverFuelled(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer lost = member(helper, "loses-cans");
+            expect(helper, aCanFromTheToolbox(helper, lost.player()), "the first share has a can");
+            expect(helper, aCanFromTheToolbox(helper, lost.player()), "a can lost before the Mole is replaced");
+            PodEntity first = issue(helper, lost);
+            expect(helper, aCanFromTheToolbox(helper, lost.player()), "and one lost after it, unfuelled");
+            expect(helper, !aCanFromTheToolbox(helper, lost.player()), "two replacements at most");
+
+            MockPlayer fuelled = member(helper, "fuels-first");
+            expect(helper, aCanFromTheToolbox(helper, fuelled.player()), "the first share has a can");
+            PodEntity second = issue(helper, fuelled);
+            second.setFuel(PodTuning.DEFAULT.shell().fullFuel() / 2);
+            SpareFuel.hand(server(helper), fuelled.player());
+            expect(helper, !aCanFromTheToolbox(helper, fuelled.player()), "none once the Mole was fuelled");
+
+            MockPlayer destroyed = member(helper, "loses-the-mole");
+            expect(helper, aCanFromTheToolbox(helper, destroyed.player()), "the first share has a can");
+            issue(helper, destroyed).discard();
+            SpareFuel.hand(server(helper), destroyed.player());
+            expect(helper, !SpareFuel.onTheRoad(destroyed.player()), "a destroyed Mole is owed nothing");
+            expect(helper, !aCanFromTheToolbox(helper, destroyed.player()), "and no can");
+
+            MockPlayer full = member(helper, "full-pack");
+            expect(helper, aCanFromTheToolbox(helper, full.player()), "the first share has a can");
+            full.player().getInventory().clearContent();
+            for (int slot = 0;
+                    slot < full.player().getInventory().getNonEquipmentItems().size();
+                    slot++) {
+                full.player().getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            openTheToolbox(helper, full.player());
+            expect(helper, aCanFromTheToolbox(helper, full.player()), "a full pack used up no replacement");
+            expect(helper, aCanFromTheToolbox(helper, full.player()), "so there are still two");
+            first.discard();
+            second.discard();
+            return () -> {
+                expect(
+                        helper,
+                        keys(full.actionBarMessages()).contains("message.deepcharter.haul_road.pack_full"),
+                        "a full pack says so: %s",
+                        keys(full.actionBarMessages()));
+                List.of(lost, fuelled, destroyed, full).forEach(MockPlayer::leave);
+            };
+        });
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theSpareThatDoesNotFitDropsAtTheFeetAndUnreadableRecordsHandNothingOver(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "slot-taken");
+            PodEntity pod = issue(helper, mock);
+            pod.setPos(Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)));
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                UnreadableChecks.assertSavedDataNoThrow(
+                        helper,
+                        "the spare fuel",
+                        server(helper),
+                        HangarData.TYPE,
+                        Map.of("hand", () -> SpareFuel.hand(server(helper), mock.player())));
+                expect(helper, SpareFuel.onTheRoad(mock.player()), "still owed after unreadable records");
+                mock.player().getInventory().clearContent();
+                for (int slot = 0;
+                        slot
+                                < mock.player()
+                                        .getInventory()
+                                        .getNonEquipmentItems()
+                                        .size();
+                        slot++) {
+                    mock.player().getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+                }
+                SpareFuel.hand(server(helper), mock.player());
+            });
+            expect(helper, PodFuelSlot.container(pod).isEmpty(), "nothing goes in the fuel slot");
+            // entity-query: the player stands in ticking chunks, where the stack was just dropped
+            List<ItemEntity> dropped = server(helper)
+                    .overworld()
+                    .getEntitiesOfClass(
+                            ItemEntity.class, mock.player().getBoundingBox().inflate(3));
+            expect(
+                    helper,
+                    dropped.stream().anyMatch(item -> item.getItem().is(FuelRegistry.BIOFUEL)),
+                    "a full pack's spare drops at the feet");
+            dropped.forEach(ItemEntity::discard);
+            UnreadableChecks.makeUnreadable(mock.player(), SpareFuel.OWED);
+            expect(helper, !SpareFuel.onTheRoad(mock.player()), "unreadable data owes nothing");
+            expect(helper, !SpareFuel.mayReplaceCan(server(helper), mock.player()), "and replaces nothing");
+            SpareFuel.hand(server(helper), mock.player());
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void aBayWithAPlayerInItIsPassedOverAndAMoleIssuedAgainIsNotPutInThePool(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            HaulRoad road = road(helper);
+            MockPlayer standing = player(
+                    helper,
+                    "stands-in-bay",
+                    Vec3.atBottomCenterOf(road.stalls().getFirst().pos()));
+            MockPlayer mock = member(helper, "next-bay");
+            PodEntity pod = issue(helper, mock);
+            expect(
+                    helper,
+                    pod.position()
+                            .equals(Vec3.atBottomCenterOf(road.stalls().get(1).pos())),
+                    "no pod is built round a player, the Mole is at %s",
+                    pod.position());
+            pod.discard();
+            server(helper)
+                    .getCommands()
+                    .performPrefixedCommand(
+                            server(helper).createCommandSourceStack(),
+                            "deepcharter hangar release " + mock.player().getScoreboardName());
+            expect(
+                    helper,
+                    !MoleIssue.issue(server(helper), mock.player()),
+                    "a Mole issued again waits for its owner in town");
+            return () -> List.of(standing, mock).forEach(MockPlayer::leave);
+        });
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void eachLineFollowsWhereThePlayerAndTheirMoleAre(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            HaulRoad road = road(helper);
+            Vec3 head = Vec3.atBottomCenterOf(road.spawnSpots().getFirst().pos());
+            MockPlayer unsigned = player(helper, "unsigned", head);
+            ShiftStartLine.greet(server(helper), unsigned.player());
+            respawn(unsigned.player());
+            MockPlayer due = player(helper, "not-yet-issued", head);
+            found(helper, due.player());
+            expect(helper, !MoleIssue.issue(server(helper), due.player()), "too far off to be issued");
+            respawn(due.player());
+            MockPlayer pooled = member(helper, "has-a-pool-mole");
+            PodEntity pod = issue(helper, pooled);
+            respawn(pooled.player());
+            WreckEvents.WRECKED.invoker().onWrecked(pod);
+            pod.discard();
+            return () -> {
+                expectChat(helper, unsigned, "deepcharter.handbook.shift_start_road");
+                expectChat(helper, unsigned, "deepcharter.hangar.road_way_back_unsigned");
+                expectChat(helper, due, "deepcharter.hangar.mole_waits_pool");
+                expectChat(helper, due, "deepcharter.hangar.mole_in_hangar");
+                expect(helper, !chat(due).contains("deepcharter.hangar.road_way_back"), "never both");
+                expectChat(helper, pooled, "deepcharter.hangar.road_way_back");
+                expectChat(helper, pooled, "deepcharter.hangar.wreck_in_the_dark");
+                expect(helper, !chat(pooled).contains("deepcharter.hangar.mole_in_hangar"), "never both");
+                List.of(unsigned, due, pooled).forEach(MockPlayer::leave);
+            };
+        });
+    }
+
+    private static void respawn(ServerPlayer player) {
+        ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(player, player, false);
+    }
+
+    private static void expectChat(GameTestHelper helper, MockPlayer mock, String key) {
+        expect(
+                helper,
+                chat(mock).contains(key),
+                "%s should be told %s, was told %s",
+                mock.player().getScoreboardName(),
+                key,
+                chat(mock));
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void onlyTheRoadHeadOffersTheWayToTownAndOnlyToAPlayerWithNoMole(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "asks-elsewhere");
+            BlockPos town = anchor(helper, ColonyAnchor.CONTRACT_TERMINAL);
+            mock.teleportTo(server(helper).overworld(), Vec3.atBottomCenterOf(town.west()), -90f, 0f);
+            WorldData.with(
+                    server(helper),
+                    TownPower.TYPE,
+                    TownPowers.on(),
+                    () -> expect(
+                            helper,
+                            reportStraight(mock, town).equals(Optional.of(TerminalRefusal.ACTION_REFUSED)),
+                            "the town's terminal does not offer it"));
+            PodEntity pod = issue(helper, mock);
+            BlockPos head = road(helper).terminal().pos();
+            mock.teleportTo(
+                    server(helper).overworld(),
+                    Vec3.atBottomCenterOf(head.relative(road(helper).terminal().facing())),
+                    0f,
+                    0f);
+            expect(
+                    helper,
+                    !reportStraight(mock, head).equals(Optional.empty()),
+                    "a player with a Mole is not offered it");
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
+    private static Optional<TerminalRefusal> reportStraight(MockPlayer mock, BlockPos terminal) {
+        return Terminals.act(mock.player(), terminal, ContractActions.REPORT_STRAIGHT, new CompoundTag());
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void aPlayerWhoHasPlayedIsNotTurnedAndAWorldWithNoRoadKeepsTheTownWelcome(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            Vec3 spot =
+                    Vec3.atBottomCenterOf(road(helper).spawnSpots().getFirst().pos());
+            MockPlayer back = player(helper, "comes-back-later", spot);
+            back.player().awardStat(Stats.CUSTOM.get(Stats.PLAY_TIME), 100);
+            float before = back.player().getYRot();
+            ColonySpawns.faceTown(back.player());
+            expect(helper, back.player().getYRot() == before, "a returning player is not turned");
+
+            MockPlayer old = player(helper, "old-world", spot);
+            WorldData.with(
+                    server(helper),
+                    HaulRoadData.TYPE,
+                    HaulRoadData.TYPE.constructor().get(),
+                    () -> {
+                        found(helper, old.player());
+                        Identifier charterWelcome = Identifier.fromNamespaceAndPath("deepcharter", "t01");
+                        expect(
+                                helper,
+                                TransmissionData.get(server(helper))
+                                        .progress(Charters.charterOfOrThrow(
+                                                        server(helper),
+                                                        old.player().getUUID())
+                                                .orElseThrow()
+                                                .id())
+                                        .fired()
+                                        .contains(charterWelcome),
+                                "with no road the welcome sends a new charter to the fuse box");
+                    });
+            return () -> List.of(back, old).forEach(MockPlayer::leave);
+        });
+    }
+}

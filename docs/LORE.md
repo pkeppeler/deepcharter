@@ -157,7 +157,7 @@ Dates are Colony Years (CY). Now is CY 61.
 ## 8. Prosperity
 
 - **The town:** 400 bunks, all made up. The pay office, which was also the company store, with stacks of uncollected pay stubs (planned, #2205: it wakes as the Company Store). The Lamp & Pick, the miners' bar, burned out; beside it only the footings of the old bandstand remain. Personnel's office, with Joy's desk.
-- **Terminals:** they went dark with the town. One fuse in the breaker at the west gate brings the pump, ore processor, upgrade terminal, repair station and hangar back together, and the lamps run outward from the gate. The contract terminal signs you up. (Planned, #2200: the road head's is the one that never went dark.)
+- **Terminals:** they went dark with the town. One fuse in the breaker at the west gate brings the pump, ore processor, upgrade terminal, repair station and hangar back together, and the lamps run outward from the gate. The contract terminal signs you up: the road head's is the one that never went dark, and the town's came back with the rest.
 - **The Conduit** starts at the ore processor. It is an undiggable pipe stencilled COMPANY CONDUIT — DO NOT BREACH, at the same coordinates in every layer. It is a landmark through the whole game, and it ends in the Furnace.
 - **The Founder statue** stands in the square (section 4).
 - **The Continuity Office** is the colony's respawn point. *"Accidents happen! The Continuity Plan returns you to work at no cost to you."*

@@ -107,14 +107,21 @@ final class RoadArrival {
         player.teleportTo(level, at.x, at.y, at.z, Set.of(), 180f, 0f, false);
     }
 
-    /** A death on the road or in the dark town: the way on is told, since nothing in the dark shows it. */
+    /**
+     * A death on the road or in the dark town: the way on is told, since nothing in the dark shows it. It follows the
+     * Mole: down the road for one from the pool, else the hangar, where a Mole still to be issued is put too.
+     */
     private static void respawnedInTheDark(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
-        if (dark(server) && Charters.isReadable(server)) {
+        if (HaulRoad.of(server).isEmpty() || !Charters.isReadable(server)) {
+            return;
+        }
+        boolean signed = Charters.readableCharterOf(server, player.getUUID()).isPresent();
+        if (signed && SpareFuel.onTheRoad(player)) {
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.road_way_back"));
+        } else if (dark(server)) {
             player.sendSystemMessage(Component.translatable(
-                    Charters.readableCharterOf(server, player.getUUID()).isPresent()
-                            ? "deepcharter.hangar.road_way_back"
-                            : "deepcharter.hangar.road_way_back_unsigned"));
+                    signed ? "deepcharter.hangar.mole_in_hangar" : "deepcharter.hangar.road_way_back_unsigned"));
         }
     }
 

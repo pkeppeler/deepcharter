@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -58,8 +59,14 @@ public final class TransmissionTriggers {
             Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
             return;
         }
-        // A dark town's own terminal is dead in a world with a road, so this charter signed on at its head.
-        Transmissions.fire(server, data, charter.id(), HaulRoad.of(server).isPresent() ? FOUNDED_ROAD : FOUNDED);
+        // A dark town's own terminal is dead in a world with a road, so this charter signed on at its head. A founder
+        // who has had their Mole already, and not from the pool, is not sent there for it.
+        boolean road = HaulRoad.of(server).isPresent()
+                && charter.director()
+                        .map(director -> server.getPlayerList().getPlayer(director))
+                        .map(director -> SpareFuel.headsForThePool(server, director))
+                        .orElse(true);
+        Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
 

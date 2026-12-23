@@ -48,7 +48,7 @@
   "screen.deepcharter.contract.approve": "APPROVE %s",
   "screen.deepcharter.contract.deny": "DENY %s",
   "screen.deepcharter.contract.found": "FOUND CHARTER",
-  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. THE CONTRACT TERMINAL IS ALWAYS ONLINE. NIHIL REDDITUR.",
+  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. SIGN THE CONTRACT. NIHIL REDDITUR.",
   "screen.deepcharter.contract.join": "JOIN: %s",
   "screen.deepcharter.contract.leave": "LEAVE CHARTER",
   "screen.deepcharter.contract.loading": "RETRIEVING YOUR FILE...",

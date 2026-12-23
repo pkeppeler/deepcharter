@@ -14,16 +14,19 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -93,13 +96,15 @@ public final class MoleIssue {
             return false;
         }
         Optional<HaulRoad> road = HaulRoad.of(server);
-        if (road.isPresent() && atMotorPool(player, road.get())) {
+        // Only a player's first Mole stands in the pool: one for a write-off is put in the hangar.
+        boolean first = data.get().isFirstIssue(player.getUUID());
+        if (road.isPresent() && first && atMotorPool(player, road.get())) {
             return issueAtMotorPool(server, data.get(), charter.get(), player, road.get());
         }
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
         // Until the bay's entities are loaded, a place in it cannot be told free, nor the derelict found.
         if (anchor.isPresent() && !inTown(player, anchor.get()) && TOLD_AWAY.add(player.getUUID())) {
-            boolean down = road.isPresent() && nearerThePool(player, road.get(), anchor.get());
+            boolean down = road.isPresent() && first && nearerThePool(player, road.get(), anchor.get());
             player.sendSystemMessage(Component.translatable(
                     down ? "deepcharter.hangar.mole_waits_pool" : "deepcharter.hangar.mole_waits"));
         }
@@ -182,9 +187,12 @@ public final class MoleIssue {
         for (int i = 0; i < OVERFLOW_BAYS && slot.isEmpty(); i++) {
             BlockPos before =
                     road.stalls().get(i).pos().relative(road.stalls().get(i).facing(), OVERFLOW_OUT);
-            slot = Hangar.freeSlot(level, before, Chassis.MOLE);
+            slot = Hangar.freeSlot(level, before, Chassis.MOLE).filter(at -> !playerIn(level, at));
         }
         if (slot.isEmpty()) {
+            if (TOLD_FULL.add(owner.getUUID())) {
+                owner.sendSystemMessage(Component.translatable("deepcharter.hangar.pool_full"));
+            }
             return false;
         }
         PodEntity pod = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
@@ -197,23 +205,29 @@ public final class MoleIssue {
         if (!level.addFreshEntity(pod)) {
             return false;
         }
-        boolean first = data.isFirstIssue(owner.getUUID());
         pod.setFuel(HangarTuning.DEFAULT.motorPoolFuel());
         String serial = record(data, charter, owner, pod);
         owner.sendSystemMessage(
                 bay > 0
                         ? Component.translatable("deepcharter.hangar.issued_pool", serial, bay)
                         : Component.translatable("deepcharter.hangar.issued_beside_pool", serial));
-        if (first) {
-            SpareFuel.owe(owner);
-        }
-        announce(server, charter, owner, pod);
+        SpareFuel.owe(owner);
+        announce(server, charter, owner, pod, Hangar.MOLE_ROAD_TRANSMISSION);
         return true;
+    }
+
+    private static boolean playerIn(ServerLevel level, Vec3 at) {
+        AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(at);
+        return level.players().stream()
+                .anyMatch(player ->
+                        !player.isSpectator() && player.getBoundingBox().intersects(box));
     }
 
     private static boolean isFree(ServerLevel level, Vec3 at) {
         AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(at);
         return level.noCollision(box)
+                // Nobody gets a pod built round them.
+                && !playerIn(level, at)
                 // entity-query: the bays are by the player the issue is for, so their chunks are entity-ticking
                 && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
     }
@@ -228,8 +242,16 @@ public final class MoleIssue {
         return serial.orElseThrow();
     }
 
-    private static void announce(MinecraftServer server, Charter charter, ServerPlayer owner, PodEntity pod) {
-        Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
+    /** A charter is told of its first Mole once, in the words of the place where that one was put. */
+    private static void announce(
+            MinecraftServer server, Charter charter, ServerPlayer owner, PodEntity pod, Identifier words) {
+        TransmissionData told = TransmissionData.get(server);
+        boolean already = told.isReadable()
+                && Stream.of(Hangar.MOLE_TRANSMISSION, Hangar.MOLE_ROAD_TRANSMISSION)
+                        .anyMatch(told.progress(charter.id()).fired()::contains);
+        if (!already) {
+            Transmissions.fire(server, charter.id(), words);
+        }
         HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
     }
 
@@ -279,7 +301,7 @@ public final class MoleIssue {
         if (first) {
             stockSpareFuel(pod, owner);
         }
-        announce(server, charter, owner, pod);
+        announce(server, charter, owner, pod, Hangar.MOLE_TRANSMISSION);
         return Optional.empty();
     }
 

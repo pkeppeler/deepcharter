@@ -5,11 +5,11 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -22,23 +22,26 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The spare biofuel of a Mole issued at the motor pool (#2201, ADR 0213). A Mole that is nearly dry would drink a spare
- * in its fuel slot at once and need no can, and a spare handed over before the drive to town would be burned on it.
- * So it is handed over when the owner's Mole first stands on the pad of the lit town: into its slot, or the owner's
- * pack when the slot cannot take it.
+ * What a player with a Mole from the motor pool is still owed (#2201, ADR 0213). When that Mole first stands on the pad
+ * of the lit town its owner is handed the spare biofuel, in their pack: nothing fills a tank by itself. Until then the
+ * hauler gives another can, a few times, to one whose Mole was never fuelled.
  */
 public final class SpareFuel {
     /**
      * Whether a player still has their spare to come.
      *
      * @param owed    true from the issue at the motor pool until the spare is handed over
-     * @param fuelled true once that Mole has been seen with more fuel than it was issued with
+     * @param fuelled  true once that Mole has been seen with more fuel than it was issued with
+     * @param replaced the cans the hauler has given again, up to {@link HangarTuning#canReplacements()}
      */
-    public record Owed(boolean owed, boolean fuelled) {
+    public record Owed(boolean owed, boolean fuelled, int replaced) {
         static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
-                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled))
+                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled),
+                        Codec.INT.fieldOf("replaced").forGetter(Owed::replaced))
                 .apply(instance, Owed::new));
+
+        private static final Owed NONE = new Owed(false, false, 0);
     }
 
     private static final int VERSION = 1;
@@ -51,7 +54,7 @@ public final class SpareFuel {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "spare_fuel"),
             builder -> builder.persistent(Versioned.codec(VERSION, Owed.BODY))
                     .copyOnDeath()
-                    .initializer(() -> Versioned.of(new Owed(false, false))));
+                    .initializer(() -> Versioned.of(Owed.NONE)));
 
     private SpareFuel() {}
 
@@ -63,49 +66,93 @@ public final class SpareFuel {
         });
     }
 
-    /**
-     * Whether {@code player} has a Mole from the motor pool that has neither been fuelled nor stood in the lit town.
-     */
-    public static boolean neverFuelled(ServerPlayer player) {
-        return Versioned.readable(player, OWED)
-                .map(spare -> spare.owed() && !spare.fuelled())
-                .orElse(false);
+    /** Whether {@code player} has a Mole from the motor pool that has not yet stood in the lit town. */
+    public static boolean onTheRoad(ServerPlayer player) {
+        return Versioned.readable(player, OWED).map(Owed::owed).orElse(false);
     }
 
-    static void owe(ServerPlayer player) {
-        if (Versioned.readable(player, OWED).isPresent()) {
-            player.setAttached(OWED, Versioned.of(new Owed(true, false)));
+    /** Whether the Mole of {@code player} is at the motor pool, or will be when they reach it. Never throws. */
+    public static boolean headsForThePool(MinecraftServer server, ServerPlayer player) {
+        return onTheRoad(player)
+                || HangarData.readable(server)
+                        .map(data -> data.isFirstIssue(player.getUUID()))
+                        .orElse(false);
+    }
+
+    /**
+     * Whether the hauler has another can for {@code player}: their pool Mole is still to be issued, or was never
+     * fuelled and is still theirs, and the replacements are not spent. Never throws.
+     */
+    public static boolean mayReplaceCan(MinecraftServer server, ServerPlayer player) {
+        // A Mole is issued to a charter's member only.
+        if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()) {
+            return false;
         }
+        Optional<Owed> spare = Versioned.readable(player, OWED);
+        Optional<HangarData> data = HangarData.readable(server);
+        if (spare.isEmpty() || data.isEmpty() || spare.get().replaced() >= HangarTuning.DEFAULT.canReplacements()) {
+            return false;
+        }
+        return data.get().slotOf(player.getUUID()).isEmpty()
+                ? data.get().isFirstIssue(player.getUUID())
+                : spare.get().owed() && !spare.get().fuelled();
+    }
+
+    /** Counts a replacement can given to {@code player}. */
+    public static void replacedCan(ServerPlayer player) {
+        Versioned.readable(player, OWED)
+                .ifPresent(spare -> set(player, spare.owed(), spare.fuelled(), spare.replaced() + 1));
+    }
+
+    /** Records that {@code player} has a Mole in the pool. */
+    // test-seam: a test stands a hangar Mole in for one from the road
+    public static void owe(ServerPlayer player) {
+        Versioned.readable(player, OWED).ifPresent(spare -> set(player, true, false, spare.replaced()));
     }
 
     /**
      * Gives {@code player} the spare they are owed once their Mole stands on the pad of a town that has power: the
-     * moment before their own first dive, whoever sold what. Never throws.
+     * moment before their own first dive, whoever sold what. A Mole that is no longer theirs is owed nothing. Never
+     * throws.
      */
     // test-seam: tests hand it over within the tick of their swapped-in records
     public static void hand(MinecraftServer server, ServerPlayer player) {
         Optional<Owed> spare = Versioned.readable(player, OWED).filter(Owed::owed);
-        if (spare.isEmpty()) {
+        Optional<HangarData> data = HangarData.readable(server);
+        if (spare.isEmpty() || data.isEmpty()) {
             return;
         }
-        Optional<PodEntity> mole = HangarData.readable(server)
-                .flatMap(data -> data.slotOf(player.getUUID()))
-                .flatMap(slot -> Hangar.podOf(server, slot.pod()));
-        if (mole.isPresent() && !spare.get().fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
-            player.setAttached(OWED, Versioned.of(new Owed(true, true)));
-        }
-        if (mole.filter(pod -> inLitTown(server, pod)).isEmpty()) {
+        Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
+        if (slot.isEmpty()) {
+            set(player, false, spare.get().fuelled(), spare.get().replaced());
             return;
         }
-        player.setAttached(OWED, Versioned.of(new Owed(false, false)));
-        if (PodFuelSlot.isReadable(mole.get())
-                && PodFuelSlot.container(mole.get()).isEmpty()) {
-            MoleIssue.stockSpareFuel(mole.get(), player);
+        Optional<PodEntity> mole = Hangar.podOf(server, slot.get().pod());
+        if (mole.isEmpty()) {
             return;
         }
-        int count = HangarTuning.DEFAULT.spareBiofuel();
+        boolean fuelled = spare.get().fuelled() || mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel();
+        if (fuelled != spare.get().fuelled()) {
+            set(player, true, true, spare.get().replaced());
+        }
+        if (!inLitTown(server, mole.get())) {
+            return;
+        }
+        set(player, false, fuelled, spare.get().replaced());
+        handOver(player);
+    }
+
+    private static void set(ServerPlayer player, boolean owed, boolean fuelled, int replaced) {
+        player.setAttached(OWED, Versioned.of(new Owed(owed, fuelled, replaced)));
+    }
+
+    /** Into the pack, never into the tank or the slot: fuel is the player's to manage (user decision of 2026-12-23). */
+    private static void handOver(ServerPlayer player) {
+        int count = HangarTuning.DEFAULT.roadSpareBiofuel();
         ItemStack stack = new ItemStack(FuelRegistry.BIOFUEL, count);
-        if (!player.getInventory().add(stack)) {
+        // The pack takes what it can; the rest drops at the player's feet.
+        player.getInventory().add(stack);
+        if (!stack.isEmpty()) {
             player.spawnAtLocation(player.level(), stack);
         }
         player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count));

@@ -103,9 +103,11 @@
   "deepcharter.hangar.mole_waits_pool": "Your Mole waits at the motor pool, down the road toward town. Follow the lamps.",
   "deepcharter.hangar.issued_pool": "Your Mole, %s, is in bay %s, nearly dry. Use the hauler's fuel can on it.",
   "deepcharter.hangar.issued_beside_pool": "Your Mole, %s, stands by the bays, nearly dry. Use the hauler's fuel can on it.",
-  "deepcharter.hangar.spare_fuel_pack": "Spare fuel: %s biofuel is in your pack. It goes in the pod's fuel slot.",
-  "deepcharter.hangar.road_way_back": "Your shift is out of town: west through the gate, along the lamps.",
+  "deepcharter.hangar.road_way_back": "Your Mole is down the road: west through the gate, along the lamps.",
   "deepcharter.hangar.road_way_back_unsigned": "Sign on at the lit terminal at the road head, out the west gate.",
   "deepcharter.hangar.wreck_in_the_dark": "The hangar is dark. Put the gate fuse in: then its console restores or tows your Mole.",
-  "deepcharter.hangar.refusal.no_report": "Sign on first, at the road head"
+  "deepcharter.hangar.refusal.no_report": "Sign on first, at the road head",
+  "deepcharter.hangar.pool_full": "The motor pool is full. Drive a parked pod out of it, and your Mole arrives.",
+  "deepcharter.hangar.mole_in_hangar": "Your Mole is in the hangar.",
+  "deepcharter.hangar.spare_fuel_pack": "Spare fuel: %s biofuel in your pack. It goes in the fuel slot when you need it."
 }

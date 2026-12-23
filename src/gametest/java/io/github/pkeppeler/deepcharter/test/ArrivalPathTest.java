@@ -10,15 +10,14 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
-import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -27,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -90,12 +90,10 @@ public class ArrivalPathTest {
     private static final int DIVE_BY = 12 * 60;
 
     /**
-     * The fuel a first dive starts with after this path, in litres in the tank, with {@link #DIVE_START_SPARE} biofuel
-     * in the slot. {@code FirstDiveTest} dives from it, and this test holds the path to at least as much.
+     * The litres a player has in the tank after the hauler's can, the vein and the drive: what {@code FirstDiveTest}
+     * starts the road's dive with, and this test holds the path to at least as much.
      */
-    static final double DIVE_START_TANK_LITRES = 9.0;
-
-    static final int DIVE_START_SPARE = 3;
+    static final double DIVE_START_TANK_LITRES = 6.4;
 
     private static MinecraftServer server(GameTestHelper helper) {
         return helper.getLevel().getServer();
@@ -140,13 +138,13 @@ public class ArrivalPathTest {
                 HaulRoad.of(server(helper)).orElseThrow(() -> failure(helper, "the test colony has no Haul Road"));
         BlockPos upgrade = anchor(helper, ColonyAnchor.UPGRADE_TERMINAL);
         BlockPos processor = anchor(helper, ColonyAnchor.ORE_PROCESSOR);
-        BlockPos pump = anchor(helper, ColonyAnchor.FUEL_PUMP);
         List<BlockPos> wanted =
                 new ArrayList<>(road.stalls().stream().map(HaulRoad.Spot::pos).toList());
-        wanted.addAll(List.of(road.terminal().pos(), road.hauler().pos(), road.shaft(), upgrade, processor, pump));
+        wanted.addAll(List.of(road.terminal().pos(), road.hauler().pos(), road.shaft(), upgrade, processor));
         Path path = new Path();
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, wanted, index -> path.chunks = ++ready[0] == wanted.size());
+        RoadLamps.darkenOnFinish(helper);
         restoreTheVeinAfter(helper, level, road);
         restoreTheToolboxAfter(helper, level, road.hauler().pos());
         TestTicks.each(helper, () -> {
@@ -327,7 +325,6 @@ public class ArrivalPathTest {
         PodEntity pod = path.pod();
         BlockPos processor = anchor(helper, ColonyAnchor.ORE_PROCESSOR);
         BlockPos upgrade = anchor(helper, ColonyAnchor.UPGRADE_TERMINAL);
-        BlockPos pump = anchor(helper, ColonyAnchor.FUEL_PUMP);
         WorldData.with(server(helper), TownPower.TYPE, new TownPower(), () -> {
             expect(helper, Terminals.powerOn(player), "the fuse powers the town");
             parkAt(level, path, processor);
@@ -348,27 +345,20 @@ public class ArrivalPathTest {
                     helper,
                     Terminals.act(player, upgrade, UpgradeTerminal.BUY, scanner).isEmpty(),
                     "the haul buys the scanner");
-            parkAt(level, path, pump);
-            expect(
-                    helper,
-                    Terminals.act(player, pump, FuelPump.FILL, new CompoundTag())
-                            .isEmpty(),
-                    "what is left buys fuel");
         });
-        path.act(3);
+        path.act(2);
         mark(helper, path, "the scanner", SCANNER_BY);
-        int spare = PodFuelSlot.container(pod).getItem(0).getCount();
+        int spare = player.getInventory().countItem(FuelRegistry.BIOFUEL);
         LOGGER.info(
-                "[arrival-path] at the dive: {} L in the tank, {} biofuel in the slot, {} s after the road head",
+                "[arrival-path] at the dive: {} L in the tank, {} biofuel in the pack, {} s after the road head",
                 litres(pod),
                 spare,
                 (int) path.seconds);
         expect(
                 helper,
-                litres(pod) >= DIVE_START_TANK_LITRES && spare >= DIVE_START_SPARE,
-                "a first dive starts with %s L and %s biofuel, this path has %s L and %s",
+                litres(pod) >= DIVE_START_TANK_LITRES && spare == HangarTuning.DEFAULT.roadSpareBiofuel(),
+                "a first dive starts with %s L and the spare in the pack, this path has %s L and %s",
                 DIVE_START_TANK_LITRES,
-                DIVE_START_SPARE,
                 litres(pod),
                 spare);
         // The dig yard is a street away: a drive, and the press on the drill.

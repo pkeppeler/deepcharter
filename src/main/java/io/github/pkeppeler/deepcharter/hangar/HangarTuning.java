@@ -48,11 +48,14 @@ import net.minecraft.resources.Identifier;
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
  * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230); one issued at the motor
- *                         pool gets it when it first stands in the lit town (#2201)
+ *                         pool gets none in the slot (#2201)
  * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
  *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
  * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a
  *                         bay and not to get home, until the hauler's can fills it
+ * @param roadSpareBiofuel the biofuel handed to a road player when their Mole first stands in the lit town: enough,
+ *                         put in by hand, for a first dive after the drive (FirstDiveTest)
+ * @param canReplacements  how many more cans the hauler's toolbox gives a player whose pool Mole was never fuelled
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -66,7 +69,9 @@ public record HangarTuning(
         double deliveryRadius,
         int spareBiofuel,
         double motorPoolReach,
-        float motorPoolFuel) {
+        float motorPoolFuel,
+        int canReplacements,
+        int roadSpareBiofuel) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -88,6 +93,8 @@ public record HangarTuning(
             64,
             4,
             96,
+            5,
+            2,
             5);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -20,6 +21,7 @@ import io.github.pkeppeler.deepcharter.menu.MirrorContainer;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import io.github.pkeppeler.deepcharter.terminal.PowerMigrationNotice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -46,8 +48,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -64,6 +68,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -79,6 +84,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #2198 (ADR 0204): the fuse box, the breaker, the saved power and its migration from the repair
@@ -86,6 +92,33 @@ import net.minecraft.world.phys.Vec3;
  * {@code TownPowerClientTest} drives it in a world of its own.
  */
 public class TownPowerTest {
+    /** Whether the town's contract terminal showed lit, either half, as soon as the colony was built. */
+    private static final AtomicReference<@Nullable Boolean> LIT_AT_BUILD = new AtomicReference<>();
+
+    static {
+        // In a phase after the mod's own listeners, so it reads what a player would see on the first tick.
+        Identifier late = Identifier.fromNamespaceAndPath("deepcharter-test", "after_the_mods_listeners");
+        ColonyEvents.BUILT.addPhaseOrdering(Event.DEFAULT_PHASE, late);
+        ColonyEvents.BUILT.register(late, (server, colony) -> {
+            BlockPos at = TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL);
+            ServerLevel level = server.overworld();
+            LIT_AT_BUILD.compareAndSet(
+                    null,
+                    level.getBlockState(at).getValue(TextureProperties.ACTIVE)
+                            || level.getBlockState(at.above()).getValue(TextureProperties.ACTIVE));
+        });
+    }
+
+    @GameTest
+    public void theTownsContractTerminalIsBuiltDarkInAWorldWithARoad(GameTestHelper helper) {
+        expect(
+                helper,
+                Boolean.FALSE.equals(LIT_AT_BUILD.get()),
+                "right after the build the terminal should be dark, was lit: %s",
+                LIT_AT_BUILD.get());
+        helper.succeed();
+    }
+
     private static final BlockPos BREAKER = new BlockPos(1, 1, 1);
     private static final BlockPos RACK = new BlockPos(3, 1, 1);
     /** The office's emergency lamp from the pad's centre, as tools/colony/town.py places it. */
@@ -520,12 +553,15 @@ public class TownPowerTest {
             expect(helper, burning(level, colony).equals(List.of(lamp)), "and when the chunk is drawn dark again");
             BlockState candle = level.getBlockState(TestColony.anchor(colony, ColonyAnchor.CHAPEL_CANDLE));
             expect(helper, candle.getLightEmission() > 0, "%s", "the chapel candle burns with no power, got " + candle);
-            BlockState contract = level.getBlockState(TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL));
+            BlockPos plinth = TestColony.anchor(colony, ColonyAnchor.CONTRACT_TERMINAL);
+            // Another test of this batch may have powered the town and left the block lit.
+            TerminalActivity.sync(level, plinth);
+            BlockState contract = level.getBlockState(plinth);
             expect(
                     helper,
-                    contract.getValue(TextureProperties.ACTIVE),
+                    !contract.getValue(TextureProperties.ACTIVE),
                     "%s",
-                    "the contract terminal is on with no power, got " + contract);
+                    "with a Haul Road the town's contract terminal is dark with the town, got " + contract);
             expect(
                     helper,
                     level.getBlockState(colony.center().offset(power.breaker())).is(ColonyKit.BREAKER),
