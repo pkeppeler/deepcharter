@@ -9,7 +9,9 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -28,35 +30,29 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class SpareFuel {
     /**
-     * Whether a player still has their spare to come.
+     * Where a player with a pool Mole stands.
      *
      * @param owed    true from the issue at the motor pool until the spare is handed over
      * @param fuelled true once that Mole has been seen with more fuel than it was issued with
-     * @param replaced the cans the hauler has given again, up to {@link HangarTuning#canReplacements()}
      */
-    public record Owed(boolean owed, boolean fuelled, int replaced) {
+    public record Owed(boolean owed, boolean fuelled) {
         static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
-                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled),
-                        Codec.INT.fieldOf("replaced").forGetter(Owed::replaced))
+                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled))
                 .apply(instance, Owed::new));
 
-        private static final Owed NONE = new Owed(false, false, 0);
+        private static final Owed NONE = new Owed(false, false);
 
         private Owed fromThePool() {
-            return new Owed(true, false, replaced);
+            return new Owed(true, false);
         }
 
         private Owed seenFuelled() {
-            return new Owed(owed, true, replaced);
+            return new Owed(owed, true);
         }
 
         private Owed settled() {
-            return new Owed(false, fuelled, replaced);
-        }
-
-        private Owed replacedOnce() {
-            return new Owed(owed, fuelled, replaced + 1);
+            return new Owed(false, fuelled);
         }
     }
 
@@ -96,8 +92,8 @@ public final class SpareFuel {
     }
 
     /**
-     * Whether the hauler has another can for {@code player}: their pool Mole is still to be issued, or was never
-     * fuelled and is still theirs, and the replacements are not spent. Never throws.
+     * Whether the hauler has another can for {@code player}: a member whose pool Mole is still to be issued, or was
+     * never fuelled and is still theirs. There is no limit, so no lost can strands anyone. Never throws.
      */
     public static boolean mayReplaceCan(MinecraftServer server, ServerPlayer player) {
         // A Mole is issued to a charter's member only.
@@ -106,17 +102,12 @@ public final class SpareFuel {
         }
         Optional<Owed> spare = Versioned.readable(player, OWED);
         Optional<HangarData> data = HangarData.readable(server);
-        if (spare.isEmpty() || data.isEmpty() || spare.get().replaced() >= HangarTuning.DEFAULT.canReplacements()) {
+        if (spare.isEmpty() || data.isEmpty()) {
             return false;
         }
         return data.get().slotOf(player.getUUID()).isEmpty()
                 ? data.get().isFirstIssue(player.getUUID())
                 : spare.get().owed() && !spare.get().fuelled();
-    }
-
-    /** Counts a replacement can given to {@code player}. */
-    public static void replacedCan(ServerPlayer player) {
-        Versioned.readable(player, OWED).ifPresent(spare -> set(player, spare.replacedOnce()));
     }
 
     /** Records that {@code player} has a Mole in the pool. */
@@ -161,19 +152,26 @@ public final class SpareFuel {
         player.setAttached(OWED, Versioned.of(owed));
     }
 
-    /** Into the pack, never into the tank or the slot: fuel is the player's to manage (user decision of 2026-12-23). */
+    /**
+     * Into the pack, never into the tank or the slot: fuel is the player's to manage (user decision of 2026-12-23). The
+     * line says when and how to use it, and the hint about its weight waits until they pick some up themselves.
+     */
     private static void handOver(ServerPlayer player) {
-        int count = HangarTuning.DEFAULT.roadSpareBiofuel();
+        int count = HangarTuning.DEFAULT.spareBiofuel();
         ItemStack stack = new ItemStack(FuelRegistry.BIOFUEL, count);
         // The pack takes what it can; the rest drops at the player's feet.
         player.getInventory().add(stack);
         int left = stack.getCount();
+        OreEncumbrance.givenByTheCompany(player);
+        Component key = Component.keybind("key.inventory");
         if (left == 0) {
-            player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count));
-            return;
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count, key));
+        } else {
+            player.spawnAtLocation(player.level(), stack);
+            player.sendSystemMessage(
+                    Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left, key));
         }
-        player.spawnAtLocation(player.level(), stack);
-        player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left));
+        SalvageLots.tell(player);
     }
 
     private static boolean inLitTown(MinecraftServer server, PodEntity pod) {

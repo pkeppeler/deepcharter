@@ -25,6 +25,14 @@
 			}
 		},
 		{
+			"id": "deepcharter:t01_road_lit",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "event"
+			}
+		},
+		{
 			"id": "deepcharter:t02",
 			"sender": "personnel",
 			"framing": "live",

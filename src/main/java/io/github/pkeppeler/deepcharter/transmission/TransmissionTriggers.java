@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
@@ -41,6 +42,9 @@ public final class TransmissionTriggers {
     /** The welcome at the Haul Road's head (#2201): the way to town, not the way to the fuse box. */
     private static final Identifier FOUNDED_ROAD = id("t01_road");
 
+    /** The road's welcome for a charter founded once the town is lit: no fuse to bring. */
+    private static final Identifier FOUNDED_ROAD_LIT = id("t01_road_lit");
+
     private static final Identifier POWER_ON = id("t02");
 
     private TransmissionTriggers() {}
@@ -54,18 +58,18 @@ public final class TransmissionTriggers {
         TransmissionData data = TransmissionData.get(server);
         TownPower power = TownPower.get(server);
         boolean powered = power.isReadable() && power.powered();
-        if (powered) {
-            // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
-            Transmissions.fire(server, data, charter.id(), FOUNDED_LIT);
-            return;
-        }
-        // A dark town's own terminal is dead in a world with a road, so this charter signed on at its head. A founder
-        // who has had their Mole already, and not from the pool, is not sent there for it.
+        // A founder whose Mole is at the motor pool, or will be, is sent there. One who has had their Mole already,
+        // and not from the pool, is not.
         boolean road = HaulRoad.of(server).isPresent()
                 && charter.director()
                         .map(director -> server.getPlayerList().getPlayer(director))
                         .map(director -> SpareFuel.headsForThePool(server, director))
                         .orElse(true);
+        if (powered) {
+            // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
+            Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD_LIT : FOUNDED_LIT);
+            return;
+        }
         Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
     }
@@ -99,7 +103,8 @@ public final class TransmissionTriggers {
             return true;
         }
         Charters.allOrThrow(server).stream()
-                .filter(charter -> !data.progress(charter.id()).fired().contains(FOUNDED_LIT))
+                .filter(charter -> Stream.of(FOUNDED_LIT, FOUNDED_ROAD_LIT)
+                        .noneMatch(data.progress(charter.id()).fired()::contains))
                 .forEach(charter -> Transmissions.fire(server, data, charter.id(), POWER_ON));
         return true;
     }

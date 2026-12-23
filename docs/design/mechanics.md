@@ -4106,7 +4106,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. A motor pool Mole has none in the slot; five go into its owner's pack in town (ADR 0213). Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. A motor pool Mole has none in the slot; four go into its owner's pack in town (ADR 0213). Their 2 units of mass take about 2% off the pod's lift.
 
 **The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 

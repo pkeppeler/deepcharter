@@ -202,6 +202,7 @@ public class TransmissionsTest {
         expected.put("t01", live("personnel", event));
         expected.put("t01_road", live("personnel", event));
         expected.put("t01_lit", live("personnel", event));
+        expected.put("t01_road_lit", live("personnel", event));
         expected.put("t02", live("personnel", event).replayed());
         expected.put("t06", live("personnel", event));
         expected.put("t06_road", live("personnel", event));

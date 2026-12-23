@@ -48,7 +48,7 @@
   "screen.deepcharter.contract.approve": "APPROVE %s",
   "screen.deepcharter.contract.deny": "DENY %s",
   "screen.deepcharter.contract.found": "FOUND CHARTER",
-  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. SIGN THE CONTRACT. NIHIL REDDITUR.",
+  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. NIHIL REDDITUR.",
   "screen.deepcharter.contract.join": "JOIN: %s",
   "screen.deepcharter.contract.leave": "LEAVE CHARTER",
   "screen.deepcharter.contract.loading": "RETRIEVING YOUR FILE...",
@@ -71,6 +71,6 @@
   "sidebar.deepcharter.charters.debt": "owes $%s",
   "sidebar.deepcharter.charters.money": "$%s",
   "sidebar.deepcharter.charters.title": "CHARTER ACCOUNTS",
-  "screen.deepcharter.contract.report_straight": "REPORT STRAIGHT",
+  "screen.deepcharter.contract.report_straight": "GO TO TOWN",
   "screen.deepcharter.contract.road": "YOUR MOLE WAITS DOWN THE ROAD."
 }

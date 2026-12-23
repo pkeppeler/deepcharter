@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -75,8 +76,17 @@ final class RoadArrival {
         MinecraftServer server = context.server();
         ServerPlayer player = context.player();
         Optional<BlockPos> hangar = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (context.charter().isEmpty()) {
+            return Optional.of(Component.translatable("deepcharter.hangar.refusal.report_unsigned"));
+        }
         if (hangar.isEmpty() || !offers(server, player, context.charter(), context.pos())) {
-            return Optional.of(Component.translatable("deepcharter.hangar.refusal.no_report"));
+            boolean has = HangarData.readable(server)
+                    .map(data -> !data.isDue(player.getUUID()))
+                    .orElse(false);
+            return Optional.of(Component.translatable(
+                    has
+                            ? "deepcharter.hangar.refusal.report_has_mole"
+                            : "deepcharter.hangar.refusal.report_elsewhere"));
         }
         ServerLevel level = server.overworld();
         BlockPos wanted = hangar.get().offset(BY_THE_BAY);
@@ -105,6 +115,9 @@ final class RoadArrival {
         player.stopRiding();
         Vec3 at = spot.get();
         player.teleportTo(level, at.x, at.y, at.z, Set.of(), 180f, 0f, false);
+        player.sendSystemMessage(Component.translatable(
+                dark(server) ? "deepcharter.hangar.reported_dark" : "deepcharter.hangar.reported"));
+        SalvageLots.tell(player);
     }
 
     /**

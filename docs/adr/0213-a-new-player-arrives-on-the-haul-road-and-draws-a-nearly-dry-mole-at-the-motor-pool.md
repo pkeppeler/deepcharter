@@ -10,11 +10,11 @@ Issue [#2201](https://github.com/pkeppeler/deepcharter/issues/2201), part of the
 
 - **A world with a Haul Road starts a new player at the road head**, on one of its spawn spots, facing the town. A death still brings a player back to the Continuity Office. A world built before the road keeps the old arrival whole, spawn, lit terminal and hangar issue.
 - **The town's contract terminal is dark until the gate has power**; the road head's is lit. Only the colony's own plinth terminal is affected, asked by position (`Terminals.darkUntilPowered`).
-- **Where a Mole is issued follows where its player is.** Near the motor pool it stands in the first free bay, 5% full. Past eight it stands on the road before the west bays, so no player waits for another to drive off. In town it is issued in the hangar as before. A late joiner gets the same, by either way.
-- **The road head offers "Report straight to Prosperity"** to a crew member who has no Mole yet. It puts them by the hangar, where the issue above gives them a full Mole with its spare.
-- **The motor pool's Mole carries no spare biofuel.** A nearly dry tank would drink a spare in its fuel slot at once and leave the hauler's can nothing to do. Nothing fills a tank or a fuel slot by itself (user decision of 2026-12-23): the player pours the hauler's can. When that Mole first stands on the pad of the lit town its owner gets five biofuel in their pack, once, and puts them in by hand. Five, one more than a hangar Mole's four, because the drive has burned part of the tank. It follows each owner's own Mole, not who sells, so a crew where one member sells for all still gives everyone theirs.
+- **Where a Mole is issued follows where its player is.** Near the motor pool it stands in the first free bay, 5% full and with 60 of its 100 hull (user decision, #2256). Past eight it stands on the road before the west bays, so no player waits for another to drive off. In town it is issued in the hangar as before. A late joiner gets the same, by either way.
+- **The road head offers "Report straight to Prosperity"** to a crew member who has no Mole yet. It puts them by the hangar, where the issue above gives them a whole, full Mole with its spare.
+- **The motor pool's Mole carries no spare biofuel.** A nearly dry tank would drink a spare in its fuel slot at once and leave the hauler's can nothing to do. Nothing fills a tank or a fuel slot by itself (user decision of 2026-12-23): the player pours the hauler's can. When that Mole first stands on the pad of the lit town its owner gets four biofuel in their pack, a hangar Mole's number, once, and puts them in by hand. It follows each owner's own Mole, not who sells, so a crew where one member sells for all still gives everyone theirs.
 - **Only a first Mole is issued at the pool.** One issued again after a write-off goes to the hangar.
-- **A lost can is replaced at the hauler's toolbox, twice at most,** while the pool Mole is still to be issued, or was never fuelled and is still its owner's. A Mole destroyed before then clears what is owed.
+- **A lost can is replaced at the hauler's toolbox, as often as it is lost,** while the pool Mole is still to be issued, or was never fuelled and is still its owner's. A Mole destroyed before then clears what is owed.
 - **A player who dies before reaching the pool** comes back in the Continuity Office and is issued their Mole in the hangar, as Report straight does.
 - **A death before the town has power, and a wreck before it has power, are told the way on** in chat: the road, or the gate fuse that starts the hangar.
 
@@ -23,11 +23,13 @@ Issue [#2201](https://github.com/pkeppeler/deepcharter/issues/2201), part of the
 - **Issue at the pool on sign-on, from anywhere.** Rejected: the road head is some 450 blocks from the pool, so the chunk is not loaded. The Mole is there when its owner walks up.
 - **Stock the spare at issue.** Rejected, as above.
 - **Fill the tank when the Mole reaches town.** Rejected by the same decision: fuel is the player's to manage.
-- **Four biofuel, as in the hangar.** Rejected: a road Mole's first dive would not clear the 2 L floor (`FirstDiveTest`).
-- **Unlimited replacement cans.** Rejected: one put in a chest or given away is fuel for nothing.
+- **A limit of two replacement cans.** Rejected: a third lost can would strand a new player. A can poured away before the first fuelling gains little.
+- **A hull low enough to set off the cockpit's alarm.** Rejected: the dent is a reason to visit the repair station, not an emergency. At 60 a Mole survives a fall of about 20 blocks, three times the depth of the old shaft.
 - **Move an issued Mole to the hangar when its owner reports straight.** Rejected: its chunk is not loaded from the road head, and the button is only offered before there is one.
 
 ## Consequences
+
+- The first haul has to pay the repair ($40), a tank of fuel and the scanner ($100). Two slabs of the vein pay $210 (`ArrivalPathTest`). The vein holds 64 ore, two slabs each for eight players who arrive together.
 
 - The founding derelict stays in the hangar until a town issue takes it; in a world whose first Mole is issued on the road, `MOLE-0001` is that pool Mole.
 - A player who signs on far from both places is told once which one their Mole waits at.

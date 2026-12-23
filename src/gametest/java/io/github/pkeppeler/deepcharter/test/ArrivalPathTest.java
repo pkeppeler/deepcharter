@@ -10,7 +10,9 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
@@ -20,6 +22,8 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -44,6 +48,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,12 +94,6 @@ public class ArrivalPathTest {
     private static final int SCANNER_BY = 10 * 60;
     private static final int DIVE_BY = 12 * 60;
 
-    /**
-     * The litres a player has in the tank after the hauler's can, the vein and the drive: what {@code FirstDiveTest}
-     * starts the road's dive with, and this test holds the path to at least as much.
-     */
-    static final double DIVE_START_TANK_LITRES = 6.4;
-
     private static MinecraftServer server(GameTestHelper helper) {
         return helper.getLevel().getServer();
     }
@@ -118,6 +117,9 @@ public class ArrivalPathTest {
         @Nullable
         PodEntity boarded;
 
+        /** The hull after the flight out, which the repair bill is for. */
+        float hull;
+
         MockPlayer mock() {
             return Objects.requireNonNull(joined, "signed on in step 0");
         }
@@ -140,7 +142,10 @@ public class ArrivalPathTest {
         BlockPos processor = anchor(helper, ColonyAnchor.ORE_PROCESSOR);
         List<BlockPos> wanted =
                 new ArrayList<>(road.stalls().stream().map(HaulRoad.Spot::pos).toList());
+        BlockPos pump = anchor(helper, ColonyAnchor.FUEL_PUMP);
+        BlockPos station = anchor(helper, ColonyAnchor.REPAIR_STATION);
         wanted.addAll(List.of(road.terminal().pos(), road.hauler().pos(), road.shaft(), upgrade, processor));
+        wanted.addAll(List.of(pump, station));
         Path path = new Path();
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, wanted, index -> path.chunks = ++ready[0] == wanted.size());
@@ -162,8 +167,9 @@ public class ArrivalPathTest {
             case 3 -> fuelAndBoard(helper, level, road, path);
             case 4 -> drill(helper, path);
             case 5 -> climbOut(helper, road, path);
-            case 6 -> driveToTown(helper, road, path);
-            case 7 -> sellAndBuy(helper, level, path);
+            case 6 -> fallBackIn(helper, road, path);
+            case 7 -> driveToTown(helper, road, path);
+            case 8 -> sellAndBuy(helper, level, path);
             default -> {}
         }
     }
@@ -269,7 +275,7 @@ public class ArrivalPathTest {
     private static void drill(GameTestHelper helper, Path path) {
         PodEntity pod = path.pod();
         path.mock().setInput(Inputs.SPRINT);
-        if (worth(pod) >= 100) {
+        if (worth(pod) >= bill(pod)) {
             path.mock().releaseInput();
             path.seconds += path.ticks / (double) TICKS_PER_SECOND;
             LOGGER.info("[arrival-path] the vein paid ${} in {} ticks, {} L left", worth(pod), path.ticks, litres(pod));
@@ -298,7 +304,31 @@ public class ArrivalPathTest {
         path.ticks = 0;
         path.act(2);
         mark(helper, path, "the vein drilled and left", VEIN_BY);
+        path.hull = pod.hull();
         path.step = 6;
+    }
+
+    /** A dented Mole that falls from the rim to the floor of its own shaft is still standing (#2256). */
+    private static void fallBackIn(GameTestHelper helper, HaulRoad road, Path path) {
+        PodEntity pod = path.pod();
+        BlockPos shaft = road.shaft();
+        if (path.ticks++ == 0) {
+            pod.snapTo(shaft.getX() + 1.0, shaft.getY() + 2.0, shaft.getZ() + 1.0, -90f, 0f);
+            return;
+        }
+        if (!pod.onGround()) {
+            expect(helper, path.ticks <= CLIMB_TICKS, "the Mole did not come to rest, at %s", pod.position());
+            return;
+        }
+        LOGGER.info(
+                "[arrival-path] fell {} blocks back in, hull {} of {}",
+                shaft.getY() + 2 - pod.blockPosition().getY(),
+                pod.hull(),
+                pod.maxHull());
+        expect(helper, pod.hull() > 0f, "a fall back into the shaft must leave the Mole standing");
+        pod.setHull(path.hull);
+        path.ticks = 0;
+        path.step = 7;
     }
 
     private static void driveToTown(GameTestHelper helper, HaulRoad road, Path path) {
@@ -316,7 +346,7 @@ public class ArrivalPathTest {
         // The gate's fuse, one action, on the way in.
         path.act(1);
         mark(helper, path, "the town lit", TOWN_BY);
-        path.step = 7;
+        path.step = 8;
     }
 
     private static void sellAndBuy(GameTestHelper helper, ServerLevel level, Path path) {
@@ -324,48 +354,65 @@ public class ArrivalPathTest {
         PodEntity pod = path.pod();
         BlockPos processor = anchor(helper, ColonyAnchor.ORE_PROCESSOR);
         BlockPos upgrade = anchor(helper, ColonyAnchor.UPGRADE_TERMINAL);
+        BlockPos pump = anchor(helper, ColonyAnchor.FUEL_PUMP);
+        BlockPos station = anchor(helper, ColonyAnchor.REPAIR_STATION);
         WorldData.with(server(helper), TownPower.TYPE, new TownPower(), () -> {
             expect(helper, Terminals.powerOn(player), "the fuse powers the town");
             parkAt(level, path, processor);
             SpareFuel.hand(server(helper), player);
-            expect(
-                    helper,
-                    Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag())
-                            .isEmpty(),
-                    "one press sells the haul");
-            Charter charter =
-                    Charters.readableCharterOf(server(helper), player.getUUID()).orElseThrow();
-            expect(helper, charter.account() >= 100, "the haul pays the scanner, got $%s", charter.account());
+            press(helper, player, processor, OreProcessor.SELL_CARGO, new CompoundTag(), "one press sells the haul");
+            parkAt(level, path, station);
+            press(helper, player, station, RepairStation.REPAIR_TOTAL, new CompoundTag(), "one press mends the hull");
+            parkAt(level, path, pump);
+            press(helper, player, pump, FuelPump.FILL, new CompoundTag(), "one press fills the tank");
             parkAt(level, path, upgrade);
             CompoundTag scanner = new CompoundTag();
             scanner.putString("track", ComponentTrack.SCANNER.id());
             scanner.putInt("tier", 1);
-            expect(
-                    helper,
-                    Terminals.act(player, upgrade, UpgradeTerminal.BUY, scanner).isEmpty(),
-                    "the haul buys the scanner");
+            press(helper, player, upgrade, UpgradeTerminal.BUY, scanner, "the haul buys the scanner");
         });
-        path.act(2);
+        path.act(4);
         mark(helper, path, "the scanner", SCANNER_BY);
         int spare = player.getInventory().countItem(FuelRegistry.BIOFUEL);
+        Charter charter =
+                Charters.readableCharterOf(server(helper), player.getUUID()).orElseThrow();
         LOGGER.info(
-                "[arrival-path] at the dive: {} L in the tank, {} biofuel in the pack, {} s after the road head",
+                "[arrival-path] at the dive: ${} left, hull {}, {} L, {} biofuel, {} s after the road head",
+                charter.account(),
+                pod.hull(),
                 litres(pod),
                 spare,
                 (int) path.seconds);
+        expect(helper, pod.hull() == pod.maxHull(), "the dive starts mended, hull %s", pod.hull());
         expect(
                 helper,
-                litres(pod) >= DIVE_START_TANK_LITRES && spare == HangarTuning.DEFAULT.roadSpareBiofuel(),
-                "a first dive starts with %s L and the spare in the pack, this path has %s L and %s",
-                DIVE_START_TANK_LITRES,
+                litres(pod) >= PodStats.of(pod).tankLitres() - 0.1 && spare == HangarTuning.DEFAULT.spareBiofuel(),
+                "a first dive starts with a full tank and the spare in the pack, this path has %s L and %s",
                 litres(pod),
                 spare);
         // The dig yard is a street away: a drive, and the press on the drill.
         path.act(1);
         mark(helper, path, "the first dive", DIVE_BY);
         pod.discard();
-        path.step = 8;
+        path.step = 9;
         helper.succeed();
+    }
+
+    private static void press(
+            GameTestHelper helper,
+            ServerPlayer player,
+            BlockPos terminal,
+            Identifier action,
+            CompoundTag args,
+            String what) {
+        expect(helper, Terminals.act(player, terminal, action, args).isEmpty(), "%s", what);
+    }
+
+    /** What the first haul has to pay: the hull, a tank of fuel and the scanner. */
+    private static long bill(PodEntity pod) {
+        return (long) Math.ceil((pod.maxHull() - pod.hull()) * RepairTuning.DEFAULT.repairCostPerHp())
+                + (long) Math.ceil(PodStats.of(pod).tankLitres()) * FuelTuning.DEFAULT.pricePerLitre()
+                + 100;
     }
 
     private static void parkAt(ServerLevel level, Path path, BlockPos terminal) {

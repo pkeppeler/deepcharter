@@ -31,13 +31,18 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 >
 > — Joy, Personnel
 
+**T01, road head in a lit town (`t01_road_lit`) · Event: charter founded after the fuse, the Mole due at the motor pool · Personnel**
+> Welcome to H. Colom & Co., [CHARTER]! The lights are on. Your Mole is at the motor pool, on the road west of town.
+>
+> — Joy, Personnel
+
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
 > Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.
 >
 > — Joy, Personnel
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on! The HANGAR is on the first street from the gate.
+> The power is back on! Sell what you carry at the ore processor.
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
@@ -45,7 +50,7 @@ T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204]
 > Your first Mole is at the HANGAR, first street from the gate.
 
 **T06 at the motor pool (`t06_road`) · Event: the first Mole issued on the Haul Road · Personnel**
-> Your first Mole is at the motor pool.
+> Your first Mole is at the motor pool, dry and dented. The repair station in town mends it.
 
 **T07 · Layer 1 entered · Personnel · B1**
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!

@@ -18,11 +18,11 @@
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
   "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]! From the contract terminal, turn left. Just before the gate, take a fuse from the box and put it in the breaker.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01.when": "On founding the charter",
-  "deepcharter.transmission.t02.body": "The power is back on! The HANGAR is on the first street from the gate.",
+  "deepcharter.transmission.t02.body": "The power is back on! Sell what you carry at the ore processor.",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",
   "deepcharter.transmission.t06.body": "Your first Mole is at the HANGAR, first street from the gate.",
   "deepcharter.transmission.t06.when": "On taking charge of a Mole",
-  "deepcharter.transmission.t06_road.body": "Your first Mole is at the motor pool.",
+  "deepcharter.transmission.t06_road.body": "Your first Mole is at the motor pool, dry and dented. The repair station in town mends it.",
   "deepcharter.transmission.t06_road.when": "On taking charge of a Mole at the motor pool",
   "deepcharter.transmission.t07.body": "Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!",
   "deepcharter.transmission.t08.body": "Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.",
@@ -54,6 +54,8 @@
   "screen.deepcharter.transmission_log.title_charter": "Comms log — %s",
   "deepcharter.transmission.t01_road.body": "Welcome to H. Colom & Co., [CHARTER]! Follow the lamps to town. Take what the hauler holds. Your Mole is at the motor pool.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01_road.when": "On founding the charter at the road head",
+  "deepcharter.transmission.t01_road_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. Your Mole is at the motor pool, on the road west of town.\n\n— Joy, Personnel",
+  "deepcharter.transmission.t01_road_lit.when": "On founding the charter in a lit town",
   "deepcharter.transmission.t01_lit.body": "Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.\n\n— Joy, Personnel",
   "deepcharter.transmission.t01_lit.when": "On founding the charter"
 }

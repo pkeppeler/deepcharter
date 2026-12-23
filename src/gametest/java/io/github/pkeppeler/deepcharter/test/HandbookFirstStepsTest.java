@@ -245,9 +245,9 @@ public class HandbookFirstStepsTest {
         MinecraftServer server = helper.getLevel().getServer();
         // The test colony has a Haul Road, so a charter founded in the dark signed on at its head.
         expectWelcome(helper, server, new TownPower(), "t01_road");
-        expectWelcome(helper, server, TownPowers.on(), "t01_lit");
+        expectWelcome(helper, server, TownPowers.on(), "t01_road_lit");
         String lit = HandbookChaptersOneToFiveTest.lang()
-                .get("deepcharter.transmission.t01_lit.body")
+                .get("deepcharter.transmission.t01_road_lit.body")
                 .getAsString();
         String page = HandbookChaptersOneToFiveTest.lang()
                 .get("deepcharter.handbook.chapter.deepcharter.welcome.text.1")

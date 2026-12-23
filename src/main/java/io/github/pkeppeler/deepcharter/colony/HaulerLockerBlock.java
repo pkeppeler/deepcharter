@@ -93,7 +93,6 @@ final class HaulerLockerBlock extends KitFacingBlock {
             data.get().supply(player.getUUID());
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
         } else if (replacement) {
-            SpareFuel.replacedCan(player);
             line = "message.deepcharter.haul_road.refilled";
         }
         say(player, line, DeepSound.UI_CONFIRM);

@@ -471,8 +471,8 @@ public final class Hangar {
     static boolean fits(ServerLevel level, Vec3 at, Chassis chassis) {
         AABB box = PodRegistry.typeOf(chassis).getDimensions().makeBoundingBox(at);
         return level.noCollision(box)
-                // entity-query: asked beside a player at a console or walking up to the bays, so the chunks are
-                // entity-ticking
+                // entity-query: the caller is a player at a console or walking up to the bays, so the chunks here are
+                // entity-ticking and the lookup finds a pod
                 && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
     }
 

@@ -177,7 +177,6 @@ public final class MoleIssue {
         if (!Serials.get(server).isReadable()) {
             return false;
         }
-        int bay = 0;
         Optional<Vec3> slot = Optional.empty();
         float facing = road.stalls().getFirst().facing().toYRot();
         for (int i = 0; i < road.stalls().size() && slot.isEmpty(); i++) {
@@ -186,7 +185,6 @@ public final class MoleIssue {
             // Nobody gets a pod built round them.
             if (Hangar.fits(level, at, Chassis.MOLE) && !playerIn(level, at)) {
                 slot = Optional.of(at);
-                bay = i + 1;
             }
         }
         for (int i = 0; i < OVERFLOW_BAYS && slot.isEmpty(); i++) {
@@ -211,11 +209,9 @@ public final class MoleIssue {
             return false;
         }
         pod.setFuel(HangarTuning.DEFAULT.motorPoolFuel());
+        pod.setHull(HangarTuning.DEFAULT.motorPoolHull());
         String serial = record(data, charter, owner, pod);
-        owner.sendSystemMessage(
-                bay > 0
-                        ? Component.translatable("deepcharter.hangar.issued_pool", serial, bay)
-                        : Component.translatable("deepcharter.hangar.issued_beside_pool", serial));
+        owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued_pool", serial));
         SpareFuel.owe(owner);
         announce(server, charter, owner, pod, Hangar.MOLE_ROAD_TRANSMISSION);
         return true;

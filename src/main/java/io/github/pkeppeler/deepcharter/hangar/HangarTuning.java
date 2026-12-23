@@ -47,15 +47,14 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
- * @param spareBiofuel     biofuel in the fuel slot of a player's first Mole when the hangar issues it (#2230); a motor
- *                         pool Mole has none there, see {@code roadSpareBiofuel}
+ * @param spareBiofuel     biofuel in the fuel slot of a player's first Mole when the hangar issues it (#2230); a road
+ *                         player is handed as many into their pack when their Mole first stands in the lit town
  * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
  *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
  * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a
  *                         bay and not to get home, until the hauler's can fills it
- * @param roadSpareBiofuel the biofuel handed to a road player when their Mole first stands in the lit town: enough,
- *                         put in by hand, for a first dive after the drive (FirstDiveTest)
- * @param canReplacements  how many more cans the hauler's toolbox gives a player whose pool Mole was never fuelled
+ * @param motorPoolHull    the hull of a Mole issued at the motor pool (#2256), of 100: dented, above the cockpit's alarm,
+ *                         and mended in town with the first ore
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -70,8 +69,7 @@ public record HangarTuning(
         int spareBiofuel,
         double motorPoolReach,
         float motorPoolFuel,
-        int canReplacements,
-        int roadSpareBiofuel) {
+        float motorPoolHull) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -94,8 +92,7 @@ public record HangarTuning(
             4,
             96,
             5,
-            2,
-            5);
+            60);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}

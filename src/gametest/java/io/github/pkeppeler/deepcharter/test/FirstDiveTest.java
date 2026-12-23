@@ -84,18 +84,15 @@ public class FirstDiveTest {
     }
 
     /**
-     * The first dive of a crew that walked the Haul Road (#2201): the tank holds what the can and the drive left, the
-     * fuel slot is empty, and the spare handed over in town is in the pilot's pack. The pilot puts one biofuel in at
-     * each low-fuel tone. The same allowance for looking about and the same floor as the hangar's dive.
+     * The first dive of a crew that walked the Haul Road (#2201): hull mended, tank filled at the pump, the fuel slot
+     * empty, and the spare handed over in town in the pilot's pack. The pilot puts one biofuel in at each low-fuel
+     * tone. The same allowance for looking about and the same floor as the hangar's dive.
      */
     @GameTest(environment = "deepcharter-test:first_dive_road", maxTicks = MAX_TICKS)
     public void aMoleFromTheRoadReachesLayerOneAndComesHomeAsAHangarMoleDoes(GameTestHelper helper) {
         dive(helper, true, (player, pod) -> {
-            pod.setFuel((float) (ArrivalPathTest.DIVE_START_TANK_LITRES
-                    / PodStats.of(pod).tankLitres()
-                    * PodTuning.DEFAULT.shell().fullFuel()));
             PodFuelSlot.container(pod).clearContent();
-            player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, HangarTuning.DEFAULT.roadSpareBiofuel()));
+            player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, HangarTuning.DEFAULT.spareBiofuel()));
             waste(pod);
         });
     }

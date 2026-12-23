@@ -267,6 +267,11 @@ public class RoadArrivalTest {
                         "the Mole is nearly dry, has %s",
                         pod.fuel());
                 expect(helper, PodFuelSlot.container(pod).isEmpty(), "no spare to drink it at once");
+                expect(
+                        helper,
+                        pod.hull() == HangarTuning.DEFAULT.motorPoolHull(),
+                        "a pool Mole is dented, hull %s",
+                        pod.hull());
                 expect(helper, pod.level().noCollision(pod.getBoundingBox()), "Mole %s is clear of blocks", i);
                 if (i < road.stalls().size()) {
                     BlockPos bay = road.stalls().get(i).pos();
@@ -349,7 +354,7 @@ public class RoadArrivalTest {
                         expect(
                                 helper,
                                 mock.player().getInventory().countItem(FuelRegistry.BIOFUEL)
-                                        == HangarTuning.DEFAULT.roadSpareBiofuel(),
+                                        == HangarTuning.DEFAULT.spareBiofuel(),
                                 "in the lit town the spare is in the pack");
                         mock.player().getInventory().clearContent();
                         SpareFuel.hand(server(helper), mock.player());
@@ -428,6 +433,7 @@ public class RoadArrivalTest {
                     "the Mole is in the hangar, at %s",
                     pod.position());
             expect(helper, pod.fuel() == PodTuning.DEFAULT.shell().fullFuel(), "full, holds %s", pod.fuel());
+            expect(helper, pod.hull() == pod.maxHull(), "a hangar Mole is whole, hull %s", pod.hull());
         } finally {
             pod.discard();
             mock.leave();

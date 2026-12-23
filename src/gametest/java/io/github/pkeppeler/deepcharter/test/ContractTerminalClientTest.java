@@ -169,7 +169,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
      * with the most applications a Director's screen lists.
      */
     private static void theRoadHeadOffersTheWayToTownClearOfEveryButton(ClientGameTestContext context) {
-        String label = "REPORT STRAIGHT";
+        String label = "GO TO TOWN";
         List<String> applicants = Collections.nCopies(ContractTerminalTuning.DEFAULT.applicantRows(), "MockApplicant");
         for (Role role : List.of(Role.CREW, Role.DIRECTOR)) {
             context.runOnClient(client -> {

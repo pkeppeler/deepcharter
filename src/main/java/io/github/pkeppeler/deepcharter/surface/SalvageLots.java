@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,11 +97,17 @@ public final class SalvageLots {
                 return;
             }
             ServerPlayer online = server.getPlayerList().getPlayer(player);
-            if (online != null) {
-                online.sendSystemMessage(Component.translatable(
-                        "message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
+            // On the road only the Mole matters (#2201): the line comes when they reach the lit town.
+            if (online != null && !SpareFuel.headsForThePool(server, online)) {
+                tell(online);
             }
         });
+    }
+
+    /** Tells {@code player} of their lot. */
+    public static void tell(ServerPlayer player) {
+        player.sendSystemMessage(
+                Component.translatable("message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
     }
 
     /** True when the level's generator can place the yard. */

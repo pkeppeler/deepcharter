@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.charter.terminal;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
@@ -8,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -20,7 +22,10 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
@@ -46,6 +51,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int CLOSE_WIDTH = 70;
     private static final int ACTION_WIDTH = 120;
     private static final int ROAD_LEAVE_WIDTH = 90;
+    /** The transmissions that send a player down the road. */
+    private static final Set<Identifier> ROAD_WORDS = Stream.of("t01_road", "t01_road_lit", "t06_road")
+            .map(path -> Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path))
+            .collect(Collectors.toUnmodifiableSet());
+
     private static final int STATUS_Y = 72;
     private static final int ROWS_TOP = 100;
     private static final int FIELD_HEIGHT = 14;
@@ -248,7 +258,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 width,
                 ROW_HEIGHT,
                 Component.translatable("screen.deepcharter.contract.report_straight"),
-                button -> send(ContractActions.REPORT_STRAIGHT, "")));
+                button -> {
+                    // The welcome sends them down the road, which is not where they are going.
+                    TransmissionOverlay.withdraw(ROAD_WORDS);
+                    send(ContractActions.REPORT_STRAIGHT, "");
+                }));
     }
 
     private void leaveButton(int x, int y, int width, String labelKey) {

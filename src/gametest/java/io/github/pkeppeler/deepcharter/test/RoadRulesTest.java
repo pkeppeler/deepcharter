@@ -191,14 +191,16 @@ public class RoadRulesTest {
     }
 
     @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
-    public void theToolboxReplacesALostCanTwiceAndOnlyForAMoleNeverFuelled(GameTestHelper helper) {
+    public void theToolboxReplacesALostCanUntilTheMoleIsFirstFuelled(GameTestHelper helper) {
         atThePool(helper, () -> {
             MockPlayer lost = member(helper, "loses-cans");
             expect(helper, aCanFromTheToolbox(helper, lost.player()), "the first share has a can");
             expect(helper, aCanFromTheToolbox(helper, lost.player()), "a can lost before the Mole is replaced");
             PodEntity first = issue(helper, lost);
             expect(helper, aCanFromTheToolbox(helper, lost.player()), "and one lost after it, unfuelled");
-            expect(helper, !aCanFromTheToolbox(helper, lost.player()), "two replacements at most");
+            for (int again = 0; again < 3; again++) {
+                expect(helper, aCanFromTheToolbox(helper, lost.player()), "there is no limit while never fuelled");
+            }
 
             MockPlayer fuelled = member(helper, "fuels-first");
             expect(helper, aCanFromTheToolbox(helper, fuelled.player()), "the first share has a can");
@@ -223,8 +225,7 @@ public class RoadRulesTest {
                 full.player().getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
             }
             openTheToolbox(helper, full.player());
-            expect(helper, aCanFromTheToolbox(helper, full.player()), "a full pack used up no replacement");
-            expect(helper, aCanFromTheToolbox(helper, full.player()), "so there are still two");
+            expect(helper, aCanFromTheToolbox(helper, full.player()), "the can is there when the pack has room");
             first.discard();
             second.discard();
             return () -> {
