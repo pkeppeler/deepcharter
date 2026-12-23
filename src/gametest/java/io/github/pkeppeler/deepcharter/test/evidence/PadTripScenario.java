@@ -58,22 +58,22 @@ public class PadTripScenario extends EvidenceScenario {
                 if (!Buildings.wake(player, Building.HOIST_HOUSE)) {
                     throw new AssertionError("the Hoist House should wake");
                 }
-                BlockPos floor = scene.floor().offset(0, 0, 3);
+                BlockPos floor = scene.floor().offset(-3, 0, 0);
                 ItemStack plate = new ItemStack(PadRegistry.PLATE_ITEM);
                 player.setItemInHand(InteractionHand.MAIN_HAND, plate);
                 plate.useOn(new UseOnContext(
                         player,
                         InteractionHand.MAIN_HAND,
                         new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false)));
-                OutpostScene.standIn(server, scene, 0.5, -1.5, 0f, 30f);
+                OutpostScene.standIn(server, scene, 0.5, 0.5, 90f, 30f);
             });
             context.waitTicks(40);
             clearTransmissions(context);
             still(context, "pad-1-plate-in-the-hall");
 
             singleplayer.getServer().runOnServer(server -> {
-                OutpostScene.standIn(server, scene, -1.0, 0.0, FACE_NORTH, 5f);
-                PodEntity pod = OutpostScene.parkPod(server, scene, -1.0, -1.5, 100f);
+                OutpostScene.standIn(server, scene, -2.5, 0.5, FACE_NORTH, 5f);
+                PodEntity pod = OutpostScene.parkPod(server, scene, -2.5, 0.5, 100f);
                 pod.setYRot(FACE_NORTH);
                 if (!server.getPlayerList().getPlayers().getFirst().startRiding(pod)) {
                     throw new AssertionError("the pilot could not mount the pod");
@@ -122,6 +122,9 @@ public class PadTripScenario extends EvidenceScenario {
         String label = context.computeOnClient(
                 client -> screen.destinationButtons().getFirst().getMessage().getString());
         context.clickScreenButton(label);
+        // The count: stand still while the pad sparks.
+        record(context, 6);
+        screenshot(context, still + "-count");
     }
 
     private void record(ClientGameTestContext context, int frames) {

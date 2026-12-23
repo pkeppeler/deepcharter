@@ -70,6 +70,13 @@ public final class PadPlates {
         if (hall.isEmpty()) {
             return line("not_your_hall");
         }
+        // The kit stands the pump here (OutpostBuilder): a plate out of its reach could not be pressed from.
+        BlockPos pump = hall.get().centre().offset(-2, 1, -4);
+        double dx = pos.getX() - pump.getX();
+        double dz = pos.getZ() - pump.getZ();
+        if (Math.sqrt(dx * dx + dz * dz) > PadTuning.DEFAULT.plateFromPump()) {
+            return line("too_far");
+        }
         boolean standing = data.of(charter.get(), hall.get().layer())
                 .filter(plate -> isThere(level.getServer().getLevel(plate.dimension()), plate.pos()))
                 .isPresent();

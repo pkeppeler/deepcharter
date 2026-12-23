@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The trips by pad (ADR 0217). Each outpost's plate is paired with Prosperity: from the town to a plate, or from a
@@ -104,43 +106,80 @@ public final class PadTravel {
     }
 
     /**
-     * Sends {@code player}, and their pod with everyone aboard if they are its pilot, from the terminal at {@code pos}:
-     * to Prosperity from an outpost, or from the town to the plate of {@code owner} in {@code layer}. Empty when they
-     * went, or why not.
+     * A trip that may go now, or why it may not.
+     *
+     * @param refusal    the line that says why not, when it may not
+     * @param traveller  the pod or the person who goes
+     * @param to         the level they arrive in
+     * @param spot       where they arrive
+     * @param fare       what it costs
+     * @param viewer     the charter that pays
+     * @param departFrom the plate the traveller stands on while the count runs, for a trip home
+     */
+    record Plan(
+            Optional<Component> refusal,
+            @Nullable Entity traveller,
+            @Nullable ServerLevel to,
+            @Nullable Vec3 spot,
+            long fare,
+            @Nullable CharterId viewer,
+            Optional<PadData.Plate> departFrom) {
+        private static Plan refused(Component line) {
+            return new Plan(Optional.of(line), null, null, null, 0, null, Optional.empty());
+        }
+
+        private static Plan refused(String key) {
+            return refused(Component.translatable("message.deepcharter.pad." + key));
+        }
+    }
+
+    /**
+     * Presses a trip for {@code player}, and their pod with everyone aboard if they are its pilot, from the terminal at
+     * {@code pos}: to Prosperity from an outpost, or from the town to the plate of {@code owner} in {@code layer}.
+     * Empty when the count has begun ({@link PadCountdown}), or why not.
      */
     // test-seam: PadTest reads the refusal's own line, which the terminal only shows the player a tick later
     public static Optional<Component> send(
             ServerPlayer player, Optional<Charter> charter, BlockPos pos, int layer, UUID owner) {
+        Plan plan = plan(player, charter, pos, layer, owner);
+        if (plan.refusal().isEmpty()) {
+            PadCountdown.start(player, plan, () -> plan(player, charter, pos, layer, owner));
+        }
+        return plan.refusal();
+    }
+
+    /** Everything that can refuse a trip, read and changed nothing but a plate that is gone, which is forgotten. */
+    private static Plan plan(ServerPlayer player, Optional<Charter> charter, BlockPos pos, int layer, UUID owner) {
         ServerLevel from = player.level();
         MinecraftServer server = from.getServer();
         if (!Buildings.isAwake(server, Building.HOIST_HOUSE)) {
-            return line("dark");
+            return Plan.refused("dark");
         }
         PadData data = PadData.get(server);
         OutpostData outposts = OutpostData.get(server);
         if (!data.isReadable() || !outposts.isReadable()) {
-            return line("unreadable");
+            return Plan.refused("unreadable");
         }
         if (charter.isEmpty()) {
-            return Optional.of(CharterRefusal.NOT_ON_A_CHARTER.message());
+            return Plan.refused(CharterRefusal.NOT_ON_A_CHARTER.message());
         }
         CharterId viewer = charter.get().id();
         Optional<PodEntity> pod = Optional.empty();
         if (player.getVehicle() != null) {
             if (!(player.getVehicle() instanceof PodEntity seated)) {
-                return line("dismount");
+                return Plan.refused("dismount");
             }
             if (seated.getControllingPassenger() != player) {
-                return line("not_pilot");
+                return Plan.refused("not_pilot");
             }
             if (!Terminals.isParkedAt(seated, pos)) {
-                return line("not_parked");
+                return Plan.refused("not_parked");
             }
             pod = Optional.of(seated);
         }
         Optional<Component> loaded = pod.flatMap(PadCargo::refusal);
         if (loaded.isPresent()) {
-            return loaded;
+            return Plan.refused(loaded.get());
         }
         Entity traveller = pod.<Entity>map(found -> found).orElse(player);
         for (Entity rider : traveller.getSelfAndPassengers().toList()) {
@@ -152,7 +191,7 @@ public final class PadTravel {
                             "message.deepcharter.pad_carries_detail",
                             person.getDisplayName(),
                             dug.get().getHoverName()));
-                    return line("carries");
+                    return Plan.refused("carries");
                 }
             }
         }
@@ -163,24 +202,28 @@ public final class PadTravel {
                 ? outposts.containing(here.getAsInt(), pos).flatMap(hall -> data.of(hall.charter(), hall.layer()))
                 : data.of(new CharterId(owner), layer);
         if (plate.isEmpty()) {
-            return line("no_plate");
+            return Plan.refused("no_plate");
         }
         if (!mayUse(server, viewer, plate.get().charter())) {
-            return line("closed");
+            return Plan.refused("closed");
         }
         ServerLevel outpost = server.getLevel(plate.get().dimension());
         if (outpost == null || !PadPlates.isThere(outpost, plate.get().pos())) {
             data.forget(plate.get().charter(), plate.get().layer());
-            return line("no_plate");
+            return Plan.refused("no_plate");
+        }
+
+        if (home && !onPlate(traveller, plate.get().pos())) {
+            return Plan.refused(pod.isPresent() ? "park_on_plate" : "stand_on_plate");
         }
 
         ServerLevel to = home ? server.overworld() : outpost;
         Optional<BlockPos> feet = home ? apron(server) : Optional.of(plate.get().pos());
         if (feet.isEmpty()) {
-            return line("no_town");
+            return Plan.refused("no_town");
         }
         if (!traveller.canUsePortal(true) || !traveller.canTeleport(from, to)) {
-            return line("blocked");
+            return Plan.refused("blocked");
         }
         Optional<Vec3> spot = PadLanding.near(
                 to,
@@ -191,7 +234,7 @@ public final class PadTravel {
                                 .map(hall -> hall.encloses(cell))
                                 .orElse(false));
         if (spot.isEmpty()) {
-            return line(home ? "apron_full" : "no_room");
+            return Plan.refused(home ? "apron_full" : "no_room");
         }
 
         int mass = pod.map(found -> PadFare.pod(
@@ -201,20 +244,43 @@ public final class PadTravel {
         long account =
                 Charters.readableFind(server, viewer).map(Charter::account).orElse(0L);
         if (account < fare) {
-            return Optional.of(Component.translatable("message.deepcharter.pad.cannot_pay", Money.format(fare)));
+            return Plan.refused(Component.translatable("message.deepcharter.pad.cannot_pay_fare", Money.format(fare)));
         }
+        return new Plan(Optional.empty(), traveller, to, spot.get(), fare, viewer, home ? plate : Optional.empty());
+    }
+
+    /** True when {@code traveller} stands on the plate at {@code plate}. */
+    private static boolean onPlate(Entity traveller, BlockPos plate) {
+        double reach =
+                traveller instanceof PodEntity ? PadTuning.DEFAULT.podOnPlate() : PadTuning.DEFAULT.personOnPlate();
+        Vec3 centre = Vec3.atBottomCenterOf(plate);
+        double dx = traveller.getX() - centre.x;
+        double dz = traveller.getZ() - centre.z;
+        return dx * dx + dz * dz <= reach * reach && Math.abs(traveller.getY() - centre.y) < 1.5;
+    }
+
+    /** Takes the fare and moves the traveller of a {@code plan} that did not refuse. Empty when they went. */
+    static Optional<Component> go(Plan plan) {
+        Entity traveller = Objects.requireNonNull(plan.traveller(), "a plan that goes has a traveller");
+        ServerLevel to = Objects.requireNonNull(plan.to(), "a plan that goes has a level");
+        Vec3 spot = Objects.requireNonNull(plan.spot(), "a plan that goes has a spot");
+        CharterId viewer = Objects.requireNonNull(plan.viewer(), "a plan that goes has a payer");
+        ServerLevel from = (ServerLevel) traveller.level();
+        MinecraftServer server = from.getServer();
+        long fare = plan.fare();
         Optional<CharterRefusal> refused = Charters.spend(server, viewer, fare);
         if (refused.isPresent()) {
             return Optional.of(refused.get().message());
         }
         Vec3 departure = traveller.position();
-        if (Teleports.arrive(traveller, to, spot.get()).isEmpty()) {
+        Entity arrived = Teleports.arrive(traveller, to, spot).orElse(null);
+        if (arrived == null) {
             Charters.deposit(server, viewer, fare);
             return line("blocked");
         }
         Teleports.sound(from, departure);
-        Teleports.sound(to, spot.get());
-        for (Entity rider : traveller.getSelfAndPassengers().toList()) {
+        Teleports.sound(to, spot);
+        for (Entity rider : arrived.getSelfAndPassengers().toList()) {
             if (rider instanceof ServerPlayer person) {
                 person.sendOverlayMessage(
                         Component.translatable("message.deepcharter.pad.arrived", Money.format(fare)));

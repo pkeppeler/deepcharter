@@ -9,7 +9,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -71,7 +71,7 @@ final class PadLanding {
         return level.getEntities(
                         traveller,
                         box,
-                        other -> (other instanceof PodEntity || other instanceof Player)
+                        other -> (other instanceof PodEntity || other instanceof LivingEntity)
                                 && !traveller.hasIndirectPassenger(other))
                 .isEmpty();
     }

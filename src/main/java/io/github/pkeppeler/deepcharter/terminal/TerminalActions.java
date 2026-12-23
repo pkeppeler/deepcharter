@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -12,7 +13,19 @@ import net.minecraft.resources.Identifier;
 public final class TerminalActions {
     private static final Map<TerminalType, Map<Identifier, TerminalAction>> ACTIONS = new HashMap<>();
 
+    private static final Set<Identifier> CLOSING = new HashSet<>();
+
     private TerminalActions() {}
+
+    /** As {@link #register}, for an action whose screen closes itself on the press: no view is sent back. */
+    public static void registerClosing(TerminalType type, Identifier action, TerminalAction handler) {
+        register(type, action, handler);
+        CLOSING.add(action);
+    }
+
+    static boolean closesScreen(TerminalType type, Identifier action) {
+        return CLOSING.contains(action) && find(type, action).isPresent();
+    }
 
     /** Adds {@code action} to {@code type}. An id may be registered once per type. */
     public static void register(TerminalType type, Identifier action, TerminalAction handler) {

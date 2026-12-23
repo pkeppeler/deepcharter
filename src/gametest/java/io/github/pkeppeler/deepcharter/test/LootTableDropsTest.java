@@ -573,8 +573,7 @@ public class LootTableDropsTest {
                     "deepcharter:shaped_charge",
                     "deepcharter:hull_nanobots",
                     "deepcharter:thrown_decoy",
-                    "deepcharter:bolt",
-                    "deepcharter:hoist_house_fuse"),
+                    "deepcharter:bolt"),
             4,
             crateItems(
                     "deepcharter:scrap_iron",

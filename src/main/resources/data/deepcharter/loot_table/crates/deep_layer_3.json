@@ -382,28 +382,6 @@
           ]
         }
       ]
-    },
-    {
-      "rolls": 1,
-      "condition": {
-        "type": "minecraft:all_of",
-        "terms": [
-          {
-            "type": "deepcharter:building_shut",
-            "building": "hoist_house"
-          },
-          {
-            "type": "minecraft:random_chance",
-            "chance": 0.25
-          }
-        ]
-      },
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "deepcharter:hoist_house_fuse"
-        }
-      ]
     }
   ]
 }

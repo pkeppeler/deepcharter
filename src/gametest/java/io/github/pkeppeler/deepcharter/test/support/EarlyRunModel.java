@@ -383,6 +383,18 @@ public final class EarlyRunModel {
     }
 
     /**
+     * The seconds {@code run} takes, from {@link #layerThreeRun} with the same arguments (#2208): the braked drive down
+     * layer 2's shaft, the bore of each slab, and the climb back up both.
+     */
+    public static double layerThreeRunSeconds(Chassis chassis, Zone zone, PodStats stats, Run run) {
+        double drive = layerTwoBlocks() / (DRIVE_DOWN_SINK * TICKS_PER_SECOND);
+        double depth = layerOneBlocks() + layerTwoBlocks() + run.slabs() / 2.0;
+        double bore = slabSeconds(chassis, zone, stats, depth) * run.slabs();
+        double climb = (layerTwoBlocks() + run.slabs()) / (climbSpeed(stats, 0f) * TICKS_PER_SECOND);
+        return drive + bore + climb;
+    }
+
+    /**
      * The spoil a run brings home in a hopper pod (#470): one for each block of waste rock bored, and no more than the bay holds. (A) Every
      * block that is not ore is waste rock (stone and dirt, the tag {@code waste_rock}), and {@link #YIELD} of the bored blocks count, as it does for ore.
      */

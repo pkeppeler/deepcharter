@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -10,17 +9,20 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadCountdown;
 import io.github.pkeppeler.deepcharter.pad.PadData;
 import io.github.pkeppeler.deepcharter.pad.PadFare;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pad.PadTravel;
+import io.github.pkeppeler.deepcharter.pad.PadTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -44,13 +46,10 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,10 +63,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -79,8 +74,8 @@ public class PadTest {
     private static final int Z = 7600;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 200;
     private static final BlockPos PUMP = new BlockPos(-2, 1, -4);
-    /** Where the plate goes, from the hall's floor middle: south of the pit, clear of the pump. */
-    private static final BlockPos PLATE = new BlockPos(0, 1, 3);
+    /** Where the plate goes, from the hall's floor middle: west of the pit, within reach of the pump. */
+    private static final BlockPos PLATE = new BlockPos(-3, 1, 0);
 
     private record Stage(ServerLevel level, BlockPos floor, MockPlayer mock, CharterId charter) {
         ServerPlayer player() {
@@ -262,6 +257,17 @@ public class PadTest {
         return pump;
     }
 
+    /** Runs the count of {@code player} to its end, within the tick whose swapped world data the trip reads. */
+    private static void count(Stage stage, ServerPlayer player) {
+        for (int tick = 0; tick < PadTuning.DEFAULT.countTicks(); tick++) {
+            PadCountdown.step(stage.server(), player.getUUID());
+        }
+    }
+
+    private static Vec3 onPlate(Stage stage) {
+        return Vec3.atBottomCenterOf(stage.floor().offset(PLATE));
+    }
+
     private static BlockPos apron(GameTestHelper helper, MinecraftServer server) {
         return Colony.anchor(server, ColonyAnchor.FUEL_PUMP)
                 .orElseThrow(() -> failure(helper, "the test world should have its colony"));
@@ -272,17 +278,17 @@ public class PadTest {
         Stage stage = stage(helper, 12000);
         whenReady(helper, stage, () -> {
             setPlate(helper, stage);
-            PodEntity pod = seat(
-                    helper,
-                    stage,
-                    stage.level(),
-                    Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)));
+            PodEntity pod = seat(helper, stage, stage.level(), onPlate(stage));
             long before = stage.account();
             long fare = PadFare.of(Depth.of(stage.level(), stage.floor().getY() + 1), PadFare.pod(1, 1));
             Optional<Component> said = home(stage);
             if (said.isPresent()) {
                 throw failure(helper, "the trip home should go, it said %s", key(said));
             }
+            if (stage.account() != before || !stage.player().level().equals(stage.level())) {
+                throw failure(helper, "nothing is billed or moved until the count ends");
+            }
+            count(stage, stage.player());
             PodEntity arrived = stage.player().getVehicle() instanceof PodEntity moved ? moved : null;
             BlockPos pump = apron(helper, stage.server());
             if (arrived == null
@@ -314,11 +320,7 @@ public class PadTest {
                 stage,
                 () -> {
                     setPlate(helper, stage);
-                    seat(
-                            helper,
-                            stage,
-                            stage.level(),
-                            Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)));
+                    seat(helper, stage, stage.level(), onPlate(stage));
                     views[0] =
                             stage.mock().payloadsOf(TerminalViewPayload.class).size();
                     var refused = Terminals.act(stage.player(), stage.pump(), PadTerminals.SEND, new CompoundTag());
@@ -326,6 +328,7 @@ public class PadTest {
                         throw failure(
                                 helper, "the pump's PADS press should send the pod home, it said %s", refused.get());
                     }
+                    count(stage, stage.player());
                 },
                 () -> {
                     int after =
@@ -351,6 +354,7 @@ public class PadTest {
             if (said.isPresent()) {
                 throw failure(helper, "the trip out should go, it said %s", key(said));
             }
+            count(stage, stage.player());
             BlockPos plate = stage.floor().offset(PLATE);
             if (!(stage.player().getVehicle() instanceof PodEntity pod)
                     || !pod.level().equals(stage.level())
@@ -371,11 +375,7 @@ public class PadTest {
         Stage stage = stage(helper, 12200);
         whenReady(helper, stage, () -> {
             setPlate(helper, stage);
-            PodEntity pod = seat(
-                    helper,
-                    stage,
-                    stage.level(),
-                    Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)));
+            PodEntity pod = seat(helper, stage, stage.level(), onPlate(stage));
             Vec3 at = pod.position();
             long before = stage.account();
 
@@ -412,11 +412,10 @@ public class PadTest {
     public void aBrokenPlateADarkHoistHouseAndAnEmptyAccountRefuse(GameTestHelper helper) {
         Stage stage = stage(helper, 12300);
         whenReady(helper, stage, () -> {
-            stage.mock()
-                    .teleportTo(
-                            stage.level(), Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)), 0f, 0f);
+            stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
             expectRefusal(helper, home(stage), "no_plate", "no plate set down");
             setPlate(helper, stage);
+            stage.mock().teleportTo(stage.level(), onPlate(stage), 0f, 0f);
             WorldData.with(
                     stage.server(),
                     BuildingPower.TYPE,
@@ -424,7 +423,7 @@ public class PadTest {
                     () -> expectRefusal(helper, home(stage), "dark", "a dark Hoist House"));
             long account = stage.account();
             Charters.spend(stage.server(), stage.charter(), account);
-            expectRefusal(helper, home(stage), "cannot_pay", "an empty account");
+            expectRefusal(helper, home(stage), "cannot_pay_fare", "an empty account");
             Charters.deposit(stage.server(), stage.charter(), account);
             stage.level().removeBlock(stage.floor().offset(PLATE), false);
             expectRefusal(helper, home(stage), "no_plate", "a plate broken away");
@@ -438,38 +437,65 @@ public class PadTest {
     }
 
     @GameTest
-    public void theFuseStopsTurningUpOnceTheHoistHouseIsAwake(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        LootTable table = server.reloadableRegistries()
-                .getLootTable(ResourceKey.create(
-                        Registries.LOOT_TABLE,
-                        Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "crates/deep_layer_3")));
-        BuildingPower awake = new BuildingPower();
-        awake.wake(Building.HOIST_HOUSE, 0);
-        WorldData.with(server, BuildingPower.TYPE, new BuildingPower(), () -> {
-            if (fuses(helper, table) == 0) {
-                throw failure(helper, "a shut Hoist House's fuse should turn up in layer 3 crates");
-            }
-        });
-        WorldData.with(server, BuildingPower.TYPE, awake, () -> {
-            if (fuses(helper, table) != 0) {
-                throw failure(helper, "no fuse should turn up once the Hoist House is awake");
-            }
-        });
+    public void theHoistHousesFuseIsInADeepCrateOfTheHollows(GameTestHelper helper) {
+        if (!FuseFinds.where(Building.HOIST_HOUSE).equals(Optional.of(new FuseFinds.Where.Crate(3)))) {
+            throw failure(helper, "the Hoist House's fuse should be in a layer 3 crate, as its door says");
+        }
         helper.succeed();
     }
 
-    private static int fuses(GameTestHelper helper, LootTable table) {
-        LootParams params = new LootParams.Builder(helper.getLevel())
-                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
-                .create(LootContextParamSets.CHEST);
-        int found = 0;
-        for (long seed = 1; seed <= 200; seed++) {
-            found += (int) table.getRandomItems(params, seed).stream()
-                    .filter(stack -> stack.is(Building.HOIST_HOUSE.fuse()))
-                    .count();
+    @GameTest(maxTicks = MAX_TICKS)
+    public void movingDamageAndABrokenPlateCallTheCountOffAndBillNothing(GameTestHelper helper) {
+        Stage stage = stage(helper, 12800);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            PodEntity pod = seat(helper, stage, stage.level(), onPlate(stage));
+            long before = stage.account();
+            Vec3 at = pod.position();
+
+            expectCountOff(helper, stage, "moved off", () -> pod.setPos(at.add(1, 0, 0)));
+            pod.setPos(at);
+            expectCountOff(helper, stage, "hull damage", () -> pod.damageHull(1f));
+            expectCountOff(helper, stage, "a rider hurt", () -> stage.player().setHealth(1f));
+            expectCountOff(
+                    helper,
+                    stage,
+                    "a broken plate",
+                    () -> stage.level().removeBlock(stage.floor().offset(PLATE), false));
+
+            if (stage.account() != before || !pod.level().equals(stage.level()) || pod.isRemoved()) {
+                throw failure(helper, "a count called off must bill and move nothing");
+            }
+            pod.discard();
+        });
+    }
+
+    private static void expectCountOff(GameTestHelper helper, Stage stage, String what, Runnable spoil) {
+        Optional<Component> said = home(stage);
+        if (said.isPresent() || !PadCountdown.isCounting(stage.player())) {
+            throw failure(helper, "%s: the press should start a count, it said %s", what, key(said));
         }
-        return found;
+        PadCountdown.step(stage.server(), stage.player().getUUID());
+        spoil.run();
+        PadCountdown.step(stage.server(), stage.player().getUUID());
+        if (PadCountdown.isCounting(stage.player())) {
+            throw failure(helper, "%s should call the count off", what);
+        }
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodOffThePlateIsToldToParkOnIt(GameTestHelper helper) {
+        Stage stage = stage(helper, 12900);
+        whenReady(helper, stage, () -> {
+            setPlate(helper, stage);
+            PodEntity pod = seat(
+                    helper,
+                    stage,
+                    stage.level(),
+                    Vec3.atBottomCenterOf(stage.floor().offset(1, 1, 2)));
+            expectRefusal(helper, home(stage), "park_on_plate", "a pod beside the plate");
+            pod.discard();
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -485,6 +511,7 @@ public class PadTest {
             BlockPos pump = townPump(helper, town);
             PodEntity pod = seat(helper, stage, town, Vec3.atBottomCenterOf(pump.offset(0, 0, 2)));
             Optional<Component> said = out(stage, pump);
+            count(stage, stage.player());
             if (said.isEmpty()) {
                 if (!(stage.player().getVehicle() instanceof PodEntity arrived)) {
                     throw failure(helper, "the pilot should still be in their pod");
@@ -519,7 +546,7 @@ public class PadTest {
                     .orElseThrow()
                     .id();
             Charters.deposit(server, guests, 10_000);
-            guest.teleportTo(stage.level(), Vec3.atBottomCenterOf(stage.floor().offset(0, 1, 1)), 0f, 0f);
+            guest.teleportTo(stage.level(), onPlate(stage), 0f, 0f);
             expectRefusal(
                     helper,
                     PadTravel.send(
@@ -541,6 +568,7 @@ public class PadTest {
             if (said.isPresent()) {
                 throw failure(helper, "a guest of a shared outpost should go, it said %s", key(said));
             }
+            count(stage, guest.player());
             if (stage.account() != owners
                     || Charters.findOrThrow(server, guests).orElseThrow().account() >= 10_000) {
                 throw failure(helper, "the guest pays their own fare");
@@ -554,10 +582,10 @@ public class PadTest {
         whenReady(helper, stage, () -> {
             setPlate(helper, stage);
             ItemStack second = new ItemStack(PadRegistry.PLATE_ITEM);
-            use(stage, second, stage.floor().offset(2, 0, 2));
+            use(stage, second, stage.floor().offset(0, 0, -2));
             if (second.isEmpty()
                     || stage.level()
-                            .getBlockState(stage.floor().offset(2, 1, 2))
+                            .getBlockState(stage.floor().offset(0, 1, -2))
                             .is(PadRegistry.PLATE)) {
                 throw failure(helper, "a hall takes one plate");
             }

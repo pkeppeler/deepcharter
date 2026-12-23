@@ -8,5 +8,6 @@ public final class PadInit {
         PadRegistry.register();
         PadPlates.init();
         PadTerminals.init();
+        PadCountdown.init();
     }
 }

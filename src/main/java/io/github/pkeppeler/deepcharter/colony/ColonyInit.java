@@ -11,7 +11,6 @@ public final class ColonyInit {
 
     public static void init() {
         ColonyRegistry.register();
-        BuildingShutCondition.register();
         WorldFormat.init();
         WorldFormatGate.init();
         ColonyBuilder.init();

@@ -4144,10 +4144,18 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** By layer 3 the trip from town to an outpost is about 72 s down and 119 s up at the Mole's own speed (`PadCommuteTest`), with the surface drive besides. A crew that has already dug the way learns nothing by driving it again.
 
-**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse. Ore and wrecks still come home the old way.
+**Ladder.** By hand: drive and climb. Then a pad plate in an outpost hall, once the Hoist House has its fuse, which is in the first deep crate of the Hollows. Ore and wrecks still come home the old way.
 
-**Trade-offs.** The plate costs $5,000, and each trip its fare: $40 on foot and $200 in a Mole from layer 1's floor, $90 and $450 from layer 3's. The hold, the strongbox, the spoil rack and every rider's pack must hold nothing mined, so an outpost sale (80% of the colony's price) is the only way to take the value home with you.
+**Trade-offs.** The plate costs $5,000, and each trip its fare: $40 on foot and $200 in a Mole from layer 1's floor, $90 and $450 from layer 3's. The hold, the strongbox, the spoil rack and every rider's pack must hold nothing mined, so an outpost sale (80% of the colony's price) is the only way to take the value home with you. A trip waits for a 3 second count, on the plate, which damage calls off: a pad is no way out of a fight.
 
-**Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat. The fuse's share of layer 3 crates (`loot_table/crates/deep_layer_3.json`, 0.25) and the replacement's price (`Building.HOIST_HOUSE`).
+**Modelled** (`PadEarningsTest`: a Prospector with tier 3 parts, a layer 3 run from the outpost on the layer 1 floor, the walk to the terminals and the surface drive left out, which flatters the drive).
+
+| Zone | Drive home, a minute | Pad both ways, a minute | Pad out, haul home |
+|---|---|---|---|
+| Garden | $782 | $482 | $712 |
+| Spore Fields | $822 | $524 | $756 |
+| Quiet | $1,432 | $1,142 | $1,414 |
+
+**Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat, the count and how still it asks for, and how near the pump a plate lies. The replacement fuse's price (`Building.HOIST_HOUSE`).
 
 **Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
