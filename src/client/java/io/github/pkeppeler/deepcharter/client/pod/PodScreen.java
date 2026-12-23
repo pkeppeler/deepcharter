@@ -263,10 +263,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             Component drop = minecraft.options.keyDrop.getTranslatedKeyMessage();
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
         }
-        // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && menu.isHopper(hovered)) {
             lines.add(hopperTip());
         }
+        // A shift-click fits a unit without the cursor ever reaching an empty slot, so the unit says it too (#2217).
         if (hovered != null && !isPart(hovered) && PartUnits.trackOf(stack).isPresent()) {
             lines.add(PodMenu.fittedForGood());
         }

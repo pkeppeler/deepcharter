@@ -220,9 +220,18 @@ public final class PodLining {
             return new State(set(hopper, index, stack), rack, used, working, dry, whole, part);
         }
 
-        /** This state with {@code stack} (a copy) in rack slot {@code index}. */
-        public State withRack(int index, ItemStack stack) {
+        private State withRack(int index, ItemStack stack) {
             return new State(hopper, set(rack, index, stack), used, working, dry, whole, part);
+        }
+
+        /** The slots of the slag rack, or else of the spoil hopper. */
+        List<ItemStack> store(boolean ofRack) {
+            return ofRack ? rack : hopper;
+        }
+
+        /** This state with {@code stack} (a copy) in slot {@code index} of {@link #store}. */
+        State withStore(boolean ofRack, int index, ItemStack stack) {
+            return ofRack ? withRack(index, stack) : withHopper(index, stack);
         }
 
         private static List<ItemStack> set(List<ItemStack> stacks, int index, ItemStack stack) {
@@ -431,6 +440,13 @@ public final class PodLining {
     /** True when the pod has a spoil hopper that counts: only then does the drill keep stone. */
     public static boolean hasHopper(PodEntity pod) {
         return PodComponents.effectiveTier(pod, ComponentTrack.SPOIL_HOPPER) > 0;
+    }
+
+    /** Whether the pod has a part that has a use for slag brick: a spoil hopper, a liner or a heat shield. */
+    public static boolean usesBrick(PodEntity pod) {
+        return hasHopper(pod)
+                || PodLiner.tier(pod) > 0
+                || PodComponents.effectiveTier(pod, ComponentTrack.HEAT_SHIELD) > 0;
     }
 
     /**

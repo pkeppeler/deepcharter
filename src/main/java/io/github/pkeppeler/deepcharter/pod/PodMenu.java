@@ -384,7 +384,7 @@ public final class PodMenu extends SlottedMenu {
      * client reads the pod's synced parts and the slots' synced stacks.
      */
     public boolean hopperShown() {
-        return pod.map(PodLining::hasHopper).orElse(false) || holdsAny(hopper);
+        return pod.map(PodLining::hasHopper).orElse(false) || !hopper.isEmpty();
     }
 
     /**
@@ -392,23 +392,10 @@ public final class PodMenu extends SlottedMenu {
      * the player carries slag brick to put in it. A stock pod early in the game shows no rack (#2206).
      */
     public boolean rackShown() {
-        boolean fitted = pod.map(own -> PodLining.hasHopper(own)
-                        || PodComponents.effectiveTier(own, ComponentTrack.LINER) > 0
-                        || PodComponents.effectiveTier(own, ComponentTrack.HEAT_SHIELD) > 0)
-                .orElse(false);
-        return fitted
-                || holdsAny(rack)
+        return pod.map(PodLining::usesBrick).orElse(false)
+                || !rack.isEmpty()
                 || getCarried().is(SlagBrick.item())
                 || pack.hasAnyMatching(stack -> stack.is(SlagBrick.item()));
-    }
-
-    private static boolean holdsAny(Container container) {
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            if (!container.getItem(i).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static int count(Container container) {
@@ -694,14 +681,11 @@ public final class PodMenu extends SlottedMenu {
     /** A store's limit is shared by its slots: a slot holds what the others leave of it. */
     @Override
     protected int maxStack(RuleSlot slot) {
-        if (slot.container != hopper && slot.container != rack) {
+        if (!isStore(slot)) {
             return super.maxStack(slot);
         }
-        int limit = slot.container == hopper
-                ? PodLiningTuning.DEFAULT.spoilCapacity()
-                : PodLiningTuning.DEFAULT.brickCapacity();
-        int others = count(slot.container)
-                - slot.container.getItem(slot.getContainerSlot()).getCount();
+        int limit = isHopper(slot) ? PodLiningTuning.DEFAULT.spoilCapacity() : PodLiningTuning.DEFAULT.brickCapacity();
+        int others = count(slot.container) - slot.getItem().getCount();
         return Math.max(0, limit - others);
     }
 
@@ -1119,7 +1103,12 @@ public final class PodMenu extends SlottedMenu {
 
         @Override
         public boolean isEmpty() {
-            return !holdsAny(this);
+            for (int i = 0; i < shown.length; i++) {
+                if (!getItem(i).isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         @Override
@@ -1128,7 +1117,7 @@ public final class PodMenu extends SlottedMenu {
             if (state.isEmpty()) {
                 return ItemStack.EMPTY;
             }
-            ItemStack there = (rack ? state.get().rack() : state.get().hopper()).get(index);
+            ItemStack there = state.get().store(rack).get(index);
             if (!ItemStack.matches(there, read[index])) {
                 read[index] = there.copy();
                 shown[index] = there.copy();
@@ -1157,7 +1146,7 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void setItem(int index, ItemStack stack) {
             state().ifPresent(state -> {
-                write(rack ? state.withRack(index, stack) : state.withHopper(index, stack));
+                write(state.withStore(rack, index, stack));
                 read[index] = stack.copy();
                 shown[index] = stack;
             });
@@ -1169,7 +1158,7 @@ public final class PodMenu extends SlottedMenu {
                 PodLining.State next = state;
                 for (int index = 0; index < shown.length; index++) {
                     if (!ItemStack.matches(shown[index], read[index])) {
-                        next = rack ? next.withRack(index, shown[index]) : next.withHopper(index, shown[index]);
+                        next = next.withStore(rack, index, shown[index]);
                         read[index] = shown[index].copy();
                     }
                 }

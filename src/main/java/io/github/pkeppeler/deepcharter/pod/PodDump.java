@@ -91,12 +91,10 @@ public final class PodDump {
      */
     static void dumpStoreSlot(PodEntity pod, boolean rack, int index, int count) {
         PodLining.State state = Versioned.orThrow(pod, PodLining.STATE);
-        ItemStack there = (rack ? state.rack() : state.hopper()).get(index).copy();
+        ItemStack there = state.store(rack).get(index).copy();
         ItemStack taken = there.split(count);
         if (!taken.isEmpty()) {
-            pod.setAttached(
-                    PodLining.STATE,
-                    Versioned.of(rack ? state.withRack(index, there) : state.withHopper(index, there)));
+            pod.setAttached(PodLining.STATE, Versioned.of(state.withStore(rack, index, there)));
             drop(pod, List.of(taken));
         }
     }

@@ -47,7 +47,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Server GameTests for #2274: the spoil hopper and the slag rack as slots of the pod screen. Mined rock and slag brick
@@ -71,14 +70,21 @@ public class PodStoresTest {
 
     private static Scene scene(GameTestHelper helper, boolean hopper) {
         MockPlayer mock = join(helper);
-        CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), mock.player());
-        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
-        TestCleanups.onFinish(helper, pod::discard);
-        PodComponents.register(pod, charter);
+        Scene scene = crewPod(helper, mock);
+        PodEntity pod = scene.pod();
         if (hopper) {
             ScannerPods.fit(helper.getLevel().getServer(), mock.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
         }
         mock.teleportTo((ServerLevel) pod.level(), pod.position().add(2, 0, 0), 0f, 0f);
+        return scene;
+    }
+
+    /** A pod of a charter that {@code mock} founds. */
+    private static Scene crewPod(GameTestHelper helper, MockPlayer mock) {
+        CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), mock.player());
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        TestCleanups.onFinish(helper, pod::discard);
+        PodComponents.register(pod, charter);
         return new Scene(mock.player(), pod, charter);
     }
 
@@ -118,6 +124,18 @@ public class PodStoresTest {
                 count += stack.getCount();
             }
         }
+        return count;
+    }
+
+    /** How many of {@code item} lie by the pod; every drop there is then discarded. */
+    private static int takeDropped(GameTestHelper helper, PodEntity pod, Item item) {
+        List<ItemEntity> drops = helper.getLevel()
+                .getEntitiesOfClass(ItemEntity.class, pod.getBoundingBox().inflate(3));
+        int count = drops.stream()
+                .filter(drop -> drop.getItem().is(item))
+                .mapToInt(drop -> drop.getItem().getCount())
+                .sum();
+        drops.forEach(ItemEntity::discard);
         return count;
     }
 
@@ -301,12 +319,7 @@ public class PodStoresTest {
         PodLining.modify(pod, state -> LiningStocks.state(7, 0, 0, false, false));
         PodMenu menu = open(helper, scene.player(), pod);
         menu.clicked(menu.hopperSlot(0).index, 1, ContainerInput.THROW, scene.player());
-        AABB around = pod.getBoundingBox().inflate(3);
-        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
-                .filter(item -> item.getItem().is(Items.STONE))
-                .mapToInt(item -> item.getItem().getCount())
-                .sum();
-        helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).forEach(ItemEntity::discard);
+        int dropped = takeDropped(helper, pod, Items.STONE);
         expect(
                 helper,
                 dropped == 7 && PodLining.of(pod).spoil() == 0,
@@ -434,12 +447,7 @@ public class PodStoresTest {
         PodLining.modify(pod, state -> LiningStocks.state(0, 9, 0, false, false));
         PodMenu menu = open(helper, scene.player(), pod);
         menu.clicked(menu.rackSlot(0).index, 0, ContainerInput.THROW, scene.player());
-        AABB around = pod.getBoundingBox().inflate(3);
-        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
-                .filter(item -> item.getItem().is(SlagBrick.item()))
-                .mapToInt(item -> item.getItem().getCount())
-                .sum();
-        helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).forEach(ItemEntity::discard);
+        int dropped = takeDropped(helper, pod, SlagBrick.item());
         expect(
                 helper,
                 dropped == 1 && PodLining.of(pod).bricks() == 8,
@@ -474,10 +482,7 @@ public class PodStoresTest {
     public void aSalvageWithAnUnreadableHoldStillSaysSoBesideTheStores(GameTestHelper helper) {
         MockPlayer mock = join(helper);
         ServerPlayer player = mock.player();
-        CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), player);
-        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
-        TestCleanups.onFinish(helper, pod::discard);
-        PodComponents.register(pod, charter);
+        PodEntity pod = crewPod(helper, mock).pod();
         PodLining.modify(pod, state -> LiningStocks.state(3, 0, 0, false, false));
         pod.damageHull(pod.maxHull());
         makeHoldUnreadable(helper, pod);

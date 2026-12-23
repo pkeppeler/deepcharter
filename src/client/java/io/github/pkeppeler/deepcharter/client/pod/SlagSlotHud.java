@@ -4,11 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -62,10 +59,7 @@ public final class SlagSlotHud {
             return Optional.empty();
         }
         int bricks = PodLining.of(pod).bricks();
-        if (bricks == 0
-                && !PodLining.hasHopper(pod)
-                && PodLiner.tier(pod) == 0
-                && PodComponents.effectiveTier(pod, ComponentTrack.HEAT_SHIELD) == 0) {
+        if (bricks == 0 && !PodLining.usesBrick(pod)) {
             return Optional.empty();
         }
         Optional<Component> key = pod.getControllingPassenger() == player && !LiningKeys.LINE.isUnbound()

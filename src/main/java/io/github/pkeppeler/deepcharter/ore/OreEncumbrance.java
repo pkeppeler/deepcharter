@@ -78,7 +78,7 @@ public final class OreEncumbrance {
             float mass = 0f;
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer player) {
-                    mass += massAboard(player);
+                    mass += packMass(player, true);
                 }
             }
             return mass;
@@ -93,18 +93,14 @@ public final class OreEncumbrance {
      * contents of containers.
      */
     public static float carriedMass(ServerPlayer player) {
-        float mass = 0f;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            mass += massOf(player.getInventory().getItem(slot));
-        }
-        return mass;
+        return packMass(player, false);
     }
 
-    /** What the player's pack weighs on a pod they ride in: {@link #podMassOf} of every slot. */
-    private static float massAboard(ServerPlayer player) {
+    /** The mass of every slot of the pack, on foot or {@code aboard} a pod. */
+    private static float packMass(ServerPlayer player, boolean aboard) {
         float mass = 0f;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            mass += podMassOf(player.getInventory().getItem(slot));
+            mass += weigh(player.getInventory().getItem(slot), aboard);
         }
         return mass;
     }
