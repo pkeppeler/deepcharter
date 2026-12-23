@@ -175,7 +175,9 @@ final class TownSilhouette {
         return left * left * (3 - 2 * left);
     }
 
-    /** An upright plane facing the camera, {@code distance} along {@code fx}, {@code fz}, in the drawing's own blocks. */
+    /**
+     * An upright plane facing the camera, {@code distance} along {@code fx}, {@code fz}, in the drawing's own blocks.
+     */
     private record Plane(
             VertexConsumer vertices,
             PoseStack.Pose pose,
