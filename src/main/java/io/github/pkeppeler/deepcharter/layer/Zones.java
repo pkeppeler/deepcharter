@@ -148,7 +148,7 @@ public final class Zones {
     }
 
     /** The biome of a zone; the layer must have zones defined. */
-    private static Identifier biome(int layer, int index) {
+    public static Identifier biome(int layer, int index) {
         count(layer);
         return Identifier.fromNamespaceAndPath(
                 DeepCharter.MOD_ID, NAMES.get(layer - 1).get(index));

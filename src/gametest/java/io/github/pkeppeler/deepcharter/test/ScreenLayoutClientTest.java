@@ -214,7 +214,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         features.put(TerminalTypes.REPAIR_STATION, new RepairView(true));
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
-            orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), 99));
+            orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), order.repeatable() ? 99 : 0));
         }
         features.put(
                 TerminalTypes.ORE_PROCESSOR,
