@@ -9,10 +9,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Closes a start-up race in fabric-client-gametest-api (#2323) that hung a client run before its first test.
  *
- * <p>{@code ThreadingImpl.runTestThread} starts the test thread and returns to the render thread at once, but the new thread joins the
- * phaser itself, when it first runs. If the render thread reaches {@code Minecraft.postRunTasks} first, it passes the phaser alone, sees a
- * test thread and waits for its semaphore; the test thread then joins and waits in {@code enterPhase} for the render thread. Neither moves.
- * Holding the render thread until the test thread has joined removes the window. Test code only: this mixin is in the gametest mod.
+ * <p>{@code ThreadingImpl.runTestThread} starts the test thread and returns to the render thread at once, but the new
+ * thread joins the phaser itself, when it first runs. If the render thread reaches {@code Minecraft.postRunTasks}
+ * first, it passes the phaser alone, sees a test thread and waits for its semaphore; the test thread then joins and
+ * waits in {@code enterPhase} for the render thread. Neither moves. Holding the render thread until the test thread has
+ * joined removes the window. Test code only: this mixin is in the gametest mod.
  */
 @Mixin(value = ThreadingImpl.class, remap = false)
 public abstract class ThreadingStartMixin {
