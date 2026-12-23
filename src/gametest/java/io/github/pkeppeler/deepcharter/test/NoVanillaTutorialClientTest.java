@@ -13,9 +13,9 @@ import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.world.level.GameType;
 
 /**
- * Client GameTest for #2255: a player whose saved options are a fresh install's joins a survival world and sees no hint of
- * vanilla's tutorial, not the movement hints of the first seconds nor the tree hint after five minutes, and the saved step
- * is still theirs for another world.
+ * Client GameTest for #2255: a player whose saved options are a fresh install's joins a survival world and sees no hint
+ * of vanilla's tutorial, not the movement hints of the first seconds nor the tree hint after five minutes, and the
+ * saved step is still theirs for another world.
  */
 public class NoVanillaTutorialClientTest implements FabricClientGameTest {
     /** Past the 100 ticks after which vanilla shows its movement hint. */

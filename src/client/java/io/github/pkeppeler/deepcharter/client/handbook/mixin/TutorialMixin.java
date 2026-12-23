@@ -12,9 +12,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keeps vanilla's beginner tutorial off in a Deep Charter world (#2255, ADR 0221): it sends a new player to find a tree, and
- * the surface has none. Target: the head of {@code Tutorial.tick()}, the only place that starts a step. With no step running
- * nothing moves the tutorial on, so the player's saved {@code tutorialStep} stays as it was for their other worlds.
+ * Keeps vanilla's beginner tutorial off in a Deep Charter world (#2255, ADR 0221): it sends a new player to find a
+ * tree, and the surface has none. Target: the head of {@code Tutorial.tick()}, the only place that starts a step. With
+ * no step running nothing moves the tutorial on, so the player's saved {@code tutorialStep} stays as it was for their
+ * other worlds.
  */
 @Mixin(Tutorial.class)
 public abstract class TutorialMixin {
