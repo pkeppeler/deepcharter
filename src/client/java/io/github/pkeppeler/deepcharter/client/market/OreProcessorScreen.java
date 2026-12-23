@@ -826,8 +826,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /**
-     * The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said, or does
-     * not fit above the bottom row.
+     * The line saying the Personnel Office has more orders, wrapped to where it goes; empty when it is not said, or
+     * does not fit above the bottom row.
      */
     private List<String> moreOrdersLines() {
         if (orders().filter(WorkOrdersView::officeShut).isEmpty()) {

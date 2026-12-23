@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.records;
 
+import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -81,6 +82,8 @@ public final class RecordsScreen extends CrtScreen implements TerminalViewScreen
     private List<String> footnote() {
         int room = contentWidth(MARGIN);
         List<String> lines = new ArrayList<>();
+        // As on every terminal, a reader in debt is told so (#2196).
+        AccountText.debtLine().ifPresent(debt -> lines.addAll(CrtText.wrap(font, debt.getString(), room)));
         if (anyLate()) {
             lines.addAll(CrtText.wrap(font, text("since"), room));
         }
