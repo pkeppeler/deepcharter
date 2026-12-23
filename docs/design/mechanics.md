@@ -4125,7 +4125,7 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 ## The Personnel Office wakes (#2207, A)
 
-**What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were.
+**What it is.** Waking the Personnel Office posts the repeatable work orders at the ore processor and opens the records board inside it ([ADR 0216](../adr/0216-the-drill-turns-up-the-personnel-fuse-and-the-board-counts-from-when-it-can.md)). The Founder's hands order is posted from the start. The Morale Initiative no longer waits for layer 3: the building is its gate. Its ore, quantity and pay are as they were. A town built without the office keeps the old rule (a powered town, a charter that has reached layer 3), has no records board and is never due or sold the fuse.
 
 **The fuse.** The first rock bored in the Upper Levels while the office is shut, by a pod's drill or by hand, turns it up, once in a world (`FuseFinds`, shared with the other buildings). A lost one is bought at the upgrade terminal.
 

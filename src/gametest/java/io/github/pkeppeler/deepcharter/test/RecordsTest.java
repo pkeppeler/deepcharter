@@ -7,16 +7,23 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.market.WorkOrder;
+import io.github.pkeppeler.deepcharter.market.WorkOrders;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.records.Records;
 import io.github.pkeppeler.deepcharter.records.RecordsData;
 import io.github.pkeppeler.deepcharter.records.RecordsTerminal;
 import io.github.pkeppeler.deepcharter.records.RecordsView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -27,8 +34,11 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -132,6 +142,75 @@ public class RecordsTest {
                 FuseFinds.where(Building.PERSONNEL_OFFICE).equals(Optional.of(new FuseFinds.Where.Dig(2, 0))),
                 "the Personnel fuse is dug up in layer 2's top zone");
         helper.succeed();
+    }
+
+    @GameTest
+    public void aTownBuiltWithoutTheOfficeKeepsItsOrdersAsTheyWereAndSendsNobodyThere(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ColonySite without = builtWithNoBuildings(helper, server);
+        WorkOrdersTest.withProcessorOnline(
+                server,
+                () -> WorldData.swap(server)
+                        .with(ColonySite.TYPE, without)
+                        .with(FuseFinds.TYPE, new FuseFinds())
+                        .run(() -> {
+                            MockPlayer mock = WorkOrdersTest.player(helper, "Settled", true);
+                            ServerPlayer player = mock.player();
+                            BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
+                            TerminalAction.Context context = WorkOrdersTest.context(server, player, processor);
+                            WorkOrdersTest.carry(player, OreType.SILVERIUM, 10);
+                            expect(
+                                    helper,
+                                    !offersMorale(server, player, processor),
+                                    "not offered above layer 3, as before");
+                            WorkOrdersTest.expectKey(
+                                    helper,
+                                    "deepcharter.market.refusal.order_depth",
+                                    WorkOrders.deliver(context, WorkOrder.MORALE_INITIATIVE),
+                                    "the refusal names the depth, not an office that is not there");
+                            Charters.recordDeepestPoint(
+                                    server,
+                                    WorkOrdersTest.charter(server, player).id(),
+                                    LayerChain.topDepth(server.registryAccess(), 3));
+                            expect(
+                                    helper,
+                                    offersMorale(server, player, processor),
+                                    "offered from layer 3 with power alone");
+                            ServerLevel layer = TestLayers.level(helper, 2);
+                            LayerChain.Band band = TestLayers.band(layer, 2);
+                            FuseFinds.dug(player, layer, band.minY() + band.height() - 1, FuseFinds::where);
+                            expect(
+                                    helper,
+                                    !FuseFinds.get(server).turnedUp(Building.PERSONNEL_OFFICE),
+                                    "its fuse is never due");
+                            expect(
+                                    helper,
+                                    !FuseSale.forSale(
+                                            helper.getLevel(),
+                                            WorkOrdersTest.charter(server, player),
+                                            Building.PERSONNEL_OFFICE),
+                                    "and never sold");
+                        }));
+        helper.succeed();
+    }
+
+    private static boolean offersMorale(MinecraftServer server, ServerPlayer player, BlockPos processor) {
+        return WorkOrders.view(server, player, Charters.charterOfOrThrow(server, player.getUUID()), processor)
+                .orders()
+                .stream()
+                .anyMatch(entry -> entry.order() == WorkOrder.MORALE_INITIATIVE);
+    }
+
+    /** The world's colony, saved as one built with none of the buildings. */
+    private static ColonySite builtWithNoBuildings(GameTestHelper helper, MinecraftServer server) {
+        CompoundTag tag = ((CompoundTag) ColonySite.CODEC
+                        .encodeStart(NbtOps.INSTANCE, ColonySite.get(server))
+                        .getOrThrow())
+                .copy();
+        tag.getCompound("colony").orElseThrow().put("buildings", new ListTag());
+        ColonySite loaded = ColonySite.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        expect(helper, loaded.placed().isPresent(), "the colony is built and loads");
+        return loaded;
     }
 
     private static RecordsView roundTrip(RecordsView view) {

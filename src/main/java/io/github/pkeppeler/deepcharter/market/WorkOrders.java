@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.FounderStatue;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -26,6 +27,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 /**
  * The work orders of the ore processor terminal (SPEC section 4, Economy). A charter hands in the ore an order asks for from what the
@@ -59,12 +61,22 @@ public final class WorkOrders {
         return deliver(context, order.get());
     }
 
+    /** In a town built without the Personnel Office, the layer a charter must have reached for a repeatable order. */
+    private static final int LAYER_WITHOUT_AN_OFFICE = 3;
+
     /**
-     * True when the processor offers {@code order}: a repeatable one is Personnel's, and waits for its office to be
-     * awake, for every charter alike. A one-shot order is offered from the start.
+     * True when the processor offers {@code order} to {@code charter}. A one-shot order is offered from the start. A
+     * repeatable one is Personnel's and waits for its office to be awake, for every charter alike. A town built without
+     * the office keeps the rule it had: a powered town offers it to a charter that has reached layer 3, as
+     * {@code level} lays the chain out.
      */
-    static boolean offered(MinecraftServer server, WorkOrder order) {
-        return !order.repeatable() || Buildings.isAwake(server, Building.PERSONNEL_OFFICE);
+    static boolean offered(Level level, MinecraftServer server, Charter charter, WorkOrder order) {
+        if (!order.repeatable()) {
+            return true;
+        }
+        return Buildings.isAwake(server, Building.PERSONNEL_OFFICE)
+                && (Buildings.stands(server, Building.PERSONNEL_OFFICE)
+                        || charter.deepestPoint() >= LayerChain.topDepth(level, LAYER_WITHOUT_AN_OFFICE));
     }
 
     /**
@@ -78,8 +90,12 @@ public final class WorkOrders {
         if (!data.isReadable()) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.work_orders_unreadable"));
         }
-        if (!offered(server, order)) {
-            return Optional.of(Component.translatable("deepcharter.market.refusal.order_locked"));
+        if (!offered(context.player().level(), server, charter, order)) {
+            // Where the town has no office, no line sends anyone to it.
+            return Optional.of(Component.translatable(
+                    Buildings.stands(server, Building.PERSONNEL_OFFICE)
+                            ? "deepcharter.market.refusal.order_locked"
+                            : "deepcharter.market.refusal.order_depth"));
         }
         int owed = order.quantity() - data.delivered(charter.id(), order);
         if (owed <= 0) {
@@ -191,7 +207,7 @@ public final class WorkOrders {
         return new WorkOrdersView(
                 true,
                 Arrays.stream(WorkOrder.values())
-                        .filter(order -> offered(server, order))
+                        .filter(order -> offered(player.level(), server, own, order))
                         .map(order -> new WorkOrdersView.Entry(
                                 order, data.delivered(own.id(), order), data.rounds(own.id(), order)))
                         .toList());
