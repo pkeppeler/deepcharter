@@ -43,6 +43,7 @@
   "message.deepcharter.charter.signed_on": "%s signed on with %s",
   "screen.deepcharter.contract.apply": "APPLY: %s",
   "screen.deepcharter.contract.approval.admits": "OFF SIGNS %s ON.",
+  "screen.deepcharter.contract.approval.admits_road": "APPROVAL OFF SIGNS %s ON.",
   "screen.deepcharter.contract.approval.toggle_off": "APPROVAL: OFF",
   "screen.deepcharter.contract.approval.toggle_on": "APPROVAL: ON",
   "screen.deepcharter.contract.approve": "APPROVE %s",

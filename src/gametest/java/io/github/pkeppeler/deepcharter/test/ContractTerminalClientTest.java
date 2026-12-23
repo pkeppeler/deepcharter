@@ -228,16 +228,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         false,
                         false,
                         Optional.empty()));
-                screen.init(SMALL_WIDTH, GUI_HEIGHT);
                 List<AbstractWidget> widgets = Screens.getWidgets(screen);
-                if (role == Role.DIRECTOR) {
-                    int top = screen.admitsY();
-                    for (AbstractWidget widget : widgets) {
-                        require(
-                                widget.getBottom() <= top || widget.getY() >= top + client.font.lineHeight,
-                                "'" + widget.getMessage().getString() + "' stands on the admits line");
-                    }
-                }
                 require(
                         widgets.stream()
                                 .anyMatch(widget ->
@@ -268,6 +259,25 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                                         + b.getMessage().getString() + "' overlap on the " + role + " screen");
                     }
                 }
+                // The smallest screen the game draws: the way to town stands clear of what a Director is told there.
+                screen.init(SMALL_WIDTH, GUI_HEIGHT);
+                int told = screen.statusBottom();
+                AbstractWidget way = Screens.getWidgets(screen).stream()
+                        .filter(widget -> widget.getMessage().getString().equals(label))
+                        .findFirst()
+                        .orElseThrow();
+                require(way.getY() >= told, "the way to town stands on the lines under the status on " + role);
+                require(
+                        CrtText.width(client.font, label) <= way.getWidth(),
+                        "the way to town does not fit its button at the small size on " + role);
+                require(
+                        role != Role.DIRECTOR
+                                || screen.detailLine()
+                                        .map(Component::getString)
+                                        .filter("APPROVAL OFF SIGNS %d ON.".formatted(applicants.size())::equals)
+                                        .isPresent(),
+                        "a Director at the road head is told what turning approval off does, got "
+                                + screen.detailLine());
             });
         }
         context.runOnClient(client -> client.gui.setScreen(null));

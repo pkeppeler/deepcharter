@@ -251,12 +251,6 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         reportButton(reportX, y, contentRight(MARGIN) - reportX);
     }
 
-    /** Where the Director's "admits" line is drawn: under the way to town where that stands in its place. */
-    // test-seam: the client test checks the line stands clear of the buttons
-    public int admitsY() {
-        return rowsTop() + APPROVAL_Y + (offersRoad() ? ROW_HEIGHT + 2 : (ROW_HEIGHT - font.lineHeight) / 2 + 1);
-    }
-
     private void reportButton(int x, int y, int width) {
         addRenderableWidget(new CrtButton(
                 x,
@@ -334,8 +328,30 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         };
     }
 
+    /** Where the line under the status ends. */
+    // test-seam: the client test checks the way to town stands below it
+    public int statusBottom() {
+        return statusY() + 2 * font.lineHeight + 1;
+    }
+
+    /** Whether turning approval off would sign waiting applicants on, which a Director is told before the press. */
+    private static boolean admits(ContractState shown) {
+        return shown.role() == ContractState.Role.DIRECTOR && !shown.open() && shown.applicantCount() > 0;
+    }
+
+    /** The line under the status, if any. */
+    // test-seam: the client test reads what a Director at the road head is told
+    public Optional<Component> detailLine() {
+        return state.flatMap(this::detail);
+    }
+
     /** The second line under the status: who answers a pending application, or how many of a Director's are listed. */
     private Optional<Component> detail(ContractState shown) {
+        // At the road head the way to town stands where this would be drawn beside the approval button.
+        if (offersRoad() && admits(shown)) {
+            return Optional.of(
+                    Component.translatable("screen.deepcharter.contract.approval.admits_road", shown.applicantCount()));
+        }
         // A Director's count of applications not listed comes first: the road's line only fills an empty line.
         if (offersRoad() && shown.applicantCount() <= shown.applicants().size()) {
             return Optional.of(Component.translatable("screen.deepcharter.contract.road"));
@@ -431,15 +447,15 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         contentLeft(MARGIN),
                         rowsTop() + BELOW_FOUND + shown.revivable().size() * ROW_PITCH + 3,
                         tuning.phosphorColor()));
-        state.filter(shown ->
-                        shown.role() == ContractState.Role.DIRECTOR && !shown.open() && shown.applicantCount() > 0)
+        // With the way to town in its place, the line is the detail line under the status.
+        state.filter(shown -> admits(shown) && !offersRoad())
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,
                         font,
                         Component.translatable("screen.deepcharter.contract.approval.admits", shown.applicantCount())
                                 .getString(),
                         contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
-                        admitsY(),
+                        rowsTop() + APPROVAL_Y + (ROW_HEIGHT - font.lineHeight) / 2 + 1,
                         tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
