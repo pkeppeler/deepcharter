@@ -126,9 +126,8 @@ public class ThrownKitTest {
     }
 
     /**
-     * Throws a flare with {@code tuning} on the first tick on which the room's middle is dark, and says whether it did.
-     * The terrain a room is cut from holds lava, whose block light outlives the carve until the light engine, on its
-     * own thread, has cleared it (#2338), so this is called each tick until it throws.
+     * Throws a flare with {@code tuning} if the room's middle is dark, and says whether it did. A room is not dark as
+     * soon as it is carved (see {@link ThrowRoom}, #2338), so a test calls this each tick until it throws.
      */
     private static boolean threwIntoTheDark(
             GameTestHelper helper, ThrowRoom room, FarChunks.Deadline deadline, ThrownKitTuning tuning) {
