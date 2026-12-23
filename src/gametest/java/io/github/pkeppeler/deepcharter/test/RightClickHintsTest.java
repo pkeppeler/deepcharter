@@ -21,13 +21,17 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Server GameTests for the right-click hints of the block readout (#892). The gate walks every registered {@code deepcharter} block
  * whose class overrides {@code useWithoutItem} or {@code useItemOn} and fails when none of its states reads with a hint, so the next
- * such block cannot be missed. It does not cover a right-click wired through a block entity, a {@code UseBlockCallback} or an item's
+ * such block cannot be missed. A block that is vanilla's own class, such as the stalk door, needs no hint: it answers a right-click as every
+ * door of the game does. It does not cover a right-click wired through a block entity, a {@code UseBlockCallback} or an item's
  * {@code useOn}: a gate passing is not proof that every right-click has a hint.
  */
 public class RightClickHintsTest {
     private static final List<String> RIGHT_CLICK_METHODS = List.of("useWithoutItem", "useItemOn");
 
     private static boolean handlesRightClick(Class<?> type) {
+        if (type.getPackageName().startsWith("net.minecraft.")) {
+            return false;
+        }
         for (Class<?> c = type; c != Block.class && c != null; c = c.getSuperclass()) {
             for (Method method : c.getDeclaredMethods()) {
                 if (RIGHT_CLICK_METHODS.contains(method.getName())) {

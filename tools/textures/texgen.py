@@ -41,6 +41,7 @@ sys.path.insert(0, str(HERE.parent))
 
 import pngio  # noqa: E402
 import sheet  # noqa: E402
+from canvas import Canvas  # noqa: E402
 from overlays import Overlays  # noqa: E402
 from recipe import Book, Palette, RecipeError  # noqa: E402
 
@@ -71,6 +72,8 @@ RESTYLED = tuple(MOD_ASSETS / f"minecraft/{path}" for path in (
     *(f"items/{name}.json" for name in ("chest", "trapped_chest", *COPPER_CHESTS, *(f"waxed_{name}" for name in COPPER_CHESTS)))))
 # Where a variant pack keeps its textures, under its pack directory.
 PACK_TEXTURES = Path("assets/deepcharter/textures")
+# A placeable sign's texture and the edit screen's picture of it, cut from the same art so the two never drift.
+SIGNS = {"block/stalk_sign": "gui/signs/stalk"}
 # Directories of --out whose every PNG must come from a recipe.
 MANAGED = ("block", "item", "mob_effect")
 # The directories of an overlay pack's assets/ where every file must be one it makes: its blockstates and models, and vanilla's
@@ -137,6 +140,18 @@ def variant(name: str) -> Target:
                   tuple(assets / directory for directory in OVERLAY_OWNED))
 
 
+def edit_face(sign: Canvas) -> Canvas:
+    """The sign as its edit screen draws it, 24 x 26: the front of the board over the front of the post, as vanilla's is."""
+    face = Canvas.blank(24, 26)
+    for y in range(12):
+        for x in range(24):
+            face.put(x, y, sign.get(x, y + 2))
+    for y in range(14):
+        for x in range(2):
+            face.put(x + 11, y + 12, sign.get(x + 28, y))
+    return face
+
+
 def outputs(target: Target) -> dict[str, bytes | pngio.Rgba]:
     """Every file the target's recipes make, relative to its out: an Rgba image per PNG, the text of each .mcmeta."""
     book = target.book
@@ -144,6 +159,8 @@ def outputs(target: Target) -> dict[str, bytes | pngio.Rgba]:
     for key in target.keys:
         recipe = book.recipes[key]
         files[f"{key}.png"] = book.image(key).to_rgba()
+        if key in SIGNS:
+            files[f"{SIGNS[key]}.png"] = edit_face(book.image(key)).to_rgba()
         if recipe.animation:
             body = {"animation": {"frametime": recipe.animation.frametime}}
             files[f"{key}.png.mcmeta"] = (json.dumps(body, indent=2) + "\n").encode()

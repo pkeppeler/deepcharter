@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "deepcharter:block/stalk_planks",
+    "side": "deepcharter:block/stalk_planks",
+    "top": "deepcharter:block/stalk_planks"
+  }
+}
