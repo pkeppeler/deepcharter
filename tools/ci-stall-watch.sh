@@ -4,20 +4,12 @@
 # client JVM also hosts the dedicated TwoPlayerServer, so one dump covers both. Exits when
 # WATCHED_PID is gone, so it cannot outlive Gradle. Prints to stdout, never touches LOG.
 # Usage: tools/ci-stall-watch.sh LOG WATCHED_PID [SILENCE_SECONDS=60]
-#        tools/ci-stall-watch.sh --dump LOG   one dump now (tools/ci-client-run.sh, a hung start)
 # With no Knot JVM, dumps every JVM except Gradle's daemon/wrapper and jps itself.
 # Env: STALL_POLL (seconds between checks, default 2)
 set -euo pipefail
 
-dump_now=
-if [[ ${1:-} == --dump ]]; then
-  dump_now=1
-  shift
-  log=${1:?usage: ci-stall-watch.sh --dump LOG}
-else
-  log=${1:?usage: ci-stall-watch.sh LOG WATCHED_PID [SILENCE_SECONDS]}
-  watched_pid=${2:?usage: ci-stall-watch.sh LOG WATCHED_PID [SILENCE_SECONDS]}
-fi
+log=${1:?usage: ci-stall-watch.sh LOG WATCHED_PID [SILENCE_SECONDS]}
+watched_pid=${2:?usage: ci-stall-watch.sh LOG WATCHED_PID [SILENCE_SECONDS]}
 silence=${3:-60}
 poll=${STALL_POLL:-2}
 
@@ -40,7 +32,7 @@ other_pids() {
 
 dump_threads() {
   local pids pid
-  echo "::group::Thread dump: $1"
+  echo "::group::Thread dump: $log silent for ${silence}s"
   pids=$(game_pids || true)
   if [[ -z $pids ]]; then
     echo "No Knot JVM found; dumping the other JVMs:"
@@ -59,11 +51,6 @@ dump_threads() {
   echo "::endgroup::"
 }
 
-if [[ -n $dump_now ]]; then
-  dump_threads "$log, client hung before its first test"
-  exit 0
-fi
-
 last_size=$(log_size)
 quiet_since=$SECONDS
 dumped=0
@@ -75,7 +62,7 @@ while kill -0 "$watched_pid" 2>/dev/null; do
     quiet_since=$SECONDS
     dumped=0
   elif [[ $dumped -eq 0 && $((SECONDS - quiet_since)) -ge $silence ]]; then
-    dump_threads "$log silent for ${silence}s"
+    dump_threads
     dumped=1
   fi
 done

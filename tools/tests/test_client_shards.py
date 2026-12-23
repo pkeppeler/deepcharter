@@ -201,11 +201,9 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("max-parallel: 10", self.shard_job())
 
     def test_a_step_warns_at_80_percent_of_its_budget(self):
-        runner = (REPO / "tools/ci-client-run.sh").read_text()
-        self.assertIn('tools/ci-client-run.sh "$RUNNER_TEMP/client-gametest.log" "$max_seconds"', ACTION)
-        self.assertIn("warn_seconds=$((max_seconds * 8 / 10))", runner)
-        self.assertIn("if ((SECONDS >= warn_seconds)) && [[ -z $warned ]]; then", runner)
-        self.assertIn('echo "::warning::Client GameTests passed 80% of the', runner)
+        self.assertIn("warn_seconds=$((max_seconds * 8 / 10))", ACTION)
+        self.assertIn('if [ "$SECONDS" -ge "$warn_seconds" ] && [ -z "$warned" ]; then', ACTION)
+        self.assertIn("echo \"::warning::Client GameTests passed 80% of the", ACTION)
 
     def test_the_evidence_run_has_the_same_limit_and_no_shard(self):
         # record-evidence.yml runs one scenario with no client-shard; its jobs stop at 5 minutes like the rest.

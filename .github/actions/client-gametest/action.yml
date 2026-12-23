@@ -188,9 +188,8 @@ runs:
       run: |
         mkdir -p build/run/clientGameTest
         printf 'version:4896\npreferredGraphicsBackend:"opengl"\n' > build/run/clientGameTest/options.txt
-    # tools/ci-client-run.sh runs Gradle and watches it: a failed backend or a run past the deadline ends with a message, and a
-    # client hung before its first test is started once more (#2323). The final assertion there catches a Minecraft bump that
-    # resets options.txt.
+    # Minecraft logs "Failed to create backend" and then hangs, so watch the log and
+    # fail at once. The final assertion catches a Minecraft bump that resets options.txt.
     # -x deleteGameTestRunDir: Loom deletes the run dir first, which would delete options.txt.
     - name: Client GameTests
       shell: bash
@@ -212,6 +211,7 @@ runs:
         # The live heap by class at the start of each test class (HeapHistogram): the leak shows as the type that grows.
         DEEPCHARTER_CLIENT_HEAP_HISTOGRAM: ${{ github.workspace }}/build/client-heap
       run: |
+        log="$RUNNER_TEMP/client-gametest.log"
         filter=()
         if [ -n "$CLIENT_TESTS" ]; then
           filter=("-PclientTests=$CLIENT_TESTS")
@@ -219,6 +219,26 @@ runs:
         if [ -n "$CLIENT_SHARD" ]; then
           filter+=("-PclientShard=$CLIENT_SHARD")
         fi
+        # SKIP_COMPILE is word-split on purpose: `-x compileJava -x ...`.
+        # shellcheck disable=SC2086
+        ./gradlew runClientGameTest -x deleteGameTestRunDir $SKIP_COMPILE "${filter[@]}" > "$log" 2>&1 &
+        gradle_pid=$!
+        tail -n +1 -f "$log" --pid="$gradle_pid" &
+        tail_pid=$!
+        # Thread dump of the client JVM (it hosts TwoPlayerServer too) when the log is silent
+        # for 60 s. A dump during a long world load or a dedicated-server start is expected
+        # noise, not a failure. It exits when Gradle does; the trap is the backstop on every other exit.
+        tools/ci-stall-watch.sh "$log" "$gradle_pid" 60 &
+        watch_pid=$!
+        trap 'kill "$watch_pid" 2>/dev/null || true' EXIT
+        stop_gradle() {
+          echo "::error::$1"
+          kill "$gradle_pid" 2>/dev/null || true
+          ./gradlew --stop > /dev/null 2>&1 || true
+          wait "$tail_pid" 2>/dev/null || true
+          exit 1
+        }
+        deadline=$((SECONDS + 120))
         # The job stops at 5 minutes with no message, so the run ends first, with one. Its deadline counts from the
         # job's start (JOB_START, the first step's `date +%s`), not from this step's: the setup before the step
         # (checkout, download, Gradle cache, apt) took 27 to 68 s (p50 36 s) on #1730's runs (#1724) and is not ours to
@@ -230,10 +250,35 @@ runs:
         setup_seconds=$(( $(date +%s) - JOB_START ))
         max_seconds=$((job_deadline - setup_seconds))
         echo "Setup before this step took ${setup_seconds} s; the run has ${max_seconds} s of its ${job_deadline}-second job deadline left."
-        # SKIP_COMPILE is word-split on purpose: `-x compileJava -x ...`.
-        # shellcheck disable=SC2086
-        tools/ci-client-run.sh "$RUNNER_TEMP/client-gametest.log" "$max_seconds" \
-          ./gradlew runClientGameTest -x deleteGameTestRunDir $SKIP_COMPILE "${filter[@]}"
+        warn_seconds=$((max_seconds * 8 / 10))
+        warned=
+        while kill -0 "$gradle_pid" 2>/dev/null; do
+          if grep -q 'Failed to create backend' "$log"; then
+            stop_gradle "Minecraft could not create a graphics backend"
+          fi
+          if [ "$SECONDS" -ge "$warn_seconds" ] && [ -z "$warned" ]; then
+            warned=1
+            echo "::warning::Client GameTests passed 80% of the ${max_seconds} seconds the job deadline left them: rebalance gradle/client-test-weights.txt or add a shard (gradle/ci-budget.txt)"
+          fi
+          if [ "$SECONDS" -ge "$max_seconds" ]; then
+            stop_gradle "Client GameTests out of time: ${setup_seconds} s of setup before the step left ${max_seconds} s of the ${job_deadline}-second job deadline, and the tests ran past it (setup, shard weight or runner speed: gradle/ci-budget.txt)"
+          fi
+          if [ "$SECONDS" -ge "$deadline" ] \
+            && ! grep -q 'Created window using SDL video driver' "$log"; then
+            stop_gradle "No Minecraft window after 120 seconds"
+          fi
+          sleep 2
+        done
+        status=0
+        wait "$gradle_pid" || status=$?
+        wait "$tail_pid" || true
+        if [ "$status" -ne 0 ]; then
+          exit "$status"
+        fi
+        if ! grep -q 'Using graphics backend OpenGL' "$log"; then
+          echo "::error::The client did not use the OpenGL backend that options.txt asks for"
+          exit 1
+        fi
     # The heap the client JVM used, from its GC log (gradle/run-jvm.gradle.kts): the largest occupancy before any
     # collection is the peak; the live set is the largest occupancy after a Pause Full only, because a young pause
     # leaves garbage in the heap. The per-class histograms force full collections, so the log has them. Size -Xmx for
