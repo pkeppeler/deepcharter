@@ -43,8 +43,6 @@ T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204]
 
 **T06 · Event: a charter's first Mole issued · Personnel**
 > Your first Mole is at the HANGAR, first street from the gate.
->
-> — Joy, Personnel
 
 **T06 at the motor pool (`t06_road`) · Event: the first Mole issued on the Haul Road · Personnel**
 > Your first Mole is at the motor pool.
