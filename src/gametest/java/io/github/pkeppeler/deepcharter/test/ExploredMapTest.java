@@ -397,7 +397,8 @@ public class ExploredMapTest {
                     server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
                     remembers(helper, id, oreAt, Kind.ORE);
                     mock.leave();
-                    MockPlayers.join(helper, "Explorer", id);
+                    // Back as a spectator, who sees nothing into the map: what it says is what was saved.
+                    MockPlayers.join(helper, "Explorer", id).player().setGameMode(GameType.SPECTATOR);
                 })
                 .thenWaitUntil(() -> remembers(helper, id, oreAt, Kind.ORE))
                 .thenSucceed();
