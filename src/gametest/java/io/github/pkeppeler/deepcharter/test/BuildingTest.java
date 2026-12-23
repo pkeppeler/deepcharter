@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -60,6 +61,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -114,6 +116,83 @@ public class BuildingTest {
         helper.succeed();
     }
 
+    /** The server start meets the buildings, after the town's power has loaded. */
+    @GameTest
+    public void theServerStartMeetsEveryBuilding(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        String saved = BuildingPower.CODEC
+                .encodeStart(NbtOps.INSTANCE, BuildingPower.get(server))
+                .getOrThrow()
+                .toString();
+        for (Building building : Building.values()) {
+            expect(helper, saved.contains(building.id()), "%s was met at the start, got %s", building.id(), saved);
+        }
+        for (boolean litTown : List.of(true, false)) {
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, litTown ? TownPowers.on() : new TownPower())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .run(() -> {
+                        Buildings.meet(server);
+                        expect(
+                                helper,
+                                Buildings.isAwake(server, Building.PAY_OFFICE) == litTown,
+                                "a start in a %s town",
+                                litTown ? "lit" : "dark");
+                    });
+        }
+        helper.succeed();
+    }
+
+    /** A breaker or terminal whose cell a player built in stands on the nearest free cell, on its own side. */
+    @GameTest
+    public void aBuiltOverSiteTakesTheNearestFreeCell(GameTestHelper helper) {
+        BlockPos door = new BlockPos(0, 70, 0);
+        BlockPos wanted = new BlockPos(2, 70, -1);
+        BlockPos beside = TownLights.siteCell(
+                        wanted, door, Direction.NORTH, true, 4, pos -> false, pos -> !pos.equals(wanted))
+                .orElseThrow();
+        expect(
+                helper,
+                !beside.equals(wanted) && beside.distManhattan(wanted) == 1 && beside.getZ() < door.getZ(),
+                "next to it and still outside, got %s",
+                beside.toShortString());
+        expect(
+                helper,
+                TownLights.siteCell(wanted, door, Direction.NORTH, true, 4, pos -> false, pos -> false)
+                        .isEmpty(),
+                "none when nothing is free");
+        helper.succeed();
+    }
+
+    /** The door's three lines: a dark town, a player with the fuse, and one without. */
+    @GameTest
+    public void aShutDoorSaysWhatStandsInTheWay(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer caller = player(helper, helper.getLevel(), "Caller", helper.absolutePos(TERMINAL));
+        WorldData.with(
+                server,
+                TownPower.TYPE,
+                new TownPower(),
+                () -> expectLine(helper, caller.player(), "message.deepcharter.power.town_dark"));
+        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
+            expectLine(helper, caller.player(), Building.PAY_OFFICE.doorLineKey());
+            caller.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
+            expectLine(helper, caller.player(), Building.PAY_OFFICE.carriedLineKey());
+        });
+        helper.succeed();
+    }
+
+    private static void expectLine(GameTestHelper helper, ServerPlayer player, String key) {
+        Component line = Buildings.doorLine(player, Building.PAY_OFFICE);
+        expect(
+                helper,
+                line.getContents() instanceof TranslatableContents said
+                        && said.getKey().equals(key),
+                "the door should say %s, got %s",
+                key,
+                line);
+    }
+
     /** The Pay Office's breaker, door and lights, in the colony the server built. */
     @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void itsOwnFuseWakesThePayOfficeOnceForEveryCharter(GameTestHelper helper) {
@@ -132,6 +211,24 @@ public class BuildingTest {
             expect(helper, level.getBlockState(terminal).is(TerminalTypes.COMPANY_STORE.block()), "the Store inside");
             MockPlayer first = player(helper, level, "Clerk", breaker.north(1));
             MockPlayer second = player(helper, level, "Rival", breaker.north(1));
+            MockPlayer stray = player(helper, level, "Stray", breaker.north(1));
+            hold(stray.player(), Building.PAY_OFFICE.fuse());
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, new TownPower())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .run(() -> {
+                        use(level, stray.player(), breaker);
+                        expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "a dark town wakes nothing");
+                    });
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, TownPowers.on())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(CharterData.TYPE, new CharterData())
+                    .run(() -> {
+                        use(level, stray.player(), breaker);
+                        expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "no charter, no wake");
+                        expect(helper, count(stray.player(), Building.PAY_OFFICE.fuse()) == 1, "and keeps the fuse");
+                    });
             WorldData.swap(server)
                     .with(TownPower.TYPE, TownPowers.on())
                     .with(BuildingPower.TYPE, new BuildingPower())
@@ -144,14 +241,18 @@ public class BuildingTest {
                         hold(first.player(), TownFuse.ITEM);
                         use(level, first.player(), breaker);
                         expect(helper, !Buildings.isAwake(server, Building.PAY_OFFICE), "the gate fuse does not fit");
+                        // With the right fuse in the pack, a click with the wrong one in hand puts the right one in.
                         expect(helper, count(first.player(), TownFuse.ITEM) == 1, "and stays with the player");
 
-                        hold(first.player(), Building.PAY_OFFICE.fuse());
+                        first.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
                         hold(second.player(), Building.PAY_OFFICE.fuse());
                         use(level, first.player(), breaker);
                         expect(helper, Buildings.isAwake(server, Building.PAY_OFFICE), "its own fuse wakes it");
                         expect(helper, count(first.player(), Building.PAY_OFFICE.fuse()) == 0, "the fuse is used up");
-                        expect(helper, !shut(level, door), "the shutter is up");
+                        expect(helper, count(first.player(), TownFuse.ITEM) == 1, "the gate fuse stays in hand");
+                        expect(helper, shut(level, door), "the shutter rolls up over ticks, it does not vanish");
+                        TownLights.draw(server, TownPower.get(server), TownPowers.everyBuildingAwake());
+                        expect(helper, !shut(level, door), "and is up once it has rolled");
                         expect(
                                 helper,
                                 level.getBlockState(breaker).getValue(TextureProperties.ACTIVE),
@@ -202,7 +303,18 @@ public class BuildingTest {
             TownLights.draw(server, TownPowers.on(), woken);
             long awakeLit =
                     own.stream().filter(pos -> lit(level.getBlockState(pos))).count();
+            CompoundTag newer = new CompoundTag();
+            newer.putInt("version", BuildingPower.VERSION + 1);
+            BuildingPower unreadable =
+                    BuildingPower.CODEC.parse(NbtOps.INSTANCE, newer).getOrThrow();
             TownLights.draw(server, TownPower.get(server));
+            TownLights.draw(server, TownPowers.on(), unreadable);
+            long townLit = power.lights().stream()
+                    .filter(light -> light.building().isEmpty())
+                    .filter(light -> lit(level.getBlockState(colony.center().offset(light.at()))))
+                    .count();
+            TownLights.draw(server, TownPower.get(server));
+            expect(helper, townLit > 0, "unreadable buildings do not stop the town's lights");
             expect(helper, shutLit == 0, "a lit town leaves the shut Pay Office dark, %s lit", shutLit);
             expect(helper, awakeLit == own.size(), "its fuse lights all %s, %s lit", own.size(), awakeLit);
             helper.succeed();
@@ -228,6 +340,20 @@ public class BuildingTest {
                     expect(helper, account(server, charter) == 150, "for $100, got %s", account(server, charter));
                     act(buyer.player(), terminal, FuseSale.BUY, args);
                     expect(helper, account(server, charter) == 150, "it does not sell a fuse the buyer carries");
+
+                    // A full pack and an empty account are refused, and charge nothing.
+                    buyer.player().getInventory().clearContent();
+                    for (int slot = 0; slot < 36; slot++) {
+                        buyer.player().getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+                    }
+                    act(buyer.player(), terminal, FuseSale.BUY, args);
+                    expect(helper, account(server, charter) == 150, "no room, no charge");
+                    buyer.player().getInventory().clearContent();
+                    Charters.spend(server, charter, 60);
+                    act(buyer.player(), terminal, FuseSale.BUY, args);
+                    expect(helper, account(server, charter) == 90, "too little money, no charge");
+                    expect(helper, count(buyer.player(), Building.PAY_OFFICE.fuse()) == 0, "and no fuse");
+                    Charters.deposit(server, charter, 60);
 
                     // A fuse lost with a pack is bought again.
                     buyer.player().getInventory().clearContent();
@@ -456,7 +582,8 @@ public class BuildingTest {
                             TerminalTypes.FUEL_PUMP,
                             TerminalTypes.ORE_PROCESSOR,
                             TerminalTypes.UPGRADE_TERMINAL,
-                            TerminalTypes.REPAIR_STATION)) {
+                            TerminalTypes.REPAIR_STATION,
+                            HangarTerminal.TYPE)) {
                         expect(helper, Terminals.canServe(server, type), "%s serves", type.id());
                     }
                     expect(
