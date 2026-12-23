@@ -25,6 +25,9 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -42,6 +45,7 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -63,6 +67,10 @@ import net.minecraft.world.phys.Vec3;
 public record ObjectiveLine(Component text, Optional<BlockPos> target) {
     private static final String KEY = "deepcharter.objective.";
 
+    /** The lines that send a player drilling, which a tug cannot do. */
+    private static final Set<String> DRILL_LINES =
+            Set.of("fuel_is_life.drill_down", "first_breach.breach_workings", "drill.there", "dig_ground", "earn");
+
     /** This far under the colony's ground, in blocks, is below. */
     static final int BELOW = 8;
 
@@ -79,9 +87,6 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
     private static final int ON_THE_DIG_GROUND = 12;
 
     private static final float HALF_TANK = 0.5f;
-
-    /** How near the wreck, in blocks, is near enough to work a cable on it. */
-    private static final int AT_THE_WRECK = 12;
 
     /** The state {@code player} is in and the line it gives, or none. */
     public record Verdict(ObjectiveState state, Optional<ObjectiveLine> line) {}
@@ -180,6 +185,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             line("low_fuel", bound("key.jump")));
                 case DRIVING_HOLD_FULL ->
                     when(state, below() && driven.filter(Facts::holdFull).isPresent(), line("hold_full"));
+                case TUG_TO_MOLE ->
+                    inTug() && driven.isPresent() && slot.isPresent() && (moleBelow() || !moleHere())
+                            ? verdict(state, Optional.of(toTheMole()))
+                            : Optional.empty();
                 case DRIVING_NEVER_FLOWN ->
                     when(
                             state,
@@ -524,28 +533,59 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return tug.isPresent() ? hook(tug.get()) : at(key("wreck.tow"), ObjectivePlace.HANGAR);
         }
 
-        /** On foot with a tug out: hook it up where both it and the wreck are at hand, else get back into it. */
+        /**
+         * On foot with a tug out: hook it up where both it and the wreck are at hand, taking the cable from its hold
+         * first if need be; else get back into it.
+         */
         private ObjectiveLine hook(HangarData.Tug tug) {
             Optional<PodEntity> rig = Hangar.podOf(server, tug.pod());
             Optional<GlobalPos> wreck = molePosition();
-            boolean atHand = mole.filter(PodTowing::isTowed).isEmpty()
-                    && wreck.isPresent()
-                    && atTheWreck(wreck.get(), player.level(), player.blockPosition())
-                    && rig.filter(pod -> atTheWreck(wreck.get(), pod.level(), pod.blockPosition()))
+            // At hand: the tug can hook the wreck, and they are within a cable's reach of one of the two.
+            boolean atHand = mole.isPresent()
+                    && rig.filter(pod -> PodTowing.refusal(pod, mole.get()).isEmpty())
+                            .filter(pod -> player.level() == pod.level()
+                                    && (player.distanceTo(pod) <= PodTowing.reach()
+                                            || player.distanceTo(mole.get()) <= PodTowing.reach()))
                             .isPresent();
-            return atHand
+            Optional<GlobalPos> tugAt = rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition()));
+            if (!atHand) {
+                return at(key("wreck.board", use()), tugAt);
+            }
+            return hasCable()
                     ? at(key("wreck.hook_tug", use()), wreck)
-                    : at(
-                            key("wreck.board", use()),
-                            rig.map(pod -> GlobalPos.of(pod.level().dimension(), pod.blockPosition())));
+                    : at(key("wreck.take_from_hold", bound("key.sneak"), use()), tugAt);
+        }
+
+        private boolean hasCable() {
+            return player.getInventory().contains(stack -> stack.is(PodRegistry.TOW_CABLE));
         }
 
         private Optional<HangarData.Tug> tugOut() {
             return hangar.flatMap(data -> data.tugOf(player.getUUID()));
         }
 
-        private static boolean atTheWreck(GlobalPos wreck, Level level, BlockPos pos) {
-            return wreck.dimension() == level.dimension() && wreck.pos().closerThan(pos, AT_THE_WRECK);
+        /** Their Mole from the tug's seat: get out where a cable would reach it, else fly to it. */
+        private ObjectiveLine toTheMole() {
+            return moleInReach() ? plain(key("wreck.get_out", bound("key.sneak"))) : away();
+        }
+
+        /** Whether their Mole is within a cable's reach of the pod they ride. */
+        private boolean moleInReach() {
+            return mole.filter(found -> found.level() == player.level()
+                            && riding.orElseThrow().distanceTo(found) <= PodTowing.reach())
+                    .isPresent();
+        }
+
+        private boolean inTug() {
+            return riding.filter(pod -> pod.chassis().isTug()).isPresent();
+        }
+
+        private boolean moleBelow() {
+            return molePosition()
+                    .filter(where -> Optional.ofNullable(server.getLevel(where.dimension()))
+                            .filter(level -> below(level, where.pos().getY()))
+                            .isPresent())
+                    .isPresent();
         }
 
         /** In the tug's seat, which cannot work the cable: fly to the wreck, then get out and hook it. */
@@ -553,11 +593,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (mole.filter(PodTowing::isTowed).isPresent()) {
                 return at(key("wreck.towing"), ObjectivePlace.HANGAR);
             }
-            Optional<GlobalPos> wreck = molePosition();
-            return wreck.filter(where -> atTheWreck(where, player.level(), player.blockPosition()))
-                            .isPresent()
-                    ? plain(key("wreck.take_cable"))
-                    : at(key("wreck.fly"), wreck);
+            if (!moleInReach()) {
+                return at(key("wreck.fly"), molePosition());
+            }
+            return plain(
+                    hasCable()
+                            ? key("wreck.get_out", bound("key.sneak"))
+                            : key("wreck.take_cable", bound("key.inventory")));
         }
 
         private Optional<ObjectiveLine> openStep() {
@@ -574,11 +616,19 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 }
                 for (HandbookChapter.Entry entry : chapters.get(index)) {
                     if (!done.contains(entry.id()) && applies(entry.id())) {
-                        return Optional.of(step(entry));
+                        ObjectiveLine line = step(entry);
+                        if (!(inTug() && drills(line))) {
+                            return Optional.of(line);
+                        }
                     }
                 }
             }
             return Optional.empty();
+        }
+
+        private static boolean drills(ObjectiveLine line) {
+            return line.text().getContents() instanceof TranslatableContents words
+                    && DRILL_LINES.contains(words.getKey().substring(KEY.length()));
         }
 
         /** Whether there is anything to do for this open step now. */
@@ -596,6 +646,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             }
             if (step.equals(HandbookTriggers.REPAIR_HULL)) {
                 return pod.filter(found -> found.hull() < found.maxHull()).isPresent();
+            }
+            // Only spoil a hopper has put aboard can be fused.
+            if (step.equals(HandbookTriggers.FUSE_BRICK)) {
+                return pod.flatMap(PodLining::readable)
+                        .filter(lining -> lining.spoil() >= PodLiningTuning.DEFAULT.spoilPerBrick())
+                        .isPresent();
             }
             if (step.equals(HandbookTriggers.LINE_SLAB)) {
                 return pod.filter(found -> ScanSlice.hasLava(new LoadedBlocks(found.level()), found))

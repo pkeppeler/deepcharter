@@ -11,9 +11,9 @@ public enum ObjectiveState {
     NO_CHARTER,
     /** A rider who does not drive: no line. */
     PASSENGER,
+    DRIVING_DRY,
     /** Driving a tug with a wrecked Mole to bring home. */
     TUG,
-    DRIVING_DRY,
     /*
      * The road's steps (#2201, ADR 0213): a player whose first Mole is at the motor pool, or will be, until it stands
      * in the lit town.
@@ -36,6 +36,8 @@ public enum ObjectiveState {
     DRIVING_LOW,
     /** Below, with a full hold. */
     DRIVING_HOLD_FULL,
+    /** Driving a tug while their Mole, no wreck, is below or away. */
+    TUG_TO_MOLE,
     DRIVING_NEVER_FLOWN,
     DRIVING_NEVER_DRILLED,
     /** In town with a damaged hull: sell what is aboard, then repair, before anything else is bought. */
