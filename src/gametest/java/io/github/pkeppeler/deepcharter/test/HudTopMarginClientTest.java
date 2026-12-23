@@ -188,7 +188,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
 
             List<String> problems = new ArrayList<>();
             on.rects().forEach((what, rect) -> {
-                if (rect.y() < margin) {
+                if (rect.y() < margin && !what.equals("top margin")) {
                     problems.add(what + " starts in the margin of " + margin + ": " + rect);
                 }
                 HudKeepClear.Rect before = off.rects().get(what);

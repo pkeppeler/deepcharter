@@ -77,7 +77,7 @@ public final class ScannerHud {
         int cell = cellSize(guiWidth, guiHeight, area);
         int left = cellLeft(guiWidth, guiHeight, area, -area.halfWidth()) - FRAME;
         int right = cellLeft(guiWidth, guiHeight, area, area.halfWidth()) + cell + FRAME;
-        int top = top();
+        int top = ScannerLook.current().margin();
         int bottom = cellTop(guiWidth, guiHeight, area, -area.down()) + cell + FRAME;
         return new HudKeepClear.Rect("scanner panel", left, top, right - left, bottom - top);
     }
@@ -89,8 +89,14 @@ public final class ScannerHud {
     public static Optional<HudKeepClear.Rect> plainBox(Minecraft client, int guiWidth, int guiHeight) {
         ScanSlice scanned = slice;
         return scanned != null && CockpitHud.seated(client, guiWidth, guiHeight).isEmpty()
-                ? Optional.of(frame(guiWidth, guiHeight, scanned.area()))
+                ? Optional.of(lowered(frame(guiWidth, guiHeight - HudTop.margin(client), scanned.area()), client))
                 : Optional.empty();
+    }
+
+    /** {@code frame} under the HUD's top margin (#2251): the panel is laid out on what is left of the GUI and drawn that far down. */
+    private static HudKeepClear.Rect lowered(HudKeepClear.Rect frame, Minecraft client) {
+        return new HudKeepClear.Rect(
+                frame.what(), frame.x(), frame.y() + HudTop.margin(client), frame.width(), frame.height());
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -111,7 +117,7 @@ public final class ScannerHud {
                 / 2;
         int clearOfAltimeter = guiWidth / 2 + altimeterHalfWidth + ALTIMETER_GAP;
         int fitWidth = (guiWidth - look.margin() - 2 * FRAME - clearOfAltimeter) / area.columns();
-        int fitHeight = (guiHeight - top() - look.margin() - 2 * FRAME - TITLE_HEIGHT) / area.rows();
+        int fitHeight = (guiHeight - 2 * (look.margin() + FRAME) - TITLE_HEIGHT) / area.rows();
         return Math.max(1, Math.min(look.cellPixels(), Math.min(fitWidth, fitHeight)));
     }
 
@@ -125,14 +131,12 @@ public final class ScannerHud {
                 + (ahead + area.halfWidth()) * cell;
     }
 
-    /** The plain panel's top edge: its margin, under the HUD's top margin. */
-    private static int top() {
-        return HudTop.margin(Minecraft.getInstance()) + ScannerLook.current().margin();
-    }
-
     /** Top edge in GUI pixels of the cell {@code up} blocks above the pod's feet. */
     public static int cellTop(int guiWidth, int guiHeight, ScanArea area, int up) {
-        return top() + TITLE_HEIGHT + FRAME + (area.up() - up) * cellSize(guiWidth, guiHeight, area);
+        return ScannerLook.current().margin()
+                + TITLE_HEIGHT
+                + FRAME
+                + (area.up() - up) * cellSize(guiWidth, guiHeight, area);
     }
 
     private static void tick(Minecraft client) {
@@ -163,7 +167,7 @@ public final class ScannerHud {
             return;
         }
         int guiWidth = client.getWindow().getGuiScaledWidth();
-        int guiHeight = client.getWindow().getGuiScaledHeight();
+        int guiHeight = client.getWindow().getGuiScaledHeight() - HudTop.margin(client);
         ScannerLook look = ScannerLook.current();
         ScanArea area = scanned.area();
         int cell = cellSize(guiWidth, guiHeight, area);
@@ -171,8 +175,11 @@ public final class ScannerHud {
         HudKeepClear.Rect frame = frame(guiWidth, guiHeight, area);
         int top = cellTop(guiWidth, guiHeight, area, area.up());
 
+        // Laid out as on a GUI that much shorter, then drawn under the HUD's top margin.
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, HudTop.margin(client));
         graphics.fill(frame.x(), frame.y(), frame.right(), frame.bottom(), look.frameColor());
-        graphics.text(client.font, title(scanned), left, top() + 1, look.titleColor());
+        graphics.text(client.font, title(scanned), left, look.margin() + 1, look.titleColor());
         drawCells(graphics, client, scanned, ScannerMap.HUD, cell, left, top, left, top, top + area.rows() * cell);
         drawMarks(
                 graphics,
@@ -182,6 +189,7 @@ public final class ScannerHud {
                 left,
                 top,
                 new HudKeepClear.Rect("scanner cells", left, top, area.columns() * cell, area.rows() * cell));
+        graphics.pose().popMatrix();
     }
 
     /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */

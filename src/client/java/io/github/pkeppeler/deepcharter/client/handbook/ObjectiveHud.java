@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.client.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
-import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.KeyWords;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
@@ -49,6 +48,7 @@ public final class ObjectiveHud {
 
     static void init() {
         HudElementRegistry.addLast(ID, ObjectiveHud::extract);
+        // hud-top-ok: it places itself clear of the rest, HudTop's margin strip included
         HudKeepClear.register(SOURCE);
         // The transmission panel and the sidebar do not ask where it is: it places itself by them.
         HudKeepClear.yields(SOURCE);
@@ -120,9 +120,8 @@ public final class ObjectiveHud {
         int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
         int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
-        int highest = HudTop.margin(client) + look.objectiveMargin();
-        List<Integer> tops = new ArrayList<>(List.of(highest));
-        avoid.forEach(rect -> tops.add(Math.max(highest, rect.bottom() + pad)));
+        List<Integer> tops = new ArrayList<>(List.of(look.objectiveMargin()));
+        avoid.forEach(rect -> tops.add(rect.bottom() + pad));
         return tops.stream()
                 .sorted()
                 .map(top -> new HudKeepClear.Rect("objective line", (guiWidth - width) / 2, top, width, height))

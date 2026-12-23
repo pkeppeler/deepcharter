@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
-import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import java.util.ArrayList;
@@ -178,10 +177,9 @@ public final class StepToast implements Toast {
     private static Optional<HudKeepClear.Rect> inColumn(
             int left, int guiHeight, int width, int height, List<HudKeepClear.Rect> avoid) {
         QuestMapTuning q = QuestMapTuning.current();
-        int highest = HudTop.margin(Minecraft.getInstance()) + q.toastMargin();
-        TreeSet<Integer> tops = new TreeSet<>(List.of(highest));
+        TreeSet<Integer> tops = new TreeSet<>(List.of(q.toastMargin()));
         for (HudKeepClear.Rect rect : avoid) {
-            tops.add(Math.max(highest, rect.bottom() + q.toastGap()));
+            tops.add(rect.bottom() + q.toastGap());
         }
         for (int top : tops) {
             if (top + height > guiHeight - q.toastMargin()) {

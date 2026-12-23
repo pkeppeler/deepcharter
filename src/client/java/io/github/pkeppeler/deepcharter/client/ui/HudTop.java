@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -39,8 +40,20 @@ public final class HudTop {
 
     private HudTop() {}
 
-    /** Moves vanilla's two centred top elements, the boss bars and the player list, down with ours. */
+    /** The margin as a rectangle, which a part that places itself (a step popup, the objective line) keeps clear of. */
+    private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        int margin = margin(client);
+        if (margin > 0) {
+            into.add(new HudKeepClear.Rect("top margin", 0, 0, guiWidth, margin));
+        }
+    }
+
+    /**
+     * Keeps the parts that place themselves out of the margin, and moves vanilla's two centred top elements, the boss
+     * bars and the player list, down with ours.
+     */
     public static void init() {
+        HudKeepClear.register(HudTop::keepClear);
         below(VanillaHudElements.BOSS_BAR);
         below(VanillaHudElements.PLAYER_LIST);
     }
