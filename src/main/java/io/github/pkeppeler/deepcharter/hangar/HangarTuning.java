@@ -47,8 +47,8 @@ import net.minecraft.resources.Identifier;
  * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
  *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
  *                         read the line, and to lift off or drive out to keep the tug (#1941)
- * @param spareBiofuel     biofuel in the fuel slot of a player's first issued Mole (#2230); one issued at the motor
- *                         pool gets none in the slot (#2201)
+ * @param spareBiofuel     biofuel in the fuel slot of a player's first Mole when the hangar issues it (#2230); a motor
+ *                         pool Mole has none there, see {@code roadSpareBiofuel}
  * @param motorPoolReach   a Mole due to a player this near the motor pool of the Haul Road is issued there, in blocks
  *                         on the level: inside the entity-ticking distance, so it stands there as they walk up
  * @param motorPoolFuel    the percent of the tank in a Mole issued at the motor pool: nearly dry, enough to move in a

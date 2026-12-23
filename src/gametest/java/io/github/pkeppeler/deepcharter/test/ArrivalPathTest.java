@@ -163,7 +163,7 @@ public class ArrivalPathTest {
             case 4 -> drill(helper, path);
             case 5 -> climbOut(helper, road, path);
             case 6 -> driveToTown(helper, road, path);
-            case 7 -> sellBuyFill(helper, level, path);
+            case 7 -> sellAndBuy(helper, level, path);
             default -> {}
         }
     }
@@ -262,7 +262,7 @@ public class ArrivalPathTest {
         // Over the lip of the old shaft: the pod takes the two by two at the pit's west corner.
         BlockPos shaft = road.shaft();
         pod.snapTo(shaft.getX() + 1.0, shaft.getY(), shaft.getZ() + 1.0, -90f, 0f);
-        path.seconds += bay(road, shaft) / mole();
+        path.seconds += fromFirstBay(road, shaft) / mole();
         path.step = 4;
     }
 
@@ -284,7 +284,6 @@ public class ArrivalPathTest {
                 worth(pod),
                 DRILL_TICKS / TICKS_PER_SECOND,
                 pod.position());
-        path.act(0);
     }
 
     private static void climbOut(GameTestHelper helper, HaulRoad road, Path path) {
@@ -320,7 +319,7 @@ public class ArrivalPathTest {
         path.step = 7;
     }
 
-    private static void sellBuyFill(GameTestHelper helper, ServerLevel level, Path path) {
+    private static void sellAndBuy(GameTestHelper helper, ServerLevel level, Path path) {
         ServerPlayer player = path.mock().player();
         PodEntity pod = path.pod();
         BlockPos processor = anchor(helper, ColonyAnchor.ORE_PROCESSOR);
@@ -385,7 +384,7 @@ public class ArrivalPathTest {
         return Math.sqrt(from.distSqr(to)) / WALK_BLOCKS_PER_SECOND;
     }
 
-    private static double bay(HaulRoad road, BlockPos shaft) {
+    private static double fromFirstBay(HaulRoad road, BlockPos shaft) {
         return Math.sqrt(road.stalls().getFirst().pos().distSqr(shaft));
     }
 

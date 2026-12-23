@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -9,13 +8,9 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
-import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The arrival (#2201), part two: a fuelled Mole leaves its bay, drills the vein, flies out and drives until the dark
@@ -52,14 +47,7 @@ public class ArrivalVeinScenario extends EvidenceScenario {
 
     private PodEntity boardedInTheBay(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, ArrivalShots shots, HaulRoad road) {
-        Vec3 before = Vec3.atBottomCenterOf(road.stalls().getFirst().pos().south(4));
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.SURVIVAL);
-            player.teleportTo(server.overworld(), before.x, before.y, before.z, Set.of(), 180f, 0f, true);
-            Charters.found(server, player.getUUID(), "Night Shift");
-        });
-        ClientWait.arrived(context, singleplayer.getServer());
+        shots.signOnByTheBays(road);
         context.waitTicks(100); // tick-wait: the chunks round the bays draw
         int id = shots.moleId();
         PodEntity mole = clientEntity(context, id, PodEntity.class);

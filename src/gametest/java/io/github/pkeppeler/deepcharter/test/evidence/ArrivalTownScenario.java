@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
@@ -11,19 +10,17 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
-import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The arrival (#2201), part three: at the gate, the town's contract terminal dark, the fuse into the breaker, the
- * lights, the Mole driven onto the pad and filled up, and the terminal lit. It starts from a signed-on player at the
+ * lights, the Mole driven onto the pad, the spare handed into the pack, and the terminal lit. It starts from a signed-on player at the
  * gate with their pool Mole and the fuse. The walks between the gate's places are cut, each a teleport.
  */
 public class ArrivalTownScenario extends EvidenceScenario {
@@ -78,14 +75,7 @@ public class ArrivalTownScenario extends EvidenceScenario {
     private int atTheGateWithAPoolMole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, ArrivalShots shots, BlockPos breaker) {
         HaulRoad road = shots.road();
-        Vec3 before = Vec3.atBottomCenterOf(road.stalls().getFirst().pos().south(4));
-        singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.SURVIVAL);
-            player.teleportTo(server.overworld(), before.x, before.y, before.z, Set.of(), 180f, 0f, true);
-            Charters.found(server, player.getUUID(), "Night Shift");
-        });
-        ClientWait.arrived(context, singleplayer.getServer());
+        shots.signOnByTheBays(road);
         int id = shots.moleId();
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -155,6 +145,6 @@ public class ArrivalTownScenario extends EvidenceScenario {
                 client -> ClientSession.player(client).getVehicle() == mole);
         shots.walkUntil(options -> options.keyUp, ArrivalShots.EAST, () -> mole.getX() >= breaker.getX() + 4);
         shots.watch(12);
-        screenshot(context, "filled-on-the-pad");
+        screenshot(context, "spare-on-the-pad");
     }
 }

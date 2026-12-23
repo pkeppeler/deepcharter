@@ -11,8 +11,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
-import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -95,8 +95,7 @@ public class FirstDiveTest {
                     / PodStats.of(pod).tankLitres()
                     * PodTuning.DEFAULT.shell().fullFuel()));
             PodFuelSlot.container(pod).clearContent();
-            SpareFuel.owe(player);
-            SpareFuel.hand(server(helper), player);
+            player.getInventory().add(new ItemStack(FuelRegistry.BIOFUEL, HangarTuning.DEFAULT.roadSpareBiofuel()));
             waste(pod);
         });
     }

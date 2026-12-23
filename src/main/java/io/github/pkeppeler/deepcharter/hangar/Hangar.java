@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
@@ -50,7 +51,6 @@ import net.minecraft.server.players.NameAndId;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -445,6 +445,11 @@ public final class Hangar {
      * a place is free when a pod's box fits there clear of blocks and of other pods.
      */
     public static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis) {
+        return freeSlot(level, anchor, chassis, slot -> true);
+    }
+
+    /** {@link #freeSlot} among the places {@code wanted} accepts: it looks on past one that is turned down. */
+    static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis, Predicate<Vec3> wanted) {
         HangarTuning tuning = HangarTuning.DEFAULT;
         int spacing = chassis.boreWidth() + tuning.slotGap();
         int reach = tuning.bayRadius() / spacing * spacing;
@@ -455,18 +460,20 @@ public final class Hangar {
             }
         }
         slots.sort(Comparator.comparingDouble(slot -> slot.distanceToSqr(Vec3.atBottomCenterOf(anchor))));
-        EntityType<PodEntity> type = PodRegistry.typeOf(chassis);
         return slots.stream()
-                .filter(slot -> {
-                    AABB box = type.getDimensions().makeBoundingBox(slot);
-                    BlockPos slotPos = BlockPos.containing(slot);
-                    return LoadedBlocks.isLoaded(level, slotPos)
-                            && level.noCollision(box)
-                            // entity-query: the bay is within a few blocks of the player at the console (a terminal's
-                            // reach), so its chunks are entity-ticking
-                            && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
-                })
+                .filter(slot -> LoadedBlocks.isLoaded(level, BlockPos.containing(slot))
+                        && fits(level, slot, chassis)
+                        && wanted.test(slot))
                 .findFirst();
+    }
+
+    /** Whether a pod of {@code chassis} standing at {@code at} is clear of blocks and of other pods. */
+    static boolean fits(ServerLevel level, Vec3 at, Chassis chassis) {
+        AABB box = PodRegistry.typeOf(chassis).getDimensions().makeBoundingBox(at);
+        return level.noCollision(box)
+                // entity-query: asked beside a player at a console or walking up to the bays, so the chunks are
+                // entity-ticking
+                && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
     }
 
     /**

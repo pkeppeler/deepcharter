@@ -31,7 +31,7 @@ public final class SpareFuel {
      * Whether a player still has their spare to come.
      *
      * @param owed    true from the issue at the motor pool until the spare is handed over
-     * @param fuelled  true once that Mole has been seen with more fuel than it was issued with
+     * @param fuelled true once that Mole has been seen with more fuel than it was issued with
      * @param replaced the cans the hauler has given again, up to {@link HangarTuning#canReplacements()}
      */
     public record Owed(boolean owed, boolean fuelled, int replaced) {
@@ -42,6 +42,22 @@ public final class SpareFuel {
                 .apply(instance, Owed::new));
 
         private static final Owed NONE = new Owed(false, false, 0);
+
+        private Owed fromThePool() {
+            return new Owed(true, false, replaced);
+        }
+
+        private Owed seenFuelled() {
+            return new Owed(owed, true, replaced);
+        }
+
+        private Owed settled() {
+            return new Owed(false, fuelled, replaced);
+        }
+
+        private Owed replacedOnce() {
+            return new Owed(owed, fuelled, replaced + 1);
+        }
     }
 
     private static final int VERSION = 1;
@@ -100,14 +116,12 @@ public final class SpareFuel {
 
     /** Counts a replacement can given to {@code player}. */
     public static void replacedCan(ServerPlayer player) {
-        Versioned.readable(player, OWED)
-                .ifPresent(spare -> set(player, spare.owed(), spare.fuelled(), spare.replaced() + 1));
+        Versioned.readable(player, OWED).ifPresent(spare -> set(player, spare.replacedOnce()));
     }
 
     /** Records that {@code player} has a Mole in the pool. */
-    // test-seam: a test stands a hangar Mole in for one from the road
-    public static void owe(ServerPlayer player) {
-        Versioned.readable(player, OWED).ifPresent(spare -> set(player, true, false, spare.replaced()));
+    static void owe(ServerPlayer player) {
+        Versioned.readable(player, OWED).ifPresent(spare -> set(player, spare.fromThePool()));
     }
 
     /**
@@ -124,26 +138,27 @@ public final class SpareFuel {
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         if (slot.isEmpty()) {
-            set(player, false, spare.get().fuelled(), spare.get().replaced());
+            set(player, spare.get().settled());
             return;
         }
         Optional<PodEntity> mole = Hangar.podOf(server, slot.get().pod());
         if (mole.isEmpty()) {
             return;
         }
-        boolean fuelled = spare.get().fuelled() || mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel();
-        if (fuelled != spare.get().fuelled()) {
-            set(player, true, true, spare.get().replaced());
+        Owed now = spare.get();
+        if (!now.fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
+            now = now.seenFuelled();
+            set(player, now);
         }
         if (!inLitTown(server, mole.get())) {
             return;
         }
-        set(player, false, fuelled, spare.get().replaced());
+        set(player, now.settled());
         handOver(player);
     }
 
-    private static void set(ServerPlayer player, boolean owed, boolean fuelled, int replaced) {
-        player.setAttached(OWED, Versioned.of(new Owed(owed, fuelled, replaced)));
+    private static void set(ServerPlayer player, Owed owed) {
+        player.setAttached(OWED, Versioned.of(owed));
     }
 
     /** Into the pack, never into the tank or the slot: fuel is the player's to manage (user decision of 2026-12-23). */
@@ -152,10 +167,13 @@ public final class SpareFuel {
         ItemStack stack = new ItemStack(FuelRegistry.BIOFUEL, count);
         // The pack takes what it can; the rest drops at the player's feet.
         player.getInventory().add(stack);
-        if (!stack.isEmpty()) {
-            player.spawnAtLocation(player.level(), stack);
+        int left = stack.getCount();
+        if (left == 0) {
+            player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count));
+            return;
         }
-        player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count));
+        player.spawnAtLocation(player.level(), stack);
+        player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left));
     }
 
     private static boolean inLitTown(MinecraftServer server, PodEntity pod) {

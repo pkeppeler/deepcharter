@@ -100,15 +100,15 @@ public final class Terminals {
      * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
-        if (!dataReadable(server, type.needsPower())) {
-            return false;
-        }
-        return !type.needsPower() || TownPower.get(server).powered();
+        return serves(server, type.needsPower());
     }
 
     /** {@link #canServe(MinecraftServer, TerminalType)} for the terminal that stands at {@code pos}. */
     public static boolean canServe(MinecraftServer server, TerminalType type, BlockPos pos) {
-        boolean needsPower = needsPower(server, type, pos);
+        return serves(server, needsPower(server, type, pos));
+    }
+
+    private static boolean serves(MinecraftServer server, boolean needsPower) {
         return dataReadable(server, needsPower)
                 && (!needsPower || TownPower.get(server).powered());
     }

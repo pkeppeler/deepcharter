@@ -58,6 +58,9 @@ public final class MoleIssue {
     /** Players told the bay is full, so they are told once a server run. */
     private static final Set<UUID> TOLD_FULL = new HashSet<>();
 
+    /** Players told the motor pool is full, so they are told once a server run. */
+    private static final Set<UUID> TOLD_POOL_FULL = new HashSet<>();
+
     /** Players told their Mole waits at the hangar, so they are told once a server run. */
     private static final Set<UUID> TOLD_AWAY = new HashSet<>();
 
@@ -80,6 +83,7 @@ public final class MoleIssue {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             TOLD_FULL.clear();
+            TOLD_POOL_FULL.clear();
             TOLD_AWAY.clear();
         });
     }
@@ -179,7 +183,8 @@ public final class MoleIssue {
         for (int i = 0; i < road.stalls().size() && slot.isEmpty(); i++) {
             HaulRoad.Spot stall = road.stalls().get(i);
             Vec3 at = Vec3.atBottomCenterOf(stall.pos());
-            if (isFree(level, at)) {
+            // Nobody gets a pod built round them.
+            if (Hangar.fits(level, at, Chassis.MOLE) && !playerIn(level, at)) {
                 slot = Optional.of(at);
                 bay = i + 1;
             }
@@ -187,10 +192,10 @@ public final class MoleIssue {
         for (int i = 0; i < OVERFLOW_BAYS && slot.isEmpty(); i++) {
             BlockPos before =
                     road.stalls().get(i).pos().relative(road.stalls().get(i).facing(), OVERFLOW_OUT);
-            slot = Hangar.freeSlot(level, before, Chassis.MOLE).filter(at -> !playerIn(level, at));
+            slot = Hangar.freeSlot(level, before, Chassis.MOLE, at -> !playerIn(level, at));
         }
         if (slot.isEmpty()) {
-            if (TOLD_FULL.add(owner.getUUID())) {
+            if (TOLD_POOL_FULL.add(owner.getUUID())) {
                 owner.sendSystemMessage(Component.translatable("deepcharter.hangar.pool_full"));
             }
             return false;
@@ -221,15 +226,6 @@ public final class MoleIssue {
         return level.players().stream()
                 .anyMatch(player ->
                         !player.isSpectator() && player.getBoundingBox().intersects(box));
-    }
-
-    private static boolean isFree(ServerLevel level, Vec3 at) {
-        AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(at);
-        return level.noCollision(box)
-                // Nobody gets a pod built round them.
-                && !playerIn(level, at)
-                // entity-query: the bays are by the player the issue is for, so their chunks are entity-ticking
-                && level.getEntitiesOfClass(PodEntity.class, box).isEmpty();
     }
 
     /** Records {@code pod} as {@code owner}'s one Mole and {@code charter}'s pod, and answers its serial. */
@@ -309,7 +305,7 @@ public final class MoleIssue {
      * A first Mole carries spare biofuel in its fuel slot (#2230), which feeds the tank by itself: what a first
      * dive needs beyond a tank. A slot that is not empty, or cannot be read, is left alone.
      */
-    static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
+    private static void stockSpareFuel(PodEntity pod, ServerPlayer owner) {
         Container slot = PodFuelSlot.container(pod);
         if (!PodFuelSlot.isReadable(pod) || !slot.isEmpty()) {
             return;

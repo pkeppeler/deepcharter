@@ -257,9 +257,7 @@ public class RoadArrivalTest {
         try {
             for (int i = 0; i < 9; i++) {
                 MockPlayer mock = member(
-                        helper,
-                        "pool-" + i,
-                        Vec3.atBottomCenterOf(road.shaft().above(0)).add(0, 0, -8));
+                        helper, "pool-" + i, Vec3.atBottomCenterOf(road.shaft()).add(0, 0, -8));
                 expect(helper, MoleIssue.issue(server(helper), mock.player()), "player %s is issued a Mole", i);
                 PodEntity pod = moleOf(helper, mock);
                 pods.add(pod);
@@ -422,13 +420,7 @@ public class RoadArrivalTest {
     private static void issuedInTheHangar(GameTestHelper helper, MockPlayer mock, BlockPos hangar) {
         found(helper, mock);
         expect(helper, MoleIssue.issue(server(helper), mock.player()), "a Mole in town");
-        UUID id = HangarData.get(server(helper))
-                .slotOf(mock.player().getUUID())
-                .orElseThrow()
-                .pod();
-        // entity-query: added on this tick to a ticking chunk
-        PodEntity pod =
-                (PodEntity) Objects.requireNonNull(server(helper).overworld().getEntity(id), "the Mole");
+        PodEntity pod = moleOf(helper, mock);
         try {
             expect(
                     helper,

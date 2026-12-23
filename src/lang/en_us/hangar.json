@@ -109,5 +109,6 @@
   "deepcharter.hangar.refusal.no_report": "Sign on first, at the road head",
   "deepcharter.hangar.pool_full": "The motor pool is full. Drive a parked pod out of it, and your Mole arrives.",
   "deepcharter.hangar.mole_in_hangar": "Your Mole is in the hangar.",
+  "deepcharter.hangar.spare_fuel_dropped": "Spare fuel: %s biofuel in your pack, %s at your feet. It goes in the fuel slot when you need it.",
   "deepcharter.hangar.spare_fuel_pack": "Spare fuel: %s biofuel in your pack. It goes in the fuel slot when you need it."
 }

@@ -12,9 +12,11 @@ import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ShiftStartLine;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -309,6 +311,37 @@ public class RoadRulesTest {
                     !MoleIssue.issue(server(helper), mock.player()),
                     "a Mole issued again waits for its owner in town");
             return () -> List.of(standing, mock).forEach(MockPlayer::leave);
+        });
+    }
+
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void aPlayerOnTheFirstPlacePastTheBaysSendsTheMoleToTheNext(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            HaulRoad road = road(helper);
+            ServerLevel level = server(helper).overworld();
+            List<PodEntity> parked = new ArrayList<>();
+            List<MockPlayer> mocks = new ArrayList<>();
+            for (int i = 0; i < road.stalls().size(); i++) {
+                MockPlayer mock = member(helper, "bay-" + i);
+                parked.add(issue(helper, mock));
+                mocks.add(mock);
+            }
+            HaulRoad.Spot west = road.stalls().getFirst();
+            Vec3 first = Hangar.freeSlot(level, west.pos().relative(west.facing(), 7), Chassis.MOLE)
+                    .orElseThrow(() -> failure(helper, "no place past the bays"));
+            mocks.add(player(helper, "stands-past-the-bays", first));
+            MockPlayer ninth = member(helper, "ninth");
+            PodEntity pod = issue(helper, ninth);
+            mocks.add(ninth);
+            expect(
+                    helper,
+                    !pod.getBoundingBox()
+                            .intersects(mocks.get(road.stalls().size()).player().getBoundingBox()),
+                    "the ninth Mole is not built round the player, it stands at %s",
+                    pod.position());
+            parked.add(pod);
+            parked.forEach(PodEntity::discard);
+            return () -> mocks.forEach(MockPlayer::leave);
         });
     }
 

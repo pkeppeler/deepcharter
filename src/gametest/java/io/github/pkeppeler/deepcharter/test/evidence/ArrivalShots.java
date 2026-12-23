@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -103,6 +106,21 @@ record ArrivalShots(ClientGameTestContext context, TestSingleplayerContext singl
             }
             throw new AssertionError("no " + item + " in the hotbar");
         });
+    }
+
+    /**
+     * The state the later scenarios start from: a survival player in front of the bays, signed on, so that the Company
+     * parks their Mole. Answers once their chunks have arrived.
+     */
+    void signOnByTheBays(HaulRoad road) {
+        Vec3 before = Vec3.atBottomCenterOf(road.stalls().getFirst().pos().south(4));
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SURVIVAL);
+            player.teleportTo(server.overworld(), before.x, before.y, before.z, Set.of(), 180f, 0f, true);
+            Charters.found(server, player.getUUID(), "Night Shift");
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
     }
 
     /** The first player's pool Mole, once the Company has parked it. */

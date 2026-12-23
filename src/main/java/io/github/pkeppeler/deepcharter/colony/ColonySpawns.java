@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -96,37 +98,14 @@ public final class ColonySpawns {
         return level.getChunkSource()
                 .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(head), 2)
                 .thenComposeAsync(
-                        loaded -> roadSpot(level, road.get())
+                        loaded -> handOut(
+                                        level,
+                                        road.get().spawnSpots().stream()
+                                                .map(HaulRoad.Spot::pos)
+                                                .toList())
                                 .map(CompletableFuture::completedFuture)
                                 .orElseGet(vanilla),
                         level.getServer());
-    }
-
-    /** The first spot at the road head that is free, and the first at all when every one is taken. */
-    private static Optional<Vec3> roadSpot(ServerLevel level, HaulRoad road) {
-        int now = level.getServer().getTickCount();
-        PROMISED.values().removeIf(at -> now - at >= PROMISE_TICKS);
-        Optional<Vec3> shared = Optional.empty();
-        for (HaulRoad.Spot spot : road.spawnSpots()) {
-            Optional<Vec3> feet = feetAt(level, spot.pos());
-            if (feet.isEmpty()) {
-                continue;
-            }
-            if (!PROMISED.containsKey(spot.pos()) && !occupied(level, feet.get())) {
-                PROMISED.put(spot.pos(), now);
-                return feet;
-            }
-            shared = shared.or(() -> feet);
-        }
-        return shared;
-    }
-
-    /**
-     * A free spot on the floor by {@code wanted}, whose chunk is loaded, for a player moved there; empty when there is
-     * none.
-     */
-    public static Optional<Vec3> spotBy(ServerLevel level, BlockPos wanted) {
-        return roomAt(level, wanted);
     }
 
     /**
@@ -154,7 +133,7 @@ public final class ColonySpawns {
         return level.getChunkSource()
                 .addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, ChunkPos.containing(wanted), 1)
                 .thenComposeAsync(
-                        loaded -> roomAt(level, wanted)
+                        loaded -> spotBy(level, wanted)
                                 .map(CompletableFuture::completedFuture)
                                 .orElseGet(vanilla),
                         level.getServer());
@@ -171,27 +150,37 @@ public final class ColonySpawns {
     }
 
     /**
-     * A spot by {@code wanted} on its floor where a player can stand: the first that nobody stands in or has been
-     * handed, so that nobody arrives inside another's head, and the first at all when every one is taken.
+     * A spot by {@code wanted}, whose chunk is loaded, on its floor where a player can stand, for one put there; empty
+     * when there is none.
      */
-    private static Optional<Vec3> roomAt(ServerLevel level, BlockPos wanted) {
+    public static Optional<Vec3> spotBy(ServerLevel level, BlockPos wanted) {
+        List<BlockPos> grid = new ArrayList<>();
+        for (int back : BEHIND) {
+            for (int aside : ASIDE) {
+                grid.add(wanted.relative(OFFICE_DOOR.getOpposite(), back).relative(OFFICE_DOOR.getClockWise(), aside));
+            }
+        }
+        return handOut(level, grid);
+    }
+
+    /**
+     * The first of {@code wanted} that nobody stands in or has been handed, so that nobody arrives inside another's
+     * head, and the first at all when every one is taken.
+     */
+    private static Optional<Vec3> handOut(ServerLevel level, List<BlockPos> wanted) {
         int now = level.getServer().getTickCount();
         PROMISED.values().removeIf(at -> now - at >= PROMISE_TICKS);
         Optional<Vec3> shared = Optional.empty();
-        for (int back : BEHIND) {
-            for (int aside : ASIDE) {
-                BlockPos pos =
-                        wanted.relative(OFFICE_DOOR.getOpposite(), back).relative(OFFICE_DOOR.getClockWise(), aside);
-                Optional<Vec3> feet = feetAt(level, pos);
-                if (feet.isEmpty()) {
-                    continue;
-                }
-                if (!PROMISED.containsKey(pos) && !occupied(level, feet.get())) {
-                    PROMISED.put(pos, now);
-                    return feet;
-                }
-                shared = shared.or(() -> feet);
+        for (BlockPos pos : wanted) {
+            Optional<Vec3> feet = feetAt(level, pos);
+            if (feet.isEmpty()) {
+                continue;
             }
+            if (!PROMISED.containsKey(pos) && !occupied(level, feet.get())) {
+                PROMISED.put(pos, now);
+                return feet;
+            }
+            shared = shared.or(() -> feet);
         }
         return shared;
     }
