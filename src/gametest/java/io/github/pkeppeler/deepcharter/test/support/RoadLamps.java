@@ -6,12 +6,18 @@ import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The Haul Road's lamps, which a signed-on player on the road lights and which then stay lit. */
 public final class RoadLamps {
     private RoadLamps() {}
+
+    /** Makes {@code walker} a spectator when the test ends, so they light no lamp again before they leave. */
+    public static void stepOffOnFinish(GameTestHelper helper, MockPlayer walker) {
+        TestCleanups.onFinish(helper, () -> walker.player().setGameMode(GameType.SPECTATOR));
+    }
 
     /** Puts out every loaded lamp when the test ends, so a later test finds the road dark. */
     public static void darkenOnFinish(GameTestHelper helper) {

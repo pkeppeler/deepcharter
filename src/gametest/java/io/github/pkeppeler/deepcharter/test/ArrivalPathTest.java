@@ -180,6 +180,7 @@ public class ArrivalPathTest {
 
     private static void signOn(GameTestHelper helper, ServerLevel level, HaulRoad road, Path path) {
         MockPlayer mock = MockPlayers.join(helper, "walks-the-road");
+        RoadLamps.stepOffOnFinish(helper, mock);
         mock.player().setGameMode(GameType.SURVIVAL);
         Direction facing = road.terminal().facing();
         mock.teleportTo(

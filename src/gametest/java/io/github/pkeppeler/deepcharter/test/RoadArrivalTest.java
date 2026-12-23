@@ -96,6 +96,7 @@ public class RoadArrivalTest {
     /** A new player on a charter of their own, in survival, at {@code at} in the overworld. */
     private static MockPlayer member(GameTestHelper helper, String name, Vec3 at) {
         MockPlayer mock = MockPlayers.join(helper, name);
+        RoadLamps.stepOffOnFinish(helper, mock);
         mock.player().setGameMode(GameType.SURVIVAL);
         mock.teleportTo(server(helper).overworld(), at, 0f, 0f);
         found(helper, mock);
@@ -190,6 +191,7 @@ public class RoadArrivalTest {
             }
             WorldData.with(server(helper), TownPower.TYPE, new TownPower(), () -> {
                 MockPlayer mock = MockPlayers.join(helper, "signs-on");
+                RoadLamps.stepOffOnFinish(helper, mock);
                 mock.player().setGameMode(GameType.SURVIVAL);
                 before(helper, mock, town, level.getBlockState(town).getValue(BlockStateProperties.HORIZONTAL_FACING));
                 CompoundTag args = new CompoundTag();
@@ -463,6 +465,7 @@ public class RoadArrivalTest {
                         .with(HaulRoadData.TYPE, HaulRoadData.TYPE.constructor().get())
                         .run(() -> {
                             MockPlayer mock = MockPlayers.join(helper, "old-world");
+                            RoadLamps.stepOffOnFinish(helper, mock);
                             mock.player().setGameMode(GameType.SURVIVAL);
                             mock.teleportTo(
                                     helper.getLevel().getServer().overworld(), Vec3.atBottomCenterOf(hangar), 0f, 0f);

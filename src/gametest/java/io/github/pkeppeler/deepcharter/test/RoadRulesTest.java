@@ -153,6 +153,7 @@ public class RoadRulesTest {
 
     private static MockPlayer player(GameTestHelper helper, String name, Vec3 at) {
         MockPlayer mock = MockPlayers.join(helper, name);
+        RoadLamps.stepOffOnFinish(helper, mock);
         mock.player().setGameMode(GameType.SURVIVAL);
         mock.player().getInventory().clearContent();
         mock.teleportTo(server(helper).overworld(), at, 0f, 0f);

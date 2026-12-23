@@ -159,7 +159,7 @@ public class HaulRoadTest {
         pilot.player().setGameMode(GameType.SURVIVAL);
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         TestCleanups.onFinish(helper, pod::discard);
-        darkenOnFinish(helper, level, road.lamps());
+        darkenOnFinish(helper, level, road.lamps(), pilot);
         int[] phase = {-1};
         FarChunks.awaitAllEntityTicking(helper, level, List.of(BlockPos.containing(start), road.shaft()), () -> {
             pilot.teleportTo(level, start, 0f, 0f);
@@ -239,9 +239,9 @@ public class HaulRoadTest {
                 .filter(lamp -> lamp.getX() - head.getX() <= HaulRoadTuning.DEFAULT.lampsAhead())
                 .toList();
         BlockPos far = road.lamps().getLast();
-        darkenOnFinish(helper, level, near);
         MockPlayer walker = MockPlayers.join(helper, "road-walker");
         walker.player().setGameMode(GameType.SURVIVAL);
+        darkenOnFinish(helper, level, near, walker);
         boolean[] arrived = {false};
         onRoadLoaded(helper, level, road, () -> {
             expect(helper, near.size() > 1, "the road head has no lamps ahead of it");
@@ -390,10 +390,10 @@ public class HaulRoadTest {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
         AbsoluteWrites.restoreOnFinish(helper);
-        darkenOnFinish(helper, level, road.lamps());
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
         MockPlayer late = MockPlayers.join(helper, "road-late-joiner");
         late.player().setGameMode(GameType.SURVIVAL);
+        darkenOnFinish(helper, level, road.lamps(), late);
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         TestCleanups.onFinish(helper, pod::discard);
         BoundingBox vein = road.veinBox();
@@ -451,18 +451,20 @@ public class HaulRoadTest {
 
     /**
      * Puts {@code lamps} out when the test ends. A server tick lights them, outside what {@code restoreOnFinish}
-     * follows,
-     * and a later build of the colony must find them as it left them.
+     * follows, and a later build of the colony must find them as it left them. {@code walker} is made a spectator
+     * first: the tick that ends the test would light a lamp for them again.
      */
-    private static void darkenOnFinish(GameTestHelper helper, ServerLevel level, List<BlockPos> lamps) {
-        TestCleanups.onFinish(
-                helper,
-                () -> lamps.forEach(lamp -> {
-                    BlockState state = level.getBlockState(lamp);
-                    if (state.is(ColonyBlocks.COMPANY_LAMP)) {
-                        level.setBlockAndUpdate(lamp, state.setValue(TextureProperties.ACTIVE, false));
-                    }
-                }));
+    private static void darkenOnFinish(
+            GameTestHelper helper, ServerLevel level, List<BlockPos> lamps, MockPlayer walker) {
+        TestCleanups.onFinish(helper, () -> {
+            walker.player().setGameMode(GameType.SPECTATOR);
+            lamps.forEach(lamp -> {
+                BlockState state = level.getBlockState(lamp);
+                if (state.is(ColonyBlocks.COMPANY_LAMP)) {
+                    level.setBlockAndUpdate(lamp, state.setValue(TextureProperties.ACTIVE, false));
+                }
+            });
+        });
     }
 
     private static HaulRoad road(GameTestHelper helper) {

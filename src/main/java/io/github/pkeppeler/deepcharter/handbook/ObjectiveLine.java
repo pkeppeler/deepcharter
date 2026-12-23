@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -47,6 +48,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongFunction;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -80,7 +82,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             "drill.there",
             "dig_ground",
             "earn",
-            "wake.find");
+            "wake.find",
+            "wake.earn",
+            "hopper.earn",
+            "hopper.stone");
 
     /** This far under the colony's ground, in blocks, is below. */
     static final int BELOW = 8;
@@ -672,12 +677,14 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                 if (visibility.get(index) == HandbookVisibility.CLASSIFIED) {
                     break;
                 }
-                Optional<Building> waiting = Optional.empty();
+                Optional<HandbookChapter.Entry> waiting = Optional.empty();
                 for (HandbookChapter.Entry entry : chapters.get(index)) {
                     if (done.contains(entry.id())) {
                         continue;
                     }
-                    waiting = waiting.or(() -> shutBuilding(entry.id()));
+                    if (buildingFor(entry.id()).isPresent()) {
+                        waiting = waiting.or(() -> Optional.of(entry));
+                    }
                     if (applies(entry.id())) {
                         ObjectiveLine line = step(entry);
                         if (!(inTug() && drills(line))) {
@@ -685,11 +692,11 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                         }
                     }
                 }
-                // A step behind a shut building: after the chapter's other steps, say how to wake it.
-                Optional<Wake> wake = waiting.flatMap(this::wake);
-                if (wake.isPresent()) {
-                    ObjectiveLine line = wake.get().line();
-                    if (wake.get().inTown() && below()) {
+                // A step that waits for a building, money or stone: after the chapter's others, say how to get it.
+                Optional<Wait> wait = waiting.flatMap(this::waitFor);
+                if (wait.isPresent()) {
+                    ObjectiveLine line = wait.get().line();
+                    if (wait.get().inTown() && below()) {
                         inTownLater = inTownLater.or(() -> Optional.of(line));
                     } else if (!(inTug() && drills(line))) {
                         return Optional.of(line);
@@ -700,35 +707,73 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             return inTownLater;
         }
 
-        /** The building {@code step} is no use without, when it stands and is shut. */
-        private Optional<Building> shutBuilding(Identifier step) {
-            return buildingFor(step)
-                    .filter(building -> Buildings.stands(server, building) && !Buildings.isAwake(server, building));
+        /** What an open step waits for, and whether that is got in town. */
+        private record Wait(ObjectiveLine line, boolean inTown) {}
+
+        /** What stands between the player and {@code entry}, a step that needs a building. */
+        private Optional<Wait> waitFor(HandbookChapter.Entry entry) {
+            Building building = buildingFor(entry.id()).orElseThrow();
+            if (!Buildings.isAwake(server, building)) {
+                return Buildings.stands(server, building) ? wake(building) : Optional.empty();
+            }
+            Optional<PodEntity> pod = riding.or(() -> mole);
+            if (entry.id().equals(HandbookTriggers.FUSE_BRICK)) {
+                if (pod.flatMap(PodLining::readable)
+                        .filter(lining -> lining.spoil() >= PodLiningTuning.DEFAULT.spoilPerBrick())
+                        .isPresent()) {
+                    return Optional.of(new Wait(worded(entry), true));
+                }
+                if (pod.filter(found -> PodComponents.effectiveTier(found, ComponentTrack.SPOIL_HOPPER) > 0)
+                        .isPresent()) {
+                    return Optional.of(new Wait(plain(key("hopper.stone")), false));
+                }
+            }
+            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+            if (charter.orElseThrow().account() >= price) {
+                Component buy = key(name(HandbookTriggers.FIT_HOPPER), use());
+                return Optional.of(new Wait(at(buy, ObjectivePlace.UPGRADE_TERMINAL), true));
+            }
+            return Optional.of(shortOf(
+                    price, more -> Component.translatable("deepcharter.objective.hopper.earn", Money.format(more))));
         }
 
-        private record Wake(ObjectiveLine line, boolean inTown) {}
+        /** The way to {@code price} the account is short of: sell what is carried when that pays it, else dig. */
+        private Wait shortOf(long price, LongFunction<Component> earn) {
+            long more = price - charter.orElseThrow().account() - carried();
+            return more <= 0 ? new Wait(sell(), true) : new Wait(plain(earn.apply(more)), false);
+        }
 
         /** The next thing to do for {@code building}'s fuse: the same facts its door reads ({@link Buildings}). */
-        private Optional<Wake> wake(Building building) {
+        private Optional<Wait> wake(Building building) {
             if (player.getInventory().contains(stack -> stack.is(building.fuse()))) {
                 ObjectiveLine put =
                         at(key("wake.put", building.title()), surface(TownLights.breaker(server, building)));
-                return Optional.of(new Wake(put, true));
+                return Optional.of(new Wait(put, true));
             }
             if (FuseSale.forSale(player.level(), charter.orElseThrow(), building)) {
-                Component words = key("wake.buy", building.title(), Money.format(building.fusePrice()));
-                return Optional.of(new Wake(at(words, ObjectivePlace.UPGRADE_TERMINAL), true));
+                if (charter.orElseThrow().account() < building.fusePrice()) {
+                    return Optional.of(shortOf(
+                            building.fusePrice(),
+                            more -> Component.translatable(
+                                    "deepcharter.objective.wake.earn", Money.format(more), building.title())));
+                }
+                Component words = Component.translatable(
+                        "deepcharter.objective.wake.buy", building.title(), Money.format(building.fusePrice()));
+                return Optional.of(new Wait(at(words, ObjectivePlace.UPGRADE_TERMINAL), true));
             }
             return FuseFinds.where(building)
                     .filter(FuseFinds.Where.Dig.class::isInstance)
                     .map(FuseFinds.Where.Dig.class::cast)
-                    .map(dig -> new Wake(
-                            plain(key(
-                                    "wake.find",
-                                    building.title(),
-                                    Component.translatable(
-                                            Zones.biome(dig.layer(), dig.zone()).toLanguageKey("biome")))),
-                            false));
+                    .map(dig -> new Wait(plain(key("wake.find", building.title(), zoneName(dig))), false));
+        }
+
+        private static Component zoneName(FuseFinds.Where.Dig dig) {
+            int zones = Zones.count(dig.layer());
+            // A layer of one block a zone from y 0: its top block is the top zone.
+            return Component.translatable(Zones.of(dig.layer(), 0, zones, zones - 1 - dig.zone())
+                    .orElseThrow()
+                    .id()
+                    .toLanguageKey("biome"));
         }
 
         private static boolean drills(ObjectiveLine line) {
@@ -765,7 +810,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                         .isPresent();
             }
             if (step.equals(HandbookTriggers.LINE_SLAB)) {
-                // The line key only answers "no brick" with an empty rack and a shut Brickworks.
+                // With the rack and the pack empty the line key only answers "no brick".
                 return pod.filter(found -> ScanSlice.hasLava(new LoadedBlocks(found.level()), found))
                         .filter(found ->
                                 Buildings.isAwake(server, Building.BRICKWORKS) || PodLining.hasBrick(found, player))
