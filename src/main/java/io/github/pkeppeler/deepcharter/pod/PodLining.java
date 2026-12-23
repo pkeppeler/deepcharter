@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -290,8 +289,7 @@ public final class PodLining {
     }
 
     static boolean mayUseStores(PodEntity pod, ServerPlayer pilot) {
-        return PodComponents.mayAccess(
-                pod, Charters.readableCharterOf(pilot.level().getServer(), pilot.getUUID()));
+        return PodComponents.mayUse(pilot, pod);
     }
 
     static int carried(Inventory inventory) {

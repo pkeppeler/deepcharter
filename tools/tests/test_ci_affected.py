@@ -523,10 +523,6 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
     ALLOWED: dict[str, str] = {
         "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
         "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
-        "src/main/java/io/github/pkeppeler/deepcharter/charter/terminal/ContractState.java": (
-            "a decode error in STREAM_CODEC: ContractStatePayload uses it, and the tests reach the payload only through ContractTerminal, "
-            "a second game class"
-        ),
         "src/main/java/io/github/pkeppeler/deepcharter/layer/DrillTier.java": (
             "built only in HandBreakTuning.DEFAULT, read as LayerTuning.DEFAULT.handBreak(): through LayerTuning, a hub"
         ),

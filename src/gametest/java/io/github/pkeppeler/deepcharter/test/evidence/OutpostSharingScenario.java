@@ -124,7 +124,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
                     context.computeOnClient(client -> ClientSession.screen(client, ContractScreen.class));
             typeOut(context, () -> screen.typewriter().done());
             showOwnerState(context, singleplayer, screen);
-            awaitButton(context, "SHARE OUTPOSTS: OFF");
+            awaitButton(context, "OUTPOSTS: PRIVATE");
             still(context, "sharing-3-owner-contract-off");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer owner = server.getPlayerList().getPlayerByName("HostDirector");
@@ -135,7 +135,7 @@ public class OutpostSharingScenario extends EvidenceScenario {
                 }
             });
             showOwnerState(context, singleplayer, screen);
-            awaitButton(context, "SHARE OUTPOSTS: ON");
+            awaitButton(context, "OUTPOSTS: SHARED");
             still(context, "sharing-4-owner-contract-on");
             context.setScreen(() -> null);
             context.waitTicks(10);

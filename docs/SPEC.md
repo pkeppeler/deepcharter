@@ -129,7 +129,7 @@ Planned (#2193). No craft stands before the first upgrades, and a new player is 
 - It fails if a new player is not on their first real dive by minute 20. The server logs each player's play time to their first pod, dig, sale, upgrade and dive, and `/deepcharter rampup` prints them (#2199; `RampUpMark` says what each means). No modelled figure stands in for that measurement.
 - **Pod before town**, after about three minutes on foot. A new player first spawns at the road head (#2201); respawn stays the Continuity Office.
 - **Each player is issued a Mole** (#2196; section 7, Getting more pods), nearly dry at the motor pool (#2201): the hauler's can brings it to one tank. The first vein always holds a haul worth at least a tier 1 scanner, for each player.
-- **Money:** a Mole and one tank of fuel at the start, no cash, and four biofuel (12 L) in that first Mole's fuel slot, which tops up the tank by itself (#2230). The first haul always covers the scanner, then an upgrade every one or two dives for the first hour.
+- **Money:** a Mole and one tank of fuel at the start, no cash, and four biofuel (12 L) in the player's pack with their first Mole, to put in the fuel slot when the tank runs low: nothing refills the tank until the player puts fuel in (#2254). The first haul always covers the scanner, then an upgrade every one or two dives for the first hour.
 - **Hal guides the player on the pod radio** from the first boarding (#2203).
 - **The first tow is a paid job** (#2204): a wrecked Mole in the middle of layer 1 holds the Pay Office's fuse.
 - **Late joiners and repeat worlds:** everyone can walk the road, or report straight to Prosperity from the road head's terminal and still be issued a Mole (#2201).
@@ -220,7 +220,7 @@ One job each. They can point at each other; a transmission can unlock a handbook
 | Work orders | Repeatable money tasks. Planned (#2207): the repeatable ones start when the Personnel Office wakes; the Founder's hands order stays from the start. |
 | Transmissions | The story. The comms log (K) keeps every one received. |
 
-Planned (#2203): Hal is the voice on the first pod's radio from the first boarding, with a line or two at each new thing (drive, drill, the vein, flying out, the dark town). His lines never hold the screen.
+Hal is the voice on the pod radio from the first boarding, with a line at each new thing (boarding, drive, drill, first ore, flying out of a bore, the dark town, the lights, a first hard landing). He talks to the player who is driving, once each. His lines never hold the screen.
 
 ### The world is a mystery; the rules never are
 
@@ -250,6 +250,7 @@ Our own EMI-style viewer, styled as a Company parts catalogue ([ADR 0066](adr/00
 - **Charters are open by default** ([#2197](https://github.com/pkeppeler/deepcharter/issues/2197)): one press joins, and the Director can turn approval on, which makes each new player an application the Director approves. Turning it off again signs on everyone waiting. A charter saved before this keeps asking for approval until its Director opens it.
 - Planned (#2201): with the Haul Road, a new player signs on at the road head's terminal.
 - Anyone can leave and found their own.
+- The Director can remove a crew member at the contract terminal, with a second press. It works as leaving does, and a player in no charter can still drive the Mole they hold ([ADR 0211](adr/0211-the-director-removes-crew-on-leavings-path.md)).
 - Each charter has its own account, pods, components, outposts, pads and story progress.
 - Charters run in parallel and are friendly: no PvP, no contested ore. Competition might come in a later update.
 - No money transfers between charters. Components are company property: bound to the charter and serial-numbered; installing another charter's parts voids them. Handing ore over physically is allowed.
@@ -284,7 +285,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 ### Getting more pods
 
-- **One issued Mole each:** each player gets one Mole, free, with no parts to craft. A player's first one carries four biofuel in its fuel slot; a write-off's replacement and a bought Mole carry none, so scrapping one is never a way to get fuel. It is put in the hangar bay while the player is on a charter and in town (the motor pool once the road exists, #2201). The one place a player stays: leaving, rejoining or founding a charter issues no second one, and the Mole goes with its owner to the charter they are on.
+- **One issued Mole each:** each player gets one Mole, free, with no parts to craft. A player's first one comes with a full tank, an empty fuel slot and four biofuel in the player's pack; a write-off's replacement and a bought Mole bring none, so scrapping one is never a way to get fuel. It is put in the hangar bay while the player is on a charter and in town (the motor pool once the road exists, #2201). The one place a player stays: leaving, rejoining or founding a charter issues no second one, and the Mole goes with its owner to the charter they are on.
 - **Towing is the way back from a wreck, and it is meant to be the best way:** a wreck towed home restores for $100. Giving one up costs far more (Write-off, below). Giving up means writing off a wreck left behind: one towed home and scrapped keeps its parts and hold.
 - **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be had while it exists. The wreck frees the place when it is towed home and restored or scrapped at the hangar, or written off from anywhere for debt. Nothing scraps a wreck from afar.
 - **The wreck keeps what was in it:** the fitted upgrades and the hold's ore stay in the wreck, and what each crew member carried moves into the wreck with them, so it is not lost to a fall or a fire; it goes back to the player who carried it, or to the Mole's owner if they are away. A new Mole starts bare, so recovering a wreck is worth more than replacing it.

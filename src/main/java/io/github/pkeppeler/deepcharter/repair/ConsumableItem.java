@@ -54,6 +54,7 @@ public final class ConsumableItem extends Item {
     private static InteractionResult settle(ServerPlayer server, ItemStack stack, Optional<Component> refusal) {
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.repair.not_piloting message.deepcharter.repair.charge_hand_aim
+            // action-bar: message.deepcharter.repair.not_your_pod
             // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.tank_full
             // action-bar: message.deepcharter.repair.hull_full message.deepcharter.repair.teleport_blocked
             // action-bar: message.deepcharter.repair.cargo_unreadable message.deepcharter.repair.charge_burning

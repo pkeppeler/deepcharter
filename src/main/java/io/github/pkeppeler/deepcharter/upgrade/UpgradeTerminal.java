@@ -6,7 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -151,7 +151,7 @@ public final class UpgradeTerminal {
                     pod.setHull(pod.maxHull());
                 }
             }
-            case FUEL_TANK -> pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            case FUEL_TANK -> PodFuel.fillTank(pod);
             case DRILL,
                     ENGINE,
                     RADIATOR,
