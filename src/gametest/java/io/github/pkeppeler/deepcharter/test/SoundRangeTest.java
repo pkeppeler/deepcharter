@@ -142,7 +142,7 @@ public class SoundRangeTest {
 
     /** The pod and colony sounds: each the server sends is played at a pod in the far-player test. */
     private static final Set<String> POD_AND_COLONY =
-            Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.");
+            Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.", "fuse.");
 
     private static Identifier id(DeepSound sound) {
         return sound.event().location();
