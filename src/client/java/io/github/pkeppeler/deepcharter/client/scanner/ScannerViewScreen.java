@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.explored.MapFeatures;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -42,7 +43,7 @@ public final class ScannerViewScreen extends Screen {
     /** The key that centres the view on the pod: C, as in "centre". */
     public static final int CENTRE_KEY = InputConstants.KEY_C;
 
-    private static final String CENTRE_KEY_NAME = "C";
+    static final String CENTRE_KEY_NAME = "C";
     /** The screen pixels of a block's texture: the full-size zoom draws a cell this large, or just over. */
     private static final int TEXTURE_PIXELS = 16;
     /** How many times full size the closest zoom draws a block's texture (#1948). */
@@ -180,7 +181,12 @@ public final class ScannerViewScreen extends Screen {
 
     /** The cell's name as the tier reads it: a block as its readout names it, so a disguised block stays disguised. */
     private static Component name(ScanSlice scanned, int ahead, int up) {
-        return switch (scanned.cell(ahead, up)) {
+        return name(scanned.cell(ahead, up), scanned.state(ahead, up), BlockPos.of(scanned.posLong(ahead, up)));
+    }
+
+    /** {@code cell} of {@code state} at {@code pos}, as its tier reads it. */
+    static Component name(Cell cell, BlockState state, BlockPos pos) {
+        return switch (cell) {
             case Cell.Air air -> Component.translatable("screen.deepcharter.scanner_view.open");
             case Cell.Lava lava -> Component.translatable("screen.deepcharter.scanner_view.lava");
             case Cell.LavaNear near -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
@@ -198,11 +204,10 @@ public final class ScannerViewScreen extends Screen {
                                 : find.block().getName());
             case Cell.Rock _, Cell.Ore _ -> {
                 Minecraft client = Minecraft.getInstance();
-                BlockState state = scanned.state(ahead, up);
                 yield client.level == null || client.player == null
                         ? state.getBlock().getName()
                         : BlockReadouts.SHARED
-                                .readout(state, client.level, BlockPos.of(scanned.posLong(ahead, up)), client.player)
+                                .readout(state, client.level, pos, client.player)
                                 .map(BlockReadouts.Readout::name)
                                 .orElseGet(() -> state.getBlock().getName());
             }
@@ -316,15 +321,16 @@ public final class ScannerViewScreen extends Screen {
     private Component footer(double mouseX, double mouseY) {
         ScanSlice scanned = ScannerHud.slice();
         Optional<int[]> cell = cellAt(mouseX, mouseY);
-        if (scanned != null
-                && cell.isPresent()
-                && scanned.cell(cell.get()[0], cell.get()[1]) instanceof Cell.Find find) {
-            Optional<FindKind> kind = FindRegistry.kindOf(find.block());
-            if (kind.isPresent()) {
-                return worth(kind.get());
-            }
-        }
-        return hint();
+        return cell.filter(at -> scanned != null)
+                .flatMap(at -> worth(Objects.requireNonNull(scanned, "filtered").cell(at[0], at[1])))
+                .orElseGet(ScannerViewScreen::hint);
+    }
+
+    /** What a named find pays and weighs, or empty for any other cell. */
+    static Optional<Component> worth(Cell cell) {
+        return cell instanceof Cell.Find find
+                ? FindRegistry.kindOf(find.block()).map(ScannerViewScreen::worth)
+                : Optional.empty();
     }
 
     /** A find kind's colony and outpost prices and its mass, as its item's tooltip writes them. */

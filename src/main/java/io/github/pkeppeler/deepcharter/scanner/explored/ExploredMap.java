@@ -70,8 +70,9 @@ public final class ExploredMap {
     private @Nullable ResourceKey<Level> sending;
 
     /**
-     * How many of {@link #unsent} the map held when {@link #startSending} was called. They are the first ones in it, and what
-     * changes later comes after them, so the client's map is whole once these are sent, however much goes on changing.
+     * How many of {@link #unsent} the map held when {@link #startSending} was called. They are the first ones in it,
+     * and what changes later comes after them, so the client's map is whole once these are sent, however much goes
+     * on changing.
      */
     private int owed;
 

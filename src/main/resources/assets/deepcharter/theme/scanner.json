@@ -77,7 +77,10 @@
   "mapCrosshairColor": "#FFC857",
   "mapCrosshairPixels": 10,
   "mapCrosshairBoxPixels": 5,
-  "mapShallowColor": "#FFC857",
-  "mapMiddleColor": "#66F0D0",
-  "mapDeepColor": "#4A7CFF"
+  "mapShallowColor": "#F4E8F0",
+  "mapMiddleColor": "#C06CE0",
+  "mapDeepColor": "#4A6CFF",
+  "mapRememberedShadeColor": "#70000000",
+  "mapScanColor": "#C07CE0FF",
+  "mapPodAwayColor": "#A838F06E"
 }

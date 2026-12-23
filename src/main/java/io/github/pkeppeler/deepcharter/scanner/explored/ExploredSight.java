@@ -10,8 +10,8 @@ import net.minecraft.world.phys.Vec3;
  * What one player sees with their own eyes: the surfaces of the open space round them. A few rays leave the eyes each
  * tick, spread over the whole sphere, and each stops at the first block it cannot see past, so nothing behind a wall is
  * ever read into the map. A surface counts when the open block before it has
- * light. Within {@value #NEAR} blocks the player makes out their surroundings in the dark too, but only space from rock:
- * an ore or a find they could not see is remembered as plain rock ({@link Reading#inTheDark}).
+ * light. Within {@value #NEAR} blocks the player makes out their surroundings in the dark too, but only space from
+ * rock: an ore or a find they could not see is remembered as plain rock ({@link Reading#inTheDark}).
  *
  * <p>The rays go through the squares of a grid on the six faces of a cube round the eyes. At {@value #COARSE_REACH}
  * blocks two neighbours are a block apart. A ray that shows something farther off is followed by the eight others of

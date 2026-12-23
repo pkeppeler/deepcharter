@@ -7,8 +7,12 @@ import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -17,6 +21,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -24,8 +29,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Client GameTest for the explored map (#2264): what M opens with each map part, that Map memory shows what was
- * explored before it was fitted and nothing that was not, and that the crosshair is moved by a click and by Shift and
- * the wheel. A quest popup waits until the map closes.
+ * explored before it was fitted and nothing that was not, that the scan of now is told from what is remembered, that
+ * the crosshair is moved by a click and by Shift and the wheel and never by a drag, that a pod outside the cut says so,
+ * and that a find's worth is named. A quest popup waits until the map closes.
  */
 public class ExploredViewClientTest implements FabricClientGameTest {
     private static final int[] SMALL_WINDOW = {640, 480};
@@ -33,6 +39,10 @@ public class ExploredViewClientTest implements FabricClientGameTest {
     private static final int MOVED = 20;
 
     private static final int CLICK_OFFSET = 30;
+    private static final int DRAG = 20;
+
+    /** More blocks than half a cut is thick. */
+    private static final int OFF_THE_CUT = 7;
 
     private static PodEntity pod(ServerPlayer player) {
         return TestEntities.vehicle(player, PodEntity.class);
@@ -73,6 +83,14 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         });
     }
 
+    /** Whether the block in the middle of the large view is in the scan of now. */
+    private static boolean scannedNow(ClientGameTestContext context, ExploredViewScreen screen) {
+        return context.computeOnClient(client -> {
+            int[] middle = screen.middle();
+            return screen.isScannedNow(middle[0] + 0.5, middle[1] + 0.5).orElse(false);
+        });
+    }
+
     private static void fits(ClientGameTestContext context, ExploredViewScreen screen, String what) {
         for (int[] line : context.computeOnClient(client -> screen.lineWidths())) {
             require(line[0] <= line[1], "%s: a line of %d px has %d".formatted(what, line[0], line[1]));
@@ -102,6 +120,10 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the map whole, and the loading line gone", client -> !screen.loading());
         String seen = read(context, screen, gold);
         require(seen.contains("Gold Ore"), "Map memory should show the gold scanned before it was fitted: " + seen);
+        require(!scannedNow(context, screen), "gold out of the scanner's reach should be shown as remembered");
+        BlockPos beside = context.computeOnClient(client -> screen.crosshair()).below();
+        read(context, screen, beside);
+        require(scannedNow(context, screen), "the ground under the pod should be shown as scanned now");
         String unseen = read(context, screen, under);
         require(unseen.equals("nothing"), "ground no scan has shown should read as nothing: " + unseen);
         context.takeScreenshot("explored-map-memory");
@@ -154,9 +176,127 @@ public class ExploredViewClientTest implements FabricClientGameTest {
         require(
                 cut.equals(clicked.relative(Direction.SOUTH)),
                 "Shift and the wheel should move the cut one block, from %s; it is at %s".formatted(clicked, cut));
+        dragsAndWheel(context, screen, middle, scale);
         fits(context, screen, "with three views at the default window");
         context.takeScreenshot("explored-map-from-above-part");
         close(context);
+    }
+
+    private static void dragsAndWheel(
+            ClientGameTestContext context, ExploredViewScreen screen, int[] middle, int scale) {
+        BlockPos before = context.computeOnClient(client -> screen.crosshair());
+        String away = context.computeOnClient(
+                client -> screen.podAway().map(Component::getString).orElse("in the cut"));
+        require(away.equals("in the cut"), "a pod one block off the cut is in it, the view says " + away);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        context.getInput().moveCursor(DRAG * scale, 0);
+        context.waitTick();
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        BlockPos dragged = context.computeOnClient(client -> screen.crosshair());
+        require(dragged.equals(before), "a drag should only pan; the crosshair went from " + before + " to " + dragged);
+
+        // The small view at the right: a drag that starts there leaves the large one, a click swaps them.
+        int right = context.computeOnClient(client -> client.getWindow().getGuiScaledWidth()) - 2 * DRAG;
+        context.getInput().setCursorPos(right * scale, 2.0 * DRAG * scale);
+        context.waitTick();
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        context.getInput().moveCursor(-DRAG * scale / 2.0, 0);
+        context.waitTick();
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        require(context.computeOnClient(client -> screen.large()) == 1, "a drag on a small view should not swap it");
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        require(context.computeOnClient(client -> screen.large()) == 2, "a click on a small view should enlarge it");
+        context.getInput().pressKey(InputConstants.KEY_1);
+
+        double x = middle[0] + CLICK_OFFSET + 0.5;
+        double y = middle[1] + CLICK_OFFSET + 0.5;
+        context.getInput().setCursorPos(x * scale, y * scale);
+        context.waitTick();
+        BlockPos under = context.computeOnClient(client -> screen.blockAt(x, y).orElseThrow());
+        context.getInput().scroll(1);
+        context.waitTick();
+        BlockPos after = context.computeOnClient(client -> screen.blockAt(x, y).orElseThrow());
+        require(
+                under.distManhattan(after) <= 1,
+                "the wheel should zoom round the pointer: %s was under it, then %s".formatted(under, after));
+
+        context.getInput().pressKey(ScannerViewScreen.CENTRE_KEY);
+        context.waitTick();
+        BlockPos centred = context.computeOnClient(client -> screen.crosshair());
+        context.getInput().holdKey(InputConstants.KEY_LSHIFT);
+        for (int i = 0; i < OFF_THE_CUT; i++) {
+            context.getInput().scroll(1);
+            context.waitTick();
+        }
+        context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
+        String off = context.computeOnClient(
+                client -> screen.podAway().map(Component::getString).orElse("in the cut"));
+        require(
+                off.equals("POD %d M NORTH".formatted(OFF_THE_CUT)),
+                "a cut %d blocks south of the pod at %s should say so, it says %s"
+                        .formatted(OFF_THE_CUT, centred, off));
+        context.takeScreenshot("explored-map-pod-off-the-cut");
+        context.getInput().pressKey(ScannerViewScreen.CENTRE_KEY);
+        context.waitTick();
+    }
+
+    /** A tier 3 scanner names a find, and the map says what it is worth, as the plain view does. */
+    private static void aFindSaysItsWorth(ClientGameTestContext context, TestServerContext server) {
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+            PodEntity mole = pod(player);
+            // A Mole takes no tier 3 scanner.
+            PodEntity prospector = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
+            prospector.setPos(mole.position());
+            prospector.setYRot(mole.getYRot());
+            player.stopRiding();
+            mole.discard();
+            player.level().addFreshEntity(prospector); // arrived-ok: the player rode the pod it takes the place of
+            ScannerPods.fit(minecraftServer, player, prospector, 3);
+            ScannerPods.fit(minecraftServer, player, prospector, ComponentTrack.MAP_MEMORY, 1);
+            ScannerPods.fit(minecraftServer, player, prospector, ComponentTrack.MAP_ABOVE, 1);
+            require(player.startRiding(prospector), "the player should board the Prospector");
+        });
+        ScannerHudTest.placeBesidePod(
+                server, 2, -2, FindBlocks.of(FindKind.COLONY_RELICS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()));
+        BlockPos find = server.computeOnServer(minecraftServer -> {
+            PodEntity pod = pod(minecraftServer.getPlayerList().getPlayers().getFirst());
+            return pod.blockPosition().below(2).relative(pod.getDirection(), 2);
+        });
+        ClientWait.until(
+                context,
+                "the client aboard the Prospector",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && pod.getType() == PodRegistry.PROSPECTOR);
+        context.waitTicks(30);
+        ExploredViewScreen screen = open(context);
+        context.runOnClient(client -> screen.enlarge(alongPod(client)));
+        String name = read(context, screen, find);
+        int[] middle = context.computeOnClient(client -> screen.middle());
+        String worth = context.computeOnClient(client -> screen.worth(middle[0] + 0.5, middle[1] + 0.5)
+                .map(Component::getString)
+                .orElse("nothing"));
+        require(worth.contains("$"), "the map should say what a find is worth: " + name + ", " + worth);
+        context.getInput().setCursorPos((middle[0] + 0.5) * scale(context), (middle[1] + 0.5) * scale(context));
+        context.waitTicks(2);
+        context.takeScreenshot("explored-map-find");
+        close(context);
+    }
+
+    private static int scale(ClientGameTestContext context) {
+        return context.computeOnClient(client -> client.getWindow().getGuiScale());
+    }
+
+    /** The side view that the pod's scan lies in. */
+    private static int alongPod(Minecraft client) {
+        PodEntity pod = client.player == null ? null : (PodEntity) client.player.getVehicle();
+        return pod != null && pod.getDirection().getAxis() == Direction.Axis.Z ? 2 : 1;
     }
 
     private static void aPopupWaitsForTheMapToClose(ClientGameTestContext context) {
@@ -196,6 +336,7 @@ public class ExploredViewClientTest implements FabricClientGameTest {
             withoutTheParts(context);
             mapMemory(context, server, gold);
             fromAbove(context, server);
+            aFindSaysItsWorth(context, server);
             aPopupWaitsForTheMapToClose(context);
 
             context.getInput().resizeWindow(SMALL_WINDOW[0], SMALL_WINDOW[1]);

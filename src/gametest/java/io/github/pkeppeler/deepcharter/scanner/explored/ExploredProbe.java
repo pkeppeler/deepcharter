@@ -95,7 +95,11 @@ public final class ExploredProbe {
         return map.packedBytes();
     }
 
+    public static byte[] packed(short[] cells) {
+        return ExploredSection.pack(cells);
+    }
+
     public static short[] repacked(short[] cells) {
-        return ExploredSection.unpack(ExploredSection.pack(cells));
+        return ExploredSection.unpack(packed(cells));
     }
 }

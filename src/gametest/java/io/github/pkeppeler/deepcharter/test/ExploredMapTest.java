@@ -349,8 +349,8 @@ public class ExploredMapTest {
     }
 
     /**
-     * A save that stopped between its two renames leaves only the copy: it is read, and the next saves keep a whole file
-     * at every step. A damaged file gives way to the copy too, and is put aside.
+     * A save that stopped between its two renames leaves only the copy: it is read, and the next saves keep a whole
+     * file at every step. A damaged file gives way to the copy too, and is put aside.
      */
     @GameTest
     public void theCopyBesideAMissingOrDamagedFileIsRead(GameTestHelper helper) throws IOException {
@@ -454,7 +454,9 @@ public class ExploredMapTest {
         helper.succeed();
     }
 
-    /** The client holds one level: a crossing in the middle of a send starts the new one, and going back starts again. */
+    /**
+     * The client holds one level: a crossing in the middle of a send starts the new one, and going back starts again.
+     */
     @GameTest
     public void aChangeOfLevelSendsTheNewLevelWhole(GameTestHelper helper) {
         ResourceKey<Level> here = helper.getLevel().dimension();

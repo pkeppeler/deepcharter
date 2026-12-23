@@ -153,8 +153,8 @@ final class ExploredFile {
     }
 
     /**
-     * Takes in {@code changes} and writes the file. The one before it stays beside it, so a crash at any moment leaves a
-     * whole one, under its own name or as that copy, and {@link #read(HolderGetter)} finds either.
+     * Takes in {@code changes} and writes the file. The one before it stays beside it, so a crash at any moment
+     * leaves a whole one, under its own name or as that copy, and {@link #read(HolderGetter)} finds either.
      */
     void write(ExploredMap.Changes changes) throws IOException {
         readings = changes.readings();

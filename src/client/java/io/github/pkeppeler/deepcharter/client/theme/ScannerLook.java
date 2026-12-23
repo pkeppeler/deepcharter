@@ -230,6 +230,9 @@ public record ScannerLook(
      * @param shallowColor the shallowest open space in the view from above, at all depths
      * @param middleColor open space half way down
      * @param deepColor the deepest
+     * @param rememberedShadeColor laid over what the map only remembers, so the scan of now stands out of it
+     * @param scanColor the frame round the scan of now, and the line where it crosses another view
+     * @param podAwayColor the hollow mark of a pod that is not in the level or cut shown, and its label
      */
     public record Explored(
             int crosshairColor,
@@ -237,7 +240,10 @@ public record ScannerLook(
             int crosshairBoxPixels,
             int shallowColor,
             int middleColor,
-            int deepColor) {
+            int deepColor,
+            int rememberedShadeColor,
+            int scanColor,
+            int podAwayColor) {
         static Explored of(ThemeData d) {
             return new Explored(
                     d.color("mapCrosshairColor"),
@@ -245,7 +251,10 @@ public record ScannerLook(
                     d.integer("mapCrosshairBoxPixels", 1, 20),
                     d.color("mapShallowColor"),
                     d.color("mapMiddleColor"),
-                    d.color("mapDeepColor"));
+                    d.color("mapDeepColor"),
+                    d.color("mapRememberedShadeColor"),
+                    d.color("mapScanColor"),
+                    d.color("mapPodAwayColor"));
         }
     }
 
