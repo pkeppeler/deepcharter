@@ -116,6 +116,7 @@ public final class SlagSlotHud {
         } else {
             // An empty rack: a brick under half the ghost veil and an amber 0, so it reads as none and not as one.
             int veil = CrtTuning.current().ghostVeilColor();
+            // colour-ok: the theme's veil at half its alpha, no colour of its own
             graphics.fill(itemX, itemY, itemX + 16, itemY + 16, ARGB.color(ARGB.alpha(veil) / 2, veil));
             String none = String.valueOf(bricks);
             graphics.text(
