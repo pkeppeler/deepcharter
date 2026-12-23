@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -108,7 +110,8 @@ public class PayOfficeWakesScenario extends EvidenceScenario {
         context.clickScreenButton("FUSES");
         context.waitTicks(2); // tick-wait: the rebuilt column is drawn
         screenshot(context, "upgrade-terminal-fuses-with-a-pod");
-        context.runOnClient(client -> client.gui.screen().resize(320, 240));
+        context.runOnClient(
+                client -> ClientSession.screen(client, UpgradeScreen.class).resize(320, 240));
         context.waitTicks(2); // tick-wait: the narrow layout is drawn
         screenshot(context, "upgrade-terminal-fuses-at-320");
         context.clickScreenButton("PARTS");
@@ -132,8 +135,8 @@ public class PayOfficeWakesScenario extends EvidenceScenario {
                         Colony.anchor(server, ColonyAnchor.REPAIR_STATION).orElseThrow());
         look(context, singleplayer, Vec3.atBottomCenterOf(station.west(2)), Vec3.atCenterOf(station));
         open(context, station);
-        context.runOnClient(
-                client -> ((RepairStationScreen) client.gui.screen()).showTab(RepairStationScreen.Tab.SUPPLIES));
+        context.runOnClient(client ->
+                ClientSession.screen(client, RepairStationScreen.class).showTab(RepairStationScreen.Tab.SUPPLIES));
         typeOut(context);
         still(context, "repair-station-supplies");
         context.setScreen(() -> null);
