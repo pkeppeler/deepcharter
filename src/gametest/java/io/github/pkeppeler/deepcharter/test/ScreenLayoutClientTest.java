@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairView;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
@@ -202,6 +203,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         features.put(
                 HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRECKED, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
+        features.put(TerminalTypes.REPAIR_STATION, new RepairView(true));
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
             orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), 99));
