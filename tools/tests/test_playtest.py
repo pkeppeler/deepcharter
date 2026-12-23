@@ -931,6 +931,9 @@ class Classify(unittest.TestCase):
         self.assertEqual(len(self.events(chat("claude hi", player="Other"))), 1)
         self.now = p.CHAT_WINDOW
         self.assertEqual(self.events(chat("claude again")), ["CHAT MeatCups - claude again"])
+        for i in range(p.CHAT_LIMIT - 1):
+            self.events(chat(f"claude {i}"))
+        self.assertEqual(self.events(chat("claude more")), ["DROPPED MeatCups chat past 5 a minute"])
 
     def test_idle_players_are_pruned_from_the_window_table(self):
         self.events(chat("claude hi", player="Old"))
