@@ -17,12 +17,12 @@ What the figures should be is not said here. The targets come with [#2316](https
 ## The five things most out of line
 
 1. **Weight ends almost every dive, so most of the hauling parts do nothing.** This is physics and not a rule of the model. A pod's thrust is 0.16 at most and falls with its load, and gravity takes 0.08, so with half its engine's power in cargo it does not climb at all. For a stock engine that is about 10 light ores. (The model's pilot keeps half of their best climb, which costs them less than one ore more.) The first cargo bay already has 15 slots. Bays 2 to 5 ($450 to $23,750) haul no more ore. The four engines a built pod takes cost $6,463 together and lift about 2 or 3 light ores more. No dive in today's climb burns more than 9 litres, so tanks 3 and 4 (22 and 30 litres) are never needed for a haul.
-2. **The top zone's caves fill the hold at once, with plain ore.** More than half of the top zone is open cave, and a pilot passes an ore about every two blocks they fly. **Gold on the walls is not the cause.** It is under 2% of the ore there. Of 86 caves flown, 19 showed any gold in their first 16 ores, and none a seam of it. A pilot who takes the better half of what they see finishes the Mole as fast with no gold on walls at all. One who takes only the best ore in ten gains 4 minutes from it, and one in fifteen 11, but layer 1 is fast for all of them without it. So rarer gold, option 1 of #2267, would not slow the start by much for anyone.
+2. **The top zone's caves fill the hold at once, with plain ore.** More than half of the top zone is open cave, and a pilot passes an ore about every two blocks they fly. **Gold on the walls is not the cause.** It is under 2% of the ore there. Of 86 caves flown, 19 showed any gold in their first 16 ores, and none a seam of it. A pilot who takes the better half of what they see finishes the Mole in about the same time with no gold on walls at all (26 minutes against 27, or 30 against 27 if they stay in layer 1 to buy every extra). One who takes only the best ore in ten gains 4 minutes from it, and one in fifteen 11, but layer 1 is fast for all of them without it. So rarer gold, option 1 of #2267, would not slow the start by much for anyone.
 3. **Going down inside layer 1 pays less, not more.** With the same pod a minute in the top zone earns about $220, and in Stone Benches and Deep Claim, where gas and lava start, about $160. The deeper zones have few caves.
 4. **The layers pay in jumps.** A minute earns about $190 in layer 1, $370 in layer 2, $620 in layer 3 and $2,400 in layer 4. Layer 2 holds a player who buys everything for an hour and a half. In layer 4, about five dives pay for a $23,750 part.
 5. **Running costs hardly count.** A tank of fuel costs $10 and a haul sells for $450 to $750. In the top zone fuel, repairs and all come to about 4% of the haul. Fuel limits a dive by its litres, never by its price.
 
-Also: 13 parts ($23,750 to $118,750) are in the price list and no built pod takes them.
+Also: 11 parts ($23,750 to $118,750) are in the price list and no built pod takes them.
 
 ## How close it is to real play
 
@@ -35,7 +35,7 @@ One playtest was timed (2026-12-22, `/deepcharter rampup`). The model is run wit
 
 - **The first row proves nothing:** the 8 seconds a pilot spends on each ore were chosen to land near it. The second row was not fitted.
 - **The second row is a loose test.** "All the upgrades" is read as the five main tracks (drill, hull, engine, tank, bay) at tier 2, the best a Mole takes. The playtest did not say, nor how many shared the account, and the two readings lie to either side of what was played.
-- The test allows 25% on the first and a third on the second. One timed session is thin: the marks of the next playtest should go into the same test.
+- The test allows 25% on the first. For the second, what was played has to lie between the two: the model may be about 14% slower than it is or 24% faster before it fails. It uses that day's prices, so a new price cannot fail it. One timed session is thin: the marks of the next playtest should go into the same test.
 
 ## What it assumes
 
@@ -62,7 +62,7 @@ Each of these is a judgment. The last column is how far the curve moves when the
 
 A few minutes up or down there is only which landing a purchase falls on.
 
-**Luck.** The model takes the average of what a cave holds. Rolled ore by ore for 200 charters, the Mole is finished in 27 to 31 minutes for eight in ten of them (30 in the middle), and in 23 to 27 for a pilot who takes one ore in eight. Whole ores fill a hold less neatly than averages, so the rolled charters are about a tenth slower than the model. The best haul of all of them sold for $1,230. The survey's seams of gold are rare and big, so one lucky player can still do better than any figure here.
+**Luck.** The model takes the average of what a cave holds. Rolled ore by ore for 200 charters, the Mole is finished in 27 to 31 minutes for eight in ten of them (30 in the middle), and in 23 to 27 for a pilot who takes one ore in eight. For the same climb, layer 1 alone, the average says 27 and 26, so luck and whole ores move a charter by about one dive either way. The best haul of all of them sold for $1,230. The survey's seams of gold are rare and big, so one lucky player can still do better than any figure here.
 
 **In the survey,** where a pilot flies through real caves: they reach ore 4 blocks off, and leave a cave after 24 blocks with none. A third off either number moves the curve by 5% at most. A cave is flown until 400 ores are off its walls. It was 60 at first, and then zones ran dry in the model that do not in the ground: that made today's layer 1 look slower than it is.
 
@@ -171,7 +171,7 @@ Prices are after the trade-in of the part below (a quarter of its price). "Worth
 
 ## What a dive earns
 
-In the layer's own pod (Mole, Mole, Prospector, Badger) with the best parts it takes, starting at the zone's top. Below layer 1 it sells at the outpost for 80%.
+In the layer's own pod (Mole, Mole, Prospector, Badger) with the best main parts it takes (drill, hull, engine, tank, bay), starting at the zone's top. Below layer 1 it sells at the outpost for 80%.
 
 | Zone | Minutes | Ores | Sells for | Costs | A minute |
 |---|---|---|---|---|---|

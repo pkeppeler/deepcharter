@@ -88,6 +88,10 @@ public record CockpitLook(
      * @param segments how many segments it is cut in
      */
     public record Gauge(Kind kind, Decal area, int segments) {
+        Gauge below(int rows) {
+            return new Gauge(kind, area.below(rows), segments);
+        }
+
         static Gauge of(ThemeData d, String prefix) {
             return new Gauge(
                     Kind.values()[d.integer(prefix + "Kind", 0, Kind.values().length - 1)],
@@ -108,6 +112,11 @@ public record CockpitLook(
                     d.integer(prefix + "AnchorY", 0, 2),
                     d.integer(prefix + "X", -1024, 1024),
                     d.integer(prefix + "Y", -1024, 1024));
+        }
+
+        /** This point {@code rows} lower when it is measured from the top edge; as it is when it is not. */
+        public Anchor below(int rows) {
+            return anchorY == 0 ? new Anchor(anchorX, anchorY, x, y + rows) : this;
         }
 
         /** The left edge of a box {@code width} wide on a screen {@code screenWidth} wide. */
@@ -153,6 +162,29 @@ public record CockpitLook(
             int altimeterY,
             int titleY) {
         private static final String P = "ribbon";
+
+        /**
+         * The whole Ribbon {@code rows} lower, for the top margin (#2251): every piece measured from the top edge, and
+         * the altimeter. {@code titleY} is measured from the band, so it follows.
+         */
+        public Layout below(int rows) {
+            return rows == 0
+                    ? this
+                    : new Layout(
+                            band.below(rows),
+                            cap.below(rows),
+                            fuel.below(rows),
+                            hull.below(rows),
+                            depth.below(rows),
+                            heat.below(rows),
+                            cargo.below(rows),
+                            loadLimit,
+                            lamps.below(rows),
+                            scanner.below(rows),
+                            readout.below(rows),
+                            altimeterY + rows,
+                            titleY);
+        }
 
         static Layout of(ThemeData d) {
             Gauge cargo = Gauge.of(d, P + "Cargo");

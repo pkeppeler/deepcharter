@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalClientInit;
 import io.github.pkeppeler.deepcharter.client.texture.TextureClientInit;
 import io.github.pkeppeler.deepcharter.client.theme.ThemeClientInit;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionClientInit;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeClientInit;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckClientInit;
 import net.fabricmc.api.ClientModInitializer;
@@ -41,6 +42,7 @@ public class DeepCharterClient implements ClientModInitializer {
         FuelClientInit.init();
         HandbookClientInit.init();
         HangarClientInit.init();
+        HudTop.init();
         LayerClientInit.init();
         MarketClientInit.init();
         OreClientInit.init();

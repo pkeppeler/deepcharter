@@ -50,6 +50,7 @@ public final class SonarHud {
     private SonarHud() {}
 
     public static void init() {
+        // hud-top-ok: the scope is centred on the height
         HudElementRegistry.addLast(ID, SonarHud::extract);
         HudKeepClear.register(SonarHud::keepClear);
     }

@@ -415,7 +415,10 @@ public final class PadTravel {
         unpaid.ifPresentOrElse(
                 refusal -> LOGGER.error(
                         "A pad trip went unbilled: {} of {} was refused: {}", fare, trip.viewer(), refusal),
-                () -> DebtNotices.tellBorrowed(server, presser, before.get(), "pad"));
+                () -> {
+                    PadEvents.BILLED.invoker().onBilled(server, presser, trip.viewer(), fare);
+                    DebtNotices.tellBorrowed(server, presser, before.get(), "pad");
+                });
         Teleports.sound(from, departure);
         Teleports.sound(to, spot);
         long billed = unpaid.isPresent() ? 0 : fare;

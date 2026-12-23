@@ -34,6 +34,7 @@ public final class OperatorHud {
     private OperatorHud() {}
 
     public static void init() {
+        // hud-top-ok: the panel is centred on the height
         HudElementRegistry.addLast(ID, OperatorHud::extract);
         HudKeepClear.register(OperatorHud::keepClear);
     }

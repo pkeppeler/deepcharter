@@ -95,6 +95,7 @@ public final class Teleports {
             for (ItemStack stack : spilled) {
                 from.addFreshEntity(new ItemEntity(from, departure.x, departure.y, departure.z, stack));
             }
+            RepairEvents.TELEPORTED.invoker().onTeleported(server, moved);
         }
         sound(from, departure);
         sound(to, landing);

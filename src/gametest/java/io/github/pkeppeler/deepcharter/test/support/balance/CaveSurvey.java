@@ -177,7 +177,7 @@ public final class CaveSurvey {
                     1,
                     pilot,
                     ProgressionModel.Shopper.EVERYTHING,
-                    new ProgressionModel.WhatIf(prices, true, true, 1, new Luck(caves, seen, seed)));
+                    new ProgressionModel.WhatIf(prices, true, true, 1, new Luck(caves, seen, seed), Map.of()));
             minutes.add(climb.moleFinished(0));
             climb.dives().forEach(dive -> hauls.add(dive.dive().gross()));
             baskets.add(climb.dives().stream()

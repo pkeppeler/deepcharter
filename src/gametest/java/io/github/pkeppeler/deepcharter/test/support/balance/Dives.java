@@ -23,7 +23,10 @@ public final class Dives {
         return typical(Chassis.MOLE, Map.of(), 1, 0, BalanceFiles.read(BalanceFiles.CAVE_ORE));
     }
 
-    /** The typical pilot's dive into the top zone of {@code layer}, in the layer's pod with the best parts it takes. */
+    /**
+     * The typical pilot's dive into the top zone of {@code layer}, in the layer's pod with the best main parts it
+     * takes.
+     */
     public static Dive of(int layer) {
         return Objects.requireNonNull(
                 byZone().get(EarlyRunModel.zoneNames(layer).getFirst()), "every built zone has a dive");
