@@ -7,7 +7,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** The lines that are over for one player, said or passed. Saved on the player and kept on death, so none comes twice. */
+/**
+ * The lines that are over for one player, said or passed. Saved on the player and kept on death, so none comes twice.
+ */
 public record RadioState(Set<RadioLine> over) {
     public static final int VERSION = 1;
     public static final RadioState NONE = new RadioState(Set.of());
