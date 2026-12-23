@@ -10,11 +10,17 @@ import math
 
 import preview
 
-# How the silhouette is drawn: its colours (ARGB); the blocks from the town at which it takes over from the fogged-out
-# blocks themselves (`from`); and how many times life size it is, growing from 1 there to `scale` at `full` blocks, so it
-# reads from the road head and does not loom at the dig site.
-ART = {"color": "#E6080405", "litColor": "#FFE89A3C", "scale": 2.2, "full": 750, "from": 150, "drawAt": 120}
-
+# How the drawing is drawn, all of it this file's art. Colours are ARGB. `grow` lists [blocks from the town, times life
+# size] that the drawing passes through, between straight lines, from life size where the real town takes over: it grows
+# faster than distance alone would make it, and never shrinks as a player comes on. `near` and `fade` are the distance
+# at which it is gone and the blocks over which it goes. `glow` is the low rust light behind the shape, which the shape
+# reads dark against: full over `core` (half width, height) and gone `soft` further out, down to `depth` under the
+# ground. `candle` is the chapel's, the one light the dark town shows: its size is a share of the drawing's distance, so
+# it stays about a pixel. `lamp` is a lit lamp's side in blocks.
+ART = {"color": "#FF040102", "litColor": "#FFE89A3C", "grow": [[400, 1.9], [600, 1.75], [820, 1.5]],
+       "near": 50, "fade": 50, "lamp": 0.7,
+       "glow": {"color": "#FF5A2A1A", "core": [44, 32], "soft": [40, 30], "depth": 24},
+       "candle": {"color": "#FFFFC46A", "size": 0.0028}}
 HALF, HEIGHT = 40, 40
 # How far the drawing's feet reach under the pad's ground, so it never floats over the edge of the ground a client has.
 DEPTH = 6
@@ -55,7 +61,9 @@ def rectangles(cells: set[tuple[int, int]]) -> list[list[int]]:
 
 
 def drawing(built, lit: list[tuple[tuple[int, int, int], str]]) -> dict:
+    _, candle_y, candle_z = built.anchors["chapel_candle"]
     cells = _cells(built)
     lamps = sorted({(z, y - 1) for (_, y, z), name in lit if name != "minecraft:light" and y >= 1})
     rects = [[u0, -DEPTH if y0 == 0 else y0, u1, y1] for u0, y0, u1, y1 in rectangles(cells)]
-    return {**ART, "rects": rects, "lit": [list(at) for at in lamps if at in cells]}
+    art = {**ART, "candle": {**ART["candle"], "at": [candle_z, candle_y - 1]}}
+    return {**art, "rects": rects, "lit": [list(at) for at in lamps if at in cells]}

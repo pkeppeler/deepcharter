@@ -81,6 +81,7 @@ public class HaulRoadScenario extends EvidenceScenario {
         // What a new player sees first: down the road toward a town they cannot make out yet.
         shot(context, singleplayer, head.add(-4, EYE, 0), head.add(40, 2.5, 0), "road-head");
         shot(context, singleplayer, head.add(-2, EYE, 0), town, "town-on-the-horizon");
+        horizon(context, singleplayer, road, colony);
         // The road's lamps as a player who has walked up to each stop finds them.
         singleplayer.getServer().runOnServer(server -> lightAll(server.overworld(), road));
         shot(context, singleplayer, head.add(5, 2.6, 2), head.add(-3, 1, -6), "road-head-shelter");
@@ -97,6 +98,27 @@ public class HaulRoadScenario extends EvidenceScenario {
         shot(context, singleplayer, shaft.add(0.5, 3.5, -2.5), shaft.add(0.5, -4, 1.5), "old-shaft-down");
         Vec3 gate = new Vec3(colony.center().getX() - 45.5, road.shaft().getY() + EYE, shaft.z - 7);
         shot(context, singleplayer, gate.add(-60, 0, 0), town, "town-from-the-road");
+    }
+
+    /** The town from along the road, by the blocks from it, and from a spawn spot at short render distances. */
+    private void horizon(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            HaulRoad road,
+            ColonySite.Placed colony) {
+        Vec3 centre = Vec3.atBottomCenterOf(colony.center()).add(0, 1, 0);
+        Vec3 spot = Vec3.atBottomCenterOf(road.spawnSpots().getFirst().pos());
+        for (int blocks : new int[] {800, 560, 330, 120}) {
+            Vec3 eye = new Vec3(centre.x - blocks, centre.y + EYE, spot.z);
+            shot(context, singleplayer, eye, eye.add(blocks, 12, centre.z - spot.z), "town-at-" + blocks);
+        }
+        int before = context.computeOnClient(
+                client -> client.options.renderDistance().get());
+        for (int chunks : new int[] {2, 6, 12}) {
+            context.runOnClient(client -> client.options.renderDistance().set(chunks));
+            shot(context, singleplayer, spot.add(0, EYE, 0), spot.add(100, EYE + 1.5, 0), "render-distance-" + chunks);
+        }
+        context.runOnClient(client -> client.options.renderDistance().set(before));
     }
 
     /** A signed-on player walks down the road from its head, the lamps coming on ahead. */

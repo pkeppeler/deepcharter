@@ -335,26 +335,28 @@ def fuse_rack(full: bool) -> Model:
 
 
 def hauler_locker(full: bool) -> Model:
-    """The hauler's toolbox set down by the road: a red steel chest with brass corners and its lid propped open. The gate
-    fuse lies in it until someone takes it."""
-    t = {"red": tex("riveted_plate_red"), "iron": tex("lamp_iron"), "brass": tex("brass_trim"), "particle": tex("riveted_plate_red")}
+    """The hauler's toolbox set down by the road: a red steel chest as wide as its block, with brass corners, a
+    luminous band and its lid propped open. The gate fuse lies in it until the town has it."""
+    t = {"red": tex("riveted_plate_red"), "iron": tex("lamp_iron"), "brass": tex("brass_trim"),
+         "lume": tex("lume"), "particle": tex("riveted_plate_red")}
     boxes = [
-        Box((1, 0, 3), (15, 1, 13), {"*": "#iron"}),
-        Box((1, 1, 3), (15, 8, 4), {"*": "#red"}),
-        Box((1, 1, 12), (15, 8, 13), {"*": "#red"}),
-        Box((1, 1, 4), (2, 8, 12), {"*": "#red"}),
-        Box((14, 1, 4), (15, 8, 12), {"*": "#red"}),
+        Box((0, 0, 2), (16, 2, 14), {"*": "#iron"}),
+        Box((0, 2, 2), (16, 11, 3), {"*": "#red"}),
+        Box((0, 2, 13), (16, 11, 14), {"*": "#red"}),
+        Box((0, 2, 3), (1, 11, 13), {"*": "#red"}),
+        Box((15, 2, 3), (16, 11, 13), {"*": "#red"}),
+        Box((0, 6, 1.9), (16, 8, 2), {"*": "#lume"}, glow=True),
         # The lid, standing open at the back (south).
-        Box((1, 8, 13), (15, 16, 14), {"*": "#red"}),
+        Box((0, 11, 14), (16, 16, 15), {"*": "#red"}),
     ]
-    boxes += [Box((x, 7, z), (x + 2, 9, z + 2), {"*": "#brass"}) for x in (0.5, 13.5) for z in (2.5, 11.5)]
+    boxes += [Box((x, 10, z), (x + 2, 12, z + 2), {"*": "#brass"}) for x in (0, 14) for z in (2, 12)]
     if full:
-        t.update({"fuse": tex("fuse_ceramic"), "lume": tex("lume")})
+        t.update({"fuse": tex("fuse_ceramic")})
         boxes += [
-            Box((4, 1, 5.5), (12, 5, 10.5), {"*": "#fuse"}),
-            Box((3, 1, 5), (5, 5.5, 11), {"*": "#brass"}),
-            Box((11, 1, 5), (13, 5.5, 11), {"*": "#brass"}),
-            Box((7, 1.4, 5.4), (9, 5.1, 10.6), {"*": "#lume"}, glow=True),
+            Box((3, 8, 5), (13, 13, 11), {"*": "#fuse"}),
+            Box((2, 7.5, 4.5), (4, 13.5, 11.5), {"*": "#brass"}),
+            Box((12, 7.5, 4.5), (14, 13.5, 11.5), {"*": "#brass"}),
+            Box((7, 7.9, 4.9), (9, 13.1, 11.1), {"*": "#lume"}, glow=True),
         ]
     return Model(t, boxes, ambient_occlusion=False)
 

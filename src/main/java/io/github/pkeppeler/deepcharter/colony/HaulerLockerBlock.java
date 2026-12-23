@@ -55,7 +55,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
         Optional<HaulRoadData> data = HaulRoadData.readable(player.level().getServer());
         TownPower power = TownPower.get(player.level().getServer());
         if (data.isEmpty() || !power.isReadable()) {
-            say(player, TerminalRefusal.STATE_UNREADABLE.translationKey(), DeepSound.UI_ERROR);
+            say(player, TerminalRefusal.STATE_UNREADABLE.message(), DeepSound.UI_ERROR);
             return;
         }
         if (power.powered()) {
@@ -64,7 +64,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
         if (!supplies && !fuse) {
-            say(player, "message.deepcharter.haul_road.already", DeepSound.UI_ERROR);
+            say(player, Component.translatable("message.deepcharter.haul_road.already"), DeepSound.UI_ERROR);
             return;
         }
         List<ItemStack> share = new ArrayList<>();
@@ -76,16 +76,18 @@ final class HaulerLockerBlock extends KitFacingBlock {
             share.add(new ItemStack(TownFuse.ITEM));
         }
         if (freeSlots(player.getInventory()) < share.size()) {
-            say(player, "message.deepcharter.haul_road.pack_full", DeepSound.UI_ERROR);
+            int toFree = share.size() - freeSlots(player.getInventory());
+            say(player, Component.translatable("message.deepcharter.haul_road.pack_full", toFree), DeepSound.UI_ERROR);
             return;
         }
         share.forEach(player.getInventory()::add);
         String line = "message.deepcharter.haul_road.took_fuse";
         if (supplies) {
             data.get().supply(player.getUUID());
+            HaulShare.send(player);
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
         }
-        say(player, line, DeepSound.UI_CONFIRM);
+        say(player, Component.translatable(line), DeepSound.UI_CONFIRM);
     }
 
     private static int freeSlots(Inventory inventory) {
@@ -94,11 +96,11 @@ final class HaulerLockerBlock extends KitFacingBlock {
                 .count();
     }
 
-    private static void say(ServerPlayer player, String key, DeepSound sound) {
+    private static void say(ServerPlayer player, Component line, DeepSound sound) {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.haul_road.already
         // action-bar: message.deepcharter.haul_road.pack_full message.deepcharter.haul_road.supplied
         // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.took_fuse
-        player.sendOverlayMessage(Component.translatable(key));
+        player.sendOverlayMessage(line);
         SoundPackets.playTo(player, sound);
     }
 }

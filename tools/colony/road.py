@@ -149,39 +149,48 @@ def road_head() -> Piece:
 
 
 def hauler() -> Piece:
-    """An ore hauler run half off the road and left: cab to the town end with its lamp still lit, a wheel gone, its load of cars,
-    and the toolbox set down beside the road."""
+    """An ore hauler run off the road and left: cab to the town end with its lamp showing from the road behind, a wheel
+    gone, its load of cars, and its toolbox set out on a painted patch at the road's edge under a lamp."""
     p = Piece("hauler")
-    z0, z1 = Z1 + 2, Z1 + 5
+    z0, z1 = Z1 + 4, Z1 + 7
     back, front = HAULER_X - 6, HAULER_X + 4
     # The bed, on its frame: a floor one up, low sides.
     for x in range(back, front - 3):
         for z in range(z0, z1 + 1):
-            p.set(x, 1, z, state("riveted_plate"))
+            p.set(x, 1, z, state("riveted_plate_red"))
             if x == back or z in (z0, z1):
                 p.set(x, 2, z, state("hazard_band" if x == back else "riveted_plate_red"))
     for x in (back + 1, back + 3, back + 5):
         p.set(x, 2, z0 + 1, state("ore_car", facing="east", looted="true"))
     p.set(back + 2, 2, z1 - 1, state("minecraft:barrel", facing="up", open="false"))
-    # The cab: walls two high and a roof, its door on the road side gone.
+    # The cab: walls two high and a roof, its door on the road side gone. Its back window looks down the road the way a
+    # player comes, with the lamp behind it.
     for x in range(front - 3, front + 1):
         for z in range(z0, z1 + 1):
             p.set(x, 1, z, state("riveted_plate_red"))
             p.set(x, 4, z, state("riveted_plate_red"))
-            edge = x in (front - 3, front) or z == z1
-            if edge:
+            if x in (front - 3, front) or z == z1:
                 p.set(x, 2, z, state("riveted_plate_red"))
-                p.set(x, 3, z, state("window_glass", facing="north") if x == front or z == z1 else state("riveted_plate_red"))
-    p.set(front - 1, 2, z1 - 1, state("deepcharter:company_lamp", active="true"))
+                glazed = x in (front - 3, front) or z == z1
+                p.set(x, 3, z, state("window_glass", facing="west" if x == front - 3 else "north") if glazed
+                      else state("riveted_plate_red"))
+    p.set(front - 2, 3, z0 + 1, state("deepcharter:company_lamp", active="true"))
     p.set(front - 2, 2, z1 - 1, state("deepcharter:lunch_pail", facing="north"))
-    # Wheels, one of them lying where it came off.
+    # Solid wheels, one of them lying where it came off.
     for x in (back, back + 4, front - 1):
         for z in (z0 - 1, z1 + 1):
             if (x, z) != (front - 1, z0 - 1):
-                p.set(x, 1, z, state("pipe", axis="z"))
-    p.set(front + 2, 1, z0, state("pipe", axis="y"))
-    at, facing = HAULER
-    p.set(*at, state("hauler_locker", facing=facing, active="true"))
+                p.set(x, 1, z, state("riveted_plate"))
+    p.set(front + 2, 1, z0, state("riveted_plate"))
+    # The toolbox, on hazard paint at the road's edge, with a lamp hung right over it.
+    (bx, by, bz), facing = HAULER
+    for x in range(bx - 1, bx + 2):
+        for z in (bz, bz + 1):
+            p.set(x, 0, z, state("hazard_band"))
+    p.set(bx, by, bz, state("hauler_locker", facing=facing, active="true"))
+    p.fill(bx, 1, bz + 1, bx, 4, bz + 1, state("steel_beam", axis="y"))
+    p.set(bx, 4, bz, state("steel_beam", axis="z"))
+    p.set(bx, 3, bz, state("deepcharter:company_lamp", active="true"))
     return p
 
 

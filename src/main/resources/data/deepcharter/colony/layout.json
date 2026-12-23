@@ -338,10 +338,10 @@
         "structure": "deepcharter:colony/hauler",
         "offset": [
           -606,
-          1,
+          0,
           -3
         ],
-        "blocks": 109,
+        "blocks": 121,
         "displays": 0
       },
       {

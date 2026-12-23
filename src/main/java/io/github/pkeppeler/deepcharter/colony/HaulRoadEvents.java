@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.colony;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -28,14 +30,32 @@ import net.minecraft.world.phys.AABB;
  * out. A lamp that is lit stays lit, which the block itself remembers.
  */
 final class HaulRoadEvents {
+    /** Feet this little under the road's level are on it. */
+    private static final double SURFACE_SLACK = 0.1;
+
     private HaulRoadEvents() {}
 
     static void init() {
+        HaulShare.init();
         ServerTickEvents.END_SERVER_TICK.register(HaulRoadEvents::tick);
         PayloadTypeRegistry.clientboundPlay().register(TownSightPayload.TYPE, TownSightPayload.CODEC);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> showTown(server, handler.getPlayer()));
-        TerminalEvents.POWERED.register(
-                (server, by) -> server.getPlayerList().getPlayers().forEach(player -> showTown(server, player)));
+        TerminalEvents.POWERED.register((server, by) -> {
+            server.getPlayerList().getPlayers().forEach(player -> showTown(server, player));
+            emptyToolbox(server);
+        });
+    }
+
+    /** With the town powered the toolbox shows no fuse, from that moment and not from its next opening. */
+    private static void emptyToolbox(MinecraftServer server) {
+        HaulRoad.of(server).ifPresent(road -> {
+            ServerLevel level = server.overworld();
+            BlockPos at = road.hauler().pos();
+            BlockState state = level.getBlockState(at);
+            if (state.is(ColonyKit.HAULER_LOCKER)) {
+                level.setBlock(at, state.setValue(TextureProperties.ACTIVE, false), Block.UPDATE_CLIENTS);
+            }
+        });
     }
 
     /** Tells the client where the town is, in a world with a Haul Road. */
@@ -90,22 +110,49 @@ final class HaulRoadEvents {
         }
     }
 
+    /**
+     * Makes the vein whole for a player at the shaft it has not been filled for. It waits while anyone, or any pod, is
+     * below road level there, whose way out the ore could close. Only a fill that set ore counts against the player, so
+     * a crew that arrives together each get one in turn.
+     */
     private static void fillVein(ServerLevel level, HaulRoad road, ServerPlayer player) {
         HaulRoadData data = HaulRoadData.get(level.getServer());
         if (data.veined(player.getUUID())
                 || !player.blockPosition().closerThan(road.shaft(), HaulRoadTuning.DEFAULT.veinReach())
-                || !level.isLoaded(road.vein())) {
+                || !level.isLoaded(road.vein())
+                || anyoneBelow(level, road.shaft())) {
             return;
         }
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
+        boolean[] filled = {false};
         BlockPos.betweenClosedStream(road.veinBox()).forEach(pos -> {
-            // Never round a pod or a player in the hole they dug.
-            // entity-query: asked round a player at the shaft, so its chunks are loaded
-            if (level.getBlockState(pos).isAir()
-                    && level.getEntities((Entity) null, new AABB(pos)).isEmpty()) {
+            if (level.getBlockState(pos).isAir()) {
                 level.setBlock(pos, ore, Block.UPDATE_ALL);
+                filled[0] = true;
             }
         });
-        data.fillVeinFor(player.getUUID());
+        if (filled[0]) {
+            data.fillVeinFor(player.getUUID());
+        }
+    }
+
+    /** Whether a player or a pod stands below the road's level anywhere round the shaft. */
+    private static boolean anyoneBelow(ServerLevel level, BlockPos shaft) {
+        double reach = HaulRoadTuning.DEFAULT.belowReach();
+        AABB under = new AABB(
+                shaft.getX() - reach,
+                level.getMinY(),
+                shaft.getZ() - reach,
+                shaft.getX() + reach,
+                shaft.getY() - SURFACE_SLACK,
+                shaft.getZ() + reach);
+        // entity-query: round the shaft, whose chunks a player is in; a pod farther off keeps its ticket with its pilot
+        return !level.getEntitiesOfClass(
+                        Entity.class,
+                        under,
+                        entity -> entity.getY() < shaft.getY() - SURFACE_SLACK
+                                && (entity instanceof PodEntity
+                                        || (entity instanceof Player other && !other.isSpectator())))
+                .isEmpty();
     }
 }

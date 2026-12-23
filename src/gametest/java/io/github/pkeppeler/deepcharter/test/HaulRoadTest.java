@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -41,6 +42,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -233,9 +235,13 @@ public class HaulRoadTest {
         helper.succeed();
     }
 
-    // A batch of its own: it empties the vein the other tests of the road count.
+    /**
+     * A batch of its own: it empties the vein the other tests of the road count. In turn: a whole vein marks nobody; an
+     * empty one stays empty while a pod is below it, and while one is parked in the pit; it fills once they are gone;
+     * and the same player does not get a second fill.
+     */
     @GameTest(environment = "deepcharter-test:haul_road_vein", maxTicks = MAX_TICKS)
-    public void theVeinIsWholeAgainForANewPlayer(GameTestHelper helper) {
+    public void theVeinFillsOnceForAPlayerAndNeverOverAPod(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
         AbsoluteWrites.restoreOnFinish(helper);
@@ -243,21 +249,59 @@ public class HaulRoadTest {
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
         MockPlayer late = MockPlayers.join(helper, "road-late-joiner");
         late.player().setGameMode(GameType.SURVIVAL);
-        boolean[] there = {false};
-        onRoadLoaded(helper, level, road, () -> {
-            BlockPos.betweenClosedStream(road.veinBox())
-                    .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        TestCleanups.onFinish(helper, pod::discard);
+        BoundingBox vein = road.veinBox();
+        // A hollow two by two and three tall under the vein, where a pod that bored through it stands.
+        BlockPos hollow = new BlockPos(vein.minX(), vein.minY() - 4, vein.minZ());
+        int[] step = {-1};
+        int[] since = {0};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(road.shaft(), hollow), () -> {
             charter(helper, late.player());
             late.teleportTo(level, Vec3.atBottomCenterOf(road.shaft().relative(Direction.NORTH, 6)), 0, 0);
-            there[0] = true;
+            step[0] = 0;
         });
         TestTicks.each(helper, () -> {
-            if (there[0]
-                    && BlockPos.betweenClosedStream(road.veinBox())
-                            .allMatch(pos -> level.getBlockState(pos).equals(ore))) {
-                helper.succeed();
+            if (step[0] < 0 || ++since[0] < 30) {
+                return;
             }
+            boolean whole = BlockPos.betweenClosedStream(vein)
+                    .allMatch(pos -> level.getBlockState(pos).equals(ore));
+            boolean empty = BlockPos.betweenClosedStream(vein)
+                    .allMatch(pos -> level.getBlockState(pos).isAir());
+            switch (step[0]) {
+                case 0 -> {
+                    expect(helper, whole, "the vein should start whole");
+                    BlockPos.betweenClosed(hollow, hollow.offset(1, 2, 1))
+                            .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+                    pod.setPos(hollow.getX() + 1, hollow.getY(), hollow.getZ() + 1);
+                    level.addFreshEntity(pod);
+                    mine(level, vein);
+                }
+                case 1 -> {
+                    expect(helper, empty, "a pod under the vein was buried");
+                    pod.setPos(vein.minX() + 1, vein.maxY() + 1, vein.minZ() + 1);
+                }
+                case 2 -> {
+                    expect(helper, empty, "a pod parked in the pit had the vein filled under it");
+                    pod.discard();
+                }
+                case 3 -> {
+                    expect(helper, whole, "the vein should fill once nobody is below the road");
+                    mine(level, vein);
+                }
+                default -> {
+                    expect(helper, empty, "one player had a second fill");
+                    helper.succeed();
+                }
+            }
+            step[0]++;
+            since[0] = 0;
         });
+    }
+
+    private static void mine(ServerLevel level, BoundingBox vein) {
+        BlockPos.betweenClosedStream(vein).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
     }
 
     /**
