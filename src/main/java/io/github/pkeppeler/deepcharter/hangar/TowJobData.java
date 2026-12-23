@@ -41,6 +41,7 @@ public final class TowJobData extends SavedData {
      * @param fuseOwed the Pay Office fuse is earned and nobody has been handed it yet
      * @param freeTug  the job's free tug, to give it back if it docks with nothing in tow
      * @param announced the charter has been told that the job is on offer
+     * @param taker    who pressed for it last: the one the objective line sends for the tug
      */
     public record Job(
             CharterId charter,
@@ -50,7 +51,8 @@ public final class TowJobData extends SavedData {
             Optional<Integer> spot,
             boolean fuseOwed,
             Optional<UUID> freeTug,
-            boolean announced) {
+            boolean announced,
+            Optional<UUID> taker) {
         private static final Codec<Job> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         CharterId.CODEC.fieldOf("charter").forGetter(Job::charter),
                         UUIDUtil.CODEC.optionalFieldOf("wreck").forGetter(Job::wreck),
@@ -59,7 +61,8 @@ public final class TowJobData extends SavedData {
                         Codec.INT.optionalFieldOf("spot").forGetter(Job::spot),
                         Codec.BOOL.fieldOf("fuse_owed").forGetter(Job::fuseOwed),
                         UUIDUtil.CODEC.optionalFieldOf("free_tug").forGetter(Job::freeTug),
-                        Codec.BOOL.fieldOf("announced").forGetter(Job::announced))
+                        Codec.BOOL.fieldOf("announced").forGetter(Job::announced),
+                        UUIDUtil.CODEC.optionalFieldOf("taker").forGetter(Job::taker))
                 .apply(instance, Job::new));
 
         /** True while the job is held and its free tug is still to be had. */
@@ -69,16 +72,34 @@ public final class TowJobData extends SavedData {
 
         /** A charter that has not taken the job yet. */
         private static Job none(CharterId charter) {
-            return new Job(charter, Optional.empty(), false, false, Optional.empty(), false, Optional.empty(), false);
+            return new Job(
+                    charter,
+                    Optional.empty(),
+                    false,
+                    false,
+                    Optional.empty(),
+                    false,
+                    Optional.empty(),
+                    false,
+                    Optional.empty());
         }
 
         private Job with(Optional<UUID> pod, boolean isDone, Optional<Integer> at, boolean owesFuse) {
-            return new Job(charter, pod, isDone, tugUsed, at, owesFuse, freeTug, announced);
+            return new Job(charter, pod, isDone, tugUsed, at, owesFuse, freeTug, announced, taker);
         }
 
         /** Holding the shaft {@code at}, its wreck not laid yet. */
-        Job claiming(int at) {
-            return with(Optional.empty(), done, Optional.of(at), fuseOwed);
+        Job claiming(int at, UUID by) {
+            return new Job(
+                    charter,
+                    Optional.empty(),
+                    done,
+                    tugUsed,
+                    Optional.of(at),
+                    fuseOwed,
+                    freeTug,
+                    announced,
+                    Optional.of(by));
         }
 
         Job laid(UUID pod) {
@@ -100,16 +121,16 @@ public final class TowJobData extends SavedData {
 
         /** The charter has its free tug, {@code tug}. */
         Job withTug(UUID tug) {
-            return new Job(charter, wreck, done, true, spot, fuseOwed, Optional.of(tug), announced);
+            return new Job(charter, wreck, done, true, spot, fuseOwed, Optional.of(tug), announced, taker);
         }
 
         /** The free tug is back unused: the next one is free again. */
         Job withTugBack() {
-            return new Job(charter, wreck, done, false, spot, fuseOwed, Optional.empty(), announced);
+            return new Job(charter, wreck, done, false, spot, fuseOwed, Optional.empty(), announced, taker);
         }
 
         Job withAnnounced() {
-            return new Job(charter, wreck, done, tugUsed, spot, fuseOwed, freeTug, true);
+            return new Job(charter, wreck, done, tugUsed, spot, fuseOwed, freeTug, true, taker);
         }
     }
 

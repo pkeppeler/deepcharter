@@ -525,7 +525,7 @@ public class HandbookChaptersOneToFiveTest {
                 "deepcharter.handbook.appendix.margin"));
         lang.keySet().stream().filter(key -> PROSE_KEY.matcher(key).matches()).forEach(keys::add);
         for (String page : List.of(
-                "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.6",
+                "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5",
                 "deepcharter.handbook.appendix.page.3")) {
             if (!keys.contains(page)) {
                 throw helper.assertionException("the pages should include %s", page);

@@ -308,7 +308,7 @@ public final class Hangar {
         }
     }
 
-    static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
+    public static Optional<PodEntity> podOf(MinecraftServer server, UUID id) {
         for (ServerLevel level : server.getAllLevels()) {
             // entity-query: a miss in every level means the pod is not loaded, which every caller handles: it waits for
             // the pod's ENTITY_LOAD, or condemns it until then

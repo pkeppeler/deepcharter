@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -77,7 +78,7 @@ public final class GasHazard {
                         pod,
                         HullCause.GAS_BLAST,
                         taken,
-                        "deepcharter.ore.gas_blast",
+                        shown -> Component.translatable("deepcharter.ore.gas_blast", shown),
                         DeepSound.POD_EXPLOSION,
                         ParticleTypes.SNEEZE,
                         24);

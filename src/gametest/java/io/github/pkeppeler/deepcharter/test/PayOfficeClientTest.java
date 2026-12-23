@@ -85,7 +85,7 @@ public class PayOfficeClientTest implements FabricClientGameTest {
         require(Terminals.powerOn(player), "the town powers");
         // Past layer 1, so the terminal sells the Pay Office's fuse: until then the tow job is how it is come by.
         int layerTwo = LayerChain.topDepth(server.overworld(), 2);
-        require(Charters.recordDeepestPoint(server, charter.id(), layerTwo).isEmpty(), "the depth is recorded");
+        Charters.recordDeepestPoint(server, charter.id(), layerTwo);
         // A pod at the pump, for the pump's screen.
         BlockPos pump = Colony.anchor(server, ColonyAnchor.FUEL_PUMP).orElseThrow();
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());

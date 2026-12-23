@@ -17,27 +17,27 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
   - Relays, a wreck's beacon repeating a dead crew's last words: `▌AUTOMATIC RELAY — POD <serial> — LOOP <n>` … `▌RELAY RESTARTS`. Relays repeat once a day from the moment they were recorded, so the loop counter is the number of days since.
 - **Senders:** `PERSONNEL, H. COLOM & CO.` (Joy), `POD MOLE-0117` (Hal, live), `[SOURCE UNKNOWN]` (fragments and Roz), `[MANY SOURCES]` (the Lattice), `THE CHAIRMAN`, `H. COLOM & CO.` (system), `CHECKPOINT 6, H. COLOM & CO.`, `HEAD OFFICE`.
 - **Milestones:** T01–T18 ship with the vertical slice (M2). The rest arrive with their layers.
-- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, and T02 is its message. #2218 cut T01, T02 and T06 down to what to do next.
+- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, and T02 is its message. #2202 took the directions out of T01, T02 and T06: the objective line gives them.
 
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded in a dark town · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! From the contract terminal, turn left. Just before the gate, take a fuse from the box and put it in the breaker.
+> Welcome to H. Colom & Co., [CHARTER]!
 >
 > — Joy, Personnel
 
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.
+> Welcome to H. Colom & Co., [CHARTER]! The lights are on.
 >
 > — Joy, Personnel
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on! The HANGAR is on the first street from the gate.
+> The power is back on!
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
 **T06 · Event: a charter's first Mole issued · Personnel**
-> Your first Mole is at the HANGAR, first street from the gate.
+> Your first Mole is waiting at the HANGAR.
 
 **T07 · Layer 1 entered · Personnel · B1**
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!

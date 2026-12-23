@@ -58,7 +58,7 @@ public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.5";
     /** The Fuel Is Life page on the climb home (#1275), which quotes what a climb of 100 m burns. */
-    private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.6";
+    private static final String CLIMB_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.3";
     /** The lava loop's page (#1667), which names the lining key as the player has it bound. */
     private static final String LAVA_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.3";
     /** The page on the hull's defences, which quotes the cells a coolant canister quenches. */
@@ -198,7 +198,6 @@ public final class HandbookScreen extends Screen {
             switch (this.pages.get(index)) {
                 case HandbookPage.Pencil pencil -> firstPencil = firstPencil < 0 ? index : firstPencil;
                 case HandbookPage.ChapterText text -> firstPages.putIfAbsent(text.number(), index);
-                case HandbookPage.ChapterControls controls -> firstPages.putIfAbsent(controls.number(), index);
                 case HandbookPage.Chapter chapter -> {
                     firstPages.putIfAbsent(chapter.number(), index);
                     byNumber.put(chapter.number(), chapter);
@@ -393,7 +392,6 @@ public final class HandbookScreen extends Screen {
         Identifier viewed = switch (pages.get(page)) {
             case HandbookPage.Chapter chapter when chapter.visibility() == HandbookVisibility.FULL -> chapter.id();
             case HandbookPage.ChapterText text -> text.id();
-            case HandbookPage.ChapterControls controls -> controls.id();
             default -> null;
         };
         if (viewed != null && !isRead.test(viewed) && reported.add(viewed)) {
@@ -825,10 +823,8 @@ public final class HandbookScreen extends Screen {
             case HandbookPage.Slip slip -> drawSlip(graphics);
             case HandbookPage.Letter letter -> drawLetter(graphics);
             case HandbookPage.Contents contents -> drawContents(graphics, contents);
-            case HandbookPage.Controls controls -> drawControls(graphics, controls);
+            case HandbookPage.Controls controls -> drawFlowing(graphics, controlsFlow(controls), index, onSheet);
             case HandbookPage.ChapterText text -> drawFlowing(graphics, chapterTextFlow(text), index, onSheet);
-            case HandbookPage.ChapterControls controls ->
-                drawFlowing(graphics, chapterControlsFlow(controls), index, onSheet);
             case HandbookPage.Chapter chapter -> drawChapter(graphics, chapter, hoveredStep, hoveredItem);
             case HandbookPage.Pencil pencil -> drawPencil(graphics, pencil);
             case HandbookPage.Appendix appendix -> drawAppendix(graphics);
@@ -1092,24 +1088,9 @@ public final class HandbookScreen extends Screen {
     private int chapterNumberAt(int pageIndex) {
         return switch (pages.get(pageIndex)) {
             case HandbookPage.ChapterText text -> text.number();
-            case HandbookPage.ChapterControls controls -> controls.number();
             case HandbookPage.Chapter chapter -> chapter.number();
             default -> throw new IllegalArgumentException("page " + pageIndex + " is not a chapter page");
         };
-    }
-
-    /** A page of the controls: its label and title, then each line, with the keys the player has bound now. */
-    private void drawControls(GuiGraphicsExtractor graphics, HandbookPage.Controls controls) {
-        int y = SheetFlow.draw(
-                graphics,
-                heading(
-                        tr("controls.label", controls.part(), controls.parts()),
-                        Component.translatable(HandbookControls.titleKey(controls.part()))),
-                paperTop + tuning().topMargin());
-        for (Component line : HandbookControls.lines(controls.part(), Minecraft.getInstance().options)) {
-            y = PaperDraw.wrapped(graphics, font, line, textLeft, y, textWidth, tuning().inkColor())
-                    + tuning().paragraphGap();
-        }
     }
 
     /**
@@ -1118,22 +1099,10 @@ public final class HandbookScreen extends Screen {
      */
     private record Flow(List<SheetFlow.Line> heading, List<SheetFlow.Line> body, String marginKey) {}
 
-    /** A chapter's text page: the chapter's label and title, then the text. */
-    private Flow chapterTextFlow(HandbookPage.ChapterText text) {
-        return new Flow(
-                heading(tr("chapter.label", text.number()), text.chapter().title()),
-                inked(chapterText(text.id(), text.part()), tuning().inkColor()),
-                textMarginKey(text.id(), text.part()));
-    }
-
-    /**
-     * A chapter's controls page: the chapter's label and the sheet's title, then each line, with the keys the player
-     * has bound now, a paragraph gap after each. Its margin note, if the language file has one, is keyed as the title
-     * with {@code .margin} after it.
-     */
-    private Flow chapterControlsFlow(HandbookPage.ChapterControls controls) {
+    /** A page of the controls: its label and title, then each line, with the keys the player has bound now. */
+    private Flow controlsFlow(HandbookPage.Controls controls) {
         List<SheetFlow.Line> body = new ArrayList<>();
-        for (Component line : HandbookControls.lines(controls.id(), controls.part(), Minecraft.getInstance().options)) {
+        for (Component line : HandbookControls.lines(controls.sheet(), Minecraft.getInstance().options)) {
             List<SheetFlow.Line> inked = inked(line, tuning().inkColor());
             body.addAll(inked.subList(0, inked.size() - 1));
             SheetFlow.Line last = inked.getLast();
@@ -1141,10 +1110,18 @@ public final class HandbookScreen extends Screen {
         }
         return new Flow(
                 heading(
-                        tr("chapter.label", controls.number()),
-                        Component.translatable(HandbookControls.titleKey(controls.id(), controls.part()))),
+                        tr("controls.label", controls.part(), controls.parts()),
+                        Component.translatable(HandbookControls.titleKey(controls.sheet()))),
                 body,
-                HandbookControls.titleKey(controls.id(), controls.part()) + ".margin");
+                HandbookControls.titleKey(controls.sheet()) + ".margin");
+    }
+
+    /** A chapter's text page: the chapter's label and title, then the text. */
+    private Flow chapterTextFlow(HandbookPage.ChapterText text) {
+        return new Flow(
+                heading(tr("chapter.label", text.number()), text.chapter().title()),
+                inked(chapterText(text.id(), text.part()), tuning().inkColor()),
+                textMarginKey(text.id(), text.part()));
     }
 
     /**
@@ -1568,8 +1545,8 @@ public final class HandbookScreen extends Screen {
         sheetStarts = pages.stream()
                 .map(content -> switch (content) {
                     case HandbookPage.ChapterText text -> flowStarts(chapterTextFlow(text));
-                    case HandbookPage.ChapterControls controls -> flowStarts(chapterControlsFlow(controls));
                     case HandbookPage.Contract contract -> flowStarts(contractFlow(contract));
+                    case HandbookPage.Controls controls -> flowStarts(controlsFlow(controls));
                     default -> List.of(0);
                 })
                 .toList();

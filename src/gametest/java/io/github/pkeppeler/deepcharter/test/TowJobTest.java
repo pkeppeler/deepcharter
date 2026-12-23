@@ -29,12 +29,15 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.hangar.TowJobSite;
+import io.github.pkeppeler.deepcharter.hangar.TowObjective;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -543,7 +546,8 @@ public class TowJobTest {
 
     // A record that holds the shaft, with the job open and nothing else of it used.
     private static TowJobData.Job holding(CharterId charter, Optional<UUID> wreck, int spot) {
-        return new TowJobData.Job(charter, wreck, false, false, Optional.of(spot), false, Optional.empty(), false);
+        return new TowJobData.Job(
+                charter, wreck, false, false, Optional.of(spot), false, Optional.empty(), false, Optional.empty());
     }
 
     // Every shaft held, by charters of nobody and with no wreck to let go.
@@ -1256,6 +1260,137 @@ public class TowJobTest {
         return there;
     }
 
+    // ADR 0208: the job's steps are on the objective line, for the one doing it and not for a crewmate by.
+    @GameTest(environment = "deepcharter-test:tow_job_e", maxTicks = JOB_TICKS)
+    public void theObjectiveLineNamesEachStepToTheOneDoingIt(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer hauler = member(helper, "JobLine");
+                    MockPlayer friend = MockPlayers.join(helper, "JobFriend");
+                    MinecraftServer server = server(helper);
+                    expect(
+                            helper,
+                            Charters.apply(server, friend.player().getUUID(), idOf(helper, hauler))
+                                    .isEmpty(),
+                            "the friend applies");
+                    expect(
+                            helper,
+                            Charters.approve(
+                                            server,
+                                            hauler.player().getUUID(),
+                                            friend.player().getUUID())
+                                    .isEmpty(),
+                            "and is taken on");
+                    BlockPos console = console(helper, hauler);
+                    reachLayerOne(helper, hauler);
+                    notTurnedUp(helper);
+                    noLine(helper, hauler, "before the job is taken");
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job");
+                    line(helper, hauler, "get_tug", "no tug yet");
+                    noLine(helper, friend, "a friend by, with no tug and no cable");
+                    whenLaid(
+                            helper,
+                            steps,
+                            () -> withFreshWorld(helper, () -> {
+                                foundTheHangar(helper);
+                                walkTheLines(helper, hauler, friend, before);
+                            }),
+                            hauler);
+                }));
+    }
+
+    private static void walkTheLines(GameTestHelper helper, MockPlayer hauler, MockPlayer friend, Set<UUID> before) {
+        MinecraftServer server = server(helper);
+        BlockPos console = console(helper, hauler);
+        TowJobSite site = firstSite(helper);
+        PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
+        expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "the free tug");
+        PodEntity tug = tugOf(helper, before, hauler);
+        line(helper, hauler, "dive", "the tug is in the bay");
+        expect(helper, hauler.player().startRiding(tug, true, false), "boarding");
+        line(helper, hauler, "dive", "at the controls, above ground");
+
+        hauler.player().stopRiding();
+        PodEntity below = moved(helper, tug, site.level(), Vec3.atBottomCenterOf(site.floor()));
+        hauler.teleportTo(site.level(), Vec3.atBottomCenterOf(site.floor().offset(2, 0, 0)), 0, 0);
+        expect(helper, hauler.player().startRiding(below, true, false), "boarding below");
+        below.setOnGround(true);
+        line(helper, hauler, "take_cable", "landed, seated, no cable");
+        hauler.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+        line(helper, hauler, "get_out", "landed with the cable");
+        hauler.player().stopRiding();
+        line(helper, hauler, "hook", "on foot with the cable");
+        hauler.player().getInventory().clearContent();
+        line(helper, hauler, "sneak_cable", "on foot without it");
+        noLine(helper, friend, "a friend, whatever the hauler does");
+
+        PodTowing.attach(below, wreck);
+        line(helper, hauler, "board", "hooked, on foot");
+        expect(helper, hauler.player().startRiding(below, true, false), "boarding to climb");
+        line(helper, hauler, "climb", "hooked, at the controls");
+        hauler.player().stopRiding();
+        PodTowing.detach(wreck);
+
+        // Delivered with the fuse owed, then carried.
+        TowJobData data = server.getDataStorage().computeIfAbsent(TowJobData.TYPE);
+        UUID taker = hauler.player().getUUID();
+        data.put(new TowJobData.Job(
+                idOf(helper, hauler),
+                Optional.empty(),
+                true,
+                true,
+                Optional.empty(),
+                true,
+                Optional.empty(),
+                true,
+                Optional.of(taker)));
+        line(helper, hauler, "fuse_owed", "owed");
+        data.put(new TowJobData.Job(
+                idOf(helper, hauler),
+                Optional.empty(),
+                true,
+                true,
+                Optional.empty(),
+                false,
+                Optional.empty(),
+                true,
+                Optional.of(taker)));
+        noLine(helper, hauler, "done, with no fuse in the pack");
+        hauler.player().getInventory().add(new ItemStack(Building.PAY_OFFICE.fuse()));
+        withPayOffice(helper, false, () -> line(helper, hauler, "fit_fuse", "carrying the fuse"));
+        hauler.player().getInventory().clearContent();
+        below.discard();
+        wreck.discard();
+        discardOwn(helper, before, hauler);
+        hauler.leave();
+        friend.leave();
+        clearFloor(helper);
+        helper.succeed();
+    }
+
+    private static void line(GameTestHelper helper, MockPlayer member, String key, String when) {
+        Optional<TowObjective> found = TowObjective.of(server(helper), member.player());
+        String got = found.map(step -> step.text().getContents() instanceof TranslatableContents words
+                        ? words.getKey().replace("deepcharter.objective.tow_job.", "")
+                        : "?")
+                .orElse("nothing");
+        expect(helper, got.equals(key), "%s: the line should be %s, got %s", when, key, got);
+        expect(
+                helper,
+                ObjectiveLine.decide(server(helper), member.player())
+                        .filter(verdict -> verdict.state() == ObjectiveState.TOW_JOB)
+                        .isPresent(),
+                "%s: and it is the objective line",
+                when);
+    }
+
+    private static void noLine(GameTestHelper helper, MockPlayer member, String when) {
+        Optional<TowObjective> found = TowObjective.of(server(helper), member.player());
+        expect(helper, found.isEmpty(), "%s: no line of the job, got %s", when, found);
+    }
+
     @GameTest
     public void theJobsRecordSurvivesASaveAndAnotherVersionIsKeptAndNeverThrows(GameTestHelper helper) {
         TowJobData data = new TowJobData();
@@ -1267,7 +1402,8 @@ public class TowJobTest {
                 Optional.of(3),
                 true,
                 Optional.of(UUID.randomUUID()),
-                true));
+                true,
+                Optional.of(UUID.randomUUID())));
         data.markCut(2);
         Tag saved = TowJobData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         TowJobData loaded = TowJobData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();

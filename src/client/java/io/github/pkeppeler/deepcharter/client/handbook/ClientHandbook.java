@@ -28,7 +28,11 @@ public final class ClientHandbook {
         Set<Identifier> next = Set.copyOf(newCompleted);
         List<Identifier> fresh = !synced
                 ? List.of()
-                : next.stream().filter(id -> !completed.contains(id)).sorted().toList();
+                // What the charter has only met binds a page and is no step: it neither pops up nor counts.
+                : next.stream()
+                        .filter(id -> !completed.contains(id) && !id.getPath().startsWith("handbook/met/"))
+                        .sorted()
+                        .toList();
         completed = next;
         synced = true;
         return fresh.size() > MOST_TOASTED_AT_ONCE ? List.of() : fresh;

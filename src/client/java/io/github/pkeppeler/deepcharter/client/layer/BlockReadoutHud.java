@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -49,7 +50,8 @@ public final class BlockReadoutHud {
         ReadoutLook look = ReadoutLook.current();
         int widest = widest(font, readout);
         int height = font.lineHeight;
-        if (readout.hint().isPresent()) {
+        Optional<Component> hint = hint(readout);
+        if (hint.isPresent()) {
             height += font.lineHeight + look.lineGap();
         }
         int width = (int) Math.ceil(widest * look.scale());
@@ -60,7 +62,12 @@ public final class BlockReadoutHud {
 
     private static int widest(Font font, Readout readout) {
         int widest = font.width(readout.name());
-        return readout.hint().map(hint -> Math.max(widest, font.width(hint))).orElse(widest);
+        return hint(readout).map(hint -> Math.max(widest, font.width(hint))).orElse(widest);
+    }
+
+    /** The hint as it is drawn: a key it names reads as it does in the objective line. */
+    private static Optional<Component> hint(Readout readout) {
+        return readout.hint().map(hint -> ObjectiveHud.worded(Minecraft.getInstance().options, hint));
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
@@ -113,8 +120,7 @@ public final class BlockReadoutHud {
         graphics.pose().scale((float) look.scale(), (float) look.scale());
         int widest = widest(font, shown.get());
         centred(graphics, font, widest, shown.get().name(), 0, Colors.withAlpha(look.nameColor(), alpha));
-        shown.get()
-                .hint()
+        hint(shown.get())
                 .ifPresent(hint -> centred(
                         graphics,
                         font,

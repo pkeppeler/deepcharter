@@ -10,6 +10,7 @@ public final class HandbookClientInit {
     public static void init() {
         HandbookClientRegistry.register();
         VanillaToasts.init();
+        ObjectiveHud.init();
         ObtainableCreativeTabs.init();
     }
 }

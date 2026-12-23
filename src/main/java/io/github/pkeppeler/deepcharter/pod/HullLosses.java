@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -84,6 +85,11 @@ public final class HullLosses {
         if (losses != null && pod.hull() > losses.getLast().hullAfter()) {
             LOSSES.remove(pod);
         }
+    }
+
+    /** Whether the pod has lost hull to any of {@code causes} since its hull last rose. */
+    public static boolean sawAny(PodEntity pod, Set<HullCause> causes) {
+        return losses(pod).stream().anyMatch(loss -> causes.contains(loss.cause()));
     }
 
     /** The pod's latest losses since its hull last rose, oldest first. */

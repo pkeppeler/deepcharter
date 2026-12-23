@@ -25,39 +25,78 @@ import net.minecraft.world.item.Item;
  * @param order      where the chapter stands in the handbook, lowest first
  * @param title      the chapter title
  * @param directives what the chapter asks of the crew, in the order shown; never empty, ids unique
+ * @param pages      for text page {@code n} of the chapter (from 1), the directive that binds it into the book once
+ *                   done: the entry at {@code n - 1}. Empty: every text page is bound while the chapter is open.
  */
-public record HandbookChapter(int order, Component title, List<Entry> directives) {
-    public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(
-                    instance -> instance.group(
+public record HandbookChapter(int order, Component title, List<Entry> directives, List<Identifier> pages) {
+    public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(instance ->
+                    instance.group(
                                     Codec.INT.fieldOf("order").forGetter(HandbookChapter::order),
                                     ComponentSerialization.CODEC
                                             .fieldOf("title")
                                             .forGetter(HandbookChapter::title),
-                                    Entry.CODEC.listOf().fieldOf("directives").forGetter(HandbookChapter::directives))
+                                    Entry.CODEC.listOf().fieldOf("directives").forGetter(HandbookChapter::directives),
+                                    Identifier.CODEC
+                                            .listOf()
+                                            .optionalFieldOf("pages", List.of())
+                                            .forGetter(HandbookChapter::pages))
                             .apply(instance, HandbookChapter::new))
             .validate(HandbookChapter::validate);
 
     public HandbookChapter {
         directives = List.copyOf(directives);
+        pages = List.copyOf(pages);
+    }
+
+    /** A chapter whose text pages are all bound while it is open. */
+    // test-seam: tests build chapters and steps with no lines or pages of their own
+    public HandbookChapter(int order, Component title, List<Entry> directives) {
+        this(order, title, directives, List.of());
     }
 
     /**
      * One directive: its id, which is also the id of its advancement, the line the handbook shows, and what the step
      * asks the player to obtain or craft, one slot each (never the ingredients of one). {@code targets} is for the
      * quest map's index card only, where a click opens the shown item's recipe: nothing here takes the items.
+     * The rest words the objective line (ADR 0208): {@code places} is where the step is done, the first that resolves
+     * taking the arrow; {@code aboard} says it is done from a pod's seat; {@code keys} are the bindings its line names,
+     * without their {@code key.}, in the order of its {@code %s}; {@code beforeCharter} says a player takes it before
+     * they sign on.
      */
-    public record Entry(Identifier id, Component text, List<TargetSlot> targets) {
+    public record Entry(
+            Identifier id,
+            Component text,
+            List<TargetSlot> targets,
+            List<ObjectivePlace> places,
+            boolean aboard,
+            List<String> keys,
+            boolean beforeCharter) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Identifier.CODEC.fieldOf("id").forGetter(Entry::id),
                         ComponentSerialization.CODEC.fieldOf("text").forGetter(Entry::text),
                         TargetSlot.CODEC
                                 .listOf()
                                 .optionalFieldOf("targets", List.of())
-                                .forGetter(Entry::targets))
+                                .forGetter(Entry::targets),
+                        ObjectivePlace.CODEC
+                                .listOf()
+                                .optionalFieldOf("places", List.of())
+                                .forGetter(Entry::places),
+                        Codec.BOOL.optionalFieldOf("aboard", false).forGetter(Entry::aboard),
+                        Codec.STRING.listOf().optionalFieldOf("keys", List.of()).forGetter(Entry::keys),
+                        Codec.BOOL.optionalFieldOf("before_charter", false).forGetter(Entry::beforeCharter))
                 .apply(instance, Entry::new));
 
         public Entry {
             targets = List.copyOf(targets);
+            places = List.copyOf(places);
+            keys = List.copyOf(keys);
+        }
+
+        /** A step with a line of no keys and no place. */
+        // test-seam: tests build chapters and steps with no lines or pages of their own
+        public Entry(Identifier id, Component text, List<TargetSlot> targets) {
+            this(id, text, targets, List.of(), false, List.of(), false);
         }
     }
 

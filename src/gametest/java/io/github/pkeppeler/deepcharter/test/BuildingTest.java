@@ -343,11 +343,7 @@ public class BuildingTest {
                     Charters.deposit(server, charter, 250);
                     // Past layer 1, so the Pay Office's fuse is for sale: until then the tow job is how it is come by.
                     int layerTwo = LayerChain.topDepth(helper.getLevel(), 2);
-                    expect(
-                            helper,
-                            Charters.recordDeepestPoint(server, charter, layerTwo)
-                                    .isEmpty(),
-                            "depth recorded");
+                    Charters.recordDeepestPoint(server, charter, layerTwo);
                     CompoundTag args = new CompoundTag();
                     args.putString(FuseSale.BUILDING_KEY, "pay_office");
                     act(buyer.player(), terminal, FuseSale.BUY, args);

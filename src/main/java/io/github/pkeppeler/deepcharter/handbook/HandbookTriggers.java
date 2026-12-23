@@ -2,18 +2,32 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -22,6 +36,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
@@ -30,6 +46,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
@@ -37,6 +55,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
@@ -69,25 +88,40 @@ import net.minecraft.world.level.Level;
  */
 public final class HandbookTriggers {
     static final Identifier POWER_TOWN = directive("back_online/power_town");
-    private static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
-    private static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
+    static final Identifier BOARD_MOLE = directive("meet_the_mole/board_mole");
+    static final Identifier REFUEL_MOLE = directive("fuel_is_life/refuel_mole");
     private static final Identifier FLY_MOLE = directive("fuel_is_life/fly_mole");
-    private static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");
+    static final Identifier DRILL_DOWN = directive("fuel_is_life/drill_down");
     private static final Identifier RETURN_TO_COLONY = directive("fuel_is_life/return_to_colony");
-    private static final Identifier SELL_ORE = directive("every_sale_counts/sell_ore");
-    private static final Identifier BUY_COMPONENT = directive("every_sale_counts/buy_component");
-    private static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
+    static final Identifier SELL_ORE = directive("every_sale_counts/sell_ore");
+    private static final Set<OreType> TOWER_ORES = Set.of(OreType.EINSTEINIUM, OreType.COBALTIUM, OreType.PLATINIUM);
+    static final Identifier BUY_COMPONENT = directive("every_sale_counts/buy_component");
+    static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
     private static final Identifier FIND_ORE = directive("seeing_below/find_ore");
-    private static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
+    static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
     private static final Identifier FIT_HOPPER = directive("staying_safe/fit_hopper");
     private static final Identifier FUSE_BRICK = directive("staying_safe/fuse_brick");
-    private static final Identifier LINE_SLAB = directive("staying_safe/line_slab");
+    static final Identifier LINE_SLAB = directive("staying_safe/line_slab");
     private static final Identifier REACH_DEEP_CLAIM = directive("staying_safe/reach_deep_claim");
     private static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
     private static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
     private static final Identifier TOW_PROSPECTOR = directive("company_property/tow_prospector");
     private static final Identifier RESTORE_PROSPECTOR = directive("company_property/restore_prospector");
     private static final Identifier REACH_WORKINGS_FLOOR = directive("company_property/reach_workings_floor");
+    /** What a player meets that binds a page: a hazard's hurt, static, hard rock, and so on (ADR 0208). */
+    static final Identifier MET_HAZARD = directive("met/hazard");
+
+    static final Identifier MET_STATIC = directive("met/static");
+    static final Identifier MET_HEAT = directive("met/heat");
+    static final Identifier MET_HARD_ROCK = directive("met/hard_rock");
+    static final Identifier MET_OUTPOST = directive("met/outpost");
+    static final Identifier MET_LISTENING = directive("met/listening");
+    static final Identifier MET_LIGHT_TOWER = directive("met/light_tower");
+    static final Identifier MET_RECOVERY = directive("met/recovery");
+
+    private static final Set<HullCause> HAZARD_HURTS =
+            Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST);
+
     /** Layer 1, the Claim, and layer 2, the Old Workings. */
     private static final int THE_CLAIM = 1;
 
@@ -119,11 +153,23 @@ public final class HandbookTriggers {
                 Directives.fire(player, RESTORE_PROSPECTOR);
             }
         });
+        // The first relay is the first thing on the line: static is what comes of it.
+        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> {
+            if (transmission.framing() == Transmission.Framing.RELAY) {
+                HandbookProgress.meet(player, MET_STATIC);
+            }
+        });
+        TerminalEvents.OPENED.register((server, type, player, pos) -> {
+            if (type == HangarTerminal.TYPE) {
+                HandbookProgress.meet(player, MET_RECOVERY);
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % HandbookTuning.DEFAULT.triggerPollTicks() == 0) {
                 for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                     creditPast(server, player);
                     pollPlayer(server, player);
+                    pollMet(server, player);
                 }
             }
         });
@@ -131,6 +177,9 @@ public final class HandbookTriggers {
 
     /** A part fitted from a unit or bought at the upgrade terminal: the scanner and the spoil hopper are steps. */
     private static void onFitted(ServerPlayer player, ComponentTrack track) {
+        if (track == ComponentTrack.LISTENER) {
+            HandbookProgress.meet(player, MET_LISTENING);
+        }
         if (track == ComponentTrack.SCANNER) {
             Directives.fire(player, INSTALL_SCANNER);
         } else if (track == ComponentTrack.SPOIL_HOPPER) {
@@ -204,6 +253,76 @@ public final class HandbookTriggers {
         if (!done.contains(FIND_PROSPECTOR) && prospectorWreckNear(level, player)) {
             Directives.fire(player, FIND_PROSPECTOR);
         }
+    }
+
+    /**
+     * Binds the pages of what {@code player} meets now. Public so that a test can poll one player. Does nothing while
+     * the saved state is unreadable.
+     */
+    public static void pollMet(MinecraftServer server, ServerPlayer player) {
+        if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()
+                || HandbookProgress.readableData(server).isEmpty()) {
+            return;
+        }
+        Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
+        Optional<PodEntity> riding = player.getVehicle() instanceof PodEntity pod ? Optional.of(pod) : Optional.empty();
+        Optional<Zones.Zone> zone = Zones.of(player.level(), player.getBlockY());
+        meetOnce(
+                player,
+                done,
+                MET_HAZARD,
+                () -> riding.filter(pod -> HullLosses.sawAny(pod, HAZARD_HURTS)).isPresent());
+        // Below the Claim's topsoil is where lava starts.
+        meetOnce(
+                player,
+                done,
+                MET_HEAT,
+                () -> zone.filter(found -> found.layer() > THE_CLAIM || found.index() > 0)
+                        .isPresent());
+        meetOnce(
+                player,
+                done,
+                MET_HARD_ROCK,
+                () -> player.getInventory()
+                        .contains(stack -> HandDrill.of(stack).isPresent()));
+        meetOnce(player, done, MET_OUTPOST, () -> {
+            if (player.getInventory().contains(stack -> stack.is(OutpostRegistry.KIT))) {
+                return true;
+            }
+            CharterId charter = Charters.readableCharterOf(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            return OutpostData.get(server).all().stream()
+                    .anyMatch(outpost -> outpost.charter().equals(charter));
+        });
+        meetOnce(player, done, MET_LIGHT_TOWER, () -> holdsTowerPart(player, riding));
+        meetOnce(player, done, MET_RECOVERY, () -> inTrouble(server, player));
+    }
+
+    private static void meetOnce(ServerPlayer player, Set<Identifier> done, Identifier event, BooleanSupplier met) {
+        if (!done.contains(event) && met.getAsBoolean()) {
+            HandbookProgress.meet(player, event);
+        }
+    }
+
+    private static boolean holdsTowerPart(ServerPlayer player, Optional<PodEntity> riding) {
+        Predicate<ItemStack> part = stack -> stack.is(LightTowerRegistry.LIGHT_TOWER_ITEM)
+                || OreRegistry.typeOf(stack).filter(TOWER_ORES::contains).isPresent();
+        return player.getInventory().contains(part)
+                || riding.filter(pod -> pod.cargo().entries().stream().anyMatch(entry -> part.test(entry.stack())))
+                        .isPresent();
+    }
+
+    /** A cable in the pack, or the player's own Mole wrecked or run dry. */
+    private static boolean inTrouble(MinecraftServer server, ServerPlayer player) {
+        if (player.getInventory().contains(stack -> stack.is(PodRegistry.TOW_CABLE))) {
+            return true;
+        }
+        Optional<HangarData.Slot> slot = HangarData.readable(server).flatMap(data -> data.slotOf(player.getUUID()));
+        return slot.filter(HangarData.Slot::wrecked).isPresent()
+                || slot.flatMap(found -> Hangar.podOf(server, found.pod()))
+                        .filter(PodEntity::stranded)
+                        .isPresent();
     }
 
     private static boolean prospectorWreckNear(ServerLevel level, ServerPlayer player) {

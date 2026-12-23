@@ -22,6 +22,10 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param accountChatGap space between chat's lowest line and the account line under it
  * @param accountY where the account line sits on a GUI too narrow for it under chat, as a fraction of the screen height
  * @param accountColor its text
+ * @param objectiveMargin least space between the objective line and the screen's edges
+ * @param objectivePad space between the objective line's backing and its text, and between it and the HUD above
+ * @param objectiveColor its text
+ * @param objectiveBackColor the backing behind it
  */
 public record HudLook(
         int podStatusMargin,
@@ -39,7 +43,11 @@ public record HudLook(
         int accountMargin,
         int accountChatGap,
         double accountY,
-        int accountColor) {
+        int accountColor,
+        int objectiveMargin,
+        int objectivePad,
+        int objectiveColor,
+        int objectiveBackColor) {
     public static HudLook current() {
         return UiTheme.current().hud();
     }
@@ -61,6 +69,10 @@ public record HudLook(
                 d.integer("accountMargin", 0),
                 d.integer("accountChatGap", 0),
                 d.decimal("accountY", 0, 1),
-                d.color("accountColor"));
+                d.color("accountColor"),
+                d.integer("objectiveMargin", 0),
+                d.integer("objectivePad", 0),
+                d.color("objectiveColor"),
+                d.color("objectiveBackColor"));
     }
 }

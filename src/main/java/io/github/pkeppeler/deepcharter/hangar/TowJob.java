@@ -38,7 +38,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -71,10 +70,6 @@ import net.minecraft.world.phys.Vec3;
 public final class TowJob {
     public static final Identifier TAKE_JOB = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "take_tow_job");
 
-    /** Blocks from the wreck at which a member of its charter is told how to tow it: the whole chamber. */
-    private static final double NEAR = 16.0;
-    /** Blocks from the wreck within which a member is told that it is on the cable. */
-    private static final double HOOK_EARSHOT = 24.0;
     /** Blocks above or below the hangar's floor that a wreck counts as home. */
     private static final double HOME_HEIGHT = 6.0;
     /** Blocks from the hangar anchor within which a member is handed a fuse still owed. */
@@ -91,16 +86,6 @@ public final class TowJob {
     /** Ticks after a tug docks before the job pays, so its lines do not print over the tug's. */
     private static final int AFTER_DOCK_TICKS = 60;
 
-    /** What a player has been told of the job since they joined: each line once. */
-    private enum Lesson {
-        TUG,
-        HOOK,
-        CLIMB
-    }
-
-    private record Told(UUID player, Lesson lesson) {}
-
-    private static final Set<Told> TOLD = new HashSet<>();
     /** The game time a tug last docked. */
     private static long dockedAt = -AFTER_DOCK_TICKS;
 
@@ -125,10 +110,7 @@ public final class TowJob {
         UseEntityCallback.EVENT.addPhaseOrdering(BEFORE_WRECKS, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(BEFORE_WRECKS, TowJob::onUse);
         DoorLines.register(Building.PAY_OFFICE, TowJob::doorLine);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                TOLD.removeIf(told -> told.player().equals(handler.getPlayer().getUUID())));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            TOLD.clear();
             dockedAt = -AFTER_DOCK_TICKS;
             forgetCutting();
         });
@@ -225,12 +207,15 @@ public final class TowJob {
 
     /** True when {@code pod} is in one of the old shafts, below the yard. */
     static boolean isDownAShaft(MinecraftServer server, PodEntity pod) {
-        return TowJobSite.all(server).stream()
-                .anyMatch(site -> pod.level() == site.level()
-                        && Math.abs(pod.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
-                        && Math.abs(pod.getZ() - (site.floor().getZ() + 0.5)) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
-                        && pod.getY() >= site.bottom()
-                        && pod.getY() < site.mouth().getY() - 1);
+        return TowJobSite.all(server).stream().anyMatch(site -> isDownShaft(site, pod));
+    }
+
+    static boolean isDownShaft(TowJobSite site, PodEntity pod) {
+        return pod.level() == site.level()
+                && Math.abs(pod.getX() - (site.floor().getX() + 0.5)) <= TowJobSite.CHAMBER_HALF_EAST + 1
+                && Math.abs(pod.getZ() - (site.floor().getZ() + 0.5)) <= TowJobSite.CHAMBER_HALF_SOUTH + 1
+                && pod.getY() >= site.bottom()
+                && pod.getY() < site.mouth().getY() - 1;
     }
 
     /** True for the wreck of an open job, which no other hangar action may take. */
@@ -271,7 +256,7 @@ public final class TowJob {
         if (site.isEmpty()) {
             return refuse("job_crowded");
         }
-        data.get().put(job.claiming(site.get().spot()));
+        data.get().put(job.claiming(site.get().spot(), context.player().getUUID()));
         tellCharter(
                 server,
                 charter,
@@ -474,12 +459,8 @@ public final class TowJob {
         if (charter.isEmpty()) {
             return;
         }
-        if (isHome(server, pod)) {
-            if (server.overworld().getGameTime() - dockedAt >= AFTER_DOCK_TICKS) {
-                deliver(server, charter.get(), job.get(), pod);
-            }
-        } else {
-            teach(level, charter.get(), job.get(), pod);
+        if (isHome(server, pod) && server.overworld().getGameTime() - dockedAt >= AFTER_DOCK_TICKS) {
+            deliver(server, charter.get(), job.get(), pod);
         }
     }
 
@@ -597,46 +578,6 @@ public final class TowJob {
                 charter,
                 Component.translatable(
                         "deepcharter.hangar.job.fuse", player.getGameProfile().name()));
-    }
-
-    /** The line for where the tow has got to, to each member near who has not had it: tug, hook, then climb. */
-    private static void teach(ServerLevel level, Charter charter, TowJobData.Job job, PodEntity wreck) {
-        boolean towed = PodTowing.tower(wreck).isPresent();
-        // entity-query: only picks which hint a member by the wreck reads. A miss says to bring a tug, which
-        // costs nobody anything
-        boolean tugAtHand = !level.getEntitiesOfClass(
-                        PodEntity.class,
-                        wreck.getBoundingBox().inflate(HOOK_EARSHOT),
-                        pod -> pod.chassis().isTug())
-                .isEmpty();
-        double reach = towed ? HOOK_EARSHOT : NEAR;
-        for (ServerPlayer player : online(level.getServer(), charter).toList()) {
-            if (player.level() != level || player.distanceToSqr(wreck) > reach * reach) {
-                continue;
-            }
-            Lesson lesson = towed ? Lesson.CLIMB : tugAtHand ? Lesson.HOOK : Lesson.TUG;
-            if (!TOLD.add(new Told(player.getUUID(), lesson))) {
-                continue;
-            }
-            player.sendSystemMessage(
-                    switch (lesson) {
-                        case TUG ->
-                            Component.translatable(
-                                    job.tugUsed() ? "deepcharter.hangar.job.tug" : "deepcharter.hangar.job.tug_free",
-                                    Component.keybind("key.jump"));
-                        case HOOK ->
-                            Component.translatable(
-                                    "deepcharter.hangar.job.hook",
-                                    Component.keybind("key.inventory"),
-                                    Component.keybind("key.sneak"),
-                                    Component.keybind("key.use"));
-                        case CLIMB ->
-                            Component.translatable(
-                                    "deepcharter.hangar.job.climb",
-                                    Component.keybind("key.use"),
-                                    Component.keybind("key.jump"));
-                    });
-        }
     }
 
     /** A job's wreck that leaves the world other than through the hangar's delivery opens the job again. */
