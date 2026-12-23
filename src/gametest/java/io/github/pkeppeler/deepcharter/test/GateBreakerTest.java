@@ -32,8 +32,8 @@ public class GateBreakerTest {
 
     private static final int ROAD_NEAR = 2;
     /**
-     * Blocks west of the gate's posts a player looks from, the approach: from just outside the gate's own lamp post, which
-     * stands 2 west, to where the road is far off.
+     * Blocks west of the gate's posts a player looks from, the approach: from just outside the gate's own lamp post,
+     * which stands 2 west, to where the road is far off.
      */
     private static final int[] WEST = {4, 8, 16, 24};
     /** Eye height on foot and in a Mole's seat, blocks over the road. */

@@ -527,11 +527,11 @@ public final class Hangar {
     }
 
     /**
-     * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is full. The
-     * places are a bore width and {@link HangarTuning#slotGap()} apart, and a place is free when a pod's box fits there clear of
-     * blocks and of other pods. Under a roof with a hatch (#2279) they stand on a ring round it, those in the doorway last, so
-     * a tow comes down on a clear floor. In a bay built before the hatch they fill a grid within
-     * {@link HangarTuning#bayRadius()} of the anchor, as before.
+     * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is
+     * full. The places are a bore width and {@link HangarTuning#slotGap()} apart, and a place is free when a pod's box
+     * fits there clear of blocks and of other pods. Under a roof with a hatch (#2279) they stand on a ring round it,
+     * those in the doorway last, so a tow comes down on a clear floor. In a bay built before the hatch they fill a grid
+     * within {@link HangarTuning#bayRadius()} of the anchor, as before.
      */
     public static Optional<Vec3> freeSlot(ServerLevel level, BlockPos anchor, Chassis chassis) {
         return freeSlot(level, anchor, chassis, slot -> true);
@@ -578,12 +578,14 @@ public final class Hangar {
         return slots;
     }
 
-    /** Whether a place {@code off} from the anchor's middle stands on the way in from the bay's door, on the east side. */
+    /** Whether a place {@code off} from the anchor's middle is on the way in from the bay's door, on the east side. */
     private static boolean inDoorway(Vec3 off, double half) {
         return off.x > 0 && off.z + half > DOOR_FROM && off.z - half < DOOR_TO;
     }
 
-    /** Whether the roof over the anchor is open inside a frame of luminous paint (#2279). False where it is not loaded. */
+    /**
+     * Whether the roof over the anchor is open inside a frame of luminous paint (#2279). False where it is not loaded.
+     */
     private static boolean hasHatch(ServerLevel level, BlockPos anchor) {
         BlockPos over = anchor.above(ROOF_UP);
         BlockPos frame = over.east(HATCH_HALF + 1);
