@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook.Layout;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
@@ -134,7 +135,7 @@ public final class WreckLocatorHud {
             Optional<HudKeepClear.Rect> scanner = ScannerHud.plainBox(client, guiWidth, guiHeight);
             int margin = ScannerLook.current().margin();
             right = scanner.map(rect -> rect.x() - look.gap()).orElse(guiWidth - margin);
-            top = scanner.map(HudKeepClear.Rect::y).orElse(margin);
+            top = scanner.map(HudKeepClear.Rect::y).orElse(HudTop.margin(client) + margin);
         }
         return Optional.of(new HudKeepClear.Rect("wreck locator", right - width, top, width, height));
     }

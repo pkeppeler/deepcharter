@@ -217,6 +217,20 @@ check_cost_pair() {
   done < <(tail -n +3 <<<"$answer")
 }
 
+# A PR that moves the game's balance says so (#2294, ADR 0222). balance/snapshot.txt is the progression model's answer, so a
+# change to it is a change a player feels, whatever file caused it: the body needs `Balance change: <what and why>`, three
+# words or more for the reviewer to judge. Needs $pr_files and $body.
+check_balance_change() {
+  local path previous reason
+  while IFS=$'\t' read -r _ path previous; do
+    if [[ $path == balance/snapshot.txt || $previous == balance/snapshot.txt ]]; then
+      reason=$(sed -nE 's/^Balance change:[[:space:]]*([^<[:space:]].*)$/\1/p' <<<"$body" | head -1)
+      [[ $(wc -w <<<"$reason") -ge 3 ]] \
+        || refuse "changes the balance (balance/snapshot.txt) but its body has no 'Balance change: <what and why>' line of three words or more: read the file's diff and say what moves for a player and why it should"
+    fi
+  done <<<"$pr_files"
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
@@ -230,4 +244,5 @@ check_pr_body_and_labels() {
   check_px_review
   check_gate_sweep
   check_cost_pair
+  check_balance_change
 }

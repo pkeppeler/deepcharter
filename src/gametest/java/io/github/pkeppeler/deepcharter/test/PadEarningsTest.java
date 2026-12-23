@@ -13,18 +13,21 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import java.util.Locale;
+import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What a layer 3 trip earns a minute by drive and by pad (#2208), modelled on {@link EarlyRunModel}'s layer 3 run of a
- * Prospector with tier 3 parts from the outpost on the layer 1 floor. By drive: from the apron to the dig yard, down,
- * the run, up, to the processor, sold at the colony's price. Pad out and haul home: the same home leg, out by pad. Pad
- * both ways: sold at the outpost's share. The distances are the town's (tools/colony/town.py), at the Mole's speed.
+ * What a layer 3 trip earns a minute by drive and by pad (#2208): the progression model's dive into each zone ({@link
+ * Dives}), with the legs out and home worked from {@link EarlyRunModel} for tier 3 parts. By drive: from the apron to
+ * the dig yard, down, the dive, up, to the processor, sold at the colony's price. Pad out and haul home: the same home
+ * leg, out by pad. Pad both ways: sold at the outpost's share. The distances are the town's (tools/colony/town.py), at
+ * the Mole's speed.
  */
 public class PadEarningsTest {
     /** The town's parking spot, the middle of its dig yard and its ore processor, from the pad's middle. */
@@ -51,12 +54,12 @@ public class PadEarningsTest {
         long fare = PadFare.of(depth, PadFare.pod(chassis.seats(), 1));
         double count = PadTuning.DEFAULT.countTicks() / 20.0;
         for (String name : EarlyRunModel.zoneNames(3)) {
-            Zone zone = Zone.load(name);
-            Run run = EarlyRunModel.layerThreeRun(chassis, zone, stats, 0f);
-            double seconds = EarlyRunModel.layerThreeRunSeconds(chassis, zone, stats, run);
-            double atOutpost = run.gross();
+            Dive dive = Objects.requireNonNull(Dives.byZone().get(name), "every built zone has a dive");
+            // The stop at the terminals is the same whichever way the crew goes home, so it is left out.
+            double seconds = dive.seconds() - Assumption.TOWN_SECONDS.value();
+            double atOutpost = dive.gross();
             double atColony = atOutpost * 100 / OutpostTuning.DEFAULT.sellPercent();
-            double fuel = run.gross() - run.net();
+            double fuel = dive.costs();
             double drive = (atColony - fuel - homeFuel) * 60 / (out + down + seconds + up + back);
             double both = (atOutpost - fuel - 2 * fare) * 60 / (count + seconds + count);
             double haul = (atColony - fuel - homeFuel / 2 - fare) * 60 / (count + seconds + up + back);
