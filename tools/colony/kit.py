@@ -15,7 +15,7 @@ TEX = f"{NS}:block/colony/"
 FACINGS = {"north": 0, "east": 90, "south": 180, "west": 270}
 AXES = ("x", "y", "z")
 # The number of tile states of the enamel sign; KitSignBlock.TILES in Java. signs.py says what each tile shows.
-SIGN_TILES = 60
+SIGN_TILES = 96
 
 
 @dataclass(frozen=True)
@@ -334,6 +334,33 @@ def fuse_rack(full: bool) -> Model:
     return Model(t, boxes, ambient_occlusion=False)
 
 
+def hauler_locker(full: bool) -> Model:
+    """The hauler's toolbox set down by the road: a red steel chest as wide as its block, with brass corners, a
+    luminous band and its lid propped open. The gate fuse lies in it until the town has it."""
+    t = {"red": tex("riveted_plate_red"), "iron": tex("lamp_iron"), "brass": tex("brass_trim"),
+         "lume": tex("lume"), "particle": tex("riveted_plate_red")}
+    boxes = [
+        Box((0, 0, 2), (16, 2, 14), {"*": "#iron"}),
+        Box((0, 2, 2), (16, 11, 3), {"*": "#red"}),
+        Box((0, 2, 13), (16, 11, 14), {"*": "#red"}),
+        Box((0, 2, 3), (1, 11, 13), {"*": "#red"}),
+        Box((15, 2, 3), (16, 11, 13), {"*": "#red"}),
+        Box((0, 6, 1.9), (16, 8, 2), {"*": "#lume"}, glow=True),
+        # The lid, standing open at the back (south).
+        Box((0, 11, 14), (16, 16, 15), {"*": "#red"}),
+    ]
+    boxes += [Box((x, 10, z), (x + 2, 12, z + 2), {"*": "#brass"}) for x in (0, 14) for z in (2, 12)]
+    if full:
+        t.update({"fuse": tex("fuse_ceramic")})
+        boxes += [
+            Box((3, 8, 5), (13, 13, 11), {"*": "#fuse"}),
+            Box((2, 7.5, 4.5), (4, 13.5, 11.5), {"*": "#brass"}),
+            Box((12, 7.5, 4.5), (14, 13.5, 11.5), {"*": "#brass"}),
+            Box((7, 7.9, 4.9), (9, 13.1, 11.1), {"*": "#lume"}, glow=True),
+        ]
+    return Model(t, boxes, ambient_occlusion=False)
+
+
 def shutter() -> Model:
     """The Company's roller shutter in a shut building's doorway: ribbed steel across the middle of the block, with a
     lock plate in luminous paint on both faces, so a shut door reads as shut in a town with no lamps."""
@@ -495,6 +522,9 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
              lambda: {"lume_band": lume_band()}, model_id("lume_band")),
     switched("breaker", "Company Breaker", breaker, "false"),
     switched("fuse_rack", "Fuse Box", fuse_rack),
+    switched("hauler_locker", "Hauler Toolbox", hauler_locker),
+
+
     facing("shutter", "Company Shutter", shutter),
     facing("railing", "Catwalk Railing", railing),
     facing("steel_ladder", "Steel Ladder", steel_ladder),

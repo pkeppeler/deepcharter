@@ -156,6 +156,18 @@ public final class TransmissionOverlay {
         }
     }
 
+    /**
+     * Takes {@code transmissions} off the screen and out of the queue, because what they say is no longer true (#2201).
+     * The comms log still holds them.
+     */
+    public static void withdraw(Set<Identifier> transmissions) {
+        PENDING.removeIf(payload -> transmissions.contains(payload.transmission()));
+        Transmission shown = current == null ? null : current.transmission();
+        if (shown != null && transmissions.contains(shown.id())) {
+            drop();
+        }
+    }
+
     /** Forgets everything on screen and waiting. */
     public static void reset() {
         PENDING.clear();

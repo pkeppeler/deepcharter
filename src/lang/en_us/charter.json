@@ -49,6 +49,7 @@
   "message.deepcharter.charter.signed_on": "%s signed on with %s",
   "screen.deepcharter.contract.apply": "APPLY: %s",
   "screen.deepcharter.contract.approval.admits": "OFF ADMITS %s.",
+  "screen.deepcharter.contract.approval.admits_road": "APPROVAL OFF ADMITS %s.",
   "screen.deepcharter.contract.approval.toggle_off": "APPROVAL: OFF",
   "screen.deepcharter.contract.approval.toggle_on": "APPROVAL: ON",
   "screen.deepcharter.contract.approve": "APPROVE %s",
@@ -64,7 +65,7 @@
   "screen.deepcharter.contract.crew.require_approval": "TURN APPROVAL ON",
   "screen.deepcharter.contract.deny": "DENY %s",
   "screen.deepcharter.contract.found": "FOUND CHARTER",
-  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. THE CONTRACT TERMINAL IS ALWAYS ONLINE. NIHIL REDDITUR.",
+  "screen.deepcharter.contract.intro": "H. COLOM AND CO. EXTRACTION, REFINING, PERSONNEL. NIHIL REDDITUR.",
   "screen.deepcharter.contract.join": "JOIN: %s",
   "screen.deepcharter.contract.leave": "LEAVE CHARTER",
   "screen.deepcharter.contract.loading": "RETRIEVING YOUR FILE...",
@@ -87,5 +88,7 @@
   "screen.deepcharter.contract.withdraw": "WITHDRAW",
   "sidebar.deepcharter.charters.debt": "owes $%s",
   "sidebar.deepcharter.charters.money": "$%s",
-  "sidebar.deepcharter.charters.title": "CHARTER ACCOUNTS"
+  "sidebar.deepcharter.charters.title": "CHARTER ACCOUNTS",
+  "screen.deepcharter.contract.report_straight": "GO TO TOWN",
+  "screen.deepcharter.contract.road": "YOUR MOLE WAITS DOWN THE ROAD."
 }

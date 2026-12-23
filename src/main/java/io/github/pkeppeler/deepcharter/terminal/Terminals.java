@@ -7,8 +7,11 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -30,7 +33,27 @@ import net.minecraft.world.phys.Vec3;
  * Call everything on the server thread.
  */
 public final class Terminals {
+    /** Places where a terminal needs the town's power though its type does not. */
+    private static final Map<TerminalType, BiPredicate<MinecraftServer, BlockPos>> DARK_PLACES = new HashMap<>();
+
     private Terminals() {}
+
+    /**
+     * The terminals of {@code type} at the positions {@code where} answers true for are dead until the town has power,
+     * whatever the type says. {@code where} is asked of both halves of a terminal. Once per type, while mods
+     * initialise.
+     */
+    public static void darkUntilPowered(TerminalType type, BiPredicate<MinecraftServer, BlockPos> where) {
+        if (DARK_PLACES.putIfAbsent(type, where) != null) {
+            throw new IllegalArgumentException(type.id().toString());
+        }
+    }
+
+    /** Whether the terminal of {@code type} at {@code pos} needs the town's power. Safe on a tick path. */
+    static boolean needsPower(MinecraftServer server, TerminalType type, BlockPos pos) {
+        BiPredicate<MinecraftServer, BlockPos> dark = DARK_PLACES.get(type);
+        return type.needsPower() || (dark != null && dark.test(server, pos));
+    }
 
     /**
      * Opens the terminal at {@code pos} for {@code player}: a working terminal sends the client its {@link
@@ -42,7 +65,7 @@ public final class Terminals {
         return switch (access(player, pos)) {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
-                Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type());
+                Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type(), pos);
                 if (down.isPresent()) {
                     yield refuse(player, granted.type(), down.get());
                 }
@@ -85,12 +108,28 @@ public final class Terminals {
      * on a tick path.
      */
     public static boolean canServe(MinecraftServer server, TerminalType type) {
-        return dataReadable(server, type) && down(server, type).isEmpty();
+        return dataReadable(server, type, type.needsPower())
+                && down(server, type, type.needsPower()).isEmpty();
     }
 
-    /** Why a terminal of {@code type}, whose data is readable, does not run: no power, or a shut building. */
-    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type) {
-        if (type.needsPower() && !TownPower.get(server).powered()) {
+    /** {@link #canServe(MinecraftServer, TerminalType)} for the terminal that stands at {@code pos}. */
+    public static boolean canServe(MinecraftServer server, TerminalType type, BlockPos pos) {
+        boolean needsPower = needsPower(server, type, pos);
+        return dataReadable(server, type, needsPower)
+                && down(server, type, needsPower).isEmpty();
+    }
+
+    /** Why the terminal at {@code pos}, whose data is readable, does not run: no power, or a shut building. */
+    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type, BlockPos pos) {
+        boolean needsPower = needsPower(server, type, pos);
+        if (!dataReadable(server, type, needsPower)) {
+            return Optional.of(TerminalRefusal.NO_POWER);
+        }
+        return down(server, type, needsPower);
+    }
+
+    private static Optional<TerminalRefusal> down(MinecraftServer server, TerminalType type, boolean needsPower) {
+        if (needsPower && !TownPower.get(server).powered()) {
             return Optional.of(TerminalRefusal.NO_POWER);
         }
         return Buildings.serves(server, type) ? Optional.empty() : Optional.of(TerminalRefusal.BUILDING_SHUT);
@@ -114,9 +153,9 @@ public final class Terminals {
      * Whether the saved data a request at a {@code type} terminal reads is readable: the charters, and the power for a
      * terminal that needs it.
      */
-    private static boolean dataReadable(MinecraftServer server, TerminalType type) {
+    private static boolean dataReadable(MinecraftServer server, TerminalType type, boolean needsPower) {
         return Charters.isReadable(server)
-                && (!type.needsPower() || TownPower.get(server).isReadable())
+                && (!needsPower || TownPower.get(server).isReadable())
                 && Buildings.readableFor(server, type);
     }
 
@@ -196,7 +235,7 @@ public final class Terminals {
         TerminalType type = terminal.type();
         MinecraftServer server = player.level().getServer();
         // Gameplay code never throws on unreadable saved data: it refuses, and the data stays as it was.
-        if (!dataReadable(server, type)) {
+        if (!dataReadable(server, type, needsPower(server, type, pos))) {
             return new Access.Denied(TerminalRefusal.STATE_UNREADABLE);
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
@@ -209,7 +248,7 @@ public final class Terminals {
     private static Optional<TerminalRefusal> run(
             ServerPlayer player, Access.Granted access, BlockPos pos, Identifier action, CompoundTag args) {
         MinecraftServer server = player.level().getServer();
-        Optional<TerminalRefusal> down = down(server, access.type());
+        Optional<TerminalRefusal> down = down(server, access.type(), pos);
         if (down.isPresent()) {
             return down;
         }

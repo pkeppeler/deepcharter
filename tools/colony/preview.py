@@ -263,7 +263,7 @@ COLOURS = {
 FIGURE_BOXES = {"pod": ((1.9, 1.9, 1.9), (230, 225, 210)), "player": ((0.6, 1.8, 0.6), (60, 160, 220))}
 
 
-def _display_boxes(display: dict):
+def display_boxes(display: dict):
     """The world boxes a block display draws: its model's elements, turned and scaled as the game does."""
     import kit
     from models import apply, rotation_matrix
@@ -323,7 +323,7 @@ def concept_quads(pieces) -> list:
                 quads.append(([corners[i] for i in face], (float(dx), float(dy), float(dz)), colour))
     for piece in pieces:
         for display in piece.displays:
-            colour, boxes = _display_boxes(display)
+            colour, boxes = display_boxes(display)
             for corners in boxes:
                 quads += box_quads(corners, colour)
     return quads

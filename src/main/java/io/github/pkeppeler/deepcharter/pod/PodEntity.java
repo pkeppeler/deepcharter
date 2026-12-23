@@ -370,7 +370,13 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         if (level().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        return player.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
+        if (!player.startRiding(this)) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer server) {
+            PodEvents.BOARDED.invoker().onBoarded(this, server);
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override

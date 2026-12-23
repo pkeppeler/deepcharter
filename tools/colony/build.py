@@ -25,7 +25,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import horizon  # noqa: E402
 import kit  # noqa: E402
+import road  # noqa: E402
 import nbt  # noqa: E402
 import signs  # noqa: E402
 import town  # noqa: E402
@@ -81,19 +83,21 @@ def outputs() -> dict[Path, bytes]:
     lang.update({f"{BLOCK_KEY}{b.name}": b.english for b in kit.CATALOGUE.values()})
     files[LANG] = _json(dict(sorted(lang.items())))
     built = town.build()
-    pieces, later = [], []
-    for path, piece in built.pieces + built.later:
+    files[ASSETS / "horizon/town.json"] = _json(horizon.drawing(built, town.lights(built)))
+    pieces, later, road_pieces = [], [], []
+    for path, piece in built.pieces + built.later + built.road:
         root, origin = piece.to_nbt()
         data = nbt.encode(root)
         file = DATA / f"structure/colony/{path}.nbt"
         if files.setdefault(file, data) != data:
             raise ValueError(f"{path} is built two ways")
         placed = {"structure": f"deepcharter:colony/{path}", "offset": list(origin), "blocks": len(piece.blocks), "displays": len(piece.displays)}
-        (later if (path, piece) in built.later else pieces).append(placed)
+        (later if (path, piece) in built.later else road_pieces if (path, piece) in built.road else pieces).append(placed)
     files[DATA / "colony/layout.json"] = _json({"pieces": pieces, "later": later,
                                                 "anchors": {name: list(at) for name, at in sorted(built.anchors.items())},
                                                 "facings": {name: facing for name, (_, facing) in sorted(town.TERMINALS.items())},
                                                 "roads": town.ROADS,
+                                                "haul_road": road.layout(road_pieces),
                                                 "dig_yard": {"from": list(town.DIG_YARD[:2]), "to": list(town.DIG_YARD[2:])},
                                                 "doors": [door.json() for door in built.doors],
                                                 "power": {"breaker": list(town.BREAKER), "fuse_rack": list(town.FUSE_RACK),

@@ -1,12 +1,15 @@
 package io.github.pkeppeler.deepcharter.client.charter.terminal;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractState;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -23,8 +26,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -52,6 +58,12 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int COLUMN_GAP = 16;
     private static final int CLOSE_WIDTH = 70;
     private static final int ACTION_WIDTH = 120;
+    private static final int ROAD_LEAVE_WIDTH = 90;
+    /** The transmissions that send a player down the road. */
+    private static final Set<Identifier> ROAD_WORDS = Stream.of("t01_road", "t01_road_lit")
+            .map(path -> Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path))
+            .collect(Collectors.toUnmodifiableSet());
+
     private static final int STATUS_Y = 72;
     private static final int ROWS_TOP = 100;
     private static final int FIELD_HEIGHT = 14;
@@ -67,7 +79,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     /** The y, from the top of the rows, of a Director's approval button, under the applications. */
     private static final int APPROVAL_Y = ContractTerminalTuning.DEFAULT.applicantRows() * ROW_PITCH;
 
-    private final TerminalView view;
+    private TerminalView view;
     private final Typewriter typewriter;
     private Optional<ContractState> state = Optional.empty();
     private @Nullable CrtTextField nameField;
@@ -103,9 +115,19 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return view.pos().equals(other.pos()) && view.type().equals(other.type());
     }
 
-    /** The server's answer to a press carries no news for this screen: the {@link ContractState} that follows does. */
+    /**
+     * The server's answer to a press. Its one news for this screen is whether the road head offers the way to town; the
+     * {@link ContractState} that follows carries the rest.
+     */
     @Override
-    public void update(TerminalView newer) {}
+    public void update(TerminalView newer) {
+        view = newer;
+        rebuildWidgets();
+    }
+
+    private boolean offersRoad() {
+        return view.feature(ContractView.class).map(ContractView::road).orElse(false);
+    }
 
     /** Shows what the server last said about the player. */
     public void show(ContractState newer) {
@@ -296,7 +318,13 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 }
             }
             case APPLICANT -> leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.withdraw");
-            case CREW -> leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.leave");
+            case CREW -> {
+                if (offersRoad()) {
+                    leaveAndReport(actionX, closeY);
+                } else {
+                    leaveButton(actionX, closeY, ACTION_WIDTH, "screen.deepcharter.contract.leave");
+                }
+            }
             case DIRECTOR -> {
                 rows(
                         shown.applicants(),
@@ -323,6 +351,9 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                                         : "screen.deepcharter.contract.approval.toggle_on"),
                         button -> send(
                                 shown.open() ? ContractActions.REQUIRE_APPROVAL : ContractActions.OPEN_SIGNING, "")));
+                if (offersRoad()) {
+                    reportButton(rightX, rowsTop() + APPROVAL_Y, columnWidth);
+                }
                 if (!shown.crew().members().isEmpty()) {
                     headerButton(
                             Component.translatable(
@@ -420,6 +451,27 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         return Math.min(COLUMN_WIDTH, (contentWidth(MARGIN) - COLUMN_GAP) / 2);
     }
 
+    /** At the Haul Road's head: a narrower leave button, and the way to town filling the rest of the row. */
+    private void leaveAndReport(int x, int y) {
+        leaveButton(x, y, ROAD_LEAVE_WIDTH, "screen.deepcharter.contract.leave");
+        int reportX = x + ROAD_LEAVE_WIDTH + 6;
+        reportButton(reportX, y, contentRight(MARGIN) - reportX);
+    }
+
+    private void reportButton(int x, int y, int width) {
+        addRenderableWidget(new CrtButton(
+                x,
+                y,
+                width,
+                ROW_HEIGHT,
+                Component.translatable("screen.deepcharter.contract.report_straight"),
+                button -> {
+                    // The welcome sends them down the road, which is not where they are going.
+                    TransmissionOverlay.withdraw(ROAD_WORDS);
+                    send(ContractActions.REPORT_STRAIGHT, "");
+                }));
+    }
+
     private void leaveButton(int x, int y, int width, String labelKey) {
         addRenderableWidget(new CrtButton(
                 x, y, width, ROW_HEIGHT, Component.translatable(labelKey), button -> send(ContractActions.LEAVE, "")));
@@ -499,6 +551,23 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         };
     }
 
+    /** Where the line under the status ends. */
+    // test-seam: the client test checks the way to town stands below it
+    public int statusBottom() {
+        return statusY() + 2 * font.lineHeight + 1;
+    }
+
+    /** Whether turning approval off would sign waiting applicants on, which a Director is told before the press. */
+    private static boolean admits(ContractState shown) {
+        return shown.role() == ContractState.Role.DIRECTOR && !shown.open() && shown.applicantCount() > 0;
+    }
+
+    /** The first line under the status, if any. */
+    // test-seam: the client test reads what a Director at the road head is told
+    public Optional<Component> detailLine() {
+        return state.flatMap(shown -> details(shown).stream().findFirst());
+    }
+
     /**
      * The lines under the status: who answers a pending application, or how many of a Director's are listed. On the
      * crew list, what goes with an armed member, and how a removed player could come back.
@@ -518,6 +587,15 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                 lines.add(Component.translatable("screen.deepcharter.contract.crew.apply"));
             }
             return lines;
+        }
+        // At the road head the way to town stands where this would be drawn beside the approval button.
+        if (offersRoad() && admits(shown)) {
+            return List.of(
+                    Component.translatable("screen.deepcharter.contract.approval.admits_road", shown.applicantCount()));
+        }
+        // A Director's count of applications not listed comes first: the road's line only fills an empty line.
+        if (offersRoad() && shown.applicantCount() <= shown.applicants().size()) {
+            return List.of(Component.translatable("screen.deepcharter.contract.road"));
         }
         if (shown.role() == ContractState.Role.APPLICANT) {
             return List.of(Component.translatable("screen.deepcharter.contract.status.applicant_waits"));
@@ -614,10 +692,8 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         contentLeft(MARGIN),
                         rowsTop() + BELOW_FOUND + shown.revivable().size() * ROW_PITCH + 3,
                         tuning.phosphorColor()));
-        state.filter(shown -> !crewShown
-                        && shown.role() == ContractState.Role.DIRECTOR
-                        && !shown.open()
-                        && shown.applicantCount() > 0)
+        // With the way to town in its place, the line is the detail line under the status.
+        state.filter(shown -> !crewShown && admits(shown) && !offersRoad())
                 .ifPresent(shown -> CrtDraw.glowText(
                         graphics,
                         font,
