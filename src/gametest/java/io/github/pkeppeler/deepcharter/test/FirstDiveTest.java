@@ -84,7 +84,7 @@ public class FirstDiveTest {
                                 * PodTuning.DEFAULT.shell().fullFuel()));
     }
 
-    /** The first dive of a crew that walked the Haul Road (#2201), with the fuel {@link ArrivalPathTest} leaves them. */
+    /** The first dive of a crew that walked the Haul Road (#2201), on the fuel {@link ArrivalPathTest} leaves them. */
     @GameTest(environment = "deepcharter-test:first_dive_road", maxTicks = MAX_TICKS)
     public void aMoleFromTheRoadReachesLayerOneAndComesHomeAfterTheSaleAndTheFill(GameTestHelper helper) {
         dive(helper, pod -> {

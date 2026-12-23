@@ -93,7 +93,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
 
     /**
      * The way back from lost fuel (#2201): while a player's Mole from the motor pool has not reached the lit town, one
-     * who carries no biofuel takes it again, since a nearly dry Mole and no money would otherwise be the end of the road.
+     * who carries no biofuel takes it again, since a nearly dry Mole and no money would otherwise end the road there.
      */
     private static boolean refill(ServerPlayer player) {
         return SpareFuel.onTheRoad(player)
