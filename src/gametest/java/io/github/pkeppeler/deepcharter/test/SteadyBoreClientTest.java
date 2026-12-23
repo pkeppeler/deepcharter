@@ -22,6 +22,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +36,8 @@ import org.slf4j.LoggerFactory;
  *       place from the camera, to {@link #AT_EYES_STEP};
  *   <li>in the chase view looking down the shaft, where the camera stands back, the hull shakes, by no more in a frame
  *       than {@link #CHASE_STEP_60} and {@link #CHASE_STEP_120}: slow enough that the frames read as one moving hull.
+ *   <li>in every view the camera itself only ever sinks: it never steps back up and never moves sideways, so the rock
+ *       does not judder past a hull that keeps its place.
  * </ul>
  *
  * The shake it guards against moved the hull 0.055 blocks in a frame at 60 a second, and turned it back on three frames
@@ -60,6 +63,9 @@ public class SteadyBoreClientTest implements FabricClientGameTest {
 
     /** As {@link #CHASE_STEP_60}, at 120. */
     private static final double CHASE_STEP_120 = 0.0075;
+
+    /** How far the camera may move up or sideways in one frame of a straight-down bore, in blocks: rounding. */
+    private static final double CAMERA_ROUNDING = 1e-3;
 
     private static final float AHEAD = 10f;
     private static final float DOWN = 85f;
@@ -178,6 +184,10 @@ public class SteadyBoreClientTest implements FabricClientGameTest {
                         + " the rider's eyes throughout");
         double longest = 0;
         for (int i = 1; i < frames.size(); i++) {
+            Vec3 moved = frames.get(i).camera().subtract(frames.get(i - 1).camera());
+            require(
+                    moved.y <= CAMERA_ROUNDING && moved.horizontalDistance() <= CAMERA_ROUNDING,
+                    what + ": the camera should only sink with the pod, but moved " + moved + " in one frame");
             longest = Math.max(
                     longest,
                     frames.get(i).hullFromCamera().distanceTo(frames.get(i - 1).hullFromCamera()));

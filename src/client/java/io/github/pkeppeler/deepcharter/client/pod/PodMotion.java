@@ -130,7 +130,9 @@ public final class PodMotion {
         }
         thrust = Mth.approach(thrust, pod.flying() ? 1f : 0f, THRUST_PER_TICK * step);
         walk = Mth.approach(walk, moving ? 1f : 0f, WALK_PER_TICK * step);
-        shake = Mth.approach(shake, drilling ? 1f : 0f, SHAKE_PER_TICK * step);
+        // A pod first seen drilling is already shaking, as one first seen in the air has its rotor out.
+        float shakeTarget = drilling ? 1f : 0f;
+        shake = firstFrame ? shakeTarget : Mth.approach(shake, shakeTarget, SHAKE_PER_TICK * step);
 
         state.heading = heading;
         state.mountPitch = mountPitch;

@@ -54,11 +54,7 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     /** How far the hull shakes while the drill bites, in blocks on each of two axes. */
     public static final float SHAKE = 0.02f;
 
-    /**
-     * How fast the hull shakes sideways and up, in radians a tick: about 4 and 5 shakes a second. A shake has to be
-     * drawn several times a swing to read as one. The first rates, 23 and 29 a second, put the hull on its other side
-     * on most frames at 60 frames a second, which the eye reads as a doubled, blurred pod (#2257).
-     */
+    /** In radians a tick. Slow enough that a shake is drawn several times a swing (#2257). */
     private static final float SHAKE_SIDEWAYS_RATE = 1.3f;
 
     private static final float SHAKE_UP_RATE = 1.7f;
