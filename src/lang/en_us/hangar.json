@@ -12,7 +12,7 @@
   "deepcharter.hangar.job.sealed": "Her fuse is locked in until she is home. Tow her to the hangar.",
   "deepcharter.hangar.job.sealed_no_fuse": "Nothing to take here. Tow her home to the hangar.",
   "deepcharter.hangar.job.taken": "Job taken. Take your free tug down the railed shaft by the west gate, braking: the wreck is %s m down.",
-  "deepcharter.hangar.spare_fuel": "Spare fuel: %s biofuel in your pack. When the tank runs low, land, press %s in the Mole and put one in the fuel slot.",
+  "deepcharter.hangar.spare_fuel": "Spare fuel: %s biofuel in your pack. Tank low? Land, press %s, use the fuel slot.",
   "deepcharter.hangar.spare_fuel_dropped": "Spare fuel: your pack is full, so %2$s of your %1$s biofuel dropped at your feet: pick that up. When the tank runs low, land, press %3$s in the Mole and put one in the fuel slot.",
   "deepcharter.hangar.mole_follows": "Your Mole stays yours: drive it home. Parts %s bought stop working when you sign on elsewhere.",
   "deepcharter.hangar.mole_follows_wrecked": "Your wrecked Mole stays yours. Once you're on a charter, tow it to the HANGAR to restore it.",
