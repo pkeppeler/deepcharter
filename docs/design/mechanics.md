@@ -4104,24 +4104,24 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 ## The first dive (#2230, A)
 
-**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash. The drilling to get there was about three minutes of empty rock.
+**Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.**
-1. **Fast drill above layer 1.** In the campaign world's surface band the pod's drill takes a twelfth of the ticks for a slab of natural ground straight down (`PodTuning.Drill.surfaceBandSpeed`, the block tag `deepcharter:surface_ground`). A slab with anything else in it, planks or a crate say, takes its usual time. Sideways keeps the usual time: at that pace the drawn pod ran into rock still there when the server was late, and a pilot who holds W against a wall keeps the old time. The client holds the drilling pose and sound for half a second after the drill stops, through the one-block fall between slabs (`PodMotion.DRILL_HOLD_TICKS`). A slab is sped up only when its lowest cell is in the band, so one that reaches into layer 1 takes layer 1's time. Crusts, Company rock and drill-proof blocks keep their times, as do hand tools and every layer. The flat and uncharted worlds are unchanged.
-2. **Spare fuel in the first Mole.** Four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+
+**The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
 **Measured** (`FirstDiveTest`, the sample terrain, a scripted pilot, 3 L wasted first):
 
 | | |
 |---|---|
-| First press of the drill to layer 1 | 48 s |
-| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 109 s |
-| Left in tank and slot on landing | 14.2 L |
+| First press of the drill to layer 1 | 214 s |
+| 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 275 s |
+| Left in tank and slot on landing | 3.3 L (with three biofuel, 0.3 L) |
 | Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
 
-**Trade-offs.** A sprint left held in town now bores a shaft about three blocks a second, so a hole there appears quickly. A pod standing on top of a wall of plain stone or dirt bores down it fast, because the tag cannot tell it from ground. The spare fuel is generous: the trip lands with most of it, which covers a second trip before the pump is needed. The pace of a real pilot and the real world's seed will differ from the script's.
+**Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
-**Knobs.** `PodTuning.Drill.surfaceBandSpeed` (12), `HangarTuning.spareBiofuel` (4).
+**Knobs.** `HangarTuning.spareBiofuel` (4).
 
 ## Pads (#2208, A)
 
@@ -4134,4 +4134,3 @@ A default build is not harder than on main: the hint and the handbook page only 
 **Knobs.** `PadTuning`: the plate's price, the price of a unit, the depth step, the mass of a person and of a pod seat. The fuse's share of layer 3 crates (`loot_table/crates/deep_layer_3.json`, 0.25) and the replacement's price (`Building.HOIST_HOUSE`).
 
 **Open.** Whether a later chassis or hull should lower the fare. Whether a second kind of pad should join two outposts.
-

@@ -630,9 +630,6 @@ final class TestSiteTable {
         claim("SurfaceBreachTest", 1, 2499, 2501, 2499, 2501);
         claim("SurfaceBreachTest", 1, 2599, 2601, 2599, 2601);
 
-        claim("SurfaceDrillTest", 0, 53000, 53111, 52999, 53009);
-        claim("SurfaceDrillTest", 1, 53000, 53111, 52999, 53009);
-
         claim("SurfaceTerrainTest", 0, -1040, 1040, -1040, 1040);
 
         claim("SurfaceWritesTest", 0, 16001590, 16001625, 16001590, 16001625);
