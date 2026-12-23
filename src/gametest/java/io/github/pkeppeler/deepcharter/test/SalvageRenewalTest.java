@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.LinkedHashMap;
@@ -105,21 +106,15 @@ public class SalvageRenewalTest {
     }
 
     /**
-     * The press needs spoil, spoil needs the hopper, and the hopper takes the minutes of a whole early run: the first run of a charter cannot press a
-     * crate. The yard's crates are the start (ADR 0047), and the press is the long game.
+     * The press needs spoil, spoil needs the hopper, and the hopper is bought with the first dive's money: that dive itself cannot press a crate. The yard's crates are the start (ADR 0047), and the press is the long game.
      */
     @GameTest
-    public void thePressNeedsTheHopperWhichTakesAWholeRunToBuy(GameTestHelper helper) {
-        Run firstRun = EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
+    public void thePressNeedsTheHopperWhichTheFirstDivePaysFor(GameTestHelper helper) {
+        double dive = Dives.first().net();
         long hopper = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
-        LOGGER.info("[renewal] the hopper took ${} to earn, a stock run nets ${}", hopper, Math.round(firstRun.net()));
-        if (firstRun.toAfford(hopper) != 1) {
-            throw failure(
-                    helper,
-                    "the hopper costs $%d, which is %d stock runs of $%.0f; one expected",
-                    hopper,
-                    firstRun.toAfford(hopper),
-                    firstRun.net());
+        LOGGER.info("[renewal] the hopper takes ${} to earn, a first dive nets ${}", hopper, Math.round(dive));
+        if (hopper <= 0 || hopper > dive) {
+            throw failure(helper, "the hopper costs $%d, a first dive nets $%.0f", hopper, dive);
         }
         helper.succeed();
     }

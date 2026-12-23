@@ -3,16 +3,15 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.repair.ThrownKit;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitEntity;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,7 +21,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Pacing of the thrown kit (#985), held to bands. <b>Measured</b> from real runs: how far a throw goes, how long a flare burns, how long a decoy lasts,
- * how long a charge's fuse is, the prices (read from {@link Consumable}) and what a stock run nets (read from {@link EarlyRunModel}, the economy
+ * how long a charge's fuse is, the prices (read from {@link Consumable}) and what a dive nets (read from {@link Dives}, the economy
  * test's own model). <b>Modelled</b>, stated in the code: the length of each fight ({@link Encounter}), how fast a person walks, and the Listeners'
  * patience. The numbers are logged as {@code [thrown-kit]} lines, which the PR quotes.
  */
@@ -88,16 +87,14 @@ public class ThrownKitPacingTest {
         }
     }
 
-    /** What a stock Mole's run nets in layer 1: the run the economy test prices the layer 1 tools against. */
-    private static double layerOneRunNet() {
-        return EarlyRunModel.run(EarlyRunModel.Zone.load("topsoil_claims"), PodStats.base(), 0)
-                .net();
+    /** What a stock Mole's first dive nets in layer 1. */
+    private static double layerOneDiveNet() {
+        return Dives.first().net();
     }
 
-    /** What a Mole with tier 2 parts nets in layer 2: the run the economy test prices the layer 2 tools against. */
-    private static double layerTwoRunNet() {
-        return EarlyRunModel.layerTwoRun(EarlyRunModel.Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2), 0f)
-                .net();
+    /** What a dive of a Mole with tier 2 parts nets in layer 2. */
+    private static double layerTwoDiveNet() {
+        return Dives.of(2).net();
     }
 
     /** Throws one flare at {@code pitch} from the room's throwing spot and reports how far it landed, in blocks along the room. */
@@ -249,7 +246,7 @@ public class ThrownKitPacingTest {
     }
 
     private static void holdFights(GameTestHelper helper, Measured measured) {
-        double layerTwo = layerTwoRunNet();
+        double layerTwo = layerTwoDiveNet();
         Encounter hold =
                 new Encounter("holding a dark stretch for five minutes", 5 * 60 * TICKS_PER_SECOND, true, 0, 0);
         Encounter hush = new Encounter(
@@ -262,7 +259,7 @@ public class ThrownKitPacingTest {
                 "a Listener: set a decoy, plant, retreat", 30 * TICKS_PER_SECOND, false, 30 * TICKS_PER_SECOND, 1);
         for (Encounter encounter : new Encounter[] {hold, hush, listener}) {
             LOGGER.info(
-                    "[thrown-kit] {}: {} throws, ${}, {}% of a layer 2 run of ${}",
+                    "[thrown-kit] {}: {} throws, ${}, {}% of a layer 2 dive of ${}",
                     encounter.name(),
                     encounter.throwsNeeded(measured),
                     encounter.cost(measured),
@@ -270,20 +267,20 @@ public class ThrownKitPacingTest {
                     Math.round(layerTwo));
         }
         expectBand(helper, hold.throwsNeeded(measured), 2, 6, "throws to hold a dark stretch for five minutes");
-        expectShare(helper, hold.cost(measured), layerTwo, 0.05, 0.25, "holding a dark stretch for five minutes");
+        expectShare(helper, hold.cost(measured), layerTwo, 0.03, 0.14, "holding a dark stretch for five minutes");
         expectBand(helper, hush.throwsNeeded(measured), 4, 10, "throws in the solo Hush tow");
-        expectShare(helper, hush.cost(measured), layerTwo, 0.30, 0.70, "the solo Hush tow");
+        expectShare(helper, hush.cost(measured), layerTwo, 0.17, 0.40, "the solo Hush tow");
         expectBand(helper, listener.throwsNeeded(measured), 2, 3, "throws against a Listener");
-        expectShare(helper, listener.cost(measured), layerTwo, 0.10, 0.35, "a Listener");
+        expectShare(helper, listener.cost(measured), layerTwo, 0.06, 0.20, "a Listener");
     }
 
     @GameTest
-    public void eachItemCostsAFractionOfALayerOneRun(GameTestHelper helper) {
-        double layerOne = layerOneRunNet();
-        LOGGER.info("[thrown-kit] a stock layer 1 run nets ${} (EarlyRunModel)", Math.round(layerOne));
-        expectShareOfLayerOne(helper, Consumable.THROWN_FLARE, layerOne, 0.05, 0.15);
-        expectShareOfLayerOne(helper, Consumable.THROWN_DECOY, layerOne, 0.15, 0.30);
-        expectShareOfLayerOne(helper, Consumable.THROWN_CHARGE, layerOne, 0.35, 0.55);
+    public void eachItemCostsAFractionOfALayerOneDive(GameTestHelper helper) {
+        double layerOne = layerOneDiveNet();
+        LOGGER.info("[thrown-kit] a first dive nets ${}", Math.round(layerOne));
+        expectShareOfLayerOne(helper, Consumable.THROWN_FLARE, layerOne, 0.013, 0.038);
+        expectShareOfLayerOne(helper, Consumable.THROWN_DECOY, layerOne, 0.038, 0.076);
+        expectShareOfLayerOne(helper, Consumable.THROWN_CHARGE, layerOne, 0.09, 0.14);
         expect(
                 helper,
                 Consumable.THROWN_CHARGE.price() > Consumable.BLASTING_CHARGE.price(),
@@ -306,7 +303,7 @@ public class ThrownKitPacingTest {
         expect(
                 helper,
                 share >= min && share <= max,
-                "%s costs $%d, %.0f%% of a layer 2 run; the band is %.0f%% to %.0f%%",
+                "%s costs $%d, %.0f%% of a layer 2 dive; the band is %.0f%% to %.0f%%",
                 what,
                 cost,
                 100 * share,
@@ -320,7 +317,7 @@ public class ThrownKitPacingTest {
         expect(
                 helper,
                 share >= min && share <= max,
-                "%s costs $%d, %.0f%% of a layer 1 run; the band is %.0f%% to %.0f%%",
+                "%s costs $%d, %.0f%% of a layer 1 dive; the band is %.0f%% to %.0f%%",
                 item,
                 item.price(),
                 100 * share,

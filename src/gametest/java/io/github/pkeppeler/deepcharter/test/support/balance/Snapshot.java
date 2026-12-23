@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
-import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -13,15 +12,12 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Climb;
 import io.github.pkeppeler.deepcharter.test.support.balance.ProgressionModel.Shopper;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -112,7 +108,7 @@ public final class Snapshot {
 
     /** A dive into each zone, from its top, in the layer's pod with the best parts it takes. */
     private static void dives(List<String> lines) {
-        for (Map.Entry<String, Dive> entry : zoneDives().entrySet()) {
+        for (Map.Entry<String, Dive> entry : Dives.byZone().entrySet()) {
             Dive dive = entry.getValue();
             lines.add("dive %s: %.1f minutes, %.0f ores for %s, %s spent, home on %s"
                     .formatted(
@@ -123,33 +119,6 @@ public final class Snapshot {
                             dollars(coarse(dive.costs())),
                             dive.end().words()));
         }
-    }
-
-    /** The typical pilot's dive into each built zone, by the zone's name. */
-    public static Map<String, Dive> zoneDives() {
-        Map<String, Dive> dives = new LinkedHashMap<>();
-        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
-        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
-            Chassis chassis = CaveSurvey.podOf(layer);
-            Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
-            Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
-            List<String> zones = EarlyRunModel.zoneNames(layer);
-            double rows = CampaignBands.layer(layer).height() / (double) zones.size();
-            for (int index = 0; index < zones.size(); index++) {
-                dives.put(
-                        zones.get(index),
-                        Dive.run(
-                                Pilot.TYPICAL,
-                                chassis,
-                                ProgressionModel.stats(best),
-                                layer,
-                                ZoneOre.load(zones.get(index), survey),
-                                index * rows,
-                                rows,
-                                0));
-            }
-        }
-        return dives;
     }
 
     private void upgrades(List<String> lines) {

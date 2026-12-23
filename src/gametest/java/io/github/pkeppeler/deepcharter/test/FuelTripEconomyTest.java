@@ -124,6 +124,7 @@ public class FuelTripEconomyTest {
             PodEntity pod,
             String name,
             Run run,
+            double sold,
             double seconds,
             @Nullable Item fuel,
             Prep prep,
@@ -183,7 +184,13 @@ public class FuelTripEconomyTest {
         if (fuel != null) {
             minutes += itemsBurned * (waiting ? prep.withWaiting() : prep.handsOn()) / 60;
         }
-        return new Result(name, trips, services, litres, cash, run.gross() * trips, minutes);
+        return new Result(name, trips, services, litres, cash, sold * trips, minutes);
+    }
+
+    /** What the ore of one trip sells for at the colony: the same for every fuel, so only the fuels' costs differ. */
+    private static double soldFor(Run run) {
+        Zone zone = Zone.load("topsoil_claims");
+        return run.ores() * zone.valuePerBlock() / zone.oreChance();
     }
 
     private static void table(
@@ -199,11 +206,14 @@ public class FuelTripEconomyTest {
         try {
             for (boolean waiting : new boolean[] {false, true}) {
                 String bound = waiting ? "waiting for each cook" : "hands-on only";
-                Result pump = trips(pod, "pump", run, seconds, null, charcoal, waiting, false);
-                Result bio = trips(pod, "biofuel", run, seconds, FuelRegistry.BIOFUEL, biofuel, waiting, false);
-                Result coalR = trips(pod, "coal", run, seconds, Items.COAL, coal, waiting, false);
-                Result charR = trips(pod, "charcoal", run, seconds, Items.CHARCOAL, charcoal, waiting, false);
-                Result coalScraped = trips(pod, "coal, scrape only", run, seconds, Items.COAL, coal, waiting, true);
+                Result pump = trips(pod, "pump", run, soldFor(run), seconds, null, charcoal, waiting, false);
+                Result bio = trips(
+                        pod, "biofuel", run, soldFor(run), seconds, FuelRegistry.BIOFUEL, biofuel, waiting, false);
+                Result coalR = trips(pod, "coal", run, soldFor(run), seconds, Items.COAL, coal, waiting, false);
+                Result charR =
+                        trips(pod, "charcoal", run, soldFor(run), seconds, Items.CHARCOAL, charcoal, waiting, false);
+                Result coalScraped =
+                        trips(pod, "coal, scrape only", run, soldFor(run), seconds, Items.COAL, coal, waiting, true);
                 for (Result r : List.of(pump, bio, coalR, charR, coalScraped)) {
                     LOGGER.info(
                             "[fuel-economy] {} ({}): {}: {} trips, {} services, {} L burned, ${} cash = ${} a litre, net ${} a trip, ${} a minute",
@@ -285,8 +295,9 @@ public class FuelTripEconomyTest {
                         line);
             }
             // The break-even: the most prep time per biofuel item at which a biofuel trip would still match the pump.
-            Result pumpTrip = trips(pod, "pump", run, seconds, null, biofuel, false, false);
-            Result bioFree = trips(pod, "biofuel", run, seconds, FuelRegistry.BIOFUEL, new Prep(0, 0), false, false);
+            Result pumpTrip = trips(pod, "pump", run, soldFor(run), seconds, null, biofuel, false, false);
+            Result bioFree = trips(
+                    pod, "biofuel", run, soldFor(run), seconds, FuelRegistry.BIOFUEL, new Prep(0, 0), false, false);
             double breakEven = breakEvenPrep(pumpTrip, bioFree, FuelRegistry.BIOFUEL);
             LOGGER.info(
                     "[fuel-economy] {}: biofuel matches pump a minute only if an item takes {} s or less to prepare; derived hands-on {} s, waiting {} s",

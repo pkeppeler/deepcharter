@@ -16,6 +16,11 @@ About 40 price checks held each price to a number of "runs", and players still b
 - **It reads the game's values and copies none:** the tuning records, the zone fills, the transmissions. Its own judgments about how people play are one enum, `Assumption`, each with its number.
 - **What only the world can tell is measured.** `CaveOreSurveyTest` flies simulated pilots through real terrain and holds the ore they pass to `balance/cave-ore.txt`. The model reads that file.
 - **Its answer is committed:** `balance/snapshot.txt`, one fact a line, in a fixed order, rounded. `tools/balance.sh` rewrites it. A change whose code gives another answer fails until the file is rewritten, so it is seen in review whatever caused it.
+- **The curve the user picked is `balance/targets.txt`,** a range of minutes for each upgrade. A balance outside a range fails and names the upgrade, the time and the range. A range that today's game misses is marked `until #<issue>`, and the mark fails once the range is met, so it cannot outlive its reason.
+- **No payout or charge is left out quietly.** `balance/money-sites.txt` lists every class that pays or charges a charter, and whether the model counts it or why not. A new one fails until it has a line.
+- **The merge gate asks for words:** `Balance change:` for the snapshot, `Balance targets:` with a link to the user's decision for the targets.
+- **It runs on every push that changes the game,** whatever the affected-test graph says ([ADR 0116](0116-ci-runs-the-affected-tests-on-a-pr-push-and-the-full-suites-on-a-batch.md)), because it reads values from further away than the graph follows. A batch runs it on the merged tree, so two PRs that move the balance only together are caught there.
+- **There is one model of income.** The old checks in runs are gone or count in its dives. `EarlyRunModel` keeps the zones and the bore that tests of creatures and hazards use, and says nothing of money.
 - **Minutes count from the first pod in layer 1,** so a change to the opening does not move every line.
 - **The drill's speed is an input, never a knob** (user, 2026-12-22). Nothing here suggests changing it.
 
@@ -27,4 +32,5 @@ The feature map's outputs restate a file that is reviewed anyway. The snapshot s
 
 - A change to a price, an ore, a fuel rate, a pod part or layer terrain runs `tools/balance.sh`, or `--survey` for terrain, and commits the diff.
 - The model is right to about a third. It leaves out skill, building, getting lost and talking, so it is a ruler for changes and not a forecast of a session.
+- What went with the old checks: the bands that held each part, suit tier and chassis to a number of runs (its target in minutes replaces them), and the literals of a layer 2 run from the outpost. The bands of items, creatures and finds were carried over from runs to dives, and no price moved.
 - It is held to the one timed playtest. The next one's marks belong in the same test.

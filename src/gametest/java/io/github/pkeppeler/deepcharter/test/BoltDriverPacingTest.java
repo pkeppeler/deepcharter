@@ -15,18 +15,16 @@ import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.layer.CaveInTuning;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.repair.BoltDriverTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.test.support.BoltRoom.Corridor;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -42,9 +40,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Pacing of the bolt driver (#987): what a fight and a tunnel cost in bolts, and what those bolts cost against what a run earns. The
+ * Pacing of the bolt driver (#987): what a fight and a tunnel cost in bolts, and what those bolts cost against what a dive earns. The
  * shots a creature takes, and the spacing of roof bolts along a tunnel, are measured on the real driver, creature and cave-in. The
- * dollars are modelled: a bolt costs its pack's price over the pack, and a run nets what {@link EarlyRunModel} works out from the ore
+ * dollars are modelled: a bolt costs its pack's price over the pack, and a dive nets what the progression model ({@link Dives}) works out from the ore
  * tables and the pod's stats, which is the figure {@code EconomyAffordabilityTest} prices every item against.
  */
 public class BoltDriverPacingTest {
@@ -70,25 +68,25 @@ public class BoltDriverPacingTest {
     private static final int RETAINED_SHOTS_MIN = 2;
 
     private static final int RETAINED_SHOTS_MAX = 4;
-    /** Retained met in one run of layer 2 for the cost bound: CREATURES section 4 has them common there, so this is generous. */
-    private static final int RETAINED_PER_RUN = 3;
-    /** Bolting 100 blocks of tunnel costs this share of a run of layer 2, at least and at most: a real expense, never most of a run. */
-    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.05;
+    /** Retained met in one dive of layer 2 for the cost bound: CREATURES section 4 has them common there, so this is generous. */
+    private static final int RETAINED_PER_DIVE = 3;
+    /** Bolting 100 blocks of tunnel costs this share of a dive of layer 2, at least and at most: a real expense, never most of a dive. */
+    private static final double HUNDRED_BLOCKS_SHARE_MIN = 0.03;
 
-    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.40;
+    private static final double HUNDRED_BLOCKS_SHARE_MAX = 0.23;
     /** The roof bolts a tunnel needs are one every this many blocks, at least and at most. */
     private static final int SPACING_MIN = 4;
 
     private static final int SPACING_MAX = 6;
-    /** The Retained met in a run cost at most this share of the run's net. */
-    private static final double FIGHTS_SHARE_MAX = 0.15;
+    /** The Retained met in a dive cost at most this share of the dive's net. */
+    private static final double FIGHTS_SHARE_MAX = 0.09;
 
     private static double boltPrice() {
         return (double) Consumable.BOLT.price() / Consumable.BOLT.perPurchase();
     }
 
-    private static Run layerTwoRun() {
-        return EarlyRunModel.layerTwoRun(Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2));
+    private static Dive layerTwoDive() {
+        return Dives.of(2);
     }
 
     /** Fires every {@code DRIVER.fireCooldownTicks()} ticks, the driver's own rest, until {@code target} is dead: the bolts that took. */
@@ -153,17 +151,17 @@ public class BoltDriverPacingTest {
             int retainedShots = fights[0].shots;
             int tallyShots = fights[1].shots;
             double fight = retainedShots * boltPrice();
-            Run layerTwo = layerTwoRun();
-            double perRun = RETAINED_PER_RUN * fight / layerTwo.net();
+            Dive layerTwo = layerTwoDive();
+            double perDive = RETAINED_PER_DIVE * fight / layerTwo.net();
             LOGGER.info(
-                    "[bolt-pacing] measured: {} bolts a Retained, {} a Tally; modelled: a Retained fight ${}, {} of them a layer 2 run"
+                    "[bolt-pacing] measured: {} bolts a Retained, {} a Tally; modelled: a Retained fight ${}, {} of them a layer 2 dive"
                             + " (${}) cost {}",
                     retainedShots,
                     tallyShots,
                     fight,
-                    RETAINED_PER_RUN,
+                    RETAINED_PER_DIVE,
                     Math.round(layerTwo.net()),
-                    perRun);
+                    perDive);
             if (bolts(shooter.player()) != 24 - retainedShots - tallyShots) {
                 throw failure(
                         helper,
@@ -182,13 +180,13 @@ public class BoltDriverPacingTest {
             if (tallyShots != 1) {
                 throw failure(helper, "one blow breaks a Tally, and a bolt is a blow: it took %d", tallyShots);
             }
-            if (perRun > FIGHTS_SHARE_MAX) {
+            if (perDive > FIGHTS_SHARE_MAX) {
                 throw failure(
                         helper,
-                        "%d Retained cost $%.0f, %.0f%% of a layer 2 run's $%.0f; %.0f%% is the most",
-                        RETAINED_PER_RUN,
-                        RETAINED_PER_RUN * fight,
-                        perRun * 100,
+                        "%d Retained cost $%.0f, %.0f%% of a layer 2 dive's $%.0f; %.0f%% is the most",
+                        RETAINED_PER_DIVE,
+                        RETAINED_PER_DIVE * fight,
+                        perDive * 100,
                         layerTwo.net(),
                         FIGHTS_SHARE_MAX * 100);
             }
@@ -254,11 +252,11 @@ public class BoltDriverPacingTest {
             looseWithBoltsEvery(helper, corridor, reach, spacing, placed);
             double per100 = 100.0 / spacing;
             double cost = per100 * boltPrice();
-            Run layerTwo = layerTwoRun();
+            Dive layerTwo = layerTwoDive();
             double share = cost / layerTwo.net();
             LOGGER.info(
                     "[bolt-pacing] measured: one roof bolt every {} blocks ({} in a {} block tunnel); modelled: 100 blocks cost {} bolts,"
-                            + " ${}, {} of a layer 2 run (${})",
+                            + " ${}, {} of a layer 2 dive (${})",
                     spacing,
                     placed[0],
                     TUNNEL,
@@ -277,7 +275,7 @@ public class BoltDriverPacingTest {
             if (share < HUNDRED_BLOCKS_SHARE_MIN || share > HUNDRED_BLOCKS_SHARE_MAX) {
                 throw failure(
                         helper,
-                        "bolting 100 blocks costs $%.0f, %.0f%% of a layer 2 run's $%.0f; %.0f%% to %.0f%% is allowed",
+                        "bolting 100 blocks costs $%.0f, %.0f%% of a layer 2 dive's $%.0f; %.0f%% to %.0f%% is allowed",
                         cost,
                         share * 100,
                         layerTwo.net(),
@@ -386,24 +384,24 @@ public class BoltDriverPacingTest {
     }
 
     @GameTest
-    public void theDriverAndItsPackAreWithinReachOfTheFirstRuns(GameTestHelper helper) {
-        Run layerOne = EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
-        Run layerTwo = layerTwoRun();
+    public void theDriverAndItsPackAreWithinReachOfTheFirstDives(GameTestHelper helper) {
+        Dive layerOne = Dives.first();
+        Dive layerTwo = layerTwoDive();
         double driver = Consumable.BOLT_DRIVER.price() / layerTwo.net();
         double pack = Consumable.BOLT.price() / layerTwo.net();
         LOGGER.info(
-                "[bolt-pacing] modelled: the driver ${} is {} of a layer 2 run, a pack of {} bolts ${} is {} (a layer 1 run nets ${})",
+                "[bolt-pacing] modelled: the driver ${} is {} of a layer 2 dive, a pack of {} bolts ${} is {} (a layer 1 dive nets ${})",
                 Consumable.BOLT_DRIVER.price(),
                 driver,
                 Consumable.BOLT.perPurchase(),
                 Consumable.BOLT.price(),
                 pack,
                 Math.round(layerOne.net()));
-        // One run pays for the driver and some bolts: no one is made to grind to start on foot.
+        // One dive pays for the driver and some bolts: no one is made to grind to start on foot.
         if (Consumable.BOLT_DRIVER.price() + Consumable.BOLT.price() > layerTwo.net()) {
             throw failure(
                     helper,
-                    "the driver and a pack cost $%d, more than the $%.0f of a layer 2 run",
+                    "the driver and a pack cost $%d, more than the $%.0f of a layer 2 dive",
                     Consumable.BOLT_DRIVER.price() + Consumable.BOLT.price(),
                     layerTwo.net());
         }

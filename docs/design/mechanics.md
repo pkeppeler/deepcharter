@@ -2,6 +2,8 @@
 
 Mechanics invented under the creative liberty of the `designing-mechanics` skill. One short section each.
 
+**"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little over half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
+
 ## Cicatrium pacing (issue 209)
 
 **Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.

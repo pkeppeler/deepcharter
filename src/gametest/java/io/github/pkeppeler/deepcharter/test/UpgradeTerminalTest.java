@@ -21,13 +21,12 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.DriveAway;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
@@ -306,8 +305,7 @@ public class UpgradeTerminalTest {
     @GameTest
     public void theFirstHaulBuysAScannerAndTwoMoreHaulsADrill(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
-            long haul = (long) Math.floor(EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0)
-                    .net());
+            long haul = (long) Math.floor(Dives.first().net());
             Scene scene = scene(helper, haul);
             try {
                 expectDone(helper, buy(scene, ComponentTrack.SCANNER, 1), "the scanner with the first haul");

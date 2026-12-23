@@ -51,7 +51,7 @@ public final class BalanceFiles {
     }
 
     /** The lines only in {@code before} ({@code -}) and only in {@code now} ({@code +}), each in its own order. */
-    static List<String> diff(List<String> before, List<String> now) {
+    public static List<String> diff(List<String> before, List<String> now) {
         List<String> changes = new ArrayList<>();
         before.stream().filter(line -> !now.contains(line)).forEach(line -> changes.add("- " + line));
         now.stream().filter(line -> !before.contains(line)).forEach(line -> changes.add("+ " + line));

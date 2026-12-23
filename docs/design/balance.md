@@ -63,6 +63,7 @@ It also assumes that a player:
 
 - The First Colony vault's $2,250: it needs six different relics, and few crews finish the set before they leave layer 2.
 - Items bought by choice (nanobots, explosives, teleporters, drills for the hand), a repaint and a tug. Their prices are in the snapshot.
+- The weight of the spoil hopper's load. Full, with its brick rack, it weighs 12.8, about a quarter of what a stock pod can lift, so a pilot who uses it hauls about a quarter less ore.
 - Losses and debt. A write-off costs $2,000, about 13 minutes of layer 1.
 - What is planned and not built: layers 5 to 8 and their ores, the Hauler, the Crawler, the Behemoth, the scanner map's add-ons (#2264), the first tow's $250 (#2204).
 
@@ -252,5 +253,7 @@ The figures are the model's, with every layer 1 part but the first scanner at th
 **B is the recommendation.** It is the target already in SPEC (an upgrade every one or two dives for the first hour), and it gives the user's "each upgrade is more of a payoff" without making the start a grind. A still hands out two things at many stops. C keeps friends who play an hour at a time in layer 1 for two evenings.
 
 In all three, layer 4 needs dearer things to buy: today its parts take one player 20 minutes.
+
+**Until the user picks,** `balance/targets.txt` holds curve B as a stand-in, a fifth to either side of each figure. Today's game misses 33 of its ranges, each marked `until #2267`. Another curve is another version of that one file.
 
 **What would move the curve,** for #2267: prices do, almost in proportion. Rarer gold on walls does not (point 2). Fewer ores on the top zone's walls would, but it changes how the caves feel. A bay or an engine that carries more would speed everyone up, so points 1 and 2 have to be settled together.

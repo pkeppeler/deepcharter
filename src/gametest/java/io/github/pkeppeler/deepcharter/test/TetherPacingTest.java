@@ -9,13 +9,11 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.TetherTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
-import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -26,8 +24,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What the tether costs and how far it reaches, set against the game it is played in (#986). The cost is read from the run model
- * ({@link EarlyRunModel}, an expected value, so modelled) and the line against the hollows the layers' structures really carve
+ * What the tether costs and how far it reaches, set against the game it is played in (#986). The cost is read from the progression model
+ * ({@link Dives}, an expected value, so modelled) and the line against the hollows the layers' structures really carve
  * (their bounds from the generator, so measured). How long the winch takes over the whole line is measured in {@code TetherTest},
  * on a running server, because it needs a person and a pod.
  */
@@ -36,21 +34,21 @@ public class TetherPacingTest {
 
     @GameTest
     public void aTetherCostsWithinTheLayerOneToolBand(GameTestHelper helper) {
-        Run layerOne = EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
+        Dive layerOne = Dives.first();
         long price = Consumable.TETHER.price();
-        double runs = price / layerOne.net();
+        double dives = price / layerOne.net();
         LOGGER.info(
-                "[tether] ${} is {} of a stock layer 1 run's ${} net (modelled), a blasting charge is ${} and nanobots ${}",
+                "[tether] ${} is {} of a first dive's ${} net (modelled), a blasting charge is ${} and nanobots ${}",
                 price,
-                runs,
+                dives,
                 Math.round(layerOne.net()),
                 Consumable.BLASTING_CHARGE.price(),
                 Consumable.HULL_NANOBOTS.price());
         expect(
                 helper,
-                runs >= 0.25 && runs <= 1.0,
-                "a tether should cost a quarter to one stock run, it costs %.2f runs",
-                runs);
+                dives >= 0.06 && dives <= 0.25,
+                "a tether should cost 0.06 to 0.25 of a first dive, it costs %.2f",
+                dives);
         expect(
                 helper,
                 price > Consumable.BLASTING_CHARGE.price() && price < Consumable.HULL_NANOBOTS.price(),

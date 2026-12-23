@@ -23,9 +23,12 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -47,13 +50,16 @@ import org.slf4j.LoggerFactory;
 public class FindsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(FindsTest.class);
 
-    /** A find sells for between these shares of one run's net income at its layer: "about one run" (#1659). */
-    private static final double RUN_SHARE_MIN = 0.8;
-
-    private static final double RUN_SHARE_MAX = 1.25;
+    /**
+     * What a find sells for, in dives of its layer, at least and at most (#1659). (A) They were "about one run" each when
+     * a run was a fraction of a dive (ADR 0222): the prices are unchanged, and are a quarter of a dive in layer 1, over
+     * half in layer 2 and a whole one in layer 3.
+     */
+    private static final Map<Integer, List<Double>> DIVE_SHARES =
+            Map.of(1, List.of(0.2, 0.32), 2, List.of(0.46, 0.72), 3, List.of(0.76, 1.2));
 
     /**
-     * The run that prices each layer's find, as the economy bands use them: a stock Mole in layer 1 from the surface, a
+     * The bore whose scanner reach should hold one find, as {@code OrePlacementTest} counts it: a stock Mole in layer 1 from the surface, a
      * Mole with tier 2 parts in layer 2 from the outpost, a Prospector with tier 3 parts in layer 3 from the outpost.
      */
     static Run runAt(int layer) {
@@ -66,8 +72,8 @@ public class FindsTest {
         };
     }
 
-    /** What the terminal at the end of {@link #runAt}'s run pays: the colony's for layer 1, an outpost's below. */
-    private static long priceWhereItsRunEnds(FindKind kind) {
+    /** What the terminal where a dive of the find's layer ends pays: the colony's for layer 1, an outpost's below. */
+    private static long priceWhereItsDiveEnds(FindKind kind) {
         return FindBlocks.layerOf(kind) == 1 ? OutpostRates.colonyFindPrice(kind) : OutpostRates.outpostFindPrice(kind);
     }
 
@@ -96,36 +102,37 @@ public class FindsTest {
     }
 
     /**
-     * A find sells for about one run's net at its layer (#1659), at the terminal where that run ends: the colony for
-     * layer 1's run from the surface, an outpost at its share for layers 2 and 3, whose runs start and sell there. So a
-     * detour to one pays like an extra run. It weighs what the dearest sale ore its layer places does (Cicatrium
+     * A find sells for its share of a dive at its layer (#1659), at the terminal where that dive ends: the colony for
+     * layer 1's, an outpost at its share for layers 2 and 3, whose dives start and sell there. It weighs what the dearest sale ore its layer places does (Cicatrium
      * apart), so it costs that much hold space.
      */
     @GameTest
-    public void aFindIsWorthAboutOneRunAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {
+    public void aFindIsWorthItsShareOfADiveAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {
         for (FindKind kind : FindKind.values()) {
-            Run run = runAt(FindBlocks.layerOf(kind));
-            long price = priceWhereItsRunEnds(kind);
-            double share = price / run.net();
+            Dive dive = FindBlocks.layerOf(kind) == 1 ? Dives.first() : Dives.of(FindBlocks.layerOf(kind));
+            List<Double> shares = Objects.requireNonNull(
+                    DIVE_SHARES.get(FindBlocks.layerOf(kind)), () -> kind + "'s layer has no share");
+            long price = priceWhereItsDiveEnds(kind);
+            double share = price / dive.net();
             LOGGER.info(
-                    "[economy] a {} find ${} where its run ends: {} of a layer {} run of {}",
+                    "[economy] a {} find ${} where its dive ends: {} of a layer {} dive of {}",
                     kind,
                     price,
                     share,
                     FindBlocks.layerOf(kind),
-                    run);
-            if (share < RUN_SHARE_MIN || share > RUN_SHARE_MAX) {
+                    dive);
+            if (share < shares.getFirst() || share > shares.getLast()) {
                 throw failure(
                         helper,
-                        "a %s find sells for $%d where its run ends, %.2f of a layer %d run's $%.0f; %.2f to %.2f is"
-                                + " about one run",
+                        "a %s find sells for $%d where its dive ends, %.2f of a layer %d dive's $%.0f; %.2f to %.2f are"
+                                + " allowed",
                         kind,
                         price,
                         share,
                         FindBlocks.layerOf(kind),
-                        run.net(),
-                        RUN_SHARE_MIN,
-                        RUN_SHARE_MAX);
+                        dive.net(),
+                        shares.getFirst(),
+                        shares.getLast());
             }
             OreType dearest = dearestOreOf(FindBlocks.layerOf(kind));
             if (Math.abs(kind.mass() - dearest.mass()) > 1e-4f) {

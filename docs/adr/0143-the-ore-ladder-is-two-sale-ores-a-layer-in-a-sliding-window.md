@@ -4,6 +4,8 @@ status: accepted
 
 # The ore ladder is two sale ores a layer, in a sliding window
 
+Amended by [ADR 0222](0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md): layer 3's income is no longer bounded in runs. The progression model gives each part a time in minutes, and `balance/targets.txt` holds it.
+
 Issue [#1685](https://github.com/pkeppeler/deepcharter/issues/1685). Amends [ADR 0015](0015-zones-are-filled-block-by-block-from-the-originals-rows.md), which placed only the original's ores.
 
 ## Context
