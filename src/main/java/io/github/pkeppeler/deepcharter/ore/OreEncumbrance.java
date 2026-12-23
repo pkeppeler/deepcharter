@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
-import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import java.util.Locale;
 import java.util.Objects;
 import net.fabricmc.fabric.api.event.Event;
@@ -97,8 +96,8 @@ public final class OreEncumbrance {
     }
 
     /**
-     * The mass of a stack's own ore (at its {@link DrilledMass} when it has one), mined rock (the spoil hopper's mass
-     * for each block, #2274) and weighted items, and of everything inside it.
+     * The mass of a stack's own ore (at its {@link DrilledMass} when it has one) and weighted items (mined rock among
+     * them, {@link SlagBrick#register}), and of everything inside it.
      */
     public static float massOf(ItemStack stack) {
         float mass = CargoWeight.of(stack)
@@ -106,9 +105,6 @@ public final class OreEncumbrance {
                                 .map(type -> DrilledMass.each(stack, type))
                                 .orElse(0f)
                         * stack.getCount();
-        if (SlagBrick.isWasteRock(stack)) {
-            mass += PodLiningTuning.DEFAULT.spoilMass() * stack.getCount();
-        }
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null) {
             mass += (float) container

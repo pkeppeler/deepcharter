@@ -4181,13 +4181,13 @@ A count that began late carries a mark, and the foot of the board says that earl
 
 **Problem.** The pod kept spoil as a number and showed a readout. The user asked twice for real blocks that move like any inventory (#1649, #2274).
 
-- **The stores are stacks.** The pod screen has 12 hopper slots and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first and passes what they do not take to the hold.
+- **The stores are stacks.** The pod screen has 12 hopper slots (two rows of 6, right of the parts) and the rack's slot (one for each stack of its limit, so a larger rack gets more). The hopper takes only `deepcharter:waste_rock` blocks, 64 in all in any mix; the rack takes only slag brick, 24. A drag, a shift-click and Q work as on the hold. A shift-click from the pack tries the hopper or rack first and passes what they do not take to the hold.
 - **The drill keeps the block it broke** (stone, not cobblestone). Over the limit, or with a new kind of rock and no slot free, the rock is lost as before. 12 slots are more than a run's kinds of rock.
 - **The Brickworks takes from the hopper's slots in order**, any mix: 2 blocks a brick, and a crate's price as before.
-- **Weight.** A mined block weighs 0.1 in the hopper, in the hold and in a pack, so moving it to the pack sheds nothing. This is heavier on foot than before: 25 blocks or fewer walk free, and a stack of 64 (6.4) slows a walk by 13%.
+- **Weight.** A mined block weighs 0.1 in the hopper, in the hold and in a pack, so moving it to the pack sheds nothing. This is heavier on foot than before: 25 blocks or fewer walk free, and a stack of 64 (6.4) slows a walk by 13%. Its tooltip says it is heavy and states its mass, as coal's does.
 - **Where stores go.** They stay with the pod through a teleport and a breach, a wreck keeps them, a salvage (and so a scrap) hands them to the salvager, a lost tug drops them, and a write-off destroys them with the hold.
 - **Seated, the rack is a slot by the hotbar** with its count and the lining key, on the side the off-hand is not.
 
 **Tuning knobs.** `PodLining.HOPPER_SLOTS` (12), and `PodLiningTuning`'s `spoilCapacity`, `brickCapacity` and `spoilMass`.
 
-**Open.** The larger rack is #2311. The rack's slots fit up to 3 stacks before they meet the hopper's row.
+**Open.** The larger rack is #2311. The rack fits 2 stacks (128 brick) between the hopper and the strongbox.

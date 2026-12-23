@@ -1,17 +1,17 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
-import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
-import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.SlagSlotHud;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
@@ -62,11 +62,12 @@ public class PodLiningClientTest implements FabricClientGameTest {
                 int height = client.getWindow().getGuiScaledHeight();
                 HudKeepClear.Rect slot = SlagSlotHud.rect(client, width, height)
                         .orElseThrow(() -> new AssertionError("The seated rack should have a slot"));
-                boolean drawn = DrawnSprites.of(
-                                graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
-                        .stream()
-                        .anyMatch(sprite -> sprite.sprite().equals(SlagSlotHud.RIGHT_SPRITE)
-                                && sprite.box().x() == slot.x());
+                boolean drawn =
+                        DrawnSprites.of(graphics ->
+                                        client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                                .stream()
+                                .anyMatch(sprite -> sprite.sprite().equals(SlagSlotHud.RIGHT_SPRITE)
+                                        && sprite.box().x() == slot.x());
                 if (!drawn
                         || slot.overlaps(SeatedHotbar.bar(width, height))
                         || slot.right() > width

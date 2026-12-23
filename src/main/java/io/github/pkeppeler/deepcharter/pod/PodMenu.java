@@ -95,13 +95,16 @@ public final class PodMenu extends SlottedMenu {
      */
     public static final int STRONGBOX_X = HOLD_X + (HOLD_COLUMNS - PodStrongbox.SLOTS) * SLOT_SIZE;
 
-    /** The row under the parts: the spoil hopper, the slag rack and the strongbox. */
-    public static final int STORES_Y = PARTS_Y + 2 * SLOT_SIZE + 2;
+    public static final int STRONGBOX_Y = PARTS_Y + 2 * SLOT_SIZE;
 
-    public static final int STRONGBOX_Y = STORES_Y;
+    /** The spoil hopper's slots sit right of the parts, in rows of this many. */
+    public static final int HOPPER_COLUMNS = 6;
 
-    /** Where the first rack slot sits: the rack ends a gap short of the strongbox, however many slots it has. */
-    public static final int RACK_X = STRONGBOX_X - 4 - PodLining.rackSlots() * SLOT_SIZE;
+    public static final int HOPPER_X = FRAME + PART_COLUMNS * SLOT_SIZE + 2;
+    public static final int HOPPER_Y = PARTS_Y + SLOT_SIZE;
+
+    /** Where the first rack slot sits, on the strongbox's row: the rack ends at the strongbox, however long it is. */
+    public static final int RACK_X = STRONGBOX_X - PodLining.rackSlots() * SLOT_SIZE;
 
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
@@ -220,10 +223,15 @@ public final class PodMenu extends SlottedMenu {
         this.fuelSlot = addRuleSlot(fuel, 0, FUEL_X, PARTS_Y, fuelRule());
         // Before the hold's slots, so a shift-click from the pack puts mined rock and slag brick here first.
         for (int i = 0; i < hopperSlots.length; i++) {
-            hopperSlots[i] = addRuleSlot(hopper, i, FRAME + i * SLOT_SIZE, STORES_Y, hopperRule(i));
+            hopperSlots[i] = addRuleSlot(
+                    hopper,
+                    i,
+                    HOPPER_X + i % HOPPER_COLUMNS * SLOT_SIZE,
+                    HOPPER_Y + i / HOPPER_COLUMNS * SLOT_SIZE,
+                    hopperRule(i));
         }
         for (int i = 0; i < rackSlots.length; i++) {
-            rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, STORES_Y, rackRule(i));
+            rackSlots[i] = addRuleSlot(rack, i, RACK_X + i * SLOT_SIZE, STRONGBOX_Y, rackRule(i));
         }
         for (int i = 0; i < HOLD_WINDOW; i++) {
             int x = HOLD_X + i % HOLD_COLUMNS * SLOT_SIZE;

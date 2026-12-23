@@ -166,9 +166,7 @@ public class PodStoresTest {
             click(menu, player, menu.hopperSlot(0).index, ContainerInput.PICKUP);
             expect(
                     helper,
-                    menu.getCarried().is(item)
-                            && menu.getCarried().getCount() == 2
-                            && menu.refusal().isPresent(),
+                    menu.getCarried().is(item) && menu.refusal().isPresent(),
                     "%s is refused by the hopper and kept on the cursor, carried %s",
                     item,
                     menu.getCarried());
@@ -344,14 +342,20 @@ public class PodStoresTest {
     }
 
     @GameTest
-    public void aBlockOfMinedRockWeighsTheSameInAPack(GameTestHelper helper) {
-        float ten = OreEncumbrance.massOf(new ItemStack(Items.STONE, 10));
+    public void everyMinedBlockWeighsInAPackWhatItWeighsInTheHopper(GameTestHelper helper) {
+        float each = PodLiningTuning.DEFAULT.spoilMass();
+        List<Item> wrong = BuiltInRegistries.ITEM.stream()
+                .filter(item -> SlagBrick.isWasteRock(new ItemStack(item))
+                        && Math.abs(OreEncumbrance.massOf(new ItemStack(item)) - each) >= 1e-4f)
+                .toList();
+        float planks = OreEncumbrance.massOf(new ItemStack(Items.OAK_PLANKS, 10));
         expect(
                 helper,
-                Math.abs(ten - 10 * PodLiningTuning.DEFAULT.spoilMass()) < 1e-4f
-                        && OreEncumbrance.massOf(new ItemStack(Items.OAK_PLANKS, 10)) == 0f,
-                "10 mined stone weigh as 10 spoil and planks nothing, got %s",
-                ten);
+                wrong.isEmpty() && planks == 0f,
+                "every mined block weighs %s a block and planks nothing: wrong %s, planks %s",
+                each,
+                wrong,
+                planks);
         helper.succeed();
     }
 

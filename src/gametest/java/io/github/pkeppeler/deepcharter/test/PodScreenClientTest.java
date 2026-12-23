@@ -328,12 +328,14 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 what,
                 () -> singleplayer
                                 .getServer()
-                                .computeOnServer(server -> PodLining.of(pod(server)).spoil())
+                                .computeOnServer(
+                                        server -> PodLining.of(pod(server)).spoil())
                         == blocks,
                 () -> "hopper "
                         + singleplayer
                                 .getServer()
-                                .computeOnServer(server -> PodLining.of(pod(server)).spoil()));
+                                .computeOnServer(
+                                        server -> PodLining.of(pod(server)).spoil()));
     }
 
     /** #1649: the readouts name the brick rack and its size, so a fused brick has a place on screen. */

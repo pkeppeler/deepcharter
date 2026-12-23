@@ -45,9 +45,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** The column of readouts right of the gauge. */
     private static final int READOUT_X = GAUGE_X + GAUGE_WIDTH + 12;
 
-    private static final int LINE = 10;
-    /** The refusal line, under the hopper's row. */
-    private static final int REFUSAL_Y = PodMenu.STORES_Y + SLOT + 1;
+    private static final int LINE = 9;
+    /** The refusal line, under the three rows of part slots. */
+    private static final int REFUSAL_Y = PodMenu.PARTS_Y + 3 * SLOT + 3;
     /** The line over the hold and the inventory that names them. */
     private static final int LABEL_Y = PodMenu.INVENTORY_Y - 12;
 
@@ -142,7 +142,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         readouts(graphics, tuning);
     }
 
-    /** The tank's gauge: a frame, a bar as full as the tank, and the litres under it. */
+    /** The tank's gauge: a frame and a bar as full as the tank. */
     private void gauge(GuiGraphicsExtractor graphics, CrtTuning tuning) {
         int x = leftPos + GAUGE_X;
         int y = topPos + PodMenu.PARTS_Y + 1;
@@ -152,13 +152,6 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         if (filled > 0) {
             graphics.fill(x + 1, y + 1, x + 1 + filled, y + GAUGE_HEIGHT - 1, tuning.phosphorColor());
         }
-        String litres = Component.translatable(
-                        "screen.deepcharter.pod.gauge",
-                        tenths(menu.fuelTenths()),
-                        OreEncumbrance.shown(menu.tankTenths()))
-                .getString()
-                .toUpperCase(Locale.ROOT);
-        CrtDraw.glowText(graphics, font, litres, x, y + GAUGE_HEIGHT + 3, tuning.phosphorColor());
     }
 
     private static String tenths(int tenths) {
@@ -181,6 +174,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         if (menu.rackShown()) {
             lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
         }
+        lines.add(Component.translatable(
+                "screen.deepcharter.pod.gauge", tenths(menu.fuelTenths()), OreEncumbrance.shown(menu.tankTenths())));
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
                 .toList();
