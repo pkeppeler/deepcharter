@@ -23,7 +23,7 @@ ART = {"color": "#FF040102", "litColor": "#FFE89A3C", "grow": [[400, 1.9], [600,
        "candle": {"color": "#FFFFC46A", "size": 0.0028}}
 HALF, HEIGHT = 40, 40
 # How far the drawing's feet reach under the pad's ground, so it never floats over the edge of the ground a client has.
-DEPTH = 6
+DEPTH = 24
 
 
 def _cells(built) -> set[tuple[int, int]]:

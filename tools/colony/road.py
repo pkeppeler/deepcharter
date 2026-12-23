@@ -33,7 +33,6 @@ ROAD_AREA = ((west(800), Z0 - 3), (PAD_WEST - 1, Z1 + 3))
 HEAD_AREA = ((HEAD_X - 14, Z0 - 10), (HEAD_X + 14, Z1 + 7))
 HAULER_AREA = ((HAULER_X - 12, Z0 - 5), (HAULER_X + 12, Z1 + 10))
 DIG_AREA = ((DIG_X - 22, Z0 - 13), (DIG_X + 24, Z1 + 18))
-AREAS = [ROAD_AREA, HEAD_AREA, HAULER_AREA, DIG_AREA]
 
 # The road head: where a new arrival stands (#2201), eight spots facing the town, and the contract terminal before them on the
 # north verge, facing back at them.
@@ -58,6 +57,12 @@ PIT = ((PIT_X0, -2, PIT_Z0), (PIT_X0 + 3, 0, PIT_Z0 + 3))
 VEIN = ((PIT_X0, -6, PIT_Z0), (PIT_X0 + 3, -3, PIT_Z0 + 3))
 SHAFT = (PIT_X0 + 1, 1, PIT_Z0 + 1)
 VEIN_TOP = (PIT_X0 + 1, -3, PIT_Z0 + 1)
+
+# The two long walks between stops each have something left behind half way.
+DROPPED_X = west(670)     # between the road head and the hauler
+TRACKS_X = west(445)      # between the hauler and the dig site
+TRACKS_AREA = ((TRACKS_X - 14, Z0 - 14), (TRACKS_X + 6, Z1))
+AREAS = [ROAD_AREA, HEAD_AREA, HAULER_AREA, DIG_AREA, TRACKS_AREA]
 
 # The road's lamp posts, dark until a signed-on player walks up to them: every LAMP_STEP blocks from the head to the gate, on
 # alternate verges, none inside a stop's own footprint.
@@ -139,12 +144,13 @@ def road_head() -> Piece:
     end = HEAD_X - 11
     for z in range(Z0, Z1 + 1):
         p.set(end, 1, z, state("hazard_band"))
-    # The town's name on two posts over the north verge, read on the way out of the shelter.
+    # The town's name and how far it is, on two posts over the north verge, above the terminal's screen.
     sign_x = HEAD_X + 12
-    width = parts.signs.SIGNS["gate"].width
+    width = parts.signs.SIGNS["road_name"].width
     for z in (Z0 - 1, Z0 - 2 - width):
-        p.fill(sign_x, 1, z, sign_x, 3, z, state("steel_beam", axis="y"))
-    parts.sign(p, "gate", sign_x, 3, Z0 - 1 - width, "west")
+        p.fill(sign_x, 1, z, sign_x, 4, z, state("steel_beam", axis="y"))
+    parts.sign(p, "road_name", sign_x, 4, Z0 - 1 - width, "west")
+    parts.sign(p, "road_distance", sign_x, 3, Z0 - 1 - width + (width - parts.signs.SIGNS["road_distance"].width) // 2, "west")
     return p
 
 
@@ -212,6 +218,8 @@ def dig_site() -> Piece:
         p.set(x, 0, north - 1, paving)
     for x in range(west_x, east_x + 1, STALL_PITCH):
         p.fill(x, 1, north, x, 2, north, state("steel_beam", axis="y"))
+    for number, x in enumerate(range(west_x, east_x, STALL_PITCH), start=1):
+        parts.sign(p, f"bay_{number}", x, 2, north + 1, "south")
     width = parts.signs.SIGNS["motor_pool"].width
     for z in (Z0 - 2, Z0 - 3 - width):
         p.fill(west_x - 1, 1, z, west_x - 1, 3, z, state("steel_beam", axis="y"))
@@ -224,6 +232,16 @@ def dig_site() -> Piece:
         p.set(x, 1, Z1 + 12, state("mine_track", facing="east"))
     for x in (DIG_X + 9, DIG_X + 10, DIG_X + 14):
         p.set(x, 1, Z1 + 12, state("ore_car", facing="east", looted="true"))
+
+    # Spoil round the shaft, so the ground by it reads as what was dug out of it and not as more hole.
+    (sx0, _, sz0), (sx1, _, sz1) = PIT
+    for x in range(sx0 - 5, sx1 + 6):
+        for z in range(sz0 - 2, sz1 + 7):
+            if not (sx0 <= x <= sx1 and sz0 <= z <= sz1):
+                p.set(x, 0, z, state("deepcharter:regolith_packed"))
+    for x, z, height in ((sx0 - 4, sz1 + 2, 2), (sx0 - 3, sz1 + 2, 1), (sx0 - 4, sz1 + 3, 1), (sx1 + 4, sz1 + 1, 2),
+                         (sx1 + 4, sz1 + 2, 1), (sx1 + 5, sz1 + 1, 1)):
+        p.fill(x, 1, z, x, height, z, state("deepcharter:regolith_packed"))
 
     # The shaft: a painted lip open to the road, a rail on the other three sides and a ladder down the south wall.
     (x0, _, z0), (x1, _, z1) = PIT
@@ -245,11 +263,31 @@ def dig_site() -> Piece:
     p.fill(x0, 5, z1 + 2, x1, 5, z1 + 2, state("lattice_girder", axis="x"))
     p.set(x0 + 1, 4, z1 + 2, state("cable", axis="y"))
     p.set(x0 + 1, 3, z1 + 2, state("deepcharter:company_lamp", active="true"))
+    width = parts.signs.SIGNS["shaft"].width
+    middle = x0 + 2
+    parts.sign(p, "shaft", middle + width // 2, 6, z1 + 2, "north")
+    return p
+
+
+def left_behind() -> Piece:
+    """What the walks between the stops pass: a lantern and a lunch dropped under a lamp, and, further on, two tyre
+    tracks that leave the road for the open ground, with the car that came off at the end of them."""
+    p = Piece("left_behind")
+    post_x = min((x for x, z in POSTS if z == NORTH_VERGE), key=lambda x: abs(x - DROPPED_X))
+    p.set(post_x - 1, 1, NORTH_VERGE, state("minecraft:lantern", hanging="false", waterlogged="false"))
+    p.set(post_x - 2, 1, NORTH_VERGE, state("deepcharter:lunch_pail", facing="east"))
+    for step in range(14):
+        x = TRACKS_X + 4 - step
+        swerve = min(step // 2, 6)
+        for z in (Z0 + 2 - swerve - step // 5, Z0 - swerve - step // 5):
+            p.set(x, 0, z, state("deepcharter:basalt_outcrop"))
+    p.set(TRACKS_X - 11, 1, Z0 - 9, state("ore_car", facing="north", looted="true"))
     return p
 
 
 def pieces() -> list[tuple[str, Piece]]:
-    return [("road_lamps", lamp_posts()), ("road_head", road_head()), ("hauler", hauler()), ("dig_site", dig_site())]
+    return [("road_lamps", lamp_posts()), ("road_head", road_head()), ("hauler", hauler()), ("dig_site", dig_site()),
+            ("left_behind", left_behind())]
 
 
 def _spot(spot) -> dict:

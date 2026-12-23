@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -11,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.HaulRoadPins;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Comparator;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -58,35 +62,59 @@ public class HaulRoadScenario extends EvidenceScenario {
             ColonySite.Placed colony = singleplayer
                     .getServer()
                     .computeOnServer(server -> Colony.placed(server).orElseThrow());
-            singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
-            EvidencePins.handsHidden = true;
-            try {
-                ClientChecks.withHudHidden(context, () -> stills(context, singleplayer, road, colony));
-            } finally {
-                EvidencePins.reset();
-            }
+            // What a new player sees first, before anyone has signed on and lit a lamp.
+            asCamera(context, singleplayer, () -> firstSight(context, singleplayer, road, colony));
             walk(context, singleplayer, road);
+            asCamera(context, singleplayer, () -> stops(context, singleplayer, road, colony));
         } finally {
             HaulRoadPins.built = false;
         }
     }
 
-    private void stills(
+    /** Runs {@code shots} with the player as a camera: a spectator, with no hands or HUD in the picture. */
+    private static void asCamera(ClientGameTestContext context, TestSingleplayerContext singleplayer, Runnable shots) {
+        singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
+        EvidencePins.handsHidden = true;
+        try {
+            ClientChecks.withHudHidden(context, shots);
+        } finally {
+            EvidencePins.reset();
+        }
+    }
+
+    private void firstSight(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             HaulRoad road,
             ColonySite.Placed colony) {
-        Vec3 head = Vec3.atBottomCenterOf(road.roadHead().pos());
-        Vec3 town = Vec3.atBottomCenterOf(colony.center()).add(0, 8, -8);
-        // What a new player sees first: down the road toward a town they cannot make out yet.
-        shot(context, singleplayer, head.add(-4, EYE, 0), head.add(40, 2.5, 0), "road-head");
-        shot(context, singleplayer, head.add(-2, EYE, 0), town, "town-on-the-horizon");
+        Vec3 spot = Vec3.atBottomCenterOf(road.spawnSpots().getFirst().pos());
+        shot(context, singleplayer, spot.add(0, EYE, 0), spot.add(100, EYE + 1.5, 0), "spawn-spot");
+        Vec3 hauler = Vec3.atBottomCenterOf(road.hauler().pos());
+        shot(context, singleplayer, hauler.add(-30, 2.2, -3), hauler.add(0, 1.5, 1), "hauler-from-30");
         horizon(context, singleplayer, road, colony);
+    }
+
+    private void stops(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            HaulRoad road,
+            ColonySite.Placed colony) {
         // The road's lamps as a player who has walked up to each stop finds them.
         singleplayer.getServer().runOnServer(server -> lightAll(server.overworld(), road));
+        Vec3 head = Vec3.atBottomCenterOf(road.roadHead().pos());
         shot(context, singleplayer, head.add(5, 2.6, 2), head.add(-3, 1, -6), "road-head-shelter");
         Vec3 terminal = Vec3.atCenterOf(road.terminal().pos());
-        shot(context, singleplayer, terminal.add(-4, 1.2, 2.5), terminal, "terminal");
+        shot(context, singleplayer, terminal.add(-7, 1.6, 3), terminal.add(4, 1.5, -1), "terminal-and-signs");
+        int padWest = colony.center().getX() - ColonyTuning.DEFAULT.padSize() / 2;
+        // The post the lantern and the lunch lie under: the north verge's nearest to the middle of the first walk.
+        BlockPos post = road.lamps().stream()
+                .filter(lamp -> lamp.getZ() < road.roadHead().pos().getZ())
+                .min(Comparator.comparingInt(lamp -> Math.abs(lamp.getX() - (padWest - 670))))
+                .orElseThrow();
+        Vec3 dropped = Vec3.atBottomCenterOf(post.atY(road.roadHead().pos().getY()));
+        shot(context, singleplayer, dropped.add(-5, 2.6, 4), dropped.add(-1, 0.2, 0), "dropped-lantern");
+        Vec3 tracks = new Vec3(padWest - 445, head.y, head.z);
+        shot(context, singleplayer, tracks.add(12, 6, 5), tracks.add(-4, 0, -5), "tyre-tracks");
         Vec3 hauler = Vec3.atBottomCenterOf(road.hauler().pos());
         shot(context, singleplayer, hauler.add(-7, 3.2, -9), hauler.add(0, 1, 3), "hauler");
         shot(context, singleplayer, hauler.add(2, 2.2, -3.5), hauler.add(0, 0.3, 0), "hauler-toolbox");
@@ -96,8 +124,6 @@ public class HaulRoadScenario extends EvidenceScenario {
         Vec3 shaft = Vec3.atBottomCenterOf(road.shaft());
         shot(context, singleplayer, shaft.add(-8, 4, -9), shaft.add(1, -1, 2), "old-shaft");
         shot(context, singleplayer, shaft.add(0.5, 3.5, -2.5), shaft.add(0.5, -4, 1.5), "old-shaft-down");
-        Vec3 gate = new Vec3(colony.center().getX() - 45.5, road.shaft().getY() + EYE, shaft.z - 7);
-        shot(context, singleplayer, gate.add(-60, 0, 0), town, "town-from-the-road");
     }
 
     /** The town from along the road, by the blocks from it, and from a spawn spot at short render distances. */
@@ -123,7 +149,7 @@ public class HaulRoadScenario extends EvidenceScenario {
 
     /** A signed-on player walks down the road from its head, the lamps coming on ahead. */
     private void walk(ClientGameTestContext context, TestSingleplayerContext singleplayer, HaulRoad road) {
-        BlockPos head = road.roadHead().pos();
+        BlockPos head = road.spawnSpots().getFirst().pos();
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             player.setGameMode(GameType.SURVIVAL);
@@ -137,6 +163,11 @@ public class HaulRoadScenario extends EvidenceScenario {
                 .runOnServer(server -> Charters.found(server, player(server).getUUID(), "Haul Road"));
         context.getInput().holdKey(options -> options.keyUp);
         for (int i = 0; i < WALK_FRAMES; i++) {
+            // The test pack's sample chapter pops its placeholder step, and the welcome transmission holds the screen.
+            context.runOnClient(client -> StepToast.dismissShown());
+            if (i % 20 == 10) {
+                context.getInput().pressKey(options -> TransmissionDismissKeys.DISMISS);
+            }
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
