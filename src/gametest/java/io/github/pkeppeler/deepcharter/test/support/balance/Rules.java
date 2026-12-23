@@ -63,9 +63,10 @@ public final class Rules {
         if (payout == FindSetPrices.VAULT) {
             return new Rule.Aside(2, 1);
         }
-        // The ten Bronzium would have sold for the same.
-        if (payout == WorkOrder.FOUNDERS_HANDS.pay()) {
-            return new Rule.Aside(1, 1);
+        // The ore would have sold for the same.
+        WorkOrder hands = WorkOrder.FOUNDERS_HANDS;
+        if (payout == hands.pay()) {
+            return new Rule.Aside(1, 1, hands.quantity() * hands.ore().sale().dollars());
         }
         return new Rule.Counted();
     }

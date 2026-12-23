@@ -1,8 +1,8 @@
 # What the balance model may leave out of its count (ADR 0229). EconomyBalanceTest holds the game to these.
 # A PR that changes a line needs `User decision: <link>` in its body. A new thing with a price that stays inside needs none.
 #
-# One-time payments that are left out, all of them together, in dives of the layer where each is paid.
-once_income_dives 3
+# One-time payments and finds that are left out, all of them together, in dives of the layer where each is paid.
+once_income_dives 5
 # What one consumable, repaint, trip or fill takes at most of what a dive in its layer nets, the most of it in a dive counted.
 choice_share_of_a_dive 1
 # What is kept or bought once and left out, in dives of its layer.

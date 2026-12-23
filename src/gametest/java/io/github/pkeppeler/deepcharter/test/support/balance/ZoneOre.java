@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -32,9 +33,9 @@ record ZoneOre(
      * Something the hold takes: an ore or a find, with what it sells for at the colony, its mass and how common
      * it is.
      */
-    record Ware(double value, float mass, @Nullable OreType ore, double share) {
+    record Ware(double value, float mass, @Nullable OreType ore, Gain.Ware sale, double share) {
         Ware times(double factor) {
-            return new Ware(value, mass, ore, share * factor);
+            return new Ware(value, mass, ore, sale, share * factor);
         }
     }
 
@@ -60,7 +61,7 @@ record ZoneOre(
         for (FindKind kind : FindKind.values()) {
             double chance = EarlyRunModel.placedChance(name, kind.blockId().toString());
             if (chance > 0) {
-                Ware find = new Ware(prices.of(kind.sale()), kind.mass(), null, chance);
+                Ware find = new Ware(prices.of(kind.sale()), kind.mass(), null, kind.sale(), chance);
                 rock.add(find);
                 finds.add(find.times(1 / oreChance));
             }
@@ -79,7 +80,7 @@ record ZoneOre(
     }
 
     static Ware ware(OreType type, double share, Prices prices) {
-        return new Ware(prices.of(type.sale()), type.mass(), type, share);
+        return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
     }
 
     /** This zone with no Goldium and no Platinium on its cave walls; what is in the rock stays. */
@@ -102,7 +103,7 @@ record ZoneOre(
         for (Ware ware : dearest) {
             double share = Math.min(left, ware.share());
             if (share > 0) {
-                picked.add(new Ware(ware.value(), ware.mass(), ware.ore(), share / all));
+                picked.add(ware.times(share / all / ware.share()));
                 left -= share;
             }
         }
