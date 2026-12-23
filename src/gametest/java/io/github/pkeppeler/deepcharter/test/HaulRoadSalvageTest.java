@@ -91,9 +91,8 @@ public class HaulRoadSalvageTest {
                                         crates.add(pos.immutable());
                                     }
                                 });
-                        // Only the 36 of the 81 columns a crate can land in that are off the road take one, so about 1
-                        // run in 850
-                        // sets down half of them or fewer (a million simulated, lowest 9).
+                        // A crate lands only off the road, in 36 of the pad's 81 columns: about 1 run in 850 sets down
+                        // half or fewer (a million simulated, lowest 9).
                         expect(helper, crates.size() >= CRATES / 4, "the lot set down only %s crates", crates.size());
                         List<BlockPos> blocking =
                                 crates.stream().filter(road::onRoad).toList();
