@@ -12,6 +12,11 @@ placement, surface rule, chunk generator, structure, structure piece or processo
 placer, carver or value provider) and is no cost path: those are what the game calls by id, from data no Java file
 names.
 
+A `!` glob takes a structure folder off the list because no chunk places its files (#2248). The rule fails when that
+stops being so: a JSON cost path names one of those files, or a cost path's Java is, or calls, a class that loads one (a
+class that names one in a string literal, and each class that calls such a class). It looks one call far: the whole call
+graph reaches nearly every class through the entrypoint.
+
 A name in code is a reference whether it is called or not (a method reference, a generic argument and a type in a
 signature all count), so the derivation over-counts. A comment or string literal is no reference. Known blind spots:
 - one top-level class is indexed per file, the one the file is named for;
@@ -22,13 +27,16 @@ Pure Python, so CI's `tool-tests` runs it.
 """
 
 import fnmatch
+import json
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = "src/main/java"
+DATA = "src/main/resources/data"
 COST_PATHS = "tools/cost-paths.txt"
 EXEMPT = "tools/cost-callees-exempt.txt"
 
@@ -41,6 +49,8 @@ PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.M)
 IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;", re.M)
 HEADER = re.compile(r"^\s*(?:package|import)\b[^;]*;", re.M)
 QUALIFIED = re.compile(r"\b[a-z]\w*(?:\.[a-z]\w*)+(?:\.[A-Z]\w*)+")
+# The one shape a `!` glob may take: the check below knows how a structure file is named, and nothing else.
+EXCLUSION = re.compile(rf"!{DATA}/[a-z0-9_.-]+/structure/[a-z0-9_./-]+/\*")
 WORLDGEN_TYPE = re.compile(
     r"\b(?:extends|implements)\s+(?:[\w.]+\.)?"
     r"(?:Feature|DensityFunction|BiomeSource|PlacementModifier|ChunkGenerator|RuleSource|NoiseBasedChunkGenerator"
@@ -57,9 +67,14 @@ def globs(root: Path) -> list[str]:
     return [line for line in lines if line.strip() and not line.startswith("#")]
 
 
+def is_excluded(path: str, patterns: list[str]) -> bool:
+    return any(fnmatch.fnmatchcase(path, pattern[1:]) for pattern in patterns if pattern.startswith("!"))
+
+
 def is_cost_path(path: str, patterns: list[str]) -> bool:
-    """As bash's `[[ $path == $glob ]]`: `*` spans `/` too."""
-    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+    """As bash's `[[ $path == $glob ]]`: `*` spans `/` too. A `!` glob beats every other."""
+    listed = any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns if not pattern.startswith("!"))
+    return listed and not is_excluded(path, patterns)
 
 
 def exemptions(root: Path) -> tuple[dict[str, str], list[str]]:
@@ -129,6 +144,76 @@ def callees(path: str, root: Path, known: dict[str, str]) -> set[str]:
     return {known[name] for name in found} - {path}
 
 
+def excluded_pieces(root: Path, patterns: list[str]) -> dict[str, str]:
+    """Each structure file a `!` glob takes off the list, by the id data and code name it with."""
+    found: dict[str, str] = {}
+    for file in sorted((root / DATA).glob("*/structure/**/*.nbt")):
+        path = file.relative_to(root).as_posix()
+        if is_excluded(path, patterns):
+            namespace, _, name = file.relative_to(root / DATA).with_suffix("").as_posix().split("/", 2)
+            found[f"{namespace}:{name}"] = path
+    return found
+
+
+def strings_of(value: object) -> list[str]:
+    """Every string of a parsed JSON value, keys included."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [found for key, item in value.items() for found in [key, *strings_of(item)]]
+    if isinstance(value, list):
+        return [found for item in value for found in strings_of(item)]
+    return []
+
+
+def names_a_piece(source: str, pieces: dict[str, str]) -> bool:
+    """A string literal of the code is a piece's id or path, or the start of one up to a folder."""
+    names = set()
+    for piece in pieces:
+        namespace, _, name = piece.partition(":")
+        folder = name.rpartition("/")[0] + "/"
+        for form in (name, f"{name}.nbt", folder, f"structure/{name}.nbt", f"structure/{folder}"):
+            names.update((form, f"{namespace}:{form}"))
+        names.add(f"structure/{folder.rstrip('/')}")
+    literals = (match.group(0) for match in LITERAL_OR_COMMENT.finditer(source))
+    return any(literal[0] == '"' and literal.strip('"') in names for literal in literals)
+
+
+def piece_loaders(root: Path, known: dict[str, str], pieces: dict[str, str]) -> set[str]:
+    """The classes that name an excluded piece, and each class that calls one of them."""
+    named = {p for p in known.values() if names_a_piece((root / p).read_text(encoding="utf-8"), pieces)}
+    return named | {p for p in known.values() if callees(p, root, known) & named}
+
+
+def exclusion_violations(root: Path, patterns: list[str], known: dict[str, str]) -> list[str]:
+    """Where the reason for a `!` glob has stopped being true."""
+    problems = [
+        f"{COST_PATHS}: '{line}' is not '!{DATA}/<namespace>/structure/<folder>/*', the one exemption this test checks"
+        for line in patterns
+        if line.startswith("!") and not EXCLUSION.fullmatch(line)
+    ]
+    pieces = excluded_pieces(root, patterns)
+    if not pieces:
+        return problems
+    for file in sorted((root / DATA).glob("**/*.json")):
+        path = file.relative_to(root).as_posix()
+        if is_cost_path(path, patterns):
+            for text in strings_of(json.loads(file.read_text(encoding="utf-8"))):
+                if text.removesuffix(".nbt") in pieces:
+                    problems.append(
+                        f"{path} names {text}, which {COST_PATHS} exempts as a piece no chunk places: drop the exemption"
+                    )
+    loaders = piece_loaders(root, known, pieces)
+    for path in sorted(known.values()):
+        if is_cost_path(path, patterns):
+            for loader in sorted(loaders & (callees(path, root, known) | {path})):
+                problems.append(
+                    f"{path} is or calls {loader}, which loads a piece {COST_PATHS} exempts as one no chunk places: drop"
+                    " the exemption"
+                )
+    return problems
+
+
 def violations(root: Path) -> list[str]:
     """What the rule refuses in the tree at `root`, one line each."""
     patterns = globs(root)
@@ -151,7 +236,7 @@ def violations(root: Path) -> list[str]:
             problems.append(f"{EXEMPT} lists {path}, which is a cost path: drop the line")
         elif path not in called:
             problems.append(f"{EXEMPT} lists {path}, which no cost path calls: drop the line")
-    return problems
+    return problems + exclusion_violations(root, patterns, known)
 
 
 class CostPathsTest(unittest.TestCase):
@@ -169,6 +254,47 @@ class CostPathsTest(unittest.TestCase):
         layer = f"{JAVA}/io/github/pkeppeler/deepcharter/layer"
         for name in ("BreachService", "CaveIns", "Overgrowth", "GrainedCrustBlock", "OvergrowthVeneerBlock"):
             self.assertFalse(is_cost_path(f"{layer}/{name}.java", patterns), name)
+
+
+    def test_only_the_colonys_pieces_owe_nothing(self) -> None:
+        patterns = globs(ROOT)
+        structure = f"{DATA}/deepcharter/structure"
+        self.assertEqual([p for p in patterns if p.startswith("!")], [f"!{structure}/colony/*"])
+        self.assertFalse(is_cost_path(f"{structure}/colony/gate.nbt", patterns))
+        for path in (
+            f"{structure}/halls/gate.nbt",
+            f"{structure}/colony.nbt",
+            f"{DATA}/minecraft/structure/colony/gate.nbt",
+            f"{DATA}/deepcharter/worldgen/structure/colony/gate.json",
+        ):
+            self.assertTrue(is_cost_path(path, patterns), path)
+
+    def test_the_exemption_guard_sees_the_colonys_loaders(self) -> None:
+        known = classes(ROOT)
+        loaders = piece_loaders(ROOT, known, excluded_pieces(ROOT, globs(ROOT)))
+        for name in ("ColonyLayout", "ColonyBuilder", "FounderStatue"):
+            self.assertIn(f"{PKG}/colony/{name}.java", loaders)
+
+    def test_bash_and_python_answer_alike(self) -> None:
+        structure = f"{DATA}/deepcharter/structure"
+        paths = [
+            f"{structure}/colony/gate.nbt",
+            f"{structure}/colony/sub/gate.nbt",
+            f"{structure}/halls/gate.nbt",
+            f"{DATA}/minecraft/structure/colony/gate.nbt",
+            f"{DATA}/deepcharter/worldgen/structure/colony/gate.json",
+            f"{PKG}/layer/Zones.java",
+            "README.md",
+        ]
+        script = 'source "$1"; shift; for p; do if is_cost_path "$p"; then echo 1; else echo 0; fi; done'
+        out = subprocess.run(
+            ["bash", "-c", script, "bash", str(ROOT / "tools/lib/cost-paths.sh"), *paths],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        patterns = globs(ROOT)
+        self.assertEqual(out, [str(int(is_cost_path(path, patterns))) for path in paths])
 
 
 PKG = "src/main/java/io/github/pkeppeler/deepcharter"
@@ -297,6 +423,43 @@ class FixtureTest(unittest.TestCase):
         )
         expected = f"{PKG}/hangar/BayFeature.java declares a worldgen type, but no glob of {COST_PATHS} matches it"
         self.assertEqual(violations(root), [expected])
+
+    PIECES = [f"{DATA}/*/structure/*", f"{DATA}/*/worldgen/*", f"!{DATA}/deepcharter/structure/town/*"]
+    PIECE = f"{DATA}/deepcharter/structure/town/gate.nbt"
+
+    def test_worldgen_data_naming_an_excluded_piece_fails(self) -> None:
+        for kind in ("structure", "template_pool", "processor_list", "feature"):
+            path = f"{DATA}/deepcharter/worldgen/{kind}/x.json"
+            named = '{"elements": [{"location": "deepcharter:town/gate"}]}'
+            found = violations(self.tree({self.PIECE: "", path: named}, self.PIECES))
+            self.assertEqual(len(found), 1, kind)
+            self.assertIn(f"{path} names deepcharter:town/gate", found[0])
+        other = '{"location": "deepcharter:halls/gate", "block": "deepcharter:town_relic"}'
+        root = self.tree({self.PIECE: "", f"{DATA}/deepcharter/worldgen/feature/x.json": other}, self.PIECES)
+        self.assertEqual(violations(root), [])
+
+    def test_a_cost_path_that_loads_an_excluded_piece_fails(self) -> None:
+        layout = self.java("colony", "Layout", 'static final String HANDS = "town/gate"; static void place() {}')
+        builder = self.java("colony", "Builder", "static void build() { Layout.place(); }")
+        files = {self.PIECE: "", f"{PKG}/colony/Layout.java": layout, f"{PKG}/colony/Builder.java": builder}
+        gen = f"{PKG}/layer/Gen.java"
+        cost = [*self.PIECES, gen]
+        for body in (
+            "void f() { io.github.pkeppeler.deepcharter.colony.Layout.place(); }",
+            "void f() { io.github.pkeppeler.deepcharter.colony.Builder.build(); }",
+            'String s = "deepcharter:town/gate";',
+            'String s = "town/" + name;',
+        ):
+            root = self.tree({**files, gen: self.java("layer", "Gen", body)}, cost)
+            self.assertTrue(any("which loads a piece" in line for line in violations(root)), body)
+        quiet = self.java("layer", "Gen", '/** "town/gate" */ String s = "town/layout.json";')
+        self.assertEqual(violations(self.tree({**files, gen: quiet}, cost)), [])
+
+    def test_an_exclusion_wider_than_one_namespaces_structure_folder_fails(self) -> None:
+        for line in (f"!{DATA}/*/structure/town/*", f"!{DATA}/deepcharter/worldgen/*", f"!{PKG}/layer/*"):
+            found = violations(self.tree({}, [line]))
+            self.assertEqual(len(found), 1, line)
+            self.assertIn("the one exemption this test checks", found[0])
 
     def test_a_stale_contradicting_or_reasonless_exemption_fails(self) -> None:
         files = {f"{PKG}/layer/Gen.java": self.java("layer", "Gen", "")}

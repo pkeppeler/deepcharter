@@ -192,7 +192,7 @@ check_cost_pair() {
   [[ -n $measured ]] \
     || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
-  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files[]?.filename)' 2>/dev/null) || answer=
+  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
   [[ -n $status ]] \
     || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
