@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pad.PadCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -356,6 +357,34 @@ public class PodStoresTest {
                 each,
                 wrong,
                 planks);
+        helper.succeed();
+    }
+
+    /** Nothing mined travels by pad (SPEC section 11), so every block the drill keeps is in the pads' tag. */
+    @GameTest
+    public void everyWasteRockBlockIsMinedToAPad(GameTestHelper helper) {
+        List<Block> carried = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> block.defaultBlockState().is(SlagBrick.WASTE_ROCK)
+                        && !new ItemStack(block.asItem()).is(PadCargo.MINED))
+                .toList();
+        expect(helper, carried.isEmpty(), "waste rock a rider could take by pad: %s", carried);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theMassReadoutCountsTheHopperAndTheRack(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        PodLining.modify(scene.pod(), state -> LiningStocks.state(30, 5, 0, false, false));
+        PodMenu menu = open(helper, scene.player(), scene.pod());
+        menu.broadcastChanges();
+        int stores = OreEncumbrance.tenths(
+                30 * PodLiningTuning.DEFAULT.spoilMass() + 5 * PodLiningTuning.DEFAULT.brickMass());
+        expect(
+                helper,
+                menu.massTenths() == stores,
+                "30 rock and 5 brick weigh %s tenths, the readout says %s",
+                stores,
+                menu.massTenths());
         helper.succeed();
     }
 

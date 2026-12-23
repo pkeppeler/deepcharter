@@ -451,7 +451,7 @@ public final class PodMenu extends SlottedMenu {
         return data.get(TANK_TENTHS);
     }
 
-    /** The hold's mass, in tenths of a pod unit. */
+    /** The mass of the hold, the strongbox, the hopper and the rack, in tenths of a pod unit. */
     public int massTenths() {
         return data.get(MASS_TENTHS);
     }
@@ -944,8 +944,10 @@ public final class PodMenu extends SlottedMenu {
                             * PodStats.of(pod).tankLitres()
                             * 10f);
                 case TANK_TENTHS -> Math.round(PodStats.of(pod).tankLitres() * 10f);
-                // The strongbox's locked slots weigh as the hold does (#1878), so the readout counts both.
-                case MASS_TENTHS -> OreEncumbrance.tenths(pod.cargoMass() + PodStrongbox.mass(pod));
+                // The strongbox's locked slots (#1878), the hopper and the rack (#2274) weigh on the pod as the hold
+                // does, so the readout counts them all.
+                case MASS_TENTHS ->
+                    OreEncumbrance.tenths(pod.cargoMass() + PodStrongbox.mass(pod) + PodLining.mass(pod));
                 case SPOIL ->
                     PodLining.readable(pod).map(PodLining.State::spoil).orElse(0);
                 case BRICKS ->

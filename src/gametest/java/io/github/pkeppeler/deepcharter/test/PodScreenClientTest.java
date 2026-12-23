@@ -87,7 +87,9 @@ public class PodScreenClientTest implements FabricClientGameTest {
                     "the hold's two ore and their mass",
                     client -> screen.getMenu().holdSlot(0).getItem().is(OreRegistry.item(OreType.GOLDIUM))
                             && screen.getMenu().holdSlot(1).getItem().is(OreRegistry.item(OreType.EINSTEINIUM))
-                            && screen.getMenu().massTenths() == GOLDIUM_AND_EINSTEINIUM_TENTHS,
+                            && screen.getMenu().massTenths()
+                                    == GOLDIUM_AND_EINSTEINIUM_TENTHS
+                                            + OreEncumbrance.tenths(RACKED * PodLiningTuning.DEFAULT.brickMass()),
                     client -> "hold " + screen.getMenu().holdSlot(0).getItem() + ", "
                             + screen.getMenu().holdSlot(1).getItem() + ", mass "
                             + screen.getMenu().massTenths());

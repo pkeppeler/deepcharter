@@ -434,7 +434,8 @@ public final class PodLining {
         return held;
     }
 
-    private static float mass(PodEntity pod) {
+    /** The mass the hopper and the rack add to the pod. The pod screen's MASS readout counts it. */
+    static float mass(PodEntity pod) {
         State state = of(pod);
         return state.spoil() * PodLiningTuning.DEFAULT.spoilMass()
                 + state.bricks() * PodLiningTuning.DEFAULT.brickMass();
