@@ -250,7 +250,7 @@ Our own EMI-style viewer, styled as a Company parts catalogue ([ADR 0066](adr/00
 - **Charters are open by default** ([#2197](https://github.com/pkeppeler/deepcharter/issues/2197)): one press joins, and the Director can turn approval on, which makes each new player an application the Director approves. Turning it off again signs on everyone waiting. A charter saved before this keeps asking for approval until its Director opens it.
 - Planned (#2201): with the Haul Road, a new player signs on at the road head's terminal.
 - Anyone can leave and found their own.
-- The Director can remove a crew member at the contract terminal, with a second press. It works as leaving does ([ADR 0211](adr/0211-the-director-removes-crew-on-leavings-path.md)).
+- The Director can remove a crew member at the contract terminal, with a second press. It works as leaving does, and a player in no charter can still drive the Mole they hold ([ADR 0211](adr/0211-the-director-removes-crew-on-leavings-path.md)).
 - Each charter has its own account, pods, components, outposts, pads and story progress.
 - Charters run in parallel and are friendly: no PvP, no contested ore. Competition might come in a later update.
 - No money transfers between charters. Components are company property: bound to the charter and serial-numbered; installing another charter's parts voids them. Handing ore over physically is allowed.

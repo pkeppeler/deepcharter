@@ -430,15 +430,10 @@ public final class PodComponents {
         if (!(passenger instanceof ServerPlayer player)) {
             return !unreadable(pod);
         }
-        MinecraftServer server = player.level().getServer();
-        if (!Charters.isReadable(server)) {
-            // Without the charters nobody's ownership can be checked: a readable pod is open, as in mayAccess.
-            return !unreadable(pod);
-        }
-        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
-        if (mayAccess(pod, charter)) {
+        if (mayUse(player, pod)) {
             return true;
         }
+        MinecraftServer server = player.level().getServer();
         // Denied: say whose pod it is, unless the pod's own state is what cannot be read. In chat, not the action bar:
         // a 32-letter charter name and a serial cannot fit the bar on the narrowest GUI (#1769).
         if (!unreadable(pod)) {
@@ -451,6 +446,24 @@ public final class PodComponents {
                             .name()));
         }
         return false;
+    }
+
+    /**
+     * Whether {@code player} may board the pod and use its hold, jettison and consumables: the one place those ask.
+     * {@link #mayAccess} for their charter, or, for a player in no charter, their own issued Mole (#2213), so one who
+     * left or was removed while away from town can still drive it home. Saved charters this build cannot read leave no
+     * owner to check against: a readable pod is open.
+     */
+    public static boolean mayUse(ServerPlayer player, PodEntity pod) {
+        MinecraftServer server = player.level().getServer();
+        if (!Charters.isReadable(server)) {
+            return !unreadable(pod);
+        }
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        boolean ownMole = charter.isEmpty()
+                && !unreadable(pod)
+                && PodEvents.HELD_BY.invoker().isHeldBy(pod, player.getUUID());
+        return ownMole || mayAccess(pod, charter);
     }
 
     /**

@@ -322,6 +322,28 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         && !ContractShown.hasButton(screen(context), "TURN APPROVAL ON")),
                 "the crew list names the member, and with approval on offers nothing about it");
 
+        // A plain press says it is one: on a screen that lapsed the arming while the server still holds it, it arms
+        // again and removes nobody.
+        context.clickScreenButton("REMOVE " + upper);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        age(two, charter, ContractState.CONFIRM_DELAY_TICKS);
+        show(context, two, charter, false);
+        context.clickScreenButton("REMOVE " + upper);
+        awaitState(context, open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper));
+        require(onRoster(two, mock), "a plain press never removes");
+        // A confirming press after the server's arming has run out only arms again.
+        awaitState(context, open -> ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        age(two, charter, ContractState.ARM_WINDOW_TICKS + 1);
+        context.clickScreenButton("CONFIRM REMOVE " + upper);
+        awaitState(
+                context,
+                open -> ContractShown.hasButton(open, "CONFIRM REMOVE " + upper)
+                        && !ContractShown.isActive(open, "CONFIRM REMOVE " + upper));
+        require(onRoster(two, mock), "a confirm after the window removes nobody");
+        // Back to unarmed for the keyboard's turn.
+        age(two, charter, ContractState.ARM_WINDOW_TICKS + 1);
+        show(context, two, charter, false);
+
         // By the keys alone: Enter arms, the focus stays on the row through the rebuilds, and Enter confirms.
         context.runOnClient(client -> {
             ContractScreen open = ClientSession.screen(client, ContractScreen.class);
@@ -340,7 +362,21 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client ->
                         ContractShown.focused(screen(context)).equals(Optional.of("CONFIRM REMOVE " + upper))),
-                "the armed row holds the focus");
+                "with nothing else focused, the armed row holds the focus");
+        // The Director who has moved on stays where they are through a rebuild.
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "BACK"));
+        });
+        show(context, two, charter, true);
+        require(
+                context.computeOnClient(
+                        client -> ContractShown.focused(screen(context)).equals(Optional.of("BACK"))),
+                "the armed row does not pull the focus back");
+        context.runOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.button(open, "CONFIRM REMOVE " + upper));
+        });
         // The server counts ticks and the screen milliseconds, so a slow test client must not be relied on for both.
         two.server()
                 .runOnServer(server -> ContractTerminal.ageArming(
@@ -375,6 +411,45 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         require(
                 context.computeOnClient(client -> ContractShown.hasButton(screen(context), "APPROVAL: ON")),
                 "BACK returns to the Director's screen");
+    }
+
+    private static UUID directorOf(TwoPlayerServer two, Charter charter) {
+        return two.server()
+                .computeOnServer(server -> Charters.findOrThrow(server, charter.id())
+                        .orElseThrow()
+                        .director()
+                        .orElseThrow());
+    }
+
+    private static void age(TwoPlayerServer two, Charter charter, long ticks) {
+        UUID director = directorOf(two, charter);
+        two.server().runOnServer(server -> ContractTerminal.ageArming(director, ticks));
+    }
+
+    /**
+     * Shows the screen the server's state now, as a push would; {@code armed} false leaves the arming out, as a screen
+     * that has lapsed it shows.
+     */
+    private static void show(ClientGameTestContext context, TwoPlayerServer two, Charter charter, boolean armed) {
+        UUID director = directorOf(two, charter);
+        ContractState now = two.server().computeOnServer(server -> ContractTerminal.stateOf(server, director));
+        ContractState shown = armed
+                ? now
+                : new ContractState(
+                        now.role(),
+                        now.charter(),
+                        now.charters(),
+                        now.charterCount(),
+                        now.revivable(),
+                        now.revivableCount(),
+                        now.applicants(),
+                        now.applicantCount(),
+                        now.outpostsShared(),
+                        now.open(),
+                        now.notice(),
+                        new ContractState.Crew(now.crew().members(), Optional.empty(), 0));
+        context.runOnClient(
+                client -> ClientSession.screen(client, ContractScreen.class).show(shown));
     }
 
     private static boolean onRoster(TwoPlayerServer two, UUID player) {

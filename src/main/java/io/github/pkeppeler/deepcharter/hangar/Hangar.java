@@ -105,6 +105,11 @@ public final class Hangar {
                 (server, charter) -> charter.director().ifPresent(director -> followOwner(server, director)));
         CharterEvents.JOINED.register((server, charter, player) -> followOwner(server, player));
         CharterEvents.REVIVED.register((server, charter, director) -> followOwner(server, director));
+        PodEvents.HELD_BY.register((pod, player) -> pod.level() instanceof ServerLevel level
+                && HangarData.readable(level.getServer())
+                        .flatMap(data -> data.slotOf(player))
+                        .map(slot -> slot.pod().equals(pod.getUUID()))
+                        .orElse(false));
         CharterEvents.REMOVAL_TOLD.register((server, player, charter) -> {
             if (holdsMole(server, player.getUUID())) {
                 player.sendSystemMessage(Component.translatable("deepcharter.hangar.mole_follows", charter.name()));

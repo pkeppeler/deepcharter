@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -157,17 +158,21 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     }
 
     /**
-     * Keeps the keys on the row they were on, and on the armed one while a removal waits, so the confirming press is
-     * one more Enter. Vanilla drops the focus on a rebuild.
+     * Keeps the keys on the row they were on. With nothing focused, or only a widget that is gone, they go to the armed
+     * row, so the confirming press is one more Enter; a Director who has moved elsewhere is left there. Vanilla drops
+     * the focus on a rebuild.
      */
     @Override
     protected void rebuildWidgets() {
-        Optional<UUID> focused = Optional.ofNullable(crewButtons.get(getFocused()));
+        GuiEventListener before = getFocused();
+        boolean nowhere = before == null || !children().contains(before);
+        Optional<UUID> row = Optional.ofNullable(crewButtons.get(before));
         super.rebuildWidgets();
-        Optional<UUID> wanted = state.flatMap(shown -> shown.crew().armed())
-                .map(ContractState.Armed::id)
-                .filter(id -> armed())
-                .or(() -> focused);
+        Optional<UUID> wanted = nowhere
+                ? state.flatMap(shown -> shown.crew().armed())
+                        .map(ContractState.Armed::id)
+                        .filter(id -> armed())
+                : row;
         crewButtons.forEach((button, id) -> {
             if (wanted.equals(Optional.of(id))) {
                 setFocused(button);
@@ -481,10 +486,11 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private List<Component> details(ContractState shown) {
         if (crewShown) {
             List<Component> lines = new ArrayList<>();
-            boolean moleGoes = armed()
-                    && shown.crew().armed().map(ContractState.Armed::hasMole).orElse(false);
-            if (moleGoes) {
-                lines.add(Component.translatable("screen.deepcharter.contract.crew.mole"));
+            if (armed()) {
+                boolean moleGoes =
+                        shown.crew().armed().map(ContractState.Armed::hasMole).orElse(false);
+                lines.add(Component.translatable(
+                        moleGoes ? "screen.deepcharter.contract.crew.mole" : "screen.deepcharter.contract.crew.money"));
             }
             if (shown.open()) {
                 lines.add(Component.translatable("screen.deepcharter.contract.crew.open"));
