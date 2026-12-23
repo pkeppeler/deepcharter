@@ -240,7 +240,7 @@ public record Dive(
         return OreBlocks.of(OreType.IRONIUM).defaultDestroyTime();
     }
 
-    /** The hardness of the layers' own rock, which is one for all of them: a rock that differs has to be told by layer. */
+    /** The hardness of the layers' own rock, one for all of them: a rock that differs has to be told by layer. */
     private static float rockHardness() {
         List<Float> hardness = new ArrayList<>();
         BuiltInRegistries.BLOCK
@@ -254,8 +254,8 @@ public record Dive(
     }
 
     /**
-     * What one ware brings: the terminal's price where the dive ends, or for an ore of a repeatable work order its share
-     * of the reward, when that is more. Such an order repeats without end and pays in full at an outpost too. (A) The
+     * What one ware brings: the terminal's price where the dive ends, or for an ore of a repeatable work order its
+     * share of the reward, when that is more. Such an order repeats without end and pays in full at an outpost too. (A) The
      * Personnel Office, which posts them, is awake from a crew's first dive into the layer where its fuse turns up.
      */
     private static double price(Ware ware, int layer, double sale) {

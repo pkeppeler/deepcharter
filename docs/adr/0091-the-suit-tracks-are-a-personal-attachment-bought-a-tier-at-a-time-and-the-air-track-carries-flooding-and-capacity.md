@@ -4,7 +4,7 @@ status: accepted
 
 # The suit tracks are a personal attachment, bought a tier at a time at the repair station, and the air track carries flooding and capacity
 
-Amended by [ADR 0222](0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md): the suit tiers' prices are held to minutes of play in `balance/targets.txt`, no longer to layer 2 runs.
+Amended by [ADR 0222](0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md): the suit tiers' prices show as minutes of play in `balance/snapshot.txt`, and are no longer held to layer 2 runs.
 
 SPEC section 9 says the suit is "upgraded separately: oxygen and toxins, heat, pressure, lamp battery". [ADR 0083](0083-the-suit-timer-drains-at-the-depths-row-measured-against-the-suits-ratings-and-an-uninhabitable-hall-leaks-it.md) gave the suit its own ratings, stock (0,0,0), a fixed capacity of 180 suit-seconds, and left the steps to this issue ([#1064](https://github.com/pkeppeler/deepcharter/issues/1064)). The air canister, which tops the reserve up in the field, is [#1194](https://github.com/pkeppeler/deepcharter/issues/1194).
 

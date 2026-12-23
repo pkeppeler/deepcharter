@@ -606,7 +606,10 @@ class RealTreeTest(unittest.TestCase):
                 self.assertTrue((REPO / game / path).is_file(), path)
                 result = self.real([f"{game}/{path}"])
                 self.assertTrue(result["server-full"] == "true" or "CaveOreSurveyTest" in names(result, "server"))
-        self.assertNotIn("CaveOreSurveyTest", names(self.real([f"{game}/ore/FindKind.java"]), "server"))
+        # Not every class of the two packages: a find's price places nothing (the import graph still leads there).
+        self.assertTrue(affected._places_rock_or_ore(f"{game}/layer/Zones.java", REPO))
+        for path in ("ore/FindKind.java", "market/MarketTuning.java"):
+            self.assertFalse(affected._places_rock_or_ore(f"{game}/{path}", REPO), path)
 
     def test_a_batch_runs_every_shard(self):
         result = self.real(["docs/design/mechanics.md"], head_ref="batch/20261127T101500Z")

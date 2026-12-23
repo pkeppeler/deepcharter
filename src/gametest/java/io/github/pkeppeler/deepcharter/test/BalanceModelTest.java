@@ -94,8 +94,8 @@ public class BalanceModelTest {
     }
 
     /**
-     * The model's pod is the game's: the three things besides the main parts that change how fast it drills. Each is held
-     * to its own tuning, so the model that forgets one fails by its name.
+     * The model's pod is the game's: the three things besides the main parts that change how fast it drills. Each is
+     * held to its own tuning, so the model that forgets one fails by its name.
      */
     @GameTest
     public void theModelsPodDrillsAsSlowlyAsItsLinerAndSounderMakeItAndABadgerFaster(GameTestHelper helper) {
@@ -135,8 +135,9 @@ public class BalanceModelTest {
     }
 
     /**
-     * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and it is
-     * here so that the model does not drift away from it. The second was not fitted. There was no tow job yet that day.
+     * Two marks of one session. The first is no proof: {@link Assumption#AIM_SECONDS} was chosen to land near it, and
+     * it is here so that the model does not drift away from it. The second was not fitted. There was no tow job yet
+     * that day.
      */
     @GameTest
     public void theModelMatchesThePlaytestThatWasTimed(GameTestHelper helper) {

@@ -4,8 +4,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The numbers of the progression model that are judgments and not the game's: how a person plays. A number that the game
- * holds is never here: the model reads it. docs/design/balance.md lists them all and says how far each moves the curve.
+ * The numbers of the progression model that are judgments and not the game's: how a person plays. A number that the
+ * game holds is never here: the model reads it. docs/design/balance.md lists them all and says how far each moves the
+ * curve.
  *
  * <p>These are the ones a pilot can differ in. The judgments that are the same for every pilot stand beside what they
  * decide, and this is the whole list:
@@ -20,8 +21,8 @@ import java.util.Map;
  */
 public enum Assumption {
     /**
-     * From an ore in sight to the drill on it: notice it, fly over, line up. The flight between seams is measured. It was
-     * chosen so that the first sale falls near the one timed playtest's, so that mark is no test of the model.
+     * From an ore in sight to the drill on it: notice it, fly over, line up. The flight between seams is measured. It
+     * was chosen so that the first sale falls near the one timed playtest's, so that mark is no test of the model.
      */
     AIM_SECONDS(8, "seconds to notice an ore on a wall, reach it and line up the drill"),
     /** The pilot leaves the cheap half: a full hold is short of lift, not of ore. */

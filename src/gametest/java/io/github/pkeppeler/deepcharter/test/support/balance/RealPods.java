@@ -22,9 +22,9 @@ import net.minecraft.server.MinecraftServer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The numbers of a pod with parts fitted, read from a real pod: every listener of {@link PodStats#MODIFY} has its say, so
- * a part or a chassis that changes a dive counts in the model the day it does (a liner's slower drill, a Badger's faster
- * one). The pod is never put in a world, and its parts are set on it directly, so no serial is used up.
+ * The numbers of a pod with parts fitted, read from a real pod: every listener of {@link PodStats#MODIFY} has its say,
+ * so a part or a chassis that changes a dive counts in the model the day it does (a liner's slower drill, a Badger's
+ * faster one). The pod is never put in a world, and its parts are set on it directly, so no serial is used up.
  */
 public final class RealPods implements ModInitializer {
     private record Fitted(Chassis chassis, Map<ComponentTrack, Integer> tiers) {}
