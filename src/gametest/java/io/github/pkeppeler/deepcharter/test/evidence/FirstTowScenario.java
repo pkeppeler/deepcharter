@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -11,11 +13,12 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
+import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
-import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
@@ -28,24 +31,24 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Evidence scenario "first-tow" for #2204: the hangar console offers the job, the player takes it, takes the free tug,
- * flies it down a Mole's bore under the dig yard to the wrecked Mole in the lamplit chamber, gets out, hooks tug then
- * wreck, climbs out, and docks in the bay for the bounty and the Pay Office's fuse.
+ * Evidence scenario "first-tow" for #2204: the console offers the job, the player takes it, takes the free tug, flies
+ * it down the railed shaft to the wreck, takes the cable from the tug's screen, gets out, hooks tug then wreck, boards,
+ * climbs out, and docks in the bay for the pay and the Pay Office's fuse. The clicks and keys are real input.
  *
- * <p>SHORTCUT: the Mole's drilling is not shown (the bore is cut), the tug is carried between the bay and the bore's
- * mouth, and the player is put beside the pods on foot.
+ * <p>SHORTCUT: the tug is carried between the bay and the shaft's mouth, and the player is turned and placed rather
+ * than walked.
  */
 public class FirstTowScenario extends EvidenceScenario {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FirstTowScenario.class);
     private static final int TICKS_PER_FRAME = 4;
     private static final int TYPING_FRAMES = 30;
     private static final int HOLD_FRAMES = 8;
@@ -91,14 +94,15 @@ public class FirstTowScenario extends EvidenceScenario {
             context.runOnClient(client -> offered.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             context.clickScreenButton("TAKE THE JOB");
+            long taken = gameTime(singleplayer);
             await(context, singleplayer, server -> !wreck(server).isEmpty());
             context.waitTicks(10);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             still(context, "the-job-taken-the-tug-is-free");
-            HangarScreen taken = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            context.runOnClient(client -> taken.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            HangarScreen held = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            context.runOnClient(client -> held.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
             still(context, "the-job-taken-at-320");
-            context.runOnClient(client -> taken.resize(
+            context.runOnClient(client -> held.resize(
                     client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             UUID wreckId = singleplayer
                     .getServer()
@@ -111,27 +115,35 @@ public class FirstTowScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(server -> tugs(server).getFirst().getUUID());
 
-            // The bore a Mole would leave, and the tug over its mouth with the pilot aboard.
-            Vec3 mouth = singleplayer.getServer().computeOnServer(FirstTowScenario::cutBore);
+            // The shaft's mouth, seen from the yard.
+            BlockPos mouthBlock = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> site(server).mouth());
+            Vec3 mouth = Vec3.atBottomCenterOf(mouthBlock.above());
+            Vec3 viewpoint = mouth.add(6, 1, 5);
+            teleportLooking(singleplayer, viewpoint, viewpoint.add(0, 1.62, 0), mouth);
+            ClientWait.arrived(context, singleplayer.getServer());
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20);
+            still(context, "the-railed-shaft-in-the-yard");
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                PodEntity tug = pod(server, tugId);
-                tug.setPos(mouth.add(0, OVER_THE_BORE, 0));
+                pod(server, tugId).setPos(mouth.add(0, OVER_THE_BORE, 0));
                 player.teleportTo(
-                        server.overworld(), mouth.x, mouth.y + OVER_THE_BORE, mouth.z, Set.of(), 0f, 0f, true);
+                        server.overworld(), mouth.x + 2.5, mouth.y + OVER_THE_BORE, mouth.z, Set.of(), 90f, 30f, true);
             });
             ClientWait.arrived(context, singleplayer.getServer());
-            singleplayer.getServer().runOnServer(server -> {
-                if (!server.getPlayerList().getPlayers().getFirst().startRiding(pod(server, tugId))) {
-                    throw new AssertionError("the player could not board the tug");
-                }
-            });
+            useAt(context, singleplayer, tugId);
+            await(
+                    context,
+                    singleplayer,
+                    server -> server.getPlayerList().getPlayers().getFirst().getVehicle() != null);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            ClientWait.arrived(context, singleplayer.getServer());
-            still(context, "over-the-bore-in-the-dig-yard");
+            still(context, "over-the-shaft");
+            long down = gameTime(singleplayer);
 
             double floor = singleplayer.getServer().computeOnServer(server ->
-                    (double) TowJobSite.of(server).orElseThrow().floor().getY());
+                    (double) site(server).floor().getY());
             for (int ticks = 0; ticks < MAX_FLIGHT_TICKS; ticks++) {
                 boolean landed = singleplayer.getServer().computeOnServer(server -> {
                     PodEntity tug = pod(server, tugId);
@@ -156,41 +168,65 @@ public class FirstTowScenario extends EvidenceScenario {
             context.getInput().releaseKey(options -> options.keyJump);
             await(context, singleplayer, server -> pod(server, tugId).onGround());
 
-            // On foot in the chamber: the tug first, then the wreck.
+            LOGGER.info("[first-tow] down the shaft in {} ticks", gameTime(singleplayer) - down);
+            // Still seated: the line says how, and the cable comes off the tug's own screen.
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.stopRiding();
+            context.waitTicks(40);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            still(context, "seated-at-the-foot-of-the-shaft");
+            context.getInput().pressKey(options -> options.keyInventory);
+            ClientWait.screen(context, PodScreen.class);
+            PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
+            Slot cable = context.computeOnClient(client -> screen.getMenu().slots.stream()
+                    .filter(slot -> slot.getItem().is(PodRegistry.TOW_CABLE))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("the tug's screen shows no tow cable")));
+            still(context, "the-cable-in-the-tugs-hold");
+            SlotClicks.shiftClick(context, screen, cable);
+            await(context, singleplayer, server -> player(server).getInventory().countItem(PodRegistry.TOW_CABLE) > 0);
+            context.setScreen(() -> null);
+            context.getInput().holdKey(options -> options.keyShift);
+            await(context, singleplayer, server -> player(server).getVehicle() == null);
+            context.getInput().releaseKey(options -> options.keyShift);
+            int slot = singleplayer.getServer().computeOnServer(server -> {
+                Inventory inventory = player(server).getInventory();
+                for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+                    if (inventory.getItem(i).is(PodRegistry.TOW_CABLE)) {
+                        return i;
+                    }
+                }
+                throw new AssertionError("the cable is not on the hotbar");
             });
+            context.getInput().pressKey(options -> options.keyHotbarSlots[slot]);
+
+            Vec3 chamber = singleplayer
+                    .getServer()
+                    .computeOnServer(
+                            server -> Vec3.atBottomCenterOf(site(server).floor()));
+            Vec3 stand = chamber.add(0, 0, 2.2);
             Vec3 wreckAt = singleplayer
                     .getServer()
                     .computeOnServer(server -> pod(server, wreckId).position());
-            Vec3 stand = new Vec3(wreckAt.x + 5.5, wreckAt.y, wreckAt.z - 0.5);
-            teleportLooking(singleplayer, stand, stand.add(0, 1.62, 0), wreckAt.add(0, 1.2, 0));
+            teleportLooking(singleplayer, stand, stand.add(0, 1.62, 0), wreckAt.add(0, 1.0, 0));
             ClientWait.arrived(context, singleplayer.getServer());
-            context.waitTicks(20);
             context.runOnClient(client -> TransmissionOverlay.reset());
+            context.waitTicks(20);
             still(context, "the-wreck-in-its-chamber");
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
-                UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, tugId));
-                UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, wreckId));
-                if (!PodTowing.isTowed(pod(server, wreckId))) {
-                    throw new AssertionError("the tug did not hook the wreck");
-                }
-            });
+            useAt(context, singleplayer, tugId);
+            await(
+                    context,
+                    singleplayer,
+                    server -> PodTowing.pickedPodId(player(server)).isPresent());
+            useAt(context, singleplayer, wreckId);
+            await(context, singleplayer, server -> PodTowing.isTowed(pod(server, wreckId)));
             context.waitTicks(20);
             context.runOnClient(client -> TransmissionOverlay.reset());
             still(context, "hooked-on-foot");
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                if (!player.startRiding(pod(server, tugId))) {
-                    throw new AssertionError("the player could not board the tug again");
-                }
-            });
+            // The cable stays in the hand: a plain right-click on the towing tug boards it.
+            useAt(context, singleplayer, tugId);
+            await(context, singleplayer, server -> player(server).getVehicle() == pod(server, tugId));
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            long up = gameTime(singleplayer);
 
             context.getInput().holdKey(options -> options.keyJump);
             boolean shot = false;
@@ -217,6 +253,7 @@ public class FirstTowScenario extends EvidenceScenario {
                 }
             }
             context.getInput().releaseKey(options -> options.keyJump);
+            LOGGER.info("[first-tow] up the shaft in {} ticks", gameTime(singleplayer) - up);
             if (singleplayer
                             .getServer()
                             .computeOnServer(server -> pod(server, tugId).getY())
@@ -244,7 +281,9 @@ public class FirstTowScenario extends EvidenceScenario {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
             }
-            screenshot(context, "home-the-bounty-and-the-fuse");
+            context.waitTicks(100);
+            screenshot(context, "home-the-pay-and-the-fuse");
+            LOGGER.info("[first-tow] job taken to delivered in {} ticks", gameTime(singleplayer) - taken);
         }
     }
 
@@ -255,6 +294,11 @@ public class FirstTowScenario extends EvidenceScenario {
             throw new AssertionError("founding should succeed");
         }
         player.setPermanentlyInvulnerable(true);
+        UUID id = player.getUUID();
+        Charter charter = Charters.charterOfOrThrow(server, id).orElseThrow();
+        if (Charters.recordDeepestPoint(server, charter.id(), 200).isPresent()) {
+            throw new AssertionError("the charter should have drilled to layer 1");
+        }
         player.getInventory().clearContent();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
@@ -265,28 +309,48 @@ public class FirstTowScenario extends EvidenceScenario {
         return console;
     }
 
-    /** Cuts the 2 x 2 bore from the pad's ground to the chamber's roof, over its middle. Returns its mouth. */
-    private static Vec3 cutBore(MinecraftServer server) {
-        TowJobSite site = TowJobSite.of(server).orElseThrow();
-        ServerLevel level = site.level();
-        BlockPos floor = site.floor();
-        int ground = Colony.placed(server).orElseThrow().center().getY();
-        for (BlockPos pos : BlockPos.betweenClosed(
-                floor.getX() - 1,
-                floor.getY() + TowJobSite.HEIGHT,
-                floor.getZ() - 1,
-                floor.getX(),
-                ground + 4,
-                floor.getZ())) {
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        }
-        return new Vec3(floor.getX(), ground + 1, floor.getZ());
+    private static TowJobSite site(MinecraftServer server) {
+        return TowJobSite.all(server).stream()
+                .filter(found -> !found.level()
+                        .getEntitiesOfClass(PodEntity.class, new AABB(found.floor()).inflate(3), Wrecks::isWreck)
+                        .isEmpty())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no shaft holds a wreck"));
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
+    private static long gameTime(TestSingleplayerContext singleplayer) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> server.overworld().getGameTime());
+    }
+
+    /** Looks at the pod and presses the use key, as a player right-clicks it. */
+    private static void useAt(ClientGameTestContext context, TestSingleplayerContext singleplayer, UUID pod) {
+        Vec3 target = singleplayer
+                .getServer()
+                .computeOnServer(server -> pod(server, pod).getBoundingBox().getCenter());
+        context.runOnClient(client -> {
+            var self = Objects.requireNonNull(client.player);
+            Aim aim = Aim.from(self.getEyePosition(), target);
+            self.setYRot(aim.yaw());
+            self.setXRot(aim.pitch());
+        });
+        context.waitTicks(3); // tick-wait: the crosshair picks what is looked at on the next frame
+        context.getInput().pressKey(options -> options.keyUse);
     }
 
     private static List<PodEntity> wreck(MinecraftServer server) {
-        TowJobSite site = TowJobSite.of(server).orElseThrow();
-        // entity-query: the chamber is round the player at the console, so its chunks tick
-        return site.level().getEntitiesOfClass(PodEntity.class, new AABB(site.floor()).inflate(8), Wrecks::isWreck);
+        // entity-query: the shafts are round the player at the console, so their chunks tick
+        return TowJobSite.all(server).stream()
+                .flatMap(found -> found
+                        .level()
+                        .getEntitiesOfClass(PodEntity.class, new AABB(found.floor()).inflate(3), Wrecks::isWreck)
+                        .stream())
+                .toList();
     }
 
     private static List<PodEntity> tugs(MinecraftServer server) {

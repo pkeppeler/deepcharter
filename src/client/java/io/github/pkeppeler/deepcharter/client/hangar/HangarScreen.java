@@ -163,24 +163,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
         // takes the price list's place while the job is open.
         HangarView.Job job = hangar.job();
-        List<String> wrapped = wrecked
-                ? List.of()
-                : wrap(
-                        switch (job.state()) {
-                            case NONE -> prices;
-                            case OFFERED ->
-                                Component.translatable(
-                                                "screen.deepcharter.hangar.job.offered",
-                                                job.depth(),
-                                                Money.format(tuning.jobBounty()))
-                                        .getString();
-                            case TAKEN ->
-                                Component.translatable(
-                                                "screen.deepcharter.hangar.job.taken",
-                                                job.depth(),
-                                                Money.format(tuning.jobBounty()))
-                                        .getString();
-                        });
+        boolean offers = hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED;
+        List<String> wrapped = wrecked ? List.of() : wrap(jobLine(job, offers).orElse(prices));
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
         int moleY = closeY - GAP - status.size() * lineHeight;
         // A blank line's gap above the status, so it reads apart from the prices.
@@ -194,7 +178,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         List<CrtButton> upper = new ArrayList<>();
         // A wreck holds the player's one place, so there is no new Mole to offer them.
         // A pilot whose Mole works is offered the job where a second Mole would be refused.
-        if (!wrecked && hangar.mole() == HangarView.MoleState.WORKING && job.state() == HangarView.JobState.OFFERED) {
+        if (!wrecked && offers) {
             upper.add(rowButton(
                             Component.translatable("screen.deepcharter.hangar.take_job"),
                             button -> send(TowJob.TAKE_JOB))
@@ -259,6 +243,30 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF)));
         writeOff.active = !confirmLocked;
         addRenderableWidget(writeOff);
+    }
+
+    /** The line the first tow puts in the price list's place: an offer shows only with its button. */
+    private static Optional<String> jobLine(HangarView.Job job, boolean offers) {
+        String pay = Money.format(HangarTuning.DEFAULT.jobBounty());
+        return switch (job.state()) {
+            case NONE -> Optional.empty();
+            case OFFERED ->
+                offers
+                        ? Optional.of(Component.translatable(
+                                        job.fuse()
+                                                ? "screen.deepcharter.hangar.job.offered_fuse"
+                                                : "screen.deepcharter.hangar.job.offered",
+                                        job.depth(),
+                                        pay)
+                                .getString())
+                        : Optional.empty();
+            case TAKEN ->
+                Optional.of(Component.translatable("screen.deepcharter.hangar.job.taken", job.depth(), pay)
+                        .getString());
+            case HOOKED ->
+                Optional.of(Component.translatable("screen.deepcharter.hangar.job.hooked", pay)
+                        .getString());
+        };
     }
 
     /** A button of the upper row, placed once every label's width is known. */

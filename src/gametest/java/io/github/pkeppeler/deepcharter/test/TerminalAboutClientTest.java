@@ -66,12 +66,12 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     HangarView.MoleState.WORKING,
                     0,
                     HangarView.PaintOffer.NO_POD,
-                    new HangarView.Job(HangarView.JobState.OFFERED, 199, false)),
+                    new HangarView.Job(HangarView.JobState.OFFERED, 199, false, true)),
             new HangarView(
                     HangarView.MoleState.WORKING,
                     0,
                     HangarView.PaintOffer.NO_POD,
-                    new HangarView.Job(HangarView.JobState.TAKEN, 199, true)));
+                    new HangarView.Job(HangarView.JobState.TAKEN, 199, true, true)));
 
     @Override
     public void runTest(ClientGameTestContext context) {

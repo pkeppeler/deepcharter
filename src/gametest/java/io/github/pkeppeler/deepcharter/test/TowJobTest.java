@@ -21,21 +21,24 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
-import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
+import io.github.pkeppeler.deepcharter.hangar.TowJobData;
 import io.github.pkeppeler.deepcharter.hangar.TowJobSite;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -46,12 +49,15 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -59,21 +65,27 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -81,14 +93,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the first tow (#2204, ADR 0214). The physical job, a stock tug down a stock Mole's bore to the
- * chamber, hooking on foot and climbing out with the wreck, is flown in the campaign world's sample, which has layer 1
- * at its real depth under the surface band. The job's rules run at the hangar console, whose test world keeps layer 1
- * as a dimension of its own.
+ * Server GameTests for the first tow (#2204, ADR 0214). The physical job, a stock tug down an old shaft, hooking on
+ * foot by the clicks a player makes and climbing out with the wreck, is flown in the campaign world's sample, which has
+ * layer 1 at its real depth under the surface band. The job's rules run at the hangar console, whose test world keeps
+ * layer 1 as a dimension of its own ({@code TowJobStandIn}).
  */
 public class TowJobTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TowJobTest.class);
@@ -97,16 +110,19 @@ public class TowJobTest {
     private static final int FLIGHT_Z = 26500;
     /** The pad's ground in the flight: the campaign world's colony stands about here, over sea level. */
     private static final int GROUND = 70;
-    /** A Mole's footprint, the bore it drills: two blocks square. */
-    private static final int BORE_WIDTH = 2;
     /** The sinking speed, blocks a tick, above which the scripted pilot brakes with the rotor. */
-    private static final double BRAKE_SPEED = -0.3;
-    /** Blocks between the console and the dig yard, flown level on the way out and back: a model, not flown. */
+    private static final double BRAKE_SPEED = -0.4;
+    /** Blocks between the console and the yard, flown level on the way out and back: a model, not flown. */
     private static final double YARD_RUN = 40;
     /** The share of the stock tug's tank the whole trip must leave. */
     private static final float SPARE_SHARE = 0.25f;
 
     private static final int FLIGHT_TICKS = 6000;
+    private static final int JOB_TICKS = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS + 400;
+    /** Ticks a shaft's cut and its wreck may take to show. */
+    private static final int CUT_TICKS = 200;
+
+    private static boolean yardBuilt;
 
     private enum Leg {
         DOWN,
@@ -115,20 +131,15 @@ public class TowJobTest {
         DROPPED
     }
 
-    /**
-     * The whole tow at its real depth: the column is cleared of what a stock drill cannot bore, a stock tug goes down a
-     * Mole's bore, its pilot gets out and hooks tug then wreck, and climbs home with fuel to spare. A wreck let go half
-     * way falls back to the chamber, where it can be hooked again.
-     */
     @GameTest(
             environment = CampaignEnvironments.D,
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLIGHT_TICKS)
-    public void aStockTugBringsTheWreckUpAMolesBoreWithFuelToSpare(GameTestHelper helper) {
+    public void aStockTugBringsTheWreckUpTheOldShaftWithFuelToSpare(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        int rows = HangarTuning.DEFAULT.jobRowsDown();
-        BlockPos floor = new BlockPos(FLIGHT_X, CampaignBands.LAYER_1.maxY() - rows, FLIGHT_Z);
-        TowJobSite site = new TowJobSite(level, floor, GROUND - 1);
+        int floorY = CampaignBands.LAYER_1.maxY() - HangarTuning.DEFAULT.jobRowsDown();
+        TowJobSite site = new TowJobSite(
+                0, level, new BlockPos(FLIGHT_X, GROUND, FLIGHT_Z), new BlockPos(FLIGHT_X, floorY, FLIGHT_Z));
         PodEntity[] pods = {null, null};
         MockPlayer[] pilot = {null};
         Leg[] leg = {Leg.DOWN};
@@ -143,44 +154,31 @@ public class TowJobTest {
                 }
             }
         };
-        FarChunks.awaitEntityTicking(helper, level, floor, () -> {
-            // What a stock drill cannot bore or should not meet, planted in the column the job clears.
-            BlockPos rock = new BlockPos(FLIGHT_X, floor.getY() + 20, FLIGHT_Z);
-            BlockPos lava = new BlockPos(FLIGHT_X + 1, floor.getY() + 30, FLIGHT_Z);
-            BlockPos gas = new BlockPos(FLIGHT_X, floor.getY() + 40, FLIGHT_Z + 1);
+        FarChunks.awaitEntityTicking(helper, level, site.floor(), () -> {
+            solidGround(site);
+            refusals(helper, site);
+            // What a stock drill cannot bore or should not meet, in the shaft the job cuts.
+            BlockPos rock = new BlockPos(FLIGHT_X, floorY + 20, FLIGHT_Z);
+            BlockPos lava = new BlockPos(FLIGHT_X + 2, floorY + 30, FLIGHT_Z);
             level.setBlockAndUpdate(rock, HazardBlocks.COMPANY_ROCK.defaultBlockState());
             level.setBlockAndUpdate(lava, Blocks.LAVA.defaultBlockState());
-            level.setBlockAndUpdate(gas, HazardBlocks.GAS_POCKET.defaultBlockState());
-            site.prepare();
-            for (BlockPos pos : List.of(rock, lava, gas)) {
-                BlockState state = level.getBlockState(pos);
-                expect(
-                        helper,
-                        !state.is(HazardBlocks.UNDIGGABLE)
-                                && !state.is(HazardBlocks.GAS_POCKET)
-                                && state.getFluidState().isEmpty(),
-                        "the column is cleared at %s, holds %s",
-                        pos,
-                        state);
-            }
-            // The bore the Mole leaves, straight down the middle of the chamber to the sky.
-            RoomCarver.carve(
-                    level,
-                    FLIGHT_X,
-                    FLIGHT_X + BORE_WIDTH - 1,
-                    floor.getY() + TowJobSite.HEIGHT,
-                    GROUND + 6,
-                    FLIGHT_Z,
-                    FLIGHT_Z + BORE_WIDTH - 1,
-                    Blocks.AIR);
-            Vec3 spot = site.freeSpot().orElseThrow(() -> failure(helper, "the chamber has a free place"));
-            PodEntity wreck = spawn(level, PodRegistry.POD, spot);
+            expect(helper, site.clear(), "natural ground, ore and fluid do not refuse a shaft");
+            cut(site);
+            expect(helper, level.getBlockState(rock).isAir(), "company rock in the shaft is cut away");
+            BlockState wall = level.getBlockState(lava);
+            expect(
+                    helper,
+                    wall.getFluidState().isEmpty() && !wall.isAir(),
+                    "lava beside the shaft is sealed: %s",
+                    wall);
+            expect(helper, !site.clear(), "a cut shaft is not clear to cut again: its mouth stands there");
+            PodEntity wreck = spawn(level, PodRegistry.POD, site.wreckPos());
             wreck.damageHull(wreck.maxHull());
             pods[1] = wreck;
-            Vec3 mouth = new Vec3(FLIGHT_X + 1.0, GROUND, FLIGHT_Z + 1.0);
-            PodEntity tug = spawn(level, PodRegistry.TUG, mouth);
+            Vec3 over = new Vec3(FLIGHT_X + 0.5, GROUND + 3, FLIGHT_Z + 0.5);
+            PodEntity tug = spawn(level, PodRegistry.TUG, over);
             pods[0] = tug;
-            pilot[0] = MockPlayers.join(level.getServer(), "job-pilot", level, mouth);
+            pilot[0] = MockPlayers.join(level.getServer(), "job-pilot", level, over);
             expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards the tug");
             tank[0] = litres(tug);
         });
@@ -193,15 +191,21 @@ public class TowJobTest {
             try {
                 expect(helper, tug.hull() > 0f, "the tug lived through the %s leg", leg[0]);
                 expect(helper, tug.fuel() > 0f, "the tug ran dry on the %s leg at y %s", leg[0], tug.getY());
+                boolean landed = tug.onGround() && tug.getY() <= floorY + 0.5;
                 switch (leg[0]) {
-                    case DOWN -> {
+                    case DOWN, DROPPED -> {
                         pilot[0].setInput(tug.getDeltaMovement().y < BRAKE_SPEED ? Inputs.JUMP : Input.EMPTY);
-                        if (tug.onGround() && tug.getY() <= floor.getY() + 0.5) {
+                        if (landed && wreck.getY() <= floorY + 3.5) {
                             pilot[0].setInput(Input.EMPTY);
                             pilot[0].player().stopRiding();
-                            pilot[0].teleportTo(level, tug.position().add(0, 0, 1.5), 0f, 0f);
+                            pilot[0].teleportTo(level, tug.position().add(2, 0, 0), 90f, 0f);
                             pilot[0].player()
                                     .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+                            if (leg[0] == Leg.DROPPED) {
+                                // The second climb is measured alone, as a trip that never dropped her.
+                                tug.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+                                tank[0] = litres(tug);
+                            }
                             leg[0] = Leg.HOOK;
                         }
                     }
@@ -209,32 +213,27 @@ public class TowJobTest {
                         expect(helper, use(pilot[0], tug) == InteractionResult.SUCCESS, "picking the tug on foot");
                         expect(helper, use(pilot[0], wreck) == InteractionResult.SUCCESS, "hooking the wreck");
                         expect(helper, PodTowing.isTowed(wreck), "the wreck is on the tug's cable");
-                        expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards again");
+                        // The cable is still in the hand: a plain click on the towing tug boards it.
+                        click(helper, pilot[0], tug);
+                        expect(helper, pilot[0].player().getVehicle() == tug, "a click with the cable boards the tug");
+                        expect(helper, PodTowing.isTowed(wreck), "and the wreck stays hooked");
                         pilot[0].setInput(Inputs.JUMP);
                         leg[0] = Leg.UP;
                     }
                     case UP -> {
                         pilot[0].setInput(Inputs.JUMP);
-                        if (tank[1] == 0f && wreck.getY() > floor.getY() + 60) {
+                        if (tank[1] == 0f && wreck.getY() > floorY + 60) {
                             tank[1] = 1f;
-                            PodTowing.detach(wreck);
+                            // The cable comes off by a click on the towed pod.
+                            pilot[0].player().stopRiding();
+                            expect(helper, use(pilot[0], wreck) == InteractionResult.SUCCESS, "taking the cable off");
+                            expect(helper, !PodTowing.isTowed(wreck), "the wreck is let go half way up");
+                            expect(helper, pilot[0].player().startRiding(tug, true, false), "the pilot boards again");
                             leg[0] = Leg.DROPPED;
-                        } else if (tug.getY() >= GROUND + 4 && wreck.getY() >= GROUND - 4) {
+                        } else if (tug.getY() >= GROUND + 3 && wreck.getY() >= GROUND - 6) {
                             flew(helper, tug, tank[0]);
                             end.run();
                             helper.succeed();
-                        }
-                    }
-                    case DROPPED -> {
-                        pilot[0].setInput(tug.getDeltaMovement().y < BRAKE_SPEED ? Inputs.JUMP : Input.EMPTY);
-                        if (tug.onGround() && tug.getY() <= floor.getY() + 0.5 && wreck.getY() <= floor.getY() + 3.5) {
-                            pilot[0].setInput(Input.EMPTY);
-                            pilot[0].player().stopRiding();
-                            pilot[0].teleportTo(level, tug.position().add(0, 0, 1.5), 0f, 0f);
-                            // The second climb is measured alone, as a trip that never dropped her: full tank again.
-                            tug.setFuel(PodTuning.DEFAULT.shell().fullFuel());
-                            tank[0] = litres(tug);
-                            leg[0] = Leg.HOOK;
                         }
                     }
                 }
@@ -245,9 +244,60 @@ public class TowJobTest {
         });
     }
 
-    // Checks the fuel of the climb measured, with the way down and the level runs to and from the dig yard added.
-    // What went up also went down at no more than that, since the pilot only brakes, and a level second costs the
-    // moving rate.
+    // Stone from under the chamber to the pad's ground, and open air over it, as the colony's pad stands.
+    private static void solidGround(TowJobSite site) {
+        BlockPos floor = site.floor();
+        RoomCarver.carve(
+                site.level(),
+                floor.getX() - 6,
+                floor.getX() + 6,
+                floor.getY() - 3,
+                site.mouth().getY(),
+                floor.getZ() - 5,
+                floor.getZ() + 5,
+                Blocks.STONE);
+        RoomCarver.carve(
+                site.level(),
+                floor.getX() - 6,
+                floor.getX() + 6,
+                site.mouth().getY() + 1,
+                site.mouth().getY() + 8,
+                floor.getZ() - 5,
+                floor.getZ() + 5,
+                Blocks.AIR);
+    }
+
+    // What refuses a shaft: a player's block, a block entity, a hole dug in the yard, and anything alive.
+    private static void refusals(GameTestHelper helper, TowJobSite site) {
+        ServerLevel level = site.level();
+        expect(helper, site.clear(), "whole ground is clear to cut");
+        for (BlockState built : List.of(Blocks.COBBLESTONE.defaultBlockState(), Blocks.CHEST.defaultBlockState())) {
+            BlockPos at = site.floor().above(20);
+            level.setBlockAndUpdate(at, built);
+            expect(helper, !site.clear(), "%s under the yard refuses a shaft", built);
+            level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+        }
+        BlockPos hole = site.mouth().below(2);
+        level.setBlockAndUpdate(hole, Blocks.AIR.defaultBlockState());
+        expect(helper, !site.clear(), "a hole dug in the yard refuses a shaft");
+        level.setBlockAndUpdate(hole, Blocks.STONE.defaultBlockState());
+        PodEntity parked =
+                spawn(level, PodRegistry.POD, Vec3.atBottomCenterOf(site.mouth().above()));
+        expect(helper, !site.clear(), "a pod parked on the spot refuses a shaft");
+        parked.discard();
+        expect(helper, site.clear(), "and it is clear again without them");
+    }
+
+    private static void cut(TowJobSite site) {
+        site.cutMouth();
+        for (int y = site.mouth().getY(); y >= site.bottom(); y--) {
+            site.cutRow(y);
+        }
+    }
+
+    // Checks the fuel of the climb measured, with the way down and the level runs to and from the yard added. What
+    // went up also went down at no more than that, since the pilot only brakes, and a level second costs the moving
+    // rate.
     private static void flew(GameTestHelper helper, PodEntity tug, float full) {
         PodStats stats = PodStats.of(tug);
         float climb = full - litres(tug);
@@ -276,53 +326,153 @@ public class TowJobTest {
         return UseEntity.on(person.player(), person.player().level(), InteractionHand.MAIN_HAND, pod);
     }
 
-    private static PodEntity spawn(ServerLevel level, net.minecraft.world.entity.EntityType<PodEntity> type, Vec3 at) {
+    // A right-click as the server runs it: the mods' handlers, then the entity's own use when they pass.
+    private static void click(GameTestHelper helper, MockPlayer person, PodEntity pod) {
+        InteractionResult result = use(person, pod);
+        expect(helper, result == InteractionResult.PASS, "the click is left to the pod, got %s", result);
+        pod.interact(person.player(), InteractionHand.MAIN_HAND, Vec3.ZERO);
+    }
+
+    private static PodEntity spawn(ServerLevel level, EntityType<PodEntity> type, Vec3 at) {
         PodEntity pod = TestEntities.create(type, level, EntitySpawnReason.TRIGGERED);
         pod.setPos(at);
         level.addFreshEntity(pod);
         return pod;
     }
 
-    private static TowJobSite site(GameTestHelper helper) {
-        return TowJobSite.of(server(helper)).orElseThrow(() -> failure(helper, "the test world has a job site"));
+    private static TowJobSite firstSite(GameTestHelper helper) {
+        List<TowJobSite> sites = TowJobSite.all(server(helper));
+        expect(helper, !sites.isEmpty(), "the test world has shafts to cut");
+        return sites.getFirst();
     }
 
-    // The job's wrecks of member's charter that lie in the chamber.
-    private static List<PodEntity> wrecksOf(GameTestHelper helper, MockPlayer member) {
-        TowJobSite site = site(helper);
-        return site.level()
-                .getEntitiesOfClass(
-                        PodEntity.class,
-                        new AABB(site.floor()).inflate(8),
-                        pod -> !pod.isRemoved()
-                                && PodComponents.registration(pod)
-                                        .map(registration -> registration
-                                                .owner()
-                                                .equals(charterOf(helper, member)
-                                                        .id()))
-                                        .orElse(false));
+    // The stand-in ground the shafts are cut in, built once for the server: a cut shaft stays for the tests after.
+    private static void buildYard(GameTestHelper helper) {
+        if (yardBuilt) {
+            return;
+        }
+        List<TowJobSite> sites = TowJobSite.all(server(helper));
+        TowJobSite first = sites.getFirst();
+        TowJobSite last = sites.getLast();
+        ServerLevel level = first.level();
+        int x1 = first.floor().getX() - 6;
+        int x2 = last.floor().getX() + 6;
+        int z1 = first.floor().getZ() - 5;
+        int z2 = last.floor().getZ() + 5;
+        int ground = first.mouth().getY();
+        RoomCarver.carve(level, x1, x2, first.floor().getY() - 3, ground, z1, z2, Blocks.STONE);
+        RoomCarver.carve(level, x1, x2, ground + 1, ground + 8, z1, z2, Blocks.AIR);
+        yardBuilt = true;
+    }
+
+    // The later parts of a test: each waits for something and then runs, one at a time, from the test's one tick
+    // callback, which may register no other.
+    private static final class Steps {
+        private @Nullable BooleanSupplier ready;
+        private @Nullable Runnable then;
+        private String what = "";
+        private long since;
+
+        void when(GameTestHelper helper, String awaited, BooleanSupplier condition, Runnable body) {
+            what = awaited;
+            since = helper.getTick();
+            ready = condition;
+            then = body;
+        }
+
+        void run(GameTestHelper helper) {
+            BooleanSupplier condition = ready;
+            Runnable body = then;
+            if (condition == null || body == null) {
+                return;
+            }
+            if (!condition.getAsBoolean()) {
+                expect(helper, helper.getTick() - since < CUT_TICKS, "timed out waiting for %s", what);
+                return;
+            }
+            ready = null;
+            then = null;
+            body.run();
+        }
+    }
+
+    // Runs body once the hangar's and the shafts' chunks tick, with the pods the bay held before.
+    private static void inHangarAndYard(GameTestHelper helper, BiConsumer<Set<UUID>, Steps> body) {
+        List<TowJobSite> sites = TowJobSite.all(server(helper));
+        ServerLevel level = firstSite(helper).level();
+        boolean[] yard = {false};
+        boolean[] done = {false};
+        List<Set<UUID>> bay = new ArrayList<>();
+        Steps steps = new Steps();
+        FarChunks.awaitAllEntityTicking(
+                helper, level, sites.stream().map(TowJobSite::floor).toList(), () -> yard[0] = true);
+        inTheHangar(helper, before -> bay.add(before));
+        TestTicks.each(helper, () -> {
+            if (yard[0] && !bay.isEmpty() && !done[0]) {
+                done[0] = true;
+                buildYard(helper);
+                body.accept(bay.getFirst(), steps);
+            }
+            steps.run(helper);
+        });
+    }
+
+    // The job's wrecks of a charter that lie in the shafts.
+    private static List<PodEntity> wrecksOf(GameTestHelper helper, CharterId charter) {
+        List<PodEntity> wrecks = new ArrayList<>();
+        for (TowJobSite site : TowJobSite.all(server(helper))) {
+            wrecks.addAll(site.level()
+                    .getEntitiesOfClass(
+                            PodEntity.class,
+                            new AABB(site.floor()).inflate(3),
+                            pod -> !pod.isRemoved()
+                                    && PodComponents.registration(pod)
+                                            .map(registration ->
+                                                    registration.owner().equals(charter))
+                                            .orElse(false)));
+        }
+        return wrecks;
+    }
+
+    private static boolean ownedBy(PodEntity pod, CharterId charter) {
+        return PodComponents.registration(pod)
+                .map(registration -> registration.owner().equals(charter))
+                .orElse(false);
+    }
+
+    // Other tests share the bay: only the member's own pods go.
+    private static void discardOwn(GameTestHelper helper, Set<UUID> before, MockPlayer member) {
+        madeSince(helper, before).stream()
+                .filter(pod -> ownedBy(pod, idOf(helper, member)))
+                .forEach(PodEntity::discard);
+    }
+
+    private static CharterId idOf(GameTestHelper helper, MockPlayer member) {
+        return charterOf(helper, member).id();
+    }
+
+    // Runs then once every charter's wreck is laid.
+    private static void whenLaid(GameTestHelper helper, Steps steps, Runnable then, MockPlayer... members) {
+        steps.when(
+                helper,
+                "the shaft to be cut and the wreck laid",
+                () -> Arrays.stream(members)
+                        .noneMatch(
+                                member -> wrecksOf(helper, idOf(helper, member)).isEmpty()),
+                then);
+    }
+
+    private static void reachLayerOne(GameTestHelper helper, MockPlayer member) {
+        expect(
+                helper,
+                Charters.recordDeepestPoint(server(helper), idOf(helper, member), 2000)
+                        .isEmpty(),
+                "recording the depth works");
     }
 
     private static HangarView.Job job(GameTestHelper helper, MockPlayer member, BlockPos console) {
         return HangarTerminal.view(server(helper), member.player(), Optional.of(charterOf(helper, member)), console)
                 .job();
-    }
-
-    // Runs body once the hangar's and the chamber's chunks tick, so a wreck laid in the chamber is found at once.
-    // It is given the pods the bay held before.
-    private static void inHangarAndChamber(GameTestHelper helper, Consumer<Set<UUID>> body) {
-        TowJobSite site = site(helper);
-        boolean[] chamber = {false};
-        boolean[] done = {false};
-        List<Set<UUID>> bay = new ArrayList<>();
-        FarChunks.awaitEntityTicking(helper, site.level(), site.floor(), () -> chamber[0] = true);
-        inTheHangar(helper, before -> bay.add(before));
-        TestTicks.each(helper, () -> {
-            if (chamber[0] && !bay.isEmpty() && !done[0]) {
-                done[0] = true;
-                body.accept(bay.getFirst());
-            }
-        });
     }
 
     private static PodEntity bringToTheBay(GameTestHelper helper, PodEntity wreck) {
@@ -340,128 +490,148 @@ public class TowJobTest {
         return pod;
     }
 
-    // One look of the job at wreck, now: it looks every few ticks of the pod's age.
+    // One look of the job at a wreck, now: it looks every few ticks of the pod's age.
     private static void look(PodEntity wreck) {
         wreck.tickCount = 0;
         PodEvents.AFTER_TICK.invoker().afterTick(wreck);
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
-    public void takingTheJobLaysOneWreckAndBringingItHomePaysTheBountyAndGivesTheFuseOnce(GameTestHelper helper) {
-        inHangarAndChamber(
+    private static void withPayOffice(GameTestHelper helper, boolean awake, Runnable body) {
+        BuildingPower power = new BuildingPower();
+        if (awake) {
+            power.wake(Building.PAY_OFFICE, 0);
+        }
+        WorldData.swap(server(helper)).with(BuildingPower.TYPE, power).run(body);
+    }
+
+    @GameTest(environment = "deepcharter-test:tow_job", maxTicks = JOB_TICKS)
+    public void aCharterTowsItsWreckHomeByTugAndIsPaidOnceAndNoOtherActionTakesTheWreck(GameTestHelper helper) {
+        inHangarAndYard(
                 helper,
-                before -> withFreshWorld(helper, () -> {
+                (before, steps) -> withFreshWorld(helper, () -> {
                     foundTheHangar(helper);
                     MockPlayer hauler = member(helper, "JobHauler");
                     BlockPos console = console(helper, hauler);
-                    var offered = job(helper, hauler, console);
-                    expect(
-                            helper,
-                            offered.state() == HangarView.JobState.OFFERED && offered.depth() > 150,
-                            "the console offers the job with its depth, got %s",
-                            offered);
-                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
-                    List<PodEntity> wrecks = wrecksOf(helper, hauler);
-                    expect(
-                            helper,
-                            wrecks.size() == 1 && Wrecks.isWreck(wrecks.getFirst()),
-                            "one wreck of the charter lies in the chamber: %s",
-                            wrecks);
-                    expectRefused(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking it twice");
-                    expect(helper, job(helper, hauler, console).freeTug(), "the first tug is free");
-
-                    long start = balance(helper, hauler);
-                    expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "taking the free tug");
-                    PodEntity tug = madeSince(helper, before).getFirst();
-                    expect(helper, balance(helper, hauler) == start, "the first tug costs nothing");
-                    expect(helper, !job(helper, hauler, console).freeTug(), "only the first tug is free");
-                    tug.discard();
-                    deposit(helper, hauler, HangarTuning.DEFAULT.tugPrice());
-                    long funded = balance(helper, hauler);
-                    expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "buying another tug");
-                    expect(
-                            helper,
-                            funded - balance(helper, hauler) == HangarTuning.DEFAULT.tugPrice(),
-                            "a second tug costs its price");
-
-                    expectLocated(helper, hauler);
-
-                    // Using her without the cable salvages nothing and says what she is for.
-                    use(hauler, wrecks.getFirst());
-                    long before250 = balance(helper, hauler);
-                    PodEntity home = bringToTheBay(helper, wrecks.getFirst());
-                    withPayOffice(helper, false, () -> look(home));
-                    expect(helper, home.isRemoved(), "the Company takes the wreck from the bay");
-                    expect(
-                            helper,
-                            balance(helper, hauler) - before250 == HangarTuning.DEFAULT.jobBounty(),
-                            "the bounty is paid once: %s to %s",
-                            before250,
-                            balance(helper, hauler));
-                    expect(
-                            helper,
-                            count(hauler.player(), Building.PAY_OFFICE.fuse()) == 1,
-                            "the hauler has the Pay Office fuse");
-                    expectRefused(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "the job a second time");
                     expect(
                             helper,
                             job(helper, hauler, console).state() == HangarView.JobState.NONE,
-                            "a done job is not offered");
-                    madeSince(helper, before).forEach(PodEntity::discard);
-                    hauler.leave();
-                    clearFloor(helper);
-                    helper.succeed();
+                            "a charter that has not drilled down to layer 1 sees no job");
+                    expectRefused(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking it before that");
+                    reachLayerOne(helper, hauler);
+                    HangarView.Job offered = job(helper, hauler, console);
+                    expect(
+                            helper,
+                            offered.state() == HangarView.JobState.OFFERED && offered.depth() > 0 && offered.fuse(),
+                            "then the console offers it with its depth and the fuse, got %s",
+                            offered);
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
+                    expectRefused(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking it twice");
+                    expect(helper, job(helper, hauler, console).freeTug(), "the first tug is free");
+                    whenLaid(
+                            helper,
+                            steps,
+                            () -> withFreshWorld(helper, () -> towHome(helper, steps, hauler, before)),
+                            hauler);
                 }));
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
-    public void aLaterCharterGetsTheSameJobForTheBountyAloneAndTwoCanHoldItAtOnce(GameTestHelper helper) {
-        inHangarAndChamber(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    foundTheHangar(helper);
-                    MockPlayer first = member(helper, "JobFirst");
-                    MockPlayer second = member(helper, "JobSecond");
-                    BlockPos console = console(helper, first);
-                    FoundingMoleHangarTest.stand(helper, second, console);
-                    expectDone(helper, act(first.player(), console, TowJob.TAKE_JOB), "the first charter's job");
-                    expectDone(helper, act(second.player(), console, TowJob.TAKE_JOB), "the second charter's job");
-                    PodEntity mine = wrecksOf(helper, first).getFirst();
-                    PodEntity theirs = wrecksOf(helper, second).getFirst();
-                    expect(
-                            helper,
-                            !mine.getBoundingBox().intersects(theirs.getBoundingBox()),
-                            "the two wrecks do not lie in each other");
-                    long start = balance(helper, second);
-                    PodEntity home = bringToTheBay(helper, theirs);
-                    withPayOffice(helper, true, () -> look(home));
-                    expect(
-                            helper,
-                            balance(helper, second) - start == HangarTuning.DEFAULT.jobBounty()
-                                    && count(second.player(), Building.PAY_OFFICE.fuse()) == 0,
-                            "with the Pay Office open the job pays the bounty and gives no fuse");
-                    expect(helper, !mine.isRemoved(), "the first charter's wreck still lies there");
+    // Takes the free tug, tries every other way to take the wreck, then tows it into the bay and docks.
+    private static void towHome(GameTestHelper helper, Steps steps, MockPlayer hauler, Set<UUID> before) {
+        foundTheHangar(helper);
+        BlockPos console = console(helper, hauler);
+        PodEntity wreck = wrecksOf(helper, idOf(helper, hauler)).getFirst();
+        expect(helper, wrecksOf(helper, idOf(helper, hauler)).size() == 1 && Wrecks.isWreck(wreck), "one wreck");
+        expectLocated(helper, hauler);
+        use(hauler, wreck);
 
-                    // A wreck that leaves the world otherwise, scrapped or destroyed, opens the job again.
-                    mine.discard();
-                    expectDone(helper, act(first.player(), console, TowJob.TAKE_JOB), "the job again");
-                    wrecksOf(helper, first).forEach(PodEntity::discard);
-                    first.leave();
-                    second.leave();
-                    clearFloor(helper);
+        long start = balance(helper, hauler);
+        expectDone(helper, act(hauler.player(), console, HangarTerminal.BUY_TUG), "taking the free tug");
+        PodEntity tug = madeSince(helper, before).stream()
+                .filter(pod -> ownedBy(pod, idOf(helper, hauler)))
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "the tug is in the bay"));
+        expect(helper, balance(helper, hauler) == start, "the first tug costs nothing");
+        expect(helper, !job(helper, hauler, console).freeTug(), "only the first tug is free");
+
+        // Beside the console she is in every hangar action's reach, and none of them takes her.
+        PodEntity near = bringToTheBay(helper, wreck);
+        near.setPos(Vec3.atBottomCenterOf(console.offset(3, 0, 0)));
+        deposit(helper, hauler, 1_000);
+        long funded = balance(helper, hauler);
+        for (var action : List.of(
+                HangarTerminal.RESTORE_WRECK,
+                HangarTerminal.SCRAP_WRECK,
+                HangarTerminal.WRITE_OFF,
+                HangarTerminal.MOVE_PARTS)) {
+            expectRefused(helper, act(hauler.player(), console, action), action.getPath() + " on the job's wreck");
+        }
+        expect(helper, Wrecks.isWreck(near) && !near.isRemoved(), "she is still a wreck");
+        expect(helper, balance(helper, hauler) == funded, "and nothing was paid for");
+        expect(helper, HoldLoads.add(near, OreRegistry.stack(OreType.IRONIUM)), "a stowed stack");
+
+        BlockPos anchor = hangarAnchor(helper);
+        tug.setPos(Vec3.atBottomCenterOf(anchor).add(0, 6, 0));
+        near.setPos(Vec3.atBottomCenterOf(anchor).add(1, 3, 0));
+        PodTowing.attach(tug, near);
+        expect(helper, hauler.player().startRiding(tug, true, false), "the pilot boards the tug");
+        PodEvents.AFTER_TICK.invoker().afterTick(tug);
+        steps.when(
+                helper,
+                "the tug to dock and the wreck to be delivered",
+                () -> near.isRemoved() && tug.isRemoved(),
+                () -> {
+                    expect(helper, tug.isRemoved(), "the tug docked and was used up");
+                    expect(
+                            helper,
+                            balance(helper, hauler) - funded == HangarTuning.DEFAULT.jobBounty(),
+                            "the pay comes once: %s to %s",
+                            funded,
+                            balance(helper, hauler));
+                    expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 1, "the hauler has the fuse");
+                    expect(
+                            helper,
+                            !server(helper)
+                                    .overworld()
+                                    .getEntitiesOfClass(
+                                            net.minecraft.world.entity.item.ItemEntity.class,
+                                            new AABB(anchor).inflate(12),
+                                            item -> item.getItem().is(OreRegistry.item(OreType.IRONIUM)))
+                                    .isEmpty(),
+                            "what was stowed in her is left behind, not taken with her");
+                    withFreshWorld(helper, () -> {
+                        BlockPos again = console(helper, hauler);
+                        expectRefused(helper, act(hauler.player(), again, TowJob.TAKE_JOB), "the job a second time");
+                        expect(
+                                helper,
+                                job(helper, hauler, again).state() == HangarView.JobState.NONE,
+                                "done is not offered");
+                        clearFloor(helper);
+                    });
+                    discardOwn(helper, before, hauler);
+                    server(helper)
+                            .overworld()
+                            .getEntitiesOfClass(
+                                    net.minecraft.world.entity.item.ItemEntity.class, new AABB(anchor).inflate(8))
+                            .forEach(Entity::discard);
+                    hauler.leave();
                     helper.succeed();
-                }));
+                });
     }
 
     // A tier 1 locator on the charter's own pod, up the shaft from the chamber, points down to the job's wreck.
     private static void expectLocated(GameTestHelper helper, MockPlayer member) {
-        TowJobSite site = site(helper);
+        TowJobSite site = TowJobSite.all(server(helper)).stream()
+                .filter(found -> !found.level()
+                        .getEntitiesOfClass(PodEntity.class, new AABB(found.floor()).inflate(3))
+                        .isEmpty())
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "no shaft holds a wreck"));
         PodEntity pod = spawn(
                 site.level(),
                 PodRegistry.POD,
                 Vec3.atBottomCenterOf(site.floor().above(TowJobSite.HEIGHT + 20)));
         try {
-            CharterId charter = charterOf(helper, member).id();
+            CharterId charter = idOf(helper, member);
             PodComponents.register(pod, charter);
             PodComponents.install(pod, ComponentItems.mint(server(helper), ComponentTrack.LOCATOR, 1, charter));
             WreckLocator.Reading reading = WreckLocator.locate(site.level(), pod);
@@ -475,84 +645,255 @@ public class TowJobTest {
         }
     }
 
+    @GameTest(environment = "deepcharter-test:tow_job", maxTicks = JOB_TICKS)
+    public void aLostWreckReopensTheJobAndALaterCharterIsPaidWithoutTheFuse(GameTestHelper helper) {
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer first = member(helper, "JobFirst");
+                    MockPlayer second = member(helper, "JobSecond");
+                    BlockPos console = console(helper, first);
+                    FoundingMoleHangarTest.stand(helper, second, console);
+                    reachLayerOne(helper, first);
+                    reachLayerOne(helper, second);
+                    expectDone(helper, act(first.player(), console, TowJob.TAKE_JOB), "the first charter's job");
+                    expectDone(helper, act(second.player(), console, TowJob.TAKE_JOB), "the second charter's job");
+                    whenLaid(
+                            helper,
+                            steps,
+                            () -> withFreshWorld(helper, () -> lost(helper, steps, first, second, before)),
+                            first,
+                            second);
+                }));
+    }
+
+    private static void lost(
+            GameTestHelper helper, Steps steps, MockPlayer first, MockPlayer second, Set<UUID> before) {
+        foundTheHangar(helper);
+        BlockPos console = console(helper, first);
+        FoundingMoleHangarTest.stand(helper, second, console);
+        PodEntity mine = wrecksOf(helper, idOf(helper, first)).getFirst();
+        PodEntity theirs = wrecksOf(helper, idOf(helper, second)).getFirst();
+        expect(helper, !mine.getBoundingBox().intersects(theirs.getBoundingBox()), "each has a shaft of its own");
+        expectDone(helper, act(first.player(), console, HangarTerminal.BUY_TUG), "the free tug");
+        discardOwn(helper, before, first);
+
+        // Unloaded with its chunk, the wreck is only away.
+        mine.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        expectRefused(helper, act(first.player(), console, TowJob.TAKE_JOB), "the job while the wreck is away");
+
+        // Destroyed, it opens the job again, and the free tug stays used.
+        PodEntity third = wrecksOf(helper, idOf(helper, second)).getFirst();
+        third.discard();
+        expectDone(helper, act(second.player(), console, TowJob.TAKE_JOB), "the job again after a lost wreck");
+
+        long start = balance(helper, first);
+        TowJobData data = server(helper).getDataStorage().computeIfAbsent(TowJobData.TYPE);
+        data.put(new TowJobData.Job(idOf(helper, first), Optional.empty(), false, true, Optional.empty(), false));
+        expect(helper, !job(helper, first, console).freeTug(), "a used free tug is not given again");
+        expectDone(helper, act(first.player(), console, TowJob.TAKE_JOB), "the job again");
+        expect(helper, !job(helper, first, console).freeTug(), "and its tug is not free");
+        whenLaid(
+                helper,
+                steps,
+                () -> {
+                    PodEntity laid = wrecksOf(helper, idOf(helper, first)).getFirst();
+                    PodEntity inBay = bringToTheBay(helper, laid);
+                    withPayOffice(helper, true, () -> look(inBay));
+                    expect(
+                            helper,
+                            inBay.isRemoved()
+                                    && balance(helper, first) - start == HangarTuning.DEFAULT.jobBounty()
+                                    && count(first.player(), Building.PAY_OFFICE.fuse()) == 0,
+                            "with the Pay Office open the job pays and gives no fuse");
+                    owedFuse(helper, steps, second);
+                    first.leave();
+                },
+                first,
+                second);
+    }
+
+    // Delivered with no member there, the fuse is owed, and handed to the next member in the hangar. A cable to a tug
+    // that is gone holds nothing.
+    private static void owedFuse(GameTestHelper helper, Steps steps, MockPlayer member) {
+        PodEntity laid = wrecksOf(helper, idOf(helper, member)).getFirst();
+        // Down in the chamber's level, the member is not where the wreck is delivered.
+        member.teleportTo((ServerLevel) laid.level(), laid.position(), 0, 0);
+        PodEntity inBay = bringToTheBay(helper, laid);
+        PodEntity tug = spawn(
+                server(helper).overworld(), PodRegistry.TUG, inBay.position().add(3, 0, 0));
+        PodTowing.attach(tug, inBay);
+        tug.discard();
+        withPayOffice(helper, false, () -> look(inBay));
+        expect(helper, inBay.isRemoved(), "a wreck on a cable to nothing is home");
+        expect(helper, count(member.player(), Building.PAY_OFFICE.fuse()) == 0, "nobody was there to be handed it");
+        member.teleportTo(server(helper).overworld(), Vec3.atBottomCenterOf(hangarAnchor(helper)), 0, 0);
+        steps.when(
+                helper,
+                "the owed fuse to be handed over in the hangar",
+                () -> count(member.player(), Building.PAY_OFFICE.fuse()) > 0,
+                () -> {
+                    member.leave();
+                    clearFloor(helper);
+                    helper.succeed();
+                });
+    }
+
     // The fuse the job hands over is the one the Pay Office's real breaker takes.
-    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = JOB_TICKS)
     public void theJobsFuseInThePayOfficesBreakerWakesIt(GameTestHelper helper) {
-        inHangarAndChamber(helper, before -> {
-            MinecraftServer server = server(helper);
-            ColonySite.Placed colony = Colony.placed(server).orElseThrow();
-            BlockPos breaker = colony.center()
-                    .offset(Objects.requireNonNull(
-                                    ColonyLayout.read(server)
-                                            .power()
-                                            .orElseThrow()
-                                            .buildings()
-                                            .get(Building.PAY_OFFICE.id()),
-                                    "the Pay Office has a site")
-                            .breaker());
-            try {
-                withFreshWorld(
-                        helper,
-                        () -> withPayOffice(helper, false, () -> {
-                            foundTheHangar(helper);
-                            MockPlayer hauler = member(helper, "JobBreaker");
-                            BlockPos console = console(helper, hauler);
-                            expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
-                            PodEntity home = bringToTheBay(
-                                    helper, wrecksOf(helper, hauler).getFirst());
-                            look(home);
-                            ItemStack fuse = hauler.player().getInventory().getNonEquipmentItems().stream()
-                                    .filter(stack -> stack.is(Building.PAY_OFFICE.fuse()))
-                                    .findFirst()
-                                    .orElseThrow(() -> failure(helper, "the job hands over the fuse"));
-                            ItemStack held = fuse.copy();
-                            fuse.setCount(0);
-                            hauler.player().setItemInHand(InteractionHand.MAIN_HAND, held);
-                            BuildingTest.use(server.overworld(), hauler.player(), breaker);
-                            expect(
-                                    helper,
-                                    Buildings.isAwake(server, Building.PAY_OFFICE),
-                                    "the job's fuse wakes the Pay Office");
-                            expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 0, "and is used up");
-                            hauler.leave();
-                            clearFloor(helper);
-                        }));
-            } finally {
-                // The breaker drew the town from the swapped state: draw it again from the world's own.
-                TownLights.draw(server, TownPower.get(server));
+        inHangarAndYard(
+                helper,
+                (before, steps) -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MockPlayer hauler = member(helper, "JobBreaker");
+                    BlockPos console = console(helper, hauler);
+                    reachLayerOne(helper, hauler);
+                    expectDone(helper, act(hauler.player(), console, TowJob.TAKE_JOB), "taking the job");
+                    whenLaid(helper, steps, () -> wakeWithIt(helper, hauler), hauler);
+                }));
+    }
+
+    private static void wakeWithIt(GameTestHelper helper, MockPlayer hauler) {
+        MinecraftServer server = server(helper);
+        BlockPos breaker = Colony.placed(server)
+                .orElseThrow()
+                .center()
+                .offset(Objects.requireNonNull(
+                                ColonyLayout.read(server)
+                                        .power()
+                                        .orElseThrow()
+                                        .buildings()
+                                        .get(Building.PAY_OFFICE.id()),
+                                "the Pay Office has a site")
+                        .breaker());
+        PodEntity home =
+                bringToTheBay(helper, wrecksOf(helper, idOf(helper, hauler)).getFirst());
+        try {
+            WorldData.swap(server)
+                    .with(TownPower.TYPE, TownPowers.on())
+                    .run(() -> withPayOffice(helper, false, () -> {
+                        look(home);
+                        ItemStack fuse = hauler.player().getInventory().getNonEquipmentItems().stream()
+                                .filter(stack -> stack.is(Building.PAY_OFFICE.fuse()))
+                                .findFirst()
+                                .orElseThrow(() -> failure(helper, "the job hands over the fuse"));
+                        ItemStack held = fuse.copy();
+                        fuse.setCount(0);
+                        hauler.player().setItemInHand(InteractionHand.MAIN_HAND, held);
+                        BuildingTest.use(server.overworld(), hauler.player(), breaker);
+                        expect(
+                                helper,
+                                Buildings.isAwake(server, Building.PAY_OFFICE),
+                                "the job's fuse wakes the Pay Office");
+                        expect(helper, count(hauler.player(), Building.PAY_OFFICE.fuse()) == 0, "and is used up");
+                    }));
+        } finally {
+            // The breaker drew the town from the swapped state: draw it again from the world's own.
+            TownLights.draw(server, TownPower.get(server));
+        }
+        hauler.leave();
+        clearFloor(helper);
+        helper.succeed();
+    }
+
+    // With every shaft held and nobody to free one from, the console says so.
+    @GameTest(maxTicks = JOB_TICKS)
+    public void withNoShaftFreeTheConsoleSaysSo(GameTestHelper helper) {
+        inHangarAndYard(helper, (before, steps) -> {
+            TowJobData full = new TowJobData();
+            for (TowJobSite site : TowJobSite.all(server(helper))) {
+                full.put(new TowJobData.Job(
+                        new CharterId(UUID.randomUUID()),
+                        Optional.empty(),
+                        false,
+                        false,
+                        Optional.of(site.spot()),
+                        false));
             }
+            withFreshWorld(helper, () -> {
+                foundTheHangar(helper);
+                MockPlayer late = member(helper, "JobLate");
+                BlockPos console = console(helper, late);
+                reachLayerOne(helper, late);
+                WorldData.swap(server(helper))
+                        .with(TowJobData.TYPE, full)
+                        .run(() -> expectRefused(
+                                helper, act(late.player(), console, TowJob.TAKE_JOB), "a job with no shaft free"));
+                late.leave();
+                clearFloor(helper);
+            });
             helper.succeed();
         });
     }
 
-    private static void withPayOffice(GameTestHelper helper, boolean awake, Runnable body) {
-        BuildingPower power = new BuildingPower();
-        if (awake) {
-            power.wake(Building.PAY_OFFICE, 0);
+    @GameTest
+    public void theJobsRecordSurvivesASaveAndAnotherVersionIsKeptAndNeverThrows(GameTestHelper helper) {
+        TowJobData data = new TowJobData();
+        data.put(new TowJobData.Job(
+                new CharterId(UUID.randomUUID()), Optional.of(UUID.randomUUID()), false, true, Optional.of(3), true));
+        Tag saved = TowJobData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        TowJobData loaded = TowJobData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                saved.equals(
+                        TowJobData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow()),
+                "a save and a load keep the record: %s",
+                saved);
+        CompoundTag other = ((CompoundTag) saved).copy();
+        other.putInt("version", TowJobData.VERSION + 1);
+        TowJobData kept = TowJobData.CODEC.parse(NbtOps.INSTANCE, other).getOrThrow();
+        expect(
+                helper,
+                other.equals(TowJobData.CODEC.encodeStart(NbtOps.INSTANCE, kept).getOrThrow()),
+                "another version is written back as it was read");
+        MockPlayer player = member(helper, "JobUnread");
+        try {
+            WorldData.swap(server(helper)).with(TowJobData.TYPE, kept).run(() -> {
+                expect(
+                        helper,
+                        job(helper, player, helper.absolutePos(BlockPos.ZERO)).state() == HangarView.JobState.NONE,
+                        "an unreadable record offers nothing");
+                PodEntity pod =
+                        spawn(helper.getLevel(), PodRegistry.POD, Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO)));
+                pod.setHull(0f);
+                look(pod);
+                pod.discard();
+            });
+            helper.succeed();
+        } finally {
+            player.leave();
         }
-        WorldData.swap(server(helper)).with(BuildingPower.TYPE, power).run(body);
     }
 
     @GameTest
-    public void theChamberIsUnderTheDigYardInTheMiddleZoneOfLayerOne(GameTestHelper helper) {
-        TowJobSite site = site(helper);
+    public void theShaftsOpenInsideTheStripedYardAndEndInLayerOnesMiddleZone(GameTestHelper helper) {
         BlockPos centre = Colony.placed(server(helper)).orElseThrow().center();
         var yard = ColonyRoadTest.layoutFile(helper).getAsJsonObject("dig_yard");
-        int x = site.floor().getX() - centre.getX();
-        int z = site.floor().getZ() - centre.getZ();
+        List<TowJobSite> sites = TowJobSite.all(server(helper));
         expect(
                 helper,
-                x - TowJobSite.HALF >= yard.getAsJsonArray("from").get(0).getAsInt()
-                        && x + TowJobSite.HALF
-                                <= yard.getAsJsonArray("to").get(0).getAsInt()
-                        && z - TowJobSite.HALF
-                                >= yard.getAsJsonArray("from").get(1).getAsInt()
-                        && z + TowJobSite.HALF
-                                <= yard.getAsJsonArray("to").get(1).getAsInt(),
-                "the chamber lies under the dig yard %s, its middle at %s %s from the pad's",
-                yard,
-                x,
-                z);
+                sites.size() == HangarTuning.DEFAULT.jobSpotColumns() * HangarTuning.DEFAULT.jobSpotRows(),
+                "there are the tuned shafts, got %s",
+                sites.size());
+        int ring = TowJobSite.SHAFT_HALF + 1;
+        for (TowJobSite site : sites) {
+            int x = site.mouth().getX() - centre.getX();
+            int z = site.mouth().getZ() - centre.getZ();
+            expect(
+                    helper,
+                    x - ring >= yard.getAsJsonArray("from").get(0).getAsInt()
+                            && x + ring <= yard.getAsJsonArray("to").get(0).getAsInt()
+                            && z - ring >= yard.getAsJsonArray("from").get(1).getAsInt()
+                            && z + ring <= yard.getAsJsonArray("to").get(1).getAsInt(),
+                    "shaft %s opens inside the yard %s, at %s %s from the pad's middle",
+                    site.spot(),
+                    yard,
+                    x,
+                    z);
+        }
+        expect(helper, sites.getFirst().mouth().getX() < centre.getX(), "the yard is west of town");
         int y = CampaignBands.LAYER_1.maxY() - HangarTuning.DEFAULT.jobRowsDown();
         expect(
                 helper,
@@ -561,6 +902,7 @@ public class TowJobTest {
                         .orElse(false),
                 "the chamber is in layer 1's middle zone, the Stone Benches, at y %s",
                 y);
+        expect(helper, TestLayers.level(server(helper), 1) == sites.getFirst().level(), "the stand-in's shafts");
         helper.succeed();
     }
 }

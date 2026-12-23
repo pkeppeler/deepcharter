@@ -56,13 +56,14 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
     /**
      * Where the charter stands with the first tow.
      *
-     * @param state what the console says of it
-     * @param depth how far down the wreck lies, in metres
-     * @param freeTug the next tug is the job's free one
+     * @param state    what the console says of it
+     * @param depth    how far down the wreck lies, in metres
+     * @param freeTug  the next tug is the job's free one
+     * @param fuse     the job would earn the Pay Office's fuse: that building is shut
      */
-    public record Job(JobState state, int depth, boolean freeTug) {
-        /** No job to show: done, or no world to lay it in. */
-        public static final Job NONE = new Job(JobState.NONE, 0, false);
+    public record Job(JobState state, int depth, boolean freeTug, boolean fuse) {
+        /** No job to show: not yet earned, done, or no world to cut a shaft in. */
+        public static final Job NONE = new Job(JobState.NONE, 0, false, false);
 
         static final StreamCodec<ByteBuf, Job> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.idMapper(ordinal -> JobState.values()[ordinal], JobState::ordinal),
@@ -71,14 +72,18 @@ public record HangarView(MoleState mole, int armedTicksLeft, PaintOffer paint, J
                 Job::depth,
                 ByteBufCodecs.BOOL,
                 Job::freeTug,
+                ByteBufCodecs.BOOL,
+                Job::fuse,
                 Job::new);
     }
 
     public enum JobState {
         NONE,
         OFFERED,
-        /** The wreck lies out there, or is on its way. */
-        TAKEN
+        /** The shaft is being cut, or the wreck lies at its foot. */
+        TAKEN,
+        /** The wreck is on a cable. */
+        HOOKED
     }
 
     /** Where a player's one Mole stands, for the screen's status line. */

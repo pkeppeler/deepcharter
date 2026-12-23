@@ -33,6 +33,8 @@ final class TestSiteTable {
         // The first tow's flight, in the campaign sample: a chamber of 15 x 15 and the bore over it.
         claim("TowJobTest", 0, 26492, 26508, 26492, 26508);
         claim("TowJobTest", 1, 26492, 26508, 26492, 26508);
+        // The console's shafts: the stand-in yard under the colony's striped yard, west of the pad's middle.
+        claim("TowJobTest", 1, -48, -16, -36, 4);
 
         claim("BadgerChassisTest", 1, 20993, 21039, 2993, 3007);
         // The Badger's shrine: one chunk of layer 3 96 to 192 blocks from the origin, wherever the seed puts it.

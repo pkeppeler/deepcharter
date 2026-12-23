@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.market.Money;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -20,8 +21,12 @@ import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -29,7 +34,9 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -43,32 +50,43 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. Taking
- * it lays a wrecked Mole of the charter's in the chamber under the dig yard ({@link TowJobSite}). Bringing it to the
- * hangar pays {@link HangarTuning#jobBounty}, gives up the Pay Office's fuse while that building is shut, and the
- * Company takes the wreck away. Each charter gets the job once, with its first tug free.
+ * The first tow (#2204, ADR 0214): a paid job from the hangar, so a player tows once before they ever have to. A charter
+ * that has drilled down to layer 1 is offered it. Taking it cuts one of the old shafts under the striped yard ({@link
+ * TowJobSite}) and lays a wrecked Mole of the charter's at its foot. Bringing her to the hangar pays {@link
+ * HangarTuning#jobBounty}, earns the Pay Office's fuse while that building is shut, and the Company takes the wreck.
+ * Each charter gets the job once, with its first tug free.
  *
  * <p>Nothing here can go wrong for good: a wreck dropped on the way lies where it fell, still the charter's to hook; a
- * wreck that leaves the world in any way but the hangar (scrapped, destroyed, restored) opens the job again. Every
- * listener is safe on a callback path: unreadable records are logged once and skipped.
+ * wreck that leaves the world some other way opens the job again; no other hangar action takes a job's wreck; a fuse
+ * nobody could be handed is kept owed. Every listener is safe on a callback path: unreadable records are logged once and
+ * skipped.
  */
 public final class TowJob {
     public static final Identifier TAKE_JOB = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "take_tow_job");
 
-    /** Blocks from the wreck at which a member of its charter is told how to tow it. */
-    private static final double NEAR = 8.0;
+    /** Blocks from the wreck at which a member of its charter is told how to tow it: the whole chamber. */
+    private static final double NEAR = 16.0;
     /** Blocks from the wreck within which a member is told that it is on the cable. */
     private static final double HOOK_EARSHOT = 24.0;
     /** Blocks above or below the hangar's floor that a wreck counts as home. */
     private static final double HOME_HEIGHT = 6.0;
+    /** Blocks from the hangar anchor within which a member is handed a fuse still owed. */
+    private static final double HANDOVER_REACH = 16.0;
+    /** Blocks from a wreck with nobody of its charter online within which a player keeps its shaft held. */
+    private static final double HELD_BY_A_VISITOR = 64.0;
+    /** Rows of a shaft cut each tick: a whole shaft in under two seconds. */
+    private static final int ROWS_PER_TICK = 6;
 
     private static final int LOOK_TICKS = 10;
+    /** Ticks between the job's lines after a delivery, so none prints over the tug's docking line. */
+    private static final int LINE_GAP_TICKS = 60;
 
-    /** What a player has been told of the job since the server started: each line once. */
+    /** What a player has been told of the job since they joined: each line once. */
     private enum Lesson {
         TUG,
         HOOK,
@@ -77,7 +95,12 @@ public final class TowJob {
 
     private record Told(UUID player, Lesson lesson) {}
 
+    private record Later(long at, UUID player, Component line) {}
+
     private static final Set<Told> TOLD = new HashSet<>();
+    private static final List<Later> LATER = new ArrayList<>();
+    /** The next row to cut of each shaft being cut, by its spot. */
+    private static final Map<Integer, Integer> CUTTING = new HashMap<>();
 
     private static final Identifier BEFORE_WRECKS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_job_before_wrecks");
@@ -86,47 +109,69 @@ public final class TowJob {
 
     static void register() {
         PodEvents.AFTER_TICK.register(TowJob::afterTick);
+        ServerTickEvents.END_SERVER_TICK.register(TowJob::tick);
         ServerEntityEvents.ENTITY_UNLOAD.register(TowJob::onUnload);
         WreckEvents.RESTORED.register(TowJob::onRestored);
         // Ahead of the wreck's own salvage, which would answer that the hold is empty.
         UseEntityCallback.EVENT.addPhaseOrdering(BEFORE_WRECKS, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(BEFORE_WRECKS, TowJob::onUse);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TOLD.clear());
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                TOLD.removeIf(told -> told.player().equals(handler.getPlayer().getUUID())));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TOLD.clear();
+            LATER.clear();
+            CUTTING.clear();
+        });
+    }
+
+    /** True when {@code charter} has drilled down to layer 1, so the console offers it the job. */
+    private static boolean reachedLayerOne(Charter charter, TowJobSite.Ground ground) {
+        return charter.deepestPoint() >= Depth.of(ground.level(), ground.bandTop());
     }
 
     /** Where {@code charter} stands, for the console's screen. Never throws. */
     static HangarView.Job view(MinecraftServer server, Charter charter) {
         Optional<TowJobData> data = TowJobData.readable(server);
-        Optional<TowJobSite> site = TowJobSite.of(server);
-        if (data.isEmpty() || site.isEmpty()) {
+        Optional<TowJobSite.Ground> ground = TowJobSite.layerOne(server);
+        if (data.isEmpty() || ground.isEmpty()) {
             return HangarView.Job.NONE;
         }
-        Optional<TowJobData.Job> job = data.get().of(charter.id());
-        int depth = Depth.of(site.get().level(), site.get().floor().getY());
-        if (job.map(TowJobData.Job::done).orElse(false)) {
+        TowJobData.Job job = data.get().of(charter.id()).orElseGet(() -> TowJobData.Job.none(charter.id()));
+        boolean held = job.spot().isPresent();
+        if (job.done() || (!held && !reachedLayerOne(charter, ground.get()))) {
             return HangarView.Job.NONE;
         }
-        if (job.flatMap(TowJobData.Job::wreck).isEmpty()) {
-            return new HangarView.Job(HangarView.JobState.OFFERED, depth, false);
-        }
-        return new HangarView.Job(HangarView.JobState.TAKEN, depth, !job.get().tugUsed());
+        int depth = Depth.of(ground.get().level(), ground.get().bandTop() - HangarTuning.DEFAULT.jobRowsDown());
+        boolean fuse = !Buildings.isAwake(server, Building.PAY_OFFICE);
+        HangarView.JobState state = !held
+                ? HangarView.JobState.OFFERED
+                : job.wreck()
+                                .flatMap(id -> Hangar.podOf(server, id))
+                                .filter(PodTowing::isTowed)
+                                .isPresent()
+                        ? HangarView.JobState.HOOKED
+                        : HangarView.JobState.TAKEN;
+        return new HangarView.Job(state, depth, held && !job.tugUsed(), fuse);
     }
 
     /** True while {@code charter} holds the job and has not had its free tug. */
     static boolean owesTug(MinecraftServer server, CharterId charter) {
         return TowJobData.readable(server)
                 .flatMap(data -> data.of(charter))
-                .map(job -> job.wreck().isPresent() && !job.tugUsed())
+                .map(job -> job.spot().isPresent() && !job.tugUsed())
                 .orElse(false);
     }
 
     static void useFreeTug(MinecraftServer server, CharterId charter) {
-        TowJobData.readable(server)
-                .ifPresent(data -> data.of(charter)
-                        .ifPresent(job -> data.put(new TowJobData.Job(charter, job.wreck(), job.done(), true))));
+        TowJobData.readable(server).ifPresent(data -> data.of(charter).ifPresent(job -> data.put(job.withTugUsed())));
     }
 
-    /** Takes the job for the presser's charter: lays its wreck in the chamber. */
+    /** True for the wreck of an open job, which no other hangar action may take. */
+    static boolean holds(MinecraftServer server, UUID pod) {
+        return TowJobData.readable(server).flatMap(data -> data.holding(pod)).isPresent();
+    }
+
+    /** Takes the job for the presser's charter: claims a shaft, which is cut over the next ticks if it is not. */
     static Optional<Component> take(TerminalAction.Context context) {
         MinecraftServer server = context.server();
         Charter charter = context.charter()
@@ -135,52 +180,167 @@ public final class TowJob {
         if (data.isEmpty()) {
             return refuse("unreadable");
         }
-        Optional<TowJobData.Job> job = data.get().of(charter.id());
-        if (job.map(TowJobData.Job::done).orElse(false)) {
+        TowJobData.Job job = data.get().of(charter.id()).orElseGet(() -> TowJobData.Job.none(charter.id()));
+        if (job.done()) {
             return refuse("job_done");
         }
-        if (job.flatMap(TowJobData.Job::wreck).isPresent()) {
+        if (job.spot().isPresent()) {
             return refuse("job_taken");
         }
-        Optional<TowJobSite> site = TowJobSite.of(server);
-        if (site.isEmpty()) {
+        Optional<TowJobSite.Ground> ground = TowJobSite.layerOne(server);
+        if (ground.isEmpty()) {
             return refuse("job_no_site");
+        }
+        if (!reachedLayerOne(charter, ground.get())) {
+            return refuse("job_not_yet");
         }
         if (!Serials.get(server).isReadable()) {
             return refuse("serials_unreadable");
         }
-        site.get().prepare();
-        Optional<Vec3> spot = site.get().freeSpot();
-        if (spot.isEmpty()) {
+        Optional<TowJobSite> site = freeSite(server, data.get());
+        if (site.isEmpty() && release(server, data.get())) {
+            site = freeSite(server, data.get());
+        }
+        if (site.isEmpty()) {
             return refuse("job_crowded");
         }
-        ServerLevel level = site.get().level();
-        PodEntity wreck = PodRegistry.POD.create(level, EntitySpawnReason.TRIGGERED);
-        if (wreck == null) {
-            return refuse("pod_failed");
-        }
-        wreck.setPos(spot.get());
-        wreck.setHull(0f);
-        PodComponents.register(wreck, charter.id());
-        // Recorded before it is added, so that its load already finds the job.
-        data.get()
-                .put(new TowJobData.Job(
-                        charter.id(),
-                        Optional.of(wreck.getUUID()),
-                        false,
-                        job.map(TowJobData.Job::tugUsed).orElse(false)));
-        if (!level.addFreshEntity(wreck)) {
-            data.get().put(new TowJobData.Job(charter.id(), Optional.empty(), false, false));
-            return refuse("pod_failed");
-        }
-        String serial = PodComponents.registration(wreck).orElseThrow().serial();
-        int depth = Depth.of(level, site.get().floor().getY());
-        tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.taken", serial, depth));
+        data.get().put(job.claiming(site.get().spot()));
+        tellCharter(
+                server,
+                charter,
+                Component.translatable(
+                        "deepcharter.hangar.job.taken",
+                        Depth.of(site.get().level(), site.get().floor().getY())));
         return Optional.empty();
+    }
+
+    /** A shaft nobody holds: one already cut with room for a wreck, else one whose ground is clear to cut. */
+    private static Optional<TowJobSite> freeSite(MinecraftServer server, TowJobData data) {
+        List<TowJobSite> free = TowJobSite.all(server).stream()
+                .filter(site -> data.claimant(site.spot()).isEmpty())
+                .toList();
+        return free.stream()
+                .filter(site -> data.isCut(site.spot()) && roomForWreck(site))
+                .findFirst()
+                .or(() -> free.stream()
+                        .filter(site -> !data.isCut(site.spot()) && site.clear())
+                        .findFirst());
+    }
+
+    private static boolean roomForWreck(TowJobSite site) {
+        AABB box = PodRegistry.typeOf(Chassis.MOLE).getDimensions().makeBoundingBox(site.wreckPos());
+        // entity-query: a shaft's foot is in the chunks round the player at the console, which tick
+        return site.level().noCollision(box)
+                && site.level().getEntitiesOfClass(PodEntity.class, box).isEmpty();
+    }
+
+    /**
+     * With every shaft taken: lets go of one held by a charter with nobody online, whose wreck is on no cable and has no
+     * player near. Its wreck goes and that charter is offered the job again. True when one was let go.
+     */
+    private static boolean release(MinecraftServer server, TowJobData data) {
+        for (TowJobData.Job job : data.all()) {
+            Optional<PodEntity> wreck = job.wreck().flatMap(id -> Hangar.podOf(server, id));
+            Optional<Charter> holder = Charters.readableFind(server, job.charter());
+            if (wreck.isEmpty()
+                    || holder.filter(charter -> charter.roster().stream()
+                                    .anyMatch(member -> server.getPlayerList().getPlayer(member) != null))
+                            .isPresent()
+                    || PodTowing.tower(wreck.get()).isPresent()
+                    || wreck.get()
+                            .level()
+                            .hasNearbyAlivePlayer(
+                                    wreck.get().getX(),
+                                    wreck.get().getY(),
+                                    wreck.get().getZ(),
+                                    HELD_BY_A_VISITOR)) {
+                continue;
+            }
+            data.put(job.reopened());
+            wreck.get().discard();
+            return true;
+        }
+        return false;
     }
 
     private static Optional<Component> refuse(String reason) {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason));
+    }
+
+    private static void tick(MinecraftServer server) {
+        long now = server.overworld().getGameTime();
+        LATER.removeIf(later -> {
+            if (now < later.at()) {
+                return false;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(later.player());
+            if (player != null) {
+                player.sendSystemMessage(later.line());
+            }
+            return true;
+        });
+        Optional<TowJobData> data = TowJobData.readable(server);
+        if (data.isEmpty()) {
+            return;
+        }
+        for (TowJobData.Job job : data.get().all()) {
+            if (job.spot().isPresent() && job.wreck().isEmpty()) {
+                dig(server, data.get(), job);
+            } else if (job.fuseOwed() && server.getTickCount() % LOOK_TICKS == 0) {
+                handOwedFuse(server, data.get(), job);
+            }
+        }
+    }
+
+    /** Cuts some rows of the job's shaft, and lays its wreck once it is cut. */
+    private static void dig(MinecraftServer server, TowJobData data, TowJobData.Job job) {
+        int spot = job.spot().orElseThrow();
+        Optional<TowJobSite> found = TowJobSite.of(server, spot);
+        if (found.isEmpty()) {
+            return;
+        }
+        TowJobSite site = found.get();
+        if (!data.isCut(spot)) {
+            Integer next = CUTTING.get(spot);
+            if (next == null) {
+                site.cutMouth();
+                next = site.mouth().getY();
+            }
+            int y = next;
+            for (int row = 0; row < ROWS_PER_TICK && y >= site.bottom(); row++, y--) {
+                site.cutRow(y);
+            }
+            if (y >= site.bottom()) {
+                CUTTING.put(spot, y);
+                return;
+            }
+            CUTTING.remove(spot);
+            site.sign();
+            data.markCut(spot);
+        }
+        lay(server, data, job, site);
+    }
+
+    private static void lay(MinecraftServer server, TowJobData data, TowJobData.Job job, TowJobSite site) {
+        Optional<Charter> charter = Charters.readableFind(server, job.charter());
+        if (charter.isEmpty() || !Serials.get(server).isReadable()) {
+            return;
+        }
+        PodEntity wreck = roomForWreck(site) ? PodRegistry.POD.create(site.level(), EntitySpawnReason.TRIGGERED) : null;
+        if (wreck == null) {
+            data.put(job.reopened());
+            tellCharter(server, charter.get(), Component.translatable("deepcharter.hangar.refusal.job_crowded"));
+            return;
+        }
+        wreck.setPos(site.wreckPos());
+        wreck.setHull(0f);
+        PodComponents.register(wreck, job.charter());
+        // Recorded before it is added, so that its load already finds the job.
+        data.put(job.laid(wreck.getUUID()));
+        if (!site.level().addFreshEntity(wreck)) {
+            data.put(job.reopened());
+            tellCharter(server, charter.get(), Component.translatable("deepcharter.hangar.refusal.pod_failed"));
+        }
     }
 
     /** The job's wreck, if {@code pod} is one: cheap for every other pod. */
@@ -213,8 +373,9 @@ public final class TowJob {
     }
 
     /**
-     * True when the wreck is in the hangar's bay: off its cable within reach of where a docking tug lets one go, or on
-     * the cable of a working pod that has landed in the bay. A tug's wreck waits for the tug to dock.
+     * True when the wreck is in the hangar's bay: on no cable within reach of where a docking tug lets one go, or on the
+     * cable of a working pod that has landed in it. A tug's wreck waits for the tug to dock. A cable whose tower is gone
+     * is no cable.
      */
     private static boolean isHome(MinecraftServer server, PodEntity wreck) {
         Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
@@ -223,12 +384,12 @@ public final class TowJob {
         }
         Vec3 bay = Vec3.atBottomCenterOf(anchor.get());
         Optional<PodEntity> tower = PodTowing.tower(wreck);
-        if (PodTowing.isTowed(wreck)) {
-            return tower.filter(pod -> !pod.chassis().isTug()
-                            && pod.onGround()
-                            && flatDistance(pod.position(), bay) <= HangarTuning.DEFAULT.bayRadius() + 1.5
-                            && Math.abs(pod.getY() - bay.y) <= HOME_HEIGHT)
-                    .isPresent();
+        if (tower.isPresent()) {
+            PodEntity pod = tower.get();
+            return !pod.chassis().isTug()
+                    && pod.onGround()
+                    && flatDistance(pod.position(), bay) <= HangarTuning.DEFAULT.bayRadius() + 1.5
+                    && Math.abs(pod.getY() - bay.y) <= HOME_HEIGHT;
         }
         return flatDistance(wreck.position(), bay) <= Hangar.farthestDockedWreck()
                 && Math.abs(wreck.getY() - bay.y) <= HOME_HEIGHT;
@@ -246,13 +407,12 @@ public final class TowJob {
         long bounty = HangarTuning.DEFAULT.jobBounty();
         Optional<CharterRefusal> refused = Charters.sell(server, charter.id(), bounty);
         if (refused.isPresent()) {
-            DeepCharter.LOGGER.error(
-                    "The tow job's bounty for charter {} was refused: {}", charter.id(), refused.get());
+            DeepCharter.LOGGER.error("The tow job's pay for charter {} was refused: {}", charter.id(), refused.get());
             return;
         }
         // Done before the wreck goes, so its going does not open the job again.
-        data.get().put(new TowJobData.Job(charter.id(), Optional.empty(), true, job.tugUsed()));
-        Optional<ServerPlayer> hauler = nearestMember(server, charter, wreck);
+        TowJobData.Job finished = job.finished(!Buildings.isAwake(server, Building.PAY_OFFICE));
+        data.get().put(finished);
         if (PodTowing.isTowed(wreck)) {
             PodTowing.detach(wreck);
         }
@@ -262,23 +422,48 @@ public final class TowJob {
                 wreck.spawnAtLocation((ServerLevel) wreck.level(), stowed);
             }
         }
+        Optional<ServerPlayer> hauler = nearestMember(server, charter, wreck);
         wreck.discard();
-        tellCharter(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)));
-        if (!Buildings.isAwake(server, Building.PAY_OFFICE)) {
-            hauler.ifPresent(player -> giveFuse(player, charter));
+        sayLater(server, charter, Component.translatable("deepcharter.hangar.job.paid", Money.format(bounty)), 1);
+        if (finished.fuseOwed() && hauler.isPresent()) {
+            handFuse(server, data.get(), finished, charter, hauler.get());
         }
     }
 
-    private static void giveFuse(ServerPlayer player, Charter charter) {
+    /** Hands a fuse still owed to a member who is in or by the hangar. */
+    private static void handOwedFuse(MinecraftServer server, TowJobData data, TowJobData.Job job) {
+        Optional<Charter> charter = Charters.readableFind(server, job.charter());
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (charter.isEmpty() || anchor.isEmpty()) {
+            return;
+        }
+        Vec3 bay = Vec3.atBottomCenterOf(anchor.get());
+        charter.get().roster().stream()
+                .map(server.getPlayerList()::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(player -> player.isAlive()
+                        && player.level() == server.overworld()
+                        && player.position().distanceTo(bay) <= HANDOVER_REACH)
+                .findFirst()
+                .ifPresent(player -> handFuse(server, data, job, charter.get(), player));
+    }
+
+    private static void handFuse(
+            MinecraftServer server, TowJobData data, TowJobData.Job job, Charter charter, ServerPlayer player) {
+        data.put(job.withFuseHanded());
+        if (Buildings.isAwake(server, Building.PAY_OFFICE)) {
+            return;
+        }
         ItemStack fuse = new ItemStack(Building.PAY_OFFICE.fuse());
         if (!player.getInventory().add(fuse)) {
             player.spawnAtLocation(player.level(), fuse);
         }
-        tellCharter(
-                player.level().getServer(),
+        sayLater(
+                server,
                 charter,
                 Component.translatable(
-                        "deepcharter.hangar.job.fuse", player.getGameProfile().name()));
+                        "deepcharter.hangar.job.fuse", player.getGameProfile().name()),
+                2);
     }
 
     private static Optional<ServerPlayer> nearestMember(MinecraftServer server, Charter charter, PodEntity wreck) {
@@ -291,15 +476,14 @@ public final class TowJob {
 
     /** The line for where the tow has got to, to each member near who has not had it: tug, hook, then climb. */
     private static void teach(ServerLevel level, Charter charter, TowJobData.Job job, PodEntity wreck) {
-        boolean towed = PodTowing.isTowed(wreck);
+        boolean towed = PodTowing.tower(wreck).isPresent();
         // entity-query: only picks which hint a member by the wreck reads. A miss says to bring a tug, which
         // costs nobody anything
-        boolean tugAtHand = PodTowing.tower(wreck).isPresent()
-                || !level.getEntitiesOfClass(
-                                PodEntity.class,
-                                wreck.getBoundingBox().inflate(HOOK_EARSHOT),
-                                pod -> pod.chassis().isTug())
-                        .isEmpty();
+        boolean tugAtHand = !level.getEntitiesOfClass(
+                        PodEntity.class,
+                        wreck.getBoundingBox().inflate(HOOK_EARSHOT),
+                        pod -> pod.chassis().isTug())
+                .isEmpty();
         double reach = towed ? HOOK_EARSHOT : NEAR;
         for (UUID member : charter.roster()) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(member);
@@ -316,9 +500,17 @@ public final class TowJob {
                             Component.translatable(
                                     job.tugUsed() ? "deepcharter.hangar.job.tug" : "deepcharter.hangar.job.tug_free",
                                     Component.keybind("key.jump"));
-                        case HOOK -> Component.translatable("deepcharter.hangar.job.hook");
+                        case HOOK ->
+                            Component.translatable(
+                                    "deepcharter.hangar.job.hook",
+                                    Component.keybind("key.inventory"),
+                                    Component.keybind("key.sneak"),
+                                    Component.keybind("key.use"));
                         case CLIMB ->
-                            Component.translatable("deepcharter.hangar.job.climb", Component.keybind("key.jump"));
+                            Component.translatable(
+                                    "deepcharter.hangar.job.climb",
+                                    Component.keybind("key.use"),
+                                    Component.keybind("key.jump"));
                     });
         }
     }
@@ -339,10 +531,7 @@ public final class TowJob {
     }
 
     private static void reopen(MinecraftServer server, UUID wreck) {
-        TowJobData.readable(server)
-                .ifPresent(data -> data.holding(wreck)
-                        .ifPresent(job -> data.put(
-                                new TowJobData.Job(job.charter(), Optional.empty(), job.done(), job.tugUsed()))));
+        TowJobData.readable(server).ifPresent(data -> data.holding(wreck).ifPresent(job -> data.put(job.reopened())));
     }
 
     /** A job's wreck has nothing to salvage: using it without the cable says what it is for. */
@@ -361,6 +550,13 @@ public final class TowJob {
             person.sendSystemMessage(Component.translatable("deepcharter.hangar.job.sealed"));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static void sayLater(MinecraftServer server, Charter charter, Component line, int gaps) {
+        long at = server.overworld().getGameTime() + (long) gaps * LINE_GAP_TICKS;
+        for (UUID member : charter.roster()) {
+            LATER.add(new Later(at, member, line));
+        }
     }
 
     private static void tellCharter(MinecraftServer server, Charter charter, Component line) {

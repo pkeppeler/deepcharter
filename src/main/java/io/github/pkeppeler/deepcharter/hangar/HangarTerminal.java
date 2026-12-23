@@ -386,6 +386,7 @@ public final class HangarTerminal {
                 .filter(pod -> Wrecks.isWreck(pod)
                         && !Hangar.isUnrepairedDerelict(data, pod)
                         && !data.isCondemned(pod.getUUID())
+                        && !TowJob.holds(context.server(), pod.getUUID())
                         && pod.position().distanceTo(console) <= tuning.wreckRadius())
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)))
                 .toList();

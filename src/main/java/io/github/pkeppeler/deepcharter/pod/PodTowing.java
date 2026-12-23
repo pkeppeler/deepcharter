@@ -944,6 +944,13 @@ public final class PodTowing {
         // One rule over every pod under the crosshair (#1961): a plain click hooks (with a pick) or picks (without);
         // only when no pod there can be hooked or picked does it take the cable off the nearest towed one.
         Optional<PodEntity> first = picked(person);
+        // A tug that already tows is boarded by a plain click, cable in hand: hook, then get in and fly (#2204). The
+        // cable comes off by a click on the towed pod.
+        if (first.isEmpty()
+                && target.chassis().isTug()
+                && !towedBy(target, TowTuning.DEFAULT).isEmpty()) {
+            return InteractionResult.PASS;
+        }
         Optional<Refusal> refused =
                 first.isEmpty() ? pickNext(person, under, charter) : hookSecond(person, first.get(), under, charter);
         if (refused.isEmpty()) {
