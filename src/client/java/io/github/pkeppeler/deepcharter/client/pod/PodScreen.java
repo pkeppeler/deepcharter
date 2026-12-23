@@ -31,9 +31,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The pod screen ({@link PodMenu}): the part slots in two rows with each fitted part's tier on it and its condition in
  * the frame's colour, the fuel slot and its gauge, the hold's mass, the hopper's spoil and the slag rack against their
- * sizes, the row of hopper and rack slots under the parts, and a page of the hold beside the inventory and its offhand slot, with buttons to turn the page when the hold
- * takes more than one. An empty part slot names the stock part or the empty track when the cursor is on it, and a hold
- * stack's tooltip names the key that dumps it.
+ * sizes, the hopper's and rack's slots right of the parts, and a page of the hold beside the inventory and its offhand
+ * slot, with buttons to turn the page when the hold takes more than one. An empty part slot names the stock part or the
+ * empty track when the cursor is on it, and a hold stack's tooltip names the key that dumps it.
  */
 public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SLOT = PodMenu.SLOT_SIZE;

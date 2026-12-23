@@ -50,7 +50,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
-/** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil hopper and brick rack are one versioned attachment. */
+/**
+ * Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore. A pod's spoil hopper and
+ * brick rack are one versioned attachment.
+ */
 public final class PodLining {
     /**
      * 3 (#2274) made the hopper's spoil and the rack's slag brick item stacks. An older state is not read: it is kept

@@ -47,8 +47,9 @@ import net.minecraft.world.item.Items;
 
 /**
  * The pod screen (ADR 0102): one slot for each part track, the fuel slot, the spoil hopper's and the slag rack's
- * slots, and a page of the hold, over the player's inventory and the offhand beside it. It opens for who may use the pod ({@link PodComponents#mayUse}): by sneak and
- * use from outside, or by the inventory key from a seat ({@link PodEntity#openCustomInventoryScreen}).
+ * slots, and a page of the hold, over the player's inventory and the offhand beside it. It opens for who may use the
+ * pod ({@link PodComponents#mayUse}): by sneak and use from outside, or by the inventory key from a seat
+ * ({@link PodEntity#openCustomInventoryScreen}).
  *
  * <ul>
  *   <li><b>Parts.</b> Each track's slot shows the part fitted on it, or a faded stock or empty ghost. A
@@ -834,9 +835,9 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Q on a hold, hopper, rack or strongbox stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole stack, as
-     * vanilla drops them, but never into the world at the player. The client takes it from the slot at once; the
-     * server drops it, checking {@link #stillValid} again though the click packet already has.
+     * Q on a hold, hopper, rack or strongbox stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole
+     * stack, as vanilla drops them, but never into the world at the player. The client takes it from the slot at once;
+     * the server drops it, checking {@link #stillValid} again though the click packet already has.
      */
     @Override
     public void clicked(int index, int button, ContainerInput input, Player player) {
