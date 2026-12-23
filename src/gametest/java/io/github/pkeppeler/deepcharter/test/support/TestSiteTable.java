@@ -426,7 +426,7 @@ final class TestSiteTable {
         claim("OvergrowthVeneerTest", 1, 4990, 5740, 6890, 6910);
         // Each stage is an outpost hall at the floor of layer 1.
         claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
-        row("PadTest", 1, 11990, 12010, 100, 21, 7590, 7610);
+        row("PadTest", 1, 11990, 12010, 100, 22, 7590, 7610);
 
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);

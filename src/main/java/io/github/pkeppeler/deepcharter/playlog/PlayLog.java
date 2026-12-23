@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.MarketEvents;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.pad.PadEvents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.repair.RepairEvents;
@@ -122,6 +123,8 @@ public final class PlayLog {
                 (server, charter, delta) -> guard("account", () -> Purchases.accountChanged(delta, charter.account())));
         UpgradeEvents.BOUGHT.register(
                 (server, player, pod, track, tier) -> guard("part", () -> Purchases.part(track, tier)));
+        PadEvents.BILLED.register((server, presser, charter, fare) ->
+                guard("fare", () -> Purchases.padFare(server, presser, charter, fare)));
         TerminalEvents.ACTED.register(
                 (server, type, player, action) -> guard("action", () -> Purchases.acted(server, type, player, action)));
     }

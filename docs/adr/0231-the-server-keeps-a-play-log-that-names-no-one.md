@@ -15,7 +15,8 @@ status: accepted
 - **Each ore is counted once:** `ores` is what the hold gained since the dive left.
 - **Money is counted once:** only `sale` and `order` give `dollars`. A sale gives all that sold, and `carried` says how much of it earlier dives had left aboard. A haul taken out again is `kept`; one withdrawn or dumped is `withdrawn` or `dumped`; all give no dollars. A sale is the sale of that pod, not any sale.
 - **A loss writes two lines:** `loss` at once, on the clock of whoever had the controls, and `back` when that player is next down, with what became of the pod (`restored`, `given_up`, `towed_home`, `left`), whether it was at home already, and the minutes between. A pilot who never dives again still leaves the loss. A loss whose player's clock is not known (nobody flying, owner away) writes neither.
-- **A purchase nobody claimed** (a pad's fare, taken after its countdown) has no `player` and no `minutes`.
+- **A pad's fare** is taken after its countdown, outside any action, so the pad says when it has billed one (`PadEvents.BILLED`): `what` is `pad_fare`, `price` the whole fare however it was paid, `player` whoever pressed. Any other charge no action claims has no `player` and no `minutes`.
+- **A tow is kept:** a wreck towed home and then scrapped stays `towed_home`. A write-off is `given_up` with its cost, towed or not.
 - **What a line needs from before it is saved with the world** (`PlayLogData`: the player numbers, dives still out, losses), so a restart or a logoff loses no dive.
 - **At 8 MiB the file is moved to `.1`,** over the one before, so a world holds at most 16 MiB. Lines are appended where they happen: they are a few hundred bytes and a few a minute. A failed write is logged once and the line dropped.
 
@@ -30,4 +31,4 @@ status: accepted
 - A change to a line's meaning bumps `v`, and the tool learns both.
 - The play time of a player who is away when a tug brings their dive home is the last one seen.
 - A work order's pay is in the log only when its delivery empties a dive's hold.
-- The market and the repair station each gained an event (`MarketEvents`, `RepairEvents.TELEPORTED`), so that the log is told what emptied a hold and does not guess.
+- The market and the repair station each gained an event (`MarketEvents`, `RepairEvents.TELEPORTED`), so that the log is told what emptied a hold and does not guess, and the pad one for its fare.

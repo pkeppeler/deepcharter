@@ -38,6 +38,9 @@ import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.playlog.PlayLog;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -55,6 +58,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogRecords;
+import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -297,6 +301,25 @@ public class MoleDebtTest {
                     mole.setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
                     mole.setFuel(0f);
                     mole.damageHull(mole.maxHull());
+                    // Brought home, here to an outpost's hall, before it is written off: the write-off is what happened
+                    // to it (#2317).
+                    BlockPos hall = helper.absolutePos(new BlockPos(5, 1, 9));
+                    mole.setPos(Vec3.atBottomCenterOf(hall.above()));
+                    Outpost outpost = new Outpost(
+                            charterOf(helper, pilot).id(), 1, helper.getLevel().dimension(), hall);
+                    WorldData.with(
+                            server(helper),
+                            OutpostData.TYPE,
+                            SuitScenes.dataWith(outpost),
+                            () -> PlayLog.poll(server(helper)));
+                    List<CompoundTag> towed = PlayLogRecords.of(server(helper), "losses", pilot.player());
+                    expect(
+                            helper,
+                            towed.stream()
+                                    .anyMatch(loss ->
+                                            loss.getStringOr("outcome", "").equals("towed_home")),
+                            "the play log should see the tow, got %s",
+                            towed);
 
                     fileWriteOff(helper, pilot, console);
 

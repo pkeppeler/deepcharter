@@ -534,10 +534,20 @@ public class PlayLogTest {
             if (linesAfter(stage, from).size() != 1) {
                 throw failure(helper, "a tug makes no dive: %s", linesAfter(stage, from));
             }
+            // Towed home and then scrapped: the tow is what happened to it.
+            miner.player().stopRiding();
+            HullLosses.take(four, HullCause.CHARGE, 10_000f);
+            four.setPos(stage.home());
+            PlayLog.poll(server);
+            four.discard();
+            PodEntity five = boarded(stage, miner);
+            from = size(stage);
+            PlayLog.poll(server);
+            has(stage, one(stage, from, "back"), "{\"outcome\":\"towed_home\",\"at_home\":false,\"dollars\":0}");
+            five.discard();
             one.discard();
             two.discard();
             three.discard();
-            four.discard();
             miner.leave();
             tugger.leave();
         });

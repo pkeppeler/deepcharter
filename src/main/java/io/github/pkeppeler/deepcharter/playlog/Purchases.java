@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.playlog;
 
 import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -14,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The purchases: money an action takes from an account, held from the account's change until the action says what it
- * was. A charge that no terminal action claims, such as a pad's fare after its countdown, is written with no player and
- * no time.
+ * was. A pad's fare comes by its own event, after its countdown. Any other charge that no terminal action claims is
+ * written with no player and no time.
  */
 final class Purchases {
     /** Actions whose money is no purchase: a sale, and the hangar's prices of a loss, which the way back carries. */
@@ -84,6 +87,24 @@ final class Purchases {
             return HangarTuning.DEFAULT.tugPrice();
         }
         return charged;
+    }
+
+    /**
+     * A pad has billed a trip, after its count and so outside any terminal action. The account shows only what it could
+     * pay, so the line takes the fare itself, and nothing is left {@link #pending} for another to claim.
+     */
+    static void padFare(MinecraftServer server, ServerPlayer presser, CharterId charter, long fare) {
+        pending = null;
+        if (fare <= 0 || !presser.gameMode.isSurvival()) {
+            return;
+        }
+        long account =
+                Charters.readableFind(server, charter).map(Charter::account).orElse(0L);
+        PlayLog.state(server).ifPresent(state -> {
+            JsonObject line = PlayLog.line(
+                    "purchase", PlayLog.number(server, state, presser.getUUID()), PlayLog.playTime(presser));
+            write(line, null, "pad_fare", fare, account);
+        });
     }
 
     /** Writes, at the end of a tick, money taken that no terminal action claimed. */

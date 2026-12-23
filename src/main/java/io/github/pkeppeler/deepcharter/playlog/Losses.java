@@ -133,12 +133,12 @@ final class Losses {
         });
     }
 
-    /** A pod was taken out of the world: a lost one that nothing has recovered is given up. */
+    /** A pod was taken out of the world: a lost one that nothing has recovered, and nobody towed home, is given up. */
     static void scrapped(MinecraftServer server, UUID pod) {
         PlayLog.state(server).ifPresent(state -> {
             PlayLogData.Loss loss = state.losses.get(pod);
             // A tug's loss takes it out of the world at once, which gives nothing up.
-            if (loss != null && unpaid(loss) && !loss.chassis().equals(Chassis.TUG.id())) {
+            if (loss != null && loss.outcome().isEmpty() && !loss.chassis().equals(Chassis.TUG.id())) {
                 recovered(server, pod, PlayLogData.Outcome.GIVEN_UP, 0);
             }
         });
