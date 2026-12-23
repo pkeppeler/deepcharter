@@ -1,0 +1,852 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.foundTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.hangarAnchor;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.inTheHangar;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.madeSince;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.stand;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+
+import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveLines;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Server GameTests for the objective line (#2202, ADR 0208): a new player's path from sign-on to the first upgrade, a
+ * case for each {@link ObjectiveState}, the hiding of the line, and the gate on what a player must read before the
+ * first dig.
+ */
+public class ObjectiveLineTest {
+    /** The most words a player must read before the first dig. */
+    private static final int MOST_WORDS_BEFORE_THE_DIG = 150;
+
+    private static final int TICKS = FarChunks.AWAIT_BUDGET_TICKS + 80;
+
+    /**
+     * What a player must read before the first dig, besides the lines of the steps up to it: the transmissions that
+     * hold the screen, the chat that comes with the Mole and by the terminals, the state lines that can stand in that
+     * stretch and the hints on what they use. Screens the player opens to do a step (the contract terminal's) are not
+     * counted, and nor are popups or book pages.
+     */
+    private static final List<String> ALSO_BEFORE_THE_DIG = List.of(
+            "deepcharter.transmission.t01.body",
+            "deepcharter.transmission.t02.body",
+            "deepcharter.transmission.t06.body",
+            "deepcharter.hangar.issued",
+            "deepcharter.hangar.spare_fuel",
+            "message.deepcharter.surface.salvage_lot",
+            "message.deepcharter.terminal.in_reach.how",
+            "deepcharter.objective.fuse.take",
+            "deepcharter.objective.mole.get",
+            "deepcharter.objective.dig_ground",
+            "hint.deepcharter.right_click_use",
+            "hint.deepcharter.right_click_salvage",
+            "hint.deepcharter.take_fuse",
+            "hint.deepcharter.put_fuse");
+
+    /** One player with their issued Mole, and their charter, in a fresh world's records. */
+    private record Scene(
+            GameTestHelper helper, MinecraftServer server, MockPlayer pilot, PodEntity mole, Charter charter) {
+        ServerPlayer player() {
+            return pilot.player();
+        }
+
+        void done(String... steps) {
+            for (String path : steps) {
+                HandbookProgressData.get(server).complete(charter.id(), step(path));
+            }
+        }
+
+        /** Every step of every chapter. */
+        void doneAll() {
+            HandbookChapters.all(server).stream()
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
+        }
+
+        void expect(ObjectiveState state, @Nullable String key, String when) {
+            ObjectiveLineTest.expect(helper, server, player(), state, key, when);
+        }
+
+        /** Seats the player in the Mole. */
+        void seat() {
+            player().startRiding(mole);
+        }
+
+        /** Puts the player and their pod this far under the town's ground. */
+        void sink(int depth) {
+            int y = Colony.placed(server).orElseThrow().groundY() - depth;
+            mole.setPos(mole.getX(), y, mole.getZ());
+            player().setPos(mole.getX(), y, mole.getZ());
+        }
+
+        BlockPos anchor(ColonyAnchor anchor) {
+            return Colony.anchor(server, anchor).orElseThrow();
+        }
+    }
+
+    /** Runs {@code body} on a player with an issued Mole, standing at the hangar, the fuse in and the Mole boarded. */
+    private static void scene(GameTestHelper helper, Consumer<Scene> body) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    foundTheHangar(helper);
+                    MinecraftServer server = helper.getLevel().getServer();
+                    MockPlayer pilot = member(helper, "Line Pilot");
+                    stand(helper, pilot, hangarAnchor(helper));
+                    if (!MoleIssue.issue(server, pilot.player())) {
+                        throw helper.assertionException("a Mole should be issued");
+                    }
+                    Charter charter = Charters.charterOfOrThrow(
+                                    server, pilot.player().getUUID())
+                            .orElseThrow();
+                    Scene scene = new Scene(
+                            helper, server, pilot, madeSince(helper, before).getLast(), charter);
+                    sampleDone(server, charter);
+                    scene.done("back_online/power_town", "meet_the_mole/board_mole");
+                    body.accept(scene);
+                    pilot.player().stopRiding();
+                    helper.succeed();
+                }));
+    }
+
+    private static Identifier step(String path) {
+        return HandbookFirstStepsTest.step(path);
+    }
+
+    /** The lang key of the line of {@code step}. */
+    private static String lineKey(Identifier step) {
+        return "deepcharter.objective."
+                + step.getPath().replaceFirst("^handbook/", "").replace('/', '.');
+    }
+
+    /** Marks the test pack's sample chapter done: it stands before chapter 1 and is no step of the game's. */
+    private static void sampleDone(MinecraftServer server, Charter charter) {
+        HandbookProgressData progress = HandbookProgressData.get(server);
+        HandbookChapters.all(server).stream()
+                .filter(chapter -> chapter.key().identifier().getPath().equals("sample"))
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> progress.complete(charter.id(), entry.id()));
+    }
+
+    /** The state and line of {@code player}: the key under {@code deepcharter.objective.}, or null for no line. */
+    private static Optional<ObjectiveLine> expect(
+            GameTestHelper helper,
+            MinecraftServer server,
+            ServerPlayer player,
+            ObjectiveState state,
+            @Nullable String key,
+            String when) {
+        ObjectiveLine.Verdict verdict = ObjectiveLine.decide(server, player)
+                .orElseThrow(() -> helper.assertionException("%s: there should be a verdict", when));
+        String got = verdict.line()
+                .map(line -> line.text().getContents() instanceof TranslatableContents words
+                        ? words.getKey().replaceFirst("^deepcharter\\.objective\\.", "")
+                        : line.text().getString())
+                .orElse(null);
+        if (verdict.state() != state || !java.util.Objects.equals(got, key)) {
+            throw helper.assertionException(
+                    "%s: expected %s with %s, got %s with %s",
+                    when, state, String.valueOf(key), verdict.state(), String.valueOf(got));
+        }
+        verdict.line().ifPresent(line -> filled(helper, line, when));
+        return verdict.line();
+    }
+
+    /** Every {@code %s} of a line's words has something to fill it. */
+    private static void filled(GameTestHelper helper, ObjectiveLine line, String when) {
+        if (line.text().getContents() instanceof TranslatableContents words) {
+            int slots = HandbookChaptersOneToFiveTest.lang()
+                            .get(words.getKey())
+                            .getAsString()
+                            .split("%s", -1)
+                            .length
+                    - 1;
+            if (slots != words.getArgs().length) {
+                throw helper.assertionException(
+                        "%s: %s has %s %%s and %s fillers", when, words.getKey(), slots, words.getArgs().length);
+            }
+        }
+    }
+
+    private static void expectTarget(
+            GameTestHelper helper, Optional<ObjectiveLine> line, @Nullable BlockPos target, String when) {
+        Optional<BlockPos> got = line.orElseThrow().target();
+        if (!got.equals(Optional.ofNullable(target))) {
+            throw helper.assertionException("%s: should point at %s, points at %s", when, String.valueOf(target), got);
+        }
+    }
+
+    @GameTest
+    public void aSpectatorAndAPlayerOnNoCharterAreTheFirstTwoStates(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer player = MockPlayers.join(helper, "Newcomer");
+        try {
+            Optional<ObjectiveLine> sign = expect(
+                    helper,
+                    server,
+                    player.player(),
+                    ObjectiveState.NO_CHARTER,
+                    "welcome.join_charter",
+                    "on no charter");
+            expectTarget(
+                    helper,
+                    sign,
+                    Colony.anchor(server, ColonyAnchor.CONTRACT_TERMINAL).orElseThrow(),
+                    "signing on");
+            player.player().setGameMode(GameType.SPECTATOR);
+            expect(helper, server, player.player(), ObjectiveState.SPECTATOR, null, "a spectator");
+        } finally {
+            player.leave();
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aNewPlayersLineFollowsTheStateOfTheWorldFromSignOnToTheMole(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        founded(helper, new TownPower(), (founder, charter) -> {
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "fuse.take", "dark town");
+            founder.getInventory().add(new ItemStack(TownFuse.ITEM));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "back_online.power_town", "a fuse in hand");
+            founder.getInventory().clearContent();
+            HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "mole.get", "on foot with no Mole yet");
+        });
+    }
+
+    /** In a town already lit, a founder is never asked for a fuse. */
+    @GameTest
+    public void aFounderInALitTownIsSentToTheirMole(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        founded(helper, TownPowers.on(), (founder, charter) -> {
+            HandbookProgressData.get(server).complete(charter.id(), step("back_online/power_town"));
+            expect(helper, server, founder, ObjectiveState.OPEN_STEP, "mole.get", "lit town");
+        });
+    }
+
+    /**
+     * Runs {@code body} on the founder of a charter in a town with {@code power} and no transmissions yet. All of it
+     * runs inside this one tick, so no other test sees the swapped state.
+     */
+    private static void founded(GameTestHelper helper, TownPower power, BiConsumer<ServerPlayer, Charter> body) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer founder = MockPlayers.join(helper, "Founder");
+        WorldData.swap(server)
+                .with(TownPower.TYPE, power)
+                .with(TransmissionData.TYPE, new TransmissionData())
+                .run(() -> {
+                    try {
+                        HandbookChaptersOneToFiveTest.foundCharter(helper, server, founder);
+                        Charter charter = Charters.charterOfOrThrow(
+                                        server, founder.player().getUUID())
+                                .orElseThrow();
+                        sampleDone(server, charter);
+                        body.accept(founder.player(), charter);
+                    } finally {
+                        founder.leave();
+                    }
+                });
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void aPassengerHasNoLine(GameTestHelper helper) {
+        scene(helper, scene -> {
+            MockPlayer mate = MockPlayers.join(helper, "Mate");
+            Charters.signOn(
+                    scene.server(), mate.player().getUUID(), scene.charter().id());
+            PodEntity prospector = helper.spawn(PodRegistry.PROSPECTOR, 2, 1, 2);
+            scene.player().startRiding(prospector);
+            mate.player().startRiding(prospector);
+            expect(helper, scene.server(), mate.player(), ObjectiveState.PASSENGER, null, "a passenger");
+            mate.player().stopRiding();
+            scene.player().stopRiding();
+            prospector.discard();
+            mate.leave();
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void drivingDryBelowLowAndFullHaveTheirOwnLines(GameTestHelper helper) {
+        scene(helper, scene -> {
+            scene.seat();
+            scene.mole().setStranded(true);
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "dry");
+            scene.mole().setStranded(false);
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.sink(40);
+            scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+            scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "below, the tone sounding");
+            scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            scene.mole().setCargoUsed(PodStats.of(scene.mole()).cargoSlots());
+            scene.expect(ObjectiveState.DRIVING_HOLD_FULL, "hold_full", "below, a full hold");
+            scene.mole().setCargoUsed(0);
+        });
+    }
+
+    /** The screen opening drops the controls, so with fuel to put in the line says to land first (#2254). */
+    @GameTest(maxTicks = TICKS)
+    public void lowFuelBelowWithFuelInThePackSaysToLandAndUseIt(GameTestHelper helper) {
+        scene(helper, scene -> {
+            scene.seat();
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.sink(40);
+            scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent());
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.expect(ObjectiveState.DRIVING_LOW_CARRYING, "low_fuel_carried", "the tone, with coal in the pack");
+            scene.player().getInventory().clearContent();
+            scene.expect(ObjectiveState.DRIVING_LOW, "low_fuel", "the tone, with an empty pack");
+            scene.player().getInventory().add(new ItemStack(Items.COAL));
+            scene.mole().setFuel(PodTuning.DEFAULT.fuel().lowFuelPercent() + 1);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.fly_mole", "over the low mark");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void controlsArePromptedToEachPlayerWhoHasNotUsedThem(GameTestHelper helper) {
+        scene(helper, scene -> {
+            scene.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down");
+            scene.seat();
+            scene.expect(ObjectiveState.DRIVING_NEVER_FLOWN, "fuel_is_life.fly_mole", "never flown");
+            scene.mole().setFlying(true);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            scene.mole().setFlying(false);
+            scene.expect(ObjectiveState.DRIVING_NEVER_DRILLED, "dig_ground", "flown, never drilled");
+            ObjectiveMemory.change(scene.player(), ObjectiveMemory::withDrilled);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.return_to_colony", "used both");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void halfATankInTownSendsThePlayerToThePumpOrToSell(GameTestHelper helper) {
+        scene(helper, scene -> {
+            stand(helper, scene.pilot(), scene.mole().blockPosition());
+            scene.mole().setFuel(10f);
+            scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.LOW_IN_TOWN, "every_sale_counts.sell_ore", "no money, ore aboard");
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "money for the pump");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void aDamagedMoleInTownIsSoldThenRepairedBeforeAnythingIsBought(GameTestHelper helper) {
+        scene(helper, scene -> {
+            stand(helper, scene.pilot(), scene.mole().blockPosition());
+            scene.mole().setHull(scene.mole().maxHull() * 0.6f);
+            scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "no money and no ore");
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "damaged, ore aboard");
+            scene.mole().cargo().takeAll(scene.mole());
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "damaged, and can pay");
+            scene.mole().setFuel(10f);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "staying_safe.repair_hull", "repair before the pump");
+            // The station serves a parked pod, and a dry one cannot drive there.
+            scene.mole().setStranded(true);
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "damaged and dry");
+            scene.mole().setStranded(false);
+            scene.expect(ObjectiveState.REPAIR_IN_TOWN, "every_sale_counts.sell_ore", "fuelled again");
+            scene.mole().cargo().takeAll(scene.mole());
+            scene.mole().setHull(scene.mole().maxHull());
+            scene.expect(ObjectiveState.LOW_IN_TOWN, "fuel_is_life.refuel_mole", "whole again");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void aWreckADryMoleAndNoMoleComeBeforeTheStep(GameTestHelper helper) {
+        scene(helper, scene -> {
+            scene.mole().setStranded(true);
+            scene.expect(ObjectiveState.FOOT_DRY, "dry.away", "a dry Mole, on foot");
+            scene.mole().setStranded(false);
+            scene.mole().damageHull(scene.mole().maxHull());
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.restore", "a wreck in the bay");
+            scene.mole().setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+            ObjectiveMemory.change(
+                    scene.player(),
+                    memory -> memory.withMoleAt(
+                            GlobalPos.of(Level.OVERWORLD, hangarAnchor(helper).offset(300, 0, 0))));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tow", "a wreck far off");
+            // It comes before the step even when nothing else is open.
+            scene.doneAll();
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.tow", "a wreck with every step done");
+            PodEntity tug = helper.spawn(PodRegistry.TUG, 2, 1, 2);
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.TUG, "wreck.fly", "in a tug far from the wreck");
+            scene.player().stopRiding();
+            tug.discard();
+            HandbookTriggers.pollMet(scene.server(), scene.player());
+            if (!HandbookProgress.completedFor(scene.server(), scene.player().getUUID())
+                    .contains(step("met/recovery"))) {
+                throw helper.assertionException("a wreck should bind the recovery pages");
+            }
+            scene.mole().setPos(Vec3.atBottomCenterOf(hangarAnchor(helper).above()));
+            scene.mole().discard();
+            scene.expect(ObjectiveState.FOOT_NO_MOLE, "mole.get", "no Mole left");
+        });
+    }
+
+    /** A tug's seat cannot work the cable, so the steps differ by seat and by what is at hand. */
+    @GameTest(maxTicks = TICKS)
+    public void aWreckIsTowedWithATugOneStepAtATime(GameTestHelper helper) {
+        scene(helper, scene -> {
+            PodEntity tug = buyTug(helper, scene);
+            // High over the console: out of the hangar's reach, in chunks that are loaded.
+            BlockPos wreck = hangarAnchor(helper).above(200);
+            scene.mole().damageHull(scene.mole().maxHull());
+            scene.mole().setPos(Vec3.atBottomCenterOf(wreck));
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.take_cable", "in the seat by the wreck");
+            tug.setPos(Vec3.atBottomCenterOf(wreck.below(100)));
+            scene.player().setPos(tug.position());
+            expectTarget(
+                    helper,
+                    expect(helper, scene.server(), scene.player(), ObjectiveState.TUG, "wreck.fly", "far off"),
+                    wreck,
+                    "the way to the wreck");
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_WRECK,
+                            "wreck.board",
+                            "the tug left behind"),
+                    tug.blockPosition(),
+                    "the way to the tug");
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.take_from_hold", "both at hand, no cable taken");
+            scene.player().getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "both at hand, cable in the pack");
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.get_out", "in the seat by the wreck with the cable");
+            tug.setStranded(true);
+            scene.expect(ObjectiveState.DRIVING_DRY, "out_of_fuel", "a dry tug with a wreck to fetch");
+            tug.setStranded(false);
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            // Out of the tug's far side: by the tug, though out of reach of the wreck.
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(9)));
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.east(12)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.hook_tug", "on the far side of the tug");
+            // Near, and past what a cable takes: the reach the hook itself is refused by.
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(11)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "the tug parked out of reach");
+            scene.player().startRiding(tug);
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG, "wreck.fly", "in the seat out of reach");
+            scene.player().stopRiding();
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            tug.setPos(Vec3.atBottomCenterOf(wreck.east(3)));
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.below(100)));
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "walked away from the wreck");
+            scene.player().setPos(Vec3.atBottomCenterOf(wreck.south(2)));
+            PodTowing.attach(tug, scene.mole());
+            scene.expect(ObjectiveState.FOOT_WRECK, "wreck.board", "hooked, and still on foot");
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.TUG, "wreck.towing", "hooked, in the seat");
+            scene.player().stopRiding();
+            PodTowing.detach(scene.mole());
+            tug.discard();
+        });
+    }
+
+    /** A step done at a terminal is not named to a player far under it, nor one they cannot pay for. */
+    @GameTest(maxTicks = TICKS)
+    public void stepsDoneInTownWaitUntilThePlayerIsUp(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done(
+                    "fuel_is_life/fly_mole",
+                    "fuel_is_life/drill_down",
+                    "fuel_is_life/return_to_colony",
+                    "every_sale_counts/sell_ore",
+                    "every_sale_counts/buy_component",
+                    "seeing_below/install_scanner",
+                    "seeing_below/find_ore");
+            scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel() * 0.4f);
+            scene.mole().setHull(scene.mole().maxHull() * 0.6f);
+            scene.seat();
+            scene.sink(40);
+            scene.expect(ObjectiveState.NOTHING, null, "half a tank below: the pump waits");
+            scene.done("fuel_is_life/refuel_mole");
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "damaged and below");
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "below with money");
+            scene.done("staying_safe/repair_hull");
+            scene.mole().setHull(scene.mole().maxHull());
+            scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            scene.sink(0);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper");
+            Charters.spend(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
+            int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
+            PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
+            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick");
+            HandbookChapters.all(scene.server()).stream()
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .map(HandbookChapter.Entry::id)
+                    .filter(id -> !id.equals(step("company_property/restore_prospector"))
+                            && !id.equals(step("company_property/reach_workings_floor")))
+                    .forEach(id -> HandbookProgressData.get(scene.server())
+                            .complete(scene.charter().id(), id));
+            scene.sink(40);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.reach_workings_floor", "the restore waits");
+            scene.sink(0);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.restore_prospector", "up again");
+        });
+    }
+
+    /** A tug has no drill, so its pilot is never told to drill: with the Mole below it is the Mole that is named. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugsPilotIsNeverToldToDrill(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done("fuel_is_life/fly_mole");
+            PodEntity tug = buyTug(helper, scene);
+            ObjectiveLines.observe(scene.server(), scene.player());
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.return_to_colony", "the drill step is passed over");
+            int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+            scene.mole().setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+            ObjectiveMemory.change(
+                    scene.player(),
+                    memory -> memory.withMoleAt(
+                            GlobalPos.of(Level.OVERWORLD, hangarAnchor(helper).atY(groundY - 30))));
+            scene.expect(ObjectiveState.TUG_TO_MOLE, "mole.down_tug", "the Mole left below");
+            int deep = groundY - 30;
+            scene.mole().setPos(tug.getX() + 3, deep, tug.getZ());
+            tug.setPos(tug.getX(), deep, tug.getZ());
+            scene.player().setPos(tug.position());
+            scene.expect(ObjectiveState.TUG_TO_MOLE, "wreck.get_out", "beside the Mole below");
+            scene.player().stopRiding();
+            tug.discard();
+        });
+    }
+
+    /** The breach is drilled, so a tug's pilot is sent past it to the next step. */
+    @GameTest(maxTicks = TICKS)
+    public void aTugsPilotIsNotToldToBreach(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            HandbookChapters.all(scene.server()).stream()
+                    .filter(chapter -> chapter.value().order() < 6)
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .forEach(entry -> HandbookProgressData.get(scene.server())
+                            .complete(scene.charter().id(), entry.id()));
+            PodEntity tug = buyTug(helper, scene);
+            scene.player().startRiding(tug);
+            scene.expect(ObjectiveState.OPEN_STEP, "company_property.find_prospector", "past the breach");
+            scene.player().stopRiding();
+            tug.discard();
+        });
+    }
+
+    private static PodEntity buyTug(GameTestHelper helper, Scene scene) {
+        stand(helper, scene.pilot(), hangarAnchor(helper));
+        expectDone(helper, act(scene.player(), console(helper, scene.pilot()), HangarTerminal.BUY_TUG), "a tug");
+        UUID tug = HangarData.readable(scene.server())
+                .orElseThrow()
+                .tugOf(scene.player().getUUID())
+                .orElseThrow()
+                .pod();
+        return Hangar.podOf(scene.server(), tug).orElseThrow();
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void aMoleThatIsNotHereIsNamedWithAnArrowOrADepth(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveLines.observe(scene.server(), scene.player());
+            scene.expect(ObjectiveState.OPEN_STEP, "meet_the_mole.board_mole", "the Mole in its bay");
+            BlockPos far = hangarAnchor(helper).offset(300, 0, 0);
+            ObjectiveMemory.change(scene.player(), memory -> memory.withMoleAt(GlobalPos.of(Level.OVERWORLD, far)));
+            // Out of the loaded world: what was last seen is all there is.
+            scene.mole().setPos(helper.absoluteVec(new Vec3(5.5, 2, 200.5)));
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_MOLE_AWAY,
+                            "mole.field",
+                            "far away on the surface"),
+                    far,
+                    "the way to a Mole on the surface");
+            int groundY = Colony.placed(scene.server()).orElseThrow().groundY();
+            BlockPos deep = hangarAnchor(helper).atY(groundY - 30);
+            ObjectiveMemory.change(scene.player(), memory -> memory.withMoleAt(GlobalPos.of(Level.OVERWORLD, deep)));
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.FOOT_MOLE_AWAY,
+                            "mole.down",
+                            "far below"),
+                    null,
+                    "no arrow through rock");
+            PodEntity tug = buyTug(helper, scene);
+            scene.expect(ObjectiveState.FOOT_MOLE_AWAY, "mole.down_tug", "far below, with a tug out");
+            tug.discard();
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void belowThePlayerIsSentUpOnlyWhenItPays(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done("fuel_is_life/fly_mole", "fuel_is_life/drill_down", "fuel_is_life/return_to_colony");
+            scene.seat();
+            scene.sink(40);
+            scene.expect(ObjectiveState.OPEN_STEP, "fuel_is_life.drill_down", "below with nothing to sell");
+            scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            scene.expect(ObjectiveState.OPEN_STEP, "way_up", "the first sale ever");
+            scene.done("every_sale_counts/sell_ore");
+            scene.expect(ObjectiveState.OPEN_STEP, "earn", "not enough for the scanner");
+            for (int more = 0; more < 3; more++) {
+                scene.mole().cargo().tryAdd(scene.mole(), OreRegistry.stack(OreType.IRONIUM));
+            }
+            scene.expect(ObjectiveState.OPEN_STEP, "way_up", "the hold pays for the scanner");
+        });
+    }
+
+    @GameTest(maxTicks = TICKS)
+    public void onTheSurfaceTheLineWalksThroughSellingAndTheDigGround(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.done("fuel_is_life/fly_mole");
+            scene.seat();
+            scene.expect(ObjectiveState.OPEN_STEP, "dig_ground", "away from the dig ground");
+            scene.done("fuel_is_life/drill_down", "fuel_is_life/return_to_colony");
+            scene.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            expectTarget(
+                    helper,
+                    expect(
+                            helper,
+                            scene.server(),
+                            scene.player(),
+                            ObjectiveState.OPEN_STEP,
+                            "every_sale_counts.sell_ore",
+                            "ore in the pack"),
+                    scene.anchor(ColonyAnchor.ORE_PROCESSOR),
+                    "the way to the processor");
+            scene.done("every_sale_counts/sell_ore");
+            scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.sell_ore", "short of a scanner, ore aboard");
+            Charters.deposit(scene.server(), scene.charter().id(), 500);
+            scene.expect(ObjectiveState.OPEN_STEP, "every_sale_counts.buy_component", "money for a scanner");
+        });
+    }
+
+    /** A step left open behind a later one is named, and nothing from a chapter not yet open is. */
+    @GameTest(maxTicks = TICKS)
+    public void theStepNamedIsTheFirstOpenOneAndNeverFromAClosedChapter(GameTestHelper helper) {
+        scene(helper, scene -> {
+            ObjectiveMemory.change(scene.player(), memory -> memory.withFlown().withDrilled());
+            scene.seat();
+            scene.done("fuel_is_life/fly_mole", "fuel_is_life/return_to_colony", "first_breach/breach_workings");
+            scene.expect(ObjectiveState.OPEN_STEP, "dig_ground", "back to one left open");
+            scene.player().stopRiding();
+            // All that is left in reach is filling a full tank, which holds the later chapters closed: nothing from
+            // them is named.
+            scene.done(
+                    "fuel_is_life/drill_down",
+                    "every_sale_counts/sell_ore",
+                    "every_sale_counts/buy_component",
+                    "seeing_below/install_scanner",
+                    "seeing_below/find_ore");
+            scene.expect(ObjectiveState.NOTHING, null, "nothing to do in reach");
+        });
+    }
+
+    /** Each thing a player meets is recorded once it happens, which binds its pages. */
+    @GameTest
+    public void whatAPlayerMeetsIsRecorded(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer player = MockPlayers.join(helper, "Meeter");
+        try {
+            HandbookChaptersOneToFiveTest.foundCharter(helper, server, player);
+            ServerPlayer meeter = player.player();
+            HandbookTriggers.pollMet(server, meeter);
+            expectMet(helper, server, meeter, "met/hard_rock", false);
+            meeter.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(HandDrill.HAND_DRILL.itemId())));
+            meeter.getInventory().add(new ItemStack(OutpostRegistry.KIT));
+            meeter.getInventory().add(OreRegistry.stack(OreType.COBALTIUM));
+            meeter.getInventory().add(new ItemStack(PodRegistry.TOW_CABLE));
+            HandbookTriggers.pollMet(server, meeter);
+            for (String met : List.of("met/hard_rock", "met/outpost", "met/light_tower", "met/recovery")) {
+                expectMet(helper, server, meeter, met, true);
+            }
+            expectMet(helper, server, meeter, "met/static", false);
+        } finally {
+            player.leave();
+        }
+        helper.succeed();
+    }
+
+    private static void expectMet(
+            GameTestHelper helper, MinecraftServer server, ServerPlayer player, String met, boolean expected) {
+        if (HandbookProgress.completedFor(server, player.getUUID()).contains(step(met)) != expected) {
+            throw helper.assertionException("%s should be %s", met, expected ? "recorded" : "not recorded yet");
+        }
+    }
+
+    /**
+     * The dismiss key hides the line across what it would say next; a second press shows it. It is kept in what is
+     * saved with the player.
+     */
+    @GameTest
+    public void aHiddenLineStaysHiddenOverASaveAndALaterStep(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer player = MockPlayers.join(helper, "Hider");
+        ServerPlayer hider = player.player();
+        try {
+            ObjectiveLines.toggle(server, hider);
+            requireShown(helper, server, hider, false, "hidden by the key");
+            Tag tag = ObjectiveMemory.CODEC
+                    .encodeStart(NbtOps.INSTANCE, Versioned.of(ObjectiveMemory.of(hider)))
+                    .getOrThrow();
+            if (!(ObjectiveMemory.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow()
+                            instanceof Versioned.Readable<ObjectiveMemory> loaded)
+                    || !loaded.value().hidden()) {
+                throw helper.assertionException("a save and load should keep the line hidden");
+            }
+            HandbookChaptersOneToFiveTest.foundCharter(helper, server, player);
+            requireShown(helper, server, hider, false, "still hidden after a later step");
+            ObjectiveLines.toggle(server, hider);
+            requireShown(helper, server, hider, true, "shown again by the key");
+        } finally {
+            player.leave();
+        }
+        helper.succeed();
+    }
+
+    private static void requireShown(
+            GameTestHelper helper, MinecraftServer server, ServerPlayer player, boolean shown, String when) {
+        if (ObjectiveLines.shownTo(server, player).isPresent() != shown) {
+            throw helper.assertionException("%s: the line should be %s", when, shown ? "shown" : "hidden");
+        }
+    }
+
+    /** Every step a chapter lists has a line with as many {@code %s} as it has keys, and the words are few. */
+    @GameTest
+    public void everyStepHasALineAndTheTextBeforeTheDigIsShort(GameTestHelper helper) {
+        JsonObject lang = HandbookChaptersOneToFiveTest.lang();
+        for (HandbookChapter chapter : HandbookChaptersOneToFiveTest.shipped(
+                        helper.getLevel().getServer())
+                .values()) {
+            for (HandbookChapter.Entry entry : chapter.directives()) {
+                String key = lineKey(entry.id());
+                if (!lang.has(key)) {
+                    throw helper.assertionException("%s has no objective line %s", entry.id(), key);
+                }
+                // The drill's line also takes how far there is to go.
+                int fillers = entry.keys().size() + (entry.id().equals(step("fuel_is_life/drill_down")) ? 1 : 0);
+                int slots = lang.get(key).getAsString().split("%s", -1).length - 1;
+                if (slots != fillers) {
+                    throw helper.assertionException(
+                            "%s: %s has %s %%s and its step names %s keys", entry.id(), key, slots, fillers);
+                }
+            }
+        }
+        List<String> before = new ArrayList<>(ALSO_BEFORE_THE_DIG);
+        // The line of every step up to the dig, as the chapter files order them.
+        HandbookChaptersOneToFiveTest.shipped(helper.getLevel().getServer()).values().stream()
+                .filter(chapter -> chapter.order() > 0)
+                .sorted(Comparator.comparingInt(HandbookChapter::order))
+                .flatMap(chapter -> chapter.directives().stream())
+                .map(HandbookChapter.Entry::id)
+                .takeWhile(id -> !id.equals(step("fuel_is_life/return_to_colony")))
+                .forEach(id -> before.add(lineKey(id)));
+        if (!before.contains("deepcharter.objective.fuel_is_life.drill_down")) {
+            throw helper.assertionException("the steps up to the dig should reach it, got %s", before);
+        }
+        int words = 0;
+        for (String key : before) {
+            if (!lang.has(key)) {
+                throw helper.assertionException("the text before the dig lists %s, which is not in the lang file", key);
+            }
+            words += lang.get(key).getAsString().trim().split("\\s+").length;
+        }
+        if (words > MOST_WORDS_BEFORE_THE_DIG) {
+            throw helper.assertionException(
+                    "a player must read %s words before the first dig, the most is %s",
+                    words, MOST_WORDS_BEFORE_THE_DIG);
+        }
+        helper.succeed();
+    }
+}

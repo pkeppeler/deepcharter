@@ -42,6 +42,7 @@ DRAW_SITES = {
     "step_popup": "StepToast.java",
     "catalogue_name": "RecipeConsole.java",
     "upgrade_track": "UpgradeScreen.java",
+    "objective_line": "ObjectiveHud.java",
 }
 TRUNCATE_OK = "truncate-ok"
 MARKER = re.compile(r"//\s*lang-fit:\s*([a-z_]+)\s*$")
@@ -93,6 +94,8 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
         return chapter_keys(root, "title")
     if panel in ("quest_step", "index_card", "step_popup"):
         return chapter_keys(root, "directives")
+    if panel == "objective_line":
+        return {key for key in keys if key.startswith("deepcharter.objective.")}
     if panel == "note_row":
         shipped = int(SHIPPED.search((root / NOTES).read_text(encoding="utf-8")).group(1))
         kinds = ENUM_ID.findall((root / FIND_KINDS).read_text(encoding="utf-8"))

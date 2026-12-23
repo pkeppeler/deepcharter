@@ -157,6 +157,25 @@ public final class ScanSlice {
     }
 
     /**
+     * Whether the scan would show lava: false below the thermal tier, with no working scanner, or with none in the
+     * slice. Never throws on unreadable pod state.
+     */
+    public static boolean hasLava(BlockGetter level, PodEntity pod) {
+        int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
+        if (tier < TUNING.lavaTier()) {
+            return false;
+        }
+        ScanSlice slice =
+                scan(level, pod.blockPosition(), pod.getDirection(), tier, pod.chassis(), Set.of(), FindReach.NONE);
+        for (Cell cell : slice.cells) {
+            if (cell == Cell.LAVA || cell == Cell.LAVA_NEAR) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code
      * chassis}, whose bore sets how far beside the plane lava counts, with a survey slip's marks (#1653) shown as their
      * finds at any tier, and what a charter's find sets add ({@code reach}, #1878, {@link FindReach#NONE} for none):

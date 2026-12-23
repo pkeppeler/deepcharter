@@ -17,33 +17,66 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
   - Relays, a wreck's beacon repeating a dead crew's last words: `▌AUTOMATIC RELAY — POD <serial> — LOOP <n>` … `▌RELAY RESTARTS`. Relays repeat once a day from the moment they were recorded, so the loop counter is the number of days since.
 - **Senders:** `PERSONNEL, H. COLOM & CO.` (Joy), `POD MOLE-0117` (Hal, live), `[SOURCE UNKNOWN]` (fragments and Roz), `[MANY SOURCES]` (the Lattice), `THE CHAIRMAN`, `H. COLOM & CO.` (system), `CHECKPOINT 6, H. COLOM & CO.`, `HEAD OFFICE`.
 - **Milestones:** T01–T18 ship with the vertical slice (M2). The rest arrive with their layers.
-- **The opening redesign** ([#2193](https://github.com/pkeppeler/deepcharter/issues/2193), planned): Hal is the voice on the first pod's radio from the first boarding, a line or two at each new thing, never holding the screen. #2203 writes those lines here, and T08 and his later messages follow from the player having met him. One gate fuse starts the terminals, and T02 is its message. #2218 cut T01, T02 and T06 down to what to do next.
+- **Hal on the radio** ([#2203](https://github.com/pkeppeler/deepcharter/issues/2203)): Hal talks to the player who is driving, in whatever pod (H1 to H8 below). Each line once per player, not per charter: no comms log, no bonus. No passengers, and nothing in creative or spectator. A player who had already dug when he arrived hears only H7.
+- **Directions** ([#2202](https://github.com/pkeppeler/deepcharter/issues/2202)): T01, T02 and T06 give none; the objective line does.
+
+## The pod radio
+
+Hal, over the pod's radio (`▌INCOMING — POD MOLE-0117`). He carries voice, never an instruction. Nothing here says he is dead: it is only visible looking back.
+
+- H1 to H4, H6 and H7 wait for the screen. H1 is never dropped; H2 goes if H3 arrives first, H3 if H4 does, and H6 if H7 does.
+- H4 comes from the driver's own drilling. H5 (a climb out from well down a bore) and H8 wait for the first dig. A wreck gets no line.
+- What he can say before the first dig: H1, H2 and H3 (51 words), or H1, H2, H6 and H7 for a player who puts the fuse in first (56).
+
+**H1 · First boarding · Hal**
+> Well, look at that. A new hand. Hal Brennan, kid. Friday I retire, so you're getting the last of me.
+
+**H2 · First drive · Hal**
+> Hear them tracks? Benny always says a Mole drives like a drunk cow. Benny'd know.
+
+**H3 · First drill · Hal**
+> There she goes. Never tire of that racket. Mags says I hum it in my sleep.
+
+**H4 · First ore in the hold · Hal**
+> First ore! Hang on to that feeling, kid. Benny'd have you stand him a drink on it.
+
+**H5 · First flight up out of a bore · Hal**
+> Up you come. Best part of any shift. Pay clerks always had the kettle on about now.
+
+**H6 · First sight of the town while it is dark · Hal**
+> Huh. Town's dark. Never once seen her dark.
+
+**H7 · The lights come on · Hal**
+> There she is. Look at her. Come Friday, I'm up there, boots off.
+
+**H8 · First hard landing · Hal**
+> Oof. That'll buff out. Mine's got dents older than you.
 
 ## Act 1: the Claim and the Old Workings
 
 **T01 · Event: charter founded in a dark town · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! From the contract terminal, turn left. Just before the gate, take a fuse from the box and put it in the breaker.
+> Welcome to H. Colom & Co., [CHARTER]!
 >
 > — Joy, Personnel
 
 **T01, lit town (`t01_lit`) · Event: charter founded after the gate fuse went in · Personnel**
-> Welcome to H. Colom & Co., [CHARTER]! The lights are on. The HANGAR is on the first street from the gate.
+> Welcome to H. Colom & Co., [CHARTER]! The lights are on.
 >
 > — Joy, Personnel
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on! The HANGAR is on the first street from the gate.
+> The power is back on!
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
 **T06 · Event: a charter's first Mole issued · Personnel**
-> Your first Mole is at the HANGAR, first street from the gate.
+> Your first Mole is waiting at the HANGAR.
 
 **T07 · Layer 1 entered · Personnel · B1**
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!
 
 **T08 · L1 Stone Benches · Hal** (`▌INCOMING — POD MOLE-0117`)
-> Well, I'll be. Stone Benches already. Hal Brennan's impressed, kid. Twenty-two years on the Claim, and Friday I'm done. If you need anything, sing out. I'm usually somewhere below you.
+> Stone Benches already? Look at you go, kid. Hal Brennan never got down that quick, and I've had twenty-two years on the Claim. Friday I'm done, so sing out while you've got me. I'm usually somewhere below you.
 
 **T09 · L1 Stone Benches, lower half · Personnel · B2**
 > Look at you go! [CHARTER] is already outpacing projections. A productivity bonus has been credited. Personnel would like to remind you that unexplained sounds in the Claim are almost always settling rock.

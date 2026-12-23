@@ -43,6 +43,8 @@ public class TerminalWaresTest {
             Map.entry("contract_terminal/charter_approve", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_deny", "the Director answers an application, no price"),
             Map.entry("contract_terminal/charter_leave", "leaving or withdrawing, no price"),
+            Map.entry("contract_terminal/charter_remove", "removing a crew member, no price"),
+            Map.entry("contract_terminal/charter_confirm_remove", "removing a crew member, no price"),
             Map.entry("contract_terminal/charter_share_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_keep_outposts", "a Director's setting, no price"),
             Map.entry("contract_terminal/charter_require_approval", "a Director's setting, no price"),
@@ -53,6 +55,8 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/move_parts",
                     "moves the charter's own parts between two of its pods, for no money either way"),
+            Map.entry(
+                    "hangar_console/confirm_write_off", "the second press of write_off, whose ware says what it does"),
             Map.entry("ore_processor/sell_cargo", "the terminal buys the player's ore"),
             Map.entry("ore_processor/sell_inventory", "the terminal buys the player's ore"),
             Map.entry("ore_processor/fuse_spoil", "turns spoil the player brings into ore, nothing is bought"),

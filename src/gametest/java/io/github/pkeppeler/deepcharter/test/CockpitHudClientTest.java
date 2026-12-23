@@ -317,6 +317,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "leak_hull",
                         "leak_too_deep",
                         "air_left",
+                        "low_fuel_carried",
+                        "no_fuel_carried",
                         "drowning")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
@@ -325,7 +327,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack and a leaking cab: got "
+                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.slag", 0, 0), 0);
@@ -1664,7 +1666,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("leak_too_deep"),
                 // A full breath at the leak's rate: the most seconds the air line shows.
                 line("air_left", 30),
-                line("drowning"));
+                line("drowning"),
+                // A rebound inventory key with a long name.
+                line("low_fuel_carried", "Right Shift"),
+                line("no_fuel_carried", "Right Shift"));
         List<PodStatusHud.Line> notes = List.of(
                 line("slag", lining.brickCapacity(), lining.spoilCapacity()),
                 line("slag_only", lining.brickCapacity()),

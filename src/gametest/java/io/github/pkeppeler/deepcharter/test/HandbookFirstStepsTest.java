@@ -5,15 +5,11 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
-import io.github.pkeppeler.deepcharter.handbook.NextStep;
-import io.github.pkeppeler.deepcharter.handbook.ShiftStartLine;
 import io.github.pkeppeler.deepcharter.hangar.HangarEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -34,25 +30,20 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
-import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #2218 (ADR 0206): nothing up to the first purchase needs a crafted item, a crew part-way through
@@ -60,8 +51,6 @@ import org.jspecify.annotations.Nullable;
  * put the fuse in.
  */
 public class HandbookFirstStepsTest {
-    private static final int CHAT_TICKS = 5;
-
     /** The step that is the first purchase: what stands before it, and it, ask for no craft. */
     private static final String FIRST_PURCHASE = "deepcharter:handbook/every_sale_counts/buy_component";
 
@@ -102,7 +91,7 @@ public class HandbookFirstStepsTest {
                     "company_property/restore_prospector",
                     "company_property/reach_workings_floor"));
 
-    private static Identifier step(String path) {
+    static Identifier step(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/" + path);
     }
 
@@ -326,77 +315,5 @@ public class HandbookFirstStepsTest {
                         founder.leave();
                     }
                 });
-    }
-
-    @GameTest
-    public void theNextStepIsNamedInTheChapterThenAcrossChaptersThenNotAtAll(GameTestHelper helper) {
-        List<List<Identifier>> chapters =
-                List.of(List.of(step("a/1"), step("a/2"), step("a/3")), List.of(step("b/1"), step("b/2")));
-        expectNext(helper, chapters, List.of("a/1"), "a/1", "a/2", "the next in the chapter");
-        expectNext(helper, chapters, List.of("a/1", "a/2"), "a/1", "a/3", "past a step already done");
-        expectNext(helper, chapters, List.of("a/1", "a/2", "a/3"), "a/3", "b/1", "into the next chapter");
-        expectNext(helper, chapters, List.of("a/1", "a/3"), "a/3", "a/2", "back to one left open");
-        expectNext(helper, chapters, List.of("b/1"), "b/1", "a/1", "not on into a chapter not open yet");
-        expectNext(helper, chapters, List.of("a/1", "a/2", "a/3", "b/1", "b/2"), "b/2", null, "none left");
-        // a/1 and a/2 finished at once name the same step (a/1 is checked above), so they share one popup.
-        expectNext(helper, chapters, List.of("a/1", "a/2"), "a/2", "a/3", "the second of two");
-        helper.succeed();
-    }
-
-    private static void expectNext(
-            GameTestHelper helper,
-            List<List<Identifier>> chapters,
-            List<String> completed,
-            String finished,
-            @Nullable String expected,
-            String what) {
-        Optional<Identifier> next = NextStep.after(
-                chapters,
-                completed.stream().map(HandbookFirstStepsTest::step).collect(Collectors.toSet()),
-                step(finished));
-        Optional<Identifier> wanted = Optional.ofNullable(expected).map(HandbookFirstStepsTest::step);
-        if (!next.equals(wanted)) {
-            throw helper.assertionException("%s: after %s should name %s, named %s", what, finished, wanted, next);
-        }
-    }
-
-    /** The line that says where to go is sent in the office to a player on no charter, and nowhere else. */
-    @GameTest
-    public void theShiftStartLineIsSentOnceInTheOfficeAndOnlyWithoutACharter(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        BlockPos office = Colony.anchor(server, ColonyAnchor.CONTINUITY_OFFICE)
-                .orElseThrow(() -> helper.assertionException("the colony was not built"));
-        MockPlayer player = MockPlayers.join(helper, "Newcomer");
-        // A mock reads its chat on its own tick, so each count is waited for or given time to arrive.
-        helper.startSequence()
-                .thenExecute(() -> ShiftStartLine.greet(server, player.player()))
-                .thenIdle(CHAT_TICKS)
-                .thenExecute(() -> {
-                    expectLines(helper, player, 0, "away from the office");
-                    player.teleportTo(server.overworld(), Vec3.atBottomCenterOf(office), 0f, 0f);
-                    ShiftStartLine.greet(server, player.player());
-                })
-                .thenWaitUntil(() -> expectLines(helper, player, 1, "in the office"))
-                .thenExecute(() -> {
-                    HandbookChaptersOneToFiveTest.foundCharter(helper, server, player);
-                    ShiftStartLine.greet(server, player.player());
-                })
-                .thenIdle(CHAT_TICKS)
-                .thenExecute(() -> {
-                    expectLines(helper, player, 1, "once on a charter");
-                    player.leave();
-                })
-                .thenSucceed();
-    }
-
-    private static void expectLines(GameTestHelper helper, MockPlayer player, long expected, String where) {
-        long said = player.chatMessages().stream()
-                .filter(line -> line.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals("deepcharter.handbook.shift_start"))
-                .count();
-        if (said != expected) {
-            throw helper.assertionException(
-                    "%s the line should have been sent %s times, was %s", where, expected, said);
-        }
     }
 }

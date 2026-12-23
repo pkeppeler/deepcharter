@@ -802,7 +802,7 @@ So a broke pilot scrapes once, makes one slow trip, and pays for a near-full ser
 - **Overflow lies outside the shell (#1055, A).** What does not fit the inventory lies at the builder when the builder stands outside the shell. Else, after the cut, it lies on the first of: the cell just outside the wall on the builder's side if that is air; an air cell with a sturdy top under it, up to 4 cells further out on that line and in no other outpost's hall; a cell inside the new hall that the cut leaves as air (not entombed, and not lootable, as the hall is sealed). No block is ever set, so a neighbour's wall, a placed block or a fluid is never carved.
 - **Another charter's items are not swept (#1055, A).** An item thrown by a player who is not on the builder's charter refuses the kit (`occupied_items`, naming that player), so a build never loots another crew's death pile and never buries it. The builder's charter's items, and items nobody threw, are swept. An item whose thrower is offline or unloaded counts as nobody's.
 - **The terminals are the owner's, unless the owner shares (#752, A).** A pump or a sell terminal at depth serves the charter whose hall it stands in (`OutpostAccess`, wrapped round every pump and processor action). Another charter is served only while the owner's Director has opened the charter's outposts to others; a terminal that stands in no hall (one placed by hand) serves no one (`not_yours`).
-- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `SHARE OUTPOSTS: OFF/ON` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`.
+- **Sharing is one charter setting, default off** (`Charter.outpostsShared`, charter data version 3; older saves read as closed). SPEC section 6 gives the toggle to the charter, not to each outpost. Only the Director may flip it, as only the Director answers applications; crew see its state. It is on the contract terminal: the Director's `OUTPOSTS: PRIVATE/SHARED` button, and for crew a status line ending `OUTPOSTS SHARED.` or `OUTPOSTS PRIVATE.`. A guest at a closed hall is told `message.deepcharter.outpost.closed`.
 - **A dormant charter's outposts are closed to guests.** A charter with no Director cannot close its outposts, so `OutpostAccess` refuses a guest while the owner is dormant. The flag is kept: a revived charter is open again as it was left.
 - **A guest pays the outpost's own prices and the owner takes no cut.** Rates read the level, not the charter (`OutpostRates`), and SPEC section 6 forbids money passing between charters.
 - The shell is sealed against lava and gas before the cut (`RoomSeal`), and the outposts are saved per charter in `OutpostData` (version 1, `Unreadable` fallback).
@@ -2060,7 +2060,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 - **Tier 3 is the one tier the window crops by more than a cell across.** No whole step fits 73 columns in 98 pixels: at 1 px it leaves a 25 px band, at 2 px it overhangs 24 px a side. The user's rules (no band, an even crop allowed, tier 3 takes the old tier 2) pick 2 px. So in the cockpit a tier 3 map is as wide as tier 2's and 5 rows deeper, plus gas; its full reach shows in the full view, and the terminal's SCAN WIDTH and SCAN DEPTH rows name it. The other fit, tier 3 at the old tier 3's range, breaks the ladder the user set. Reopen if playtests read tier 3 as no wider.
 - **Prices.** Tier 5 is $25,000, the standard ladder above tier 4's $5,000. The Badger takes tier 4 and no chassis takes tier 5 (the Mole caps at 2, the Prospector at 3, the Badger at 4). The terminal's row now gives the price before the refusal for any tier past the pod's cap (`TIER 4  $5000  NO CHASSIS TAKES IT YET`, `TIER 3  $1250  NEEDS A PROSPECTOR`) and the handbook's Seeing Below says tiers 4 and 5 wait for a pod not yet found.
 - **The terminal names the reach.** The scanner's rows show SCAN DEPTH and SCAN WIDTH (blocks each way) for the next tier, so a gain the cockpit window crops still reads, and the note says the full view shows all of it.
-- **Saved parts lose a rung of range (orchestrator decision, review of #1844).** A part saves its tier number, which this does not change, so a saved scanner keeps its tier and takes that tier's new range: a saved tier 2 drops from 36 to 24 each way, a saved tier 1 to 6. No version bump (ADR 0107 is about a changed saved shape) and no migration up a tier: that would hand out lava and gas detection the pod never bought, and no chassis fits tier 4 or 5. No one-time notice either: the terminal's SCAN WIDTH and SCAN DEPTH rows show the reach of the tier fitted and the next.
+- **Saved parts lose a rung of range (orchestrator decision, review of #1844).** A part saves its tier number, which this does not change, so a saved scanner keeps its tier and takes that tier's new range: a saved tier 2 drops from 36 to 24 each way, a saved tier 1 to 6. No version bump (ADR 0107 is about a changed saved shape) and no migration up a tier: that would hand out lava and gas detection the pod never bought, and the terminal's locked rows say which pod takes what (tier 4 `NEEDS A BADGER`, tier 5 `NO CHASSIS TAKES IT YET`). No one-time notice either: the terminal's SCAN WIDTH and SCAN DEPTH rows show the reach of the tier fitted and the next.
 
 **Pacing, measured.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, a stock Mole with the tier 1 scanner, the bot that never reacts (100 bores of layer 1, 14,273 slabs read on the way down). At each slab the harness also reads main's tier 1 area (24, 8, 32, the new tier 2's) from the same spot, so both columns are the same bores. New lines: `[lava-bore] ore in view` and `ore blocks seen per bore`.
 
@@ -4106,7 +4106,9 @@ A default build is not harder than on main: the hint and the handbook page only 
 
 **Problem.** A new crew could not reach ore. The issued Mole's 10 L tank ran dry 103 blocks down, the first ore is at depth 128, and the charter has no cash.
 
-**What it does.** **Spare fuel in the first Mole:** four biofuel (`HangarTuning.spareBiofuel`) sit in the fuel slot and feed the tank by themselves ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)). Only a player's first free issue has them: a write-off's replacement, a Mole after an operator release, and a bought Mole have none. Their 2 units of mass take about 2% off the pod's lift.
+**What it does.** **Spare fuel in the player's pack** (user decision of 2026-12-23, #2254): a first Mole has a full tank and an empty fuel slot, and four biofuel (`HangarTuning.spareBiofuel`) go in the owner's pack, or at their feet when it is full. One chat line says what they are for, with the inventory key. The player puts them in the slot ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)), so managing fuel is theirs from the first dive. They go in the pack's rows before the hotbar, so the fuel is not in hand at the first boarding, and a dead player is issued nothing until they respawn. Only a player's first free issue brings them: a write-off's replacement, a Mole after an operator release, and a bought Mole bring none.
+
+**The low tank with fuel in hand.** While the tank is low, or the pod is stranded, and the rider's own pack holds pod fuel, the pod's readout shows one warning line with the inventory key: "LOW FUEL: LAND, the key, FUEL SLOT", or "NO FUEL: the key, FUEL SLOT". It is where the pilot looks: a chat line fades while the drill key is held. The pod screen's fuel gauge says FUEL. Opening that screen releases the rotor key, so a pod in flight falls: the low-fuel line and the issue line say to land first.
 
 **The dig keeps its speed** (user decision of 2026-12-22, #2234). #2230 first made the drill twelve times as fast above layer 1, and the user rejected it: the drilling balance is right, and the ramp-up shortens only what comes before the dig.
 
@@ -4116,12 +4118,23 @@ A default build is not harder than on main: the hint and the handbook page only 
 |---|---|
 | First press of the drill to layer 1 | 214 s |
 | 25 blocks into layer 1, a 6 block side tunnel, home on the rotor | 275 s |
-| Left in tank and slot on landing | 3.3 L (with three biofuel, 0.3 L) |
+| Left in tank and pack on landing, one biofuel put in at each low-fuel tone | 3.3 L (with three biofuel, 0.3 L) |
 | Haul from nine columns under the dig yard, no scanner | $60 to $320, mean $178 |
 
 **Trade-offs.** The way down is over three minutes of empty rock on a first dig. The spare fuel leaves little over: a pilot who dawdles much more than the script, or goes deeper, has to turn for home at the low-fuel tone. The real world's seed will differ from the script's.
 
 **Knobs.** `HangarTuning.spareBiofuel` (4).
+
+## Hal on the pod radio (#2203)
+
+The problem: a new player read a book to start, and nobody in it was a person, so finding Hal's pod in layer 4 meant nothing.
+
+- **One voice, one player.** Hal talks to the player who is driving, in whatever pod, each line once. No passengers: a two-seater, a new Mole after a wreck or a Prospector needs no rule of its own. A crew of five in one place hears five copies, each at its own moment, and hears only its own.
+- **Moments, not places:** boarding, driving, drilling, the first ore, the way out of a bore, the dark town, the lights, a first hard landing. Only the dark town is tied to a place.
+- **Voice, never instruction.** The climb out and the hard landing wait for the first dig. What can play before it stays short: boarding, drive and drill, or boarding, drive, the dark town and the lights for a pilot who puts the fuse in first.
+- **Veterans are not new hands.** A player who had already dug has only the lights left.
+- **What waits.** What can play before a first dig, and the first ore, waits for the screen, and only a later moment drops it (the hello never). The climb and the hard landing are dropped after `radioWaitTicks`. Nothing is logged: a line missed is gone.
+- **Tuning knobs:** `RadioTuning` (driving speed, sight of the town, earshot on foot, the climb and the bore's depth) and `theme/transmission.json` (size, place, hold and wait).
 
 ## Buildings wake by fuse, and the Company Store (#2205, A)
 

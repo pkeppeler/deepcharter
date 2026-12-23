@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreen
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
 import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.NotesSyncPayload;
+import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
 import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.handbook.PencilSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
@@ -19,8 +20,10 @@ public final class HandbookClientRegistry {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(HandbookSyncPayload.TYPE, (payload, context) -> {
             List<Identifier> finished = List.copyOf(ClientHandbook.set(payload.completed()));
-            StepToast.show(context.client(), finished, ClientHandbook.completed());
+            StepToast.show(context.client(), finished);
         });
+        ClientPlayNetworking.registerGlobalReceiver(
+                ObjectivePayload.TYPE, (payload, context) -> ObjectiveHud.set(payload.line()));
         ClientPlayNetworking.registerGlobalReceiver(
                 NotesSyncPayload.TYPE, (payload, context) -> ClientNotes.set(payload.found()));
         ClientPlayNetworking.registerGlobalReceiver(
@@ -32,6 +35,7 @@ public final class HandbookClientRegistry {
                 (payload, context) -> HandbookScreen.openNoteFromWorld(context.client(), payload.note()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientHandbook.forget();
+            ObjectiveHud.forget();
             HandbookMemory.forgetSession();
             ClientNotes.set(List.of());
             ClientPencil.set(List.of());

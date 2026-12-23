@@ -8,6 +8,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 
 /**
  * The server-side API of charters, and the one place the rest of the mod changes them. Each operation applies the rules of
@@ -169,14 +171,103 @@ public final class Charters {
         CharterData data = CharterData.get(server);
         Optional<Charter> before = data.charterOf(player);
         Optional<CharterRefusal> refusal = data.leave(player);
-        if (refusal.isPresent() || before.isEmpty()) {
+        if (refusal.isEmpty() && before.isPresent()) {
+            departed(server, before.get(), player);
+            tellRoster(
+                    server,
+                    before.get().id(),
+                    Optional.empty(),
+                    Component.translatable(
+                            "message.deepcharter.charter.crew_left",
+                            displayName(server, player),
+                            before.get().name()));
+        }
+        return refusal;
+    }
+
+    /**
+     * The Director {@code director} takes {@code target} off their crew. What follows is what follows {@link #leave}.
+     * The removed player is told who did it: now if they are online, else when they next join.
+     */
+    public static Optional<CharterRefusal> remove(MinecraftServer server, UUID director, UUID target) {
+        CharterData data = CharterData.get(server);
+        Optional<Charter> before = data.charterOf(director);
+        Optional<CharterRefusal> refusal = data.remove(director, target);
+        if (refusal.isPresent()) {
             return refusal;
         }
-        Charter after = data.find(before.get().id()).orElseThrow();
+        CharterData.Removal removal =
+                new CharterData.Removal(target, before.orElseThrow().id(), director);
+        ServerPlayer online = server.getPlayerList().getPlayer(target);
+        if (online != null) {
+            tell(server, online, removal);
+        } else {
+            data.noteRemoval(removal);
+        }
+        departed(server, before.get(), target);
+        tellRoster(
+                server,
+                removal.charter(),
+                Optional.of(director),
+                Component.translatable(
+                        "message.deepcharter.charter.crew_removed",
+                        displayName(server, director),
+                        displayName(server, target),
+                        before.get().name()));
+        return refusal;
+    }
+
+    /**
+     * Tells {@code player}, who has just joined the server, of a removal made while they were away. Once. Never throws.
+     */
+    static void tellRemoval(MinecraftServer server, ServerPlayer player) {
+        if (isReadable(server)) {
+            CharterData.get(server).takeRemoval(player.getUUID()).ifPresent(removal -> tell(server, player, removal));
+        }
+    }
+
+    private static void tell(MinecraftServer server, ServerPlayer player, CharterData.Removal removal) {
+        Charter charter = findOrThrow(server, removal.charter()).orElseThrow();
+        player.sendSystemMessage(Component.translatable(
+                "message.deepcharter.charter.removed", displayName(server, removal.director()), charter.name()));
+        CharterEvents.REMOVAL_TOLD.invoker().onRemovalTold(server, player, charter);
+    }
+
+    /**
+     * Says {@code line} to everyone online on the roster of {@code id} but {@code except}. Nobody away is told later.
+     */
+    private static void tellRoster(MinecraftServer server, CharterId id, Optional<UUID> except, Component line) {
+        for (UUID member : findOrThrow(server, id).orElseThrow().roster()) {
+            ServerPlayer online = server.getPlayerList().getPlayer(member);
+            if (online != null && !except.equals(Optional.of(member))) {
+                online.sendSystemMessage(line);
+            }
+        }
+    }
+
+    /**
+     * A player's name: the online one, else the server's cache of names, else the start of the id, which nobody can
+     * mistake for a name.
+     */
+    public static String displayName(MinecraftServer server, UUID player) {
+        ServerPlayer online = server.getPlayerList().getPlayer(player);
+        if (online != null) {
+            return online.getGameProfile().name();
+        }
+        return server.services()
+                .nameToIdCache()
+                .get(player)
+                .map(NameAndId::name)
+                .orElseGet(() -> player.toString().substring(0, 8));
+    }
+
+    /** {@code player} is off the roster of the charter {@code before}: clients and listeners learn what changed. */
+    private static void departed(MinecraftServer server, Charter before, UUID player) {
+        Charter after = CharterData.get(server).find(before.id()).orElseThrow();
         sync(server, List.of(player));
         sync(server, after.roster());
         CharterEvents.LEFT.invoker().onLeft(server, after, player);
-        if (before.get().isDirector(player)) {
+        if (before.isDirector(player)) {
             if (after.dormant()) {
                 CharterEvents.WENT_DORMANT.invoker().onWentDormant(server, after);
             } else {
@@ -186,7 +277,6 @@ public final class Charters {
                                 server, after, player, after.director().orElseThrow());
             }
         }
-        return refusal;
     }
 
     /**

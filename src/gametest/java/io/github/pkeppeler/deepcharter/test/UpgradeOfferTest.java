@@ -213,7 +213,7 @@ public class UpgradeOfferTest {
             for (int installed : List.of(0, 1)) {
                 // An installed part with no effective tier is another charter's: it counts for nothing.
                 TrackOffer offer = TrackOffer.of(pod(track, installed, 0), track);
-                if (offer.lock() != TrackOffer.Lock.NONE
+                if (offer.findSetLocked()
                         || !forSale(offer).equals(List.of(1))
                         || !offer.next().equals(Optional.of(1))) {
                     throw failure(
@@ -221,7 +221,7 @@ public class UpgradeOfferTest {
                             "%s with %d void: tier 1 is the next buy, got %s, %s",
                             track.id(),
                             installed,
-                            offer.lock(),
+                            offer.findSetLocked(),
                             forSale(offer));
                 }
             }
@@ -230,17 +230,32 @@ public class UpgradeOfferTest {
         TrackOffer fitted = TrackOffer.of(pod(ComponentTrack.SCANNER, 1, 1), ComponentTrack.SCANNER);
         List<TrackOffer.Row.State> states =
                 fitted.rows().stream().map(TrackOffer.Row::state).toList();
-        if (fitted.lock() != TrackOffer.Lock.NONE
+        if (fitted.findSetLocked()
                 || fitted.lockLine().isPresent()
                 || !forSale(fitted).equals(List.of(2))
                 || !states.equals(List.of(TrackOffer.Row.State.FOR_SALE, TrackOffer.Row.State.OVER_CAP))) {
             throw failure(
                     helper,
                     "a fitted scanner sells tier 2 and shows tier 3 over the cap, got %s, %s, %s, %s",
-                    fitted.lock(),
+                    fitted.findSetLocked(),
                     fitted.lockLine(),
                     forSale(fitted),
                     states);
+        }
+        helper.succeed();
+    }
+
+    /** A tier past the cap is priced over the tier below it, which the player holds by the time they can buy it. */
+    @GameTest
+    public void aTierPastTheCapIsPricedOverTheTierBelowIt(GameTestHelper helper) {
+        TrackOffer offer = TrackOffer.of(pod(ComponentTrack.DRILL, 0, 0), ComponentTrack.DRILL);
+        TrackOffer.Row over = offer.rows().stream()
+                .filter(row -> row.state() == TrackOffer.Row.State.OVER_CAP)
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "the pod should have a tier past its cap"));
+        long expected = UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, over.tier(), over.tier() - 1);
+        if (offer.price(over) != expected) {
+            throw failure(helper, "tier %s should cost $%s, got $%s", over.tier(), expected, offer.price(over));
         }
         helper.succeed();
     }
@@ -250,21 +265,19 @@ public class UpgradeOfferTest {
         expectLocked(
                 helper,
                 TrackOffer.of(pod(ComponentTrack.STRONGBOX, 0, 0), ComponentTrack.STRONGBOX),
-                TrackOffer.Lock.FIND_SET,
                 "A LAYER 2 FIND SET GIVES THE COLONY STRONGBOX");
         helper.succeed();
     }
 
-    private static void expectLocked(GameTestHelper helper, TrackOffer offer, TrackOffer.Lock lock, String line) {
+    private static void expectLocked(GameTestHelper helper, TrackOffer offer, String line) {
         String shown = offer.lockLine().map(Component::getString).orElse("<none>");
-        if (offer.lock() != lock || !shown.equals(line) || !forSale(offer).isEmpty()) {
+        if (!offer.findSetLocked() || !shown.equals(line) || !forSale(offer).isEmpty()) {
             throw failure(
                     helper,
-                    "%s: expected %s with '%s' and nothing for sale, got %s with '%s' and %s",
+                    "%s: expected it locked with '%s' and nothing for sale, got %s with '%s' and %s",
                     offer.track().id(),
-                    lock,
                     line,
-                    offer.lock(),
+                    offer.findSetLocked(),
                     shown,
                     forSale(offer));
         }
@@ -375,7 +388,7 @@ public class UpgradeOfferTest {
         TrackOffer prospector = TrackOffer.of(
                 new UpgradeView.Pod("PROSPECTOR-0001", Chassis.PROSPECTOR.tierCap(), false, true, slots),
                 ComponentTrack.LISTENER);
-        if (prospector.lock() != TrackOffer.Lock.NONE
+        if (prospector.findSetLocked()
                 || prospector.rows().size() != 1
                 || prospector.rows().getFirst().tier() != 1
                 || !prospector.rows().getFirst().forSale()) {
