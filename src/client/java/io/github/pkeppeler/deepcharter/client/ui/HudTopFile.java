@@ -39,8 +39,12 @@ public final class HudTopFile {
         return margin;
     }
 
+    /**
+     * Whether the hint has shown. A file that cannot be read says so: it cannot keep that it showed, and the hint is
+     * once ever.
+     */
     public boolean hinted() {
-        return hinted;
+        return hinted || !writable;
     }
 
     public void save(int newMargin, boolean newHinted) {

@@ -107,6 +107,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                     expectEverythingUnderTheMargin(context, "seated at " + size[0] + "x" + size[1], true);
                     expectTheScannerViewUnderTheMargin(context);
                 }
+                expectThePlainPodHudUnderTheMargin(context);
                 leaveThePod(context, singleplayer);
                 for (int[] size : WINDOWS) {
                     resize(context, size);
@@ -327,6 +328,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                 Files.writeString(file, stored);
                 HudTopFile kept = HudTopFile.in(file);
                 require(kept.margin() == 0, "a file this build cannot read is read as off: " + stored);
+                require(kept.hinted(), "no hint comes back on every launch for a file that cannot keep it: " + stored);
                 kept.save(20, true);
                 require(Files.readString(file).equals(stored), "it is not written over: " + Files.readString(file));
                 require(kept.margin() == 20 && kept.hinted(), "the choice lives in memory");
@@ -555,6 +557,29 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             // The elements added after the last vanilla one are drawn with the deferred subtitles.
             client.gui.hud.extractDeferredSubtitles();
         });
+    }
+
+    /** With a pack that turns the cockpit off, a seated pilot has the plain readout and scanner panel. */
+    private static void expectThePlainPodHudUnderTheMargin(ClientGameTestContext context) {
+        ClientPacks.enable(context, TestPacks.COCKPIT_OFF);
+        try {
+            context.runOnClient(client -> {
+                client.gui.toastManager().clear();
+                TransmissionOverlay.reset();
+                HudTop.option().set(NOTCH);
+                HudTop.pretendFullscreen(true);
+                int margin = HudTop.margin(client);
+                Hud on = Hud.now(client);
+                expectY(on, "pod readout", margin + HudLook.current().podStatusMargin(), "the plain HUD");
+                expectY(on, "scanner panel", margin + ScannerLook.current().margin(), "the plain HUD");
+                for (DrawnText.Drawn text : on.text()) {
+                    require(text.box().y() >= margin, "the plain HUD draws under the margin: " + text);
+                }
+                HudTop.pretendFullscreen(false);
+            });
+        } finally {
+            ClientPacks.disable(context, TestPacks.COCKPIT_OFF);
+        }
     }
 
     private static void expectTheScannerViewUnderTheMargin(ClientGameTestContext context) {
