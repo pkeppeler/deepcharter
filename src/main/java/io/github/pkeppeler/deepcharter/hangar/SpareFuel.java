@@ -170,10 +170,9 @@ public final class SpareFuel {
     }
 
     /**
-     * Whether the hauler has another can for {@code player}: a member whose pool Mole is still to be issued, or was
-     * is theirs and was never fuelled, or is low on fuel: so no lost can and no wrong turn strands anyone, and a Mole with
-     * fuel gets none. There is no limit on how many; how soon is
-     * {@link #minutesToNextCan}. Never throws.
+     * Whether the hauler has another can for {@code player}: a member whose pool Mole is still to be issued, or is
+     * theirs and was never fuelled or is low on fuel. So no lost can and no wrong turn strands anyone, and a Mole with
+     * fuel gets none. There is no limit on how many; how soon is {@link #minutesToNextCan}. Never throws.
      */
     public static boolean mayReplaceCan(MinecraftServer server, ServerPlayer player) {
         // A Mole is issued to a charter's member only.
