@@ -85,8 +85,8 @@ public final class WreckMarkerHud {
     }
 
     /**
-     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing is,
-     * and nothing has a place, while the player has switched it off, a screen is open or the HUD is hidden.
+     * The wreck while anything of the marker is to be shown: the one check over both the line and the cross. Nothing
+     * is, and nothing has a place, while the player has switched it off, a screen is open or the HUD is hidden.
      */
     private static Optional<PlaceMarker.Target> shown(Minecraft client) {
         return switchedOn && client.gui.screen() == null && !client.gui.hud.isHidden()
@@ -126,7 +126,7 @@ public final class WreckMarkerHud {
                         PlaceMarker.avoid(client, guiWidth, guiHeight, LINE_SOURCE)));
     }
 
-    /** The line's words for {@code target}, ending with the key of the list: "← 30 m Your wrecked Mole, 80 m down [M]". */
+    /** The line's words for {@code target}, ending with the list's key: "← 30 m Your wrecked Mole, 80 m down [M]". */
     // test-seam: the client test reads the arrow, which reaches the screen only as a glyph
     public static Component words(LocalPlayer player, PlaceMarker.Target target) {
         Component words = whereabouts(player, target);
