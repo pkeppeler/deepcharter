@@ -24,6 +24,7 @@ public final class OrderRowButton extends LinesButton {
         this.active = open;
     }
 
+    // test-seam: OreProcessorClientTest reads which order a row is for
     public String title() {
         return lines().getFirst();
     }

@@ -204,8 +204,9 @@ public final class AccountHud {
 
     /**
      * The whole line on one row, the charter's name, balance and what it owes, or empty when the player is on no
-     * charter. Public so tests can check it without reading pixels.
+     * charter.
      */
+    // test-seam: client tests read what the line says without reading pixels
     public static Optional<Component> text() {
         return ClientCharter.view().map(charter -> whole(charter.name(), charter.balance(), charter.debt()));
     }

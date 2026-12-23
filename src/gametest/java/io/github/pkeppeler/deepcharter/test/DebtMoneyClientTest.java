@@ -175,8 +175,7 @@ public class DebtMoneyClientTest implements FabricClientGameTest {
         context.runOnClient(client -> client.gui.toastManager().clear());
         context.takeScreenshot("debt-processor-after-320x240");
 
-        // The last of the debt, less than half of the sale: the real figures, then the screen of a charter that owes
-        // nothing.
+        // The last of the debt, less than half of a sale: the real figures, then a screen with no split.
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             Charter charter = charter(server);
