@@ -350,8 +350,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         )
 
     def test_a_shard_count_is_not_larger_than_the_suite_needs(self):
-        # A count may hold spare-shards more than the weights need, so a PR that adds test classes does not turn this red. Beyond
-        # that, a full run takes runners it has no use for.
+        # One shard under the allowed spare (spare-shards, gradle/ci-budget.txt) must break the budget.
         spare = int(self.budget["spare-shards"])
         for name, workflow, count_name, suite in (
             ("client", "client-tests.yml", "CLIENT_SHARDS", "client-shard-seconds"),

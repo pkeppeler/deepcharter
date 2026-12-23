@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Writes gradle/server-test-weights.txt from build-shard job logs (#2281).
 
-A batch runs its tests together, so no log line times one class. A class's seconds model its share of the suite's wall time:
-the server-thread time its tests held (`[slow-test] <test id> held the server thread <n> ms`) plus, for each of its tests,
-its environment's time per test. That is the wall time of the environment's batches (from a `Running test environment` line to
-the next, or to `GAME TESTS COMPLETE`) less the holds logged in them, over their tests, over all of a run's shards. The
-environments are minecraft:default, each campaign environment, and the rest pooled.
+A batch runs its tests together, so no log line times one class; a class's seconds model its share of the suite's wall time,
+as HEADER says. A batch's wall time runs from its `Running test environment` line to the next, or to `GAME TESTS COMPLETE`;
+the time per test is taken over all of a run's shards.
 
 A shard's log names its shard and its class filter, not its classes, so the tool repeats the cut (tools/ci_shards.py) with the
 weights and sources of the tree the job ran, and takes each class's tests from those sources. A finished shard whose batches do
@@ -31,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_shards  # noqa: E402
+from client_weights import stamp  # noqa: E402
 
 DEFAULT_ENVIRONMENT = "minecraft:default"
 OTHER = "other"
@@ -58,7 +57,6 @@ _COMPLETE = re.compile(r"GAME TESTS COMPLETE IN ([\d.]+) (ms|s|min)\b")
 _HELD = re.compile(r"\[slow-test\] (\S+) held the server thread (\d+) ms")
 _SHARD = re.compile(r" SHARD: (\d+)/(\d+)\s*$", re.M)
 _CLASSES = re.compile(r" CLASSES: (\S+)\s*$", re.M)
-_COMMENTS = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|/\*.*?\*/|//[^\n]*", re.S)
 _GAME_TEST = re.compile(r"@GameTest\b(?:\s*\(((?:[^()\"]|\"(?:\\.|[^\"\\])*\"|\([^()]*\))*)\))?")
 _METHOD = re.compile(r"\bvoid\s+(\w+)\s*\(")
 _ENVIRONMENT = re.compile(r"\benvironment\s*=\s*([\w.]+|\"[^\"]*\")")
@@ -79,7 +77,7 @@ class Tree:
     """What one checkout says about its server tests."""
 
     classes: list[str]
-    units: dict[str, set[str]]
+    environments: dict[str, set[str]]
     tests: dict[str, list[tuple[str, str]]]  # class to (test id, environment pool)
     weights: dict[str, int]
     budget: int
@@ -96,7 +94,7 @@ def read_tree(root: Path) -> Tree:
     tests = {}
     for name in server:
         source = (java / Path(*name.split("."))).with_suffix(".java").read_text()
-        source = _COMMENTS.sub(lambda m: " " if m[0].startswith("/") else m[0], source)
+        source = ci_shards.LITERALS_AND_COMMENTS.sub(lambda m: " " if m[0].startswith("/") else m[0], source)
         found = []
         for annotation in _GAME_TEST.finditer(source):
             method = _METHOD.search(source, annotation.end())
@@ -127,14 +125,9 @@ def shard_classes(tree: Tree, log: str) -> list[str]:
     if only:
         wanted = set(only[1].split(","))
         classes = [c for c in classes if c in wanted or c.rsplit(".", 1)[-1] in wanted]
-    units = ci_shards.campaign_units(classes, tree.units)
+    units = ci_shards.campaign_units(classes, tree.environments)
     parts = ci_shards.shards(units, int(shard[2]), tree.weights, ci_shards.DEFAULT_SERVER_WEIGHT, tree.budget)
     return parts[int(shard[1]) - 1]
-
-
-def stamp(line: str) -> datetime.datetime:
-    # A downloaded job log starts with a byte-order mark.
-    return datetime.datetime.fromisoformat(line.lstrip("\ufeff")[:26])
 
 
 @dataclass
