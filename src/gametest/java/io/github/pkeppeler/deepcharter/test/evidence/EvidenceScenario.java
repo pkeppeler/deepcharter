@@ -138,8 +138,16 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
 
     /** Add one frame to the recording. */
     protected final void frame(ClientGameTestContext context) {
+        frame(context, 1f);
+    }
+
+    /**
+     * Add one frame to the recording, drawn {@code partialTick} of the way through the tick just run: several to a tick
+     * record what a client at a higher frame rate than the tick rate draws.
+     */
+    protected final void frame(ClientGameTestContext context, float partialTick) {
         frame++;
-        shoot(context, String.format("frame-%04d", frame), framesDir());
+        shoot(context, String.format("frame-%04d", frame), framesDir(), partialTick);
     }
 
     /**
@@ -296,7 +304,7 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
 
     /** Take a named still screenshot. */
     protected final void screenshot(ClientGameTestContext context, String screenshotName) {
-        shoot(context, screenshotName, screenshotsDir());
+        shoot(context, screenshotName, screenshotsDir(), 1f);
     }
 
     /**
@@ -411,7 +419,7 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         }
     }
 
-    private static void shoot(ClientGameTestContext context, String fileName, Path dir) {
+    private static void shoot(ClientGameTestContext context, String fileName, Path dir, float partialTick) {
         int[] window = context.computeOnClient(client ->
                 new int[] {client.getWindow().getWidth(), client.getWindow().getHeight()});
         if (window[0] != WIDTH || window[1] != HEIGHT) {
@@ -424,6 +432,7 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         context.takeScreenshot(TestScreenshotOptions.of(fileName)
                 .disableCounterPrefix()
                 .withSize(WIDTH, HEIGHT)
+                .withDeltaTicks(partialTick)
                 .withDestinationDir(dir));
     }
 
