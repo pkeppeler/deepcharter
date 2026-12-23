@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -34,7 +36,10 @@ import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,6 +47,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -459,7 +465,15 @@ public class TownPowerTest {
                 centre.offset(half - 1, ColonyTuning.DEFAULT.clearHeight(), half - 1))) {
             BlockState state = level.getBlockState(pos);
             // A terminal is two blocks tall, so its upper half is as exempt as its anchor.
-            if (state.getLightEmission() > 0
+            // A lit sign's letters glow and light nothing around them, so it is counted by its state.
+            boolean litSign = state.is(ColonyKit.ENAMEL_SIGN)
+                    && state.getValue(TextureProperties.ACTIVE)
+                    && glows(Integer.parseInt(state.getValues()
+                            .filter(value -> value.property().getName().equals("tile"))
+                            .findFirst()
+                            .orElseThrow()
+                            .valueName()));
+            if ((state.getLightEmission() > 0 || litSign)
                     && !pos.equals(candle)
                     && !pos.equals(contract)
                     && !pos.equals(contract.above())) {
@@ -467,6 +481,20 @@ public class TownPowerTest {
             }
         }
         return burning;
+    }
+
+    /** Whether a sign tile has letters that glow: its model with the power on differs from its model without. */
+    private static boolean glows(int tile) {
+        return !signModel("sign_" + tile).equals(signModel("sign_" + tile + "_off"));
+    }
+
+    private static JsonElement signModel(String name) {
+        String path = "/assets/deepcharter/models/block/colony/" + name + ".json";
+        try (InputStream in = Objects.requireNonNull(TownPowerTest.class.getResourceAsStream(path), path)) {
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static int powerOnTold(TransmissionData data, CharterId charter) {
