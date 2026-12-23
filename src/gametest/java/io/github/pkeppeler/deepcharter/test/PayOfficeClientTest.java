@@ -66,7 +66,7 @@ public class PayOfficeClientTest implements FabricClientGameTest {
 
             stand(singleplayer, pump.south(2));
             open(context, pump, FuelPumpScreen.class);
-            context.clickScreenButton("SPARE TANK $100");
+            context.clickScreenButton("TANK $100");
             awaitCarried(context, singleplayer, RepairRegistry.item(Consumable.RESERVE_FUEL_TANK));
             context.setScreen(() -> null);
 
