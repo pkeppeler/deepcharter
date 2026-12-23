@@ -232,7 +232,9 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
         ClientWait.until(context, "every frame written", _ -> pending.get() == 0);
     }
 
-    /** Draws one frame without running a tick, as Fabric's screenshot does, and hands its image over when it is read. */
+    /**
+     * Draws one frame without running a tick, as Fabric's screenshot does, and hands its image over when it is read.
+     */
     private static void draw(Minecraft client, DeltaTracker time, Consumer<NativeImage> then) {
         client.gameRenderer.update(time);
         client.gameRenderer.extract(time, true);
