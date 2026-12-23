@@ -78,7 +78,7 @@ public final class PlacementReadoutHud {
     private PlacementReadoutHud() {}
 
     static void init() {
-        // hud-top-ok: the lines are placed by the crosshair
+        // hud-top-ok: the lines are placed from the bottom edge
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, ID, PlacementReadoutHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(PlacementReadoutHud::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

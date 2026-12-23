@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class VideoSettingsMixin {
     @Inject(
             method = "addOptions",
+            // Not required: another mod may replace the options screen, and the game must not fail over one slider.
+            require = 0,
             at =
                     @At(
                             value = "INVOKE",

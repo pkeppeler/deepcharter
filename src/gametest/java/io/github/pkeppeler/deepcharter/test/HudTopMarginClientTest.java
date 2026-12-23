@@ -2,15 +2,41 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
+import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
+import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
+import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
+import io.github.pkeppeler.deepcharter.client.ui.HudTopFile;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.OptionsSubScreenAccess;
+import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorHud;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSonar;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.pod.SonarMark;
+import io.github.pkeppeler.deepcharter.suit.SuitState;
+import io.github.pkeppeler.deepcharter.suit.SuitTracks;
+import io.github.pkeppeler.deepcharter.test.support.ChatLines;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
+import io.github.pkeppeler.deepcharter.transmission.RadioLine;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,15 +46,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -37,6 +66,9 @@ import net.minecraft.server.level.ServerPlayer;
  * window's, seated and on foot, and nothing comes to overlap. With the margin off, and in a window, nothing moves.
  */
 public class HudTopMarginClientTest implements FabricClientGameTest {
+    /** A GUI too small for the cockpit, where the plain HUD is drawn. */
+    private static final int[] PLAIN_GUI = {300, 200};
+
     /** A 14 or 16 inch MacBook's notch, in screen pixels. */
     private static final int NOTCH = 74;
 
@@ -65,6 +97,9 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             EvidencePins.lightFlickerOff = true;
             EvidencePins.handsHidden = true;
             try {
+                expectAFileItCannotReadIsNeverWrittenOver();
+                expectOnlyANotchedShapeLooksNotched();
+                expectTheHintShowsOnce(context);
                 expectTheSettingIsInVideoSettingsAndKept(context);
                 ScannerHudTest.rideWithGoldAhead(context, singleplayer.getServer(), 1);
                 for (int[] size : WINDOWS) {
@@ -84,6 +119,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                     resize(context, size);
                     expectEverythingUnderTheMargin(context, "on foot at " + size[0] + "x" + size[1], false);
                 }
+                expectTheElementsThatNeedStagingUnderTheMargin(context, singleplayer);
             } finally {
                 EvidencePins.reset();
                 HudTop.pretendFullscreen(null);
@@ -119,13 +155,31 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             }
             client.gui.setScreen(new VideoSettingsScreen(new PauseScreen(true), client, client.options));
         });
+        context.runOnClient(client -> {
+            HudTop.pretendFullscreen(true);
+            OptionsList list = Objects.requireNonNull(
+                    ((OptionsSubScreenAccess) Objects.requireNonNull(client.gui.screen())).deepcharter$list());
+            AbstractWidget slider = Objects.requireNonNull(list.findOption(HudTop.option()), "the slider");
+            slider.setFocused(true);
+        });
         context.waitTicks(2);
-        context.takeScreenshot("hud-top-margin-video-settings");
+        Path shot = context.takeScreenshot("hud-top-margin-video-settings");
+        int[] edge = context.computeOnClient(client -> new int[] {
+            (HudTop.margin(client) - 1) * client.getWindow().getGuiScale(),
+            HudLook.current().topMarginEdgeColor()
+        });
+        try {
+            int drawn = ImageIO.read(shot.toFile()).getRGB(4, edge[0]);
+            require(drawn == edge[1], "the focused slider draws where the margin ends: " + Integer.toHexString(drawn));
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+        context.runOnClient(client -> HudTop.pretendFullscreen(null));
         context.runOnClient(client -> {
             List<String> widgets = new ArrayList<>();
             labels(Objects.requireNonNull(client.gui.screen()), widgets);
             require(
-                    widgets.contains("HUD top margin: 74 px"),
+                    widgets.contains("HUD top margin: 74 px (full screen only)"),
                     "Video Settings shows the HUD top margin and its value: " + widgets);
             client.gui.setScreen(null);
         });
@@ -152,9 +206,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
                             client.getWindow().getGuiScaledWidth(),
                             client.getWindow().getGuiScaledHeight())
                     .forEach(rect -> rects.put(rect.what(), rect));
-            return new Hud(
-                    rects,
-                    DrawnText.of(graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker())));
+            return new Hud(rects, hudText(client));
         }
     }
 
@@ -173,9 +225,8 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
             HudTop.pretendFullscreen(false);
             require(HudTop.margin(client) == 0, "a window has no margin");
             Hud windowed = Hud.now(client);
-            require(
-                    windowed.rects().equals(off.rects()),
-                    when + ": in a window nothing moves, but " + windowed.rects() + " is not " + off.rects());
+            expectAtTheVeryTop(when + " in a window", windowed, seated);
+            expectAtTheVeryTop(when + " with the margin off", off, seated);
 
             HudTop.pretendFullscreen(true);
             int margin = HudTop.margin(client);
@@ -188,7 +239,7 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
 
             List<String> problems = new ArrayList<>();
             on.rects().forEach((what, rect) -> {
-                if (rect.y() < margin && !what.equals("top margin")) {
+                if (rect.y() < margin && !what.equals(HudTop.STRIP)) {
                     problems.add(what + " starts in the margin of " + margin + ": " + rect);
                 }
                 HudKeepClear.Rect before = off.rects().get(what);
@@ -223,6 +274,237 @@ public class HudTopMarginClientTest implements FabricClientGameTest {
         context.waitTicks(2);
         context.takeScreenshot("hud-top-margin-" + (seated ? "cockpit" : "foot"));
         context.runOnClient(client -> HudTop.pretendFullscreen(false));
+    }
+
+    /** With no margin, each element is where the theme puts it: fixed positions, not another run of the same code. */
+    private static void expectAtTheVeryTop(String when, Hud hud, boolean seated) {
+        // The shipped theme's places, written out: the altimeter's box starts 3 over its digits' top.
+        if (seated) {
+            expectY(hud, "cockpit ribbon", 0, when);
+            expectY(hud, "cockpit scanner window", 27, when);
+            expectY(hud, "altimeter", 0, when);
+        } else {
+            expectY(hud, "altimeter", 1, when);
+        }
+        require(!hud.rects().containsKey(HudTop.STRIP), when + " keeps no strip clear");
+    }
+
+    private static void expectY(Hud hud, String what, int y, String when) {
+        HudKeepClear.Rect rect = hud.rects().get(what);
+        require(rect != null && rect.y() == y, when + ": " + what + " is at y " + y + ", it is " + rect);
+    }
+
+    private static void expectAFileItCannotReadIsNeverWrittenOver() {
+        try {
+            Path directory = Files.createTempDirectory("hud-top");
+            for (String stored : List.of("{\"version\":2,\"topMargin\":40}", "not json")) {
+                Path file = directory.resolve("hud.json");
+                Files.writeString(file, stored);
+                HudTopFile kept = HudTopFile.in(file);
+                require(kept.margin() == 0, "a file this build cannot read is read as off: " + stored);
+                kept.save(20, true);
+                require(Files.readString(file).equals(stored), "it is not written over: " + Files.readString(file));
+                require(kept.margin() == 20 && kept.hinted(), "the choice lives in memory");
+                Files.delete(file);
+            }
+            Path fresh = directory.resolve("fresh.json");
+            HudTopFile.in(fresh).save(74, true);
+            HudTopFile again = HudTopFile.in(fresh);
+            require(again.margin() == 74 && again.hinted(), "what was saved is read back");
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void expectOnlyANotchedShapeLooksNotched() {
+        for (int[] notched : new int[][] {{3024, 1964}, {3456, 2234}, {2560, 1664}, {2880, 1864}}) {
+            require(HudTop.looksNotched(notched[0], notched[1]), "a notched panel: " + notched[0] + "x" + notched[1]);
+        }
+        for (int[] plain :
+                new int[][] {{2560, 1600}, {2880, 1800}, {1920, 1080}, {3440, 1440}, {1080, 1920}, {1280, 960}}) {
+            require(!HudTop.looksNotched(plain[0], plain[1]), "no notch: " + plain[0] + "x" + plain[1]);
+        }
+    }
+
+    private static void expectTheHintShowsOnce(ClientGameTestContext context) {
+        String hint = Component.translatable("message.deepcharter.hud.top_margin_hint")
+                .getString();
+        context.getInput().resizeWindow(1512, 982);
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            HudTop.pretendFullscreen(true);
+            HudTop.option().set(0);
+            client.gui.hud.getChat().clearMessages(false);
+            HudTop.pretendMac(false);
+        });
+        context.waitTicks(5);
+        require(hints(context, hint) == 0, "no hint on a computer that is not a Mac");
+        context.runOnClient(client -> HudTop.pretendMac(true));
+        ClientWait.until(
+                context,
+                "the hint in chat",
+                client -> ChatLines.received(client).contains(hint));
+        context.waitTicks(20); // tick-wait: long enough for a second hint to arrive if one were sent
+        require(hints(context, hint) == 1, "the hint shows once: " + hints(context, hint));
+        context.runOnClient(client -> {
+            client.gui.hud.getChat().clearMessages(false);
+            HudTop.pretendMac(true);
+            HudTop.option().set(NOTCH);
+        });
+        context.waitTicks(5);
+        require(hints(context, hint) == 0, "no hint to a player who has set the margin");
+        context.runOnClient(client -> {
+            HudTop.option().set(0);
+            HudTop.pretendMac(null);
+            HudTop.pretendFullscreen(null);
+        });
+    }
+
+    private static long hints(ClientGameTestContext context, String hint) {
+        return context.computeOnClient(client ->
+                ChatLines.received(client).stream().filter(hint::equals).count());
+    }
+
+    /** The elements the plain walk above never has on screen: each put there, and its y read. */
+    private static void expectTheElementsThatNeedStagingUnderTheMargin(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        resize(context, new int[] {854, 480, 2});
+        context.runOnClient(client -> {
+            HudTop.option().set(NOTCH);
+            HudTop.pretendFullscreen(true);
+            client.gui.toastManager().clear();
+            TransmissionOverlay.reset();
+        });
+        String name = singleplayer
+                .getServer()
+                .computeOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().getScoreboardName());
+        for (String command : List.of(
+                "bossbar add deepcharter:test \"Test Boss\"",
+                "bossbar set deepcharter:test players " + name,
+                "scoreboard objectives add toplist dummy",
+                "scoreboard objectives setdisplay list toplist")) {
+            singleplayer.getServer().runCommand(command);
+        }
+        context.getInput().holdKey(options -> options.keyPlayerList);
+        ClientWait.until(
+                context,
+                "the boss bar and the player list on screen",
+                client -> hudText(client).stream().anyMatch(text -> text.text().equals("Test Boss"))
+                        && hudText(client).stream().anyMatch(text -> text.text().equals(name)));
+        context.runOnClient(client -> {
+            int margin = HudTop.margin(client);
+            for (DrawnText.Drawn text : hudText(client)) {
+                if (text.text().equals("Test Boss") || text.text().equals(name)) {
+                    require(text.box().y() >= margin, "vanilla's top element is under the margin: " + text);
+                }
+            }
+        });
+        context.getInput().releaseKey(options -> options.keyPlayerList);
+        singleplayer.getServer().runCommand("bossbar remove deepcharter:test");
+
+        // A radio line wants to sit near the top: on foot nothing but the margin holds it down.
+        try (var _ = QuietTransmissions.shown()) {
+            context.runOnClient(client -> TransmissionOverlay.radio(RadioLine.values()[0]));
+            ClientWait.until(context, "the radio line on screen", client -> TransmissionOverlay.active());
+            context.runOnClient(client -> {
+                int margin = HudTop.margin(client);
+                HudKeepClear.Rect panel =
+                        TransmissionHud.panel(client, 427, 240).orElseThrow();
+                require(
+                        panel.y() >= margin + TransmissionLook.current().screenMargin(),
+                        "the radio line keeps its screen margin under the top margin: " + panel);
+                TransmissionOverlay.reset();
+            });
+        }
+        context.runOnClient(client -> {
+            int margin = HudTop.margin(client);
+
+            SuitGaugeHud.Gauge gauge = SuitGaugeHud.gauge(
+                            new SuitState(100f, true, SuitState.Mode.EXPOSED, 5f, 0), SuitTracks.STOCK)
+                    .orElseThrow();
+            require(
+                    SuitGaugeHud.box(client.font, gauge).y()
+                            == margin + SuitLook.current().topMargin(),
+                    "the suit gauge is its own margin under the top margin");
+        });
+
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+            pod.setPos(player.position());
+            pod.setNoGravity(true);
+            player.level().addFreshEntity(pod);
+            ScannerPods.fit(server, player, pod, ComponentTrack.LOCATOR, 1);
+            if (!player.startRiding(pod)) {
+                throw new AssertionError("the player could not mount the locator's pod");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the locator's panel",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity
+                        && WreckLocatorHud.box(client, PLAIN_GUI[0], PLAIN_GUI[1])
+                                .isPresent(),
+                client -> "the panel reads " + WreckLocatorHud.lines(client));
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            // A mark high over the pod, which the view holds at its top edge.
+            SonarMark mark = new SonarMark(
+                    SonarKind.ORE,
+                    pod.blockPosition().offset(0, 60, 3),
+                    pod.level().getGameTime());
+            pod.setAttached(PodSonar.STATE, Versioned.of(new PodSonar.State(0L, 0L, List.of(), List.of(mark), 0L)));
+        });
+        ClientWait.until(
+                context,
+                "the sonar mark's label",
+                client -> hudText(client).stream().anyMatch(text -> text.text().startsWith("ORE")),
+                client -> "the HUD draws "
+                        + hudText(client).stream().map(DrawnText.Drawn::text).toList() + ", marks "
+                        + PodSonar.reading(
+                                TestEntities.vehicle(Objects.requireNonNull(client.player), PodEntity.class)));
+        context.runOnClient(client -> {
+            int margin = HudTop.margin(client);
+            HudKeepClear.Rect locator =
+                    WreckLocatorHud.box(client, PLAIN_GUI[0], PLAIN_GUI[1]).orElseThrow();
+            require(
+                    locator.y() == margin + ScannerLook.current().margin(),
+                    "the locator without a scanner is under the top margin: " + locator);
+            for (DrawnText.Drawn text : hudText(client)) {
+                require(text.box().y() >= margin, "a sonar mark's label is under the margin: " + text);
+            }
+        });
+
+        ClientPacks.enable(context, TestPacks.COCKPIT_CAMERA);
+        try {
+            ClientWait.until(
+                    context,
+                    "the camera's badge",
+                    client -> Hud.now(client).rects().containsKey("camera badge"));
+            context.runOnClient(client -> {
+                int margin = HudTop.margin(client);
+                int on = Objects.requireNonNull(Hud.now(client).rects().get("camera badge"))
+                        .y();
+                HudTop.pretendFullscreen(false);
+                int off = Objects.requireNonNull(Hud.now(client).rects().get("camera badge"))
+                        .y();
+                HudTop.pretendFullscreen(true);
+                require(on == off + margin, "the camera badge moves down by the margin: " + off + " to " + on);
+            });
+        } finally {
+            ClientPacks.disable(context, TestPacks.COCKPIT_CAMERA);
+        }
+    }
+
+    private static List<DrawnText.Drawn> hudText(Minecraft client) {
+        return DrawnText.of(graphics -> {
+            client.gui.hud.extractRenderState(graphics, client.getDeltaTracker());
+            // The elements added after the last vanilla one are drawn with the deferred subtitles.
+            client.gui.hud.extractDeferredSubtitles();
+        });
     }
 
     private static void expectTheScannerViewUnderTheMargin(ClientGameTestContext context) {

@@ -5,5 +5,7 @@
 	"ui.deepcharter.demo.hint": "ENTER NAME",
 	"options.deepcharter.hud_top_margin": "HUD top margin",
 	"options.deepcharter.hud_top_margin.pixels": "%s px",
-	"options.deepcharter.hud_top_margin.tooltip": "Deep Charter: moves the top of the HUD down in fullscreen, for a screen with a camera notch. In screen pixels; a 14 or 16 inch MacBook needs about 74. No effect in a window."
+	"options.deepcharter.hud_top_margin.windowed": "%s px (full screen only)",
+	"options.deepcharter.hud_top_margin.tooltip": "Deep Charter: moves the top of the HUD down, below a camera notch. Full screen only. Drag until the line clears the notch.",
+	"message.deepcharter.hud.top_margin_hint": "Notch in the way? Options > Video Settings > HUD top margin."
 }

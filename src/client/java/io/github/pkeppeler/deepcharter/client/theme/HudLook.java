@@ -47,7 +47,9 @@ public record HudLook(
         int objectiveMargin,
         int objectivePad,
         int objectiveColor,
-        int objectiveBackColor) {
+        int objectiveBackColor,
+        int topMarginBandColor,
+        int topMarginEdgeColor) {
     public static HudLook current() {
         return UiTheme.current().hud();
     }
@@ -73,6 +75,8 @@ public record HudLook(
                 d.integer("objectiveMargin", 0),
                 d.integer("objectivePad", 0),
                 d.color("objectiveColor"),
-                d.color("objectiveBackColor"));
+                d.color("objectiveBackColor"),
+                d.color("topMarginBandColor"),
+                d.color("topMarginEdgeColor"));
     }
 }
