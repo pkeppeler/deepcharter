@@ -49,6 +49,7 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
     }
 
     /** A chapter whose text pages are all bound while it is open. */
+    // test-seam: tests build chapters and steps with no lines or pages of their own
     public HandbookChapter(int order, Component title, List<Entry> directives) {
         this(order, title, directives, List.of());
     }
@@ -93,6 +94,7 @@ public record HandbookChapter(int order, Component title, List<Entry> directives
         }
 
         /** A step with a line of no keys and no place. */
+        // test-seam: tests build chapters and steps with no lines or pages of their own
         public Entry(Identifier id, Component text, List<TargetSlot> targets) {
             this(id, text, targets, List.of(), false, List.of(), false);
         }
