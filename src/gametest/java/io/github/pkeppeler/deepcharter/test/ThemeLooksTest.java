@@ -276,7 +276,10 @@ public class ThemeLooksTest {
                         4,
                         3,
                         0xFFFFE9A8,
-                        0xA0000000),
+                        0xA0000000,
+                        // #2251: the band under the margin slider, and its edge.
+                        0x70FFB000,
+                        0xFFFFE9A8),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,

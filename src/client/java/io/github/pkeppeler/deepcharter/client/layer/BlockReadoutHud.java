@@ -36,6 +36,7 @@ public final class BlockReadoutHud {
     private BlockReadoutHud() {}
 
     public static void init() {
+        // hud-top-ok: the lines sit above the hotbar
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, ID, BlockReadoutHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(BlockReadoutHud::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FADE.reset());

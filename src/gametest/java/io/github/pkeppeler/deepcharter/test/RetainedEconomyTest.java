@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -35,7 +36,7 @@ public class RetainedEconomyTest {
     /** A grip nobody answers costs at least this share of a layer 1 run, or nobody would need to answer it. */
     private static final double UNANSWERED_SHARE_MIN = 0.9;
     /** A lights part must pay for itself in this many unanswered grabs, at most: a part the dark pilot can believe in. */
-    private static final double LIGHTS_PAYBACK_GRABS_MAX = 10;
+    private static final double LIGHTS_PAYBACK_GRABS_MAX = 2.8;
 
     /**
      * Measured in #449, pinned: the game's spawner placed 6 figures in 12,000 ticks (10 minutes) of one player in layer 2 at a roll of 0.02, so
@@ -79,10 +80,6 @@ public class RetainedEconomyTest {
         return run.litres() / EarlyRunModel.PRICING_RUN_TANK_SHARE;
     }
 
-    private static Run runWithLoss(Zone zone, PodStats stats, int shaft, double litresLost) {
-        return EarlyRunModel.run(zone, stats.withTankLitres((float) (stats.tankLitres() - litresLost)), shaft);
-    }
-
     /** The pick (docs/design/mechanics.md), measured the way the candidates of #449 were; the bands pin it. */
     @GameTest
     public void aGripCostsAStockMoleInLayerOneAShareOfARunAndALitPodCostsNothing(GameTestHelper helper) {
@@ -91,32 +88,30 @@ public class RetainedEconomyTest {
         Run whole = EarlyRunModel.run(zone, stock, 0);
         CreatureTuning tuning = CreatureTuning.DEFAULT;
         LOGGER.info(
-                "[retained-economy] stock Mole, layer 1: whole run {} slabs net ${}, {} L; the cutter kills a figure in {} s",
+                "[retained-economy] stock Mole, layer 1: whole run {} slabs, {} L; the cutter kills a figure in {} s",
                 whole.slabs(),
-                whole.net(),
                 whole.litres(),
                 killSeconds(tuning));
-        // The model counts whole slabs, so its net moves in steps of a slab (6%): the share of a run is the share of
+        // The model counts whole slabs, so it moves in steps of a slab (6%): the share of a run is the share of
         // the litres the run burns.
         double cuedLitres = killedLitres(tuning, CUED_REACTION_SECONDS);
         double uncuedLitres = killedLitres(tuning, UNCUED_REACTION_SECONDS);
         double cuedShare = cuedLitres / runLitres(whole);
         double uncuedShare = uncuedLitres / runLitres(whole);
         double unansweredLitres = unansweredLitres(stock, tuning);
-        Run unanswered = runWithLoss(zone, stock, 0, unansweredLitres);
         double unansweredShare = unansweredLitres / runLitres(whole);
         long lights = UpgradeTuning.DEFAULT.price(ComponentTrack.LIGHTS, 1);
-        double unansweredLoss = whole.net() - Math.max(0, unanswered.net());
+        // The dollars are a dive's: the share of the tank a grab takes is the share of the dive it costs.
+        double unansweredLoss = Math.min(1, unansweredShare) * Dives.first().net();
         LOGGER.info(
-                "[retained-economy] the pick: cued {} L ({} of a run), uncued {} L ({}), unanswered {} L ({}): {} slabs net ${}; lights ${} = {} unanswered grabs",
+                "[retained-economy] the pick: cued {} L ({} of a run), uncued {} L ({}), unanswered {} L ({}): ${} of a dive; lights ${} = {} unanswered grabs",
                 cuedLitres,
                 cuedShare,
                 uncuedLitres,
                 uncuedShare,
                 unansweredLitres,
                 unansweredShare,
-                unanswered.slabs(),
-                unanswered.net(),
+                unansweredLoss,
                 lights,
                 lights / unansweredLoss);
         if (cuedShare > CUED_SHARE_MAX) {
@@ -143,7 +138,7 @@ public class RetainedEconomyTest {
         if (lights / unansweredLoss > LIGHTS_PAYBACK_GRABS_MAX) {
             throw failure(
                     helper,
-                    "a lights part of $%d pays back after %.1f unanswered grabs, over %.0f",
+                    "a lights part of $%d pays back after %.1f unanswered grabs, over %.1f",
                     lights,
                     lights / unansweredLoss,
                     LIGHTS_PAYBACK_GRABS_MAX);

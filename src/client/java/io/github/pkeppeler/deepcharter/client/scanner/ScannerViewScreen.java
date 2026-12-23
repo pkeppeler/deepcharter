@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -124,7 +125,11 @@ public final class ScannerViewScreen extends Screen {
     }
 
     private int viewTop() {
-        return MARGIN + 2 * LINE;
+        return headingTop() + 2 * LINE;
+    }
+
+    private int headingTop() {
+        return HudTop.margin(Minecraft.getInstance()) + MARGIN;
     }
 
     private int viewWidth() {
@@ -273,7 +278,7 @@ public final class ScannerViewScreen extends Screen {
         }
         List<Component> heading = heading(scanned);
         for (int line = 0; line < heading.size(); line++) {
-            centred(graphics, heading.get(line), MARGIN + line * LINE, look.titleColor());
+            centred(graphics, heading.get(line), headingTop() + line * LINE, look.titleColor());
         }
         hoverAt(mouseX, mouseY).ifPresent(line -> centred(graphics, line, viewBottom + 2, look.titleColor()));
         centred(graphics, footer(mouseX, mouseY), viewBottom + 2 + LINE, look.rulerLabelColor());

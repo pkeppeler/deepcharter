@@ -53,6 +53,7 @@ public final class SeatedHotbar {
     private static final HudKeepClear.Source HELD_NAME = SeatedHotbar::keepClearHeldName;
 
     static void init() {
+        // hud-top-ok: the hotbar and held name sit at the bottom
         HudKeepClear.register(SeatedHotbar::keepClear);
         HudKeepClear.register(HELD_NAME);
         // The held item's name steps aside for a transmission: on a short GUI the panel has no room that is not on it

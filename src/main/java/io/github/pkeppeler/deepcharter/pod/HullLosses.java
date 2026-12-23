@@ -56,6 +56,7 @@ public final class HullLosses {
         }
         forgetIfRaised(pod);
         record(pod, cause, damage, pod.hull() - damage);
+        PodEvents.HULL_LOST.invoker().onHullLost(pod, cause, Math.min(damage, pod.hull()));
         taking = pod;
         try {
             pod.damageHull(damage);
