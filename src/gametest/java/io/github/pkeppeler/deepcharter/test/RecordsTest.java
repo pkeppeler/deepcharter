@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
@@ -9,9 +10,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -26,10 +30,13 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.List;
@@ -320,6 +327,37 @@ public class RecordsTest {
                 "the door should say %s, says %s",
                 key,
                 line);
+    }
+
+    @GameTest(environment = "deepcharter-test:colony_power_chunk", maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void anOfficeThatIsNotThereKeepsItsLampsOnTheTownsPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = level.getServer();
+        ColonySite.Placed colony = Colony.placed(server).orElseThrow();
+        ColonySite without = builtWithNoBuildings(helper, server);
+        List<ColonyLayout.Light> own = ColonyLayout.read(server).power().orElseThrow().lights().stream()
+                .filter(light -> light.building().equals(Optional.of(Building.PERSONNEL_OFFICE.id())))
+                .toList();
+        ColonyChunks.whenTicking(helper, level, ColonyChunks.of(colony), () -> true, () -> {
+            BlockPos lamp = own.stream()
+                    .map(light -> colony.center().offset(light.at()))
+                    .filter(pos -> level.getBlockState(pos).hasProperty(TextureProperties.ACTIVE))
+                    .findFirst()
+                    .orElseThrow(() -> failure(helper, "the Personnel Office has no lamp"));
+            WorldData.swap(server)
+                    .with(ColonySite.TYPE, without)
+                    .with(TownPower.TYPE, new TownPower())
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .run(() -> {
+                        TownLights.replan();
+                        TownLights.draw(server, TownPowers.on());
+                        expect(helper, level.getBlockState(lamp).getValue(TextureProperties.ACTIVE), "the lamp is on");
+                        TownLights.draw(server, new TownPower());
+                    });
+            TownLights.replan();
+            TownLights.draw(server, TownPower.get(server));
+            helper.succeed();
+        });
     }
 
     private static boolean offersMorale(MinecraftServer server, ServerPlayer player, BlockPos processor) {

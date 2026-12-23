@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.terminal;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -43,11 +42,8 @@ public final class Terminals {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> down = down(player.level().getServer(), granted.type());
-                if (down.equals(Optional.of(TerminalRefusal.BUILDING_SHUT))) {
-                    yield refuseShut(player, granted.type());
-                }
                 if (down.isPresent()) {
-                    yield refuse(player, down.get());
+                    yield refuse(player, granted.type(), down.get());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.OPENED.invoker().onOpened(player.level().getServer(), granted.type(), player, pos);
@@ -67,11 +63,8 @@ public final class Terminals {
             case Access.Denied denied -> refuse(player, denied.refusal());
             case Access.Granted granted -> {
                 Optional<TerminalRefusal> refusal = run(player, granted, pos, action, args);
-                if (refusal.equals(Optional.of(TerminalRefusal.BUILDING_SHUT))) {
-                    yield refuseShut(player, granted.type());
-                }
                 if (refusal.isPresent()) {
-                    yield refuse(player, refusal.get());
+                    yield refuse(player, granted.type(), refusal.get());
                 }
                 sendView(player, pos, granted);
                 TerminalEvents.ACTED.invoker().onActed(player.level().getServer(), granted.type(), player, action);
@@ -247,25 +240,24 @@ public final class Terminals {
         return Optional.empty();
     }
 
-    /** {@link TerminalRefusal#BUILDING_SHUT}, told with the building's name. */
-    private static Optional<TerminalRefusal> refuseShut(ServerPlayer player, TerminalType type) {
-        Optional<Building> building = Buildings.of(type);
-        if (building.isPresent()) {
-            // action-bar: deepcharter.terminal.refusal.building_shut
-            player.sendOverlayMessage(Component.translatable(
-                    TerminalRefusal.BUILDING_SHUT.translationKey(),
-                    building.get().title()));
-        }
-        TerminalEvents.REFUSED.invoker().onRefused(player, TerminalRefusal.BUILDING_SHUT);
-        return Optional.of(TerminalRefusal.BUILDING_SHUT);
-    }
-
     static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalRefusal refusal) {
         // An action refused by its own handler has told the player already.
         if (refusal != TerminalRefusal.ACTION_REFUSED) {
             // action-bar: deepcharter.terminal.refusal.*
             player.sendOverlayMessage(refusal.message());
         }
+        TerminalEvents.REFUSED.invoker().onRefused(player, refusal);
+        return Optional.of(refusal);
+    }
+
+    /** As {@link #refuse(ServerPlayer, TerminalRefusal)} at a terminal of {@code type}: a shut building is named. */
+    private static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalType type, TerminalRefusal refusal) {
+        if (refusal != TerminalRefusal.BUILDING_SHUT) {
+            return refuse(player, refusal);
+        }
+        // action-bar: deepcharter.terminal.refusal.building_shut
+        player.sendOverlayMessage(Component.translatable(
+                refusal.translationKey(), Buildings.of(type).orElseThrow().title()));
         TerminalEvents.REFUSED.invoker().onRefused(player, refusal);
         return Optional.of(refusal);
     }

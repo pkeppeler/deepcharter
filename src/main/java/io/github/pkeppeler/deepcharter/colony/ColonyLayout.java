@@ -89,13 +89,16 @@ public record ColonyLayout(
      * @param facing   the way the door and the breaker face, out of the building
      * @param door     the cells of its doorway, which the shutter fills while it is shut
      * @param terminal where the lower half of its own terminal stands inside, when it has one
+     * @param houseBefore whether the house stood before it had a breaker: a colony without the building keeps its lamps
      */
-    public record Site(BlockPos breaker, Direction facing, List<BlockPos> door, Optional<BlockPos> terminal) {
+    public record Site(
+            BlockPos breaker, Direction facing, List<BlockPos> door, Optional<BlockPos> terminal, boolean houseBefore) {
         private static final Codec<Site> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         BlockPos.CODEC.fieldOf("breaker").forGetter(Site::breaker),
                         Direction.CODEC.fieldOf("facing").forGetter(Site::facing),
                         BlockPos.CODEC.listOf().fieldOf("door").forGetter(Site::door),
-                        BlockPos.CODEC.optionalFieldOf("terminal").forGetter(Site::terminal))
+                        BlockPos.CODEC.optionalFieldOf("terminal").forGetter(Site::terminal),
+                        Codec.BOOL.optionalFieldOf("house_before", false).forGetter(Site::houseBefore))
                 .apply(instance, Site::new));
 
         public Site {
