@@ -4,9 +4,12 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -55,7 +58,10 @@ public final class UpgradeTerminal {
     static void register() {
         TerminalActions.register(TerminalTypes.UPGRADE_TERMINAL, BUY, UpgradeTerminal::runBuy);
         TerminalFeatures.register(TerminalTypes.UPGRADE_TERMINAL, UpgradeView.STREAM_CODEC, UpgradeTerminal::view);
-        PodPick.register(TerminalTypes.UPGRADE_TERMINAL);
+        PodPick.register(
+                TerminalTypes.UPGRADE_TERMINAL,
+                (pod, charter) ->
+                        charter.map(acting -> takesPartsOf(pod, acting)).orElse(false));
     }
 
     private sealed interface Parked {
@@ -148,7 +154,7 @@ public final class UpgradeTerminal {
                     pod.setHull(pod.maxHull());
                 }
             }
-            case FUEL_TANK -> pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            case FUEL_TANK -> PodFuel.fillTank(pod);
             case DRILL,
                     ENGINE,
                     RADIATOR,
@@ -170,6 +176,13 @@ public final class UpgradeTerminal {
         }
     }
 
+    /** True when a part bought by {@code charter} would count on {@code pod}: its own pod, or one not registered. */
+    private static boolean takesPartsOf(PodEntity pod, Charter charter) {
+        return PodComponents.registration(pod)
+                .map(registration -> registration.owner().equals(charter.id()))
+                .orElse(true);
+    }
+
     /**
      * The served pod is another charter's when its registered owner is not the buyer's, even a dormant or missing owner
      * whose pod anyone may use: a part is stamped for the buyer and counts only for the owner, so one sold there would
@@ -178,10 +191,8 @@ public final class UpgradeTerminal {
     private static Parked parked(ServerPlayer player, Charter charter, BlockPos terminal) {
         ServerLevel level = player.level();
         List<PodEntity> parked = Terminals.parkedPods(level, terminal);
-        Optional<PodEntity> ours = PodPick.served(player, terminal, Optional.of(charter))
-                .filter(pod -> PodComponents.registration(pod)
-                        .map(registration -> registration.owner().equals(charter.id()))
-                        .orElse(true));
+        Optional<PodEntity> ours =
+                PodPick.served(player, terminal, Optional.of(charter)).filter(pod -> takesPartsOf(pod, charter));
         if (ours.isPresent()) {
             return new Parked.Ours(ours.get());
         }
@@ -192,9 +203,14 @@ public final class UpgradeTerminal {
     public static UpgradeView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> onCharter, BlockPos terminal) {
         Charter charter = onCharter.orElseThrow();
+        List<UpgradeView.Fuse> fuses = Arrays.stream(Building.values())
+                .filter(building -> Buildings.stands(server, building) && !Buildings.isAwake(server, building))
+                .map(building ->
+                        new UpgradeView.Fuse(building.id(), FuseSale.forSale(player.level(), charter, building)))
+                .toList();
         return switch (parked(player, charter, terminal)) {
-            case Parked.None _ -> new UpgradeView(Optional.empty(), false);
-            case Parked.Foreign _ -> new UpgradeView(Optional.empty(), true);
+            case Parked.None _ -> new UpgradeView(Optional.empty(), false, fuses);
+            case Parked.Foreign _ -> new UpgradeView(Optional.empty(), true, fuses);
             case Parked.Ours ours -> {
                 PodEntity pod = ours.pod();
                 List<UpgradeView.Slot> slots = new ArrayList<>();
@@ -217,7 +233,8 @@ public final class UpgradeTerminal {
                                 pod.chassis().isTug(),
                                 pod.chassis().hasNavigatorSeat(),
                                 slots)),
-                        false);
+                        false,
+                        fuses);
             }
         };
     }

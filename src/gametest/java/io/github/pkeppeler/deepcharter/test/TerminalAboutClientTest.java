@@ -55,11 +55,23 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
 
     /** A write-off armed past its confirm delay, so the button takes presses and the terms stay up for the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
-            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD),
+            new HangarView(HangarView.MoleState.NONE, 0, HangarView.PaintOffer.NO_POD, HangarView.Job.NONE),
             new HangarView(
                     HangarView.MoleState.WRECKED,
                     HangarView.ARM_WINDOW_TICKS - HangarView.CONFIRM_DELAY_TICKS,
-                    HangarView.PaintOffer.NO_POD));
+                    HangarView.PaintOffer.NO_POD,
+                    HangarView.Job.NONE),
+            // The first tow offered, its button where the new Mole's was, and taken with the tug free.
+            new HangarView(
+                    HangarView.MoleState.WORKING,
+                    0,
+                    HangarView.PaintOffer.NO_POD,
+                    new HangarView.Job(HangarView.JobState.OFFERED, 199, false, true)),
+            new HangarView(
+                    HangarView.MoleState.WORKING,
+                    0,
+                    HangarView.PaintOffer.NO_POD,
+                    new HangarView.Job(HangarView.JobState.TAKEN, 199, true, true)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -99,8 +111,10 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     HangarScreen hangar =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
                     context.runOnClient(client -> hangar.resize(size[0], size[1]));
-                    // A wreck holds the player's one place, so no row sells a new Mole beside it.
+                    // A wreck holds the player's one place, so no row sells a new Mole beside it, and the open job's
+                    // button stands in that row's place.
                     Set<String> hidden = state.mole() == HangarView.MoleState.WRECKED
+                                    || state.job().state() == HangarView.JobState.OFFERED
                             ? Set.of(HangarTerminal.ware(HangarTerminal.TAKE_MOLE))
                             : Set.of();
                     ClientChecks.requireNone(
@@ -115,8 +129,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must not
-     * cover it.
+     * The paint shop of a charter in debt (#2196): it draws the debt under the account, and a paint's tip must cover no
+     * readout.
      */
     private static void checkPaintShopInDebt(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> {
@@ -134,8 +148,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         TerminalView shop = new TerminalView(
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
-                Optional.<TerminalFeature>of(
-                        new HangarView(HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE)),
+                Optional.<TerminalFeature>of(new HangarView(
+                        HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
                 List.of(),
                 new PodChoice(List.of(pod), Optional.of(pod.id())));
         for (int[] size : SIZES) {
@@ -146,24 +160,27 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             context.waitTicks(2);
             ClientChecks.requireNone(
                     "the paint shop in debt at " + size[0] + " by " + size[1],
-                    context.computeOnClient(client -> debtCovered(paint)));
+                    context.computeOnClient(client -> readoutCovered(paint)));
         }
     }
 
-    /**
-     * A paint row whose tip covers the debt line. The status and account lines above it are not asked about: at this
-     * size a tip falls back over them, in debt or not.
-     */
-    private static Optional<String> debtCovered(HangarPaintScreen screen) {
+    /** A paint row whose tip covers a readout: the status lines, the account line or the debt line. */
+    private static Optional<String> readoutCovered(HangarPaintScreen screen) {
         List<AboutTip.Rect> readouts = screen.tipReadouts();
-        AboutTip.Rect debt = readouts.getLast();
         for (var child : screen.children()) {
             if (child instanceof CrtButton button && button.about().isPresent()) {
-                AboutTip.Box box =
-                        AboutTip.boxFor(Minecraft.getInstance().font, screen.tipBounds(), screen, button, readouts);
-                if (box.covers(debt)) {
-                    return Optional.of("the tip for '" + button.getMessage().getString() + "' covers the debt line "
-                            + debt + ": " + box);
+                AboutTip.Box box = AboutTip.boxFor(
+                        Minecraft.getInstance().font,
+                        screen.tipBounds(),
+                        screen,
+                        button,
+                        readouts,
+                        Optional.of(screen.tipSpare()));
+                Optional<AboutTip.Rect> covered =
+                        readouts.stream().filter(box::covers).findFirst();
+                if (covered.isPresent()) {
+                    return Optional.of("the tip for '" + button.getMessage().getString() + "' covers the readout "
+                            + covered.get() + ": " + box);
                 }
             }
         }
@@ -236,7 +253,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             if (!AboutTip.pointed(screen, button.getX() + 1, button.getY() + 1).equals(Optional.of(button))) {
                 return Optional.of("the tip does not show the pointed-at '" + label + "'");
             }
-            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts);
+            AboutTip.Box box = AboutTip.boxFor(client.font, bounds, screen, button, readouts, Optional.empty());
             if (box.lines().size() > AboutTip.MAX_LINES) {
                 return Optional.of(
                         "the line for '" + label + "' wraps to " + box.lines().size() + " rows, over the "

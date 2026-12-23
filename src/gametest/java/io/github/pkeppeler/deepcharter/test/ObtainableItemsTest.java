@@ -10,9 +10,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
+import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -37,12 +40,15 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pad.PadRegistry;
+import io.github.pkeppeler.deepcharter.pad.PadTerminals;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -772,6 +778,7 @@ public class ObtainableItemsTest {
                 "gauge_panel",
                 "grating",
                 "hauler_locker",
+                "hoist_house",
                 "hangar_console",
                 "hazard_band",
                 "lume_band",
@@ -783,7 +790,10 @@ public class ObtainableItemsTest {
                 "pipe_brass",
                 "pipe_brass_joint",
                 "railing",
+                "records_board",
                 "repair_station",
+                "company_store",
+                "shutter",
                 "riveted_plate",
                 "riveted_plate_red",
                 "steel_beam",
@@ -842,22 +852,26 @@ public class ObtainableItemsTest {
 
     /**
      * What our code hands a player in the colony outside any loot table or recipe, each read from the terminal that
-     * hands it out, so a sale that is no longer registered stops counting: the consumables the repair station has a buy
+     * hands it out, so a sale that is no longer registered stops counting: the consumables their terminal has a buy
      * row for, the parts the upgrade terminal sells, the crates the ore processor presses from spoil and the slag brick
      * it fuses from it, the handbook each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}),
      * and the find sets' reward units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
-        Set<String> repairRows = new HashSet<>();
-        if (TerminalActions.registered(TerminalTypes.REPAIR_STATION).contains(RepairStation.BUY)) {
-            TerminalWares.of(TerminalTypes.REPAIR_STATION).stream()
-                    .filter(ware -> ware.action().equals(RepairStation.BUY))
-                    .forEach(ware -> repairRows.add(ware.id()));
-        }
         for (Consumable consumable : Consumable.values()) {
-            if (repairRows.contains(RepairStation.ware(consumable))) {
+            TerminalType counter = consumable.counter();
+            if (TerminalActions.registered(counter).contains(RepairStation.BUY)
+                    && TerminalWares.of(counter).stream()
+                            .anyMatch(ware -> ware.action().equals(RepairStation.BUY)
+                                    && ware.id().equals(RepairStation.ware(consumable)))) {
                 items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
+            }
+        }
+        // The upgrade terminal sells each building's fuse (BuildingTest).
+        if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(FuseSale.BUY)) {
+            for (Building building : Building.values()) {
+                items.add(building.fuse());
             }
         }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
@@ -875,10 +889,19 @@ public class ObtainableItemsTest {
             items.add(SlagBrick.item());
         }
         items.add(HandbookRegistry.HANDBOOK);
+        if (TerminalActions.registered(PadRegistry.HOIST_HOUSE).contains(PadTerminals.BUY_PLATE)) {
+            items.add(PadRegistry.PLATE_ITEM);
+        }
         // The fuse box by the west gate hands one out while the town has no power (TownPowerTest).
         items.add(TownFuse.ITEM);
         // The hauler's toolbox on the Haul Road hands one to each player (HaulRoadTest).
         items.add(FuelRegistry.FUEL_CAN);
+        // A building's fuse turns up in the dig (FuseFindsTest).
+        for (Building building : Building.values()) {
+            if (FuseFinds.where(building).isPresent()) {
+                items.add(building.fuse());
+            }
+        }
         // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
         // plinth the sensor (FindSetsTest).
         items.add(PartUnits.unit(ComponentTrack.STRONGBOX));

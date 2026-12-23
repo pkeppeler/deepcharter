@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
@@ -95,29 +96,35 @@ public class SuitTracksTest {
 
     private static void withStation(GameTestHelper helper, Consumer<Station> body) {
         MinecraftServer server = helper.getLevel().getServer();
-        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
-            BlockPos relative = new BlockPos(0, 1, 0);
-            helper.setBlock(relative, TerminalTypes.REPAIR_STATION.block().defaultBlockState());
-            BlockPos pos = helper.absolutePos(relative);
-            MockPlayer buyer = MockPlayers.join(helper, "SuitBuyer");
-            buyer.player().setGameMode(GameType.SURVIVAL);
-            String name = "Suit " + UUID.randomUUID().toString().substring(0, 8);
-            if (Charters.found(server, buyer.player().getUUID(), name).isPresent()) {
-                throw helper.assertionException("founding the charter should succeed");
-            }
-            Charter charter =
-                    Charters.charterOfOrThrow(server, buyer.player().getUUID()).orElseThrow();
-            buyer.teleportTo(
-                    helper.getLevel(),
-                    Vec3.atCenterOf(pos).add(2, -buyer.player().getEyeHeight(), 0),
-                    0,
-                    0);
-            if (Charters.deposit(server, charter.id(), FUNDS).isPresent()) {
-                throw helper.assertionException("funding the account should succeed");
-            }
-            body.accept(new Station(pos, buyer, charter));
-            buyer.player().setGameMode(GameType.SPECTATOR);
-        });
+        BuildingPower open = TownPowers.everyBuildingAwake();
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, open)
+                .run(() -> {
+                    BlockPos relative = new BlockPos(0, 1, 0);
+                    helper.setBlock(
+                            relative, TerminalTypes.COMPANY_STORE.block().defaultBlockState());
+                    BlockPos pos = helper.absolutePos(relative);
+                    MockPlayer buyer = MockPlayers.join(helper, "SuitBuyer");
+                    buyer.player().setGameMode(GameType.SURVIVAL);
+                    String name = "Suit " + UUID.randomUUID().toString().substring(0, 8);
+                    if (Charters.found(server, buyer.player().getUUID(), name).isPresent()) {
+                        throw helper.assertionException("founding the charter should succeed");
+                    }
+                    Charter charter = Charters.charterOfOrThrow(
+                                    server, buyer.player().getUUID())
+                            .orElseThrow();
+                    buyer.teleportTo(
+                            helper.getLevel(),
+                            Vec3.atCenterOf(pos).add(2, -buyer.player().getEyeHeight(), 0),
+                            0,
+                            0);
+                    if (Charters.deposit(server, charter.id(), FUNDS).isPresent()) {
+                        throw helper.assertionException("funding the account should succeed");
+                    }
+                    body.accept(new Station(pos, buyer, charter));
+                    buyer.player().setGameMode(GameType.SPECTATOR);
+                });
     }
 
     /** The saved form, the sent form and the clamps of the tracks, by literal values. */

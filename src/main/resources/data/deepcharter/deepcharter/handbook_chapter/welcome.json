@@ -8,19 +8,43 @@
       "id": "deepcharter:handbook/welcome/join_charter",
       "text": {
         "translate": "deepcharter.handbook.directive.welcome.join_charter"
-      }
+      },
+      "places": [
+        "contract_terminal"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/back_online/power_town",
       "text": {
         "translate": "deepcharter.handbook.directive.back_online.power_town"
-      }
+      },
+      "places": [
+        "breaker"
+      ],
+      "keys": [
+        "use"
+      ]
     },
     {
       "id": "deepcharter:handbook/meet_the_mole/board_mole",
       "text": {
         "translate": "deepcharter.handbook.directive.meet_the_mole.board_mole"
-      }
+      },
+      "places": [
+        "mole",
+        "hangar"
+      ],
+      "keys": [
+        "use"
+      ]
     }
+  ],
+  "pages": [
+    "deepcharter:handbook/welcome/join_charter",
+    "deepcharter:handbook/back_online/power_town",
+    "deepcharter:handbook/meet_the_mole/board_mole"
   ]
 }

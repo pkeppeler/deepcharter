@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
@@ -56,6 +57,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            OpenGround.prepare(context, singleplayer.getServer());
             Scene scene = singleplayer.getServer().computeOnServer(RepairStationClientTest::setUp);
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
@@ -71,16 +73,16 @@ public class RepairStationClientTest implements FabricClientGameTest {
                     account(singleplayer, scene) == START_BALANCE - 10,
                     "10 HP cost $10, the account is $" + account(singleplayer, scene));
 
-            clickRow(context, "BUY DYNAMITE $120");
+            clickRow(context, "BUY FLARE $12");
             ClientWait.until(
                     context,
-                    "one dynamite carried",
-                    () -> carried(singleplayer, Consumable.DYNAMITE) == 1,
-                    () -> carried(singleplayer, Consumable.DYNAMITE) + " dynamite, account $"
+                    "one flare carried",
+                    () -> carried(singleplayer, Consumable.THROWN_FLARE) == 1,
+                    () -> carried(singleplayer, Consumable.THROWN_FLARE) + " flares, account $"
                             + account(singleplayer, scene));
             require(
-                    account(singleplayer, scene) == START_BALANCE - 10 - 120,
-                    "the dynamite cost $120, the account is $" + account(singleplayer, scene));
+                    account(singleplayer, scene) == START_BALANCE - 10 - 12,
+                    "the flare cost $12, the account is $" + account(singleplayer, scene));
 
             clickRow(context, "REPAIR ALL");
             ClientWait.until(
@@ -90,9 +92,14 @@ public class RepairStationClientTest implements FabricClientGameTest {
                     () -> "hull " + hull(singleplayer, scene) + " of "
                             + scene.pod().maxHull() + ", account $" + account(singleplayer, scene));
             require(
-                    account(singleplayer, scene) == START_BALANCE - 10 - 120 - 30 * 1,
+                    account(singleplayer, scene) == START_BALANCE - 10 - 12 - 30 * 1,
                     "the rest of the hull cost $30, the account is $" + account(singleplayer, scene));
             expectTheSootRowsOnlyWhereTheyApply(context, singleplayer, scene);
+            // Suit tiers are sold at the Company Store (#2205).
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(
+                    new TerminalOpenPayload(scene.station().west(4))));
+            ClientWait.screen(context, RepairStationScreen.class);
             expectTheSuitRowsMoveOnAsTiersAreBought(context, singleplayer, scene);
             context.setScreen(() -> null);
         }
@@ -287,8 +294,8 @@ public class RepairStationClientTest implements FabricClientGameTest {
                     List<Button> buttons = ClientChecks.buttons(screen);
                     for (int i = 0; i < buttons.size(); i++) {
                         if (buttons.get(i).getMessage().getString().equals(label)
-                                && rows.add(tab + " " + (RepairRows.firstRow(screen) + i))) {
-                            shownOn = tab;
+                                && rows.add(RepairRows.tab(screen) + " " + (RepairRows.firstRow(screen) + i))) {
+                            shownOn = RepairRows.tab(screen);
                             shownAt = RepairRows.firstRow(screen);
                         }
                     }
@@ -318,6 +325,9 @@ public class RepairStationClientTest implements FabricClientGameTest {
         BlockPos station = here.east(2);
         server.overworld()
                 .setBlock(station, TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);
+        TownPowers.openBuildings(server);
+        server.overworld()
+                .setBlock(station.west(4), TerminalTypes.COMPANY_STORE.block().defaultBlockState(), 3);
         PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
         pod.setPos(here.getX() + 0.5, here.getY(), here.getZ() + 4.5);
         server.overworld().addFreshEntity(pod);

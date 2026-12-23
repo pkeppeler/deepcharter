@@ -11,13 +11,16 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param readable false when the saved work orders are of a version this build cannot read: no order is listed then
  * @param orders   every {@link WorkOrder}, in the enum's order, when readable
+ * @param officeShut true when the Personnel Office stands shut and the charter has been deep enough to be told
  */
-public record WorkOrdersView(boolean readable, List<Entry> orders) implements TerminalFeature {
+public record WorkOrdersView(boolean readable, List<Entry> orders, boolean officeShut) implements TerminalFeature {
     public static final StreamCodec<ByteBuf, WorkOrdersView> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL,
             WorkOrdersView::readable,
             Entry.STREAM_CODEC.apply(ByteBufCodecs.list()),
             WorkOrdersView::orders,
+            ByteBufCodecs.BOOL,
+            WorkOrdersView::officeShut,
             WorkOrdersView::new);
 
     /** One order, how much of the current round the charter has handed in, and how many rounds it has completed. */

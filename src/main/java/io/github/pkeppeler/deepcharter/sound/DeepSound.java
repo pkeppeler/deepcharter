@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the cave-in, {@code cave_in.*} (#1293)
  *   <li>the chord of a machine coming online, {@code terminal.online} (#1267)
  *   <li>the gate breaker and the lamps coming on, {@code town.*} (#2198)
+ *   <li>Hal keying his radio, {@code radio.hal} (#2203)
  *   <li>the wax cylinders' recordings, {@code phonograph.*} (#864)
  *   <li>the two variants of "Au clair de la lune", {@code song.*} (#861)
  *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
@@ -25,11 +26,17 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
  *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
  *       flame burning down
+ *   <li>a fuse tin turning up in the dig, {@code fuse.find}: the file of {@code find_set.place}, with its own
+ *       subtitle (#2193)
+ *   <li>a building's shutter rolling up, {@code town.shutter}: the file of {@code town.lamps}, with its own subtitle
+ *       (#2205)
  * </ul>
  */
 public enum DeepSound {
     TOWN_BREAKER("town.breaker"),
     TOWN_LAMPS("town.lamps"),
+    /** Hal keying his radio (#2203). */
+    RADIO_HAL("radio.hal"),
     POD_ENGINE_IDLE("pod.engine_idle"),
     POD_ENGINE_DRIVE("pod.engine_drive"),
     POD_ENGINE_DRILL_SIDE("pod.engine_drill_side"),
@@ -180,7 +187,9 @@ public enum DeepSound {
     LIGHT_OUT("light.out"),
     LIGHT_FIZZLE("light.fizzle"),
     FIND_SET_PLACE("find_set.place"),
-    FIND_SET_COMPLETE("find_set.complete");
+    FIND_SET_COMPLETE("find_set.complete"),
+    FUSE_FIND("fuse.find"),
+    TOWN_SHUTTER("town.shutter");
 
     private final SoundEvent event;
 

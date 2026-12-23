@@ -262,13 +262,32 @@ public class ThemeLooksTest {
                         2,
                         // #1642: lowered from 0.5; only for a GUI too narrow for the line under chat since #1919.
                         0.645,
-                        0xFF7CFC9A),
+                        0xFF7CFC9A,
+                        4,
+                        3,
+                        0xFFFFE9A8,
+                        0xA0000000),
                 HudLook.of(area("hud", null)));
         expect(
                 helper,
                 "transmission",
                 new TransmissionLook(
-                        0xEA050A06, 0xFF7CFC9A, 0xFF7CFC9A, 0xFFFFC857, 0xFFFF5A4F, 320, 200, 16, 0.4, 6, 100, 2),
+                        0xEA050A06,
+                        0xFF7CFC9A,
+                        0xFF7CFC9A,
+                        0xFFFFC857,
+                        0xFFFF5A4F,
+                        320,
+                        200,
+                        16,
+                        0.4,
+                        6,
+                        100,
+                        2,
+                        260,
+                        0.14,
+                        70,
+                        240),
                 TransmissionLook.of(area("transmission", null)));
         expect(helper, "breach", new BreachLook(20, 8, 4, 10, 3, 0xFF000000), BreachLook.of(area("breach", null)));
         expect(

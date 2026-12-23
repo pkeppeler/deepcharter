@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.repair;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -45,6 +46,10 @@ final class Consumables {
             return refusal(
                     !player.isPassenger() && LooseCharges.isLoose(consumable) ? "charge_hand_aim" : "not_piloting");
         }
+        // A rider who left or was removed keeps the seat, not the use of the charter's other Moles (#2213).
+        if (!PodComponents.mayUse(player, pod)) {
+            return refusal("not_your_pod");
+        }
         if (pod.hull() <= 0f || Wrecks.isWreck(pod)) {
             return refusal("wreck");
         }
@@ -63,6 +68,7 @@ final class Consumables {
                     THROWN_DECOY,
                     THROWN_CHARGE,
                     TETHER,
+                    TOW_CABLE,
                     BOLT_DRIVER,
                     BOLT,
                     AIR_CANISTER,

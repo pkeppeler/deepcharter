@@ -14,5 +14,9 @@
   "accountMargin": 4,
   "accountChatGap": 2,
   "accountY": 0.645,
-  "accountColor": "#7CFC9A"
+  "accountColor": "#7CFC9A",
+  "objectiveMargin": 4,
+  "objectivePad": 3,
+  "objectiveColor": "#FFE9A8",
+  "objectiveBackColor": "#A0000000"
 }

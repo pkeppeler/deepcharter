@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -246,31 +247,40 @@ public class SpecSheetsTest {
             GameTestHelper helper, TerminalType type, String name, Consumer<Terminal> body) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer[] buyer = new MockPlayer[1];
-        WorldData.with(server, TownPower.TYPE, TownPowers.on(), () -> {
-            BlockPos relative = new BlockPos(0, 1, 0);
-            helper.setBlock(relative, type.block().defaultBlockState());
-            BlockPos pos = helper.absolutePos(relative);
-            buyer[0] = join(helper, name);
-            ServerPlayer player = buyer[0].player();
-            player.setGameMode(GameType.SURVIVAL);
-            expect(
-                    helper,
-                    Charters.found(server, player.getUUID(), name + " Co").isEmpty(),
-                    "founding the charter should succeed");
-            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
-                    .orElseThrow()
-                    .id();
-            expect(helper, Charters.deposit(server, charter, 10_000).isEmpty(), "funding the account should succeed");
-            buyer[0].teleportTo(helper.getLevel(), Vec3.atCenterOf(pos).add(2, -player.getEyeHeight(), 0), 0, 0);
-            body.accept(new Terminal(buyer[0], player, pos, charter));
-        });
+        BuildingPower open = TownPowers.everyBuildingAwake();
+        WorldData.swap(server)
+                .with(TownPower.TYPE, TownPowers.on())
+                .with(BuildingPower.TYPE, open)
+                .run(() -> {
+                    BlockPos relative = new BlockPos(0, 1, 0);
+                    helper.setBlock(relative, type.block().defaultBlockState());
+                    BlockPos pos = helper.absolutePos(relative);
+                    buyer[0] = join(helper, name);
+                    ServerPlayer player = buyer[0].player();
+                    player.setGameMode(GameType.SURVIVAL);
+                    expect(
+                            helper,
+                            Charters.found(server, player.getUUID(), name + " Co")
+                                    .isEmpty(),
+                            "founding the charter should succeed");
+                    CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id();
+                    expect(
+                            helper,
+                            Charters.deposit(server, charter, 10_000).isEmpty(),
+                            "funding the account should succeed");
+                    buyer[0].teleportTo(
+                            helper.getLevel(), Vec3.atCenterOf(pos).add(2, -player.getEyeHeight(), 0), 0, 0);
+                    body.accept(new Terminal(buyer[0], player, pos, charter));
+                });
         return buyer[0];
     }
 
     @GameTest(maxTicks = 200)
-    public void theFirstBuyAtTheRepairStationShowsTheSheetOnce(GameTestHelper helper) {
+    public void theFirstBuyAtTheStoreShowsTheSheetOnce(GameTestHelper helper) {
         Item bought = RepairRegistry.item(Consumable.BLASTING_CHARGE);
-        MockPlayer buyer = atTerminal(helper, TerminalTypes.REPAIR_STATION, "SpecBuyer", terminal -> {
+        MockPlayer buyer = atTerminal(helper, TerminalTypes.COMPANY_STORE, "SpecBuyer", terminal -> {
             CompoundTag args = new CompoundTag();
             args.putString(
                     RepairStation.ITEM_KEY, Consumable.BLASTING_CHARGE.itemId().toString());

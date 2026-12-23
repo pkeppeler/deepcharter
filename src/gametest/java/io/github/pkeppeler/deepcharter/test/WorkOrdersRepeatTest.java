@@ -5,7 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrderData;
 import io.github.pkeppeler.deepcharter.market.WorkOrders;
@@ -54,10 +55,9 @@ public class WorkOrdersRepeatTest {
     private static final String ORDER_DONE = "deepcharter.market.refusal.order_done";
     private static final String UNREADABLE_CARGO = "deepcharter.market.refusal.unreadable_cargo";
 
-    /** Lets the player's charter see the act 2 order: it has reached the top of layer 3. */
-    private static void reachLayerThree(MinecraftServer server, ServerPlayer player) {
-        Charters.recordDeepestPoint(
-                server, WorkOrdersTest.charter(server, player).id(), LayerChain.topDepth(server.registryAccess(), 3));
+    /** Wakes the Personnel Office, in the buildings {@code withProcessorOnline} swapped in, so it posts the order. */
+    private static void openPersonnel(MinecraftServer server) {
+        BuildingPower.get(server).wake(Building.PERSONNEL_OFFICE, 0);
     }
 
     private static PodEntity podAt(GameTestHelper helper, Vec3 at, OreType... ores) {
@@ -121,7 +121,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Regular", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             long before = balance(server, player);
 
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 10);
@@ -184,7 +184,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Overstock", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 25);
             WorkOrdersTest.expectDone(
                     helper,
@@ -208,8 +208,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer first = WorkOrdersTest.player(helper, "Gamma", true);
             MockPlayer second = WorkOrdersTest.player(helper, "Delta", true);
             BlockPos processor = WorkOrdersTest.processorFor(helper, first);
-            reachLayerThree(server, first.player());
-            reachLayerThree(server, second.player());
+            openPersonnel(server);
             second.teleportTo(helper.getLevel(), first.player().position(), 0, 0);
             WorkOrdersTest.carry(first.player(), OreType.SILVERIUM, 10);
             WorkOrdersTest.carry(second.player(), OreType.SILVERIUM, 3);
@@ -266,9 +265,9 @@ public class WorkOrdersRepeatTest {
                 }));
     }
 
-    /** The act 2 order is offered once the charter has reached layer 3, and refuses (taking nothing) before. */
+    /** A repeatable order is offered once the Personnel Office is awake, and refuses (taking nothing) before. */
     @GameTest
-    public void theMoraleInitiativeOpensAtLayerThree(GameTestHelper helper) {
+    public void theMoraleInitiativeWaitsForThePersonnelOffice(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         WorkOrdersTest.withProcessorOnline(server, () -> {
             MockPlayer mock = WorkOrdersTest.player(helper, "Junior", true);
@@ -276,24 +275,24 @@ public class WorkOrdersRepeatTest {
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 10);
             if (view(server, player, processor).orders().stream().anyMatch(entry -> entry.order() == MORALE)) {
-                throw failure(helper, "a charter above layer 3 is not offered the Morale Initiative");
+                throw failure(helper, "a shut Personnel Office posts no Morale Initiative");
             }
             WorkOrdersTest.expectKey(
                     helper,
                     LOCKED,
                     WorkOrders.deliver(WorkOrdersTest.context(server, player, processor), MORALE),
-                    "a delivery before layer 3");
+                    "a delivery to a shut office");
             WorkOrdersTest.expectRefused(
                     helper,
                     TerminalRefusal.ACTION_REFUSED,
                     Terminals.act(player, processor, WorkOrders.DELIVER, WorkOrdersTest.orderArgs(MORALE)),
-                    "a delivery before layer 3");
+                    "a delivery to a shut office");
             if (WorkOrdersTest.carried(player, OreType.SILVERIUM) != 10) {
                 throw failure(helper, "a locked order takes no ore");
             }
-            reachLayerThree(server, player);
+            openPersonnel(server);
             if (view(server, player, processor).orders().stream().noneMatch(entry -> entry.order() == MORALE)) {
-                throw failure(helper, "a charter that reached layer 3 is offered the Morale Initiative");
+                throw failure(helper, "an awake Personnel Office posts the Morale Initiative");
             }
         });
         helper.succeed();
@@ -306,7 +305,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Hauler", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             PodEntity pod = podBeside(helper, processor, 4, ores(OreType.SILVERIUM, 7));
             try {
                 WorkOrdersTest.carry(player, OreType.SILVERIUM, 6);
@@ -371,7 +370,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer rival = WorkOrdersTest.player(helper, "Rival", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             PodEntity theirs = podBeside(helper, processor, 3, ores(OreType.SILVERIUM, 7));
             PodEntity far = podBeside(helper, processor, 40, ores(OreType.SILVERIUM, 7));
             try {
@@ -404,7 +403,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Reader", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             PodEntity pod = podBeside(helper, processor, 4, ores(OreType.SILVERIUM, 7));
             try {
                 TagValueOutput output =
@@ -465,7 +464,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Convoy", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             PodEntity far = podBeside(helper, processor, 5, ores(OreType.SILVERIUM, 5));
             PodEntity near = podBeside(helper, processor, 3, ores(OreType.SILVERIUM, 4));
             try {
@@ -529,7 +528,7 @@ public class WorkOrdersRepeatTest {
                         WorkOrders.deliver(WorkOrdersTest.context(server, player, processor), MORALE),
                         "a delivery of a locked order from a hold");
                 expectHoldsUntouched(helper, pod, second, server, player, "the locked order");
-                reachLayerThree(server, player);
+                openPersonnel(server);
                 long before = balance(server, player);
                 Charters.deposit(server, WorkOrdersTest.charter(server, player).id(), Long.MAX_VALUE - 10 - before);
                 if (WorkOrders.deliver(WorkOrdersTest.context(server, player, processor), MORALE)
@@ -688,7 +687,7 @@ public class WorkOrdersRepeatTest {
             MockPlayer mock = WorkOrdersTest.player(helper, "Archivist", true);
             ServerPlayer player = mock.player();
             BlockPos processor = WorkOrdersTest.processorFor(helper, mock);
-            reachLayerThree(server, player);
+            openPersonnel(server);
             WorkOrdersTest.carry(player, OreType.SILVERIUM, 15);
             WorkOrdersTest.expectDone(
                     helper,
@@ -744,11 +743,8 @@ public class WorkOrdersRepeatTest {
                 || MORALE.ore() != OreType.SILVERIUM
                 || MORALE.reward() != 1250
                 || MORALE.reward()
-                        != Math.round(MORALE.quantity() * MORALE.ore().value() * 1.25)
-                || MORALE.unlockLayer() != 3
-                || WorkOrder.FOUNDERS_HANDS.unlockLayer() != 0) {
-            throw failure(
-                    helper, "the Morale Initiative is saved as morale_initiative: 10 Silverium for $1250 from layer 3");
+                        != Math.round(MORALE.quantity() * MORALE.ore().value() * 1.25)) {
+            throw failure(helper, "the Morale Initiative is saved as morale_initiative: 10 Silverium for $1250");
         }
         if (WorkOrder.values().length != 2) {
             throw failure(

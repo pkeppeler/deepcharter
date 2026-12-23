@@ -384,7 +384,9 @@ class TownTest(unittest.TestCase):
                         for height in range(door.height):
                             at = (x + dx * step + along[0] * width, y + height, z + dz * step + along[1] * width)
                             # Mine track lies flat and ore cars stand on it, in the bay's own track lane: a pod flies by them.
-                            self.assertTrue(self.free(*at) or self.cells[at][0] in TRACK, f"{door.building}: {at} blocks the door")
+                            # A shut building's shutter is its door: it is gone once the fuse is in.
+                            open_ = self.free(*at) or self.cells[at][0] in TRACK + ("deepcharter:shutter",)
+                            self.assertTrue(open_, f"{door.building}: {at} blocks the door")
 
     def test_a_pod_fits_the_hangars_bay_and_the_works_bay(self):
         """Each bay is 4 wide and 4 high through its wall and two blocks either side of it: the Prospector's 2.9 passes."""

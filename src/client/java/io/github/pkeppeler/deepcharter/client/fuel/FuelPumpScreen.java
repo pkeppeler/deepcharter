@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.fuel;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.AccountText;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
@@ -14,16 +15,21 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.HoveredItemScreen;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pad.PadView;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -39,25 +45,29 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The online screen of the fuel pump: the account, the tank of the pod parked at the pump, and the original's buttons, a few
- * fixed amounts and FILL UP. The screen shows what this client can see (the synced pod and charter) and greys out what would
- * certainly be refused; it never decides. The server checks every press and answers with the new view, which {@link #update}
- * takes in place.
+ * fixed amounts, FILL UP and a spare tank for the pack (the reserve tank, #2205). The screen shows what this client can
+ * see (the synced pod and charter) and greys out what would certainly be refused; it never decides. The server checks
+ * every press and answers with the new view, which {@link #update} takes in place.
  */
-public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen {
+public final class FuelPumpScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;
     private static final int BUTTON_WIDTH = 70;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
+    private static final int PADS_WIDTH = 56;
 
     private TerminalView view;
     private final Typewriter typewriter;
     private final List<CrtButton> buyButtons = new ArrayList<>();
     private @Nullable CrtButton fillButton;
     private @Nullable CrtButton coolantButton;
+    private @Nullable CrtButton padsButton;
+    private @Nullable CrtButton spareButton;
     /** Where the coolant line was last drawn, so a test can hold its tip rect to it; -1 before the first frame. */
     private int coolantLineY = -1;
 
@@ -88,9 +98,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
 
     @Override
     public void update(TerminalView newer) {
-        boolean podsChanged = !view.pods().equals(newer.pods());
+        boolean podsChanged = !view.pods().equals(newer.pods())
+                || !view.feature(PadView.class)
+                        .map(PadView::awake)
+                        .equals(newer.feature(PadView.class).map(PadView::awake));
         view = newer;
-        // Only the pod switch is built from the view: a buy keeps the buttons, and the focus on the one pressed.
+        // Only the pod switch and PADS come from the view: a buy keeps the buttons and the focus on the one pressed.
         if (podsChanged) {
             rebuildWidgets();
         }
@@ -139,6 +152,32 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.fuel_pump.load_coolant"),
                         button -> loadCoolant())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
+        // The reserve tank (#2205), in the close row's last column: the pilot's way to carry fuel out of reach of it.
+        CompoundTag spare = new CompoundTag();
+        spare.putString(
+                RepairStation.ITEM_KEY, Consumable.RESERVE_FUEL_TANK.itemId().toString());
+        spareButton = addRenderableWidget(new CrtButton(
+                        contentLeft(MARGIN) + 3 * (buttonWidth + GAP),
+                        closeY,
+                        buttonWidth,
+                        BUTTON_HEIGHT,
+                        Component.translatable(
+                                "screen.deepcharter.fuel_pump.spare",
+                                Money.format(Consumable.RESERVE_FUEL_TANK.price())),
+                        button -> ClientPlayNetworking.send(
+                                new TerminalActionPayload(view.pos(), RepairStation.BUY, spare)))
+                .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK))));
+        // The pads (#2208) are pressed here from the seat, on every pump once the Hoist House runs them.
+        padsButton = view.feature(PadView.class).filter(PadView::awake).isPresent()
+                ? addRenderableWidget(new CrtButton(
+                                contentRight(MARGIN) - PADS_WIDTH,
+                                closeY,
+                                PADS_WIDTH,
+                                BUTTON_HEIGHT,
+                                Component.translatable("screen.deepcharter.pad.open"),
+                                button -> minecraft.gui.setScreen(new PadScreen(view))))
+                        .about(Component.translatable("screen.deepcharter.pad.open.about"))
+                : null;
         int rowY = closeY - GAP - BUTTON_HEIGHT;
         Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
         int x = contentLeft(MARGIN);
@@ -161,6 +200,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.fuel_pump.fill"),
                         button -> fill())
                 .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL))));
+        placePads(rows());
     }
 
     private void buy(int litres) {
@@ -204,6 +244,15 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtButton coolant = Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
         Optional<String> greyed = coolantGreyed(pod);
         coolant.active = greyed.isEmpty();
+        CrtButton spare = Objects.requireNonNull(spareButton, "SPARE TANK button is built by layout() in init()");
+        long shortfall = Consumable.RESERVE_FUEL_TANK.price() - balance();
+        spare.active = shortfall <= 0;
+        Component spareLine =
+                TerminalWares.about(TerminalTypes.FUEL_PUMP, RepairStation.ware(Consumable.RESERVE_FUEL_TANK));
+        spare.about(
+                shortfall <= 0
+                        ? spareLine
+                        : Component.translatable("screen.deepcharter.fuel_pump.spare_short", Money.format(shortfall)));
         // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
         coolant.about(greyed.<Component>map(Component::translatable)
                 .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
@@ -236,6 +285,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         return Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
     }
 
+    @Override
+    public @Nullable Item hoveredItem() {
+        return spareButton != null && spareButton.isHovered()
+                ? RepairRegistry.item(Consumable.RESERVE_FUEL_TANK)
+                : null;
+    }
+
     /** The content area, which a row's tip stays inside. */
     public AboutTip.Bounds tipBounds() {
         return new AboutTip.Bounds(
@@ -261,6 +317,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
      * share a row and the rows close up.
      */
     private record Rows(int account, int debt, int tank, int coolant, boolean shared) {}
+
+    /** PADS sits at the end of the account line, which moves down as the intro types out. */
+    private void placePads(Rows rows) {
+        if (padsButton != null) {
+            padsButton.setY(rows.account() - (BUTTON_HEIGHT - font.lineHeight) / 2);
+        }
+    }
 
     private Rows rows() {
         int introLines = Math.max(
@@ -362,6 +425,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         int y = rows.coolant();
         CrtDraw.glowText(graphics, font, coolantLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
         coolantLineY = y;
+        placePads(rows);
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);

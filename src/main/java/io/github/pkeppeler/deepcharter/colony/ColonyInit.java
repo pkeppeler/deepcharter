@@ -15,6 +15,9 @@ public final class ColonyInit {
         WorldFormatGate.init();
         ColonyBuilder.init();
         ColonySpawns.init();
+        Buildings.init();
+        FuseSale.init();
+        FuseFinds.init();
         TownLights.init();
         HaulRoadEvents.init();
         Conduit.init();

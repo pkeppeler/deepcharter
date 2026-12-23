@@ -178,7 +178,7 @@ public final class SpecSheets {
                 ratings.add(rating("rings", "seconds_from_landing", number(decoy.noiseTicks() / 20f)));
                 ratings.add(rating("pulls", "block_radius", number((float) decoy.pullBlocks())));
             }
-            case MATTER_TRANSMITTER, TETHER, BOLT_DRIVER, BOLT -> {}
+            case MATTER_TRANSMITTER, TETHER, BOLT_DRIVER, BOLT, TOW_CABLE -> {}
         }
     }
 

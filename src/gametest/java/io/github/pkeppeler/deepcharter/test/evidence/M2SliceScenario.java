@@ -45,6 +45,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -1101,6 +1102,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 ServerPlayer real = real(server);
                 PodEntity fitting = pod(server, mole.get());
                 fitUnit(real, fitting, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)), "spoil hopper unit");
+                Brickworks.wake(server);
                 PodLining.modify(fitting, state -> state.withSpoil(bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
                 return null;
             });
@@ -1235,8 +1237,8 @@ public class M2SliceScenario extends EvidenceScenario {
             click("DELIVER BRONZIUM");
             ClientWait.until(
                     ctx,
-                    "the last order line starting 4 / 10",
-                    client -> screen.orderLines().getLast().startsWith("4 / 10"),
+                    "the last order line starting 4/10",
+                    client -> screen.orderLines().getLast().startsWith("4/10"),
                     client -> "the order lines " + screen.orderLines());
             snap(HOLD_FRAMES);
             still("51-four-handed-in-by-the-player");

@@ -57,6 +57,12 @@ public final class ColonyKit {
             "hauler_locker",
             SoundType.METAL,
             properties -> new HaulerLockerBlock(properties.noOcclusion(), Block.box(0, 0, 2, 16, 13, 15)));
+
+    /** The roller shutter in a shut building's doorway ({@link ShutterBlock}). */
+    public static final Block SHUTTER = ColonyBlocks.register(
+            "shutter",
+            SoundType.METAL,
+            properties -> new ShutterBlock(properties.noOcclusion(), Block.box(0, 0, 6, 16, 16, 10)));
     /** Lies flat and has no collision: a pod or a player crosses it, and the ore cars stand on it. */
     public static final Block MINE_TRACK = ColonyBlocks.register(
             "mine_track",
