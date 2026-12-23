@@ -191,6 +191,9 @@ public final class PlayLog {
             return;
         }
         PlayLogData.State state = read.get();
+        for (PlayLogData.Loss loss : List.copyOf(state.losses.values())) {
+            guard("tow", () -> towedHome(server, state, loss));
+        }
         for (PlayLogData.Dive dive : List.copyOf(state.dives.values())) {
             // One dive's failure is logged and the others are still looked at.
             guard("dive", () -> look(server, state, dive));
@@ -435,28 +438,39 @@ public final class PlayLog {
         });
     }
 
+    /** Records that a wreck has been brought home, which is seen now or not at all: its chunk may unload again. */
+    private static void towedHome(MinecraftServer server, PlayLogData.State state, PlayLogData.Loss loss) {
+        if (loss.outcome().isEmpty()
+                && find(server, loss.pod())
+                        .filter(pod -> Wrecks.isWreck(pod) && home(server, pod))
+                        .isPresent()) {
+            state.losses.put(loss.pod(), loss.became("towed_home", 0));
+            PlayLogData.get(server).changed();
+        }
+    }
+
     /** The pilot of {@code dive} is down again: says what became of each pod they lost before it. */
     private static void wayBack(MinecraftServer server, PlayLogData.State state, PlayLogData.Dive dive) {
         for (PlayLogData.Loss loss : List.copyOf(state.losses.values())) {
             if (!loss.pilot().equals(dive.pilot()) || loss.at() > dive.start()) {
                 continue;
             }
-            boolean towed = loss.outcome().equals("restored")
-                    || find(server, loss.pod())
-                            .filter(pod -> Wrecks.isWreck(pod) && home(server, pod))
-                            .isPresent();
-            String outcome = !loss.outcome().isEmpty() ? loss.outcome() : towed ? "towed_home" : "left";
             JsonObject line = line("back", number(server, state, loss.pilot()), dive.start());
             line.addProperty("chassis", loss.chassis());
             line.addProperty("layer", loss.layer());
             line.addProperty("zone", loss.zone());
-            line.addProperty("outcome", outcome);
+            line.addProperty("outcome", loss.outcome().isEmpty() ? "left" : loss.outcome());
             line.addProperty("dollars", loss.cost());
             line.addProperty("after_minutes", minutesOf(dive.start() - loss.at()));
             write(line);
             state.losses.remove(loss.pod());
             PlayLogData.get(server).changed();
         }
+    }
+
+    /** Neither restored nor given up at a price: what a scrap or a write-off can still end. */
+    private static boolean unpaid(PlayLogData.Loss loss) {
+        return !loss.outcome().equals("restored") && loss.cost() == 0;
     }
 
     private static void recovered(MinecraftServer server, UUID pod, String outcome, long dollars) {
@@ -474,7 +488,7 @@ public final class PlayLog {
         state(server).ifPresent(state -> {
             PlayLogData.Loss loss = state.losses.get(pod);
             // A tug's loss takes it out of the world at once, which gives nothing up.
-            if (loss != null && loss.outcome().isEmpty() && !loss.chassis().equals("tug")) {
+            if (loss != null && unpaid(loss) && !loss.chassis().equals("tug")) {
                 recovered(server, pod, "given_up", 0);
             }
         });
@@ -484,8 +498,7 @@ public final class PlayLog {
     private static void writtenOff(MinecraftServer server, UUID player) {
         state(server).ifPresent(state -> {
             for (PlayLogData.Loss loss : List.copyOf(state.losses.values())) {
-                boolean open = loss.outcome().isEmpty() || (loss.outcome().equals("given_up") && loss.cost() == 0);
-                if (open
+                if (unpaid(loss)
                         && loss.owner().filter(player::equals).isPresent()
                         && loss.chassis().equals("mole")) {
                     recovered(server, loss.pod(), "given_up", HangarTuning.DEFAULT.writeOffCost());
@@ -545,8 +558,10 @@ public final class PlayLog {
         return state.players.indexOf(player) + 1;
     }
 
+    /** The pod of {@code id} where it is loaded. */
     private static Optional<PodEntity> find(MinecraftServer server, UUID id) {
         for (ServerLevel level : server.getAllLevels()) {
+            // entity-query: a miss is harmless: the dive or the loss stays in the saved data for the next look
             if (level.getEntity(id) instanceof PodEntity pod) {
                 return Optional.of(pod);
             }
