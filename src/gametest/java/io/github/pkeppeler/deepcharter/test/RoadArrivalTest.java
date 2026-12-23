@@ -24,6 +24,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
+import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -49,6 +51,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -384,11 +387,19 @@ public class RoadArrivalTest {
             if (index != 1) {
                 return;
             }
-            MockPlayer mock = member(
-                    helper,
-                    "straight",
-                    Vec3.atBottomCenterOf(
-                            road.terminal().pos().relative(road.terminal().facing())));
+            MockPlayer[] founder = new MockPlayer[1];
+            // A real founding at the road, so the lot's line is held as it is in play.
+            WorldData.with(
+                    server(helper),
+                    SalvageLotsData.TYPE,
+                    new SalvageLotsData(),
+                    () -> SalvageLots.inAYard(() -> founder[0] = member(
+                            helper,
+                            "straight",
+                            Vec3.atBottomCenterOf(road.terminal()
+                                    .pos()
+                                    .relative(road.terminal().facing())))));
+            MockPlayer mock = founder[0];
             expect(
                     helper,
                     Terminals.act(
@@ -418,6 +429,18 @@ public class RoadArrivalTest {
                         helper,
                         level.areEntitiesLoaded(ChunkPos.pack(hangar)),
                         "the hangar's entities are not loaded yet"))
+                // The town is dark, so the salvage lot's line has not come; with the fuse in it comes, once.
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expect(helper, lotLines(sent[0]) == 0, "no lot line in a dark town, got %s", lotLines(sent[0]));
+                    WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                        SpareFuel.hand(server(helper), sent[0].player());
+                        SpareFuel.hand(server(helper), sent[0].player());
+                    });
+                })
+                .thenIdle(2)
+                .thenExecute(() -> expect(
+                        helper, lotLines(sent[0]) == 1, "one lot line in the lit town, got %s", lotLines(sent[0])))
                 .thenExecute(() -> WorldData.swap(server(helper))
                         .with(HangarData.TYPE, new HangarData())
                         .with(Serials.TYPE, new Serials())
@@ -456,6 +479,13 @@ public class RoadArrivalTest {
                                     "T06 is sent");
                             helper.succeed();
                         }));
+    }
+
+    private static long lotLines(MockPlayer mock) {
+        return mock.chatMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents words
+                        && words.getKey().equals("message.deepcharter.surface.salvage_lot"))
+                .count();
     }
 
     /** Signed on again in town, the player who reported straight is issued a full Mole in the hangar. */

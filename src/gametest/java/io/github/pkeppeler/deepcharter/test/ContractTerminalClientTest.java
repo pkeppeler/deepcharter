@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -25,9 +26,11 @@ import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -89,6 +92,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                             .contains("NO CHARTER"),
                     "a player with no charter is told so");
 
+            aHazardMetPopsNothingOverTheRadio(context);
             goingToTownTakesTheRoadsWordsAway(context);
             refusalsShowTheirMessage(context);
             foundByTypingAName(context);
@@ -107,6 +111,23 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
             aFormerMemberSeesTheDormantCharterAndRevivesIt(context, two, mock, real);
         }
+    }
+
+    /**
+     * #2201: a hazard's first hurt on the road binds a page (ADR 0208). It is no step, so it pops nothing over the
+     * first radio lines.
+     */
+    private static void aHazardMetPopsNothingOverTheRadio(ClientGameTestContext context) {
+        require(
+                context.computeOnClient(client -> {
+                    Set<Identifier> before = Set.copyOf(ClientHandbook.completed());
+                    Set<Identifier> met = new HashSet<>(before);
+                    met.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard"));
+                    boolean popped = !ClientHandbook.set(met).isEmpty();
+                    ClientHandbook.set(before);
+                    return !popped;
+                }),
+                "what a player has met is not announced");
     }
 
     /** #2201: the welcome that sends a player down the road is dropped by the press that takes them to town. */

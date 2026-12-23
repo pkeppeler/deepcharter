@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -120,7 +119,6 @@ final class RoadArrival {
         player.teleportTo(level, at.x, at.y, at.z, Set.of(), FACING_THE_BAY, 0f, false);
         player.sendSystemMessage(Component.translatable(
                 dark(server) ? "deepcharter.hangar.reported_dark" : "deepcharter.hangar.reported"));
-        SalvageLots.tell(player);
     }
 
     /**

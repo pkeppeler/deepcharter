@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
+import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
@@ -22,6 +23,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.surface.SalvageLots;
+import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
@@ -188,7 +191,14 @@ public class RoadRulesTest {
     @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
     public void aHeldSalvageLotIsToldOnceInTheLitTown(GameTestHelper helper) {
         atThePool(helper, () -> {
-            MockPlayer mock = member(helper, "lot-held");
+            MockPlayer[] founder = new MockPlayer[1];
+            // A real founding at the road: the grant holds the line.
+            WorldData.with(
+                    server(helper),
+                    SalvageLotsData.TYPE,
+                    new SalvageLotsData(),
+                    () -> SalvageLots.inAYard(() -> founder[0] = member(helper, "lot-held")));
+            MockPlayer mock = founder[0];
             expect(helper, SpareFuel.headsForThePool(server(helper), mock.player()), "a new player is bound there");
             WorldData.with(
                     server(helper),
@@ -198,7 +208,6 @@ public class RoadRulesTest {
                             helper,
                             !SpareFuel.headsForThePool(server(helper), mock.player()),
                             "nobody is bound for a pool there is none of"));
-            SpareFuel.holdLot(mock.player());
             SpareFuel.hand(server(helper), mock.player());
             Vec3 pad =
                     Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
@@ -220,6 +229,37 @@ public class RoadRulesTest {
                 mock.leave();
             };
         });
+    }
+
+    /** The road's line names getting out to a seated player with a can, and at a dark town's gate the fuse. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theRoadLineNamesGettingOutAndTheGatesFuse(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "seated");
+            PodEntity pod = issue(helper, mock);
+            mock.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            expect(helper, mock.player().startRiding(pod), "boards the dry Mole");
+            expectLine(helper, mock.player(), "road.get_out");
+            // Fuelled, and past the old shaft: what is left is the town.
+            pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            Vec3 pad =
+                    Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
+            pod.setPos(pad);
+            SpareFuel.hand(server(helper), mock.player());
+            expectLine(helper, mock.player(), "fuse.take");
+            mock.player().getInventory().add(new ItemStack(TownFuse.ITEM));
+            expectLine(helper, mock.player(), "back_online.power_town");
+            mock.player().stopRiding();
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
+    private static void expectLine(GameTestHelper helper, ServerPlayer player, String key) {
+        String got = ObjectiveLine.of(server(helper), player)
+                .map(line -> line.text().getContents() instanceof TranslatableContents words ? words.getKey() : "")
+                .orElse("none");
+        expect(helper, got.equals("deepcharter.objective." + key), "expected %s, got %s", key, got);
     }
 
     /** Opens the toolbox with an empty pack, and answers whether a can came out. */

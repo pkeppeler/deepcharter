@@ -115,10 +115,27 @@ public final class SalvageLots {
                 Component.translatable("message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates()));
     }
 
+    private static boolean pretendsAYard;
+
+    /**
+     * Runs {@code body} as if every level had a yard: a server GameTest's flat world has none, so no lot would be told
+     * of or held there.
+     */
+    // test-seam: the road tests found a charter and are granted a real lot
+    public static void inAYard(Runnable body) {
+        pretendsAYard = true;
+        try {
+            body.run();
+        } finally {
+            pretendsAYard = false;
+        }
+    }
+
     /** True when the level's generator can place the yard. */
     public static boolean hasYard(ServerLevel level) {
-        return level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
-                .anyMatch(biome -> biome.is(YARD));
+        return pretendsAYard
+                || level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
+                        .anyMatch(biome -> biome.is(YARD));
     }
 
     /**
