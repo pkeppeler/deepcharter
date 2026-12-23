@@ -76,9 +76,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "the hud showing $0 cargo",
                     client -> hud(client).equals("$0"),
                     client -> "hud '" + hud(client) + "'");
-            require(
-                    hud(context).equals("$0"),
-                    "the HUD shows an empty account, got '" + hud(context) + "'");
+            require(hud(context).equals("$0"), "the HUD shows an empty account, got '" + hud(context) + "'");
 
             shutBrickworksShowsNeitherOfItsServices(context, processor);
             singleplayer.getServer().runOnServer(Brickworks::wake);
