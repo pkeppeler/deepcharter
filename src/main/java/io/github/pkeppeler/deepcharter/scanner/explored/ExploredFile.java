@@ -115,7 +115,7 @@ final class ExploredFile {
         return map;
     }
 
-    /** Takes in {@code changes} and writes the file, by one beside it, so a crash leaves the old or the new one whole. */
+    /** Takes in {@code changes}, writes the file by one beside it, so a crash leaves the old or the new one whole. */
     void write(ExploredMap.Changes changes) throws IOException {
         readings = changes.readings();
         changes.written()

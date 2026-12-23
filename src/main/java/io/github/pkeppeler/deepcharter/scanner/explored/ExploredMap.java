@@ -29,7 +29,7 @@ public final class ExploredMap {
     /** The most packed bytes a map keeps; past it the cubes seen longest ago go. */
     public static final int MAX_BYTES = 32 * 1024 * 1024;
 
-    /** What a cube costs in memory beside its packed bytes: its objects and its places in the map and the file's copy. */
+    /** What a cube costs in memory beside its packed bytes: its objects, and its places in the map and the file. */
     static final int SECTION_OVERHEAD = 128;
 
     /** How long a cube stays unpacked after the player last saw it. */

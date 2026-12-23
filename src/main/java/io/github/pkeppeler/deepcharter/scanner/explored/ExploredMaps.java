@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The explored maps of the players online (#2264, ADR 0219), by player and not by entity, so a death, another pod or
  * another level changes nothing. A map is read when its player joins and written when it has changed: with the world's
- * own save, when they leave and when the server stops. All reading and writing is on one thread of its own, in order, so
+ * own save, when they leave and when the server stops. All reading and writing is on one thread of its own in order, so
  * a player who rejoins at once reads what was just written, and the server thread never waits but at the stop.
  */
 public final class ExploredMaps {

@@ -66,8 +66,8 @@ final class ExploredSection {
     }
 
     /**
-     * Unpacks a packed cube, and answers the size it was packed to. Damaged bytes, which only a damaged file leaves, are
-     * logged and read as a cube never seen: this runs on the server's tick.
+     * Unpacks a packed cube, and answers the size it was packed to. Damaged bytes, which only a damaged file leaves,
+     * are logged and read as a cube never seen: this runs on the server's tick.
      */
     int unpack() {
         byte[] bytes = bytes();
