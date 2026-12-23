@@ -369,6 +369,9 @@ public class BuildingTest {
                 .run(() -> {
                     CharterId charter = charter(helper, buyer.player());
                     Charters.deposit(server, charter, 250);
+                    // Past layer 1, so the Pay Office's fuse is for sale: until then the tow job is how it is come by.
+                    int layerTwo = LayerChain.topDepth(helper.getLevel(), 2);
+                    Charters.recordDeepestPoint(server, charter, layerTwo);
                     CompoundTag args = new CompoundTag();
                     args.putString(FuseSale.BUILDING_KEY, "pay_office");
                     act(buyer.player(), terminal, FuseSale.BUY, args);
@@ -941,7 +944,7 @@ public class BuildingTest {
     }
 
     /** A click with what the player holds, as the game runs it: the item's use on the block, then the empty hand's. */
-    private static void use(ServerLevel level, ServerPlayer player, BlockPos pos) {
+    static void use(ServerLevel level, ServerPlayer player, BlockPos pos) {
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
         BlockState state = level.getBlockState(pos);
         if (!state.useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, hit)

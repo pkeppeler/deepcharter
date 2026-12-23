@@ -436,13 +436,21 @@ public final class Hangar {
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
         boolean towing = !PodTowing.towed(pod).isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
+        // Before it retires: retiring drops the hold in the bay.
+        boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
         PodTug.retire(pod);
+        TowJob.tugDocked(server);
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
+                // action-bar: deepcharter.hangar.tug_docked_free
                 player.sendOverlayMessage(Component.translatable(
-                        towing ? "deepcharter.hangar.tug_docked" : "deepcharter.hangar.tug_docked_empty"));
+                        towing
+                                ? "deepcharter.hangar.tug_docked"
+                                : givenBack
+                                        ? "deepcharter.hangar.tug_docked_free"
+                                        : "deepcharter.hangar.tug_docked_empty"));
             }
         }
     }
@@ -487,6 +495,14 @@ public final class Hangar {
         return level == server.overworld()
                 && dx * dx + dz * dz <= reach * reach
                 && Math.abs(pod.getY() - floor.y) <= BAY_HEIGHT;
+    }
+
+    /** As the docking's test: false before the colony is built. */
+    static boolean inBay(MinecraftServer server, PodEntity pod) {
+        return pod.level() instanceof ServerLevel level
+                && Colony.anchor(server, ColonyAnchor.HANGAR)
+                        .filter(anchor -> inBay(level, server, anchor, pod))
+                        .isPresent();
     }
 
     /**

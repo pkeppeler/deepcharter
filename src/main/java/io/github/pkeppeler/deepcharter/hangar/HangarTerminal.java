@@ -126,6 +126,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
+        TerminalActions.register(TYPE, TowJob.TAKE_JOB, TowJob::take);
         PodPick.register(TYPE);
         TerminalWares.register(TYPE, TAKE_MOLE, ware(TAKE_MOLE), "screen.deepcharter.hangar.about.take_mole");
         TerminalWares.register(
@@ -160,7 +161,8 @@ public final class HangarTerminal {
         return new HangarView(
                 moleState(data.get(), player.getUUID()),
                 armedTicksLeft(player, slot, server.overworld().getGameTime()),
-                paint);
+                paint,
+                TowJob.view(server, charter.get()));
     }
 
     private static HangarView.MoleState moleState(HangarData data, UUID player) {
@@ -253,10 +255,20 @@ public final class HangarTerminal {
             return refuse("unreadable");
         }
         // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
-        if (data.get().tugOf(context.player().getUUID()).isPresent()) {
-            return refuse("tug_out");
+        Optional<HangarData.Tug> out = data.get().tugOf(context.player().getUUID());
+        if (out.isPresent()) {
+            boolean down = Hangar.podOf(server, out.get().pod())
+                    .filter(tug -> TowJob.isDownAShaft(server, tug))
+                    .isPresent();
+            return refuse(down ? "tug_down_shaft" : "tug_out");
         }
-        long price = HangarTuning.DEFAULT.tugPrice();
+        // Not sold beside "first tug free". A player with a wreck to fetch cannot take the job, so may still buy.
+        if (moleState(data.get(), context.player().getUUID()) == HangarView.MoleState.WORKING
+                && TowJob.takeable(server, charter)) {
+            return refuse("job_first");
+        }
+        boolean free = TowJob.owesTug(server, charter.id());
+        long price = free ? 0 : HangarTuning.DEFAULT.tugPrice();
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
         if (slot.isEmpty()) {
@@ -278,13 +290,19 @@ public final class HangarTerminal {
         if (!tug.cargo().stow(tug, new ItemStack(PodRegistry.TOW_CABLE))) {
             throw new IllegalStateException("a new tug has no free slot for its tow cable");
         }
-        buyOnDebt(server, context.player(), charter, price, "tug");
+        if (free) {
+            TowJob.useFreeTug(server, charter.id(), tug.getUUID());
+        } else {
+            buyOnDebt(server, context.player(), charter, price, "tug");
+        }
         data.get().holdTug(context.player().getUUID(), tug.getUUID());
+        String serial = PodComponents.registration(tug).orElseThrow().serial();
+        // action-bar: deepcharter.hangar.tug_bought deepcharter.hangar.tug_free
         context.player()
-                .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.tug_bought",
-                        PodComponents.registration(tug).orElseThrow().serial(),
-                        Money.format(price)));
+                .sendOverlayMessage(
+                        free
+                                ? Component.translatable("deepcharter.hangar.tug_free", serial)
+                                : Component.translatable("deepcharter.hangar.tug_bought", serial, Money.format(price)));
         return Optional.empty();
     }
 
@@ -389,6 +407,7 @@ public final class HangarTerminal {
                 .filter(pod -> Wrecks.isWreck(pod)
                         && !Hangar.isUnrepairedDerelict(data, pod)
                         && !data.isCondemned(pod.getUUID())
+                        && !TowJob.holds(context.server(), pod.getUUID())
                         && pod.position().distanceTo(console) <= tuning.wreckRadius())
                 .sorted(Comparator.comparingDouble(pod -> pod.position().distanceToSqr(console)))
                 .toList();

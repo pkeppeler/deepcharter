@@ -22,6 +22,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -204,6 +205,21 @@ public final class PodCargo {
         put(firstFree(), gear.copy());
         sync(pod);
         return true;
+    }
+
+    /** Server only: takes one {@code gear} out of the hold, and returns whether it held one. */
+    // const-param: the hangar takes a docking free tug's tow cable; other gear has no taker yet
+    public boolean takeOne(PodEntity pod, Item gear) {
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        for (ItemStack stack : slots) {
+            if (stack.is(gear)) {
+                stack.shrink(1);
+                changed(pod);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */

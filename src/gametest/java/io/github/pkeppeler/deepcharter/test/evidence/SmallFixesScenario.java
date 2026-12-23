@@ -79,8 +79,8 @@ public class SmallFixesScenario extends EvidenceScenario {
             TerminalView shop = new TerminalView(
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
-                    Optional.<TerminalFeature>of(
-                            new HangarView(HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE)),
+                    Optional.<TerminalFeature>of(new HangarView(
+                            HangarView.MoleState.WORKING, 0, HangarView.PaintOffer.FREE, HangarView.Job.NONE)),
                     List.of(),
                     new PodChoice(List.of(pod), Optional.of(pod.id())));
             context.setScreen(() -> new HangarPaintScreen(shop));

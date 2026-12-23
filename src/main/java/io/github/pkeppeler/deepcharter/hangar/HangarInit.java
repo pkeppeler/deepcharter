@@ -11,5 +11,6 @@ public final class HangarInit {
         HangarRegistry.register();
         HangarCommands.init();
         CatalystShop.init();
+        TowJob.register();
     }
 }

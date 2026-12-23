@@ -4169,13 +4169,25 @@ A count that began late carries a mark, and the foot of the board says that earl
 - **The Store sells** the explosives, hull nanobots, suit tiers and a ready-made tow cable ($90, the tether's price; the cable is still craftable).
 - **The fuel pump sells** the reserve tank, because a pilot needs it to get home.
 - **The repair station keeps** repairs, engine service, the teleporters, the thrown kit, the tether, the bolt driver, the air canister, the hand drills and the catalysts.
-- **The fuse** costs $100 at the upgrade terminal until the first tow (#2204) puts one in the dig. It is a replacement after that.
+- **The fuse** costs $100 at the upgrade terminal once one has turned up, by the first tow (#2204) or otherwise, or the charter has reached layer 2.
 
 **Trade-off.** A new crew buys its first dynamite $100 later than before. Nothing that gets a player back from a loss moves behind it.
 
 **Knobs.** `Building.fusePrice`; where each breaker, door and terminal stand (`tools/colony/town.py`, `SITES`).
 
-**Open.** Where the door line points once #2204 lands.
+**The door line** says where the fuse is: the first tow, or the breaker and the terminal once it has been handed over.
+
+## The first tow (#2204, A)
+
+**Problem.** Towing is the best way back from a wreck, and a player first met it when their own pod lay wrecked deep, with money and patience both short.
+
+**The job.** From layer 1 on, the hangar offers a tow: a wrecked Mole at the foot of an old Company shaft by the west gate, 199 m down, with a free tug to fetch it. The steps and the rules are in [ADR 0214](../adr/0214-the-first-tow-is-a-job-down-an-old-shaft.md).
+
+**Trade-offs.** The trip is calm: no hazard is in the shaft, nothing hunts there, and the tug comes home with over half its tank. It takes about five minutes. The $250 is one to two layer 1 runs.
+
+**Knobs.** `HangarTuning`: `jobBounty`, `jobRowsDown`, `jobSpotEast`, `jobSpotSouth`, `jobSpotColumns`, `jobSpotRows`, `jobSpotStepEast`, `jobSpotStepSouth`.
+
+**Open.** A charter with cheap parts and a rich crew may skip it and buy the Pay Office fuse.
 
 ## Pads (#2208, A)
 
