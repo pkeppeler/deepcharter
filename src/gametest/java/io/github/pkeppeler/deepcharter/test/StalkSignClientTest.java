@@ -31,8 +31,8 @@ import net.minecraft.world.phys.BlockHitResult;
  * picture of the sign is the mod's own file, and what is typed there is on the sign once the screen is closed.
  */
 public class StalkSignClientTest implements FabricClientGameTest {
-    /** A platform in the open sky, over wherever the player stands. */
-    private static final int PLATFORM_Y = 200;
+    /** The platform hangs this far over where the player spawns, clear of the town's roofs. */
+    private static final int PLATFORM_UP = 60;
 
     private static final int PLATFORM_REACH = 3;
     /** Looking south from here meets the top of the platform two blocks off. */
@@ -50,7 +50,7 @@ public class StalkSignClientTest implements FabricClientGameTest {
             BlockPos stand = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 ServerLevel level = player.level();
-                BlockPos at = player.blockPosition().atY(PLATFORM_Y);
+                BlockPos at = player.blockPosition().above(PLATFORM_UP);
                 for (BlockPos pos : BlockPos.betweenClosed(
                         at.offset(-PLATFORM_REACH, -1, -PLATFORM_REACH),
                         at.offset(PLATFORM_REACH, -1, PLATFORM_REACH))) {

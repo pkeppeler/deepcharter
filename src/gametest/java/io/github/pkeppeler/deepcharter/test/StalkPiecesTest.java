@@ -160,7 +160,7 @@ public class StalkPiecesTest {
         return missing;
     }
 
-    /** The game's own tags and the ones mods share; this mod's say what the world yields, which is not oak's to tell. */
+    /** The game's own tags and the ones mods share. This mod's own say what the world yields, not what a piece is. */
     private static <T> Set<Identifier> tags(Registry<T> registry, T value) {
         return registry.wrapAsHolder(value)
                 .tags()

@@ -44,7 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>{@code shed}: all of it; {@code door-closed} and {@code door-open}: the door, with the pressure plate, the
  *       button and the wall sign beside it;
- *   <li>{@code signs}: the standing sign, written on; {@code button}: the button, close to; {@code fence}: the fence and its gate, open;
+ *   <li>{@code signs}: the standing sign, written on; {@code button}: the button, close to; {@code fence}: the fence
+ *       and its gate, open;
  *   <li>{@code stairs-slabs}: a flight of stairs up to slabs; {@code trapdoors}: one shut, one open;
  *   <li>{@code sign-edit}: the sign's edit screen; {@code catalogue}: the parts catalogue searched for "stalk" by a
  *       player who holds stalk planks only.
