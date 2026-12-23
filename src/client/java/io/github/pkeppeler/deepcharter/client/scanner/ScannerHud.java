@@ -93,7 +93,7 @@ public final class ScannerHud {
                 : Optional.empty();
     }
 
-    /** {@code frame} under the top margin (#2251): the panel is laid out on the GUI that is left and drawn that far down. */
+    /** {@code frame} under the top margin (#2251), from a panel laid out on the GUI that is left below it. */
     private static HudKeepClear.Rect lowered(HudKeepClear.Rect frame, Minecraft client) {
         return new HudKeepClear.Rect(
                 frame.what(), frame.x(), frame.y() + HudTop.margin(client), frame.width(), frame.height());
