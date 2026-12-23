@@ -489,9 +489,9 @@ public class ColonyPlacementTest {
                 }
             }
         }
-        if (doors != 8 || bays != 2) {
+        if (doors != 9 || bays != 2) {
             problems.add("the layout lists " + doors + " doors and " + bays
-                    + " bays, expected a door to each of eight buildings and two bays");
+                    + " bays, expected a door to each of nine buildings and two bays");
         }
         // The hangar holds a pod at its anchor, whichever chassis.
         BlockPos hangar = TestColony.anchor(colony, ColonyAnchor.HANGAR);

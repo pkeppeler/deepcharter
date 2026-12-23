@@ -17,6 +17,7 @@
   "deepcharter.market.refusal.no_order_ore": "You and the pods here carry no %s for this order",
   "deepcharter.market.refusal.no_ore_in_cargo": "No pod parked here holds any %s",
   "deepcharter.market.refusal.no_pod": "No pod is parked at the processor",
+  "deepcharter.market.refusal.brickworks_shut": "The Brickworks has no power yet",
   "deepcharter.market.refusal.no_room": "Pod rack full and no room in your pack for slag brick",
   "deepcharter.market.refusal.no_room_for_crate": "Your pack has no room for a salvage crate",
   "deepcharter.market.refusal.no_room_for_ore": "Your pack has no room for %s",

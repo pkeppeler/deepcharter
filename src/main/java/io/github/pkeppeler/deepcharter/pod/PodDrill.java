@@ -337,6 +337,10 @@ public final class PodDrill {
                     if (state.is(SlagBrick.WASTE_ROCK)) {
                         PodLining.keepSpoil(pod);
                     }
+                    // A fuse box (#2206) goes with the slab, like any rock in it.
+                    if (state.is(FuseBox.BLOCK) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                        FuseBox.drilledOut(pilot, level, pos);
+                    }
                     level.destroyBlock(pos, false);
                     if (state.is(HazardBlocks.GAS_POCKET)) {
                         GasHazard.vent(level, pos, pod, pod.chassis().blastShare(pod.drillDirection()));

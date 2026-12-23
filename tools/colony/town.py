@@ -105,6 +105,8 @@ FUSE_RACK = (-36, 1, WEST_ROAD_Z1 + 2)
 SITES = {
     "pay_office": {"breaker": (-10, 1, 13), "facing": "north", "door": [(-12, 1, 14), (-12, 2, 14)], "terminal": (-10, 1, 16),
                    "house_before": True},
+    # No terminal of its own: what it makes is on the ore processor's screen.
+    "brickworks": {"breaker": (-15, 1, -16), "facing": "east", "door": [(-16, 1, -18), (-16, 2, -18)]},
     "personnel_office": {"breaker": (18, 1, 13), "facing": "north", "door": [(16, 1, 14), (16, 2, 14)],
                          "terminal": (18, 1, 17), "house_before": True},
 }
@@ -112,10 +114,11 @@ SITES = {
 # The dim glow's light level, which TownLights restores.
 GLOW_LEVEL = parts.GLOW_LEVEL
 
-# The buildings whose lamps are lit behind their windows (the Works' ore house at work, the office the world spawn is in, Joy's desk).
+# The buildings whose lamps are lit behind their windows (the Works' ore house at work, the office the world spawn is in, Joy's desk,
+# the Brickworks' kiln once its fuse is in).
 # Every other building is dark inside, a dim glow in place of lamps (parts.dim_glow): a town of lit rooms and nobody in them reads as
 # eerie, a few left on reads as lived in. A piece is named by its structure path.
-LIT_PIECES = ("works", "office", "personnel_office")
+LIT_PIECES = ("works", "office", "personnel_office", "brickworks")
 
 
 def dark(piece: str) -> bool:
@@ -521,6 +524,30 @@ def bed(part: str):
     return state("minecraft:white_bed", facing="east", occupied="false", part=part)
 
 
+def brickworks(doors: list[Door]) -> Piece:
+    """A kiln house behind the ore processor, on the west street: furnace hatches in its front and inside, the slag bricks
+    of its last firing stacked beside it, a lamp over the door and its stack. All of its light waits for its fuse."""
+    p = Piece("brickworks")
+    walls = parts.cabin(p, -22, -20, -16, -16, 5, {"north": (-19,), "west": (-18,)}, dark("brickworks"))
+    east = walls["east"]
+    doors.append(Door("brickworks", parts.door(p, east, -18), "east"))
+    for cell in SITES["brickworks"]["door"]:
+        p.set(*cell, state("shutter", facing="east"))
+    for z in (-19, -17):
+        p.set(-21, 1, z, state("furnace_hatch", facing="east"))
+    p.fill(-19, 1, -19, -18, 1, -19, state("deepcharter:slag_brick"))
+    p.set(-18, 2, -19, state("deepcharter:slag_brick"))
+    # The front reads apart from the chapel's: two hatches glow beside the door once the fuse is in, under a lamp, and
+    # the bricks stand on the street.
+    for z in (-19, -17):
+        p.set(-16, 1, z, state("furnace_hatch", facing="east"))
+    p.set(-15, 3, -18, state("wall_lamp", facing="east"))
+    p.fill(-15, 1, -21, -15, 1, -20, state("deepcharter:slag_brick"))
+    p.set(-15, 2, -20, state("deepcharter:slag_brick"))
+    parts.stack(p, -20.5, -18.5, 0.8, 11)
+    return p
+
+
 def pay_office(doors: list[Door]) -> Piece:
     """A counter with a grille and a gate, and barrels of pay stubs that nobody came for; one stub (N02) lies on a barrel."""
     p = Piece("pay_office")
@@ -620,6 +647,7 @@ def build() -> Town:
         ("office", office(doors)),
         ("chapel", chapel(doors)),
         ("bunkhouse", bunkhouse(doors)),
+        ("brickworks", brickworks(doors)),
         ("pay_office", pay_office(doors)),
         ("personnel_office", personnel_office(doors)),
         ("lamp_and_pick", lamp_and_pick(doors)),
@@ -650,8 +678,10 @@ def site_cells() -> set[tuple[int, int, int]]:
     building's own piece fills its doorway with the shutter.)"""
     cells = set()
     for site in SITES.values():
-        x, y, z = site["terminal"]
-        cells |= {site["breaker"], (x, y, z), (x, y + 1, z)}
+        cells.add(site["breaker"])
+        if "terminal" in site:
+            x, y, z = site["terminal"]
+            cells |= {(x, y, z), (x, y + 1, z)}
     return cells
 
 
