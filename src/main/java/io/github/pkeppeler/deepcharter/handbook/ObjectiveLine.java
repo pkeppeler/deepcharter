@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
@@ -156,8 +157,12 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
                             ? verdict(state, Optional.of(tow()))
                             : Optional.empty();
                 }
+                // On the road there is no coal to feed it: the hauler has a can.
                 case DRIVING_DRY ->
-                    when(state, driven.filter(PodEntity::stranded).isPresent(), line("out_of_fuel"));
+                    when(
+                            state,
+                            driven.filter(PodEntity::stranded).isPresent(),
+                            line(road().isPresent() ? "road.dry_aboard" : "out_of_fuel"));
                 case DRIVING_LOW_CARRYING ->
                     when(
                             state,
@@ -235,10 +240,24 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
         }
 
         private Optional<Verdict> roadStep(HaulRoad road, Optional<PodEntity> pod) {
+            boolean dark = !TownPower.get(server).powered();
+            boolean wrecked = slot.filter(HangarData.Slot::wrecked).isPresent();
+            // Once the town is lit the hangar brings a wreck back.
+            if (wrecked && !dark) {
+                return Optional.empty();
+            }
+            // On foot in the dark town, whatever became of the Mole: the fuse.
+            if (riding.isEmpty() && dark && playerInColony()) {
+                return verdict(ObjectiveState.ROAD_TOWN, Optional.of(fuse()));
+            }
+            if (wrecked) {
+                return verdict(ObjectiveState.ROAD_TOWN, Optional.of(at(key("road.wrecked"), ObjectivePlace.BREAKER)));
+            }
             boolean fuelled = SpareFuel.fuelled(player)
                     || pod.filter(found -> found.fuel() > HangarTuning.DEFAULT.motorPoolFuel())
                             .isPresent();
-            if (!fuelled) {
+            boolean dry = riding.isEmpty() && pod.map(PodEntity::stranded).orElseGet(() -> SpareFuel.dry(player));
+            if (!fuelled || dry) {
                 if (!player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))) {
                     return verdict(
                             ObjectiveState.ROAD_HAULER,
@@ -285,9 +304,24 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target) {
             if (!inColony(pod)) {
                 return at(key("road.drive"), ObjectivePlace.BREAKER);
             }
+            return fuse();
+        }
+
+        private ObjectiveLine fuse() {
             return player.getInventory().contains(stack -> stack.is(TownFuse.ITEM))
                     ? at(key("back_online.power_town", use()), ObjectivePlace.BREAKER)
                     : at(key("fuse.take", use()), ObjectivePlace.FUSE_RACK);
+        }
+
+        private boolean playerInColony() {
+            int half = ColonyTuning.DEFAULT.padSize() / 2;
+            return player.level().dimension() == Level.OVERWORLD
+                    && Colony.placed(server)
+                            .filter(colony -> Math.abs(player.getX()
+                                                    - colony.center().getX())
+                                            <= half
+                                    && Math.abs(player.getZ() - colony.center().getZ()) <= half)
+                            .isPresent();
         }
 
         private ObjectiveLine atRoad(Component words, BlockPos pos) {

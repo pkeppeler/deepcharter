@@ -42,7 +42,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 > — Joy, Personnel
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on! The ore processor buys what you dig.
+> The power is back on!
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 

@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.surface.SalvageLots;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import java.util.Optional;
@@ -40,40 +41,49 @@ public final class SpareFuel {
      * @param heldLot  true from the grant of a salvage lot to a player bound for the pool until they are told of it
      * @param canAfter the game time from which the hauler has another can again
      * @param past     true once the Mole has been driven well past the old shaft towards town
+     * @param low      whether the Mole's tank was under the low-fuel mark when it was last seen
+     * @param dry      whether it was empty when last seen
      */
-    public record Owed(boolean owed, boolean fuelled, boolean heldLot, long canAfter, boolean past) {
+    public record Owed(
+            boolean owed, boolean fuelled, boolean heldLot, long canAfter, boolean past, boolean low, boolean dry) {
         static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
                         Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled),
                         Codec.BOOL.fieldOf("held_lot").forGetter(Owed::heldLot),
                         Codec.LONG.fieldOf("can_after").forGetter(Owed::canAfter),
-                        Codec.BOOL.fieldOf("past").forGetter(Owed::past))
+                        Codec.BOOL.fieldOf("past").forGetter(Owed::past),
+                        Codec.BOOL.fieldOf("low").forGetter(Owed::low),
+                        Codec.BOOL.fieldOf("dry").forGetter(Owed::dry))
                 .apply(instance, Owed::new));
 
-        private static final Owed NONE = new Owed(false, false, false, 0, false);
+        private static final Owed NONE = new Owed(false, false, false, 0, false, false, false);
 
         private Owed fromThePool() {
-            return new Owed(true, false, heldLot, canAfter, false);
+            return new Owed(true, false, heldLot, canAfter, false, false, false);
         }
 
         private Owed seenFuelled() {
-            return new Owed(owed, true, heldLot, canAfter, past);
+            return new Owed(owed, true, heldLot, canAfter, past, low, dry);
         }
 
         private Owed settled() {
-            return new Owed(false, fuelled, heldLot, canAfter, past);
+            return new Owed(false, fuelled, heldLot, canAfter, past, low, dry);
         }
 
         private Owed gonePast() {
-            return new Owed(owed, fuelled, heldLot, canAfter, true);
+            return new Owed(owed, fuelled, heldLot, canAfter, true, low, dry);
+        }
+
+        private Owed seenTank(boolean isLow, boolean isDry) {
+            return new Owed(owed, fuelled, heldLot, canAfter, past, isLow, isDry);
         }
 
         private Owed withHeldLot(boolean held) {
-            return new Owed(owed, fuelled, held, canAfter, past);
+            return new Owed(owed, fuelled, held, canAfter, past, low, dry);
         }
 
         private Owed withCanAfter(long time) {
-            return new Owed(owed, fuelled, heldLot, time, past);
+            return new Owed(owed, fuelled, heldLot, time, past, low, dry);
         }
     }
 
@@ -126,6 +136,11 @@ public final class SpareFuel {
         return Versioned.readable(player, OWED).map(Owed::past).orElse(false);
     }
 
+    /** Whether the pool Mole of {@code player} had an empty tank when last seen. */
+    public static boolean dry(ServerPlayer player) {
+        return Versioned.readable(player, OWED).map(Owed::dry).orElse(false);
+    }
+
     /** Whether the Mole of {@code player} is at the motor pool, or will be when they reach it. Never throws. */
     public static boolean headsForThePool(MinecraftServer server, ServerPlayer player) {
         return HaulRoad.of(server).isPresent()
@@ -156,7 +171,8 @@ public final class SpareFuel {
 
     /**
      * Whether the hauler has another can for {@code player}: a member whose pool Mole is still to be issued, or was
-     * never fuelled and is still theirs. There is no limit on how many, so no lost can strands anyone; how soon is
+     * is theirs and was never fuelled, or is low on fuel: so no lost can and no wrong turn strands anyone, and a Mole with
+     * fuel gets none. There is no limit on how many; how soon is
      * {@link #minutesToNextCan}. Never throws.
      */
     public static boolean mayReplaceCan(MinecraftServer server, ServerPlayer player) {
@@ -171,7 +187,17 @@ public final class SpareFuel {
         }
         return data.get().slotOf(player.getUUID()).isEmpty()
                 ? data.get().isFirstIssue(player.getUUID())
-                : spare.get().owed() && !spare.get().fuelled();
+                : spare.get().owed()
+                        && (!spare.get().fuelled()
+                                || Hangar.podOf(
+                                                server,
+                                                data.get()
+                                                        .slotOf(player.getUUID())
+                                                        .orElseThrow()
+                                                        .pod())
+                                        .map(mole -> PodFuel.isLow(mole.fuel()))
+                                        // Not loaded: a player back at the hauler may have left it far behind.
+                                        .orElse(spare.get().low()));
     }
 
     /** Records that {@code player} has a Mole in the pool. */
@@ -211,6 +237,12 @@ public final class SpareFuel {
         }
         if (!now.fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
             now = now.seenFuelled();
+            set(player, now);
+        }
+        boolean low = PodFuel.isLow(mole.get().fuel());
+        boolean dry = mole.get().stranded();
+        if (low != now.low() || dry != now.dry()) {
+            now = now.seenTank(low, dry);
             set(player, now);
         }
         double east = mole.get().getX();

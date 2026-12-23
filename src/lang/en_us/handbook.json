@@ -479,6 +479,8 @@
   "deepcharter.objective.road.drill": "Drill the old shaft: hold %s",
   "deepcharter.objective.road.fly_out": "Fly out of the shaft: hold %s",
   "deepcharter.objective.road.drive": "Drive east to Prosperity",
+  "deepcharter.objective.road.dry_aboard": "Out of fuel: get out, the hauler has another can",
+  "deepcharter.objective.road.wrecked": "Mole wrecked: go to Prosperity and light the town",
   "deepcharter.objective.out_of_fuel": "Out of fuel: use coal or biofuel on her, or get a tow",
   "deepcharter.objective.low_fuel": "Low fuel: fly up now, hold %s",
   "deepcharter.objective.low_fuel_carried": "Low fuel: land, press %s, use the fuel slot",

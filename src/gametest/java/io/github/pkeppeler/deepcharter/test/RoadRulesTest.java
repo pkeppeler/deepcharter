@@ -181,7 +181,8 @@ public class RoadRulesTest {
         SpareFuel.Owed owed = Versioned.readable(player, SpareFuel.OWED).orElseThrow();
         player.setAttached(
                 SpareFuel.OWED,
-                Versioned.of(new SpareFuel.Owed(owed.owed(), owed.fuelled(), owed.heldLot(), 0, owed.past())));
+                Versioned.of(new SpareFuel.Owed(
+                        owed.owed(), owed.fuelled(), owed.heldLot(), 0, owed.past(), owed.low(), owed.dry())));
     }
 
     /**
@@ -255,6 +256,49 @@ public class RoadRulesTest {
         });
     }
 
+    /** A dry Mole on the road, a player who wakes in the dark town, and a wreck: the line says what can be done. */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void theRoadLineFollowsADryOrWreckedMole(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            HaulRoad road = road(helper);
+            MockPlayer mock = member(helper, "runs-dry");
+            PodEntity pod = issue(helper, mock);
+            pod.setFuel(PodTuning.DEFAULT.shell().fullFuel() / 2);
+            SpareFuel.hand(server(helper), mock.player());
+            pod.setFuel(0f);
+            // What the pod\'s own tick marks on an empty tank.
+            pod.setStranded(true);
+            expect(helper, mock.player().startRiding(pod), "sits in the dry Mole");
+            expectLine(helper, mock.player(), "road.dry_aboard");
+            mock.player().stopRiding();
+            mock.teleportTo(server(helper).overworld(), besideTheBays(road), 0f, 0f);
+            expectLine(helper, mock.player(), "road.hauler");
+            mock.player().getInventory().add(new ItemStack(FuelRegistry.FUEL_CAN));
+            expectLine(helper, mock.player(), "road.fuel");
+            Vec3 town =
+                    Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
+            mock.teleportTo(server(helper).overworld(), town, 0f, 0f);
+            expectLine(helper, mock.player(), "fuse.take");
+            WreckEvents.WRECKED.invoker().onWrecked(pod);
+            expectLine(helper, mock.player(), "fuse.take");
+            mock.teleportTo(server(helper).overworld(), besideTheBays(road), 0f, 0f);
+            expectLine(helper, mock.player(), "road.wrecked");
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                String line = ObjectiveLine.of(server(helper), mock.player())
+                        .map(found ->
+                                found.text().getContents() instanceof TranslatableContents words ? words.getKey() : "")
+                        .orElse("none");
+                expect(
+                        helper,
+                        !line.startsWith("deepcharter.objective.road."),
+                        "a lit town ends the road, got %s",
+                        line);
+            });
+            pod.discard();
+            return mock::leave;
+        });
+    }
+
     private static void expectLine(GameTestHelper helper, ServerPlayer player, String key) {
         String got = ObjectiveLine.of(server(helper), player)
                 .map(line -> line.text().getContents() instanceof TranslatableContents words ? words.getKey() : "")
@@ -298,7 +342,10 @@ public class RoadRulesTest {
             PodEntity second = issue(helper, fuelled);
             second.setFuel(PodTuning.DEFAULT.shell().fullFuel() / 2);
             SpareFuel.hand(server(helper), fuelled.player());
-            expect(helper, !aCanFromTheToolbox(helper, fuelled.player()), "none once the Mole was fuelled");
+            expect(helper, !aCanFromTheToolbox(helper, fuelled.player()), "none for a Mole with fuel");
+            second.setFuel(0f);
+            SpareFuel.hand(server(helper), fuelled.player());
+            expect(helper, aCanFromTheToolbox(helper, fuelled.player()), "a can for a Mole run dry on the road");
 
             MockPlayer destroyed = member(helper, "loses-the-mole");
             expect(helper, aCanFromTheToolbox(helper, destroyed.player()), "the first share has a can");

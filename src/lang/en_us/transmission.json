@@ -18,7 +18,7 @@
   "deepcharter.transmission.surface_arrival.body": "You're back on the surface layer. Dig up to find the sky.",
   "deepcharter.transmission.t01.body": "Welcome to H. Colom & Co., [CHARTER]!\n\n— Joy, Personnel",
   "deepcharter.transmission.t01.when": "On founding the charter",
-  "deepcharter.transmission.t02.body": "The power is back on! The ore processor buys what you dig.",
+  "deepcharter.transmission.t02.body": "The power is back on!",
   "deepcharter.transmission.t02.when": "On putting the fuse in the breaker",
   "deepcharter.transmission.t06.body": "Your first Mole is waiting at the HANGAR.",
   "deepcharter.transmission.t06.when": "On taking charge of a Mole",
