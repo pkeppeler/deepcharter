@@ -930,6 +930,48 @@ public class TetherTest {
         });
     }
 
+    /**
+     * #2213: a line left on by someone removed tows nothing: they can neither drop what the pod hauls nor hook another
+     * to it, while a crew member's tether does both.
+     */
+    @GameTest
+    public void aLineLeftOnAfterRemovalNeitherFreesNorHooksATow(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 1.5));
+        PodEntity hauled = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
+        MockPlayer director = onFoot(helper);
+        CharterId id = charterOf(helper, director);
+        PodComponents.register(tower, id);
+        PodComponents.register(hauled, id);
+        MockPlayer member = joined(helper, id);
+        PodTether.clip(member.player(), tower);
+
+        use(member.player(), hauled);
+        expect(helper, PodTowing.towerId(hauled).isPresent(), "a crew member's tether hooks a second pod");
+        use(member.player(), hauled);
+        expect(helper, PodTowing.towerId(hauled).isEmpty(), "and frees it");
+        use(member.player(), hauled);
+
+        expect(
+                helper,
+                Charters.remove(
+                                server,
+                                director.player().getUUID(),
+                                member.player().getUUID())
+                        .isEmpty(),
+                "removing");
+        expect(helper, use(member.player(), hauled) == InteractionResult.FAIL, "a removed player frees nothing");
+        expect(
+                helper,
+                PodTowing.towerId(hauled).equals(Optional.of(tower.getUUID())),
+                "what the pod hauls stays on its cable");
+        PodTowing.detach(hauled);
+        expect(helper, use(member.player(), hauled) == InteractionResult.FAIL, "and hooks nothing");
+        expect(helper, PodTowing.towerId(hauled).isEmpty(), "the free pod stays free");
+        expect(helper, PodTether.isClipped(member.player()), "their line is still on");
+        helper.succeed();
+    }
+
     /** A new person on foot who is crew of the open charter {@code id}. */
     private static MockPlayer joined(GameTestHelper helper, CharterId id) {
         MockPlayer person = onFoot(helper);

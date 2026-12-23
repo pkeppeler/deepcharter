@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -578,5 +579,32 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
         awaitState(context, ContractShown::isCrew);
         context.clickScreenButton("LEAVE CHARTER");
         awaitState(context, ContractShown::hasNoCharter);
+        theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(context, two);
+    }
+
+    /** #2213: two long charter names cut to the same label keep the keys on their own button through a rebuild. */
+    private static void theFocusStaysOnTheSecondOfTwoButtonsThatReadAlike(
+            ClientGameTestContext context, TwoPlayerServer two) {
+        String alike = "JOIN: CONSOLIDATED DEEP ..";
+        two.server().runOnServer(server -> {
+            for (String name : List.of("Consolidated Deep Works", "Consolidated Deep Yards")) {
+                require(Charters.found(server, UUID.randomUUID(), name).isEmpty(), "founding " + name);
+            }
+        });
+        awaitState(context, open -> ContractShown.buttons(open, alike).size() == 2);
+        int second = context.computeOnClient(client -> {
+            ContractScreen open = ClientSession.screen(client, ContractScreen.class);
+            open.setFocused(ContractShown.buttons(open, alike).get(1));
+            return ContractShown.buttons(open, alike).get(1).getY();
+        });
+        String later = "Yet Another Hold";
+        two.server()
+                .runOnServer(server ->
+                        require(Charters.found(server, UUID.randomUUID(), later).isEmpty(), "founding " + later));
+        awaitState(context, open -> ContractShown.offersJoin(open, later));
+        require(
+                context.computeOnClient(
+                        client -> screen(context).getFocused() instanceof Button button && button.getY() == second),
+                "the focus stays on the second of the two buttons");
     }
 }

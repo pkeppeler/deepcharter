@@ -492,7 +492,8 @@ public class MoleDebtTest {
                     expect(helper, PodMenu.open(pilot.player(), mole).isPresent(), "and its hold");
                     expect(
                             helper,
-                            PodTether.clipRefusal(pilot.player(), mole).isPresent(),
+                            Optional.of(PodTether.Refusal.NOT_ALLOWED)
+                                    .equals(PodTether.clipRefusal(pilot.player(), mole)),
                             "and its winch, with nothing thrown");
                     helper.succeed();
                 }));

@@ -71,6 +71,13 @@ public final class ContractShown {
         return labels(screen).contains(label);
     }
 
+    /** Every button that reads {@code label}, top to bottom. */
+    public static List<Button> buttons(ContractScreen screen, String label) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().equals(label))
+                .toList();
+    }
+
     /** The button labelled {@code label}. */
     public static Button button(ContractScreen screen, String label) {
         return ClientChecks.buttons(screen).stream()

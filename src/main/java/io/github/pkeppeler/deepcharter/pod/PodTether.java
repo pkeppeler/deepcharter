@@ -626,12 +626,18 @@ public final class PodTether {
             return InteractionResult.FAIL;
         }
         PodEntity tower = mine.get();
+        Optional<Charter> charter = Charters.readableCharterOf(person.level().getServer(), person.getUUID());
+        // A line stays on whoever leaves the charter, so towing with the pod it holds is asked anew (#2213).
+        if (!PodComponents.mayAccess(tower, charter)) {
+            // action-bar: message.deepcharter.towing.refused.not_allowed_to_tow
+            person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message());
+            return InteractionResult.FAIL;
+        }
         if (PodTowing.towerId(target).filter(tower.getUUID()::equals).isPresent()) {
             PodTowing.detach(target);
             person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.detached"));
             return InteractionResult.SUCCESS;
         }
-        Optional<Charter> charter = Charters.readableCharterOf(person.level().getServer(), person.getUUID());
         if (!PodComponents.mayAccess(target, charter)) {
             // action-bar: message.deepcharter.towing.refused.not_allowed_to_tow
             person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message());
