@@ -15,7 +15,7 @@ import net.minecraft.network.codec.StreamCodec;
  * @param awake        whether the Hoist House runs them
  * @param departing    the viewer's count is running, so the page closes itself
  * @param destinations where the viewer can go from here, priced for how they stand now (on foot, or in their pod)
- * @param blocked      the end of a {@code message.deepcharter.pad} key that says why they cannot go anywhere as they are
+ * @param blocked the end of a {@code message.deepcharter.pad} key that says why they cannot go anywhere as they are
  * @param pod          the serial of the pod that goes with them, empty on foot
  * @param aboard       the people who would ride with them
  * @param desk         the end of a {@code message.deepcharter.pad.desk} key that says why the desk sells them no plate
