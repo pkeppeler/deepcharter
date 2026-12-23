@@ -67,7 +67,8 @@ public final class TownPowers {
     public static BuildingPower everyBuildingAwake() {
         BuildingPower awake = new BuildingPower();
         for (Building building : Building.values()) {
-            awake.wake(building, 0);
+            // Long ago, so no wave of light is still rolling out when a test reads the lamps, however early it runs.
+            awake.wake(building, Integer.MIN_VALUE);
         }
         return awake;
     }
