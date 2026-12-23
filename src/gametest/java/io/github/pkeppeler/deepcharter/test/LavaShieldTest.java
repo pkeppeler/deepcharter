@@ -100,6 +100,12 @@ public class LavaShieldTest {
                     throw failure(helper, "the first-burn line should be marked read, so it is never said again");
                 }
             }
+            // #2206: what holds lava off for good is said once the pod is out of it, not while the hull burns.
+            for (MockPlayer rider : List.of(seated.pilot, crew)) {
+                if (brickLines(rider) != 0) {
+                    throw failure(helper, "no line about brick while the hull burns, got %s", brickLines(rider));
+                }
+            }
             seated.pilot.player().stopRiding();
             // What the server saves of the pilot as they leave, and loads as they log back in: a mock join does not
             // load it, so the test does.
@@ -121,6 +127,29 @@ public class LavaShieldTest {
                             helper,
                             "a pilot back from a relog keeps the mark and is not told again, got %s lines",
                             burnLines(back));
+                }
+                seated.pod.discard();
+                helper.succeed();
+            });
+        });
+    }
+
+    private static long brickLines(MockPlayer rider) {
+        return rider.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().startsWith("deepcharter.layer.lava_brick."))
+                .count();
+    }
+
+    /** #2206: out of the lava, a rider who was warned is told once how brick holds it off. */
+    @GameTest(maxTicks = 3 * LAVA_TICKS)
+    public void outOfTheLavaARiderIsToldOnceAboutBrick(GameTestHelper helper) {
+        Seated seated = seatedInLava(helper);
+        helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+            helper.setBlock(new BlockPos(3, 2, 3), Blocks.AIR);
+            helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+                if (brickLines(seated.pilot) != 1) {
+                    throw failure(helper, "one line about brick, got %s", brickLines(seated.pilot));
                 }
                 seated.pod.discard();
                 helper.succeed();

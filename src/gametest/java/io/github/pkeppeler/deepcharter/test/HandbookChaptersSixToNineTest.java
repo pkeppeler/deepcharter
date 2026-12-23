@@ -177,7 +177,7 @@ public class HandbookChaptersSixToNineTest {
                 "Tier 2 scanners mark lava and VOIDs. Brake a fall with the rotor. A seep sounder hisses at gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "Spoil fuses into slag brick. At lava, stop and press %s. Press again to line the ring.");
+                "With the Brickworks powered, the ore processor fuses spoil into slag brick. At lava, stop and press %s. Press again to line the ring.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant, %s cells a canister, take the edge off.");

@@ -177,7 +177,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 menu.spoil() >= 0
                         ? Component.translatable("screen.deepcharter.pod.spoil", menu.spoil(), lining.spoilCapacity())
                         : Component.translatable("screen.deepcharter.pod.no_hopper"));
-        lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+        // A stock pod with no hopper and no brick has no rack line: brick is the Brickworks' business (#2206).
+        if (menu.spoil() >= 0 || menu.bricks() > 0) {
+            lines.add(Component.translatable("screen.deepcharter.pod.rack", menu.bricks(), lining.brickCapacity()));
+        }
         return lines.stream()
                 .map(line -> line.getString().toUpperCase(Locale.ROOT))
                 .toList();

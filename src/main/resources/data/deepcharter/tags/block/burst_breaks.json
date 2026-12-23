@@ -1,6 +1,12 @@
 {
   "values": [
     "deepcharter:stalk_planks",
+    "deepcharter:stalk_door",
+    "deepcharter:stalk_trapdoor",
+    "deepcharter:stalk_fence",
+    "deepcharter:stalk_fence_gate",
+    "deepcharter:stalk_stairs",
+    "deepcharter:stalk_slab",
     "deepcharter:fungal_felt",
     "#minecraft:wool",
     "minecraft:glass",

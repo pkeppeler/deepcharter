@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -44,6 +45,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -78,6 +80,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     hud(context).equals(CHARTER + "  $0"),
                     "the HUD shows the charter and an empty account, got '" + hud(context) + "'");
 
+            shutBrickworksShowsNeitherOfItsServices(context, processor);
+            singleplayer.getServer().runOnServer(Brickworks::wake);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
             ClientWait.screen(context, OreProcessorScreen.class);
             OreProcessorScreen screen =
@@ -415,7 +419,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of(), WIDEST_BRICKS)),
+                    Optional.of(new ProcessorView(many, List.of(), Optional.of(WIDEST_BRICKS))),
                     List.of(),
                     PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -484,7 +488,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                                 List.of(new WorkOrdersView.Entry(WorkOrder.FOUNDERS_HANDS, 0, 0), entry(0)),
                                 false),
                         List.of(),
-                        WIDEST_BRICKS)),
+                        Optional.of(WIDEST_BRICKS))),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new OreProcessorScreen(view));
@@ -519,7 +523,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
-                        WIDEST_BRICKS)),
+                        Optional.of(WIDEST_BRICKS))),
                 List.of(),
                 PodChoice.NONE);
         for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -668,6 +672,26 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .orElseThrow(() -> new AssertionError("the screen draws no account line '" + account + "'"))
                 .box()
                 .bottom();
+    }
+
+    /** #2206: before the Brickworks has power the sheet has no brick line and neither button, and still fits. */
+    private static void shutBrickworksShowsNeitherOfItsServices(ClientGameTestContext context, BlockPos processor) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+        ClientWait.screen(context, OreProcessorScreen.class);
+        OreProcessorScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+        require(
+                context.computeOnClient(client -> screen.bricksLine().isEmpty()),
+                "a shut Brickworks has no brick line");
+        List<String> buttons = context.computeOnClient(client -> screen.children().stream()
+                .filter(AbstractWidget.class::isInstance)
+                .map(child -> ((AbstractWidget) child).getMessage().getString())
+                .toList());
+        require(
+                !buttons.contains("MAKE SLAG BRICK") && !buttons.contains("PRESS CRATE"),
+                "a shut Brickworks has neither button, the screen has " + buttons);
+        require(context.computeOnClient(client -> screen.layoutFits()), "the sheet without them does not fit");
+        context.setScreen(() -> null);
     }
 
     /**

@@ -15,9 +15,13 @@ import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Building;
+import io.github.pkeppeler.deepcharter.colony.BuildingPower;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
+import io.github.pkeppeler.deepcharter.colony.TownLights;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
@@ -32,9 +36,11 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
@@ -42,20 +48,28 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
+import io.github.pkeppeler.deepcharter.test.support.Brickworks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -63,14 +77,19 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -127,8 +146,36 @@ public class ObjectiveLineTest {
                     .forEach(entry -> HandbookProgressData.get(server).complete(charter.id(), entry.id()));
         }
 
+        /** Every step of every chapter but {@code open}. */
+        void doneAllBut(String... open) {
+            Set<Identifier> left = Stream.of(open).map(ObjectiveLineTest::step).collect(Collectors.toSet());
+            HandbookChapters.all(server).stream()
+                    .flatMap(chapter -> chapter.value().directives().stream())
+                    .map(HandbookChapter.Entry::id)
+                    .filter(id -> !left.contains(id))
+                    .forEach(id -> HandbookProgressData.get(server).complete(charter.id(), id));
+        }
+
+        /** Runs {@code body} with every later building shut and no fuse turned up. */
+        void shut(Runnable body) {
+            WorldData.swap(server)
+                    .with(BuildingPower.TYPE, new BuildingPower())
+                    .with(FuseFinds.TYPE, new FuseFinds())
+                    .run(body);
+        }
+
         void expect(ObjectiveState state, @Nullable String key, String when) {
             ObjectiveLineTest.expect(helper, server, player(), state, key, when);
+        }
+
+        /** As {@link #expect} for an open step, with the line's argument {@code index}. */
+        void expectArgument(String key, int index, Object argument, String when) {
+            ObjectiveLine line = ObjectiveLineTest.expect(helper, server, player(), ObjectiveState.OPEN_STEP, key, when)
+                    .orElseThrow();
+            Object got = ((TranslatableContents) line.text().getContents()).getArgs()[index];
+            if (!got.equals(argument)) {
+                throw helper.assertionException("%s: %s should show %s, shows %s", when, key, argument, got);
+            }
         }
 
         /** Seats the player in the Mole. */
@@ -552,12 +599,38 @@ public class ObjectiveLineTest {
             scene.mole().setHull(scene.mole().maxHull());
             scene.mole().setFuel(PodTuning.DEFAULT.shell().fullFuel());
             scene.sink(0);
-            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper");
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    new BuildingPower(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP,
+                            "staying_safe.reach_deep_claim",
+                            "up, with money for a hopper and the Brickworks shut"));
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    Brickworks.awakeRecord(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP, "staying_safe.fit_hopper", "up, with money for a hopper"));
             Charters.spend(scene.server(), scene.charter().id(), 500);
             scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "up, with no money or spoil");
             int brick = PodLiningTuning.DEFAULT.spoilPerBrick();
             PodLining.modify(scene.mole(), lining -> lining.withSpoil(brick));
-            scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick");
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    new BuildingPower(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP,
+                            "staying_safe.reach_deep_claim",
+                            "up, with spoil for a brick and the Brickworks shut"));
+            WorldData.with(
+                    scene.server(),
+                    BuildingPower.TYPE,
+                    Brickworks.awakeRecord(),
+                    () -> scene.expect(
+                            ObjectiveState.OPEN_STEP, "staying_safe.fuse_brick", "up, with spoil for a brick"));
             HandbookChapters.all(scene.server()).stream()
                     .flatMap(chapter -> chapter.value().directives().stream())
                     .map(HandbookChapter.Entry::id)
@@ -570,6 +643,158 @@ public class ObjectiveLineTest {
             scene.sink(0);
             scene.expect(ObjectiveState.OPEN_STEP, "company_property.restore_prospector", "up again");
         });
+    }
+
+    /** The line key answers only "no power" at lava with no brick while the Brickworks is shut, so it is not named. */
+    @GameTest(maxTicks = TICKS)
+    public void liningIsNamedOnlyWithABrickOrAPoweredBrickworks(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> scene.shut(() -> {
+                    ObjectiveMemory.change(
+                            scene.player(), memory -> memory.withFlown().withDrilled());
+                    scene.doneAllBut("staying_safe/line_slab", "staying_safe/reach_deep_claim");
+                    PodComponents.install(
+                            scene.mole(),
+                            ComponentItems.mint(
+                                    scene.server(),
+                                    ComponentTrack.SCANNER,
+                                    ScannerTuning.DEFAULT.lavaTier(),
+                                    scene.charter().id()));
+                    scene.seat();
+                    ServerLevel level = helper.getLevel();
+                    BlockPos under = scene.mole().blockPosition().below();
+                    BlockState ground = level.getBlockState(under);
+                    level.setBlock(under, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    try {
+                        scene.expect(ObjectiveState.OPEN_STEP, "staying_safe.reach_deep_claim", "lava, no brick, shut");
+                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 1, 0, false, false));
+                        scene.expect(
+                                ObjectiveState.OPEN_STEP, "staying_safe.line_slab", "lava and a brick in the rack");
+                        PodLining.modify(scene.mole(), lining -> new PodLining.State(0, 0, 0, false, false));
+                        WorldData.with(
+                                scene.server(),
+                                BuildingPower.TYPE,
+                                Brickworks.awakeRecord(),
+                                () -> scene.expect(
+                                        ObjectiveState.OPEN_STEP,
+                                        "staying_safe.line_slab",
+                                        "lava, the Brickworks awake"));
+                    } finally {
+                        level.setBlock(under, ground, Block.UPDATE_CLIENTS);
+                    }
+                }));
+    }
+
+    /** A shut Brickworks holds up its two steps, never the line: it says how to wake it, and the fuse's state. */
+    @GameTest(maxTicks = TICKS)
+    public void stepsBehindAShutBuildingSayHowToWakeIt(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> scene.shut(() -> {
+                    scene.doneAllBut("staying_safe/fit_hopper", "staying_safe/fuse_brick");
+                    scene.expectArgument(
+                            "wake.find", 1, Component.translatable("biome.deepcharter.deep_claim"), "not turned up");
+                    scene.sink(40);
+                    scene.expect(ObjectiveState.OPEN_STEP, "wake.find", "not turned up, below");
+                    scene.sink(0);
+
+                    ItemStack fuse = new ItemStack(Building.BRICKWORKS.fuse());
+                    scene.player().getInventory().add(fuse);
+                    expectTarget(
+                            helper,
+                            expect(
+                                    helper,
+                                    scene.server(),
+                                    scene.player(),
+                                    ObjectiveState.OPEN_STEP,
+                                    "wake.put",
+                                    "carried"),
+                            TownLights.breaker(scene.server(), Building.BRICKWORKS)
+                                    .orElseThrow(),
+                            "carried");
+                    scene.sink(40);
+                    scene.expect(ObjectiveState.OPEN_STEP, "wake.put", "carried below, with nothing else to do");
+                    scene.sink(0);
+                    scene.player().getInventory().clearContent();
+
+                    FuseFinds.crateOpened(scene.player(), 1, building -> Optional.of(new FuseFinds.Where.Crate(1)));
+                    scene.player().getInventory().clearContent();
+                    long price = Building.BRICKWORKS.fusePrice();
+                    scene.expectArgument("wake.earn", 0, Money.format(price), "on sale, with nothing in the account");
+                    Charters.deposit(scene.server(), scene.charter().id(), price);
+                    scene.expectArgument("wake.buy", 1, Money.format(price), "on sale and paid for");
+                    expectTarget(
+                            helper,
+                            expect(
+                                    helper,
+                                    scene.server(),
+                                    scene.player(),
+                                    ObjectiveState.OPEN_STEP,
+                                    "wake.buy",
+                                    "on sale"),
+                            Colony.anchor(scene.server(), ColonyAnchor.UPGRADE_TERMINAL)
+                                    .orElseThrow(),
+                            "turned up and not carried");
+                    Charters.spend(scene.server(), scene.charter().id(), price);
+                }));
+    }
+
+    /** With every later building shut, a player who takes each step in turn always has a line. */
+    @GameTest(maxTicks = TICKS)
+    public void noShutBuildingEverEmptiesTheLine(GameTestHelper helper) {
+        scene(helper, scene -> scene.shut(() -> walk(helper, scene)));
+    }
+
+    /** The same with the Brickworks awake and nobody with the money or the stone for its two steps. */
+    @GameTest(maxTicks = TICKS)
+    public void noStepShortOfMoneyOrStoneEverEmptiesTheLine(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> WorldData.with(
+                        scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> walk(helper, scene)));
+    }
+
+    /** Takes every step in turn but the Brickworks' two, and fails on an empty line. */
+    private static void walk(GameTestHelper helper, Scene scene) {
+        for (HandbookChapter.Entry entry : HandbookChapters.all(scene.server()).stream()
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .toList()) {
+            if (HandbookProgress.completedFor(scene.server(), scene.player().getUUID())
+                    .contains(entry.id())) {
+                continue;
+            }
+            if (ObjectiveLine.of(scene.server(), scene.player()).isEmpty()) {
+                throw helper.assertionException("no line with %s open", entry.id());
+            }
+            // Nobody does these two here, so the walk goes past them.
+            if (entry.id().equals(step("staying_safe/fit_hopper"))
+                    || entry.id().equals(step("staying_safe/fuse_brick"))) {
+                continue;
+            }
+            HandbookProgressData.get(scene.server()).complete(scene.charter().id(), entry.id());
+        }
+    }
+
+    /** A step of an awake Brickworks that waits for money or stone says how to get it. */
+    @GameTest(maxTicks = TICKS)
+    public void stepsShortOfMoneyOrStoneSayHowToGetIt(GameTestHelper helper) {
+        scene(
+                helper,
+                scene -> WorldData.with(scene.server(), BuildingPower.TYPE, Brickworks.awakeRecord(), () -> {
+                    scene.doneAllBut("staying_safe/fit_hopper", "staying_safe/fuse_brick");
+                    long price = UpgradeTuning.DEFAULT.price(ComponentTrack.SPOIL_HOPPER, 1);
+                    scene.expectArgument("hopper.earn", 0, Money.format(price), "money short for the hopper");
+                    scene.done("staying_safe/fit_hopper");
+                    PodComponents.install(
+                            scene.mole(),
+                            ComponentItems.mint(
+                                    scene.server(),
+                                    ComponentTrack.SPOIL_HOPPER,
+                                    1,
+                                    scene.charter().id()));
+                    scene.expect(ObjectiveState.OPEN_STEP, "hopper.stone", "a hopper with too little spoil");
+                }));
     }
 
     /** A tug has no drill, so its pilot is never told to drill: with the Mole below it is the Mole that is named. */
