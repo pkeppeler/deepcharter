@@ -14,19 +14,16 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -213,7 +210,7 @@ public final class MoleIssue {
         String serial = record(data, charter, owner, pod);
         owner.sendSystemMessage(Component.translatable("deepcharter.hangar.issued_pool", serial));
         SpareFuel.owe(owner);
-        announce(server, charter, owner, pod, Hangar.MOLE_ROAD_TRANSMISSION);
+        HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
         return true;
     }
 
@@ -234,15 +231,13 @@ public final class MoleIssue {
         return serial.orElseThrow();
     }
 
-    /** A charter is told of its first Mole once, in the words of the place where that one was put. */
-    private static void announce(
-            MinecraftServer server, Charter charter, ServerPlayer owner, PodEntity pod, Identifier words) {
-        TransmissionData told = TransmissionData.get(server);
-        boolean already = told.isReadable()
-                && Stream.of(Hangar.MOLE_TRANSMISSION, Hangar.MOLE_ROAD_TRANSMISSION)
-                        .anyMatch(told.progress(charter.id()).fired()::contains);
-        if (!already) {
-            Transmissions.fire(server, charter.id(), words);
+    /**
+     * A charter is told of its first Mole, in a world with no Haul Road. With one, T01 and each player's own chat line
+     * say where their Mole is, and one line for the whole crew would be wrong for some of them.
+     */
+    private static void announce(MinecraftServer server, Charter charter, ServerPlayer owner, PodEntity pod) {
+        if (HaulRoad.of(server).isEmpty()) {
+            Transmissions.fire(server, charter.id(), Hangar.MOLE_TRANSMISSION);
         }
         HangarEvents.ISSUED.invoker().onIssued(server, owner, pod);
     }
@@ -293,7 +288,7 @@ public final class MoleIssue {
         if (first) {
             stockSpareFuel(pod, owner);
         }
-        announce(server, charter, owner, pod, Hangar.MOLE_TRANSMISSION);
+        announce(server, charter, owner, pod);
         return Optional.empty();
     }
 

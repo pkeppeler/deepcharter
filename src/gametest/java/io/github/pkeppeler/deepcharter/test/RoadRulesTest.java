@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -173,6 +174,53 @@ public class RoadRulesTest {
                 .useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(box), Direction.UP, box, false));
     }
 
+    private static void letTheWaitPass(ServerPlayer player) {
+        SpareFuel.Owed owed = Versioned.readable(player, SpareFuel.OWED).orElseThrow();
+        player.setAttached(
+                SpareFuel.OWED, Versioned.of(new SpareFuel.Owed(owed.owed(), owed.fuelled(), owed.heldLot(), 0)));
+    }
+
+    /**
+     * #2201: a player bound for the pool is told of their salvage lot once, when they stand in the lit town, whatever
+     * became of their Mole. A world with no road has nobody bound for the pool.
+     */
+    @GameTest(environment = BATCH, maxTicks = MAX_TICKS)
+    public void aHeldSalvageLotIsToldOnceInTheLitTown(GameTestHelper helper) {
+        atThePool(helper, () -> {
+            MockPlayer mock = member(helper, "lot-held");
+            expect(helper, SpareFuel.headsForThePool(server(helper), mock.player()), "a new player is bound there");
+            WorldData.with(
+                    server(helper),
+                    HaulRoadData.TYPE,
+                    HaulRoadData.TYPE.constructor().get(),
+                    () -> expect(
+                            helper,
+                            !SpareFuel.headsForThePool(server(helper), mock.player()),
+                            "nobody is bound for a pool there is none of"));
+            SpareFuel.holdLot(mock.player());
+            SpareFuel.hand(server(helper), mock.player());
+            Vec3 pad =
+                    Vec3.atBottomCenterOf(anchor(helper, ColonyAnchor.HANGAR)).add(0, 0, 8);
+            mock.teleportTo(server(helper).overworld(), pad, 0f, 0f);
+            SpareFuel.hand(server(helper), mock.player());
+            WorldData.with(server(helper), TownPower.TYPE, TownPowers.on(), () -> {
+                SpareFuel.hand(server(helper), mock.player());
+                SpareFuel.hand(server(helper), mock.player());
+            });
+            return () -> {
+                expect(
+                        helper,
+                        chat(mock).stream()
+                                        .filter("message.deepcharter.surface.salvage_lot"::equals)
+                                        .count()
+                                == 1,
+                        "told of the lot once, in the lit town: %s",
+                        chat(mock));
+                mock.leave();
+            };
+        });
+    }
+
     /** Opens the toolbox with an empty pack, and answers whether a can came out. */
     private static boolean aCanFromTheToolbox(GameTestHelper helper, ServerPlayer player) {
         player.getInventory().clearContent();
@@ -196,9 +244,11 @@ public class RoadRulesTest {
             MockPlayer lost = member(helper, "loses-cans");
             expect(helper, aCanFromTheToolbox(helper, lost.player()), "the first share has a can");
             expect(helper, aCanFromTheToolbox(helper, lost.player()), "a can lost before the Mole is replaced");
+            expect(helper, !aCanFromTheToolbox(helper, lost.player()), "not another one at once");
+            expect(helper, SpareFuel.minutesToNextCan(lost.player()) == 5, "another in five minutes");
             PodEntity first = issue(helper, lost);
-            expect(helper, aCanFromTheToolbox(helper, lost.player()), "and one lost after it, unfuelled");
-            for (int again = 0; again < 3; again++) {
+            for (int again = 0; again < 4; again++) {
+                letTheWaitPass(lost.player());
                 expect(helper, aCanFromTheToolbox(helper, lost.player()), "there is no limit while never fuelled");
             }
 

@@ -311,6 +311,18 @@
           0,
           14
         ]
+      },
+      {
+        "from": [
+          -499,
+          0,
+          -22
+        ],
+        "to": [
+          -479,
+          0,
+          -4
+        ]
       }
     ],
     "pieces": [
@@ -331,17 +343,17 @@
           0,
           -15
         ],
-        "blocks": 190,
+        "blocks": 195,
         "displays": 0
       },
       {
         "structure": "deepcharter:colony/hauler",
         "offset": [
           -606,
-          1,
+          0,
           -3
         ],
-        "blocks": 109,
+        "blocks": 121,
         "displays": 0
       },
       {
@@ -351,7 +363,17 @@
           -2,
           -17
         ],
-        "blocks": 437,
+        "blocks": 589,
+        "displays": 0
+      },
+      {
+        "structure": "deepcharter:colony/left_behind",
+        "offset": [
+          -698,
+          0,
+          -17
+        ],
+        "blocks": 31,
         "displays": 0
       }
     ],
@@ -772,6 +794,11 @@
           3,
           -10
         ]
+      ],
+      "end": [
+        -41,
+        1,
+        -6
       ]
     }
   },

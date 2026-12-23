@@ -204,11 +204,11 @@ public final class OreEncumbrance {
     }
 
     /**
-     * What {@code player} carries now came from the Company: the line about the weight of fuel waits until they carry
-     * more than this.
+     * What {@code player} carries now, and what of it lies {@code dropped} at their feet, came from the Company: the
+     * line about the weight of fuel waits until they carry more than this.
      */
-    public static void givenByTheCompany(ServerPlayer player) {
-        GIVEN.put(player.getUUID(), carriedMass(player));
+    public static void givenByTheCompany(ServerPlayer player, ItemStack dropped) {
+        GIVEN.put(player.getUUID(), carriedMass(player) + massOf(dropped));
     }
 
     /** Whether {@code stack} is ore, or a shulker box or bundle with ore in it. */

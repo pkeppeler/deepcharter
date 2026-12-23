@@ -2,30 +2,40 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_JUMP;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadTuning;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
-import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -35,12 +45,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -51,6 +63,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public class HaulRoadTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+    /** The grade test's site (TestSiteTable): its north-west corner and its length along X. */
+    private static final int SITE_X = 131_000;
+
+    private static final int SITE_Z = 130_000;
+    private static final int SITE_LENGTH = 64;
     /** The road's own columns, as blocks either side of the road head's Z. */
     private static final int HALF_ROAD = 2;
 
@@ -78,10 +95,7 @@ public class HaulRoadTest {
             }
             expect(
                     helper,
-                    level.getBlockState(road.terminal().pos())
-                            .getBlock()
-                            .getDescriptionId()
-                            .endsWith("contract_terminal"),
+                    level.getBlockState(road.terminal().pos()).is(ContractTerminal.TYPE.block()),
                     "the road head's contract terminal at %s is %s",
                     road.terminal().pos(),
                     level.getBlockState(road.terminal().pos()));
@@ -110,7 +124,78 @@ public class HaulRoadTest {
                     "a pod falling to the vein at %s from %s would take damage",
                     road.vein(),
                     road.shaft());
+            expect(helper, road.onRoad(road.roadHead().pos()) && road.onRoad(road.end()), "the road's ends");
+            expect(
+                    helper,
+                    !road.onRoad(road.end().east())
+                            && !road.onRoad(road.roadHead().pos().west()),
+                    "onRoad should end where the road does");
+            MinecraftServer server = helper.getLevel().getServer();
+            WorldData.with(
+                    server,
+                    HaulRoadData.TYPE,
+                    HaulRoadData.TYPE.constructor().get(),
+                    () -> expect(
+                            helper,
+                            HaulRoad.of(server).isEmpty(),
+                            "a colony built without a road has none to answer for"));
             helper.succeed();
+        });
+    }
+
+    /**
+     * A stock Mole drives off the road into the old shaft, drops to the vein with its hull whole, and flies out again
+     * past the rails, the ladder and the lamp. A batch of its own: it stands in the pit the vein tests empty.
+     */
+    @GameTest(environment = "deepcharter-test:haul_road_drive", maxTicks = MAX_TICKS)
+    public void aStockMoleDrivesIntoTheOldShaftAndFliesOut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        HaulRoad road = road(helper);
+        BoundingBox pit = road.pit();
+        // Lined up with the middle of the mouth, on the road's side of it, facing it (south).
+        Vec3 start = new Vec3(pit.minX() + 2, road.shaft().getY(), pit.minZ() - 5);
+        double ground = road.shaft().getY();
+        MockPlayer pilot = MockPlayers.join(helper, "shaft-pilot");
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        TestCleanups.onFinish(helper, pod::discard);
+        darkenOnFinish(helper, level, road.lamps());
+        int[] phase = {-1};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(BlockPos.containing(start), road.shaft()), () -> {
+            pilot.teleportTo(level, start, 0f, 0f);
+            pod.setPos(start);
+            pod.setYRot(0f);
+            level.addFreshEntity(pod);
+            expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
+            pilot.setInput(FORWARD);
+            phase[0] = 0;
+        });
+        TestTicks.each(helper, () -> {
+            Vec3 now = pod.position();
+            switch (phase[0]) {
+                case 0 -> {
+                    // Down on the pit's floor.
+                    if (now.y <= pit.minY() + 0.01 && pod.onGround()) {
+                        expect(helper, pod.hull() == PodTuning.DEFAULT.shell().fullHull(), "the drop hurt the pod");
+                        pilot.setInput(JUMP);
+                        phase[0] = 1;
+                    }
+                }
+                case 1 -> {
+                    if (now.y >= ground + 2) {
+                        pilot.setInput(FORWARD_JUMP);
+                        phase[0] = 2;
+                    }
+                }
+                case 2 -> {
+                    // Out: clear of the mouth and above the road's level.
+                    if (now.z > pit.maxZ() + 2.5 || now.z < pit.minZ() - 1.5) {
+                        pilot.releaseInput();
+                        helper.succeed();
+                    }
+                }
+                default -> {}
+            }
         });
     }
 
@@ -151,7 +236,7 @@ public class HaulRoadTest {
         AbsoluteWrites.restoreOnFinish(helper);
         BlockPos head = road.roadHead().pos();
         List<BlockPos> near = road.lamps().stream()
-                .filter(lamp -> lamp.getX() - head.getX() <= 48)
+                .filter(lamp -> lamp.getX() - head.getX() <= HaulRoadTuning.DEFAULT.lampsAhead())
                 .toList();
         BlockPos far = road.lamps().getLast();
         darkenOnFinish(helper, level, near);
@@ -212,30 +297,96 @@ public class HaulRoadTest {
                         expect(helper, count(late.player(), FuelRegistry.FUEL_CAN) == 1, "a can for every player");
                         expect(helper, count(late.player(), TownFuse.ITEM) == 1, "and a fuse while it is dark");
                     }
+                    // A pack with no room takes nothing, and the share is still there once there is room.
+                    MockPlayer laden = player(helper, "laden-finder", box);
+                    Inventory pack = laden.player().getInventory();
+                    for (int slot = 0; slot < pack.getNonEquipmentItems().size(); slot++) {
+                        pack.setItem(slot, new ItemStack(Items.DIRT, 64));
+                    }
+                    pack.setItem(0, ItemStack.EMPTY);
+                    use(helper, laden.player(), box);
+                    expect(helper, pack.getItem(0).isEmpty(), "a share too large for the pack should not be split");
+                    pack.clearContent();
+                    use(helper, laden.player(), box);
+                    expect(helper, count(laden.player(), FuelRegistry.FUEL_CAN) == 1, "the share waits for room");
                 });
         helper.succeed();
     }
 
+    /** With the town powered there is no fuse to give, and the box stops showing one. */
     @GameTest
-    public void theFuelCanFillsADryPodToTheStockTankAndIsUsedUp(GameTestHelper helper) {
-        PodEntity pod = helper.spawn(PodRegistry.POD, new BlockPos(3, 1, 3));
-        MockPlayer pilot = player(helper, "can-carrier", helper.absolutePos(new BlockPos(3, 1, 3)));
-        ServerPlayer player = pilot.player();
-        pod.setFuel(0f);
-        pod.setStranded(true);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.FUEL_CAN));
-        UseEntity.on(player, helper.getLevel(), InteractionHand.MAIN_HAND, pod);
-        expect(helper, pod.fuel() == 100f && !pod.stranded(), "the can should fill the tank, fuel %s", pod.fuel());
-        expect(helper, player.getMainHandItem().isEmpty(), "the can is used up");
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FuelRegistry.FUEL_CAN));
-        UseEntity.on(player, helper.getLevel(), InteractionHand.MAIN_HAND, pod);
-        expect(helper, player.getMainHandItem().getCount() == 1, "a full pod keeps the can");
+    public void aPoweredTownTakesTheFuseOutOfTheToolbox(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        WorldData.swap(server)
+                .with(TownPower.TYPE, new TownPower())
+                .with(HaulRoadData.TYPE, HaulRoadData.TYPE.constructor().get())
+                .with(TransmissionData.TYPE, new TransmissionData())
+                .with(CharterData.TYPE, new CharterData())
+                .run(() -> {
+                    BlockPos box = helper.absolutePos(new BlockPos(1, 1, 1));
+                    helper.setBlock(new BlockPos(1, 1, 1), ColonyKit.HAULER_LOCKER.defaultBlockState());
+                    MockPlayer finder = player(helper, "lit-finder", box);
+                    charter(helper, finder.player());
+                    expect(helper, Terminals.powerOn(finder.player()), "the town should power");
+                    use(helper, finder.player(), box);
+                    expect(helper, count(finder.player(), TownFuse.ITEM) == 0, "no fuse for a lit town");
+                    expect(helper, count(finder.player(), FuelRegistry.FUEL_CAN) == 1, "the can all the same");
+                    expect(
+                            helper,
+                            !helper.getLevel().getBlockState(box).getValue(TextureProperties.ACTIVE),
+                            "the box should show no fuse");
+                });
         helper.succeed();
     }
 
-    // A batch of its own: it empties the vein the other tests of the road count.
+    /**
+     * The grade on ground shaped with a rise, a dip and a stalk: the area comes out level with clear air over it, and
+     * the land round it meets it with no step over a block.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theGradeLevelsARiseADipAndAStalk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        AbsoluteWrites.restoreOnFinish(helper);
+        List<FarChunks.At> chunks =
+                FarChunks.overBlocks(level, SITE_X - 16, SITE_Z - 16, SITE_X + SITE_LENGTH + 16, SITE_Z + 48);
+        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
+            int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, SITE_X, SITE_Z) - 1;
+            BoundingBox area = new BoundingBox(SITE_X + 16, y, SITE_Z + 16, SITE_X + 47, y, SITE_Z + 18);
+            BlockState rock = Blocks.SANDSTONE.defaultBlockState();
+            // The rise and the dip run well past the area on both sides, so the banks cut into them are the grade's.
+            BlockPos.betweenClosed(SITE_X + 20, y + 1, SITE_Z + 2, SITE_X + 25, y + 5, SITE_Z + 34)
+                    .forEach(pos -> level.setBlockAndUpdate(pos, rock));
+            BlockPos.betweenClosed(SITE_X + 30, y - 2, SITE_Z + 2, SITE_X + 35, y, SITE_Z + 34)
+                    .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+            BlockPos.betweenClosed(SITE_X + 40, y + 1, SITE_Z + 17, SITE_X + 40, y + 4, SITE_Z + 17)
+                    .forEach(pos -> level.setBlockAndUpdate(pos, rock));
+            // A pad centred well off the site, so none of it counts as pad.
+            ColonyBuilder.level(level, new BlockPos(SITE_X - 200, y, SITE_Z), List.of(area));
+            for (BlockPos column : BlockPos.betweenClosed(area.minX(), y, area.minZ(), area.maxX(), y, area.maxZ())) {
+                expect(helper, solid(level, column), "a hole at %s", column);
+                for (int up = 1; up <= 6; up++) {
+                    expect(helper, !solid(level, column.above(up)), "something stands over %s", column);
+                }
+            }
+            // Through the middle of the rise and of the dip, out across the bank.
+            for (int x : new int[] {SITE_X + 22, SITE_X + 32}) {
+                for (int z = area.minZ() - 8; z < area.maxZ() + 8; z++) {
+                    int here = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                    int next = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z + 1);
+                    expect(helper, Math.abs(here - next) <= 1, "a step of %s at %s %s", next - here, x, z);
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A batch of its own: it empties the vein the other tests of the road count. In turn: a whole vein marks nobody; an
+     * empty one stays empty while a pod is below it, and while one is parked in the pit; it fills once they are gone;
+     * and the same player does not get a second fill.
+     */
     @GameTest(environment = "deepcharter-test:haul_road_vein", maxTicks = MAX_TICKS)
-    public void theVeinIsWholeAgainForANewPlayer(GameTestHelper helper) {
+    public void theVeinFillsOnceForAPlayerAndNeverOverAPod(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         HaulRoad road = road(helper);
         AbsoluteWrites.restoreOnFinish(helper);
@@ -243,21 +394,59 @@ public class HaulRoadTest {
         BlockState ore = OreRegistry.block(OreType.IRONIUM).defaultBlockState();
         MockPlayer late = MockPlayers.join(helper, "road-late-joiner");
         late.player().setGameMode(GameType.SURVIVAL);
-        boolean[] there = {false};
-        onRoadLoaded(helper, level, road, () -> {
-            BlockPos.betweenClosedStream(road.veinBox())
-                    .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        TestCleanups.onFinish(helper, pod::discard);
+        BoundingBox vein = road.veinBox();
+        // A hollow two by two and three tall under the vein, where a pod that bored through it stands.
+        BlockPos hollow = new BlockPos(vein.minX(), vein.minY() - 4, vein.minZ());
+        int[] step = {-1};
+        int[] since = {0};
+        FarChunks.awaitAllEntityTicking(helper, level, List.of(road.shaft(), hollow), () -> {
             charter(helper, late.player());
             late.teleportTo(level, Vec3.atBottomCenterOf(road.shaft().relative(Direction.NORTH, 6)), 0, 0);
-            there[0] = true;
+            step[0] = 0;
         });
         TestTicks.each(helper, () -> {
-            if (there[0]
-                    && BlockPos.betweenClosedStream(road.veinBox())
-                            .allMatch(pos -> level.getBlockState(pos).equals(ore))) {
-                helper.succeed();
+            if (step[0] < 0 || ++since[0] < 30) {
+                return;
             }
+            boolean whole = BlockPos.betweenClosedStream(vein)
+                    .allMatch(pos -> level.getBlockState(pos).equals(ore));
+            boolean empty = BlockPos.betweenClosedStream(vein)
+                    .allMatch(pos -> level.getBlockState(pos).isAir());
+            switch (step[0]) {
+                case 0 -> {
+                    expect(helper, whole, "the vein should start whole");
+                    BlockPos.betweenClosed(hollow, hollow.offset(1, 2, 1))
+                            .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+                    pod.setPos(hollow.getX() + 1, hollow.getY(), hollow.getZ() + 1);
+                    level.addFreshEntity(pod);
+                    mine(level, vein);
+                }
+                case 1 -> {
+                    expect(helper, empty, "a pod under the vein was buried");
+                    pod.setPos(vein.minX() + 1, vein.maxY() + 1, vein.minZ() + 1);
+                }
+                case 2 -> {
+                    expect(helper, empty, "a pod parked in the pit had the vein filled under it");
+                    pod.discard();
+                }
+                case 3 -> {
+                    expect(helper, whole, "the vein should fill once nobody is below the road");
+                    mine(level, vein);
+                }
+                default -> {
+                    expect(helper, empty, "one player had a second fill");
+                    helper.succeed();
+                }
+            }
+            step[0]++;
+            since[0] = 0;
         });
+    }
+
+    private static void mine(ServerLevel level, BoundingBox vein) {
+        BlockPos.betweenClosedStream(vein).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
     }
 
     /**
@@ -284,7 +473,7 @@ public class HaulRoadTest {
     /** Runs {@code body} once the road's chunks, from its head to the pad, hold their blocks. */
     private static void onRoadLoaded(GameTestHelper helper, ServerLevel level, HaulRoad road, Runnable body) {
         BlockPos head = road.roadHead().pos();
-        int end = road.lamps().getLast().getX() + 48;
+        int end = road.end().getX();
         FarChunks.whenBlocksLoaded(
                 helper, FarChunks.overBlocks(level, head.getX() - 16, head.getZ() - 24, end, head.getZ() + 24), body);
     }

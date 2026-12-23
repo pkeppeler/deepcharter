@@ -56,7 +56,7 @@ public final class ColonyKit {
     public static final Block HAULER_LOCKER = ColonyBlocks.register(
             "hauler_locker",
             SoundType.METAL,
-            properties -> new HaulerLockerBlock(properties.noOcclusion(), Block.box(1, 0, 3, 15, 9, 14)));
+            properties -> new HaulerLockerBlock(properties.noOcclusion(), Block.box(0, 0, 2, 16, 13, 15)));
     /** Lies flat and has no collision: a pod or a player crosses it, and the ore cars stand on it. */
     public static final Block MINE_TRACK = ColonyBlocks.register(
             "mine_track",

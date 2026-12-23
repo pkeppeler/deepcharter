@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractActions;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
@@ -12,7 +13,9 @@ import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonySpawns;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
+import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.MoleIssue;
@@ -33,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -419,6 +423,39 @@ public class RoadArrivalTest {
                         .with(Serials.TYPE, new Serials())
                         .run(() -> issuedInTheHangar(helper, sent[0], hangar)))
                 .thenSucceed();
+    }
+
+    /** A world built before the Haul Road keeps the old arrival: the hangar's Mole, and T06 to the charter. */
+    @GameTest(environment = "deepcharter-test:road_arrival", maxTicks = MAX_TICKS)
+    public void aWorldWithNoRoadStillSendsT06WithItsHangarMole(GameTestHelper helper) {
+        ServerLevel level = server(helper).overworld();
+        BlockPos hangar = anchor(helper, ColonyAnchor.HANGAR);
+        FarChunks.awaitEntityTicking(
+                helper,
+                level,
+                hangar,
+                () -> WorldData.swap(server(helper))
+                        .with(HangarData.TYPE, new HangarData())
+                        .with(Serials.TYPE, new Serials())
+                        .with(HaulRoadData.TYPE, HaulRoadData.TYPE.constructor().get())
+                        .run(() -> {
+                            MockPlayer mock = MockPlayers.join(helper, "old-world");
+                            mock.player().setGameMode(GameType.SURVIVAL);
+                            mock.teleportTo(
+                                    helper.getLevel().getServer().overworld(), Vec3.atBottomCenterOf(hangar), 0f, 0f);
+                            issuedInTheHangar(helper, mock, hangar);
+                            Charter charter = Charters.readableCharterOf(
+                                            server(helper), mock.player().getUUID())
+                                    .orElseThrow();
+                            expect(
+                                    helper,
+                                    TransmissionData.get(server(helper))
+                                            .progress(charter.id())
+                                            .fired()
+                                            .contains(Hangar.MOLE_TRANSMISSION),
+                                    "T06 is sent");
+                            helper.succeed();
+                        }));
     }
 
     /** Signed on again in town, the player who reported straight is issued a full Mole in the hangar. */

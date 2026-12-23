@@ -55,6 +55,7 @@ import net.minecraft.resources.Identifier;
  *                         bay and not to get home, until the hauler's can fills it
  * @param motorPoolHull    the hull of a Mole issued at the motor pool (#2256), of 100: dented, above the cockpit's
  *                         alarm, and mended in town with the first ore
+ * @param canMinutes       the least game time between two replacement cans from the hauler to one player, in minutes
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -69,7 +70,8 @@ public record HangarTuning(
         int spareBiofuel,
         double motorPoolReach,
         float motorPoolFuel,
-        float motorPoolHull) {
+        float motorPoolHull,
+        int canMinutes) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -92,7 +94,8 @@ public record HangarTuning(
             4,
             96,
             5,
-            60);
+            60,
+            5);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}

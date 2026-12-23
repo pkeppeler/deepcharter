@@ -98,7 +98,12 @@ public final class SalvageLots {
             }
             ServerPlayer online = server.getPlayerList().getPlayer(player);
             // On the road only the Mole matters (#2201): the line comes when they reach the lit town.
-            if (online != null && !SpareFuel.headsForThePool(server, online)) {
+            if (online == null) {
+                return;
+            }
+            if (SpareFuel.headsForThePool(server, online)) {
+                SpareFuel.holdLot(online);
+            } else {
                 tell(online);
             }
         });
@@ -227,7 +232,7 @@ public final class SalvageLots {
             int z = patch.z() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
             // Never on the Haul Road (#2200), where a crate would stop a pod.
-            if (fits(level, pos, centreY) && !road.map(at -> at.onRoad(pos)).orElse(false)) {
+            if (fits(level, pos, centreY) && road.filter(at -> at.onRoad(pos)).isEmpty()) {
                 level.setBlock(pos, crate(random), Block.UPDATE_ALL);
                 placed++;
             }

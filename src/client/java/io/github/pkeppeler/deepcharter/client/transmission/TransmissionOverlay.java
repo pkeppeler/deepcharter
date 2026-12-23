@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.client.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
@@ -42,7 +41,6 @@ public final class TransmissionOverlay {
     private static final float PITCH = 1.0f;
     private static final long TICKS_PER_DAY = 24_000L;
     private static final String PARAGRAPH = "\n\n";
-    private static final Identifier MOLE_AT_THE_POOL = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t06_road");
 
     /** One transmission being typed. */
     private record Current(Transmission transmission, Typewriter header, Typewriter body, int filed) {}
@@ -158,10 +156,6 @@ public final class TransmissionOverlay {
         Minecraft client = Minecraft.getInstance();
         if (client.gui.screen() != null) {
             return;
-        }
-        // Where the Mole is, is no news to a player sitting in it.
-        if (client.player != null && client.player.getVehicle() instanceof PodEntity) {
-            withdraw(Set.of(MOLE_AT_THE_POOL));
         }
         if (current == null) {
             TransmissionPayload next = PENDING.poll();

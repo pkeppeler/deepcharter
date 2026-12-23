@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The broken-down hauler's toolbox (#2200). Each player takes a fuel can and a lantern from it once, however many came
  * before them. While the town has no power it also gives the gate fuse to anyone who carries none, as the box at the
  * breaker does, so a fuse that is lost strands nobody. {@link TextureProperties#ACTIVE} shows the fuse lying in it,
- * until someone opens it with the town's power on.
+ * until the town has power.
  */
 final class HaulerLockerBlock extends KitFacingBlock {
     HaulerLockerBlock(Properties properties, VoxelShape north) {
@@ -56,7 +56,7 @@ final class HaulerLockerBlock extends KitFacingBlock {
         Optional<HaulRoadData> data = HaulRoadData.readable(player.level().getServer());
         TownPower power = TownPower.get(player.level().getServer());
         if (data.isEmpty() || !power.isReadable()) {
-            say(player, TerminalRefusal.STATE_UNREADABLE.translationKey(), DeepSound.UI_ERROR);
+            say(player, TerminalRefusal.STATE_UNREADABLE.message(), DeepSound.UI_ERROR);
             return;
         }
         if (power.powered()) {
@@ -65,11 +65,16 @@ final class HaulerLockerBlock extends KitFacingBlock {
         boolean supplies = !data.get().supplied(player.getUUID());
         boolean fuse = !power.powered() && !player.getInventory().contains(stack -> stack.is(TownFuse.ITEM));
         // The way back from a lost can (#2201): without it a nearly dry Mole and no money end the road there.
-        boolean replacement = !supplies
+        boolean due = !supplies
                 && !player.getInventory().contains(stack -> stack.is(FuelRegistry.FUEL_CAN))
                 && SpareFuel.mayReplaceCan(player.level().getServer(), player);
+        long wait = due ? SpareFuel.minutesToNextCan(player) : 0;
+        boolean replacement = due && wait == 0;
         if (!supplies && !replacement && !fuse) {
-            say(player, "message.deepcharter.haul_road.already", DeepSound.UI_ERROR);
+            Component line = wait > 0
+                    ? Component.translatable("message.deepcharter.haul_road.can_wait", wait)
+                    : Component.translatable("message.deepcharter.haul_road.already");
+            say(player, line, DeepSound.UI_ERROR);
             return;
         }
         List<ItemStack> share = new ArrayList<>();
@@ -84,18 +89,23 @@ final class HaulerLockerBlock extends KitFacingBlock {
             share.add(new ItemStack(TownFuse.ITEM));
         }
         if (freeSlots(player.getInventory()) < share.size()) {
-            say(player, "message.deepcharter.haul_road.pack_full", DeepSound.UI_ERROR);
+            int toFree = share.size() - freeSlots(player.getInventory());
+            say(player, Component.translatable("message.deepcharter.haul_road.pack_full", toFree), DeepSound.UI_ERROR);
             return;
         }
         share.forEach(player.getInventory()::add);
         String line = "message.deepcharter.haul_road.took_fuse";
         if (supplies) {
             data.get().supply(player.getUUID());
+            HaulShare.send(player);
             line = fuse ? "message.deepcharter.haul_road.supplied" : "message.deepcharter.haul_road.supplied_no_fuse";
         } else if (replacement) {
-            line = "message.deepcharter.haul_road.refilled";
+            line = fuse ? "message.deepcharter.haul_road.refilled_fuse" : "message.deepcharter.haul_road.refilled";
         }
-        say(player, line, DeepSound.UI_CONFIRM);
+        if (replacement) {
+            SpareFuel.replacedCan(player);
+        }
+        say(player, Component.translatable(line), DeepSound.UI_CONFIRM);
     }
 
     private static int freeSlots(Inventory inventory) {
@@ -104,12 +114,13 @@ final class HaulerLockerBlock extends KitFacingBlock {
                 .count();
     }
 
-    private static void say(ServerPlayer player, String key, DeepSound sound) {
+    private static void say(ServerPlayer player, Component line, DeepSound sound) {
         // action-bar: deepcharter.terminal.refusal.state_unreadable message.deepcharter.haul_road.already
         // action-bar: message.deepcharter.haul_road.pack_full message.deepcharter.haul_road.supplied
         // action-bar: message.deepcharter.haul_road.supplied_no_fuse message.deepcharter.haul_road.took_fuse
-        // action-bar: message.deepcharter.haul_road.refilled
-        player.sendOverlayMessage(Component.translatable(key));
+        // action-bar: message.deepcharter.haul_road.refilled message.deepcharter.haul_road.refilled_fuse
+        // action-bar: message.deepcharter.haul_road.can_wait
+        player.sendOverlayMessage(line);
         SoundPackets.playTo(player, sound);
     }
 }

@@ -42,15 +42,12 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 > — Joy, Personnel
 
 **T02 · Event: the gate fuse goes in · Personnel**
-> The power is back on! Sell what you carry at the ore processor.
+> The power is back on! The ore processor buys what you dig.
 
 T03 to T05 announced the three later repairs. One fuse replaced them ([ADR 0204](../adr/0204-one-fuse-powers-the-town.md)), and their ids are not reused.
 
-**T06 · Event: a charter's first Mole issued · Personnel**
+**T06 · Event: a charter's first Mole issued, in a world with no Haul Road · Personnel**
 > Your first Mole is at the HANGAR, first street from the gate.
-
-**T06 at the motor pool (`t06_road`) · Event: the first Mole issued on the Haul Road · Personnel**
-> Your first Mole is at the motor pool, dry and dented. The repair station in town mends it.
 
 **T07 · Layer 1 entered · Personnel · B1**
 > Your first descent! Personnel is proud of you. A first-descent bonus has been credited to your account. Every foot down is a foot closer to retirement!

@@ -736,6 +736,7 @@ final class TestSiteTable {
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("HaulRoadTest", spawn);
+        claim("HaulRoadTest", 0, 130984, 131080, 129984, 130048);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);
         exempt("LayerAtmosphereTest", spawn);

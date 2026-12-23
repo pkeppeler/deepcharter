@@ -105,7 +105,7 @@
   "deepcharter.hangar.road_way_back": "Your Mole is down the road: out the gate, along the lamps.",
   "deepcharter.hangar.road_way_back_unsigned": "Sign on at the lit terminal at the road head, out the west gate.",
   "deepcharter.hangar.wreck_in_the_dark": "The hangar is dark. Put the gate fuse in: then its console restores or tows your Mole.",
-  "deepcharter.hangar.pool_full": "The motor pool is full. Drive a parked pod out of it, and your Mole arrives.",
+  "deepcharter.hangar.pool_full": "The motor pool is full. When a bay is clear, your Mole arrives.",
   "deepcharter.hangar.mole_in_hangar": "Your Mole is in the hangar, first street from the gate.",
   "deepcharter.hangar.spare_fuel_dropped": "Spare fuel: %s biofuel in your pack, %s at your feet. When the tank runs low, land, press %s in the Mole and put one in the fuel slot.",
   "deepcharter.hangar.spare_fuel_pack": "Spare fuel: %s biofuel in your pack. When the tank runs low, land, press %s in the Mole and put one in the fuel slot.",
@@ -113,5 +113,7 @@
   "deepcharter.hangar.reported_dark": "Your Mole is in the hangar, first street from the gate. The town is dark: the box by the gate breaker has a fuse.",
   "deepcharter.hangar.refusal.report_unsigned": "Sign on first",
   "deepcharter.hangar.refusal.report_has_mole": "You have your Mole already",
-  "deepcharter.hangar.refusal.report_elsewhere": "Only the road head offers that"
+  "deepcharter.hangar.refusal.report_elsewhere": "Only the road head offers that",
+  "deepcharter.hangar.town_dark": "The town is dark: the box by the gate breaker has a fuse.",
+  "deepcharter.hangar.spare_fuel_at_feet": "Spare fuel: %s biofuel at your feet, your pack is full. When the tank runs low, land, press %s in the Mole and put one in the fuel slot."
 }

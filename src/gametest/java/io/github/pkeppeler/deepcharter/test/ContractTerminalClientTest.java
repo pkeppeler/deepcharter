@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminalTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractView;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -21,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +38,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -48,6 +52,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
     private static final String MOCK_NAME = "MockPilot";
     private static final int GUI_WIDTH = 427;
     private static final int GUI_HEIGHT = 240;
+    private static final int SMALL_WIDTH = 320;
     /** The content margin of ContractScreen. */
     private static final int MARGIN = 24;
 
@@ -84,6 +89,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                             .contains("NO CHARTER"),
                     "a player with no charter is told so");
 
+            goingToTownTakesTheRoadsWordsAway(context);
             refusalsShowTheirMessage(context);
             foundByTypingAName(context);
             Charter charter = two.server()
@@ -101,6 +107,35 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
             aDirectorLeavesAndAMemberLeaves(context, two, mock, real);
             aFormerMemberSeesTheDormantCharterAndRevivesIt(context, two, mock, real);
         }
+    }
+
+    /** #2201: the welcome that sends a player down the road is dropped by the press that takes them to town. */
+    private static void goingToTownTakesTheRoadsWordsAway(ClientGameTestContext context) {
+        Identifier welcome = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01_road");
+        ContractScreen shown = context.computeOnClient(client -> ClientSession.screen(client, ContractScreen.class));
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            TerminalView view = new TerminalView(
+                    BlockPos.ZERO,
+                    ContractTerminal.TYPE.id(),
+                    Optional.of(new ContractView(true)),
+                    List.of(),
+                    PodChoice.NONE);
+            ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
+            client.gui.setScreen(screen);
+            screen.show(new ContractState(
+                    Role.CREW, "ACME", List.of(), 0, List.of(), 0, List.of(), 0, false, false, Optional.empty()));
+            TransmissionOverlay.enqueue(new TransmissionPayload(welcome, "ACME", "the Director"));
+        });
+        context.clickScreenButton("GO TO TOWN");
+        context.runOnClient(client -> client.gui.setScreen(null));
+        context.waitTicks(20); // tick-wait: a queued transmission starts on the next tick
+        require(
+                context.computeOnClient(client -> TransmissionOverlay.transmission()
+                        .filter(on -> on.id().equals(welcome))
+                        .isEmpty()),
+                "the road's welcome is not shown to a player who goes to town");
+        context.runOnClient(client -> client.gui.setScreen(shown));
     }
 
     private static ContractScreen open(ClientGameTestContext context, BlockPos terminal) {
@@ -193,7 +228,16 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                         false,
                         false,
                         Optional.empty()));
+                screen.init(SMALL_WIDTH, GUI_HEIGHT);
                 List<AbstractWidget> widgets = Screens.getWidgets(screen);
+                if (role == Role.DIRECTOR) {
+                    int top = screen.admitsY();
+                    for (AbstractWidget widget : widgets) {
+                        require(
+                                widget.getBottom() <= top || widget.getY() >= top + client.font.lineHeight,
+                                "'" + widget.getMessage().getString() + "' stands on the admits line");
+                    }
+                }
                 require(
                         widgets.stream()
                                 .anyMatch(widget ->

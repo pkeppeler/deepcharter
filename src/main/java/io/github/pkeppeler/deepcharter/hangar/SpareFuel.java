@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -22,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -33,27 +35,39 @@ public final class SpareFuel {
     /**
      * Where a player with a pool Mole stands.
      *
-     * @param owed    true from the issue at the motor pool until the spare is handed over
-     * @param fuelled true once that Mole has been seen with more fuel than it was issued with
+     * @param owed     true from the issue at the motor pool until the spare is handed over
+     * @param fuelled  true once that Mole has been seen with more fuel than it was issued with
+     * @param heldLot  true from the grant of a salvage lot to a player bound for the pool until they are told of it
+     * @param canAfter the game time from which the hauler has another can again
      */
-    public record Owed(boolean owed, boolean fuelled) {
+    public record Owed(boolean owed, boolean fuelled, boolean heldLot, long canAfter) {
         static final MapCodec<Owed> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.BOOL.fieldOf("owed").forGetter(Owed::owed),
-                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled))
+                        Codec.BOOL.fieldOf("fuelled").forGetter(Owed::fuelled),
+                        Codec.BOOL.fieldOf("held_lot").forGetter(Owed::heldLot),
+                        Codec.LONG.fieldOf("can_after").forGetter(Owed::canAfter))
                 .apply(instance, Owed::new));
 
-        private static final Owed NONE = new Owed(false, false);
+        private static final Owed NONE = new Owed(false, false, false, 0);
 
         private Owed fromThePool() {
-            return new Owed(true, false);
+            return new Owed(true, false, heldLot, canAfter);
         }
 
         private Owed seenFuelled() {
-            return new Owed(owed, true);
+            return new Owed(owed, true, heldLot, canAfter);
         }
 
         private Owed settled() {
-            return new Owed(false, fuelled);
+            return new Owed(false, fuelled, heldLot, canAfter);
+        }
+
+        private Owed withHeldLot(boolean held) {
+            return new Owed(owed, fuelled, held, canAfter);
+        }
+
+        private Owed withCanAfter(long time) {
+            return new Owed(owed, fuelled, heldLot, time);
         }
     }
 
@@ -61,6 +75,8 @@ public final class SpareFuel {
 
     /** How often, in ticks, an owed spare is checked for: a second. */
     private static final int CHECK_TICKS = 20;
+
+    private static final int TICKS_PER_MINUTE = 20 * 60;
 
     /** Per player, saved and kept on death, never sent to a client. */
     public static final AttachmentType<Versioned<Owed>> OWED = AttachmentRegistry.create(
@@ -93,15 +109,36 @@ public final class SpareFuel {
 
     /** Whether the Mole of {@code player} is at the motor pool, or will be when they reach it. Never throws. */
     public static boolean headsForThePool(MinecraftServer server, ServerPlayer player) {
-        return onTheRoad(player)
-                || HangarData.readable(server)
-                        .map(data -> data.isFirstIssue(player.getUUID()))
-                        .orElse(false);
+        return HaulRoad.of(server).isPresent()
+                && (onTheRoad(player)
+                        || HangarData.readable(server)
+                                .map(data -> data.isFirstIssue(player.getUUID()))
+                                .orElse(false));
+    }
+
+    /** {@code player} has a salvage lot to be told of once they stand in the lit town. */
+    public static void holdLot(ServerPlayer player) {
+        Versioned.readable(player, OWED).ifPresent(spare -> set(player, spare.withHeldLot(true)));
+    }
+
+    /** The minutes, rounded up, until the hauler has another can for {@code player}; 0 when it has one now. */
+    public static long minutesToNextCan(ServerPlayer player) {
+        long now = player.level().getServer().overworld().getGameTime();
+        long wait = Versioned.readable(player, OWED).map(Owed::canAfter).orElse(0L) - now;
+        return wait <= 0 ? 0 : (wait + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE;
+    }
+
+    /** Records that the hauler has just replaced a can of {@code player}. */
+    public static void replacedCan(ServerPlayer player) {
+        long next = player.level().getServer().overworld().getGameTime()
+                + (long) HangarTuning.DEFAULT.canMinutes() * TICKS_PER_MINUTE;
+        Versioned.readable(player, OWED).ifPresent(spare -> set(player, spare.withCanAfter(next)));
     }
 
     /**
      * Whether the hauler has another can for {@code player}: a member whose pool Mole is still to be issued, or was
-     * never fuelled and is still theirs. There is no limit, so no lost can strands anyone. Never throws.
+     * never fuelled and is still theirs. There is no limit on how many, so no lost can strands anyone; how soon is
+     * {@link #minutesToNextCan}. Never throws.
      */
     public static boolean mayReplaceCan(MinecraftServer server, ServerPlayer player) {
         // A Mole is issued to a charter's member only.
@@ -124,27 +161,35 @@ public final class SpareFuel {
     }
 
     /**
-     * Gives {@code player} the spare they are owed once their Mole stands on the pad of a town that has power: the
-     * moment before their own first dive, whoever sold what. A Mole that is no longer theirs is owed nothing. Never
-     * throws.
+     * What a player is owed on reaching the lit town: the word of their salvage lot, on foot or seated, whatever became
+     * of their Mole; and the spare, once their Mole stands on the pad: the moment before their own first dive, whoever
+     * sold what. A Mole that is no longer theirs is owed no spare. Never throws.
      */
     // test-seam: tests hand it over within the tick of their swapped-in records
     public static void hand(MinecraftServer server, ServerPlayer player) {
-        Optional<Owed> spare = Versioned.readable(player, OWED).filter(Owed::owed);
+        Optional<Owed> read = Versioned.readable(player, OWED);
+        if (read.isEmpty()) {
+            return;
+        }
+        Owed now = read.get();
+        if (now.heldLot() && inLitTown(server, player)) {
+            now = now.withHeldLot(false);
+            set(player, now);
+            SalvageLots.tell(player);
+        }
         Optional<HangarData> data = HangarData.readable(server);
-        if (spare.isEmpty() || data.isEmpty()) {
+        if (!now.owed() || data.isEmpty()) {
             return;
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         if (slot.isEmpty()) {
-            set(player, spare.get().settled());
+            set(player, now.settled());
             return;
         }
         Optional<PodEntity> mole = Hangar.podOf(server, slot.get().pod());
         if (mole.isEmpty()) {
             return;
         }
-        Owed now = spare.get();
         if (!now.fuelled() && mole.get().fuel() > HangarTuning.DEFAULT.motorPoolFuel()) {
             now = now.seenFuelled();
             set(player, now);
@@ -170,27 +215,28 @@ public final class SpareFuel {
         // The pack takes what it can; the rest drops at the player's feet.
         player.getInventory().add(stack);
         int left = stack.getCount();
-        OreEncumbrance.givenByTheCompany(player);
+        OreEncumbrance.givenByTheCompany(player, stack);
         Component key = Component.keybind("key.inventory");
         if (left == 0) {
             player.sendSystemMessage(Component.translatable("deepcharter.hangar.spare_fuel_pack", count, key));
-        } else {
-            player.spawnAtLocation(player.level(), stack);
-            player.sendSystemMessage(
-                    Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left, key));
+            return;
         }
-        SalvageLots.tell(player);
+        player.spawnAtLocation(player.level(), stack);
+        player.sendSystemMessage(
+                left == count
+                        ? Component.translatable("deepcharter.hangar.spare_fuel_at_feet", left, key)
+                        : Component.translatable("deepcharter.hangar.spare_fuel_dropped", count - left, left, key));
     }
 
-    private static boolean inLitTown(MinecraftServer server, PodEntity pod) {
+    private static boolean inLitTown(MinecraftServer server, Entity at) {
         TownPower power = TownPower.get(server);
         double half = ColonyTuning.DEFAULT.padSize() / 2.0;
         return power.isReadable()
                 && power.powered()
-                && pod.level() == server.overworld()
+                && at.level() == server.overworld()
                 && Colony.placed(server)
-                        .filter(colony -> Math.abs(pod.getX() - colony.center().getX()) <= half
-                                && Math.abs(pod.getZ() - colony.center().getZ()) <= half)
+                        .filter(colony -> Math.abs(at.getX() - colony.center().getX()) <= half
+                                && Math.abs(at.getZ() - colony.center().getZ()) <= half)
                         .isPresent();
     }
 }

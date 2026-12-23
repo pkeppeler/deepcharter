@@ -85,7 +85,7 @@ public class ArrivalPathTest {
 
     private static final int CLIMB_TICKS = 15 * TICKS_PER_SECOND;
 
-    /** The minute marks of the target table. */
+    /** The minute marks of the target table. Its minutes are rounded: the hauler at 67 s is inside its mark. */
     private static final int HAULER_BY = 1 * 60 + 30;
 
     private static final int POOL_BY = 3 * 60;

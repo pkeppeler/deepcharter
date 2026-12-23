@@ -3,8 +3,11 @@ package io.github.pkeppeler.deepcharter.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -67,11 +70,28 @@ public final class TransmissionTriggers {
                         .orElse(true);
         if (powered) {
             // Its welcome says the lights are on, so the power-on would say it twice: nothing is replayed.
-            Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD_LIT : FOUNDED_LIT);
+            // A founder who stands by the hangar is issued there, whatever their record still says.
+            boolean byTheHangar = charter.director()
+                    .map(director -> server.getPlayerList().getPlayer(director))
+                    .filter(director -> nearTheHangar(server, director))
+                    .isPresent();
+            Transmissions.fire(server, data, charter.id(), road && !byTheHangar ? FOUNDED_ROAD_LIT : FOUNDED_LIT);
             return;
         }
         Transmissions.fire(server, data, charter.id(), road ? FOUNDED_ROAD : FOUNDED);
         Transmissions.replayTo(server, data, charter.id());
+    }
+
+    private static boolean nearTheHangar(MinecraftServer server, ServerPlayer player) {
+        double reach = HangarTuning.DEFAULT.deliveryRadius();
+        return player.level() == server.overworld()
+                && Colony.anchor(server, ColonyAnchor.HANGAR)
+                        .filter(anchor -> {
+                            double dx = player.getX() - (anchor.getX() + 0.5);
+                            double dz = player.getZ() - (anchor.getZ() + 0.5);
+                            return dx * dx + dz * dz <= reach * reach;
+                        })
+                        .isPresent();
     }
 
     /** Whether this server run has sent the power-on. A charter founded later has it from {@link #onFounded}. */

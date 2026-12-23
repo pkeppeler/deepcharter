@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -68,9 +69,6 @@ public final class Hangar {
      * T06, "The Mole is flying again!": the first Mole a charter gets.
      */
     public static final Identifier MOLE_TRANSMISSION = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t06");
-    /** T06 for a first Mole issued at the Haul Road's motor pool (#2201). */
-    public static final Identifier MOLE_ROAD_TRANSMISSION =
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t06_road");
     /** The console stands this far from the hangar anchor, at its east side facing the bay. */
     private static final BlockPos CONSOLE_OFFSET = new BlockPos(5, 0, -3);
     /**
@@ -593,7 +591,9 @@ public final class Hangar {
         }
         // The Mole is the founder's now: Personnel says so (T06), to a charter that still exists.
         if (Charters.readableFind(server, founder).isPresent()) {
-            Transmissions.fire(server, founder, MOLE_TRANSMISSION);
+            if (HaulRoad.of(server).isEmpty()) {
+                Transmissions.fire(server, founder, MOLE_TRANSMISSION);
+            }
         }
     }
 }

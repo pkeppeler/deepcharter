@@ -52,7 +52,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
     private static final int ACTION_WIDTH = 120;
     private static final int ROAD_LEAVE_WIDTH = 90;
     /** The transmissions that send a player down the road. */
-    private static final Set<Identifier> ROAD_WORDS = Stream.of("t01_road", "t01_road_lit", "t06_road")
+    private static final Set<Identifier> ROAD_WORDS = Stream.of("t01_road", "t01_road_lit")
             .map(path -> Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path))
             .collect(Collectors.toUnmodifiableSet());
 
@@ -251,6 +251,12 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
         reportButton(reportX, y, contentRight(MARGIN) - reportX);
     }
 
+    /** Where the Director's "admits" line is drawn: under the way to town where that stands in its place. */
+    // test-seam: the client test checks the line stands clear of the buttons
+    public int admitsY() {
+        return rowsTop() + APPROVAL_Y + (offersRoad() ? ROW_HEIGHT + 2 : (ROW_HEIGHT - font.lineHeight) / 2 + 1);
+    }
+
     private void reportButton(int x, int y, int width) {
         addRenderableWidget(new CrtButton(
                 x,
@@ -433,9 +439,7 @@ public final class ContractScreen extends CrtScreen implements TerminalViewScree
                         Component.translatable("screen.deepcharter.contract.approval.admits", shown.applicantCount())
                                 .getString(),
                         contentLeft(MARGIN) + columnWidth() + COLUMN_GAP,
-                        rowsTop()
-                                + APPROVAL_Y
-                                + (offersRoad() ? ROW_HEIGHT + 2 : (ROW_HEIGHT - font.lineHeight) / 2 + 1),
+                        admitsY(),
                         tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

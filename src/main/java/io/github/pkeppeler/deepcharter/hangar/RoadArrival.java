@@ -133,9 +133,32 @@ final class RoadArrival {
         if (signed && SpareFuel.onTheRoad(player)) {
             player.sendSystemMessage(Component.translatable("deepcharter.hangar.road_way_back"));
         } else if (dark(server)) {
-            player.sendSystemMessage(Component.translatable(
-                    signed ? "deepcharter.hangar.mole_in_hangar" : "deepcharter.hangar.road_way_back_unsigned"));
+            String way = !signed
+                    ? "deepcharter.hangar.road_way_back_unsigned"
+                    : moleInTheHangar(server, player)
+                            ? "deepcharter.hangar.mole_in_hangar"
+                            : "deepcharter.hangar.town_dark";
+            player.sendSystemMessage(Component.translatable(way));
         }
+    }
+
+    /** Whether the Mole of {@code player} stands in the hangar, or will be put there. A Mole not loaded is not said to. */
+    private static boolean moleInTheHangar(MinecraftServer server, ServerPlayer player) {
+        Optional<HangarData> data = HangarData.readable(server);
+        if (data.isEmpty()) {
+            return false;
+        }
+        if (data.get().isDue(player.getUUID())) {
+            return true;
+        }
+        Optional<BlockPos> hangar = Colony.anchor(server, ColonyAnchor.HANGAR);
+        return data.get()
+                .slotOf(player.getUUID())
+                .flatMap(slot -> Hangar.podOf(server, slot.pod()))
+                .filter(mole -> hangar.filter(
+                                anchor -> mole.blockPosition().closerThan(anchor, HangarTuning.DEFAULT.bayRadius() + 4))
+                        .isPresent())
+                .isPresent();
     }
 
     /** The hangar is dead until the town has power, so its pilot is told what starts it. */
